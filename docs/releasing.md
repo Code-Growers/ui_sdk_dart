@@ -21,4 +21,4 @@ The renderer overrides point to the core checkout. They are excluded from the ar
 3. Publish `ui_sdk_jaspr` with `dart pub publish` and `ui_sdk_flutter` with `flutter pub publish` from the respective verified copies.
 4. Install each renderer in a fresh consumer app from pub.dev and verify the bundled agent skill can be found. Follow the pub.dev publisher transfer process if the packages belong to a verified organization publisher.
 
-The manually triggered Documentation workflow builds the guide site, Jaspr demo, and API references for GitHub Pages. Until Pages is deployed, the published package metadata points to the guides in the GitHub repository.
+The manually triggered Documentation workflow builds the guide site, Jaspr demo, and API references for GitHub Pages. The first preview's package metadata points to the guides in the GitHub repository. [Documentation site](https://code-growers.github.io/ui_sdk_dart/)

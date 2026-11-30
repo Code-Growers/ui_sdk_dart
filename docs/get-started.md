@@ -6,7 +6,7 @@ Jaspr is the primary renderer. Flutter uses the same Dart controllers and agent 
 
 ## Install from pub.dev
 
-Once the preview is published, use the command for your renderer.
+Use the command for your renderer.
 
 ```sh
 dart pub add ui_sdk_jaspr:^0.1.0-dev.1
@@ -22,7 +22,7 @@ The Flutter preview requires Flutter 3.50 or later. Either renderer exports the 
 
 ## Start from Git
 
-Before the pub.dev release, clone [the repository](https://github.com/Code-Growers/ui_sdk_dart). Use `path:` dependencies for the renderer and override `ui_sdk_core` in the consuming app's `pubspec_overrides.yaml` to point to that checkout. The repository examples already have these local overrides.
+To work from source, clone [the repository](https://github.com/Code-Growers/ui_sdk_dart). Use `path:` dependencies for the renderer and override `ui_sdk_core` in the consuming app's `pubspec_overrides.yaml` to point to that checkout. The repository examples already have these local overrides.
 
 For a checkout next to your app, add the renderer to your app's `pubspec.yaml`.
 

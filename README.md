@@ -12,6 +12,8 @@ A Dart-native port of [Vercel UI SDK at revision 3fe7192](https://github.com/ver
 
 ## Get started
 
+The preview is published on pub.dev. [Jaspr](https://pub.dev/packages/ui_sdk_jaspr) · [Flutter](https://pub.dev/packages/ui_sdk_flutter) · [Dart core](https://pub.dev/packages/ui_sdk_core) · [Documentation site](https://code-growers.github.io/ui_sdk_dart/)
+
 - [Install UI SDK Dart](docs/get-started.md)
 - [Install with a coding agent and add the skill](docs/install-with-an-agent.md)
 - [Connect an agent to your running app](docs/connect-an-agent.md)

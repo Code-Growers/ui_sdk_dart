@@ -1,0 +1,252 @@
+import 'dart:async';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
+
+void main() {
+  testWidgets(
+    'a shared overlay host renders queued confirmations and notifications',
+    (tester) async {
+      final overlays = createOverlays();
+      final result = overlays.confirm(
+        const ConfirmOptions('Publish report?', confirmLabel: 'Publish'),
+      );
+      overlays.toaster.show('Ready', persistent: true);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) =>
+                SdkOverlayHost(registry: overlays, child: const SizedBox()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(overlays.hasHost, true);
+      expect(find.text('Ready'), findsOneWidget);
+      expect(find.text('Publish report?'), findsOneWidget);
+      await tester.tap(find.text('Publish'));
+      await tester.pumpAndSettle();
+      expect(await result, true);
+      await tester.pumpWidget(const SizedBox());
+      expect(overlays.hasHost, false);
+    },
+  );
+
+  testWidgets('dialog honors the caller’s initial and final focus nodes', (
+    tester,
+  ) async {
+    final dialog = DialogController<void, void>();
+    final editor = FocusNode(), after = FocusNode();
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => Column(
+            children: [
+              Focus(focusNode: after, child: const Text('After')),
+              SdkDialog(
+                title: 'Dialog',
+                controller: dialog,
+                initialFocus: editor,
+                finalFocus: after,
+                content: (_) =>
+                    Focus(focusNode: editor, child: const Text('Inside')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    dialog.open();
+    await tester.pumpAndSettle();
+    expect(editor.hasPrimaryFocus, true);
+    dialog.close();
+    await tester.pumpAndSettle();
+    expect(after.hasPrimaryFocus, true);
+    await tester.pumpWidget(const SizedBox());
+    editor.dispose();
+    after.dispose();
+  });
+
+  testWidgets(
+    'persistent actions keep their element above nested modal routes',
+    (tester) async {
+      final parent = DialogController<void, void>(),
+          inner = DialogController<void, void>();
+      int calls = 0;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff222222),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => SdkDialog(
+              title: 'Parent',
+              controller: parent,
+              persistentContent: (_) => Align(
+                alignment: Alignment.topLeft,
+                child: GestureDetector(
+                  onTap: () => calls++,
+                  child: const Text('Help'),
+                ),
+              ),
+              content: (_) => SdkDialog(
+                title: 'Inner',
+                controller: inner,
+                content: (_) => const Text('Nested'),
+              ),
+            ),
+          ),
+        ),
+      );
+      parent.open();
+      await tester.pumpAndSettle();
+      final element = tester.element(find.text('Help'));
+      await tester.tap(find.text('Help'));
+      inner.open();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Help'));
+      expect(tester.element(find.text('Help')), same(element));
+      expect(calls, 2);
+      expect(inner.isOpen, true);
+      inner.close();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Help'));
+      expect(calls, 3);
+      parent.close();
+      await tester.pumpAndSettle();
+      expect(find.text('Help'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'closing the parent settles its nested route during a pending action',
+    (tester) async {
+      final parent = DialogController<void, void>(),
+          inner = DialogController<void, void>();
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff222222),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => SdkDialog(
+              title: 'Outer',
+              controller: parent,
+              content: (_) => SdkDialog(
+                title: 'Inner',
+                controller: inner,
+                content: (_) => const Text('Content'),
+              ),
+            ),
+          ),
+        ),
+      );
+      parent.open();
+      await tester.pumpAndSettle();
+      final session = inner.open();
+      await tester.pumpAndSettle();
+      expect(inner.nested, true);
+      expect(parent.stackDepth, 1);
+      final gate = Completer<void>();
+      final action = inner.pressClose(action: () => gate.future);
+      parent.close();
+      expect((await session!).reason, PopupReason.parentClose);
+      gate.complete();
+      expect(await action, false);
+      expect(parent.stackDepth, 0);
+      await tester.pumpAndSettle();
+    },
+  );
+  testWidgets('modal completion runs after entrance and exit transition', (
+    tester,
+  ) async {
+    final c = DialogController<void, void>(), completed = <bool>[];
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => SdkDialog(
+            controller: c,
+            title: 'Details',
+            onOpenChangeComplete: completed.add,
+            content: (_) => const Text('Report'),
+          ),
+        ),
+      ),
+    );
+    c.open();
+    await tester.pump();
+    expect(completed, isEmpty);
+    await tester.pumpAndSettle();
+    expect(completed, [true]);
+    c.close();
+    await tester.pump();
+    expect(completed, [true]);
+    await tester.pumpAndSettle();
+    expect(completed, [true, false]);
+  });
+  testWidgets('confirm host queues two questions and honors cancel', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => SdkConfirmHost(
+            child: Builder(
+              builder: (ctx) {
+                caller = ctx;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    final first = sdkConfirm(
+      caller,
+      const ConfirmOptions('Overwrite?', confirmLabel: 'Overwrite'),
+    );
+    final second = sdkConfirm(caller, const ConfirmOptions('Archive?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Overwrite?'), findsOneWidget);
+    await tester.tap(find.text('Overwrite'));
+    await tester.pumpAndSettle();
+    expect(await first, true);
+    expect(find.text('Archive?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(await second, false);
+  });
+
+  testWidgets(
+    'a route opens from an external controller and escape settles its result',
+    (tester) async {
+      final c = DialogController<String, String>();
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: SdkDialog(
+                title: 'Confirm',
+                trigger: 'Open',
+                controller: c,
+                content: (s) => Text(s ?? ''),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final result = c.open(payload: 'Changes pending');
+      await tester.pumpAndSettle();
+      expect(find.text('Changes pending'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(c.isOpen, false);
+      expect(find.text('Changes pending'), findsNothing);
+      expect((await result!).reason, PopupReason.escapeKey);
+    },
+  );
+}

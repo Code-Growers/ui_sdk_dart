@@ -1,0 +1,797 @@
+import 'dart:async';
+import 'async_options.dart';
+import 'change_request.dart';
+import 'observation.dart';
+import 'text_match.dart';
+import 'controller.dart';
+import 'select.dart';
+import 'listbox.dart';
+
+enum SuggestionFilter { contains, startsWith, fuzzy, none }
+
+enum SuggestionReason {
+  input,
+  choose,
+  navigate,
+  dismiss,
+  anchorHidden,
+  imperative,
+}
+
+/// Shared query filtering and virtual focus. The two controls differ in what
+/// a commit means: Combobox stores option values, Autocomplete stores text.
+abstract class SuggestionsController with ControllerNotifications {
+  SuggestionsController(
+    Iterable<SelectOption> options, {
+    this.filter = SuggestionFilter.contains,
+    this.autoHighlight = false,
+    this.loop = true,
+    String? controlledQuery,
+    bool initialOpen = false,
+    bool? controlledOpen,
+    this.dismissible = true,
+    this.onOpenChange,
+    this.onDismissAttempt,
+    this.score,
+    Iterable<SelectOption>? emptyItems,
+    this.onHighlight,
+    this.disabled = false,
+    this.readOnly = false,
+    this.onQueryChange,
+  }) : _controlsQuery = controlledQuery != null,
+       _query = controlledQuery ?? '',
+       _open = controlledOpen ?? initialOpen,
+       _controlledOpen = controlledOpen != null,
+       emptyItems = emptyItems == null ? null : List.unmodifiable(emptyItems),
+       _options = List.unmodifiable(options) {
+    if ([this.options, ?this.emptyItems].any(
+      (list) =>
+          list.any((o) => o.value.isEmpty) ||
+          list.map((o) => o.value).toSet().length != list.length,
+    ))
+      throw ArgumentError('Duplicate option value.');
+  }
+  List<SelectOption> _options;
+  List<SelectOption> get options => _options;
+  List<SelectOption> get selectedOptions => const [];
+  AsyncOptions<SelectOption>? _source;
+  final _external = ExternalOptionState();
+  AsyncOptionsStatus get status => _source?.status ?? _external.status;
+  Object? get loadError => _source == null ? _external.error : _source!.error;
+  bool get hasMore => _source?.hasMore ?? _external.hasMore;
+
+  /// Supplies the status of an app-managed option request. An attached source
+  /// owns its own loading state and pagination.
+  void syncStatus(
+    AsyncOptionsStatus status, {
+    Object? error,
+    FutureOr<void> Function()? loadMore,
+  }) {
+    if (_external.sync(status, error, loadMore) && _source == null)
+      notifyListeners();
+  }
+
+  Future<void> loadMore() =>
+      _source?.loadMore() ??
+      _external.loadMore((_filterText, visible.length), () {
+        if (_source == null) notifyListeners();
+      });
+
+  Future<void> reload() async => _source?.reload();
+
+  /// The caller owns the source and may reuse it after detaching.
+  void bindSource(AsyncOptions<SelectOption>? source) {
+    _source?.removeListener(_sourceChanged);
+    _source = source;
+    source?.addListener(_sourceChanged);
+    _sourceChanged();
+  }
+
+  void dispose() {
+    _source?.removeListener(_sourceChanged);
+    _source = null;
+  }
+
+  List<SelectOption>? _lastItems;
+  void _sourceChanged() {
+    final items = _source?.items;
+    if (items != null && !identical(items, _lastItems)) {
+      replaceOptions(items);
+    } else {
+      notifyListeners();
+    }
+    _lastItems = items;
+  }
+
+  void replaceOptions(Iterable<SelectOption> items) {
+    final next = List<SelectOption>.unmodifiable(items);
+    if (next.any((o) => o.value.isEmpty) ||
+        next.map((o) => o.value).toSet().length != next.length) {
+      throw ArgumentError('Expected unique nonempty option values.');
+    }
+    final retained = selectedOptions;
+    _options = next;
+    optionsChanged(retained);
+    if (!visible.any((o) => !blocked(o) && o.value == active)) {
+      _highlight(
+        isOpen && autoHighlight
+            ? visible.where((o) => !blocked(o)).firstOrNull?.value
+            : null,
+      );
+    }
+    notifyListeners();
+  }
+
+  void optionsChanged(List<SelectOption> retained) {}
+
+  final List<SelectOption>? emptyItems;
+  final bool loop;
+  final double Function(SelectOption, String)? score;
+  final void Function(String? value, int index)? onHighlight;
+  final SuggestionFilter filter;
+  final bool autoHighlight, disabled, readOnly;
+  final void Function(ValueChange<String, SuggestionReason>)? onQueryChange;
+  final bool _controlsQuery;
+  final _queryRequest = ChangeRequest();
+  String _query, _filterText = '';
+  final bool _controlledOpen, dismissible;
+  final void Function(ValueChange<bool, SuggestionReason>)? onOpenChange;
+  final void Function(SuggestionReason)? onDismissAttempt;
+  bool _open;
+  final _openRequest = ChangeRequest();
+  SuggestionReason? _closeReason;
+
+  void syncOpen(bool next) {
+    if (!_controlledOpen) return;
+    _openRequest.sync(() {
+      if (_open == next) return;
+      _open = next;
+      if (!next) {
+        if (_closeReason != SuggestionReason.choose)
+          _settleDismiss();
+        else
+          _highlight(null);
+      }
+      _closeReason = null;
+      notifyListeners();
+    });
+  }
+
+  bool _requestOpen(bool next, SuggestionReason reason) {
+    if (isOpen == next) return true;
+    if (next && (disabled || readOnly)) return false;
+    return _openRequest.run(
+      () {
+        final event = ValueChange(next, reason);
+        onOpenChange?.call(event);
+        return !event.cancelled;
+      },
+      () {
+        _closeReason = next ? null : reason;
+        if (!_controlledOpen) _open = next;
+      },
+    );
+  }
+
+  String? _active;
+  bool get isOpen => _open;
+  String get query => _query;
+  String? get active => _active;
+  List<String> get selected;
+  bool get multiple => false;
+  bool blocked(SelectOption o) => o.disabled || disabled;
+  List<SelectOption> get visible {
+    final text = _filterText.trim(), term = foldText(text);
+    if (text.isEmpty) return emptyItems ?? options;
+    if (score != null || filter == SuggestionFilter.fuzzy) {
+      final ranked = <({int index, double score, SelectOption option})>[];
+      for (final (index, option) in options.indexed) {
+        final weight =
+            score?.call(option, text) ?? fuzzyScore(option.label, text);
+        if (weight > 0)
+          ranked.add((index: index, score: weight, option: option));
+      }
+      ranked.sort(
+        (a, b) => a.score == b.score
+            ? a.index.compareTo(b.index)
+            : b.score.compareTo(a.score),
+      );
+      return [for (final match in ranked) match.option];
+    }
+    return options
+        .where(
+          (o) => switch (filter) {
+            SuggestionFilter.startsWith => foldText(o.label).startsWith(term),
+            SuggestionFilter.contains => foldText(o.label).contains(term),
+            _ => true,
+          },
+        )
+        .toList(growable: false);
+  }
+
+  void _highlight(String? key) {
+    if (_active == key) return;
+    _active = key;
+    onHighlight?.call(
+      key,
+      key == null ? -1 : visible.indexWhere((o) => o.value == key),
+    );
+  }
+
+  bool _acceptText(String text, SuggestionReason reason) {
+    if (text == _query) return true;
+    return _queryRequest.run(() {
+      final change = ValueChange(text, reason);
+      onQueryChange?.call(change);
+      return !change.cancelled;
+    }, () {});
+  }
+
+  void syncQuery(String next, {bool composing = false}) {
+    if (!_controlsQuery) return;
+    _queryRequest.sync(() {
+      _query = _filterText = next;
+      ownerTextChanged(next);
+      _source?.setQuery(next, composing: composing);
+      _highlight(
+        isOpen && autoHighlight
+            ? visible.where((o) => !blocked(o)).firstOrNull?.value
+            : null,
+      );
+      notifyListeners();
+    });
+  }
+
+  void ownerTextChanged(String next) {}
+
+  bool edit(String text, {bool composing = false}) {
+    if (disabled || readOnly || !_acceptText(text, SuggestionReason.input))
+      return false;
+    if (!_controlsQuery) _query = text;
+    _filterText = query;
+    _requestOpen(true, SuggestionReason.input);
+    _source?.setQuery(query, composing: composing);
+    _highlight(
+      autoHighlight
+          ? visible.where((o) => !blocked(o)).firstOrNull?.value
+          : null,
+    );
+    notifyListeners();
+    return true;
+  }
+
+  void show() {
+    if (_open || disabled || readOnly) return;
+    if (!_requestOpen(true, SuggestionReason.imperative)) return;
+    _highlight(null);
+    _filterText = '';
+    notifyListeners();
+  }
+
+  String get textOnDismiss;
+  void dismiss({
+    bool escape = false,
+    bool imperative = false,
+    SuggestionReason reason = SuggestionReason.dismiss,
+  }) {
+    if (!_open) return;
+    if (!dismissible &&
+        !imperative &&
+        reason != SuggestionReason.anchorHidden) {
+      onDismissAttempt?.call(SuggestionReason.dismiss);
+      return;
+    }
+    if (!_requestOpen(
+          false,
+          imperative ? SuggestionReason.imperative : reason,
+        ) ||
+        isOpen)
+      return;
+    if (!_controlledOpen) {
+      _settleDismiss();
+      notifyListeners();
+    }
+  }
+
+  void _settleDismiss() {
+    afterDismiss();
+    final text = textOnDismiss;
+    if (_acceptText(text, SuggestionReason.dismiss) && !_controlsQuery)
+      _query = text;
+    _highlight(null);
+    _filterText = '';
+  }
+
+  void afterDismiss() {}
+  Object? get formValue;
+  bool get hasValue;
+  bool clear();
+  void reset();
+  bool applyValue(Object? next);
+  bool setQuery(String text) {
+    if (disabled || readOnly || !_acceptText(text, SuggestionReason.imperative))
+      return false;
+    if (!_controlsQuery) _query = text;
+    _filterText = query;
+    _source?.setQuery(query);
+    _highlight(
+      isOpen && autoHighlight
+          ? visible.where((o) => !blocked(o)).firstOrNull?.value
+          : null,
+    );
+    notifyListeners();
+    return true;
+  }
+
+  void bindObservation(
+    ValueObservationBinding<Object?> binding,
+    ObservationRegistry? registry, {
+    required String label,
+    bool Function()? unavailable,
+  }) {
+    binding.bind(
+      registry,
+      this,
+      component: this is AutocompleteController ? 'autocomplete' : 'combobox',
+      key: 'value',
+      items: () => {
+        for (final option in [...?emptyItems, ...options])
+          option.value: AgentItem(
+            option.value,
+            option.label,
+            disabled: blocked(option),
+          ),
+      }.values,
+      action: 'setValue',
+      label: label,
+      read: () => formValue,
+      locked: () => disabled || readOnly || unavailable?.call() == true,
+      write: applyValue,
+      extraActions: () => {
+        'setValue': (args) => args.length == 1 && applyValue(args.single),
+        'setOpen': (args) {
+          if (args.length != 1 || args.single is! bool) return false;
+          if (args.single == true)
+            show();
+          else
+            dismiss(imperative: true);
+          return isOpen == args.single;
+        },
+        'clear': (args) => args.isEmpty && clear(),
+        if (this is ComboboxController)
+          'setQuery': (args) =>
+              args.length == 1 &&
+              args.single is String &&
+              (query == args.single ||
+                  setQuery(args.single as String) && query == args.single),
+      },
+    );
+  }
+
+  bool choose(String value);
+  void navigated(SelectOption option) {}
+  void move(int delta) {
+    if (disabled || readOnly) return;
+    if (!_open) show();
+    if (!_open) return;
+    final enabled = visible.where((o) => !blocked(o)).toList();
+    if (enabled.isEmpty) return;
+    final index = enabled.indexWhere((o) => o.value == active);
+    if (delta > 0 && index == enabled.length - 1 && hasMore) {
+      if (status == AsyncOptionsStatus.idle) loadMore();
+      return;
+    }
+    final next = index < 0
+        ? (delta < 0 ? enabled.last : enabled.first)
+        : enabled[loop
+              ? (index + delta) % enabled.length
+              : (index + delta).clamp(0, enabled.length - 1)];
+    _highlight(next.value);
+    navigated(next);
+    notifyListeners();
+  }
+
+  bool handleKey(String key, {bool alt = false}) {
+    if (disabled || readOnly) return false;
+    if (alt && key == 'ArrowDown') {
+      show();
+      return true;
+    }
+    if (key == 'ArrowDown' || key == 'ArrowUp' && !alt) {
+      move(key == 'ArrowDown' ? 1 : -1);
+      return true;
+    }
+    if (!isOpen) return false;
+    if (key == 'Escape' || alt && key == 'ArrowUp') {
+      dismiss(escape: true);
+      return true;
+    }
+    if (key == 'Tab') {
+      dismiss();
+      return false;
+    }
+    if (key == 'Enter' && active != null) return choose(active!);
+    return false;
+  }
+}
+
+class ComboboxController extends SuggestionsController {
+  ComboboxController(
+    super.options, {
+    Iterable<String> initial = const [],
+    this.multiple = false,
+    this.maxSelected,
+    this.keepQuery = false,
+    this.allowCustomValue = false,
+    this.controlled = false,
+    String? initialQuery,
+    super.controlledQuery,
+    super.autoHighlight,
+    super.loop,
+    super.initialOpen,
+    super.controlledOpen,
+    super.dismissible,
+    super.onOpenChange,
+    super.onDismissAttempt,
+    super.score,
+    super.emptyItems,
+    super.onHighlight,
+    super.filter,
+    super.disabled,
+    super.readOnly,
+    super.onQueryChange,
+    this.onChange,
+  }) {
+    _selection = ListboxController(
+      _knownOptions(initial),
+      initial: initial,
+      controlled: controlled,
+      multiple: multiple,
+      disabled: disabled,
+      readOnly: readOnly,
+      onChange: onChange,
+    );
+    if (maxSelected != null &&
+        (maxSelected! < 1 || initial.length > maxSelected!))
+      throw ArgumentError.value(maxSelected);
+    _initial = List.unmodifiable(_selection.value);
+    _initialOptions = List.unmodifiable(selectedOptions);
+    if (!_controlsQuery) _query = initialQuery ?? textOnDismiss;
+    _filterText = _controlsQuery ? query : initialQuery ?? '';
+  }
+  Map<String, SelectOption> get _choices => {
+    for (final item in [...?emptyItems, ...options]) item.value: item,
+  };
+  Iterable<SelectOption> _knownOptions(Iterable<String> keys) {
+    final byValue = _choices;
+    if (allowCustomValue) {
+      for (final key in keys.where((key) => key.isNotEmpty)) {
+        byValue.putIfAbsent(key, () => SelectOption(key, key));
+      }
+    }
+    return byValue.values;
+  }
+
+  late ListboxController _selection;
+  final void Function(ValueChange<List<String>, ListboxReason>)? onChange;
+  @override
+  List<SelectOption> get selectedOptions =>
+      _selection.options.where((o) => selected.contains(o.value)).toList();
+
+  @override
+  void optionsChanged(List<SelectOption> retained) {
+    final byValue = _choices;
+    final initial = selected;
+    // Keep committed labels and values while a different result page is shown.
+    for (final o in retained) {
+      if (byValue[o.value]?.disabled != false) {
+        byValue[o.value] = SelectOption(
+          o.value,
+          byValue[o.value]?.label ?? o.label,
+        );
+      }
+    }
+    _selection = ListboxController(
+      byValue.values,
+      initial: initial,
+      controlled: controlled,
+      multiple: multiple,
+      disabled: disabled,
+      readOnly: readOnly,
+      onChange: onChange,
+    );
+    if (!_controlsQuery && !isOpen && !multiple) _query = textOnDismiss;
+  }
+
+  @override
+  final bool multiple;
+  final bool keepQuery, allowCustomValue, controlled;
+  bool _dirty = false;
+  late final List<String> _initial;
+  late final List<SelectOption> _initialOptions;
+  @override
+  Object? get formValue => multiple ? selected : selected.firstOrNull;
+  @override
+  bool get hasValue => selected.isNotEmpty;
+  @override
+  bool clear() {
+    if (disabled || readOnly) return false;
+    if (hasValue && (!setValue([]) || hasValue)) return false;
+    _dirty = false;
+    return query.isEmpty || setQuery('');
+  }
+
+  @override
+  void reset() {
+    _dirty = false;
+    final known = {for (final o in _selection.options) o.value: o};
+    for (final initial in _initialOptions) {
+      known.putIfAbsent(initial.value, () => initial);
+    }
+    if (known.length != _selection.options.length)
+      _selection.replaceOptions(known.values);
+    setValue(_initial);
+    if (!_controlsQuery) _query = textOnDismiss;
+    _filterText = '';
+    _highlight(null);
+    notifyListeners();
+  }
+
+  @override
+  bool applyValue(Object? next) {
+    final values = next == null
+        ? const <String>[]
+        : next is String && !multiple
+        ? [next]
+        : next is List && next.every((v) => v is String)
+        ? next.cast<String>()
+        : null;
+    if (values == null || !_validSize(values)) return false;
+    bool applied() =>
+        values.length == selected.length && values.every(selected.contains);
+    return applied() || setValue(values) && applied();
+  }
+
+  final int? maxSelected;
+  @override
+  List<String> get selected => _selection.value;
+  @override
+  String get textOnDismiss =>
+      multiple ? '' : selectedOptions.firstOrNull?.label ?? '';
+  @override
+  bool blocked(SelectOption o) =>
+      super.blocked(o) ||
+      multiple &&
+          maxSelected != null &&
+          selected.length >= maxSelected! &&
+          !selected.contains(o.value);
+  bool _remember(Iterable<String> keys) {
+    final known = {for (final o in _selection.options) o.value: o};
+    for (final key in keys) {
+      if (key.isEmpty || known[key]?.disabled == true) return false;
+      if (!known.containsKey(key)) {
+        if (!allowCustomValue) return false;
+        known[key] = SelectOption(key, key);
+      }
+    }
+    if (known.length != _selection.options.length)
+      _selection.replaceOptions(known.values);
+    return true;
+  }
+
+  bool _validSize(List<String> values) =>
+      (multiple || values.length <= 1) &&
+      (maxSelected == null || values.length <= maxSelected!) &&
+      values.toSet().length == values.length;
+
+  bool setValue(Iterable<String> raw) {
+    final values = raw.toList();
+    if (disabled || readOnly || !_validSize(values) || !_remember(values))
+      return false;
+    if (!_selection.setValue(values)) return false;
+    if (!_controlsQuery && !multiple) _query = textOnDismiss;
+    notifyListeners();
+    return true;
+  }
+
+  void syncValue(Iterable<String> raw) {
+    final values = raw.toList();
+    if (!_validSize(values) || !_remember(values))
+      throw ArgumentError.value(values);
+    _selection.syncValue(values);
+    if (!_controlsQuery && !multiple && !_dirty) _query = textOnDismiss;
+    notifyListeners();
+  }
+
+  @override
+  bool edit(String text, {bool composing = false}) {
+    final before = _dirty;
+    _dirty = true;
+    if (super.edit(text, composing: composing)) return true;
+    _dirty = before;
+    return false;
+  }
+
+  bool _custom() {
+    final text = query.trim();
+    if (!allowCustomValue || !_dirty || text.isEmpty || disabled || readOnly)
+      return false;
+    final next = multiple
+        ? [...selected, if (!selected.contains(text)) text]
+        : [text];
+    if (!_validSize(next) || !_remember(next)) return false;
+    if (!selected.contains(text) && !_selection.setValue(next)) return false;
+    _dirty = false;
+    final visibleText = multiple && keepQuery ? query : textOnDismiss;
+    if (_acceptText(visibleText, SuggestionReason.choose) && !_controlsQuery)
+      _query = visibleText;
+    _filterText = multiple ? _query : '';
+    _highlight(null);
+    return true;
+  }
+
+  @override
+  void afterDismiss() {
+    if (!multiple) _custom();
+    _dirty = false;
+  }
+
+  @override
+  bool choose(String value) {
+    final option = visible.where((o) => o.value == value).firstOrNull;
+    if (option == null || blocked(option) || readOnly) return false;
+    final next = multiple
+        ? (selected.contains(value)
+              ? selected.where((v) => v != value).toList()
+              : [...selected, value])
+        : [value];
+    final text = multiple ? (keepQuery ? query : '') : option.label;
+    if (!_acceptText(text, SuggestionReason.choose)) return false;
+    if ((multiple || !selected.contains(value)) &&
+        !_selection.setValue(next, reason: ListboxReason.itemPress))
+      return false;
+    _dirty = false;
+    if (!_controlsQuery)
+      _query = controlled && !multiple ? textOnDismiss : text;
+    _filterText = multiple ? text : '';
+    _requestOpen(multiple, SuggestionReason.choose);
+    _highlight(null);
+    notifyListeners();
+    return true;
+  }
+
+  bool remove(String value) {
+    if (!multiple || !_selection.setValue(selected.where((v) => v != value)))
+      return false;
+    notifyListeners();
+    return true;
+  }
+
+  @override
+  bool handleKey(String key, {bool alt = false}) {
+    if (key == 'Enter' && isOpen && active == null && _custom()) {
+      if (!multiple)
+        dismiss();
+      else
+        notifyListeners();
+      return true;
+    }
+    if (key == 'Backspace' && multiple && query.isEmpty && selected.isNotEmpty)
+      return remove(selected.last);
+    return super.handleKey(key, alt: alt);
+  }
+}
+
+class AutocompleteController extends SuggestionsController {
+  AutocompleteController(
+    super.options, {
+    String initial = '',
+    String? controlledValue,
+    this.inlineComplete = false,
+    this.openOnFocus = false,
+    this.submitOnSelect = false,
+    super.autoHighlight,
+    super.loop,
+    super.initialOpen,
+    super.controlledOpen,
+    super.dismissible,
+    super.onOpenChange,
+    super.onDismissAttempt,
+    super.score,
+    super.emptyItems,
+    super.onHighlight,
+    super.filter,
+    super.disabled,
+    super.readOnly,
+    super.onQueryChange,
+    this.onSubmit,
+  }) : super(controlledQuery: controlledValue) {
+    _initial = initial;
+    _typed = _query = controlledValue ?? initial;
+    _filterText = _query;
+  }
+  final bool inlineComplete, openOnFocus, submitOnSelect;
+  int _submitRequest = 0;
+  int get submitRequest => _submitRequest;
+  final void Function(String text)? onSubmit;
+  late final String _initial;
+  @override
+  Object? get formValue => _typed;
+  @override
+  bool get hasValue => _typed.isNotEmpty;
+  @override
+  bool applyValue(Object? next) =>
+      next is String && (next == _typed || setQuery(next) && _typed == next);
+  @override
+  bool setQuery(String text) {
+    final before = _typed;
+    if (!_controlsQuery) _typed = text;
+    if (super.setQuery(text)) return true;
+    _typed = before;
+    return false;
+  }
+
+  @override
+  bool clear() => applyValue('');
+  @override
+  void reset() {
+    applyValue(_initial);
+  }
+
+  @override
+  void ownerTextChanged(String next) => _typed = next;
+  void syncValue(String next) => syncQuery(next);
+  String _typed = '';
+  @override
+  List<String> get selected => const [];
+  @override
+  String get textOnDismiss => _typed;
+  @override
+  bool edit(String text, {bool composing = false}) {
+    final before = _typed;
+    if (!_controlsQuery) _typed = text;
+    if (!super.edit(text, composing: composing)) {
+      _typed = before;
+      return false;
+    }
+    return true;
+  }
+
+  @override
+  void navigated(SelectOption option) {
+    if (inlineComplete &&
+        _acceptText(option.label, SuggestionReason.navigate) &&
+        !_controlsQuery)
+      _query = option.label;
+  }
+
+  @override
+  bool choose(String value) {
+    final option = visible.where((o) => o.value == value).firstOrNull;
+    if (option == null ||
+        blocked(option) ||
+        readOnly ||
+        !_acceptText(option.label, SuggestionReason.choose))
+      return false;
+    if (!_controlsQuery) _typed = _query = option.label;
+    _highlight(null);
+    _requestOpen(false, SuggestionReason.choose);
+    _filterText = '';
+    if (submitOnSelect) {
+      _submitRequest++;
+      onSubmit?.call(_typed);
+    }
+    notifyListeners();
+    return true;
+  }
+
+  @override
+  bool handleKey(String key, {bool alt = false}) {
+    if (!disabled && !readOnly && key == 'Enter' && active == null) {
+      dismiss();
+      onSubmit?.call(query);
+      return onSubmit != null;
+    }
+    return super.handleKey(key, alt: alt);
+  }
+}

@@ -1,0 +1,905 @@
+import 'popup_geometry.dart';
+import 'dialog_layer.dart';
+import 'portal.dart';
+import 'document_scroll_lock.dart';
+import 'primitive.dart' show SdkObservationScope;
+import 'disclosure_panel.dart' show waitForElementMotion;
+import 'package:jaspr/dom.dart';
+import 'controller_view.dart';
+import 'shortcuts.dart' show appleShortcuts, shortcutPress;
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+class SdkPopover<P, R> extends StatefulComponent {
+  const SdkPopover({
+    super.key,
+    required this.id,
+    this.container,
+    required this.controller,
+    required this.trigger,
+    this.triggerShortcut,
+    this.showShortcut = false,
+    required this.label,
+    this.title,
+    this.description,
+    this.closeLabel = 'Close',
+    this.showClose = false,
+    required this.content,
+    this.payload,
+    this.side = PopupSide.bottom,
+    this.align = PopupAlign.center,
+    this.gap = 4,
+    this.alignOffset = 0,
+    this.arrowPadding = 6,
+    this.arrow,
+    this.anchorElement,
+    this.padding = 4,
+    bool? modal,
+    this.presentation = PopupPresentation.popover,
+    this.trapFocus = false,
+    this.disabled = false,
+    this.focusableWhenDisabled = false,
+    this.initialFocus = PopoverFocus.auto,
+    this.initialFocusSelector,
+    this.finalFocusSelector,
+    this.returnFocus = true,
+    this.keepMounted = false,
+    this.onOpenChangeComplete,
+  }) : modalOverride = modal;
+  final String? container, initialFocusSelector, finalFocusSelector;
+  final String id, trigger, label;
+  final String? title, description;
+  final String closeLabel;
+  final bool showClose;
+  final PopoverController<P, R> controller;
+  final String? triggerShortcut;
+  final bool showShortcut;
+  final P? payload;
+  final Component Function(P?) content;
+  final PopupSide side;
+  final PopupAlign align;
+  final web.HTMLElement? Function()? anchorElement;
+  final double gap, alignOffset, padding, arrowPadding;
+  final Component? arrow;
+  final bool? modalOverride;
+  bool get modal => modalOverride ?? false;
+  final void Function(bool)? onOpenChangeComplete;
+  final PopupPresentation presentation;
+  final bool trapFocus, disabled, focusableWhenDisabled, returnFocus;
+  final bool keepMounted;
+  final PopoverFocus initialFocus;
+  bool get _isTooltip => false;
+  String? get _href => null;
+  String? get _shortcut => triggerShortcut;
+  bool get _namesTrigger => false;
+  void Function()? get _activation => null;
+  @override
+  State<SdkPopover<P, R>> createState() => _PopoverState<P, R>();
+}
+
+class SdkTooltip<P> extends SdkPopover<P, String> {
+  SdkTooltip({
+    super.key,
+    required super.id,
+    super.container,
+    required TooltipController<P> controller,
+    required super.trigger,
+    required this.message,
+    this.onActivate,
+    this.namesTrigger = false,
+    this.shortcut,
+    super.showShortcut,
+    super.disabled,
+    Component Function(P?)? messageBuilder,
+    super.payload,
+    super.side = PopupSide.top,
+    super.align,
+    super.gap,
+    super.alignOffset,
+    super.arrow,
+    super.arrowPadding,
+    super.anchorElement,
+    super.padding,
+    super.onOpenChangeComplete,
+  }) : super(
+         controller: controller,
+         label: message,
+         content: messageBuilder ?? ((_) => Component.text(message)),
+         initialFocus: PopoverFocus.none,
+         returnFocus: false,
+       );
+  final String message;
+  final bool namesTrigger;
+  final String? shortcut;
+  final void Function()? onActivate;
+  @override
+  bool get _isTooltip => true;
+  @override
+  bool get _namesTrigger => namesTrigger;
+  @override
+  String? get _shortcut =>
+      shortcut ?? (controller as TooltipController<P>).shortcutHint;
+  @override
+  void Function()? get _activation => onActivate;
+}
+
+class SdkHoverCard<P> extends SdkPopover<P, String> {
+  const SdkHoverCard({
+    super.key,
+    required super.id,
+    super.container,
+    required HoverCardController<P> controller,
+    required super.trigger,
+    required this.href,
+    required super.content,
+    super.payload,
+    super.side,
+    super.align,
+    super.gap,
+    super.alignOffset,
+    super.arrow,
+    super.arrowPadding,
+    super.anchorElement,
+    super.padding,
+    super.disabled,
+    super.keepMounted,
+    super.onOpenChangeComplete,
+  }) : super(
+         controller: controller,
+         label: '',
+         initialFocus: PopoverFocus.none,
+         returnFocus: false,
+       );
+  final String href;
+
+  @override
+  String get _href => href;
+}
+
+final _openPopovers = <Object>[];
+
+class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
+  final modalLayer = DialogLayer();
+  final scrollLock = DocumentScrollLock();
+  final observation = ValueObservationBinding<bool>();
+
+  PopoverController<P, R> get c => component.controller;
+  web.HTMLElement? get panel =>
+      web.document.getElementById(component.id) as web.HTMLElement?;
+  web.HTMLElement? get trigger =>
+      web.document.getElementById(
+            c.activeTrigger is String
+                ? c.activeTrigger as String
+                : '${component.id}-trigger',
+          )
+          as web.HTMLElement?;
+  bool shown = false, restore = false, exiting = false, desiredOpen = false;
+  int revision = 0;
+  P? lastPayload;
+  Future<void> completed(bool open, int version, web.HTMLElement el) async {
+    await waitForElementMotion(el);
+    if (!mounted || version != revision || c.isOpen != open) return;
+    if (!open) {
+      exiting = false;
+      apply();
+      lastPayload = null;
+      setState(() {});
+    }
+    component.onOpenChangeComplete?.call(open);
+  }
+
+  late bool sheet = component.presentation == PopupPresentation.sheet;
+  bool get modal => component.modalOverride ?? sheet;
+  double? dragStart;
+  double dragOffset = 0;
+  void resolvePresentation() {
+    sheet = presentsAsSheet(
+      component.presentation,
+      width: kIsWeb ? web.window.innerWidth.toDouble() : 0,
+      coarsePointer:
+          kIsWeb && web.window.matchMedia('(pointer: coarse)').matches,
+    );
+  }
+
+  web.ResizeObserver? resize;
+  late final anchorWatch = PopupAnchorWatch(
+    position,
+    () => c.close(reason: PopupReason.anchorHidden),
+  );
+  web.HTMLElement? observedAnchor;
+  bool get top => c.isOpen && _openPopovers.lastOrNull == this;
+  bool inside(web.EventTarget? target) =>
+      target != null &&
+      (panel?.contains(target as web.Node) == true ||
+          trigger?.contains(target as web.Node) == true ||
+          target.isA<web.Element>() &&
+              (target as web.Element)
+                      .closest('[data-popover-owner]')
+                      ?.getAttribute('data-popover-owner') ==
+                  component.id);
+  static const focusable =
+      'button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])';
+  List<web.HTMLElement> get stops {
+    final found = panel?.querySelectorAll(focusable);
+    return [
+      if (found != null)
+        for (int i = 0; i < found.length; i++)
+          if ((found.item(i) as web.HTMLElement).getClientRects().length > 0)
+            found.item(i) as web.HTMLElement,
+    ];
+  }
+
+  final bridge = PopupHoverBridge();
+  web.HTMLElement? bridgeTarget;
+  late final crossing = ((web.PointerEvent e) {
+    final rect = bridgeTarget?.getBoundingClientRect();
+    if (rect == null ||
+        !bridge.move(
+          (x: e.clientX.toDouble(), y: e.clientY.toDouble()),
+          (x: rect.left, y: rect.top, width: rect.width, height: rect.height),
+          horizontal:
+              component.side == PopupSide.left ||
+              component.side == PopupSide.right,
+          onRest: leaveBridge,
+        ))
+      leaveBridge();
+  }).toJS;
+  void stopBridge() {
+    bridge.stop();
+    bridgeTarget = null;
+    if (kIsWeb)
+      web.document.removeEventListener('pointermove', crossing, true.toJS);
+  }
+
+  void leaveBridge() {
+    stopBridge();
+    c.leave();
+  }
+
+  void startBridge(web.PointerEvent event, web.HTMLElement? target) {
+    stopBridge();
+    if (!c.openOnHover ||
+        !shown ||
+        target == null ||
+        event.pointerType == 'touch') {
+      c.leave();
+      return;
+    }
+    bridgeTarget = target;
+    bridge.start((
+      x: event.clientX.toDouble(),
+      y: event.clientY.toDouble(),
+    ), leaveBridge);
+    web.document.addEventListener('pointermove', crossing, true.toJS);
+  }
+
+  void position() {
+    final el = panel, anchor = component.anchorElement?.call() ?? trigger;
+    if (!shown || el == null || anchor == null) return;
+    if (sheet) {
+      el.style.left = '0';
+      el.style.top = 'auto';
+      el.style.bottom = '0';
+      el.setAttribute('data-side', 'bottom');
+      return;
+    }
+    final bounds = anchorWatch.read(anchor);
+    if (bounds == null) return;
+    final result = positionPopup(
+      el,
+      bounds,
+      side: component.side,
+      align: component.align,
+      gap: component.gap,
+      alignOffset: component.alignOffset,
+      padding: component.padding,
+      rtl: web.window.getComputedStyle(anchor).direction == 'rtl',
+    );
+    applyPopupArrow(
+      el,
+      anchor: bounds,
+      placement: result,
+      selector: '[data-popup-arrow]',
+      padding: component.arrowPadding,
+      align: component.align,
+    );
+  }
+
+  void _portalMoved() {
+    if (!mounted || !c.isOpen) return;
+    if (panel?.matches(
+          modal && !modalLayer.managed ? ':modal' : ':popover-open',
+        ) !=
+        true) {
+      shown = false;
+      resize?.disconnect();
+      anchorWatch.clear();
+      _openPopovers.remove(this);
+    }
+    apply();
+  }
+
+  void apply() {
+    if (!mounted || !kIsWeb) return;
+    final el = panel;
+    if (el == null) return;
+    scrollLock.update(modal && (c.isOpen || exiting));
+    if (c.isOpen && !shown) {
+      shown = true;
+      _openPopovers.add(this);
+      if (modal) {
+        modalLayer.show(el as web.HTMLDialogElement, const []);
+      } else {
+        el.showPopover();
+      }
+      resize = web.ResizeObserver(
+        (() {
+          position();
+        }).toJS,
+      );
+      resize!.observe(el);
+      observedAnchor = trigger;
+      position();
+      final initialSelector = component.initialFocusSelector;
+      final initial = initialSelector == null
+          ? null
+          : el.querySelector(initialSelector) as web.HTMLElement?;
+      if (initial != null) {
+        initial.focus();
+      } else if (component.initialFocus != PopoverFocus.none)
+        (component.initialFocus == PopoverFocus.auto
+                ? stops.firstOrNull ?? el
+                : el)
+            .focus();
+    } else if (!c.isOpen && shown && !exiting) {
+      stopBridge();
+      shown = false;
+      _openPopovers.remove(this);
+      resize?.disconnect();
+      resize = null;
+      anchorWatch.clear();
+      final focused = web.document.activeElement;
+      final shouldRestore =
+          restore &&
+          component.returnFocus &&
+          (focused == null ||
+              focused == web.document.body ||
+              focused == trigger ||
+              el.contains(focused));
+      if (modal) {
+        modalLayer.release();
+        (el as web.HTMLDialogElement).close();
+      } else {
+        el.hidePopover();
+      }
+      if (shouldRestore ||
+          component.returnFocus && component.finalFocusSelector != null) {
+        final selector = component.finalFocusSelector;
+        final target = selector == null
+            ? null
+            : web.document.querySelector(selector) as web.HTMLElement?;
+        final opener = target ?? observedAnchor ?? trigger;
+        opener?.focus();
+        // Native dialog focus restoration may run after close().
+        context.binding.addPostFrameCallback(() {
+          if (mounted &&
+              !c.isOpen &&
+              web.document.activeElement == web.document.body)
+            opener?.focus();
+        });
+      }
+      restore = false;
+    } else if (shown) {
+      if (c.isOpen) observedAnchor = trigger;
+      position();
+    }
+  }
+
+  void update() {
+    if (c.isOpen) lastPayload = c.payload;
+    if (desiredOpen != c.isOpen) {
+      desiredOpen = c.isOpen;
+      final version = ++revision;
+      if (desiredOpen) {
+        exiting = false;
+        resolvePresentation();
+        if (kIsWeb)
+          context.binding.addPostFrameCallback(() {
+            if (!mounted || revision != version) return;
+            apply();
+            if (panel case final el?) completed(true, version, el);
+          });
+      } else {
+        dragStart = null;
+        dragOffset = 0;
+        stopBridge();
+        if ((kIsWeb && shown ? panel : null) case final el?) {
+          restore = modal || el.contains(web.document.activeElement);
+          el.removeAttribute('data-open');
+          el.setAttribute('data-closed', '');
+          exiting = el.getAnimations().toDart.isNotEmpty;
+          if (exiting) el.setAttribute('inert', '');
+          if (!exiting) apply();
+          completed(false, version, el);
+        }
+      }
+    }
+    setState(() {});
+    if (kIsWeb) context.binding.addPostFrameCallback(apply);
+  }
+
+  late final outside = ((web.Event event) {
+    final target = event.target;
+    if (top &&
+        !inside(target) &&
+        !(target != null &&
+            target.isA<web.Element>() &&
+            DialogLayer.isPersistent(target))) {
+      c.close(reason: PopupReason.outsidePress);
+    }
+  }).toJS;
+  late final focusOut = ((web.Event event) {
+    if (!top || DialogLayer.isPersistent(event.target)) return;
+    if (inside(event.target)) {
+      if (c case final HoverPopupController<P> hover
+          when panel?.contains(event.target as web.Node?) == true)
+        hover.focusContent();
+      return;
+    }
+    if (modal || component.trapFocus) {
+      (stops.firstOrNull ?? panel)?.focus();
+    } else {
+      c.close(reason: PopupReason.focusOut);
+    }
+  }).toJS;
+  late final key = ((web.KeyboardEvent e) {
+    if (e.defaultPrevented || e.isComposing) return;
+    final binding = component.triggerShortcut;
+    final anchor = trigger;
+    if (binding != null &&
+        !component.disabled &&
+        !e.repeat &&
+        anchor != null &&
+        !anchor.matches(':disabled') &&
+        anchor.closest('[inert],[hidden]') == null) {
+      final press = shortcutPress(e);
+      final modalLayer = web.document.activeElement?.closest(':modal');
+      if ((modalLayer == null ||
+              modalLayer == panel ||
+              modalLayer.contains(anchor)) &&
+          (!press.inInput || press.meta || press.control || press.alt) &&
+          matchesShortcut(press, binding, apple: appleShortcuts)) {
+        e.preventDefault();
+        c.pressFrom(
+          '${component.id}-trigger',
+          payload: component.payload,
+          shortcut: true,
+        );
+        return;
+      }
+    }
+    if (!top) return;
+    if (e.key == 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      c.close(reason: PopupReason.escapeKey);
+    }
+    if (e.key == 'Tab' && (modal || component.trapFocus)) {
+      final s = stops;
+      if (s.isEmpty) {
+        e.preventDefault();
+        panel?.focus();
+      } else if (e.shiftKey &&
+          (web.document.activeElement == s.first ||
+              web.document.activeElement == panel)) {
+        e.preventDefault();
+        s.last.focus();
+      } else if (!e.shiftKey && web.document.activeElement == s.last) {
+        e.preventDefault();
+        s.first.focus();
+      }
+    }
+  }).toJS;
+  late final layout = ((web.Event _) {
+    position();
+  }).toJS;
+  late final blur = ((web.Event _) {
+    if (top) c.close(reason: PopupReason.windowBlur);
+  }).toJS;
+  @override
+  void initState() {
+    super.initState();
+    if (c.isOpen) {
+      lastPayload = c.payload;
+      resolvePresentation();
+    }
+    c.addListener(update);
+    if (kIsWeb) {
+      web.document.addEventListener('pointerdown', outside, true.toJS);
+      web.document.addEventListener('focusin', focusOut, true.toJS);
+      web.document.addEventListener('keydown', key);
+      web.document.addEventListener('scroll', layout, true.toJS);
+      web.window.addEventListener('resize', layout);
+      watchPopupViewport(layout, active: true);
+      web.window.addEventListener('blur', blur);
+      context.binding.addPostFrameCallback(() {
+        if (mounted && c.isOpen) update();
+      });
+    }
+  }
+
+  @override
+  void didUpdateComponent(SdkPopover<P, R> old) {
+    super.didUpdateComponent(old);
+    if (old.controller != c) {
+      stopBridge();
+      old.controller.removeListener(update);
+      old.controller.unmount();
+      c.addListener(update);
+    }
+    if (kIsWeb) context.binding.addPostFrameCallback(apply);
+  }
+
+  @override
+  void dispose() {
+    anchorWatch.clear();
+    scrollLock.release();
+    if (kIsWeb) modalLayer.release();
+    observation.dispose();
+    stopBridge();
+    _openPopovers.remove(this);
+    resize?.disconnect();
+    c.removeListener(update);
+    c.unmount();
+    if (kIsWeb) {
+      web.document.removeEventListener('pointerdown', outside, true.toJS);
+      web.document.removeEventListener('focusin', focusOut, true.toJS);
+      web.document.removeEventListener('keydown', key);
+      web.document.removeEventListener('scroll', layout, true.toJS);
+      web.window.removeEventListener('resize', layout);
+      watchPopupViewport(layout, active: false);
+      web.window.removeEventListener('blur', blur);
+    }
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    c.bindObservation(
+      observation,
+      SdkObservationScope.of(context),
+      label: component.label,
+      payload: component.payload,
+      disabled: () =>
+          component.disabled ||
+          kIsWeb &&
+              (web.document
+                      .getElementById('${component.id}-trigger')
+                      ?.matches(':disabled') ??
+                  false),
+    );
+    final w = component;
+    return div([
+      Component.element(
+        tag: w._href == null ? 'button' : 'a',
+        id: '${w.id}-trigger',
+        attributes: {
+          'data-popover-owner': w.id,
+          if (w._href == null) 'type': 'button' else 'href': w._href!,
+          if (w.disabled && !w.focusableWhenDisabled) 'disabled': '',
+          if (w.disabled) 'aria-disabled': 'true',
+          if (!w._isTooltip && w._href == null) ...{
+            'aria-haspopup': 'dialog',
+            'aria-expanded':
+                '${c.isOpen && (c.activeTrigger == null || c.activeTrigger == '${w.id}-trigger')}',
+            'aria-controls': w.id,
+          },
+          if (w._isTooltip && w._namesTrigger) 'aria-label': w.label,
+          if (w._isTooltip && !w._namesTrigger) 'aria-describedby': w.id,
+          if (w._shortcut != null)
+            'aria-keyshortcuts': ariaKeyshortcuts(
+              w._shortcut!,
+              apple: appleShortcuts,
+            ),
+        },
+        events: {
+          'click': (_) {
+            if (!w.disabled) {
+              c.pressFrom('${w.id}-trigger', payload: w.payload);
+              w._activation?.call();
+            }
+          },
+          'focus': (event) {
+            if (c case final HoverPopupController<P> hover
+                when (event.currentTarget as web.Element).matches(
+                  ':focus-visible',
+                ))
+              hover.focusFrom('${w.id}-trigger', payload: w.payload);
+          },
+          'blur': (event) {
+            if (c case final HoverPopupController<P> hover
+                when !inside((event as web.FocusEvent).relatedTarget))
+              hover.blur();
+          },
+          'pointerenter': (e) {
+            stopBridge();
+            if (!w.disabled && (e as web.PointerEvent).pointerType != 'touch')
+              c.enterFrom('${w.id}-trigger', payload: w.payload);
+          },
+          'pointerleave': (e) => startBridge(e as web.PointerEvent, panel),
+          if (w._href != null)
+            'keydown': (event) {
+              final e = event as web.KeyboardEvent;
+              if (c.isOpen &&
+                  e.key == 'Tab' &&
+                  !e.shiftKey &&
+                  stops.isNotEmpty) {
+                e.preventDefault();
+                stops.first.focus();
+              }
+            },
+        },
+        children: [
+          .text(w.trigger),
+          if (!w._isTooltip && w.showShortcut && w._shortcut != null)
+            span(
+              attributes: {
+                'data-slot': 'popover-shortcut',
+                'aria-hidden': 'true',
+              },
+              [.text(formatShortcut(w._shortcut!, apple: appleShortcuts))],
+            ),
+        ],
+      ),
+      SdkPortal(
+        container: component.container,
+        onMount: _portalMoved,
+        child: Component.element(
+          tag: modal ? 'dialog' : 'div',
+          id: w.id,
+          attributes: {
+            if (w._href == null) 'role': w._isTooltip ? 'tooltip' : 'dialog',
+            if (w.title != null)
+              'aria-labelledby': '${w.id}-title'
+            else if (!w._isTooltip && w.label.isNotEmpty)
+              'aria-label': w.label,
+            if (w.description != null)
+              'aria-describedby': '${w.id}-description',
+            if (w._isTooltip &&
+                c is TooltipController &&
+                (c as TooltipController).pressedOpen)
+              'aria-live': 'polite',
+            if (modal) 'aria-modal': 'true',
+            if (modal && shown && (c.isOpen || exiting)) 'open': '',
+            if (c.isOpen) 'data-open': '' else 'data-closed': '',
+            if (exiting) 'inert': '',
+            if (!modal || modalLayer.managed) 'popover': 'manual',
+            'tabindex': '-1',
+            'data-slot': w._isTooltip
+                ? 'tooltip-content'
+                : w._href != null
+                ? 'hover-card-content'
+                : 'popover-content',
+            'data-presentation': sheet ? 'sheet' : 'popover',
+            'style': sheet
+                ? 'position:fixed;inset:auto 0 0;margin:0;width:100%;box-sizing:border-box;max-height:100dvh;max-width:none;overflow:auto'
+                : 'position:fixed;inset:auto;margin:0',
+          },
+          events: {
+            'pointerenter': (_) {
+              stopBridge();
+              c.enterContent();
+            },
+            'pointerleave': (e) => startBridge(e as web.PointerEvent, trigger),
+            'cancel': (e) {
+              e.preventDefault();
+              c.close(reason: PopupReason.escapeKey);
+            },
+            if (modal)
+              'pointerdown': (event) {
+                final e = event as web.PointerEvent,
+                    b = panel!.getBoundingClientRect();
+                if (e.target == panel &&
+                    (e.clientX < b.left ||
+                        e.clientX > b.right ||
+                        e.clientY < b.top ||
+                        e.clientY > b.bottom))
+                  c.close(reason: PopupReason.outsidePress);
+              },
+          },
+          children: [
+            if (sheet && c.isOpen)
+              button(
+                type: ButtonType.button,
+                attributes: {
+                  'aria-label': 'Dismiss',
+                  'data-slot': 'sheet-handle',
+                  'style': 'touch-action:none',
+                },
+                events: {
+                  'pointerdown': (e) {
+                    final p = e as web.PointerEvent;
+                    if (!p.isPrimary || p.button != 0) return;
+                    dragStart = p.clientY.toDouble();
+                    dragOffset = 0;
+                    (p.currentTarget as web.Element).setPointerCapture(
+                      p.pointerId,
+                    );
+                  },
+                  'pointermove': (e) {
+                    final start = dragStart;
+                    if (start == null) return;
+                    dragOffset = ((e as web.PointerEvent).clientY - start)
+                        .clamp(0, double.infinity);
+                    panel?.style.transform = 'translateY(${dragOffset}px)';
+                  },
+                  'pointerup': (e) {
+                    final start = dragStart;
+                    if (start == null) return;
+                    dragStart = null;
+                    final delta = (e as web.PointerEvent).clientY - start;
+                    panel?.style.removeProperty('transform');
+                    if (dismissSheetDrag(
+                      delta,
+                      panel?.getBoundingClientRect().height ?? 0,
+                    ))
+                      c.close(reason: PopupReason.swipe);
+                  },
+                  'pointercancel': (_) {
+                    dragStart = null;
+                    panel?.style.removeProperty('transform');
+                  },
+                  'click': (e) {
+                    if (dragOffset < 4) c.close(reason: PopupReason.closePress);
+                    dragOffset = 0;
+                  },
+                },
+                [.text(w.closeLabel)],
+              ),
+            if (!sheet && w.arrow != null)
+              span(
+                attributes: {
+                  'data-popup-arrow': '',
+                  'data-slot': w._isTooltip
+                      ? 'tooltip-arrow'
+                      : w._href != null
+                      ? 'hover-card-arrow'
+                      : 'popover-arrow',
+                  'aria-hidden': 'true',
+                  'style': 'position:absolute;pointer-events:none',
+                },
+                [w.arrow!],
+              ),
+            if (w.title case final title?)
+              h2(
+                id: '${w.id}-title',
+                attributes: {'data-slot': 'popover-title'},
+                [.text(title)],
+              ),
+            if (w.description case final text?)
+              p(
+                id: '${w.id}-description',
+                attributes: {'data-slot': 'popover-description'},
+                [.text(text)],
+              ),
+            if (c.isOpen || exiting || w._isTooltip || w.keepMounted)
+              w.content(c.isOpen ? c.payload : lastPayload),
+            if (w.showClose)
+              button(
+                type: ButtonType.button,
+                attributes: {'data-slot': 'popover-close'},
+                onClick: () => c.close(reason: PopupReason.closePress),
+                [.text(w.closeLabel)],
+              ),
+            if (w._isTooltip && w.showShortcut && w._shortcut != null)
+              span(
+                attributes: {
+                  'data-slot': 'tooltip-shortcut',
+                  'aria-hidden': 'true',
+                },
+                [.text(formatShortcut(w._shortcut!, apple: appleShortcuts))],
+              ),
+          ],
+        ),
+      ),
+    ]);
+  }
+}
+
+/// A separately mounted anchor for a shared popover.
+class SdkPopoverTrigger<P, R> extends StatelessComponent {
+  const SdkPopoverTrigger({
+    super.key,
+    required this.id,
+    required this.popoverId,
+    required this.controller,
+    required this.child,
+    this.payload,
+    this.disabled = false,
+    this.href,
+    this.onActivate,
+    this.tooltipLabel,
+    this.shortcutHint,
+  });
+  final String id, popoverId;
+  final String? href, tooltipLabel, shortcutHint;
+  final void Function()? onActivate;
+  final PopoverController<P, R> controller;
+  final Component child;
+  final P? payload;
+  final bool disabled;
+  @override
+  Component build(BuildContext context) => ControllerView(
+    controller: controller,
+    builder: () => Component.element(
+      tag: href == null ? 'button' : 'a',
+      id: id,
+      attributes: {
+        if (href == null) 'type': 'button' else 'href': href!,
+        if (disabled && href == null) 'disabled': '',
+        if (disabled) 'aria-disabled': 'true',
+        if ((shortcutHint ??
+                (controller is TooltipController
+                    ? (controller as TooltipController).shortcutHint
+                    : null))
+            case final keys?)
+          'aria-keyshortcuts': ariaKeyshortcuts(keys, apple: appleShortcuts),
+        if (controller is TooltipController) ...{
+          if (tooltipLabel == null)
+            'aria-describedby': popoverId
+          else
+            'aria-label': tooltipLabel!,
+        } else if (href == null) ...{
+          'aria-haspopup': 'dialog',
+          'aria-controls': popoverId,
+          'aria-expanded': (controller.isOpen && controller.activeTrigger == id)
+              .toString(),
+        },
+        'data-popover-owner': popoverId,
+      },
+      events: {
+        'click': (event) {
+          if (disabled) {
+            event.preventDefault();
+            return;
+          }
+          controller.pressFrom(id, payload: payload);
+          onActivate?.call();
+        },
+        'pointerenter': (event) {
+          if (!disabled && (event as web.PointerEvent).pointerType != 'touch')
+            controller.enterFrom(id, payload: payload);
+        },
+        'pointerleave': (_) {
+          if (controller.activeTrigger == id) controller.leave();
+        },
+        'focus': (event) {
+          if (controller case final HoverPopupController<P> hover
+              when !disabled &&
+                  (event.currentTarget as web.Element).matches(
+                    ':focus-visible',
+                  ))
+            hover.focusFrom(id, payload: payload);
+        },
+        'blur': (event) {
+          final next = (event as web.FocusEvent).relatedTarget;
+          if (next != null && next.isA<web.Element>()) {
+            final el = next as web.Element;
+            if (el
+                        .closest('[data-popover-owner]')
+                        ?.getAttribute('data-popover-owner') ==
+                    popoverId ||
+                web.document.getElementById(popoverId)?.contains(el) == true)
+              return;
+          }
+          if (controller case final HoverPopupController<P> hover
+              when controller.activeTrigger == id)
+            hover.blur();
+        },
+      },
+      children: [child],
+    ),
+  );
+}

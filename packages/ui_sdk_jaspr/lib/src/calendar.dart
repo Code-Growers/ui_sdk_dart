@@ -1,0 +1,192 @@
+import 'package:jaspr/jaspr.dart';
+import 'package:jaspr/dom.dart';
+import 'package:universal_web/web.dart' as web;
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'controller_view.dart';
+
+class SdkCalendar extends StatelessComponent {
+  const SdkCalendar({
+    super.key,
+    required this.id,
+    required this.controller,
+    CalendarLabels? labels,
+    this.dayBuilder,
+    this.observe = true,
+    this.label,
+    this.monthSelectLabel,
+    this.yearSelectLabel,
+  }) : _labels = labels;
+  final String id;
+  final bool observe;
+  final String? label;
+  final String? monthSelectLabel, yearSelectLabel;
+  final CalendarController controller;
+  final CalendarLabels? _labels;
+  CalendarLabels get labels => _labels ?? controller.labels;
+  final Component Function(DateTime, bool selected)? dayBuilder;
+  String dayId(DateTime d) => '$id-${isoDay(d)}';
+  Component cell(BuildContext context, DateTime date, DateTime month) {
+    final c = controller;
+    final outside = !CalendarController.sameMonth(date, month);
+    if (!c.showsCell(date, month)) return td([]);
+    final selected = c.isSelected(date);
+    return td(
+      attributes: {'aria-selected': '$selected'},
+      [
+        button(
+          type: ButtonType.button,
+          id: dayId(date),
+          disabled: c.disabled,
+          attributes: {
+            'aria-label': labels.day(date),
+            'tabindex': date == c.focused ? '0' : '-1',
+            if (!c.isPickable(date)) 'aria-disabled': 'true',
+            if (date == c.today) 'aria-current': 'date',
+            if (outside) 'data-outside': '',
+            if (date == c.anchor) 'data-anchor': '',
+            if (selected) 'data-selected': '',
+          },
+          onClick: () => c.press(date),
+          events: {
+            'keydown': (e) {
+              final event = e as web.KeyboardEvent;
+              if (event.key == 'Escape' && c.cancelRange()) {
+                event.preventDefault();
+                event.stopPropagation();
+                return;
+              }
+              final key = const {
+                'ArrowLeft': CalendarKey.left,
+                'ArrowRight': CalendarKey.right,
+                'ArrowUp': CalendarKey.up,
+                'ArrowDown': CalendarKey.down,
+                'Home': CalendarKey.home,
+                'End': CalendarKey.end,
+                'PageUp': CalendarKey.pageUp,
+                'PageDown': CalendarKey.pageDown,
+              }[event.key];
+              if (key == null) return;
+              event.preventDefault();
+              final rtl =
+                  web.window
+                      .getComputedStyle(event.currentTarget as web.Element)
+                      .direction ==
+                  'rtl';
+              c.focus(date);
+              c.move(key, rtl: rtl, shift: event.shiftKey);
+              context.binding.addPostFrameCallback(
+                () =>
+                    (web.document.getElementById(dayId(c.focused))
+                            as web.HTMLElement?)
+                        ?.focus(),
+              );
+            },
+          },
+          [
+            dayBuilder?.call(date, selected) ??
+                Component.text(labels.dayNumber(date)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Component grid(BuildContext context, int index) {
+    final c = controller, month = c.monthAt(index), days = c.gridAt(index);
+    return table(
+      attributes: {
+        'role': 'grid',
+        'aria-label': labels.month(month),
+        if (c.months == 1) 'aria-labelledby': '$id-heading',
+        if (c.mode != CalendarMode.single) 'aria-multiselectable': 'true',
+        if (c.readOnly) 'aria-readonly': 'true',
+      },
+      [
+        thead([
+          tr([
+            for (var i = 0; i < 7; i++)
+              th([.text(labels.weekdays[(c.weekStartsOn + i) % 7])]),
+          ]),
+        ]),
+        tbody([
+          for (var i = 0; i < days.length; i += 7)
+            tr([
+              for (final date in days.skip(i).take(7))
+                cell(context, date, month),
+            ]),
+        ]),
+      ],
+    );
+  }
+
+  @override
+  Component build(BuildContext context) => ControllerView<List<String>>(
+    controller: controller,
+    bindObservation: observe
+        ? (binding, registry) =>
+              controller.bindObservation(binding, registry, label: label)
+        : null,
+    builder: () {
+      final c = controller;
+      return div(id: id, [
+        button(
+          type: ButtonType.button,
+          disabled: !c.canPage(-1),
+          onClick: () => c.page(-1),
+          [.text(labels.previous)],
+        ),
+        span(
+          id: '$id-heading',
+          attributes: {'aria-live': 'polite'},
+          [
+            .text(
+              c.months == 1
+                  ? labels.month(c.month)
+                  : '${labels.month(c.month)} – ${labels.month(c.monthAt(c.months - 1))}',
+            ),
+          ],
+        ),
+        button(
+          type: ButtonType.button,
+          disabled: !c.canPage(1),
+          onClick: () => c.page(1),
+          [.text(labels.next)],
+        ),
+        for (final kind in CalendarChoice.values)
+          if ((kind == CalendarChoice.month
+                  ? monthSelectLabel
+                  : yearSelectLabel)
+              case final name?)
+            select(
+              disabled: c.disabled,
+              value: '${c.choiceValue(kind)}',
+              attributes: {
+                'aria-label': name,
+                'data-slot': '${kind.name}-select',
+              },
+              events: {
+                'change': (e) {
+                  final field = e.currentTarget as web.HTMLSelectElement;
+                  final picked = int.tryParse(field.value);
+                  if (picked != null) c.choosePeriod(kind, picked);
+                  field.value = '${c.choiceValue(kind)}';
+                },
+              },
+              [
+                for (final o in c.choices(kind, labels: labels))
+                  option(
+                    value: o.value,
+                    selected: o.value == '${c.choiceValue(kind)}',
+                    disabled: o.disabled,
+                    [.text(o.label)],
+                  ),
+              ],
+            ),
+        div(
+          attributes: {'data-calendar-grids': ''},
+          [for (var i = 0; i < c.months; i++) grid(context, i)],
+        ),
+      ]);
+    },
+  );
+}

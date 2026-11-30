@@ -1,0 +1,216 @@
+import 'change_request.dart';
+import 'observation.dart';
+import 'controller.dart';
+import 'toggle.dart';
+
+enum CheckReason { press, reset, restore, imperative }
+
+class CheckController<T> with ControllerNotifications {
+  CheckController({
+    required T initial,
+    required this.next,
+    this.controlled = false,
+    this.disabled = false,
+    this.readOnly = false,
+    this.required = false,
+    this.onChange,
+  }) : _value = initial,
+       _initial = initial;
+  final T Function(T) next;
+  final bool controlled, required;
+  bool disabled, readOnly;
+  bool _formDisabled = false;
+  bool get locked => disabled || _formDisabled || readOnly;
+  final void Function(ValueChange<T, CheckReason>)? onChange;
+  T _value, _initial;
+  T get value => _value;
+  int _focusRequest = 0;
+  int get focusRequest => _focusRequest;
+  void focus() {
+    if (disabled || _formDisabled) return;
+    _focusRequest++;
+    notifyListeners();
+  }
+
+  void formDisabled(bool flag) {
+    if (_formDisabled != flag) {
+      _formDisabled = flag;
+      notifyListeners();
+    }
+  }
+
+  final _request = ChangeRequest();
+  void sync(T next) => _request.sync(() {
+    if (_value == next) return;
+    _value = next;
+    notifyListeners();
+  });
+
+  void setDefault(T initial) => _initial = initial;
+  bool setChecked(T next, {CheckReason reason = CheckReason.imperative}) {
+    if (next == value ||
+        locked && reason != CheckReason.reset && reason != CheckReason.restore)
+      return false;
+    return _request.run(
+      () {
+        final change = ValueChange(next, reason);
+        onChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (!controlled) sync(next);
+      },
+    );
+  }
+
+  bool toggle() => setChecked(next(value), reason: CheckReason.press);
+  bool reset() => setChecked(_initial, reason: CheckReason.reset);
+}
+
+class CheckboxController extends CheckController<CheckState> {
+  CheckboxController({
+    super.initial = CheckState.unchecked,
+    super.disabled,
+    super.readOnly,
+    super.required,
+    super.controlled,
+    super.onChange,
+  }) : super(next: toggleCheck);
+}
+
+class SwitchController extends CheckController<bool> {
+  SwitchController({
+    super.initial = false,
+    super.disabled,
+    super.readOnly,
+    super.required,
+    super.controlled,
+    super.onChange,
+  }) : super(next: _toggle);
+  static bool _toggle(bool value) => !value;
+}
+
+class CheckboxChoice {
+  const CheckboxChoice(this.value, this.label, {this.disabled = false});
+  final String value, label;
+  final bool disabled;
+}
+
+class CheckboxGroupController with ControllerNotifications {
+  CheckboxGroupController(
+    Iterable<CheckboxChoice> items, {
+    Iterable<String> initial = const [],
+    Iterable<String>? allValues,
+    this.disabled = false,
+    this.readOnly = false,
+    this.required = false,
+    this.controlled = false,
+    this.onChange,
+  }) : items = List.unmodifiable(items),
+       allValues = List.unmodifiable(allValues ?? items.map((i) => i.value)) {
+    _initial = _ordered(initial);
+    _value = _initial;
+  }
+  final List<CheckboxChoice> items;
+  final List<String> allValues;
+  final bool disabled, readOnly, required, controlled;
+  final void Function(ValueChange<List<String>, CheckReason>)? onChange;
+  late final List<String> _initial;
+  late List<String> _value;
+  List<String> get value => _value;
+  bool checked(String id) => value.contains(id);
+  bool _locked(String id) => items.any((i) => i.value == id && i.disabled);
+  List<String> _ordered(Iterable<String> next) {
+    final ids = next.toSet();
+    return List.unmodifiable({...allValues.where(ids.contains), ...ids});
+  }
+
+  CheckState get parentState {
+    final count = allValues.where(checked).length;
+    return count == 0
+        ? CheckState.unchecked
+        : count == allValues.length
+        ? CheckState.checked
+        : CheckState.mixed;
+  }
+
+  void bindObservation(
+    ValueObservationBinding<List<String>> binding,
+    ObservationRegistry? registry, {
+    required String label,
+    bool Function()? inheritedDisabled,
+  }) {
+    binding.bind(
+      registry,
+      this,
+      component: 'checkbox-group',
+      key: 'value',
+      label: label,
+      action: 'setValue',
+      read: () => value,
+      write: setValue,
+      locked: () =>
+          disabled || readOnly || (inheritedDisabled?.call() ?? false),
+      extraActions: () => {
+        'setAll': (args) =>
+            args.length == 1 &&
+            args.single is bool &&
+            setAll(args.single as bool) &&
+            allValues
+                .where((id) => !_locked(id))
+                .every((id) => checked(id) == args.single),
+      },
+    );
+  }
+
+  final _request = ChangeRequest();
+  void sync(Iterable<String> next) => _request.sync(() {
+    _value = _ordered(next);
+    notifyListeners();
+  });
+
+  bool setValue(
+    Iterable<String> next, {
+    CheckReason reason = CheckReason.imperative,
+  }) {
+    if ((disabled || readOnly) &&
+        reason != CheckReason.reset &&
+        reason != CheckReason.restore)
+      return false;
+    final ordered = _ordered(next);
+    if (ordered.length == value.length &&
+        ordered.indexed.every((e) => e.$2 == value[e.$1]))
+      return false;
+    return _request.run(
+      () {
+        final change = ValueChange(ordered, reason);
+        onChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (!controlled) sync(ordered);
+      },
+    );
+  }
+
+  bool press(String id) =>
+      !_locked(id) &&
+      setValue(
+        checked(id) ? value.where((v) => v != id) : [...value, id],
+        reason: CheckReason.press,
+      );
+  bool setAll(bool checked, {CheckReason reason = CheckReason.imperative}) {
+    return setValue(
+      checked
+          ? [...value, ...allValues.where((id) => !_locked(id))]
+          : value.where(_locked),
+      reason: reason,
+    );
+  }
+
+  bool toggleAll() => setAll(
+    !allValues.where((id) => !_locked(id)).every(checked),
+    reason: CheckReason.press,
+  );
+  bool reset() => setValue(_initial, reason: CheckReason.reset);
+}

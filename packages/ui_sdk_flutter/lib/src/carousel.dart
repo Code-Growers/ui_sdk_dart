@@ -1,0 +1,408 @@
+import 'primitive.dart';
+import 'dart:math' as math;
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'control.dart';
+
+class SdkCarousel extends StatefulWidget {
+  const SdkCarousel({
+    super.key,
+    required this.label,
+    required this.controller,
+    required this.slideBuilder,
+    this.height = 200,
+    this.slideExtent,
+    this.showPlay = true,
+    this.previousLabel = 'Previous',
+    this.nextLabel = 'Next',
+    this.playLabel = 'Play',
+    this.stopLabel = 'Stop',
+  });
+  final String label, previousLabel, nextLabel, playLabel, stopLabel;
+  final CarouselController controller;
+  final Widget Function(int index) slideBuilder;
+  final double height;
+  final double Function(int index)? slideExtent;
+  final bool showPlay;
+  @override
+  State<SdkCarousel> createState() => _Carousel();
+}
+
+class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
+  final observation = ValueObservationBinding<int>();
+
+  CarouselController get c => widget.controller;
+  late final pages = PageController(initialPage: c.trackIndex(c.page));
+  final scroll = ScrollController();
+  final slideKeys = <int, GlobalKey>{};
+  final indicators = <int, FocusNode>{};
+  bool freeScroll = false;
+  bool attached = false;
+  void measure() {
+    if (!mounted ||
+        !c.variableSize ||
+        !scroll.hasClients ||
+        !scroll.position.hasContentDimensions)
+      return;
+    final geometry = <CarouselSlideBox>[];
+    double start = 0;
+    for (var i = 0; i < c.slideCount; i++) {
+      final size = slideKeys[i]?.currentContext?.size;
+      if (size == null) return;
+      final extent = c.vertical ? size.height : size.width;
+      geometry.add((start: start, size: extent));
+      start += extent;
+    }
+    final old = c.layout;
+    c.measure(
+      geometry,
+      viewport: scroll.position.viewportDimension,
+      maxScroll: scroll.position.maxScrollExtent,
+    );
+    if (!identical(old, c.layout)) position();
+  }
+
+  Widget measuredViewport() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => measure());
+    slideKeys.removeWhere((key, _) => key >= c.slideCount);
+    return NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: (_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => measure());
+        return false;
+      },
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n is ScrollStartNotification && n.dragDetails != null)
+            c.pause(CarouselPause.drag, true);
+          if (n is ScrollEndNotification) {
+            final offset = n.metrics.pixels,
+                extent = n.metrics.viewportDimension;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted || !c.variableSize) return;
+              c.pause(CarouselPause.drag, false);
+              final target = c.pageAfterScroll(offset, extent);
+              final before = c.page;
+              final rotated = c.offsetAfterRotation(target, offset);
+              freeScroll = c.dragFree;
+              try {
+                if (target != before) c.go(target, reason: CarouselReason.drag);
+              } finally {
+                freeScroll = false;
+              }
+              if (!c.dragFree || c.page != target) {
+                position();
+              } else if (c.page != before) {
+                if (c.rotatesMeasuredTrack) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted || c.page != target) return;
+                    position(rotated);
+                    c.onPageChangeComplete?.call(target);
+                  });
+                } else {
+                  c.onPageChangeComplete?.call(target);
+                }
+              }
+            });
+          }
+          return false;
+        },
+        child: SingleChildScrollView(
+          controller: scroll,
+          scrollDirection: c.vertical ? Axis.vertical : Axis.horizontal,
+          physics: c.drag ? null : const NeverScrollableScrollPhysics(),
+          child: Flex(
+            direction: c.vertical ? Axis.vertical : Axis.horizontal,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final i in List.generate(c.slideCount, c.slideAtTrackIndex))
+                SizeChangedLayoutNotifier(
+                  key: ValueKey(i),
+                  child: SizedBox(
+                    key: slideKeys.putIfAbsent(i, GlobalKey.new),
+                    width: c.vertical ? null : widget.slideExtent?.call(i),
+                    height: c.vertical ? widget.slideExtent?.call(i) : null,
+                    child: Semantics(
+                      label: '${i + 1} / ${c.slideCount}',
+                      child: widget.slideBuilder(i),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  late int lastPage;
+  void attach() {
+    c.attach(
+      reducedMotion: MediaQuery.maybeOf(context)?.disableAnimations ?? false,
+    );
+    attached = true;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    lastPage = c.page;
+    WidgetsBinding.instance.addObserver(this);
+    c.addListener(update);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!attached) attach();
+    c.pause(CarouselPause.offscreen, !TickerMode.valuesOf(context).enabled);
+  }
+
+  @override
+  void didUpdateWidget(SdkCarousel old) {
+    super.didUpdateWidget(old);
+    if (old.controller != c) {
+      old.controller.removeListener(update);
+      old.controller.detach();
+      c.addListener(update);
+      attach();
+      update();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) =>
+      c.pause(CarouselPause.hidden, state != AppLifecycleState.resumed);
+  void position([double? restored]) {
+    if (c.variableSize) {
+      if (mounted &&
+          scroll.hasClients &&
+          scroll.position.hasContentDimensions) {
+        final offset =
+            (restored ?? c.offsetFor(scroll.position.viewportDimension)).clamp(
+              0.0,
+              scroll.position.maxScrollExtent,
+            );
+        if ((offset - scroll.offset).abs() > .01) scroll.jumpTo(offset);
+      }
+      return;
+    }
+    if (mounted &&
+        pages.hasClients &&
+        pages.position.hasContentDimensions &&
+        pages.page?.round() != c.trackIndex(c.page))
+      pages.jumpToPage(c.trackIndex(c.page));
+  }
+
+  void update() {
+    if (!mounted) return;
+    setState(() {});
+    if (lastPage != c.page) {
+      lastPage = c.page;
+      if (!freeScroll)
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            position();
+            c.onPageChangeComplete?.call(c.page);
+          }
+        });
+    }
+  }
+
+  @override
+  void dispose() {
+    observation.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    c.removeListener(update);
+    c.detach();
+    for (final node in indicators.values) node.dispose();
+    pages.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  Widget button(String label, VoidCallback? action, {bool? selected}) =>
+      SdkActionControl(
+        button: true,
+        activate: action,
+        selected: selected,
+        child: Text(label),
+      );
+  Widget indicator(int index) {
+    final node = indicators.putIfAbsent(index, FocusNode.new)
+      ..skipTraversal = index != c.page;
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (_, event) {
+        if (event is KeyUpEvent) return KeyEventResult.ignored;
+        final target = c.indicatorTarget(
+          index,
+          event.logicalKey.keyLabel.replaceAll(' ', ''),
+          rtl: Directionality.of(context) == TextDirection.rtl,
+        );
+        if (target == null) return KeyEventResult.ignored;
+        c.go(target, reason: CarouselReason.keyboard);
+        indicators[c.page]?.requestFocus();
+        return KeyEventResult.handled;
+      },
+      child: SdkActionControl(
+        focusNode: node,
+        button: true,
+        selected: index == c.page,
+        activate: () => c.go(index, reason: CarouselReason.indicator),
+        child: Text('Page ${index + 1}'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.controller;
+    observation.bind(
+      SdkObservationScope.of(context),
+      m,
+      component: 'carousel',
+      extraActions: m.observationActions,
+      key: 'page',
+      action: 'setPage',
+      read: () => m.page,
+      write: m.go,
+      locked: () => m.disabled,
+      label: widget.label,
+    );
+
+    if (c.disabled)
+      return Column(
+        children: [
+          for (var i = 0; i < c.slideCount; i++) widget.slideBuilder(i),
+        ],
+      );
+    return Semantics(
+      container: true,
+      label: widget.label,
+      child: MouseRegion(
+        onEnter: (_) => c.pause(CarouselPause.hover, true),
+        onExit: (_) => c.pause(CarouselPause.hover, false),
+        child: Focus(
+          onFocusChange: (focus) {
+            if (focus &&
+                FocusManager.instance.highlightMode ==
+                    FocusHighlightMode.traditional)
+              c.setPlaying(false, reason: CarouselReason.focus);
+          },
+          onKeyEvent: (_, e) {
+            if (e is KeyUpEvent) return KeyEventResult.ignored;
+            final key = {
+              LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
+              LogicalKeyboardKey.arrowRight: 'ArrowRight',
+              LogicalKeyboardKey.arrowDown: 'ArrowDown',
+              LogicalKeyboardKey.arrowUp: 'ArrowUp',
+              LogicalKeyboardKey.home: 'Home',
+              LogicalKeyboardKey.end: 'End',
+            }[e.logicalKey];
+            return key != null &&
+                    c.key(
+                      key,
+                      rtl: Directionality.of(context) == TextDirection.rtl,
+                    )
+                ? KeyEventResult.handled
+                : KeyEventResult.ignored;
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.showPlay)
+                button(
+                  c.playing ? widget.stopLabel : widget.playLabel,
+                  () => c.setPlaying(!c.playing),
+                ),
+              SizedBox(
+                height: widget.height,
+                child: c.variableSize
+                    ? measuredViewport()
+                    : NotificationListener<ScrollNotification>(
+                        onNotification: (n) {
+                          if (n is ScrollStartNotification &&
+                              n.dragDetails != null)
+                            c.pause(CarouselPause.drag, true);
+                          if (n is ScrollEndNotification) {
+                            final next = pages.hasClients
+                                ? c.pageAfterScroll(
+                                    pages.offset,
+                                    pages.position.viewportDimension,
+                                  )
+                                : null;
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (!mounted) return;
+                              c.pause(CarouselPause.drag, false);
+                              if (next != null && next != c.page) {
+                                c.go(next, reason: CarouselReason.drag);
+                                position();
+                              }
+                            });
+                          }
+                          return false;
+                        },
+                        child: PageView.builder(
+                          controller: pages,
+                          scrollDirection: c.vertical
+                              ? Axis.vertical
+                              : Axis.horizontal,
+                          physics: c.drag
+                              ? null
+                              : const NeverScrollableScrollPhysics(),
+                          itemCount: c.pageCount,
+                          findChildIndexCallback: (key) =>
+                              key is ValueKey<int> && key.value < c.pageCount
+                              ? c.trackIndex(key.value)
+                              : null,
+                          itemBuilder: (_, physical) {
+                            final p = c.logicalIndex(physical);
+                            return Flex(
+                              key: ValueKey(p),
+                              direction: c.vertical
+                                  ? Axis.vertical
+                                  : Axis.horizontal,
+                              children: [
+                                for (
+                                  var i = p * c.perPage;
+                                  i <
+                                      math.min(
+                                        (p + 1) * c.perPage,
+                                        c.slideCount,
+                                      );
+                                  i++
+                                )
+                                  Expanded(
+                                    child: Semantics(
+                                      label: '${i + 1} / ${c.slideCount}',
+                                      child: widget.slideBuilder(i),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  button(
+                    widget.previousLabel,
+                    c.canStep(-1) ? () => c.step(-1) : null,
+                  ),
+                  button(
+                    widget.nextLabel,
+                    c.canStep(1) ? () => c.step(1) : null,
+                  ),
+                  for (var i = 0; i < c.pageCount; i++) indicator(i),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

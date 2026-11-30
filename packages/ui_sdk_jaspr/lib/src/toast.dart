@@ -1,0 +1,428 @@
+import 'dart:async';
+import 'dialog_layer.dart';
+import 'primitive.dart' show SdkObservationScope;
+import 'disclosure_panel.dart' show waitForElementMotion;
+import 'shortcuts.dart';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+class SdkToastRegion extends StatefulComponent {
+  const SdkToastRegion({
+    super.key,
+    required this.id,
+    required this.toaster,
+    this.label = 'Notifications',
+    this.closeLabel = 'Close',
+    this.pendingAnnouncement = 'Loading',
+    this.maxVisible = 3,
+    this.side = ToastSide.bottom,
+    this.align = ToastAlign.end,
+    this.shortcut = 'F6',
+    this.expanded = false,
+    this.placed = false,
+  });
+  final Toaster toaster;
+  final String id, label, closeLabel, pendingAnnouncement;
+  final String? shortcut;
+  final int maxVisible;
+  final ToastSide side;
+  final ToastAlign align;
+  final bool expanded, placed;
+  @override
+  State<SdkToastRegion> createState() => _Region();
+}
+
+class _Region extends State<SdkToastRegion> {
+  late ToastRegionController region;
+  final observation = ValueObservationBinding<List<String>>();
+  void Function()? releaseLayer;
+  void syncLayer() {
+    if (!mounted) return;
+    final element = root as web.HTMLElement?;
+    if (element == null) return;
+    if (component.placed && region.items.isNotEmpty) {
+      if (!element.matches(':popover-open')) element.showPopover();
+      releaseLayer ??= DialogLayer.keepPersistent(element);
+    } else if (releaseLayer != null) {
+      final release = releaseLayer!;
+      releaseLayer = null;
+      if (element.matches(':popover-open')) element.hidePopover();
+      release();
+    }
+  }
+
+  web.HTMLElement? previous;
+  ({int pointer, double x, double y, double time})? drag;
+  web.Element? get root => web.document.getElementById(component.id);
+  String itemId(String id) => '${component.id}-${Uri.encodeComponent(id)}';
+  void focusFirst() {
+    if (region.visible.firstOrNull case final t?)
+      (web.document.getElementById(itemId(t.id)) as web.HTMLElement?)?.focus();
+  }
+
+  void restore() {
+    if (previous?.isConnected == true) previous?.focus();
+    previous = null;
+  }
+
+  void refresh() {
+    if (kIsWeb && root?.contains(web.document.activeElement) == true) {
+      final id = web.document.activeElement
+          ?.closest('[data-toast]')
+          ?.getAttribute('data-toast');
+      if (id != null && !region.visible.any((t) => t.id == id))
+        context.binding.addPostFrameCallback(() {
+          if (mounted) {
+            if (region.visible.isEmpty) {
+              restore();
+            } else {
+              focusFirst();
+            }
+          }
+        });
+    }
+    setState(() {});
+  }
+
+  void listen() {
+    region = ToastRegionController(
+      component.toaster,
+      maxVisible: component.maxVisible,
+    );
+    if (kIsWeb) region.attach();
+    region.addListener(refresh);
+  }
+
+  late final shortcut = ((web.KeyboardEvent e) {
+    final keys = component.shortcut;
+    if (e.defaultPrevented ||
+        keys == null ||
+        e.repeat ||
+        region.visible.isEmpty ||
+        !matchesShortcut(shortcutPress(e), keys, apple: appleShortcuts))
+      return;
+    e.preventDefault();
+    if (root?.contains(web.document.activeElement) == true) {
+      restore();
+    } else {
+      previous = web.document.activeElement as web.HTMLElement?;
+      focusFirst();
+    }
+  }).toJS;
+  late final blur = ((web.Event _) => region.pause('window')).toJS,
+      focus = ((web.Event _) => region.resume('window')).toJS;
+  late final visibility = ((web.Event _) {
+    if (web.document.hidden) {
+      region.pause('page');
+    } else {
+      region.resume('page');
+    }
+  }).toJS;
+  @override
+  void initState() {
+    super.initState();
+    listen();
+    if (kIsWeb) {
+      web.document.addEventListener('keydown', shortcut);
+      web.document.addEventListener('visibilitychange', visibility);
+      web.window.addEventListener('blur', blur);
+      web.window.addEventListener('focus', focus);
+      if (web.document.hidden) region.pause('page');
+    }
+  }
+
+  @override
+  void didUpdateComponent(SdkToastRegion old) {
+    super.didUpdateComponent(old);
+    if (old.toaster != component.toaster) {
+      region.dispose();
+      exiting.clear();
+      heights.clear();
+      listen();
+    } else {
+      region.maxVisible = component.maxVisible;
+    }
+  }
+
+  @override
+  void dispose() {
+    releaseLayer?.call();
+    observation.dispose();
+    region.dispose();
+    if (kIsWeb) {
+      web.document.removeEventListener('keydown', shortcut);
+      web.document.removeEventListener('visibilitychange', visibility);
+      web.window.removeEventListener('blur', blur);
+      web.window.removeEventListener('focus', focus);
+    }
+    observer?.disconnect();
+    super.dispose();
+  }
+
+  web.ResizeObserver? observer;
+  final observed = <web.HTMLElement>{};
+  final heights = <String, double>{};
+  final exiting = <String, ({ToastEntry entry, Object token})>{};
+  void measure() {
+    final container = root as web.HTMLElement?;
+    if (!mounted || container == null) return;
+    double offset = 0;
+    for (final row in region.items.where((r) => !r.leaving)) {
+      final el =
+          web.document.getElementById(itemId(row.toast.id)) as web.HTMLElement?;
+      if (el == null) continue;
+      if (row.index == 0 ||
+          component.expanded ||
+          region.expanded ||
+          !heights.containsKey(row.toast.id)) {
+        heights[row.toast.id] = el.offsetHeight.toDouble();
+      }
+      final height = heights[row.toast.id]!;
+      el.style.setProperty('--toast-index', '${row.index}');
+      el.style.setProperty('--toast-height', '${height}px');
+      el.style.setProperty('--toast-offset', '${offset}px');
+      if (row.index == 0)
+        container.style.setProperty('--toast-front-height', '${height}px');
+      offset += height;
+    }
+    container.style.setProperty('--toast-stack-height', '${offset}px');
+    container.style.setProperty('--toast-count', '${region.visible.length}');
+    if (region.visible.isEmpty)
+      container.style.setProperty('--toast-front-height', '0px');
+  }
+
+  void observe() {
+    if (!mounted) return;
+    observer ??= web.ResizeObserver((() => measure()).toJS);
+    final current = <web.HTMLElement>{};
+    for (final row in region.items) {
+      final t = row.toast;
+      final el = web.document.getElementById(itemId(t.id)) as web.HTMLElement?;
+      if (el == null) continue;
+      current.add(el);
+      if (row.leaving) {
+        if (!identical(exiting[t.id]?.entry, t)) {
+          final token = Object();
+          exiting[t.id] = (entry: t, token: token);
+          waitForElementMotion(el).then((_) {
+            if (mounted && identical(exiting[t.id]?.token, token))
+              region.finishExit(t);
+          });
+        }
+      } else {
+        exiting.remove(t.id);
+      }
+    }
+    final ids = region.items.map((r) => r.toast.id).toSet();
+    heights.removeWhere((id, _) => !ids.contains(id));
+    exiting.removeWhere((id, _) => !ids.contains(id));
+    for (final el in observed.difference(current)) observer!.unobserve(el);
+    for (final el in current.difference(observed)) observer!.observe(el);
+    observed
+      ..clear()
+      ..addAll(current);
+    measure();
+  }
+
+  Component item(ToastEntry t, int index, bool leaving) {
+    final w = component,
+        c = w.toaster,
+        id = itemId(t.id),
+        pending = c.pending(t.id);
+    Component action(ToastAction a, bool cancel) {
+      final link = a.href != null;
+      return Component.element(
+        tag: link ? 'a' : 'button',
+        attributes: {
+          if (link) 'href': a.href! else 'type': 'button',
+          if (pending) 'aria-busy': 'true',
+          if (pending) 'aria-disabled': 'true',
+        },
+        events: {
+          'click': (e) {
+            if (pending) {
+              e.preventDefault();
+              return;
+            }
+            c.activate(t.id, cancel: cancel);
+          },
+        },
+        children: [.text(a.label)],
+      );
+    }
+
+    return div(
+      id: id,
+      key: ValueKey(t.id),
+      attributes: {
+        'data-toast': t.id,
+        'data-slot': 'toast-root',
+        'data-type': t.type.name,
+        'tabindex': leaving ? '-1' : '0',
+        if (leaving) ...{
+          'data-ending-style': '',
+          'data-leaving': '',
+          'aria-hidden': 'true',
+          'inert': '',
+        } else
+          'data-open': '',
+        'aria-labelledby': '$id-title',
+        if (t.description != null) 'aria-describedby': '$id-description',
+        if (index == 0) 'data-front': '',
+        if (t.dismissible) 'style': 'touch-action:none',
+      },
+      events: {
+        'keydown': (event) {
+          final e = event as web.KeyboardEvent;
+          if (e.key == 'Escape' && t.dismissible) {
+            e.preventDefault();
+            e.stopPropagation();
+            c.dismiss(t.id, reason: ToastDismissReason.escapeKey);
+          }
+        },
+        'pointerdown': (event) {
+          final e = event as web.PointerEvent;
+          if (!t.dismissible ||
+              e.button != 0 ||
+              (e.target as web.Element).closest('button,a') != null)
+            return;
+          drag = (
+            pointer: e.pointerId,
+            x: e.clientX.toDouble(),
+            y: e.clientY.toDouble(),
+            time: e.timeStamp,
+          );
+          (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
+          region.pause('swipe');
+        },
+        'pointermove': (event) {
+          final e = event as web.PointerEvent, d = drag;
+          if (d == null || e.pointerId != d.pointer) return;
+          final el = e.currentTarget as web.HTMLElement;
+          el.setAttribute('data-swiping', '');
+          el.style.setProperty('--toast-swipe-x', '${e.clientX - d.x}px');
+          el.style.setProperty('--toast-swipe-y', '${e.clientY - d.y}px');
+        },
+        'pointerup': (event) {
+          final e = event as web.PointerEvent, d = drag;
+          if (d == null || d.pointer != e.pointerId) return;
+          final dx = e.clientX - d.x,
+              dy = e.clientY - d.y,
+              ms = (e.timeStamp - d.time).clamp(1, 1e10);
+          drag = null;
+          region.resume('swipe');
+          if (toastSwipeDismisses(
+            dx,
+            dy,
+            vx: dx / ms,
+            vy: dy / ms,
+            side: w.side,
+            align: w.align,
+            rtl:
+                web.window
+                    .getComputedStyle(e.currentTarget as web.Element)
+                    .direction ==
+                'rtl',
+          ))
+            c.dismiss(t.id, reason: ToastDismissReason.swipe);
+        },
+        'lostpointercapture': (event) {
+          final el = event.currentTarget as web.HTMLElement;
+          el.removeAttribute('data-swiping');
+          el.style.removeProperty('--toast-swipe-x');
+          el.style.removeProperty('--toast-swipe-y');
+          if (drag != null) {
+            drag = null;
+            region.resume('swipe');
+          }
+        },
+      },
+      [
+        div(
+          key: ValueKey(t.version),
+          attributes: {
+            'role': t.assertive ? 'alert' : 'status',
+            'aria-atomic': 'true',
+          },
+          [
+            div(id: '$id-title', [.text(t.title)]),
+            if (t.description != null)
+              div(id: '$id-description', [.text(t.description!)]),
+          ],
+        ),
+        if (t.action case final a?) action(a, false),
+        if (t.dismissible && t.cancel != null) action(t.cancel!, true),
+        if (t.dismissible && t.cancel == null)
+          button(
+            type: ButtonType.button,
+            onClick: () =>
+                c.dismiss(t.id, reason: ToastDismissReason.closePress),
+            [.text(w.closeLabel)],
+          ),
+      ],
+    );
+  }
+
+  @override
+  Component build(BuildContext context) {
+    region.bindObservation(
+      observation,
+      SdkObservationScope.of(context),
+      label: component.label,
+    );
+    final w = component, toasts = region.visible;
+    if (kIsWeb)
+      context.binding.addPostFrameCallback(() {
+        syncLayer();
+        observe();
+      });
+    return div(
+      id: w.id,
+      attributes: {
+        'data-slot': 'toast-region',
+        if (w.placed) ...{
+          'popover': 'manual',
+          'style':
+              'position:fixed;inset:auto;margin:0;padding:0;border:0;background:transparent;${w.side.name}:0;'
+              '${switch (w.align) {
+                ToastAlign.start => "inset-inline-start:0",
+                ToastAlign.end => "inset-inline-end:0",
+                ToastAlign.center => "inset-inline:0;margin-inline:auto",
+              }}',
+        },
+        'data-side': w.side.name,
+        'data-align': w.align.name,
+        if (toasts.isNotEmpty) ...{
+          'role': 'region',
+          'aria-label': w.label,
+          if (w.shortcut != null)
+            'aria-keyshortcuts': ariaKeyshortcuts(
+              w.shortcut!,
+              apple: appleShortcuts,
+            ),
+        },
+        if (w.expanded || region.expanded) 'data-expanded': '',
+      },
+      events: {
+        'pointerenter': (_) => region.pause('hover'),
+        'pointerleave': (_) => region.resume('hover'),
+        'focusin': (_) => scheduleMicrotask(() {
+          if (mounted && root?.contains(web.document.activeElement) == true)
+            region.pause('focus');
+        }),
+        'focusout': (_) => scheduleMicrotask(() {
+          if (mounted && root?.contains(web.document.activeElement) != true)
+            region.resume('focus');
+        }),
+      },
+      [
+        for (final r in region.items) item(r.toast, r.index, r.leaving),
+        if (region.announcePending)
+          span(attributes: {'role': 'status'}, [.text(w.pendingAnnouncement)]),
+      ],
+    );
+  }
+}

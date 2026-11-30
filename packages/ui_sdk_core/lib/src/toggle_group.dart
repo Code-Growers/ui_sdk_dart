@@ -1,0 +1,172 @@
+import 'change_request.dart';
+import 'observation.dart';
+import 'controller.dart';
+import 'toolbar.dart';
+import 'toggle_primitive.dart';
+
+enum ToggleGroupReason { itemPress, imperative }
+
+class ToggleItem {
+  const ToggleItem(
+    this.value,
+    this.label, {
+    this.disabled = false,
+    this.onChange,
+  });
+  final String value, label;
+  final bool disabled;
+  final void Function(ValueChange<bool, PressReason>)? onChange;
+}
+
+class ToggleGroupController with ControllerNotifications {
+  ToggleGroupController(
+    Iterable<ToggleItem> items, {
+    Iterable<String> initial = const [],
+    this.multiple = false,
+    this.deselectable = true,
+    this.disabled = false,
+    this.controlled = false,
+    bool vertical = false,
+    bool loop = true,
+    this.onChange,
+  }) : items = List.unmodifiable(items) {
+    roving = ToolbarController(
+      this.items.map(
+        (i) => ToolbarItem.button(i.value, i.label, disabled: i.disabled),
+      ),
+      vertical: vertical,
+      loop: loop,
+      disabled: disabled,
+    );
+    _value = _ordered(initial);
+    _preferSelected();
+    roving.addListener(notifyListeners);
+  }
+  final List<ToggleItem> items;
+  final bool multiple, deselectable, disabled, controlled;
+  late final ToolbarController roving;
+  final void Function(ValueChange<List<String>, ToggleGroupReason>)? onChange;
+  late List<String> _value;
+  List<String> get value => _value;
+  String? get active => roving.active;
+  bool _focused = false;
+
+  /// Gives the enclosing toolbar one roving focus order across these toggles
+  /// and its other controls. This controller continues to own selection.
+  ToolbarGroup asToolbarGroup(String label) => ToolbarGroup(label, [
+    for (final item in items)
+      ToolbarItem.button(
+        item.value,
+        item.label,
+        disabled: item.disabled,
+        pressed: () => pressed(item.value),
+        changes: this,
+        onActivate: () => press(item.value),
+      ),
+  ], disabled: disabled);
+  bool pressed(String id) => value.contains(id);
+  void _preferSelected() {
+    if (_focused) return;
+    final preferred =
+        items
+            .where((i) => pressed(i.value) && !disabled && !i.disabled)
+            .firstOrNull ??
+        items.where((i) => !disabled && !i.disabled).firstOrNull ??
+        items.firstOrNull;
+    if (preferred != null) roving.didFocus(preferred.value);
+  }
+
+  List<String> _ordered(Iterable<String> selected) {
+    final ids = selected.toSet(), present = items.map((i) => i.value).toSet();
+    final sorted = [
+      ...present.where(ids.contains),
+      ...ids.where((id) => !present.contains(id)),
+    ];
+    return List.unmodifiable(multiple ? sorted : sorted.take(1));
+  }
+
+  void bindObservation(
+    ValueObservationBinding<List<String>> binding,
+    ObservationRegistry? registry, {
+    required String label,
+    bool Function()? inheritedDisabled,
+  }) {
+    binding.bind(
+      registry,
+      this,
+      component: 'toggle-group',
+      key: 'value',
+      label: label,
+      action: 'setValue',
+      read: () => value,
+      write: setValue,
+      locked: () => disabled || (inheritedDisabled?.call() ?? false),
+      extraActions: () => {
+        'toggle': (args) {
+          if (args.length != 1 || args.single is! String) return false;
+          final key = args.single as String, next = !pressed(key);
+          return setPressed(key, next) && pressed(key) == next;
+        },
+      },
+    );
+  }
+
+  final _request = ChangeRequest();
+  void sync(Iterable<String> next) => _request.sync(() {
+    _value = _ordered(next);
+    _preferSelected();
+    notifyListeners();
+  });
+
+  void didFocus(String key) {
+    _focused = true;
+    roving.didFocus(key);
+  }
+
+  bool setValue(
+    Iterable<String> next, {
+    ToggleGroupReason reason = ToggleGroupReason.imperative,
+  }) {
+    if (disabled) return false;
+    final ordered = _ordered(next);
+    if (ordered.length == value.length &&
+        ordered.indexed.every((e) => e.$2 == value[e.$1]))
+      return false;
+    return _request.run(
+      () {
+        final change = ValueChange(ordered, reason);
+        onChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (!controlled) sync(ordered);
+      },
+    );
+  }
+
+  bool setPressed(
+    String key,
+    bool pressed, {
+    PressReason reason = PressReason.imperative,
+  }) {
+    final item = items.where((i) => i.value == key).firstOrNull;
+    if (disabled ||
+        item?.disabled == true ||
+        this.pressed(key) == pressed ||
+        !pressed && !multiple && !deselectable)
+      return false;
+    final change = ValueChange(pressed, reason);
+    item?.onChange?.call(change);
+    if (change.cancelled) return false;
+    return setValue(
+      [if (multiple) ...value.where((v) => v != key), if (pressed) key],
+      reason: reason == PressReason.press
+          ? ToggleGroupReason.itemPress
+          : ToggleGroupReason.imperative,
+    );
+  }
+
+  bool press(String key) =>
+      setPressed(key, !pressed(key), reason: PressReason.press);
+  void dispose() => roving.removeListener(notifyListeners);
+}

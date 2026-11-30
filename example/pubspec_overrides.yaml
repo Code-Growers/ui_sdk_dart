@@ -1,0 +1,3 @@
+dependency_overrides:
+  ui_sdk_core:
+    path: ../packages/ui_sdk_core

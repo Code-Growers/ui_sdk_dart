@@ -1,0 +1,211 @@
+@TestOn('browser')
+library;
+
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/web.dart' as web;
+
+void main() {
+  testClient(
+    'an application editor uses the supplied caret and native keyboard',
+    (tester) async {
+      web.HTMLInputElement? field() =>
+          web.document.getElementById('external-mention')
+              as web.HTMLInputElement?;
+      late void Function(EditorChange) notify;
+      final model = TriggerMenuController.withEditor(
+        TextEditorAdapter(
+          text: () => field()?.value ?? '',
+          selection: () {
+            final editor = field();
+            if (editor == null) return null;
+            return (
+              start: editor.selectionStart ?? 0,
+              end: editor.selectionEnd ?? 0,
+            );
+          },
+          rectAt: (_) => (x: 160, y: 120, width: 0, height: 15),
+          replace: (start, end, content, _) {
+            field()!.setRangeText(content.label, start, end, 'end');
+            return true;
+          },
+          subscribe: (listener) {
+            notify = listener;
+            return () {};
+          },
+        ),
+        const [
+          TriggerDefinition(
+            '@',
+            items: [SelectOption('ada', 'Ada', group: 'People')],
+          ),
+        ],
+      );
+      tester.pumpComponent(
+        SdkTriggerMenu(
+          id: 'external-mention',
+          label: 'External',
+          controller: model,
+          keepMounted: true,
+          alignOffset: 8,
+          arrow: .text('^'),
+          itemBuilder: (item, _) => strong([.text(item.label)]),
+          editorBuilder: (attributes) => input(
+            type: InputType.text,
+            attributes: attributes,
+            events: {'input': (_) => notify(EditorChange.userInput)},
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      final editor = field()!..focus();
+      editor.value = '@ad';
+      editor.setSelectionRange(3, 3);
+      editor.dispatchEvent(web.Event('input'));
+      await pumpEventQueue();
+      expect(editor.getAttribute('aria-expanded'), 'true');
+      final popup = web.document.getElementById(
+        'external-mention-suggestions-panel',
+      )!;
+      expect(popup.getBoundingClientRect().top, closeTo(139, 1));
+      expect(popup.getBoundingClientRect().left, closeTo(168, 1));
+      expect(
+        popup.querySelector('[role=group]')?.getAttribute('aria-label'),
+        'People',
+      );
+      expect(popup.querySelector('[role=option] strong')?.textContent, 'Ada');
+      expect(
+        popup
+            .querySelector('[data-slot=trigger-menu-arrow]')
+            ?.getAttribute('data-side'),
+        'bottom',
+      );
+      editor.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Enter', bubbles: true, cancelable: true),
+        ),
+      );
+      await pumpEventQueue();
+      expect(editor.value, '@Ada ');
+      expect(editor.selectionStart, 5);
+      expect(editor.getAttribute('aria-expanded'), 'false');
+      expect(popup.isConnected, true);
+      expect(popup.hasAttribute('hidden'), true);
+      model.dispose();
+    },
+  );
+
+  testClient(
+    'caret popup stays inert in its portal until the closing animation finishes',
+    (tester) async {
+      final c = TriggerMenuController(TokenInputController(), const [
+        TriggerDefinition('@', items: [SelectOption('ada', 'Ada')]),
+      ]);
+      final completed = <bool>[];
+      tester.pumpComponent(
+        div([
+          Component.element(
+            tag: 'style',
+            children: [
+              .text(
+                '@keyframes triggerExit{to{opacity:0}} [data-slot=trigger-menu-content][data-closed]:not([hidden]){animation:triggerExit 10s linear}',
+              ),
+            ],
+          ),
+          div(id: 'suggestion-target', []),
+          SdkTriggerMenu(
+            id: 'mention',
+            label: 'Mention',
+            controller: c,
+            container: '#suggestion-target',
+            onOpenChangeComplete: completed.add,
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      c.openTrigger();
+      await pumpEventQueue();
+      final panel =
+          web.document.querySelector(
+                '#suggestion-target [data-slot=trigger-menu-content]',
+              )
+              as web.HTMLElement;
+      expect(completed, [true]);
+      final textbox = web.document.getElementById('mention')!;
+      expect(textbox.getAttribute('role'), 'textbox');
+      expect(textbox.hasAttribute('aria-expanded'), false);
+      expect(textbox.hasAttribute('aria-activedescendant'), false);
+      c.move(1);
+      await pumpEventQueue();
+      expect(
+        textbox.getAttribute('aria-activedescendant'),
+        panel.querySelector('[role=option]')?.id,
+      );
+      c.dismiss();
+      await pumpEventQueue();
+      expect(panel.hasAttribute('inert'), true);
+      expect(panel.querySelector('[role=option]')?.textContent, 'Ada');
+      for (final motion in panel.getAnimations().toDart) {
+        motion.finish();
+      }
+      await pumpEventQueue();
+      expect(panel.isConnected, false);
+      expect(completed, [true, false]);
+      c.dispose();
+    },
+  );
+
+  testClient(
+    'plain text editor collects arguments then restores the caret after insertion',
+    (tester) async {
+      final c = TriggerMenuController(TokenInputController(), const [
+        TriggerDefinition(
+          '/',
+          items: [
+            TriggerOption(
+              'send',
+              'Send',
+              arguments: [TriggerArgument('person', required: true)],
+            ),
+          ],
+        ),
+      ], plainText: true);
+      tester.pumpComponent(
+        SdkTriggerMenu(controller: c, id: 'edit', label: 'Message'),
+      );
+      await pumpEventQueue();
+      final el = web.document.getElementById('edit') as web.HTMLInputElement;
+      el.focus();
+      void enter(String value) {
+        el.value = value;
+        el.setSelectionRange(value.length, value.length);
+        el.dispatchEvent(web.Event('input'));
+      }
+
+      void choose() => el.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Enter', bubbles: true, cancelable: true),
+        ),
+      );
+      enter('Use /s');
+      await pumpEventQueue();
+      choose();
+      await pumpEventQueue();
+      expect(el.value, 'Use /Send ');
+      expect(c.hint, 'person');
+      enter('Use /Send Alex');
+      await pumpEventQueue();
+      choose();
+      await pumpEventQueue();
+      expect(el.value, 'Use /Send Alex ');
+      expect(el.selectionStart, el.value.length);
+      expect(c.open, false);
+      expect(c.editor.value.whereType<InputToken>(), isEmpty);
+    },
+  );
+}

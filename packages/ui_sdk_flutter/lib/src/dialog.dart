@@ -1,0 +1,624 @@
+import 'persistent_overlay.dart';
+import 'field.dart' show SdkFieldSet;
+import 'primitive.dart' show SdkObservationScope;
+import 'dart:async';
+import 'shortcuts.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
+import 'dart:ui' show SemanticsRole;
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'control.dart';
+import 'controller_view.dart';
+
+class SdkDialog<P, R> extends StatefulWidget {
+  const SdkDialog({
+    super.key,
+    required this.title,
+    this.trigger,
+    this.triggerShortcut,
+    this.modal = true,
+    this.presentation = PopupPresentation.popover,
+    required this.controller,
+    required this.content,
+    this.payload,
+    this.description,
+    this.closeLabel = 'Close',
+    this.closeAction,
+    this.closeValue,
+    this.pendingAnnouncement = 'Loading',
+    this.alignment = Alignment.center,
+    this.frame,
+    this.persistentContent,
+    this.initialFocus,
+    this.finalFocus,
+    this.onOpenChangeComplete,
+  });
+  final ValueChanged<bool>? onOpenChangeComplete;
+  final bool modal;
+  final PopupPresentation presentation;
+  final AlignmentGeometry alignment;
+  final Widget Function(BuildContext, Widget)? frame;
+
+  /// An independently mounted control above this dialog and its nested layers.
+  /// Use Align or Positioned to place it, leaving the rest of the modal interactive.
+  final WidgetBuilder? persistentContent;
+  final FocusNode? initialFocus, finalFocus;
+  final String title, closeLabel;
+  final String? trigger, triggerShortcut;
+  final String? description;
+  final P? payload;
+  final R? closeValue;
+  final String pendingAnnouncement;
+  final FutureOr<void> Function()? closeAction;
+  final DialogController<P, R> controller;
+  final Widget Function(P? payload) content;
+  @override
+  State<SdkDialog<P, R>> createState() => _DialogState<P, R>();
+}
+
+class _ParentDialog extends InheritedWidget {
+  const _ParentDialog({
+    required this.controller,
+    required this.raisePersistent,
+    required super.child,
+  });
+  final void Function(OverlayState) raisePersistent;
+  final DialogController<dynamic, dynamic> controller;
+  @override
+  bool updateShouldNotify(_ParentDialog old) => controller != old.controller;
+}
+
+class _DialogState<P, R> extends State<SdkDialog<P, R>> {
+  final observation = ValueObservationBinding<bool>();
+
+  RawDialogRoute<void>? route;
+  OverlayEntry? nonmodal;
+  OverlayEntry? persistent;
+  OverlayState? persistentHost;
+  void Function(OverlayState)? raiseParent;
+
+  void removePersistent() {
+    persistent?.remove();
+    persistent?.dispose();
+    persistent = null;
+    persistentHost = null;
+  }
+
+  void raisePersistent(OverlayState host) {
+    raiseParent?.call(host);
+    if (persistentHost != host || widget.persistentContent == null)
+      removePersistent();
+    if (widget.persistentContent == null || !c.isOpen) return;
+    final entry = persistent;
+    if (entry != null) {
+      entry.remove();
+      host.insert(entry);
+    } else {
+      persistentHost = host;
+      host.insert(
+        persistent = OverlayEntry(
+          maintainState: true,
+          builder: (context) =>
+              widget.persistentContent?.call(context) ??
+              const SizedBox.shrink(),
+        ),
+      );
+    }
+  }
+
+  FocusNode? opener;
+  final contentFocus = FocusNode();
+  bool sheet = false;
+  bool? completedOpen;
+  int transition = 0;
+  void complete(bool open, int revision) {
+    if (!mounted ||
+        revision != transition ||
+        c.isOpen != open ||
+        completedOpen == open)
+      return;
+    completedOpen = open;
+    widget.onOpenChangeComplete?.call(open);
+  }
+
+  double dragOffset = 0;
+
+  DialogController<P, R> get c => widget.controller;
+  void schedule() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) sync();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  int? visibleSession;
+  Widget Function(BuildContext) createPanel(int session) {
+    Widget? lastFrame;
+    return (BuildContext context) => ControllerView(
+      controller: c,
+      builder: () {
+        if (!c.isOpen || c.sessionNumber != session) {
+          return ExcludeFocus(
+            child: ExcludeSemantics(
+              child: IgnorePointer(child: lastFrame ?? const SizedBox.shrink()),
+            ),
+          );
+        }
+        final panel = Semantics(
+          role: c.alert ? SemanticsRole.alertDialog : SemanticsRole.dialog,
+          scopesRoute: widget.modal || c.alert,
+          namesRoute: widget.modal || c.alert,
+          label: widget.title,
+          explicitChildNodes: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (sheet)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onVerticalDragStart: (_) => dragOffset = 0,
+                  onVerticalDragUpdate: (e) => dragOffset += e.delta.dy,
+                  onVerticalDragEnd: (e) {
+                    if (dismissSheetDrag(
+                      dragOffset,
+                      context.size?.height ?? 200,
+                      velocity: e.primaryVelocity ?? 0,
+                    ))
+                      c.close(reason: PopupReason.swipe);
+                  },
+                  child: const SizedBox(height: 20, width: double.infinity),
+                ),
+              Text(widget.title),
+              if (widget.description case final text?) Text(text),
+              if (c.isOpen)
+                _ParentDialog(
+                  controller: c,
+                  raisePersistent: raisePersistent,
+                  child: widget.content(c.payload),
+                ),
+              SdkActionControl(
+                autofocus: widget.initialFocus == null,
+                button: true,
+                focusableWhenDisabled: true,
+                activate: c.pendingAction != null
+                    ? null
+                    : () => c.pressClose(
+                        value: widget.closeValue,
+                        action: widget.closeAction,
+                      ),
+                child: Text(widget.closeLabel),
+              ),
+              if (c.announcePending)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(widget.pendingAnnouncement),
+                ),
+            ],
+          ),
+        );
+        return lastFrame = widget.frame?.call(context, panel) ?? panel;
+      },
+    );
+  }
+
+  void sync() {
+    if (c.isOpen && visibleSession != c.sessionNumber) removeRoute();
+    if (!c.isOpen) {
+      removePersistent();
+      final old = route;
+      if (old != null || nonmodal != null) {
+        final revision = ++transition;
+        completedOpen = null;
+        void restore() {
+          final focus = widget.finalFocus;
+          if (mounted &&
+              revision == transition &&
+              !c.isOpen &&
+              focus?.context?.mounted == true) {
+            focus!.requestFocus();
+          }
+        }
+
+        if (old?.isCurrent == true) {
+          route = null;
+          old!.navigator?.pop();
+          old.completed.then((_) {
+            restore();
+            complete(false, revision);
+          });
+        } else {
+          removeRoute();
+          WidgetsBinding.instance.addPostFrameCallback((_) => restore());
+          complete(false, revision);
+        }
+      }
+      return;
+    }
+    if (route != null && !widget.modal && !c.alert ||
+        nonmodal != null && (widget.modal || c.alert))
+      removeRoute();
+    if (route != null || nonmodal != null) return;
+    final revision = ++transition;
+    visibleSession = c.sessionNumber;
+    final requestedFocus = widget.initialFocus;
+    if (requestedFocus != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            revision == transition &&
+            c.isOpen &&
+            requestedFocus.context?.mounted == true) {
+          requestedFocus.requestFocus();
+        }
+      });
+    }
+    final panel = createPanel(c.sessionNumber);
+    completedOpen = null;
+    sheet = presentsAsSheet(
+      widget.presentation,
+      width: MediaQuery.sizeOf(context).width,
+      coarsePointer: [
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+        TargetPlatform.fuchsia,
+      ].contains(defaultTargetPlatform),
+    );
+    if (!widget.modal && !c.alert) {
+      opener = FocusManager.instance.primaryFocus;
+      final entry = nonmodal = OverlayEntry(
+        builder: (context) => Align(
+          alignment: sheet ? Alignment.bottomCenter : widget.alignment,
+          child: TapRegion(
+            onTapOutside: (_) {
+              if (c.outsideCloses(modal: false))
+                c.close(reason: PopupReason.outsidePress);
+            },
+            child: Focus(
+              focusNode: contentFocus,
+              onKeyEvent: (_, event) {
+                if (event is KeyDownEvent &&
+                    event.logicalKey == LogicalKeyboardKey.escape) {
+                  c.close(reason: PopupReason.escapeKey);
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              },
+              child: panel(context),
+            ),
+          ),
+        ),
+      );
+      final overlay = Overlay.of(context);
+      overlay.insert(entry);
+      raisePersistent(overlay);
+      PersistentOverlay.raise(overlay);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => complete(true, revision),
+      );
+      return;
+    }
+    final host = Navigator.of(context);
+    final dialog = RawDialogRoute<void>(
+      barrierDismissible: false,
+      requestFocus: true,
+      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+      pageBuilder: (context, _, __) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) c.close(reason: PopupReason.back);
+        },
+        child: Focus(
+          onKeyEvent: (_, event) {
+            if (event is KeyDownEvent &&
+                event.logicalKey == LogicalKeyboardKey.escape) {
+              c.close(reason: PopupReason.escapeKey);
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  excludeFromSemantics: true,
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => c.close(reason: PopupReason.outsidePress),
+                ),
+              ),
+              Align(
+                alignment: sheet ? Alignment.bottomCenter : widget.alignment,
+                child: SafeArea(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {},
+                    excludeFromSemantics: true,
+                    child: panel(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    route = dialog;
+    host.push(dialog).then((_) {
+      if (identical(route, dialog)) {
+        route = null;
+        c.unmount();
+      }
+    });
+    raisePersistent(host.overlay!);
+    PersistentOverlay.raise(host.overlay!);
+    final animation = dialog.animation;
+    if (animation != null) {
+      void status(AnimationStatus value) {
+        if (value == AnimationStatus.completed ||
+            value == AnimationStatus.dismissed) {
+          animation.removeStatusListener(status);
+          if (value == AnimationStatus.completed) complete(true, revision);
+        }
+      }
+
+      animation.addStatusListener(status);
+      status(animation.status);
+    }
+  }
+
+  void removeEntry() {
+    final entry = nonmodal;
+    if (entry == null) return;
+    nonmodal = null;
+    final restore = contentFocus.hasFocus;
+    entry.remove();
+    entry.dispose();
+    if (restore && opener?.context?.mounted == true) opener?.requestFocus();
+    opener = null;
+  }
+
+  void removeRoute() {
+    removePersistent();
+    removeEntry();
+    final old = route;
+    route = null;
+    if (old != null && old.isActive) old.navigator?.removeRoute(old);
+  }
+
+  DialogController<dynamic, dynamic>? parent;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = context.dependOnInheritedWidgetOfExactType<_ParentDialog>();
+    parent = scope?.controller;
+    raiseParent = scope?.raisePersistent;
+    c.bindParent(parent);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(schedule);
+    if (c.isOpen) schedule();
+  }
+
+  @override
+  void didUpdateWidget(SdkDialog<P, R> old) {
+    super.didUpdateWidget(old);
+    if (old.modal != widget.modal && c.isOpen) schedule();
+    if (old.persistentContent != widget.persistentContent && c.isOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !c.isOpen) return;
+        if (widget.persistentContent == null) {
+          removePersistent();
+        } else if (persistent != null) {
+          persistent!.markNeedsBuild();
+        } else {
+          raisePersistent(Overlay.of(context));
+        }
+      });
+    }
+    if (old.controller != c) {
+      old.controller.removeListener(schedule);
+      old.controller.unmount();
+      c.bindParent(parent);
+      removeRoute();
+      c.addListener(schedule);
+      schedule();
+    }
+  }
+
+  @override
+  void dispose() {
+    observation.dispose();
+    c.removeListener(schedule);
+    c.unmount();
+    removePersistent();
+    removeEntry();
+    contentFocus.dispose();
+    final old = route;
+    route = null;
+    if (old != null)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (old.isActive) old.navigator?.removeRoute(old);
+      });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    c.bindObservation(
+      observation,
+      SdkObservationScope.of(context),
+      label: widget.title,
+      payload: widget.payload,
+      disabled: () => SdkFieldSet.disabledOf(context),
+    );
+    return widget.trigger == null
+        ? const SizedBox.shrink()
+        : SdkDialogTrigger(
+            label: widget.trigger!,
+            controller: c,
+            payload: widget.payload,
+            shortcut: widget.triggerShortcut,
+          );
+  }
+}
+
+class SdkDialogTrigger<P, R> extends StatefulWidget {
+  const SdkDialogTrigger({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.shortcut,
+    this.payload,
+    this.disabled = false,
+    this.focusableWhenDisabled = false,
+  });
+  final DialogController<P, R> controller;
+  final String label;
+  final String? shortcut;
+  final P? payload;
+  final bool disabled, focusableWhenDisabled;
+  @override
+  State<SdkDialogTrigger<P, R>> createState() => _DialogTrigger<P, R>();
+}
+
+class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
+  void Function()? unregister;
+  final focus = FocusNode();
+  void bind() {
+    unregister?.call();
+    if (widget.shortcut == null) return;
+    unregister = registerTriggerShortcut((event) {
+      if (event is! KeyDownEvent ||
+          widget.disabled ||
+          !shortcutLayerActive(context))
+        return false;
+      final press = shortcutPress(event);
+      if (press.inInput && !press.meta && !press.control && !press.alt ||
+          !matchesShortcut(press, widget.shortcut!, apple: appleShortcuts))
+        return false;
+      if (widget.controller.isOpen) {
+        widget.controller.close(reason: PopupReason.shortcut);
+      } else {
+        focus.requestFocus();
+        widget.controller.open(
+          payload: widget.payload,
+          reason: PopupReason.shortcut,
+        );
+      }
+      return true;
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    bind();
+  }
+
+  @override
+  void didUpdateWidget(SdkDialogTrigger<P, R> old) {
+    super.didUpdateWidget(old);
+    if (old.shortcut != widget.shortcut) bind();
+  }
+
+  @override
+  void dispose() {
+    unregister?.call();
+    focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ControllerView(
+    controller: widget.controller,
+    builder: () => SdkActionControl(
+      button: true,
+      focusNode: focus,
+      expanded: widget.controller.isOpen,
+      focusableWhenDisabled: widget.focusableWhenDisabled,
+      activate: widget.disabled
+          ? null
+          : () {
+              focus.requestFocus();
+              widget.controller.open(
+                payload: widget.payload,
+                reason: PopupReason.triggerPress,
+              );
+            },
+      child: Text(widget.label),
+    ),
+  );
+}
+
+/// Mount once inside the app's view to answer queued confirmation requests.
+class SdkConfirmHost extends StatefulWidget {
+  const SdkConfirmHost({
+    super.key,
+    required this.child,
+    this.queue,
+    this.frame,
+  });
+  final Widget Function(BuildContext, Widget)? frame;
+  final Widget child;
+  final ConfirmQueue<ConfirmOptions>? queue;
+
+  @override
+  State<SdkConfirmHost> createState() => _ConfirmHost();
+}
+
+class _ConfirmScope extends InheritedWidget {
+  const _ConfirmScope(this.queue, {required super.child});
+  final ConfirmQueue<ConfirmOptions> queue;
+  @override
+  bool updateShouldNotify(_ConfirmScope old) => queue != old.queue;
+}
+
+Future<bool> sdkConfirm(BuildContext context, ConfirmOptions options) {
+  final scope = context.dependOnInheritedWidgetOfExactType<_ConfirmScope>();
+  if (scope == null)
+    throw StateError('Mount SdkConfirmHost above the requesting control.');
+  return scope.queue(options);
+}
+
+class _ConfirmHost extends State<SdkConfirmHost> {
+  final _localQueue = ConfirmQueue<ConfirmOptions>();
+  ConfirmQueue<ConfirmOptions> get queue => widget.queue ?? _localQueue;
+  @override
+  Widget build(BuildContext context) {
+    final controller = queue.controller;
+    final dialog = ControllerView(
+      controller: controller,
+      builder: () {
+        final options = controller.payload;
+        return SdkDialog<ConfirmOptions, String>(
+          controller: controller,
+          frame: widget.frame,
+          title: options?.title ?? '',
+          description: options?.description,
+          closeLabel: options?.cancelLabel ?? 'Cancel',
+          content: (question) => SdkActionControl(
+            button: true,
+            activate: () => controller.close(
+              value: 'confirm',
+              reason: PopupReason.closePress,
+            ),
+            child: Text(question!.confirmLabel),
+          ),
+        );
+      },
+    );
+    return _ConfirmScope(
+      queue,
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          widget.child,
+          Positioned(width: 0, height: 0, child: dialog),
+        ],
+      ),
+    );
+  }
+}

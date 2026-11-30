@@ -1,0 +1,242 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+class SdkToolbar extends StatefulWidget {
+  const SdkToolbar({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.itemBuilder,
+    this.onNavigate,
+  });
+  final String label;
+  final ToolbarController controller;
+  final Widget Function(ToolbarItem, bool focused)? itemBuilder;
+  final ValueChanged<String>? onNavigate;
+  @override
+  State<SdkToolbar> createState() => _ToolbarState();
+}
+
+class _ToolbarState extends State<SdkToolbar> {
+  ToolbarController get c => widget.controller;
+  final nodes = <String, FocusNode>{},
+      editors = <String, TextEditingController>{};
+  int request = 0;
+  void attach() {
+    request = c.focusRequest;
+    for (final item in c.items) {
+      final id = item.value;
+      final node = nodes.putIfAbsent(
+        id,
+        () => FocusNode(debugLabel: item.label),
+      );
+      node.canRequestFocus = c.focusable(id);
+      node.skipTraversal = c.active != id;
+      if (item.kind == ToolbarKind.input) {
+        final editor = editors.putIfAbsent(
+          id,
+          () => TextEditingController(text: c.text(id)),
+        );
+        if (editor.text != c.text(id)) editor.text = c.text(id);
+      }
+    }
+    c.addListener(refresh);
+  }
+
+  void refresh() {
+    for (final item in c.items) {
+      final id = item.value;
+      nodes[id]!.skipTraversal = id != c.active;
+      if (item.kind == ToolbarKind.input && editors[id]!.text != c.text(id))
+        editors[id]!.text = c.text(id);
+    }
+    if (request != c.focusRequest) {
+      request = c.focusRequest;
+      nodes[c.active]?.requestFocus();
+      final editor = editors[c.active];
+      if (editor != null && c.caretAtEnd != null)
+        editor.selection = TextSelection.collapsed(
+          offset: c.caretAtEnd! ? editor.text.length : 0,
+        );
+    }
+    setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    attach();
+  }
+
+  @override
+  void didUpdateWidget(SdkToolbar old) {
+    super.didUpdateWidget(old);
+    if (old.controller != c) {
+      old.controller.removeListener(refresh);
+      final ids = c.items.map((i) => i.value).toSet(),
+          inputs = c.items
+              .where((i) => i.kind == ToolbarKind.input)
+              .map((i) => i.value)
+              .toSet();
+      for (final id in nodes.keys.where((id) => !ids.contains(id)).toList())
+        nodes.remove(id)!.dispose();
+      for (final id
+          in editors.keys.where((id) => !inputs.contains(id)).toList())
+        editors.remove(id)!.dispose();
+      attach();
+    }
+  }
+
+  @override
+  void dispose() {
+    c.removeListener(refresh);
+    for (final n in nodes.values) n.dispose();
+    for (final e in editors.values) e.dispose();
+    super.dispose();
+  }
+
+  void activateItem(ToolbarItem item) {
+    if (c.activate(item.value) && item.kind == ToolbarKind.link)
+      widget.onNavigate?.call(item.href!);
+  }
+
+  KeyEventResult key(ToolbarItem item, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    final kb = HardwareKeyboard.instance, k = e.logicalKey, v = item.value;
+    if (item.kind != ToolbarKind.input &&
+        (k == LogicalKeyboardKey.enter ||
+            item.kind == ToolbarKind.button && k == LogicalKeyboardKey.space)) {
+      if (e is KeyDownEvent) activateItem(item);
+      return KeyEventResult.handled;
+    }
+    final name = {
+      LogicalKeyboardKey.home: 'Home',
+      LogicalKeyboardKey.end: 'End',
+      LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
+      LogicalKeyboardKey.arrowRight: 'ArrowRight',
+      LogicalKeyboardKey.arrowUp: 'ArrowUp',
+      LogicalKeyboardKey.arrowDown: 'ArrowDown',
+    }[k];
+    if (name == null) return KeyEventResult.ignored;
+    final editor = editors[v], s = editor?.selection;
+    return c.key(
+          v,
+          name,
+          rtl: Directionality.of(context) == TextDirection.rtl,
+          modified:
+              kb.isAltPressed ||
+              kb.isControlPressed ||
+              kb.isMetaPressed ||
+              kb.isShiftPressed,
+          selection: editor == null
+              ? null
+              : (start: s!.start, end: s.end, length: editor.text.length),
+        )
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored;
+  }
+
+  Widget layout(List<Widget> children) => Wrap(
+    direction: c.vertical ? Axis.vertical : Axis.horizontal,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: children,
+  );
+  Widget part(ToolbarPart p) {
+    if (p is ToolbarSeparator)
+      return ExcludeSemantics(
+        child: SizedBox(
+          width: c.vertical ? 16 : 1,
+          height: c.vertical ? 1 : 16,
+          child: const ColoredBox(color: Color(0xff888888)),
+        ),
+      );
+    if (p is ToolbarGroup)
+      return Semantics(
+        container: true,
+        label: p.label,
+        explicitChildNodes: true,
+        child: layout(p.children.map(part).toList()),
+      );
+    final item = p as ToolbarItem,
+        id = item.value,
+        node = nodes[id]!,
+        enabled = !c.isDisabled(id);
+    if (item.kind == ToolbarKind.input)
+      return Focus(
+        canRequestFocus: false,
+        onFocusChange: (focused) {
+          if (focused) c.didFocus(id);
+        },
+        onKeyEvent: (_, e) => key(item, e),
+        child: Semantics(
+          label: item.label,
+          enabled: enabled,
+          child: SizedBox(
+            width: 160,
+            child: EditableText(
+              controller: editors[id]!,
+              focusNode: node,
+              readOnly: !enabled,
+              maxLines: item.multiline ? null : 1,
+              onChanged: (text) => c.input(id, text),
+              style: DefaultTextStyle.of(context).style,
+              cursorColor: const Color(0xff222222),
+              backgroundCursorColor: const Color(0xff777777),
+            ),
+          ),
+        ),
+      );
+    void press() {
+      if (c.focusable(id)) node.requestFocus();
+      activateItem(item);
+    }
+
+    return Focus(
+      focusNode: node,
+      canRequestFocus: c.focusable(id),
+      skipTraversal: c.active != id,
+      onFocusChange: (focused) {
+        if (focused) c.didFocus(id);
+        if (mounted) setState(() {});
+      },
+      onKeyEvent: (_, e) => key(item, e),
+      child: Semantics(
+        button: item.kind == ToolbarKind.button,
+        link: item.kind == ToolbarKind.link,
+        toggled: item.pressed?.call(),
+        label: item.label,
+        enabled: enabled,
+        onTap: enabled ? press : null,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: press,
+          excludeFromSemantics: true,
+          child: ExcludeSemantics(
+            child:
+                widget.itemBuilder?.call(item, node.hasFocus) ??
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                    item.label,
+                    style: TextStyle(
+                      decoration: node.hasFocus
+                          ? TextDecoration.underline
+                          : null,
+                    ),
+                  ),
+                ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: widget.label,
+    explicitChildNodes: true,
+    child: layout(c.parts.map(part).toList()),
+  );
+}

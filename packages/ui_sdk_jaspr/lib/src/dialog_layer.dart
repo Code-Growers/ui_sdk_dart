@@ -1,0 +1,153 @@
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+/// Native modal dialogs make everything outside their subtree inert. When a
+/// consumer exempts external controls, use the popover top layer and isolate
+/// the remaining branches without moving any renderer-owned elements.
+class DialogLayer {
+  static final _stack = <DialogLayer>[];
+  static final _inert = <web.Element>{};
+  static final _globalPersistent = <web.HTMLElement>{};
+
+  static void Function() keepPersistent(web.HTMLElement element) {
+    _globalPersistent.add(element);
+    _sync(raisePersistent: true);
+    return () {
+      if (_globalPersistent.remove(element)) _sync();
+    };
+  }
+
+  static web.MutationObserver? _observer;
+  web.HTMLDialogElement? _element;
+  List<web.Element> _persistent = const [];
+  bool managed = false;
+  bool get top => _stack.lastOrNull == this;
+  static bool isPersistent(web.EventTarget? target) {
+    if (target == null || !target.isA<web.Element>()) return false;
+    final element = target as web.Element;
+    return _globalPersistent.any(
+          (node) => node.isConnected && node.contains(element),
+        ) ||
+        _stack.any(
+          (layer) => layer._persistent.any(
+            (node) => node.isConnected && node.contains(element),
+          ),
+        );
+  }
+
+  void show(web.HTMLDialogElement element, Iterable<web.Element> persistent) {
+    _element = element;
+    _persistent = persistent.where((el) => el.isConnected).toList();
+    if (!_stack.contains(this)) _stack.add(this);
+    _sync();
+  }
+
+  void release() {
+    if (!_stack.remove(this)) return;
+    if (managed) _hidePopover();
+    managed = false;
+    _element = null;
+    _persistent = const [];
+    _sync();
+  }
+
+  void _hidePopover() {
+    final el = _element!;
+    if (el.matches(':popover-open')) el.hidePopover();
+    el.removeAttribute('popover');
+  }
+
+  static void _sync({bool raisePersistent = false}) {
+    final layers = _stack
+        .where((l) => l._element?.isConnected == true)
+        .toList();
+    final custom =
+        _globalPersistent.any((element) => element.isConnected) ||
+        layers.any((l) => l._persistent.isNotEmpty);
+    // Restore background branches before a child or its opener requests focus.
+    _isolate(custom && layers.isNotEmpty ? _allowed : const []);
+    for (final layer in layers) {
+      final el = layer._element!;
+      if (layer.managed == custom &&
+          el.open &&
+          (custom ? el.matches(':popover-open') : el.matches(':modal')))
+        continue;
+      final active = web.document.activeElement as web.HTMLElement?;
+      raisePersistent = true;
+      if (layer.managed) layer._hidePopover();
+      if (el.open) el.close();
+      layer.managed = custom;
+      if (custom) {
+        el.setAttribute('popover', 'manual');
+        el.show();
+        if (el.isConnected) el.showPopover();
+      } else {
+        el.showModal();
+      }
+      if (active != null && el.contains(active)) active.focus();
+    }
+    if (custom && layers.isNotEmpty) {
+      final body = web.document.body;
+      if (body != null && _observer == null) {
+        _observer = web.MutationObserver((() => _isolate(_allowed)).toJS)
+          ..observe(
+            body,
+            web.MutationObserverInit(childList: true, subtree: true),
+          );
+      }
+    } else {
+      _observer?.disconnect();
+      _observer = null;
+    }
+    if (raisePersistent) {
+      for (final el in _globalPersistent.toList()) {
+        if (!el.isConnected || !el.matches(':popover-open')) continue;
+        final focused = web.document.activeElement as web.HTMLElement?;
+        el.hidePopover();
+        el.showPopover();
+        if (el.contains(focused)) focused?.focus();
+      }
+    }
+  }
+
+  static List<web.Element> get _allowed => [
+    ..._globalPersistent.where((el) => el.isConnected),
+    if (_stack
+            .where((l) => l._element?.isConnected == true)
+            .lastOrNull
+            ?._element
+        case final panel?)
+      panel,
+    for (final layer in _stack)
+      ...layer._persistent.where((e) => e.isConnected),
+  ];
+
+  static void _isolate(List<web.Element> allowed) {
+    final blocked = <web.Element>{};
+    void visit(web.Element parent) {
+      if (allowed.contains(parent)) return;
+      final children = parent.children;
+      for (var i = 0; i < children.length; i++) {
+        final child = children.item(i)!;
+        if (allowed.any((el) => child.contains(el))) {
+          visit(child);
+        } else {
+          blocked.add(child);
+        }
+      }
+    }
+
+    if (allowed.isNotEmpty && web.document.body != null)
+      visit(web.document.body!);
+    for (final el in _inert.difference(blocked)) {
+      el.removeAttribute('inert');
+      _inert.remove(el);
+    }
+    for (final el in blocked) {
+      if (!el.hasAttribute('inert')) {
+        el.setAttribute('inert', '');
+        _inert.add(el);
+      }
+    }
+  }
+}

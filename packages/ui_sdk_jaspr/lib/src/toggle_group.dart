@@ -1,0 +1,121 @@
+import 'fieldset_state.dart';
+import 'primitive.dart' show SdkObservationScope;
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/web.dart' as web;
+
+class SdkToggleGroup extends StatefulComponent {
+  const SdkToggleGroup({
+    super.key,
+    required this.label,
+    required this.id,
+    required this.controller,
+    this.builder,
+  });
+  final String id, label;
+  final ToggleGroupController controller;
+  final Component Function(ToggleItem, bool)? builder;
+  @override
+  State<SdkToggleGroup> createState() => _Group();
+}
+
+class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
+  @override
+  web.HTMLElement? get fieldsetControl =>
+      web.document.getElementById(component.id) as web.HTMLElement?;
+  final observation = ValueObservationBinding<List<String>>();
+  ToggleGroupController get c => component.controller;
+  int request = 0;
+  String id(String key) => '${component.id}-${Uri.encodeComponent(key)}';
+  void update() {
+    setState(() {});
+    if (request != c.roving.focusRequest) {
+      request = c.roving.focusRequest;
+      if (kIsWeb && c.active != null)
+        (web.document.getElementById(id(c.active!)) as web.HTMLElement?)
+            ?.focus();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    request = c.roving.focusRequest;
+    c.addListener(update);
+  }
+
+  @override
+  void didUpdateComponent(SdkToggleGroup old) {
+    super.didUpdateComponent(old);
+    if (old.controller != c) {
+      old.controller.removeListener(update);
+      request = c.roving.focusRequest;
+      c.addListener(update);
+    }
+  }
+
+  @override
+  void dispose() {
+    observation.dispose();
+    c.removeListener(update);
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    c.bindObservation(
+      observation,
+      SdkObservationScope.of(context),
+      label: component.label,
+      inheritedDisabled: () => fieldsetDisabled,
+    );
+    return div(
+      id: component.id,
+      attributes: {
+        'role': 'group',
+        'aria-label': component.label,
+        'data-slot': 'toggle-group',
+        'data-orientation': c.roving.vertical ? 'vertical' : 'horizontal',
+        if (c.disabled || fieldsetDisabled) 'data-disabled': '',
+      },
+      [
+        for (final item in c.items)
+          button(
+            id: id(item.value),
+            type: ButtonType.button,
+            attributes: {
+              'data-slot': 'toggle',
+              'aria-pressed': c.pressed(item.value).toString(),
+              'tabindex': c.active == item.value ? '0' : '-1',
+              if (c.pressed(item.value)) 'data-pressed': '',
+              if (c.disabled || fieldsetDisabled || item.disabled)
+                'aria-disabled': 'true',
+            },
+            events: {
+              'focus': (_) => c.didFocus(item.value),
+              'keydown': (event) {
+                final e = event as web.KeyboardEvent;
+                if (c.roving.key(
+                  item.value,
+                  e.key,
+                  rtl:
+                      web.window
+                          .getComputedStyle(e.currentTarget as web.Element)
+                          .direction ==
+                      'rtl',
+                  modified: e.shiftKey || e.ctrlKey || e.metaKey || e.altKey,
+                ))
+                  e.preventDefault();
+              },
+            },
+            onClick: () => c.press(item.value),
+            [
+              component.builder?.call(item, c.pressed(item.value)) ??
+                  .text(item.label),
+            ],
+          ),
+      ],
+    );
+  }
+}

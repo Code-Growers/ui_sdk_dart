@@ -1,0 +1,150 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
+
+void main() {
+  testWidgets(
+    'detached drawer outlet follows continuous expansion and the fade threshold',
+    (tester) async {
+      const low = DrawerSnap.pixels(100),
+          mid = DrawerSnap.pixels(200),
+          high = DrawerSnap.pixels(400);
+      final c = DrawerController<void, void>(
+        points: [low, mid, high],
+        modalAbove: mid,
+      )..measure(500, 500);
+      late DrawerOutletState state;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, __) => SdkDrawerOutlet(
+            controller: c,
+            child: const Text('Page'),
+            builder: (_, v, child) {
+              state = v;
+              return child;
+            },
+          ),
+        ),
+      );
+      expect(state.open, isFalse);
+      c.open();
+      c.setSnap(mid);
+      c.startDrag();
+      c.dragBy(-100);
+      await tester.pumpAndSettle();
+      expect(state.progress, .75);
+      expect(state.expand, .5);
+      expect(state.dim, .5);
+      c.close();
+      await tester.pumpAndSettle();
+      expect(state.progress, 0);
+    },
+  );
+
+  testWidgets('a horizontal content snap follows the intrinsic panel width', (
+    tester,
+  ) async {
+    final c = DrawerController<void, void>(
+      side: DrawerSide.left,
+      initialOpen: true,
+    );
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => SdkDrawer(
+            controller: c,
+            title: 'Report',
+            trigger: 'Open',
+            content: (_) => const SizedBox(width: 251, height: 40),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(c.extent, 251);
+    c.close();
+    await tester.pumpAndSettle();
+  });
+  testWidgets(
+    'page stays interactive below the modal threshold and becomes modal above it',
+    (tester) async {
+      const small = DrawerSnap.pixels(150), large = DrawerSnap.pixels(300);
+      final c = DrawerController<void, void>(
+        points: [small, large],
+        modalAbove: small,
+      );
+      var taps = 0;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff112233),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Column(
+              children: [
+                GestureDetector(
+                  onTap: () => taps++,
+                  child: const Text('Background'),
+                ),
+                SdkDrawer(
+                  controller: c,
+                  title: 'Report',
+                  trigger: 'Open',
+                  content: (_) => const Text('Details'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Background'));
+      await tester.pump();
+      expect(taps, 1);
+      expect(c.isOpen, true);
+      final base = find.byType(ModalBarrier).evaluate().length;
+      c.setSnap(large);
+      await tester.pumpAndSettle();
+      expect(find.byType(ModalBarrier), findsNWidgets(base + 1));
+      expect(c.isOpen, true);
+      c.setSnap(small);
+      await tester.pumpAndSettle();
+      expect(find.byType(ModalBarrier), findsNWidgets(base));
+      expect(c.isOpen, true);
+      c.close();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'dragging the drawer handle changes snaps and close settles the route',
+    (tester) async {
+      const small = DrawerSnap.pixels(150), large = DrawerSnap.pixels(300);
+      final c = DrawerController<void, void>(points: [small, large]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: SdkDrawer<void, void>(
+                controller: c,
+                title: 'Build logs',
+                trigger: 'Open logs',
+                content: (_) => const Text('Ready'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open logs'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('Resize drawer'), const Offset(0, -145));
+      await tester.pumpAndSettle();
+      expect(c.snap, large);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(c.isOpen, false);
+    },
+  );
+}

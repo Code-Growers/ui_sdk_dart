@@ -1,0 +1,263 @@
+@TestOn('browser')
+library;
+
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:ui_sdk_jaspr/src/popup_geometry.dart';
+import 'package:universal_web/web.dart' as web;
+
+class _PortalFixture extends StatefulComponent {
+  const _PortalFixture();
+  @override
+  State<_PortalFixture> createState() => _FixtureState();
+}
+
+class _FixtureState extends State<_PortalFixture> {
+  bool visible = true;
+  String target = '#one';
+  final c = CheckboxController();
+  final registry = ObservationRegistry();
+  @override
+  Component build(BuildContext context) => div([
+    div(id: 'one', [
+      span([.text('Original')]),
+    ]),
+    div(id: 'two', []),
+    button(id: 'move', onClick: () => setState(() => target = '#two'), []),
+    button(id: 'remove', onClick: () => setState(() => visible = false), []),
+    if (visible)
+      SdkObservationScope(
+        registry: registry,
+        child: SdkPortal(
+          container: target,
+          child: SdkCheckbox(
+            id: 'remote',
+            controller: c,
+            child: .text('Remote'),
+          ),
+        ),
+      ),
+    button(id: 'inspect', onClick: () => c.toggle(), [.text('Inspect')]),
+    span(id: 'sibling', [.text('Local')]),
+  ]);
+}
+
+void main() {
+  testClient(
+    'a rendered anchor reports each disappearance once and keeps its last position on veto',
+    (tester) async {
+      var veto = true;
+      final reasons = <PopupReason>[];
+      final c = PopoverController<void, void>(
+        onOpenChange: (event) {
+          if (event.reason != PopupReason.anchorHidden) return;
+          reasons.add(event.reason);
+          if (veto) event.cancel();
+        },
+      );
+      tester.pumpComponent(
+        div([
+          div(id: 'anchor-wrapper', [
+            div(
+              id: 'contents-anchor',
+              attributes: {'style': 'display:contents'},
+              [
+                div(
+                  attributes: {
+                    'style':
+                        'position:fixed;left:80px;top:70px;width:70px;height:30px',
+                  },
+                  [],
+                ),
+              ],
+            ),
+          ]),
+          SdkPopover(
+            id: 'hidden-anchor-popup',
+            trigger: 'Open',
+            label: 'Popover',
+            initialFocus: PopoverFocus.none,
+            controller: c,
+            anchorElement: () =>
+                web.document.getElementById('contents-anchor')
+                    as web.HTMLElement?,
+            align: PopupAlign.start,
+            content: (_) => .text('Content'),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final result = c.open();
+      await pumpEventQueue();
+      final panel =
+          web.document.getElementById('hidden-anchor-popup') as web.HTMLElement;
+      final parent =
+          web.document.getElementById('anchor-wrapper') as web.HTMLElement;
+      expect(panel.getBoundingClientRect().left, closeTo(80, 1));
+      parent.style.display = 'none';
+      await pumpEventQueue();
+      expect(reasons, [PopupReason.anchorHidden]);
+      expect(c.isOpen, true);
+      expect(panel.getBoundingClientRect().left, closeTo(80, 1));
+      parent.style.color = 'black';
+      await pumpEventQueue();
+      expect(reasons.length, 1);
+      parent.style.display = '';
+      await pumpEventQueue();
+      veto = false;
+      parent.style.display = 'none';
+      await pumpEventQueue();
+      expect(c.isOpen, false);
+      expect((await result)!.reason, PopupReason.anchorHidden);
+      expect(reasons.length, 2);
+    },
+  );
+  testClient(
+    'placement removes popup transforms inside a scaled containing block',
+    (tester) async {
+      const transform = 'rotate(23deg) scale(.8)';
+      tester.pumpComponent(
+        div(
+          attributes: {
+            'style':
+                'position:fixed;left:35px;top:55px;width:350px;height:250px;transform:scale(1.25);transform-origin:0 0',
+          },
+          [
+            div(
+              id: 'transformed-popup',
+              attributes: {
+                'style':
+                    'position:fixed;width:80px;height:40px;transform-origin:14px 8px',
+              },
+              [],
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final panel =
+          web.document.getElementById('transformed-popup') as web.HTMLElement;
+      const anchor = (x: 200.0, y: 150.0, width: 50.0, height: 32.0);
+      for (var attempt = 0; attempt < 3; attempt++) {
+        panel.style.transform = transform;
+        panel.style.setProperty('translate', '25% -5px');
+        panel.style.setProperty('rotate', '5deg');
+        final placement = positionPopup(
+          panel,
+          anchor,
+          side: PopupSide.bottom,
+          align: PopupAlign.start,
+          gap: 4,
+          rtl: false,
+        );
+        expect(placement.scaleX, closeTo(1.25, .01));
+        expect(placement.scaleY, closeTo(1.25, .01));
+        expect(panel.getAttribute('data-align'), 'start');
+        expect(
+          double.parse(
+            panel.style.getPropertyValue('--anchor-width').replaceAll('px', ''),
+          ),
+          closeTo(40, .02),
+        );
+        panel.style.transform = 'none';
+        panel.style.removeProperty('translate');
+        panel.style.removeProperty('rotate');
+        final position = panel.getBoundingClientRect();
+        expect(position.left, closeTo(200, .8));
+        expect(position.top, closeTo(187, .8));
+      }
+    },
+  );
+
+  testClient(
+    'portalled select receives pointer selection and tooltip uses an independent anchor',
+    (tester) async {
+      final select = SelectController(const [SelectOption('yes', 'Yes')]);
+      final hint = TooltipController<void>(shortcutHint: 'mod+s');
+      tester.pumpComponent(
+        div([
+          div(id: 'overlay-target', []),
+          div(
+            id: 'anchor',
+            attributes: {
+              'style':
+                  'position:fixed;top:150px;left:180px;width:90px;height:20px',
+            },
+            [],
+          ),
+          SdkSelect(
+            id: 'pick',
+            label: 'Pick',
+            placeholder: 'Choose',
+            controller: select,
+            container: '#overlay-target',
+          ),
+          SdkTooltip(
+            id: 'tip',
+            trigger: 'Save',
+            message: 'Save changes',
+            controller: hint,
+            showShortcut: true,
+            container: '#overlay-target',
+            anchorElement: () =>
+                web.document.getElementById('anchor') as web.HTMLElement?,
+            arrow: span([.text('^')]),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      select.open();
+      await pumpEventQueue();
+      final target = web.document.getElementById('overlay-target')!;
+      final option = target.querySelector('[role=option]') as web.HTMLElement;
+      option.dispatchEvent(
+        web.PointerEvent('pointerdown', web.PointerEventInit(bubbles: true)),
+      );
+      option.click();
+      await pumpEventQueue();
+      expect(select.selected, 'yes');
+      hint.open();
+      await pumpEventQueue();
+      final popup = target.querySelector('#tip') as web.HTMLElement;
+      expect(popup.matches(':popover-open'), true);
+      expect(
+        popup.querySelector('[data-slot=tooltip-shortcut]')!.textContent,
+        isNotEmpty,
+      );
+      expect(popup.style.getPropertyValue('--arrow-offset'), isNotEmpty);
+      expect(
+        popup
+            .querySelector('[data-slot=tooltip-arrow]')!
+            .getAttribute('data-side'),
+        'top',
+      );
+      expect(popup.getBoundingClientRect().bottom, closeTo(146, 1));
+    },
+  );
+
+  testClient(
+    'a portal moves live controls between containers and removes only its own nodes',
+    (tester) async {
+      tester.pumpComponent(const _PortalFixture());
+      await pumpEventQueue();
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id)! as web.HTMLElement;
+      final remote = el('remote');
+      expect(el('one').contains(remote), true);
+      el('inspect').click();
+      await pumpEventQueue();
+      expect(remote.getAttribute('aria-checked'), 'true');
+      el('move').click();
+      await pumpEventQueue();
+      expect(el('two').contains(remote), true);
+      expect(el('one').textContent, 'Original');
+      el('remove').click();
+      await pumpEventQueue();
+      expect(el('two').children.length, 0);
+      expect(web.document.getElementById('remote'), isNull);
+      expect(el('sibling').textContent, 'Local');
+    },
+  );
+}

@@ -1,0 +1,871 @@
+import 'dart:async';
+import 'controller.dart';
+import 'text_match.dart';
+
+enum ChangeSource { mouse, touch, pen, keyboard, virtual, programmatic, agent }
+
+final _sourceKey = Object();
+ChangeSource get currentChangeSource =>
+    Zone.current[_sourceKey] as ChangeSource? ?? ChangeSource.programmatic;
+T withChangeSource<T>(ChangeSource source, T Function() run) =>
+    runZoned(run, zoneValues: {_sourceKey: source});
+
+class ObservedChange {
+  const ObservedChange({
+    required this.ref,
+    required this.component,
+    required this.label,
+    required this.key,
+    required this.previous,
+    required this.value,
+    required this.reason,
+    required this.source,
+    required this.redacted,
+    this.reverted = false,
+  });
+  final String ref, component, key, reason;
+  final String? label;
+  final Object? previous, value;
+  final ChangeSource source;
+  final bool redacted, reverted;
+  ObservedChange asReverted() => _copy(value, reverted: true);
+  ObservedChange _copy(Object? next, {bool reverted = false}) => ObservedChange(
+    ref: ref,
+    component: component,
+    label: label,
+    key: key,
+    previous: previous,
+    value: next,
+    reason: reason,
+    source: source,
+    redacted: redacted,
+    reverted: reverted,
+  );
+}
+
+typedef AgentMethod = FutureOr<bool> Function(List<Object?> arguments);
+
+/// Bind an action with no arguments and verify that its state actually changed.
+AgentMethod agentCommand<T>(T Function() read, bool Function() run) => (args) {
+  if (args.isNotEmpty) return false;
+  final before = read();
+  return run() && before != read();
+};
+
+class AgentStep {
+  AgentStep(this.ref, this.action, [Iterable<Object?> arguments = const []])
+    : arguments = List.unmodifiable(arguments);
+
+  /// Checks a value or option label before later steps run.
+  AgentStep.expect(String ref, Object? value, {String key = 'value'})
+    : this(ref, 'expect', [key, value]);
+
+  final String ref, action;
+  final List<Object?> arguments;
+}
+
+/// An app-declared route to a control that may be unmounted.
+class AgentRevealPath {
+  AgentRevealPath(this.target, Iterable<AgentStep> steps, {this.settled})
+    : steps = List.unmodifiable(steps) {
+    if (target.trim().isEmpty || this.steps.isEmpty)
+      throw ArgumentError(
+        'A reveal path needs a target and at least one step.',
+      );
+  }
+
+  final String target;
+  final List<AgentStep> steps;
+
+  /// Waits for the renderer to mount newly visible controls after each step.
+  final FutureOr<void> Function()? settled;
+}
+
+class AgentItem {
+  const AgentItem(this.value, this.label, {this.disabled = false});
+  final String value, label;
+  final bool disabled;
+}
+
+class AgentComponent {
+  AgentComponent(
+    this.ref,
+    this.component,
+    this.label,
+    Map<String, Object?> state,
+    Iterable<String> actions,
+    this.confirm, {
+    Iterable<AgentItem> items = const [],
+    this.moreItems = 0,
+  }) : items = List.unmodifiable(items),
+       state = Map.unmodifiable(state),
+       actions = List.unmodifiable(actions);
+  final String ref, component;
+  final String? label, confirm;
+  final Map<String, Object?> state;
+  final List<String> actions;
+  final List<AgentItem> items;
+  final int moreItems;
+}
+
+enum AgentStatus {
+  completed,
+  unavailable,
+  ambiguous,
+  confirmationRequired,
+  refused,
+  confirmationTimedOut,
+}
+
+class AgentResult {
+  const AgentResult(this.status, this.completed);
+  final AgentStatus status;
+  final int completed;
+}
+
+class ObservationRegistry {
+  ObservationRegistry({this.confirmationTimeout = const Duration(minutes: 5)});
+
+  final Duration? confirmationTimeout;
+  int _sequence = 0;
+  final _listeners = <void Function(ObservedChange, bool)>{};
+  final _entries = <String, ObservedControl>{};
+  final _paths = <String, Set<AgentRevealPath>>{};
+
+  void Function() registerRevealPath(AgentRevealPath path) {
+    final paths = _paths.putIfAbsent(path.target, () => {});
+    if (!paths.add(path))
+      throw StateError('Reveal path is already registered.');
+    return () {
+      if (!paths.remove(path)) return;
+      if (paths.isEmpty) _paths.remove(path.target);
+    };
+  }
+
+  /// The names of declared destinations that are currently unmounted.
+  List<String> revealTargets({String query = ''}) {
+    final search = foldText(query);
+    return List.unmodifiable([
+      for (final target in _paths.keys)
+        if (_canReveal(target) && foldText(target).contains(search)) target,
+    ]);
+  }
+
+  bool _canReveal(String ref) =>
+      !_entries.containsKey(ref) && !_entries.values.any((c) => c.label == ref);
+
+  List<ObservedControl> get controls => List.unmodifiable(_entries.values);
+  ObservedControl? lookup(String ref) => _entries[ref];
+
+  ObservedControl attach(
+    String component, {
+    String? label,
+    bool secret = false,
+    bool offLimits = false,
+    bool Function()? hidden,
+    String? confirm,
+    Map<String, Object?> Function()? read,
+    Map<String, AgentMethod> Function()? actions,
+    Iterable<AgentItem> Function()? items,
+    bool Function(String key, Object? expected, Object? value)? restore,
+  }) {
+    final ref = 'c${++_sequence}';
+    final control = ObservedControl._(
+      this,
+      ref,
+      component,
+      label,
+      secret || component == 'password-input' || component == 'otp-input',
+      restore,
+      offLimits,
+      hidden,
+      confirm,
+      read,
+      actions,
+      items,
+    );
+    _entries[ref] = control;
+    return control;
+  }
+
+  List<AgentComponent> snapshot({
+    String query = '',
+    String? component,
+    int itemLimit = 20,
+  }) => this.query(text: query, component: component, itemLimit: itemLimit);
+
+  /// Finds mounted controls and, within a control, searches the options it exposes.
+  List<AgentComponent> query({
+    String text = '',
+    String? component,
+    String? within,
+    int? itemLimit,
+  }) {
+    if (itemLimit != null && itemLimit < 0)
+      throw RangeError.value(itemLimit, 'itemLimit');
+    final term = foldText(text);
+    return List.unmodifiable([
+      for (final control in controls)
+        if (!control.hidden &&
+            (component == null || component == control.component) &&
+            (within == null ||
+                control.ref == within ||
+                control.label == within) &&
+            (within != null ||
+                term.isEmpty ||
+                foldText(
+                  '${control.label ?? ''} ${control.component} ${control.ref}',
+                ).contains(term)))
+          control._snapshot(
+            itemLimit: itemLimit,
+            itemQuery: within == null ? '' : term,
+          ),
+    ]);
+  }
+
+  /// Executes in order and reports how many steps ran before a refusal.
+  /// Resolution and availability are checked again after an asynchronous decision.
+  Future<AgentResult> act(
+    Iterable<AgentStep> steps, {
+    FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
+  }) async {
+    var completed = 0;
+    for (final step in steps) {
+      if (_paths[step.ref] case final paths? when _canReveal(step.ref)) {
+        final reveal = paths.singleOrNull;
+        if (reveal == null)
+          return AgentResult(AgentStatus.ambiguous, completed);
+        for (final disclosure in reveal.steps) {
+          if (!paths.contains(reveal))
+            return AgentResult(AgentStatus.unavailable, completed);
+          final status = await _perform(
+            disclosure,
+            allow: allow,
+            before: (_) => paths.contains(reveal),
+          );
+          if (status != AgentStatus.completed)
+            return AgentResult(status, completed);
+          await reveal.settled?.call();
+        }
+        if (!paths.contains(reveal))
+          return AgentResult(AgentStatus.unavailable, completed);
+      }
+      final status = await _perform(step, allow: allow);
+      if (status != AgentStatus.completed)
+        return AgentResult(status, completed);
+      completed++;
+    }
+    return AgentResult(AgentStatus.completed, completed);
+  }
+
+  List<ObservedControl> _candidates(String ref) {
+    final direct = _entries[ref];
+    if (direct != null) return direct.hidden ? [] : [direct];
+    return [
+      for (final control in _entries.values)
+        if (!control.hidden && control.label == ref) control,
+    ];
+  }
+
+  Future<AgentStatus> _perform(
+    AgentStep step, {
+    FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
+    bool Function(ObservedControl)? before,
+  }) async {
+    final candidates = _candidates(step.ref);
+    if (candidates.isEmpty) return AgentStatus.unavailable;
+    if (candidates.length != 1) return AgentStatus.ambiguous;
+    final control = candidates.single;
+    final expectation = step.action == 'expect';
+    if (expectation) return control._expect(step.arguments);
+    if (!control._methods.containsKey(step.action))
+      return AgentStatus.unavailable;
+    if (control.confirm != null && allow == null)
+      return AgentStatus.confirmationRequired;
+    if (allow != null) {
+      final decision = allow(control._snapshot(), step);
+      if (decision is Future<bool>) {
+        final timeout = confirmationTimeout;
+        try {
+          if (!await (timeout == null ? decision : decision.timeout(timeout)))
+            return AgentStatus.refused;
+        } on TimeoutException {
+          return AgentStatus.confirmationTimedOut;
+        }
+      } else if (!decision) {
+        return AgentStatus.refused;
+      }
+      final live = _candidates(step.ref);
+      if (live.length > 1) return AgentStatus.ambiguous;
+      if (!identical(live.singleOrNull, control))
+        return AgentStatus.unavailable;
+    }
+    final method = control._mounted ? control._methods[step.action] : null;
+    if (method == null) return AgentStatus.unavailable;
+    if (before?.call(control) == false) return AgentStatus.refused;
+    final accepted = await withChangeSource(
+      ChangeSource.agent,
+      () => method(step.arguments),
+    );
+    return accepted ? AgentStatus.completed : AgentStatus.refused;
+  }
+
+  void Function() observe(
+    void Function(ObservedChange) listener, {
+    bool live = false,
+    bool Function(ObservedChange)? within,
+  }) {
+    void hear(ObservedChange change, bool liveOnly) {
+      if (liveOnly == live && (within?.call(change) ?? true)) listener(change);
+    }
+
+    _listeners.add(hear);
+    return () => _listeners.remove(hear);
+  }
+
+  void _emit(ObservedChange change, bool live) {
+    for (final listener in _listeners.toList()) {
+      if (_listeners.contains(listener)) listener(change, live);
+    }
+  }
+}
+
+class ObservedControl {
+  ObservedControl._(
+    this._registry,
+    this.ref,
+    this.component,
+    this.label,
+    this.secret,
+    this._restore,
+    this.offLimits,
+    this._hidden,
+    this.confirm,
+    this._read,
+    this._actions,
+    this._items,
+  );
+  final ObservationRegistry _registry;
+  final String ref, component;
+  final String? label;
+  final bool secret, offLimits;
+  final bool Function()? _hidden;
+  bool get hidden => offLimits || _hidden?.call() == true;
+  final String? confirm;
+  final Map<String, Object?> Function()? _read;
+  final Map<String, AgentMethod> Function()? _actions;
+  final Iterable<AgentItem> Function()? _items;
+  Map<String, AgentMethod> get _methods =>
+      secret || hidden ? const {} : _actions?.call() ?? const {};
+  AgentComponent _snapshot({int? itemLimit, String itemQuery = ''}) {
+    final matching = secret
+        ? const <AgentItem>[]
+        : (_items?.call() ?? const <AgentItem>[])
+              .where(
+                (item) =>
+                    itemQuery.isEmpty ||
+                    foldText(item.label).contains(itemQuery) ||
+                    foldText(item.value).contains(itemQuery),
+              )
+              .toList();
+    final limit = itemLimit ?? matching.length;
+    return AgentComponent(
+      ref,
+      component,
+      label,
+      secret ? const {'value': '[redacted]'} : _read?.call() ?? const {},
+      _methods.keys,
+      confirm,
+      items: matching.take(limit),
+      moreItems: matching.length > limit ? matching.length - limit : 0,
+    );
+  }
+
+  AgentStatus _expect(List<Object?> arguments) {
+    if (secret) return AgentStatus.unavailable;
+    if (arguments case [final String key, final expected]) {
+      final state = _read?.call();
+      if (state == null || !state.containsKey(key))
+        return AgentStatus.unavailable;
+      final value = state[key];
+      if (_sameObservedValue(value, expected)) return AgentStatus.completed;
+      if (key == 'value' && expected is String) {
+        final items = _items?.call() ?? const [];
+        if (items.any(
+          (item) =>
+              item.value == value && foldText(item.label) == foldText(expected),
+        ))
+          return AgentStatus.completed;
+      }
+      return AgentStatus.refused;
+    }
+    return AgentStatus.unavailable;
+  }
+
+  final bool Function(String, Object?, Object?)? _restore;
+  final _started = <String, Object?>{};
+  bool _mounted = true;
+
+  /// Emit intermediate edits with step=true and settle them with commit.
+  void change(
+    String key,
+    Object? previous,
+    Object? value,
+    String reason, {
+    bool step = false,
+  }) {
+    if (!_mounted || previous == value) return;
+    final from = secret ? '[redacted]' : previous;
+    final to = secret ? '[redacted]' : value;
+    if (step) _started.putIfAbsent(key, () => from);
+    final event = _event(key, from, to, reason);
+    _registry._emit(event, true);
+    if (!step && _mounted) {
+      final first = _started.containsKey(key) ? _started.remove(key) : from;
+      _registry._emit(_event(key, first, to, reason), false);
+    }
+  }
+
+  void commit(String key, Object? value, String reason) {
+    if (!_mounted || !_started.containsKey(key)) return;
+    final first = _started.remove(key);
+    _registry._emit(
+      _event(key, first, secret ? '[redacted]' : value, reason),
+      false,
+    );
+  }
+
+  ObservedChange _event(
+    String key,
+    Object? previous,
+    Object? value,
+    String reason,
+  ) => ObservedChange(
+    ref: ref,
+    component: component,
+    label: label,
+    key: key,
+    previous: previous,
+    value: value,
+    reason: reason,
+    source: currentChangeSource,
+    redacted: secret,
+  );
+  void detach() {
+    _mounted = false;
+    _started.clear();
+    _registry._entries.remove(ref);
+  }
+}
+
+/// Records changes in one registry. Restoration uses the control's normal
+/// setter, including its veto and controlled-state rules.
+class SdkHistory with ControllerNotifications {
+  SdkHistory(
+    this.registry, {
+    Set<String> keys = const {'value', 'checked', 'pressed'},
+    bool coalesce = true,
+    bool Function(ObservedChange)? within,
+  }) {
+    _stop = registry.observe(
+      (event) {
+        if (_restoring == (event.ref, event.key) &&
+            event.source == ChangeSource.agent)
+          return;
+        if (_position < _entries.length)
+          _entries.removeRange(_position, _entries.length);
+        final previous = _entries.lastOrNull;
+        if (coalesce &&
+            previous != null &&
+            !previous.reverted &&
+            previous.ref == event.ref &&
+            previous.key == event.key &&
+            previous.source == event.source &&
+            previous.reason == event.reason &&
+            event.source != ChangeSource.programmatic &&
+            !const {
+              'item-press',
+              'press',
+              'imperative',
+              'change',
+            }.contains(event.reason)) {
+          _entries[_entries.length - 1] = previous._copy(event.value);
+        } else {
+          _entries.add(event);
+        }
+        _position = _entries.length;
+        notifyListeners();
+      },
+      within: (e) => keys.contains(e.key) && (within?.call(e) ?? true),
+      live: !coalesce,
+    );
+  }
+  final ObservationRegistry registry;
+  final _entries = <ObservedChange>[];
+  late final void Function() _stop;
+  int _position = 0;
+  bool _disposed = false;
+  (String, String)? _restoring;
+  int get position => _position;
+  List<ObservedChange> get entries => List.unmodifiable(_entries);
+
+  /// Stops at the first missing, redacted, changed or vetoed value.
+  /// The cursor reflects exactly the successful steps.
+  bool seek(int target) {
+    if (target < 0 || target > _entries.length)
+      throw RangeError.range(target, 0, _entries.length);
+    if (_disposed || _restoring != null) return false;
+    while (_position != target) {
+      final undo = target < _position;
+      final change = _entries[undo ? _position - 1 : _position];
+      final next = _position + (undo ? -1 : 1);
+      if (!change.reverted &&
+          !_restore(
+            change,
+            _valueAt(change, _position),
+            _valueAt(change, next),
+          ))
+        return false;
+      _position = next;
+      notifyListeners();
+    }
+    return true;
+  }
+
+  Object? _valueAt(ObservedChange key, int position, {ChangeSource? omit}) {
+    for (var i = position - 1; i >= 0; i--) {
+      final entry = _entries[i];
+      if (entry.ref == key.ref &&
+          entry.key == key.key &&
+          !entry.reverted &&
+          entry.source != omit)
+        return entry.value;
+    }
+    return _entries
+        .firstWhere((e) => e.ref == key.ref && e.key == key.key)
+        .previous;
+  }
+
+  bool _restore(ObservedChange change, Object? expected, Object? next) {
+    final control = registry.lookup(change.ref);
+    if (change.redacted ||
+        control == null ||
+        control.secret ||
+        control.hidden ||
+        control._restore == null)
+      return false;
+    final before = _position;
+    _restoring = (change.ref, change.key);
+    try {
+      return withChangeSource(
+            ChangeSource.agent,
+            () => control._restore(change.key, expected, next),
+          ) &&
+          before == _position &&
+          !_disposed;
+    } finally {
+      _restoring = null;
+    }
+  }
+
+  /// Removes this source's contribution per control and key. Other sources'
+  /// later values survive. Refused or unavailable keys stay applied.
+  List<ObservedChange> undoSource(ChangeSource source) {
+    final keys = <(String, String), ObservedChange>{};
+    for (final event in _entries.take(_position)) {
+      if (!event.reverted && event.source == source)
+        keys[(event.ref, event.key)] = event;
+    }
+    if (_disposed || _restoring != null) return List.unmodifiable(keys.values);
+    final failed = <ObservedChange>[];
+    for (final change in keys.values) {
+      if (!_restore(
+        change,
+        _valueAt(change, _position),
+        _valueAt(change, _position, omit: source),
+      )) {
+        failed.add(change);
+        continue;
+      }
+      for (var i = 0; i < _position; i++) {
+        final e = _entries[i];
+        if (e.source == source &&
+            e.ref == change.ref &&
+            e.key == change.key &&
+            !e.reverted)
+          _entries[i] = e.asReverted();
+      }
+    }
+    if (keys.length > failed.length) notifyListeners();
+    return List.unmodifiable(failed);
+  }
+
+  void dispose() {
+    _disposed = true;
+    _stop();
+  }
+}
+
+/// Exposes a renderer's native activation through the scoped agent registry.
+class ButtonObservationBinding {
+  (ObservationRegistry, String, bool, String?)? _identity;
+  ObservedControl? _entry;
+  late bool Function() _available;
+  late FutureOr<bool> Function() _press;
+  late Map<String, Object?> Function() _read;
+
+  void bind(
+    ObservationRegistry? registry, {
+    required String? label,
+    required bool Function() available,
+    required FutureOr<bool> Function() press,
+    required Map<String, Object?> Function() read,
+    bool offLimits = false,
+    String? confirm,
+  }) {
+    _available = available;
+    _press = press;
+    _read = read;
+    if (registry == null || label == null || label.isEmpty) {
+      dispose();
+      return;
+    }
+    final identity = (registry, label, offLimits, confirm);
+    if (_identity == identity) return;
+    dispose();
+    _identity = identity;
+    _entry = registry.attach(
+      'button',
+      label: label,
+      offLimits: offLimits,
+      confirm: confirm,
+      read: () => _read(),
+      actions: () => _available()
+          ? {'press': (arguments) => arguments.isEmpty ? _press() : false}
+          : {},
+    );
+  }
+
+  void dispose() {
+    _entry?.detach();
+    _entry = null;
+    _identity = null;
+  }
+}
+
+bool _sameObservedValue(Object? a, Object? b) {
+  if (a is Map && b is Map)
+    return a.length == b.length &&
+        a.entries.every(
+          (e) => b.containsKey(e.key) && _sameObservedValue(e.value, b[e.key]),
+        );
+  if (a is List && b is List)
+    return a.length == b.length &&
+        a.indexed.every((pair) => _sameObservedValue(pair.$2, b[pair.$1]));
+  return a == b;
+}
+
+/// Exposes the mounted renderer's value through its ordinary controller.
+/// List-valued getters may allocate a fresh immutable copy on every read.
+class ValueObservationBinding<T> {
+  (
+    ObservationRegistry,
+    ControllerNotifications,
+    String,
+    String,
+    String?,
+    String?,
+  )?
+  _identity;
+  ObservedControl? _entry;
+  Map<String, AgentMethod> Function()? _extraActions;
+  late T Function() _read;
+  Iterable<AgentItem> Function()? _items;
+  late bool Function(T) _write;
+  late bool Function() _locked;
+  late T _previous;
+
+  void bind(
+    ObservationRegistry? registry,
+    ControllerNotifications controller, {
+    required String component,
+    required String key,
+    String? action,
+    required T Function() read,
+    required bool Function(T) write,
+    required bool Function() locked,
+    String? label,
+    Map<String, AgentMethod> Function()? extraActions,
+    Iterable<AgentItem> Function()? items,
+  }) {
+    _extraActions = extraActions;
+    _items = items;
+    _read = read;
+    _write = write;
+    _locked = locked;
+    if (registry == null) {
+      dispose();
+      return;
+    }
+    final identity = (registry, controller, component, key, label, action);
+    if (identity == _identity) return;
+    dispose();
+    _identity = identity;
+    _previous = read();
+    bool set(Object? value) {
+      if (_locked()) return false;
+      // JSON arrays arrive with a dynamic element type. Validate all elements
+      // before invoking a setter so malformed input cannot partially mutate it.
+      if (value is List && value is! T) {
+        final current = _read();
+        if (current is List<String> && value.every((v) => v is String)) {
+          value = List<String>.from(value);
+        } else if (current is List<double> &&
+            value.every((v) => v is num && v.isFinite)) {
+          value = <double>[for (final n in value) (n as num).toDouble()];
+        }
+      }
+      if (value is! T) return false;
+      try {
+        return _sameObservedValue(_read(), value) ||
+            _write(value) && _sameObservedValue(_read(), value);
+      } on ArgumentError {
+        return false;
+      }
+    }
+
+    _entry = registry.attach(
+      component,
+      label: label,
+      read: () => {key: _read()},
+      items: () => _items?.call() ?? const [],
+      actions: () => _locked()
+          ? {}
+          : {
+              if (action != null)
+                action: (args) => args.length == 1 && set(args.first),
+              ...?_extraActions?.call(),
+            },
+      restore: (field, expected, value) =>
+          field == key && _sameObservedValue(_read(), expected) && set(value),
+    );
+    controller.addListener(_changed);
+  }
+
+  void _changed() {
+    final value = _read(), before = _previous;
+    if (_sameObservedValue(value, before)) return;
+    _previous = value;
+    _entry?.change(_identity!.$4, before, value, 'change');
+  }
+
+  void dispose() {
+    _identity?.$2.removeListener(_changed);
+    _identity = null;
+    _entry?.detach();
+    _entry = null;
+  }
+}
+
+/// Describes a recorded edit without reading a value from its live control.
+String describeEntry(ObservedChange change) {
+  String show(Object? value) {
+    if (value is List)
+      return value.isEmpty ? 'none' : value.map(show).join(', ');
+    if (value is Map)
+      return '{${value.entries.map((e) => '${e.key}: ${show(e.value)}').join(', ')}}';
+    if (value is double && value.isFinite && value.abs() < 1e14) {
+      final rounded = (value * 100).round() / 100;
+      return rounded == rounded.truncateToDouble()
+          ? rounded.toStringAsFixed(0)
+          : rounded.toString();
+    }
+    return value.toString();
+  }
+
+  final author = change.source == ChangeSource.agent ? 'Agent' : 'You';
+  final value = change.redacted ? '[redacted]' : show(change.value);
+  return '$author set ${change.label ?? change.component} to $value';
+}
+
+/// A reversible preview of one value on a mounted control.
+class StagedChange {
+  const StagedChange(this.ref, this.value, {this.key = 'value'});
+
+  final String ref, key;
+  final Object? value;
+}
+
+class AppliedStageChange {
+  const AppliedStageChange._(this.ref, this.key, this.previous, this.value);
+  final String ref, key;
+  final Object? previous, value;
+}
+
+class StagedChanges {
+  StagedChanges._(Iterable<AppliedStageChange> applied, this._restore)
+    : applied = List.unmodifiable(applied);
+
+  final List<AppliedStageChange> applied;
+  final Future<bool> Function(AppliedStageChange) _restore;
+  bool _reverted = false;
+
+  /// Restores successful steps in reverse order. A removed or vetoing control
+  /// is returned to the caller as a failed restoration.
+  Future<List<AppliedStageChange>> revert() async {
+    if (_reverted) return const [];
+    _reverted = true;
+    final failed = <AppliedStageChange>[];
+    for (final change in applied.reversed) {
+      if (!await _restore(change)) failed.add(change);
+    }
+    return List.unmodifiable(failed);
+  }
+}
+
+String _setter(String key) => 'set${key[0].toUpperCase()}${key.substring(1)}';
+
+/// Previews values using the same actions and confirmation as a normal edit.
+Future<StagedChanges> stageChanges(
+  ObservationRegistry registry,
+  Iterable<StagedChange> changes, {
+  FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
+}) async {
+  final applied = <AppliedStageChange>[];
+  for (final change in changes) {
+    final key = change.key;
+    if (key.isEmpty) continue;
+    final control = registry._candidates(change.ref).singleOrNull;
+    if (control == null || control.secret) continue;
+    final step = AgentStep(control.ref, _setter(key), [change.value]);
+    Object? previous;
+    final status = await registry._perform(
+      step,
+      allow: allow,
+      before: (current) {
+        final state = current._read?.call();
+        if (state == null || !state.containsKey(key)) return false;
+        previous = state[key];
+        return true;
+      },
+    );
+    if (status != AgentStatus.completed) continue;
+    final state = control._mounted ? control._read?.call() : null;
+    if (state == null || !state.containsKey(key)) continue;
+    applied.add(AppliedStageChange._(control.ref, key, previous, state[key]));
+  }
+  return StagedChanges._(applied, (change) async {
+    final key = change.key;
+    return await registry._perform(
+          AgentStep(change.ref, _setter(key), [change.previous]),
+          allow: allow,
+          before: (control) {
+            final state = control._read?.call();
+            return state != null &&
+                state.containsKey(key) &&
+                _sameObservedValue(state[key], change.value);
+          },
+        ) ==
+        AgentStatus.completed;
+  });
+}

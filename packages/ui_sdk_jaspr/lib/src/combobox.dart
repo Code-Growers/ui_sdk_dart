@@ -1,0 +1,394 @@
+import 'dart:async';
+import 'package:universal_web/js_interop.dart';
+import 'option_groups.dart';
+import 'input_event.dart';
+import 'choice_popup.dart';
+import 'list_results_status.dart';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/web.dart' as web;
+import 'controller_view.dart';
+
+class SdkCombobox extends StatelessComponent {
+  const SdkCombobox({
+    super.key,
+    required this.id,
+    this.container,
+    this.onOpenChangeComplete,
+    required this.label,
+    this.side = PopupSide.bottom,
+    this.gap = 4,
+    this.alignOffset = 0,
+    this.collisionPadding = 4,
+    this.anchorElement,
+    this.align = PopupAlign.start,
+    this.arrow,
+    this.arrowPadding = 6,
+    this.keepMounted = true,
+    this.header,
+    this.empty,
+    this.optionBuilder,
+    this.presentation = PopupPresentation.popover,
+    this.modality,
+    required this.controller,
+    this.name,
+    this.form,
+    this.required = false,
+    this.requiredMessage = 'Choose an option.',
+    this.placeholder,
+    this.announcement,
+  });
+  final String? container;
+  final void Function(bool)? onOpenChangeComplete;
+  final PopupPresentation presentation;
+  final PopupModality? modality;
+  final PopupSide side;
+  final double gap, alignOffset, collisionPadding, arrowPadding;
+  final bool keepMounted;
+  final Component? arrow, header, empty;
+  final Component Function(SelectOption option, bool active, bool selected)?
+  optionBuilder;
+  final web.HTMLElement? Function()? anchorElement;
+  final PopupAlign align;
+  final String id, label;
+  final SuggestionsController controller;
+  final String? name, placeholder, form;
+  final bool required;
+  final String requiredMessage;
+  final String? Function(ListResultsAnnouncement)? announcement;
+  String optionId(String value) => '$id-option-${Uri.encodeComponent(value)}';
+  @override
+  Component build(BuildContext context) {
+    final c = controller;
+    bool handle(bool Function() action) {
+      final before = c is AutocompleteController ? c.submitRequest : 0;
+      final handled = action();
+      if (c is AutocompleteController && before != c.submitRequest) {
+        final input =
+            web.document.getElementById('$id-input') as web.HTMLInputElement?;
+        if (input != null) {
+          input.value = c.query;
+          input.setCustomValidity(
+            required && !c.hasValue && !c.readOnly && !c.disabled
+                ? requiredMessage
+                : '',
+          );
+          input.form?.requestSubmit();
+        }
+      }
+      return handled;
+    }
+
+    bool restoringFocus = false;
+    bool asSheet() => presentsAsSheet(
+      presentation,
+      width: kIsWeb ? web.window.innerWidth.toDouble() : 0,
+      coarsePointer:
+          kIsWeb && web.window.matchMedia('(pointer: coarse)').matches,
+    );
+    bool isModal() =>
+        modality == PopupModality.modal || (modality == null && asSheet());
+    Component editor(bool mirror) => input(
+      id: mirror ? '$id-sheet-input' : '$id-input',
+      type: InputType.text,
+      name: !mirror && c is AutocompleteController ? name : null,
+      value: c.query,
+      disabled: c.disabled,
+      attributes: {
+        'role': 'combobox',
+        'aria-label': label,
+        'aria-expanded': '${c.isOpen}',
+        'aria-controls': '$id-list',
+        'aria-autocomplete': c is AutocompleteController && c.inlineComplete
+            ? 'both'
+            : 'list',
+        'autocomplete': 'off',
+        if (c.active case final v?) 'aria-activedescendant': optionId(v),
+        if (!mirror && form != null) 'form': form!,
+        if (required) 'aria-required': 'true',
+        if (!mirror && required && !c.hasValue && !c.readOnly) 'required': '',
+        if (c.readOnly) 'readonly': '',
+        if (placeholder != null) 'placeholder': placeholder!,
+      },
+      events: {
+        'input': (e) {
+          final input = e.currentTarget as web.HTMLInputElement;
+          c.edit(input.value, composing: isComposingInput(e));
+          if (input.value != c.query) input.value = c.query;
+        },
+        'compositionend': (e) =>
+            c.edit((e.currentTarget as web.HTMLInputElement).value),
+        if (c is AutocompleteController && c.openOnFocus)
+          'focus': (_) {
+            if (!mirror && !restoringFocus) c.show();
+          },
+        'click': (_) => c.show(),
+        'blur': (_) {
+          if (!isModal()) c.dismiss();
+        },
+        'keydown': (e) {
+          final k = e as web.KeyboardEvent;
+          if (k.isComposing || k.ctrlKey || k.metaKey) return;
+          if (k.key == 'Tab' && c.isOpen && isModal()) return;
+          if (handle(() => c.handleKey(k.key, alt: k.altKey))) {
+            k.preventDefault();
+            k.stopPropagation();
+            if (c.active case final key?)
+              context.binding.addPostFrameCallback(() {
+                web.document
+                    .getElementById(optionId(key))
+                    ?.scrollIntoView(
+                      web.ScrollIntoViewOptions(
+                        block: 'nearest',
+                        inline: 'nearest',
+                      ),
+                    );
+              });
+          }
+        },
+      },
+    );
+    return ControllerView<Object?>(
+      bindObservation: (binding, registry) => c.bindObservation(
+        binding,
+        registry,
+        label: label,
+        unavailable: () =>
+            kIsWeb &&
+            web.document.getElementById('$id-input')?.matches(':disabled') ==
+                true,
+      ),
+      controller: c,
+      builder: () => _SuggestionForm(
+        id: id,
+        controller: c,
+        required: required,
+        requiredMessage: requiredMessage,
+        child: div(
+          id: id,
+          attributes: {'data-suggestions': ''},
+          [
+            if (c.multiple)
+              div([
+                for (final o in c.selectedOptions)
+                  button(
+                    type: ButtonType.button,
+                    disabled: c.disabled || c.readOnly,
+                    attributes: {'aria-label': 'Remove ${o.label}'},
+                    onClick: () => (c as ComboboxController).remove(o.value),
+                    [.text(o.label)],
+                  ),
+              ]),
+            editor(false),
+            ChoicePopup(
+              onOpenChangeComplete: onOpenChangeComplete,
+              container: container,
+              anchorId: '$id-input',
+              ownerId: id,
+              sheet: asSheet(),
+              modality: modality,
+              keepMounted: keepMounted,
+              label: label,
+              onDismiss: (reason) => c.dismiss(
+                reason: reason == PopupReason.anchorHidden
+                    ? SuggestionReason.anchorHidden
+                    : SuggestionReason.dismiss,
+              ),
+              onRestoreFocus: (restore) {
+                restoringFocus = true;
+                try {
+                  restore();
+                } finally {
+                  restoringFocus = false;
+                }
+              },
+              open: c.isOpen,
+              more: c.hasMore && c.status == AsyncOptionsStatus.idle,
+              loadMore: c.loadMore,
+              side: side,
+              align: align,
+              gap: gap,
+              alignOffset: alignOffset,
+              collisionPadding: collisionPadding,
+              anchorElement: anchorElement,
+              arrow: arrow,
+              arrowPadding: arrowPadding,
+              children: [
+                if (header case final head?) head,
+                if (isModal() && c.isOpen) editor(true),
+                div(
+                  id: '$id-list',
+                  attributes: {
+                    'role': 'listbox',
+                    if (c.status == AsyncOptionsStatus.loading)
+                      'aria-busy': 'true',
+                    'aria-label': label,
+                    if (!c.isOpen) 'hidden': '',
+                    if (c.multiple) 'aria-multiselectable': 'true',
+                  },
+                  [
+                    ...renderOptionGroups(
+                      id,
+                      c.visible,
+                      (o) => div(
+                        id: optionId(o.value),
+                        attributes: {
+                          'role': 'option',
+                          'aria-selected': '${c.selected.contains(o.value)}',
+                          if (c.active == o.value) 'data-active': '',
+                          if (c.blocked(o)) 'aria-disabled': 'true',
+                        },
+                        events: {
+                          'mousedown': (e) => e.preventDefault(),
+                          'click': (_) => handle(() => c.choose(o.value)),
+                        },
+                        [
+                          optionBuilder?.call(
+                                o,
+                                c.active == o.value,
+                                c.selected.contains(o.value),
+                              ) ??
+                              Component.text(o.label),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (c.status == AsyncOptionsStatus.idle &&
+                    c.visible.isEmpty &&
+                    empty != null)
+                  empty!,
+                if (c.isOpen)
+                  span(
+                    attributes: {
+                      if (c.status == AsyncOptionsStatus.error ||
+                          c.status == AsyncOptionsStatus.loading &&
+                              c.query.trim().isEmpty)
+                        'role': 'status',
+                    },
+                    [
+                      .text(switch (c.status) {
+                        AsyncOptionsStatus.loading => 'Loading',
+                        AsyncOptionsStatus.error => 'Unable to load results',
+                        _ => '${c.visible.length} results',
+                      }),
+                    ],
+                  ),
+                ListResultsStatus(
+                  c.isOpen && c.status != AsyncOptionsStatus.error
+                      ? (
+                          query: c.query,
+                          count: c.visible.length,
+                          loading: c.status == AsyncOptionsStatus.loading,
+                        )
+                      : null,
+                  describe: announcement,
+                ),
+              ],
+            ),
+            if (name != null && c is ComboboxController)
+              for (final v in c.selected)
+                input(
+                  type: InputType.hidden,
+                  name: name,
+                  value: v,
+                  attributes: {if (form != null) 'form': form!},
+                  disabled: c.disabled,
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SdkAutocomplete extends SdkCombobox {
+  const SdkAutocomplete({
+    super.key,
+    required super.id,
+    required super.label,
+    super.side,
+    super.gap,
+    super.alignOffset,
+    super.collisionPadding,
+    super.anchorElement,
+    super.align,
+    super.arrow,
+    super.arrowPadding,
+    super.keepMounted,
+    super.header,
+    super.empty,
+    super.optionBuilder,
+    super.presentation,
+    super.modality,
+    super.container,
+    super.onOpenChangeComplete,
+    required AutocompleteController controller,
+    super.name,
+    super.form,
+    super.required,
+    super.requiredMessage,
+    super.placeholder,
+    super.announcement,
+  }) : super(controller: controller);
+}
+
+class _SuggestionForm extends StatefulComponent {
+  const _SuggestionForm({
+    required this.id,
+    required this.controller,
+    required this.required,
+    required this.requiredMessage,
+    required this.child,
+  });
+  final String id, requiredMessage;
+  final bool required;
+  final SuggestionsController controller;
+  final Component child;
+  @override
+  State<_SuggestionForm> createState() => _SuggestionFormState();
+}
+
+class _SuggestionFormState extends State<_SuggestionForm> {
+  web.HTMLInputElement? get input =>
+      web.document.getElementById('${component.id}-input')
+          as web.HTMLInputElement?;
+  void validity() {
+    if (!mounted) return;
+    final c = component.controller;
+    input?.setCustomValidity(
+      component.required && !c.hasValue && !c.disabled && !c.readOnly
+          ? component.requiredMessage
+          : '',
+    );
+  }
+
+  late final reset = ((web.Event e) {
+    if (e.target != input?.form) return;
+    scheduleMicrotask(() {
+      if (!mounted || e.defaultPrevented) return;
+      final c = component.controller;
+      c.reset();
+      input?.value = c.query;
+      validity();
+    });
+  }).toJS;
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) web.document.addEventListener('reset', reset, true.toJS);
+  }
+
+  @override
+  void dispose() {
+    if (kIsWeb) web.document.removeEventListener('reset', reset, true.toJS);
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    if (kIsWeb) context.binding.addPostFrameCallback(validity);
+    return component.child;
+  }
+}

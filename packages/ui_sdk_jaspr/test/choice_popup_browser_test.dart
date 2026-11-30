@@ -1,0 +1,559 @@
+@TestOn('browser')
+library;
+
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+void main() {
+  testClient('anchored modal positions below its trigger and holds focus', (
+    tester,
+  ) async {
+    final c = SelectController(const [SelectOption('a', 'Alpha')]);
+    tester.pumpComponent(
+      div([
+        SdkSelect(
+          id: 'modal-select',
+          label: 'Letters',
+          placeholder: 'Pick',
+          controller: c,
+          modality: PopupModality.modal,
+        ),
+        button(id: 'background', [.text('Background')]),
+      ]),
+    );
+    await pumpEventQueue();
+    final trigger =
+        web.document.getElementById('modal-select-trigger') as web.HTMLElement;
+    trigger.focus();
+    c.open();
+    await pumpEventQueue();
+    final panel = web.document.querySelector('dialog:modal')!;
+    expect(panel.getAttribute('data-presentation'), 'popover');
+    expect(
+      panel.getBoundingClientRect().top,
+      greaterThanOrEqualTo(trigger.getBoundingClientRect().bottom),
+    );
+    (web.document.getElementById('background') as web.HTMLElement).focus();
+    expect(web.document.activeElement?.id, 'modal-select-list');
+    c.dismiss();
+    await pumpEventQueue();
+    expect(web.document.activeElement, trigger);
+  });
+
+  for (final modality in [PopupModality.pointer, PopupModality.nonmodal]) {
+    testClient('outside press follows ${modality.name} select policy', (
+      tester,
+    ) async {
+      final c = SelectController(const [SelectOption('a', 'Alpha')]);
+      var activations = 0;
+      tester.pumpComponent(
+        div([
+          SdkSelect(
+            id: 'policy-select',
+            label: 'Letters',
+            placeholder: 'Pick',
+            controller: c,
+            modality: modality,
+          ),
+          button(id: 'background', onClick: () => activations++, [
+            .text('Background'),
+          ]),
+        ]),
+      );
+      await pumpEventQueue();
+      c.open();
+      await pumpEventQueue();
+      final background = web.document.getElementById('background')!;
+      background.dispatchEvent(
+        web.PointerEvent(
+          'pointerdown',
+          web.PointerEventInit(
+            bubbles: true,
+            cancelable: true,
+            pointerType: 'mouse',
+          ),
+        ),
+      );
+      background.dispatchEvent(
+        web.MouseEvent(
+          'click',
+          web.MouseEventInit(detail: 1, bubbles: true, cancelable: true),
+        ),
+      );
+      expect(c.isOpen, false);
+      expect(activations, modality == PopupModality.pointer ? 0 : 1);
+    });
+  }
+
+  testClient('searchable select debounces and localizes its results status', (
+    tester,
+  ) async {
+    final c = SelectController(const [
+      SelectOption('a', 'Alpha'),
+      SelectOption('b', 'Beta'),
+    ]);
+    tester.pumpComponent(
+      SdkSelect(
+        id: 'announcing-select',
+        label: 'Letters',
+        placeholder: 'Choose',
+        controller: c,
+        searchLabel: 'Search',
+        optionBuilder: (option, _, _) =>
+            SdkMatchedText(option.label, query: c.query),
+        announcement: (results) =>
+            '${results.query} has ${results.count} matches',
+      ),
+    );
+    c.open();
+    await pumpEventQueue();
+    final status = web.document.querySelector(
+      '[data-slot=list-results-status]',
+    )!;
+    c.setQuery('b');
+    c.setQuery('be');
+    await pumpEventQueue();
+    expect(status.textContent, isEmpty);
+    final option = web.document.getElementById('announcing-select-option-b')!;
+    expect(option.querySelector('mark')?.textContent, 'Be');
+    expect(option.textContent, 'Beta');
+    await Future<void>.delayed(const Duration(milliseconds: 550));
+    await pumpEventQueue();
+    expect(status.textContent, 'be has 1 matches');
+    c.setQuery('a');
+    c.dismiss();
+    await pumpEventQueue();
+    expect(status.textContent, isEmpty);
+  });
+
+  for (final presentation in [
+    PopupPresentation.popover,
+    PopupPresentation.sheet,
+  ]) {
+    testClient('select focuses actual options in ${presentation.name}', (
+      tester,
+    ) async {
+      final c = SelectController(const [
+        SelectOption('a', 'Alpha'),
+        SelectOption('b', 'Beta', disabled: true),
+        SelectOption('g', 'Gamma'),
+      ]);
+      tester.pumpComponent(
+        div([
+          div(id: 'focus-portal', []),
+          SdkSelect(
+            id: 'focus-select',
+            label: 'Letter',
+            placeholder: 'Pick',
+            controller: c,
+            presentation: presentation,
+            container: '#focus-portal',
+            virtualFocus: false,
+          ),
+          button(id: 'after-select', [.text('After')]),
+        ]),
+      );
+      await pumpEventQueue();
+      final trigger =
+          web.document.getElementById('focus-select-trigger')
+              as web.HTMLElement;
+      void send(String key, {bool alt = false}) =>
+          web.document.activeElement!.dispatchEvent(
+            web.KeyboardEvent(
+              'keydown',
+              web.KeyboardEventInit(
+                key: key,
+                bubbles: true,
+                cancelable: true,
+                altKey: alt,
+              ),
+            ),
+          );
+
+      trigger.focus();
+      send('ArrowDown');
+      await pumpEventQueue();
+      expect(
+        web.document.activeElement?.id,
+        'focus-select-option-a',
+        reason:
+            'Focus on ${web.document.activeElement?.tagName}, '
+            'open panels ${web.document.querySelectorAll("dialog:modal").length}, '
+            'available row ${web.document.getElementById("focus-select-option-a")?.isConnected}',
+      );
+      expect(trigger.hasAttribute('aria-activedescendant'), false);
+      send('ArrowDown');
+      await pumpEventQueue();
+      expect(web.document.activeElement?.id, 'focus-select-option-g');
+      send('Escape');
+      await pumpEventQueue();
+      expect(c.isOpen, false);
+      expect(web.document.activeElement, trigger);
+      send('ArrowDown');
+      await pumpEventQueue();
+      if (presentation == PopupPresentation.popover) {
+        final previous = web.document.activeElement;
+        expect(previous?.id, 'focus-select-option-a');
+        final next =
+            web.document.getElementById('after-select') as web.HTMLElement;
+        next.focus();
+        // An inactive Firefox test iframe updates activeElement without
+        // delivering the native focus event.
+        if (!web.document.hasFocus() && c.isOpen) {
+          next.dispatchEvent(
+            web.FocusEvent(
+              'focus',
+              web.FocusEventInit(relatedTarget: previous),
+            ),
+          );
+        }
+        await pumpEventQueue();
+        expect(web.document.activeElement?.id, 'after-select');
+        expect(c.isOpen, false);
+      } else {
+        send('PageDown');
+        await pumpEventQueue();
+        send('ArrowUp', alt: true);
+        await pumpEventQueue();
+        expect(c.selected, 'g');
+        expect(web.document.activeElement, trigger);
+      }
+    });
+  }
+
+  testClient(
+    'desktop select opens on pointer press and can choose on a dragged release',
+    (tester) async {
+      final c = SelectController(const [
+        SelectOption('a', 'Alpha'),
+        SelectOption('b', 'Beta'),
+      ]);
+      tester.pumpComponent(
+        SdkSelect(
+          id: 'drag-select',
+          label: 'Letter',
+          placeholder: 'Pick',
+          controller: c,
+          maxLabels: 1,
+          clearLabel: 'Clear letter',
+          keepClearMounted: true,
+        ),
+      );
+      await pumpEventQueue();
+      final trigger =
+          web.document.getElementById('drag-select-trigger') as web.HTMLElement;
+      void pointer(
+        web.Element node,
+        String type,
+        int id, {
+        int x = 100,
+        int y = 100,
+      }) {
+        node.dispatchEvent(
+          web.PointerEvent(
+            type,
+            web.PointerEventInit(
+              bubbles: true,
+              pointerType: 'mouse',
+              pointerId: id,
+              clientX: x,
+              clientY: y,
+            ),
+          ),
+        );
+      }
+
+      pointer(trigger, 'pointerdown', 1);
+      expect(c.isOpen, true);
+      pointer(trigger, 'pointerup', 1);
+      trigger.click();
+      expect(c.isOpen, true);
+      expect(c.selected, isNull);
+      pointer(trigger, 'pointerdown', 1);
+      pointer(trigger, 'pointerup', 1);
+      trigger.click();
+      expect(c.isOpen, false);
+      pointer(trigger, 'pointerdown', 2);
+      await pumpEventQueue();
+      final beta = web.document.getElementById('drag-select-option-b')!;
+      pointer(beta, 'pointerup', 2, x: 140, y: 160);
+      await pumpEventQueue();
+      expect(c.selected, 'b');
+      expect(c.isOpen, false);
+      final clear =
+          web.document.querySelector('[data-slot=select-clear]')
+              as web.HTMLElement;
+      expect(clear.hasAttribute('hidden'), false);
+      clear.click();
+      await pumpEventQueue();
+      expect(c.selected, isNull);
+      expect(clear.hasAttribute('hidden'), true);
+      expect(web.document.activeElement, trigger);
+    },
+  );
+
+  testClient(
+    'multiple values use a capped label while the full form values remain selected',
+    (tester) async {
+      final c = SelectController(
+        const [
+          SelectOption('a', 'Alpha'),
+          SelectOption('b', 'Beta'),
+          SelectOption('c', 'Gamma'),
+        ],
+        multiple: true,
+        initialValues: ['a', 'b', 'c'],
+      );
+      tester.pumpComponent(
+        SdkSelect(
+          id: 'capped-select',
+          label: 'Letters',
+          placeholder: 'Pick',
+          controller: c,
+          maxLabels: 2,
+          getMoreLabel: (count) => '+$count',
+        ),
+      );
+      await pumpEventQueue();
+      expect(
+        web.document.getElementById('capped-select-value')?.textContent,
+        'Alpha, Beta, and +1',
+      );
+      expect(c.selectedValues, ['a', 'b', 'c']);
+    },
+  );
+
+  testClient(
+    'select can place its selected row over the trigger and falls back at an edge or on touch',
+    (tester) async {
+      final c = SelectController(const [
+        SelectOption('a', 'Alpha'),
+        SelectOption('b', 'Beta'),
+        SelectOption('c', 'Gamma'),
+      ], initial: 'b');
+      tester.pumpComponent(
+        div(
+          id: 'alignment-select-host',
+          attributes: {'style': 'position:fixed;top:220px;left:100px'},
+          [
+            SdkSelect(
+              id: 'alignment-select',
+              label: 'Letter',
+              placeholder: 'Pick',
+              controller: c,
+              alignItemWithTrigger: true,
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final host =
+          web.document.getElementById('alignment-select-host')
+              as web.HTMLElement;
+      final trigger =
+          web.document.getElementById('alignment-select-trigger')
+              as web.HTMLElement;
+      final item = web.document.getElementById('alignment-select-option-b')!;
+      double center(web.Element e) {
+        final rect = e.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      }
+
+      c.open();
+      await pumpEventQueue();
+      expect(center(item), closeTo(center(trigger), 1));
+      c.dismiss();
+      await pumpEventQueue();
+      trigger.dispatchEvent(
+        web.PointerEvent(
+          'click',
+          web.PointerEventInit(pointerType: 'touch', bubbles: true),
+        ),
+      );
+      await pumpEventQueue();
+      expect(center(item), greaterThan(trigger.getBoundingClientRect().bottom));
+      c.dismiss();
+      host.style.top = '0px';
+      c.open();
+      await pumpEventQueue();
+      expect(center(item), greaterThan(trigger.getBoundingClientRect().bottom));
+    },
+  );
+
+  testClient(
+    'the choice panel exposes custom content and unmounts when requested',
+    (tester) async {
+      final c = SelectController(const [SelectOption('a', 'Alpha')]);
+      tester.pumpComponent(
+        SdkSelect(
+          id: 'custom-choice',
+          label: 'Letter',
+          placeholder: 'Pick',
+          controller: c,
+          keepMounted: false,
+          header: span([.text('Header')]),
+          empty: span(id: 'choice-empty', [.text('No choices')]),
+          arrow: .text('^'),
+          searchLabel: 'Filter',
+          optionBuilder: (option, active, selected) =>
+              strong([.text(option.label)]),
+        ),
+      );
+      await pumpEventQueue();
+      web.Element? panel() => web.document.querySelector(
+        '[data-anchor-owner=custom-choice-trigger]',
+      );
+      expect(panel(), isNull);
+      c.open();
+      await pumpEventQueue();
+      final popup = panel()!;
+      expect(popup.textContent, contains('Header'));
+      expect(popup.querySelector('[role=option] strong')?.textContent, 'Alpha');
+      expect(
+        popup.querySelector('[data-choice-arrow]')?.getAttribute('aria-hidden'),
+        'true',
+      );
+      c.setQuery('missing');
+      await pumpEventQueue();
+      expect(popup.querySelector('#choice-empty')?.textContent, 'No choices');
+      c.dismiss();
+      await pumpEventQueue();
+      expect(popup.isConnected, false);
+    },
+  );
+
+  testClient('select reports completion after its inert closing panel settles', (
+    tester,
+  ) async {
+    final c = SelectController(const [SelectOption('report', 'Report')]);
+    final completed = <bool>[];
+    tester.pumpComponent(
+      div([
+        Component.element(
+          tag: 'style',
+          children: [
+            .text(
+              '@keyframes sdkChoiceExit {to{opacity:0}} [data-slot=choice-popup][data-closed]:not([hidden]){animation:sdkChoiceExit 10s linear}',
+            ),
+          ],
+        ),
+        SdkSelect(
+          id: 'animate-choice',
+          label: 'Report',
+          placeholder: 'Choose',
+          controller: c,
+          onOpenChangeComplete: completed.add,
+        ),
+      ]),
+    );
+    c.open();
+    await pumpEventQueue();
+    expect(completed, [true]);
+    c.dismiss();
+    await pumpEventQueue();
+    final popup =
+        web.document.querySelector('[data-slot=choice-popup]')
+            as web.HTMLElement;
+    expect(popup.hasAttribute('inert'), true);
+    expect(popup.hasAttribute('hidden'), false);
+    expect(completed, [true]);
+    for (final a in popup.getAnimations().toDart) {
+      a.finish();
+    }
+    await pumpEventQueue();
+    expect(popup.hasAttribute('hidden'), true);
+    expect(completed, [true, false]);
+  });
+
+  testClient(
+    'select sheet traps focus in a native modal and commits a keyboard selection',
+    (tester) async {
+      final c = SelectController(const [
+        SelectOption('a', 'Alpha'),
+        SelectOption('b', 'Beta'),
+      ]);
+      tester.pumpComponent(
+        SdkSelect(
+          id: 'sheet-select',
+          label: 'Letter',
+          placeholder: 'Pick',
+          controller: c,
+          presentation: PopupPresentation.sheet,
+          keepMounted: false,
+        ),
+      );
+      await pumpEventQueue();
+      final button =
+          web.document.getElementById('sheet-select-trigger')
+              as web.HTMLElement;
+      button.focus();
+      button.click();
+      await pumpEventQueue();
+      final panel = web.document.querySelector('[data-presentation=sheet]')!;
+      expect(panel.matches(':modal'), true);
+      final list = web.document.getElementById('sheet-select-list')!;
+      expect(web.document.activeElement, list);
+      for (final key in ['ArrowDown', 'Enter']) {
+        list.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+          ),
+        );
+      }
+      await pumpEventQueue();
+      expect(c.selected, 'b');
+      expect(c.isOpen, false);
+      expect(panel.matches(':modal'), false);
+      expect(panel.isConnected, false);
+      expect(web.document.activeElement, button);
+    },
+  );
+  testClient(
+    'select flips above a low trigger and scrolling loads the next page',
+    (tester) async {
+      final source = AsyncOptions<SelectOption>(
+        (_, request) => OptionsPage([
+          for (var i = 0; i < 80; i++)
+            SelectOption('${request.page}-$i', 'Item ${request.page}-$i'),
+        ], hasMore: request.page == 0),
+      );
+      await source.reload();
+      final c = SelectController([])..bindSource(source);
+      tester.pumpComponent(
+        div(
+          attributes: {'style': 'position:fixed;left:40px;bottom:2px'},
+          [
+            SdkSelect(
+              id: 'paged',
+              label: 'Options',
+              placeholder: 'Choose',
+              controller: c,
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final trigger =
+          web.document.getElementById('paged-trigger') as web.HTMLButtonElement;
+      trigger.click();
+      await pumpEventQueue();
+      final popup =
+          web.document.querySelector('[data-slot=choice-popup]')
+              as web.HTMLElement;
+      expect(popup.getAttribute('data-side'), 'top');
+      expect(
+        popup.getBoundingClientRect().bottom,
+        lessThanOrEqualTo(trigger.getBoundingClientRect().top),
+      );
+      popup.scrollTop = popup.scrollHeight.toDouble();
+      popup.dispatchEvent(web.Event('scroll'));
+      await pumpEventQueue();
+      expect(c.options.length, 160);
+    },
+  );
+}

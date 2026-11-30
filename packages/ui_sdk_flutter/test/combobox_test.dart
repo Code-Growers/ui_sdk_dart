@@ -1,0 +1,115 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
+
+void main() {
+  for (final presentation in [
+    PopupPresentation.sheet,
+    PopupPresentation.popover,
+  ]) {
+    testWidgets(
+      'modal ${presentation.name} transfers editing focus and returns it after selection',
+      (tester) async {
+        final c = AutocompleteController(
+          const [SelectOption('b', 'Bravo')],
+          openOnFocus: true,
+          autoHighlight: true,
+        );
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xff222222),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, __, ___) => Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 240,
+                  child: SdkAutocomplete(
+                    label: 'Search',
+                    controller: c,
+                    presentation: presentation,
+                    modality: PopupModality.modal,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final original = tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode;
+        original.requestFocus();
+        await tester.pumpAndSettle();
+        expect(find.byType(ModalBarrier), findsWidgets);
+        expect(find.byType(EditableText), findsNWidgets(2));
+        final sheet = find.byWidgetPredicate(
+          (w) => w is EditableText && w.focusNode != original,
+        );
+        expect(tester.widget<EditableText>(sheet).focusNode.hasFocus, true);
+        await tester.enterText(sheet, 'Br');
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(c.isOpen, false);
+        expect(c.query, 'Bravo');
+        expect(original.hasFocus, true);
+      },
+    );
+  }
+  testWidgets(
+    'filter in the editable field and commit a highlighted suggestion',
+    (tester) async {
+      final c = ComboboxController(const [
+        SelectOption('a', 'Alpha'),
+        SelectOption('b', 'Bravo'),
+      ], autoHighlight: true);
+      final form = GlobalKey<FormState>();
+      Object? saved;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff222222),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 260,
+                child: Form(
+                  key: form,
+                  child: SdkCombobox(
+                    label: 'Letters',
+                    controller: c,
+                    required: true,
+                    onSaved: (v) => saved = v,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(form.currentState!.validate(), isFalse);
+      await tester.enterText(find.byType(EditableText), 'br');
+      await tester.pumpAndSettle();
+      expect(c.isOpen, true);
+      expect(find.text('Bravo'), findsOneWidget);
+      expect(find.text('Alpha'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(c.selected, ['b']);
+      expect(c.isOpen, false);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        'Bravo',
+      );
+      expect(form.currentState!.validate(), isTrue);
+      form.currentState!.save();
+      expect(saved, 'b');
+      form.currentState!.reset();
+      await tester.pump();
+      expect(c.selected, isEmpty);
+      expect(form.currentState!.validate(), isFalse);
+    },
+  );
+}

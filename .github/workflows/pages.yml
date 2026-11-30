@@ -1,0 +1,51 @@
+name: Documentation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+      - uses: actions/configure-pages@v6
+        with:
+          enablement: true
+      - name: Build guides and Jaspr demo
+        working-directory: example
+        run: |
+          dart pub get
+          dart pub global activate jaspr_cli 0.24.0-beta.1
+          dart pub global run jaspr_cli:jaspr build
+          dart run tool/build_docs.dart
+      - name: Build API references
+        run: |
+          (cd packages/ui_sdk_core && dart pub get && dart doc -o ../../build/docs/api/core)
+          (cd packages/ui_sdk_jaspr && dart pub get && dart doc -o ../../build/docs/api/jaspr)
+          (cd packages/ui_sdk_flutter && flutter pub get && dart doc -o ../../build/docs/api/flutter)
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

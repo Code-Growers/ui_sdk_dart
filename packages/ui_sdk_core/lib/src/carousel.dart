@@ -1,0 +1,495 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'change_request.dart';
+import 'controller.dart';
+import 'observation.dart';
+
+enum CarouselAlign { start, center, end }
+
+enum CarouselReason {
+  previous,
+  next,
+  indicator,
+  keyboard,
+  drag,
+  autoplay,
+  focus,
+  toggle,
+  imperative,
+}
+
+enum CarouselPause { hover, hidden, offscreen, touch, drag }
+
+typedef CarouselSlideBox = ({double start, double size});
+
+class CarouselPage {
+  const CarouselPage(this.slides, this.position);
+  final List<int> slides;
+  final double position;
+}
+
+List<CarouselPage> carouselPages(
+  List<CarouselSlideBox> slides, {
+  required double viewport,
+  required double maxScroll,
+  double paddingStart = 0,
+  int? perPage = 1,
+  CarouselAlign align = CarouselAlign.start,
+  bool clampToTrack = true,
+}) {
+  final groups = <List<int>>[];
+  for (var i = 0; i < slides.length; i++) {
+    final group = groups.lastOrNull, slide = slides[i];
+    if (group != null &&
+        (perPage == null
+            ? slide.start + slide.size - slides[group.first].start <=
+                  viewport + .5
+            : group.length < perPage)) {
+      group.add(i);
+    } else {
+      groups.add([i]);
+    }
+  }
+  final pages = <CarouselPage>[];
+  for (final group in groups) {
+    final first = slides[group.first], last = slides[group.last];
+    final spare = viewport - (last.start + last.size - first.start);
+    final shift = switch (align) {
+      CarouselAlign.start => 0.0,
+      CarouselAlign.center => spare / 2,
+      CarouselAlign.end => spare,
+    };
+    final natural = first.start - shift - paddingStart;
+    final pos = clampToTrack
+        ? natural.clamp(0.0, math.max(0.0, maxScroll))
+        : natural;
+    if (pages.isNotEmpty && (pages.last.position - pos).abs() < 1) {
+      final previous = pages.removeLast();
+      pages.add(
+        CarouselPage(
+          List.unmodifiable([...previous.slides, ...group]),
+          previous.position,
+        ),
+      );
+    } else {
+      pages.add(CarouselPage(List.unmodifiable(group), pos.toDouble()));
+    }
+  }
+  return List.unmodifiable(pages);
+}
+
+/// A circular track keeps each slide mounted once. Coordinates are measured in
+/// logical slide order, independently of the renderer’s current rotation.
+class _LoopTrack {
+  _LoopTrack(this.pages, this.starts, this.length, this.maxScroll);
+  final List<CarouselPage> pages;
+  final List<double> starts;
+  final double length, maxScroll;
+  double position(int page, int first) {
+    final delta = (starts[page] - starts[first]) % length;
+    return delta + pages[page].position - starts[page];
+  }
+
+  final _first = <int, int>{};
+  int firstFor(int page) => _first.putIfAbsent(page, () {
+    var best = 0, room = -double.infinity;
+    for (var first = 0; first < pages.length; first++) {
+      final at = position(page, first);
+      final space = math.min(at, maxScroll - at);
+      if (space > room) {
+        room = space;
+        best = first;
+      }
+    }
+    return best;
+  });
+}
+
+class CarouselController with ControllerNotifications {
+  CarouselController({
+    required int slideCount,
+    int? perPage = 1,
+    bool variableSize = false,
+    this.align = CarouselAlign.start,
+    this.dragFree = false,
+    this.skipSnaps = false,
+    this.onPageChangeComplete,
+    int initial = 0,
+    bool playing = false,
+    this.loop = false,
+    this.vertical = false,
+    this.drag = true,
+    this.disabled = false,
+    this.interval = const Duration(seconds: 5),
+    this.controlled = false,
+    this.controlledPlaying = false,
+    this.onPageChange,
+    this.onPlayingChange,
+  }) : assert(slideCount >= 0),
+       assert(perPage == null || perPage > 0),
+       perPage = perPage ?? 1,
+       autoGroup = perPage == null,
+       variableSize = variableSize || perPage == null || dragFree,
+       _playing = playing,
+       _count = slideCount {
+    if (interval <= Duration.zero)
+      throw ArgumentError.value(interval, 'interval');
+    _page = initial.clamp(0, math.max(0, pageCount - 1));
+    _remaining = interval;
+  }
+  final int perPage;
+  final bool variableSize, autoGroup, dragFree, skipSnaps;
+  final CarouselAlign align;
+  final void Function(int page)? onPageChangeComplete;
+  List<CarouselPage>? _layout;
+  _LoopTrack? _loopTrack;
+  List<CarouselPage>? get layout => _layout;
+  void measure(
+    List<CarouselSlideBox> slides, {
+    required double viewport,
+    required double maxScroll,
+  }) {
+    if (slides.length != slideCount || viewport <= 0) return;
+    var next = carouselPages(
+      slides,
+      viewport: viewport,
+      maxScroll: maxScroll,
+      perPage: autoGroup ? null : perPage,
+      align: align,
+    );
+    final previousLoop = _loopTrack;
+    _LoopTrack? track;
+    if (loop && slides.length > 1) {
+      final circular = carouselPages(
+        slides,
+        viewport: viewport,
+        maxScroll: maxScroll,
+        perPage: autoGroup ? null : perPage,
+        align: align,
+        clampToTrack: false,
+      );
+      final starts = [
+        for (final page in circular) slides[page.slides.first].start,
+      ];
+      final gap = slides[1].start - slides[0].start - slides[0].size;
+      final length =
+          slides.last.start + slides.last.size - slides.first.start + gap;
+      if (starts.length >= 3 && length > 0) {
+        final maxStep = List.generate(
+          starts.length,
+          (i) => (starts[(i + 1) % starts.length] - starts[i]) % length,
+        ).reduce(math.max);
+        if (maxScroll >= 2 * maxStep - 1) {
+          track = _LoopTrack(circular, starts, length, maxScroll);
+          next = circular;
+        }
+      }
+    }
+    final old = _layout;
+    if (old != null &&
+        (track == null) == (previousLoop == null) &&
+        (track == null ||
+            previousLoop != null &&
+                (track.length - previousLoop.length).abs() < .01 &&
+                (track.maxScroll - previousLoop.maxScroll).abs() < .01 &&
+                track.starts.length == previousLoop.starts.length &&
+                track.starts.indexed.every(
+                  (e) => (e.$2 - previousLoop.starts[e.$1]).abs() < .01,
+                )) &&
+        old.length == next.length &&
+        next.indexed.every(
+          (e) =>
+              (e.$2.position - old[e.$1].position).abs() < 0.01 &&
+              e.$2.slides.first == old[e.$1].slides.first &&
+              e.$2.slides.last == old[e.$1].slides.last,
+        ))
+      return;
+    _loopTrack = track;
+    final previousSlide = old != null && page < old.length
+        ? old[page].slides.first
+        : null;
+    _layout = next;
+    final found = previousSlide == null
+        ? -1
+        : next.indexWhere((p) => p.slides.contains(previousSlide));
+    _page = found >= 0 ? found : page.clamp(0, math.max(0, pageCount - 1));
+    _restart();
+    notifyListeners();
+  }
+
+  /// Keep the current fixed-size page between its previous and next pages.
+  /// Both renderers retain the original slide instances while rotating the track.
+  bool get rotatesTrack => loop && !variableSize && pageCount >= 3;
+  int trackIndex(int logical) =>
+      rotatesTrack ? (logical - page + 1) % pageCount : logical;
+  int logicalIndex(int physical) =>
+      rotatesTrack ? (physical + page - 1) % pageCount : physical;
+  int get _firstSlide {
+    final track = _loopTrack;
+    return track == null ? 0 : track.pages[track.firstFor(page)].slides.first;
+  }
+
+  int slideAtTrackIndex(int index) =>
+      _loopTrack == null ? index : (index + _firstSlide) % slideCount;
+  int slideTrackIndex(int index) =>
+      _loopTrack == null ? index : (index - _firstSlide) % slideCount;
+  bool get rotatesMeasuredTrack => _loopTrack != null;
+
+  /// Preserve the position within the target slide when free scrolling rotates the track.
+  double offsetAfterRotation(int target, double offset) {
+    final track = _loopTrack;
+    if (track == null) return offset;
+    final before = track.position(target, track.firstFor(page));
+    final after = track.position(target, track.firstFor(target));
+    return (after + offset - before).clamp(0.0, track.maxScroll);
+  }
+
+  int pageAfterScroll(double offset, double extent) {
+    if (_loopTrack case final track?) {
+      final first = track.firstFor(page);
+      var best = page;
+      for (var i = 0; i < pageCount; i++) {
+        if (!skipSnaps &&
+            i != (page + 1) % pageCount &&
+            i != (page - 1) % pageCount)
+          continue;
+        if ((track.position(i, first) - offset).abs() <
+            (track.position(best, first) - offset).abs())
+          best = i;
+      }
+      return best;
+    }
+    if (!rotatesTrack) return nearestPage(offset, extent);
+    final physical = extent > 0
+        ? (offset / extent).round().clamp(0, pageCount - 1)
+        : 1;
+    return logicalIndex(skipSnaps ? physical : physical.clamp(0, 2));
+  }
+
+  double offsetFor(double extent) => _loopTrack != null
+      ? _loopTrack!.position(page, _loopTrack!.firstFor(page))
+      : _layout != null && page < _layout!.length
+      ? _layout![page].position
+      : extent * page;
+  int nearestPage(double offset, double extent) {
+    final pages = _layout;
+    var target = 0;
+    if (pages == null) {
+      target = extent > 0 ? (offset / extent).round() : 0;
+    } else {
+      for (var i = 1; i < pages.length; i++)
+        if ((pages[i].position - offset).abs() <
+            (pages[target].position - offset).abs())
+          target = i;
+    }
+    return skipSnaps ? target : target.clamp(page - 1, page + 1);
+  }
+
+  final bool loop, vertical, drag, disabled, controlled, controlledPlaying;
+  final Duration interval;
+  final void Function(ValueChange<int, CarouselReason>)? onPageChange;
+  final void Function(ValueChange<bool, CarouselReason>)? onPlayingChange;
+  int _count;
+  int get slideCount => _count;
+  List<int> slidesOnPage(int index) => _layout != null
+      ? _layout![index].slides
+      : [
+          for (
+            var i = index * perPage;
+            i < math.min(_count, (index + 1) * perPage);
+            i++
+          )
+            i,
+        ];
+
+  int? indicatorTarget(int index, String key, {bool rtl = false}) {
+    if (pageCount == 0) return null;
+    if (key == 'Home') return 0;
+    if (key == 'End') return pageCount - 1;
+    final delta = switch (key) {
+      'ArrowUp' => -1,
+      'ArrowDown' => 1,
+      'ArrowLeft' => rtl ? 1 : -1,
+      'ArrowRight' => rtl ? -1 : 1,
+      _ => 0,
+    };
+    return delta == 0 ? null : (index + delta) % pageCount;
+  }
+
+  int get pageCount => _layout?.length ?? (_count / perPage).ceil();
+  late int _page;
+  int get page => _page;
+  bool _playing;
+  bool get playing => _playing;
+  bool get paused => playing && _pauses.isNotEmpty;
+  final _pauses = <CarouselPause>{};
+  final _clock = Stopwatch();
+  late Duration _remaining;
+  Timer? _timer;
+  bool _attached = false;
+  void attach({bool reducedMotion = false}) {
+    if (_attached) return;
+    _attached = true;
+    if (reducedMotion && !controlledPlaying) _playing = false;
+    _restart();
+  }
+
+  void detach() {
+    _attached = false;
+    _timer?.cancel();
+    _clock.stop();
+    _pauses.clear();
+  }
+
+  void setCount(int next) {
+    if (next < 0) throw RangeError.value(next);
+    if (next == _count) return;
+    _layout = null;
+    _loopTrack = null;
+    _count = next;
+    _page = _page.clamp(0, math.max(0, pageCount - 1));
+    _restart();
+    notifyListeners();
+  }
+
+  final _pageRequest = ChangeRequest();
+  final _playingRequest = ChangeRequest();
+
+  void syncPage(int next) {
+    _pageRequest.sync(() {
+      if (next == page || next < 0 || next >= pageCount) return;
+      _page = next;
+      _restart();
+      notifyListeners();
+    });
+  }
+
+  void syncPlaying(bool next) {
+    _playingRequest.sync(() {
+      if (playing == next) return;
+      _playing = next;
+      _restart();
+      notifyListeners();
+    });
+  }
+
+  bool setPlaying(bool next, {CarouselReason reason = CarouselReason.toggle}) {
+    if (disabled || next == playing) return false;
+    final change = ValueChange(next, reason);
+    return _playingRequest.run(
+      () {
+        onPlayingChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (!controlledPlaying) syncPlaying(next);
+      },
+    );
+  }
+
+  bool go(int next, {CarouselReason reason = CarouselReason.imperative}) {
+    if (disabled || pageCount == 0) return false;
+    if (reason != CarouselReason.autoplay &&
+        reason != CarouselReason.imperative)
+      setPlaying(false, reason: reason);
+    next = next.clamp(0, pageCount - 1);
+    if (next == page) return false;
+    final change = ValueChange(next, reason);
+    return _pageRequest.run(
+      () {
+        onPageChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (!controlled) syncPage(next);
+      },
+    );
+  }
+
+  Map<String, AgentMethod> observationActions() {
+    bool playback(bool next) =>
+        playing == next ||
+        setPlaying(next, reason: CarouselReason.imperative) && playing == next;
+    return {
+      'next': agentCommand(
+        () => page,
+        () => step(1, reason: CarouselReason.imperative),
+      ),
+      'previous': agentCommand(
+        () => page,
+        () => step(-1, reason: CarouselReason.imperative),
+      ),
+      'setPlaying': (args) =>
+          args.length == 1 &&
+          args.single is bool &&
+          playback(args.single as bool),
+      'play': (args) => args.isEmpty && playback(true),
+      'pause': (args) => args.isEmpty && playback(false),
+    };
+  }
+
+  bool step(int delta, {CarouselReason? reason}) => go(
+    loop && pageCount > 0 ? (page + delta) % pageCount : page + delta,
+    reason:
+        reason ?? (delta < 0 ? CarouselReason.previous : CarouselReason.next),
+  );
+  bool canStep(int delta) =>
+      !disabled &&
+      pageCount > 1 &&
+      (loop || page + delta >= 0 && page + delta < pageCount);
+  void pause(CarouselPause cause, bool value) {
+    if (value == _pauses.contains(cause)) return;
+    if (value) {
+      if (_pauses.isEmpty && _clock.isRunning) {
+        _remaining -= _clock.elapsed;
+        if (_remaining.isNegative) _remaining = Duration.zero;
+        _clock.stop();
+      }
+      _pauses.add(cause);
+      _timer?.cancel();
+    } else {
+      _pauses.remove(cause);
+      if (_pauses.isEmpty) _arm();
+    }
+    notifyListeners();
+  }
+
+  void _restart() {
+    _remaining = interval;
+    _arm();
+  }
+
+  void _arm() {
+    _timer?.cancel();
+    _clock.stop();
+    if (!_attached || !playing || disabled || paused || pageCount < 2) return;
+    _clock
+      ..reset()
+      ..start();
+    _timer = Timer(_remaining, () {
+      go((page + 1) % pageCount, reason: CarouselReason.autoplay);
+      _restart();
+    });
+  }
+
+  bool key(String key, {bool rtl = false}) {
+    if (key == 'Home' || key == 'End')
+      return go(
+        key == 'Home' ? 0 : pageCount - 1,
+        reason: CarouselReason.keyboard,
+      );
+    final next = vertical
+            ? 'ArrowDown'
+            : rtl
+            ? 'ArrowLeft'
+            : 'ArrowRight',
+        prev = vertical
+            ? 'ArrowUp'
+            : rtl
+            ? 'ArrowRight'
+            : 'ArrowLeft';
+    return key == next || key == prev
+        ? step(key == next ? 1 : -1, reason: CarouselReason.keyboard)
+        : false;
+  }
+}

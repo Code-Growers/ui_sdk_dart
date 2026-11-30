@@ -1,0 +1,12 @@
+name: ui_sdk_flutter_example
+publish_to: none
+environment:
+  sdk: ^3.11.0
+dependencies:
+  flutter:
+    sdk: flutter
+  ui_sdk_flutter:
+    path: ../packages/ui_sdk_flutter
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

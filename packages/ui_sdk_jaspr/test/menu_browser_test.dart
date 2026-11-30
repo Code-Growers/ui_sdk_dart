@@ -1,0 +1,306 @@
+@TestOn('browser')
+library;
+
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/web.dart' as web;
+
+void main() {
+  testClient(
+    'menu placement, custom item visuals and final focus use the configured parts',
+    (tester) async {
+      final c = SdkMenuController(const [MenuEntry('save', 'Save report')]);
+      tester.pumpComponent(
+        div(
+          attributes: {'style': 'position:fixed;left:100px;top:90px'},
+          [
+            button(id: 'menu-final-focus', [.text('Return here')]),
+            SdkMenu(
+              id: 'custom-menu-position',
+              label: 'Tools',
+              controller: c,
+              side: PopupSide.right,
+              gap: 12,
+              alignOffset: 5,
+              arrowBuilder: (_) => .text('Arrow'),
+              itemBuilder: (item, active, checked) =>
+                  strong([.text(item.label)]),
+              finalFocusSelector: '#menu-final-focus',
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final opener =
+          web.document.getElementById('custom-menu-position-trigger')
+              as web.HTMLElement;
+      opener.focus();
+      opener.click();
+      await pumpEventQueue();
+      final panel = web.document.getElementById('custom-menu-position-popup')!;
+      final item = panel.querySelector('[role=menuitem]')!;
+      expect(item.getAttribute('aria-label'), 'Save report');
+      expect(item.querySelector('strong')?.textContent, 'Save report');
+      expect(
+        panel
+            .querySelector('[data-slot=menu-arrow]')
+            ?.getAttribute('data-side'),
+        'right',
+      );
+      expect(
+        panel.getBoundingClientRect().left,
+        closeTo(opener.getBoundingClientRect().right + 12, 1),
+      );
+      expect(
+        panel.getBoundingClientRect().top,
+        closeTo(opener.getBoundingClientRect().top + 5, 1),
+      );
+      item.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true),
+        ),
+      );
+      await pumpEventQueue();
+      expect(c.open, false);
+      expect(web.document.activeElement?.id, 'menu-final-focus');
+    },
+  );
+
+  testClient(
+    'modal menubar keeps its triggers usable while making other content inert',
+    (tester) async {
+      final first = SdkMenuController(const [MenuEntry('one', 'One')]);
+      final second = SdkMenuController(const [MenuEntry('two', 'Two')]);
+      final bar = MenubarController([
+        MenubarEntry('first', 'First', first),
+        MenubarEntry('second', 'Second', second),
+      ], modality: MenuModality.modal);
+      tester.pumpComponent(
+        div([
+          button(id: 'outside-group', [.text('Outside')]),
+          SdkMenubar(id: 'bar', label: 'Bar', controller: bar),
+        ]),
+      );
+      bar.activate('first', openMenu: true);
+      await pumpEventQueue();
+      final outside = web.document.getElementById('outside-group')!;
+      expect(outside.closest('[inert]'), isNotNull);
+      final sibling =
+          web.document.getElementById('bar-second-trigger') as web.HTMLElement;
+      expect(sibling.closest('[inert]'), isNull);
+      sibling.dispatchEvent(
+        web.PointerEvent('pointerdown', web.PointerEventInit(bubbles: true)),
+      );
+      sibling.click();
+      await pumpEventQueue();
+      expect((first.open, second.open, bar.open), (false, true, 'second'));
+      second.setOpen(false);
+      await pumpEventQueue();
+      expect(outside.closest('[inert]'), isNull);
+      bar.dispose();
+    },
+  );
+
+  testClient(
+    'menu keeps the last submenu inert during CSS exit and completes once',
+    (tester) async {
+      final c = SdkMenuController(const [
+        MenuEntry(
+          'edit',
+          'Edit',
+          kind: MenuEntryKind.submenu,
+          children: [MenuEntry('paste', 'Paste')],
+        ),
+      ]);
+      final completed = <bool>[];
+      tester.pumpComponent(
+        div([
+          Component.element(
+            tag: 'style',
+            children: [
+              .text(
+                '@keyframes menuExit {from {opacity:1} to {opacity:0}} [data-slot=menu-content][data-closed] {animation:menuExit 10s linear}',
+              ),
+            ],
+          ),
+          SdkMenu(
+            id: 'testmenu',
+            label: 'Actions',
+            controller: c,
+            onOpenChangeComplete: completed.add,
+          ),
+        ]),
+      );
+      c.setOpen(true);
+      await pumpEventQueue();
+      c.enter('edit');
+      await pumpEventQueue();
+      expect(completed, [true]);
+      c.setOpen(false);
+      await pumpEventQueue();
+      final nodes = web.document.querySelectorAll('[data-slot=menu-content]');
+      expect(nodes.length, 2);
+      for (var i = 0; i < nodes.length; i++) {
+        final node = nodes.item(i)! as web.HTMLElement;
+        expect(node.hasAttribute('inert'), true);
+        for (final a in node.getAnimations().toDart) {
+          a.finish();
+        }
+      }
+      await pumpEventQueue();
+      expect(completed, [true, false]);
+      expect(web.document.querySelector('[data-slot=menu-content]'), isNull);
+    },
+  );
+
+  testClient(
+    'a detached menu anchor takes over payload and receives focus after selection',
+    (tester) async {
+      Object? chosen;
+      late final SdkMenuController c;
+      c = SdkMenuController(
+        [const MenuEntry('save', 'Save')],
+        onAction: (_) {
+          chosen = c.payload;
+        },
+      );
+      tester.pumpComponent(
+        div([
+          SdkMenu(id: 'tools', label: 'First', payload: 'first', controller: c),
+          SdkMenuTrigger(
+            id: 'other',
+            menuId: 'tools',
+            controller: c,
+            payload: 'other',
+            child: .text('Other'),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      el('tools-trigger').click();
+      await pumpEventQueue();
+      el('other').focus();
+      el('other').click();
+      await pumpEventQueue();
+      expect(c.payload, 'other');
+      expect(el('tools-trigger').getAttribute('aria-expanded'), 'false');
+      expect(el('other').getAttribute('aria-expanded'), 'true');
+      el('tools-entry-save').click();
+      await pumpEventQueue();
+      expect(chosen, 'other');
+      expect(web.document.activeElement?.id, 'other');
+    },
+  );
+
+  testClient(
+    'sheet presents one level in a native modal and restores its trigger',
+    (tester) async {
+      final c = SdkMenuController(const [
+        MenuEntry(
+          'more',
+          'More',
+          kind: MenuEntryKind.submenu,
+          children: [MenuEntry('print', 'Print')],
+        ),
+      ]);
+      tester.pumpComponent(
+        SdkMenu(
+          id: 'sheet',
+          label: 'Tools',
+          controller: c,
+          presentation: PopupPresentation.sheet,
+        ),
+      );
+      await pumpEventQueue();
+      final trigger =
+          web.document.getElementById('sheet-trigger') as web.HTMLButtonElement;
+      trigger.click();
+      await pumpEventQueue();
+      final layer =
+          web.document.getElementById('sheet-layer') as web.HTMLDialogElement;
+      expect(layer.matches(':modal'), true);
+      (web.document.getElementById('sheet-entry-more') as web.HTMLElement)
+          .click();
+      await pumpEventQueue();
+      expect(layer.querySelectorAll('[role=menu]').length, 1);
+      expect(layer.textContent, contains('Back'));
+      layer.dispatchEvent(web.Event('cancel'));
+      await pumpEventQueue();
+      expect(c.path, isEmpty);
+      layer.dispatchEvent(web.Event('cancel'));
+      await pumpEventQueue();
+      expect(web.document.activeElement, trigger);
+    },
+  );
+
+  testClient(
+    'context menu anchors to the pointer and its submenu anchors to the parent item',
+    (tester) async {
+      final c = SdkMenuController(const [
+        MenuEntry(
+          'more',
+          'More',
+          kind: MenuEntryKind.submenu,
+          children: [MenuEntry('save', 'Save')],
+        ),
+        MenuEntry(
+          'copy',
+          'Copy',
+          kind: MenuEntryKind.checkbox,
+          closeOnSelect: false,
+        ),
+      ]);
+      tester.pumpComponent(
+        SdkMenu(
+          id: 'actions',
+          label: 'Actions',
+          controller: c,
+          contextTrigger: true,
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement element(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      element('actions-trigger').dispatchEvent(
+        web.MouseEvent(
+          'contextmenu',
+          web.MouseEventInit(clientX: 120, clientY: 160, cancelable: true),
+        ),
+      );
+      await pumpEventQueue();
+      final root = element('actions-popup').getBoundingClientRect();
+      expect(root.x, 120);
+      expect(root.y, 160);
+      element('actions-entry-more').click();
+      await pumpEventQueue();
+      final parent = element('actions-entry-more').getBoundingClientRect(),
+          child = element('actions-popup-1').getBoundingClientRect();
+      expect(child.x, closeTo(parent.right, 1));
+      expect(child.y, closeTo(parent.top, 1));
+      expect(web.document.activeElement, element('actions-entry-save'));
+      element('actions-entry-copy').click();
+      await pumpEventQueue();
+      expect(c.path, isEmpty);
+      expect(c.checked(c.entries.last), true);
+      c.setOpen(false);
+      await pumpEventQueue();
+      element('actions-trigger').dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'F10', shiftKey: true),
+        ),
+      );
+      await pumpEventQueue();
+      expect(
+        element('actions-popup').getBoundingClientRect().top,
+        element('actions-trigger').getBoundingClientRect().bottom,
+      );
+    },
+  );
+}

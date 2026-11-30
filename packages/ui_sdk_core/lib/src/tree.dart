@@ -1,0 +1,824 @@
+import 'text_match.dart';
+import 'virtualizer.dart';
+import 'dart:async';
+import 'change_request.dart';
+import 'controller.dart';
+import 'observation.dart';
+import 'action.dart';
+import 'toggle.dart';
+
+class TreeItem {
+  TreeItem(
+    this.value,
+    this.label, {
+    Iterable<TreeItem>? children,
+    this.disabled = false,
+  }) : children = children == null ? null : List.unmodifiable(children);
+  final String value, label;
+  final List<TreeItem>? children;
+  final bool disabled;
+  bool get branch => children != null;
+}
+
+/// Slash-separated paths preserve input order within folders and files.
+List<TreeItem> treeFromPaths(Iterable<String> paths) {
+  final children = <String, Set<String>>{'': {}};
+  final labels = <String, String>{};
+  for (final path in paths) {
+    final parts = path.split('/').where((part) => part.isNotEmpty).toList();
+    var parent = '';
+    for (final (i, part) in parts.indexed) {
+      final key = parent.isEmpty ? part : '$parent/$part';
+      children.putIfAbsent(parent, () => {}).add(key);
+      labels[key] = part;
+      if (i < parts.length - 1 || path.endsWith('/'))
+        children.putIfAbsent(key, () => {});
+      parent = key;
+    }
+  }
+  List<TreeItem> build(String parent) {
+    final keys = children[parent]!;
+    return [
+      for (final key in [
+        ...keys.where(children.containsKey),
+        ...keys.where((v) => !children.containsKey(v)),
+      ])
+        TreeItem(
+          key,
+          labels[key]!,
+          children: children.containsKey(key) ? build(key) : null,
+        ),
+    ];
+  }
+
+  return build('');
+}
+
+class TreeLoadRequest {
+  final _cancel = Completer<void>();
+  bool get cancelled => _cancel.isCompleted;
+  Future<void> get whenCancelled => _cancel.future;
+}
+
+enum TreeMode { none, single, multiple }
+
+enum TreeReason {
+  itemPress,
+  indicatorPress,
+  navigation,
+  findInPage,
+  imperative,
+}
+
+enum TreeCheckStrategy { leaf, trunk, branch, independent }
+
+typedef TreeChange = void Function(ValueChange<List<String>, TreeReason>);
+
+class TreeController with ControllerNotifications {
+  TreeController(
+    Iterable<TreeItem> items, {
+    this.mode = TreeMode.single,
+    Iterable<String> selected = const [],
+    Iterable<String> expanded = const [],
+    Iterable<String> checked = const [],
+    String? current,
+    this.checkable = false,
+    this.strategy = TreeCheckStrategy.leaf,
+    this.automatic = false,
+    this.controlledSelection = false,
+    this.controlledExpansion = false,
+    this.controlledChecks = false,
+    this.expandOnPress = true,
+    this.disabled = false,
+    this.focusableWhenDisabled = true,
+    this.onSelect,
+    this.onExpand,
+    this.onCheck,
+    this.onAction,
+    this.pendingAnnouncement = 'Loading',
+    this.onHighlight,
+    this.loadChildren,
+  }) : _roots = List.unmodifiable(items) {
+    final indexed = _index(roots);
+    _items = indexed.items;
+    _parents = indexed.parents;
+    _selected = _ordered(selected);
+    if (mode == TreeMode.none && _selected.isNotEmpty ||
+        mode == TreeMode.single && _selected.length > 1)
+      throw ArgumentError('Selection does not fit tree mode.');
+    _expanded = _ordered(expanded).where((v) => _items[v]!.branch).toSet();
+    _checks = _expandChecks(_ordered(checked));
+    _refreshChecks();
+    if (current != null) {
+      if (!_items.containsKey(current)) throw ArgumentError.value(current);
+      _expanded.addAll(_ancestors(current));
+    }
+    _current = current;
+    _active =
+        current ?? _selected.where((v) => visible.contains(v)).firstOrNull;
+    _repairFocus();
+  }
+  List<TreeItem> _roots;
+  List<TreeItem> get roots => _roots;
+  final bool controlledSelection, controlledExpansion, controlledChecks;
+
+  static ({Map<String, TreeItem> items, Map<String, String?> parents}) _index(
+    List<TreeItem> roots,
+  ) {
+    final items = <String, TreeItem>{}, parents = <String, String?>{};
+    void index(TreeItem item, String? parent) {
+      if (item.value.isEmpty || items.containsKey(item.value))
+        throw ArgumentError('Tree values must be unique and nonempty.');
+      items[item.value] = item;
+      parents[item.value] = parent;
+      for (final child in item.children ?? const <TreeItem>[])
+        index(child, item.value);
+    }
+
+    for (final item in roots) index(item, null);
+    return (items: items, parents: parents);
+  }
+
+  void replaceItems(Iterable<TreeItem> items) {
+    final next = List<TreeItem>.unmodifiable(items);
+    final index = _index(next);
+    final ancestors = _active == null
+        ? const <String>[]
+        : _ancestors(_active!).toList();
+    for (final key in _loading.keys.toList()) {
+      if (!identical(index.items[key], _items[key]))
+        _loading.remove(key)!._cancel.complete();
+    }
+    _loaded.removeWhere((key) => !identical(index.items[key], _items[key]));
+    _failures.removeWhere(
+      (key, _) => !identical(index.items[key], _items[key]),
+    );
+    for (final key in _actions.keys.toList()) {
+      if (!identical(index.items[key], _items[key])) {
+        _actions.remove(key);
+        _timers.remove(key)?.cancel();
+        _announced.remove(key);
+      }
+    }
+    _roots = next;
+    _items = index.items;
+    _parents = index.parents;
+    _selected = _ordered(_selected.where(_items.containsKey));
+    _expanded = _ordered(_expanded.where((key) => _items[key]?.branch == true));
+    _checks = _expandChecks(_ordered(_checks.where(_items.containsKey)));
+    _refreshChecks();
+    if (!_items.containsKey(_current)) _current = null;
+    if (!_items.containsKey(_active))
+      _active = ancestors.where(_items.containsKey).firstOrNull;
+    if (!_items.containsKey(_anchor)) _anchor = null;
+    _rangeBase = null;
+    _repairFocus();
+    notifyListeners();
+  }
+
+  final _selectionRequest = ChangeRequest();
+  final _expansionRequest = ChangeRequest();
+  final _checkRequest = ChangeRequest();
+
+  void syncSelected(Iterable<String> values) {
+    final next = _ordered(values);
+    if (mode == TreeMode.none && next.isNotEmpty ||
+        mode == TreeMode.single && next.length > 1)
+      throw ArgumentError('Selection does not fit tree mode.');
+    _selectionRequest.sync(() {
+      _selected = next;
+      notifyListeners();
+    });
+  }
+
+  void syncExpanded(Iterable<String> values) {
+    final next = _ordered(values).where((v) => item(v).branch).toSet();
+    _expansionRequest.sync(() {
+      _expanded = next;
+      _repairFocus();
+      notifyListeners();
+    });
+  }
+
+  void syncChecked(Iterable<String> values) {
+    final next = _ordered(values);
+    _checkRequest.sync(() {
+      _checks = _expandChecks(next);
+      _refreshChecks();
+      notifyListeners();
+    });
+  }
+
+  final TreeMode mode;
+  final TreeCheckStrategy strategy;
+  final bool automatic,
+      expandOnPress,
+      disabled,
+      focusableWhenDisabled,
+      checkable;
+  final TreeChange? onSelect, onExpand, onCheck;
+  final FutureOr<void> Function(String value)? onAction;
+  final String pendingAnnouncement;
+  final _actions = <String, ButtonAction>{};
+  final _timers = <String, Timer>{};
+  final _announced = <String>{};
+  bool pending(String value) => _actions[value]?.pending ?? false;
+  Object? actionError(String value) => _actions[value]?.error;
+  String get announcement => _announced.isEmpty ? '' : pendingAnnouncement;
+
+  void _act(String value) {
+    final handler = onAction;
+    if (handler == null) return;
+    final action = _actions.putIfAbsent(value, ButtonAction.new);
+    unawaited(
+      action.press(
+        () => handler(value),
+        changed: () {
+          if (_actions[value] != action) return;
+          _timers.remove(value)?.cancel();
+          if (action.pending && pendingAnnouncement.isNotEmpty) {
+            _timers[value] = Timer(const Duration(seconds: 1), () {
+              if (_actions[value] == action && action.pending) {
+                _announced.add(value);
+                notifyListeners();
+              }
+            });
+          } else {
+            _announced.remove(value);
+          }
+          notifyListeners();
+        },
+      ),
+    );
+  }
+
+  final void Function(String value, int visibleIndex)? onHighlight;
+  final FutureOr<Iterable<TreeItem>> Function(
+    String value,
+    TreeLoadRequest request,
+  )?
+  loadChildren;
+  final _loading = <String, TreeLoadRequest>{};
+  final _failures = <String, Object>{};
+  final _loaded = <String>{};
+  bool loading(String value) => _loading.containsKey(value);
+  Object? loadError(String value) => _failures[value];
+
+  void dispose() {
+    for (final timer in _timers.values) {
+      timer.cancel();
+    }
+    _timers.clear();
+    _announced.clear();
+    _actions.clear();
+    for (final request in _loading.values) {
+      request._cancel.complete();
+    }
+    _loading.clear();
+  }
+
+  Future<void> _load(
+    String value,
+    TreeLoadRequest request,
+    TreeReason reason,
+  ) async {
+    try {
+      final children = await loadChildren!(value, request);
+      if (request.cancelled) return;
+      final affected = {value, ..._ancestors(value)};
+      TreeItem replace(TreeItem node) => !affected.contains(node.value)
+          ? node
+          : TreeItem(
+              node.value,
+              node.label,
+              disabled: node.disabled,
+              children: node.value == value
+                  ? children
+                  : node.children!.map(replace),
+            );
+      final next = roots.map(replace).toList();
+      _loading.remove(value);
+      replaceItems(next);
+      _loaded.add(value);
+      setExpanded({...expanded, value}, reason: reason);
+    } catch (error) {
+      if (request.cancelled) return;
+      _loading.remove(value);
+      _failures[value] = error;
+      notifyListeners();
+    }
+  }
+
+  late Map<String, TreeItem> _items;
+  late Map<String, String?> _parents;
+  late Set<String> _selected, _expanded, _checks;
+  Map<String, CheckState> _states = {};
+  String? _active, _current, _anchor;
+  Set<String>? _rangeBase;
+  String _prefix = '';
+  Duration? _lastKey;
+  String? get active => _active;
+  String? get current => _current;
+  List<String> get selected => List.unmodifiable(_selected);
+  List<String> get expanded => List.unmodifiable(_expanded);
+  bool containsItem(String key) => _items.containsKey(key);
+  TreeItem item(String key) => _items[key]!;
+  bool isDisabled(String v) => disabled || item(v).disabled;
+  bool isExpanded(String v) => _expanded.contains(v);
+  bool isSelected(String v) => _selected.contains(v);
+  CheckState checkState(String v) => _states[v] ?? CheckState.unchecked;
+  Iterable<String> _ancestors(String v) sync* {
+    for (var parent = _parents[v]; parent != null; parent = _parents[parent])
+      yield parent;
+  }
+
+  Set<String> _ordered(Iterable<String> values) {
+    final keys = values.toSet();
+    if (!keys.every(_items.containsKey))
+      throw ArgumentError('Unknown tree value.');
+    return _items.keys.where(keys.contains).toSet();
+  }
+
+  List<String> get visible {
+    final result = <String>[];
+    void visit(TreeItem i) {
+      result.add(i.value);
+      if (isExpanded(i.value))
+        for (final child in i.children ?? const <TreeItem>[]) visit(child);
+    }
+
+    for (final root in roots) visit(root);
+    return result;
+  }
+
+  List<String> get _stops =>
+      visible.where((v) => focusableWhenDisabled || !isDisabled(v)).toList();
+  void _repairFocus() {
+    final stops = _stops;
+    if (stops.contains(_active)) return;
+    _active = _active == null
+        ? stops.firstOrNull
+        : _ancestors(_active!).where(stops.contains).firstOrNull ??
+              stops.firstOrNull;
+  }
+
+  bool _accept(
+    Set<String> old,
+    Set<String> next,
+    TreeReason reason,
+    TreeChange? handler,
+  ) {
+    if (old.length == next.length && old.containsAll(next)) return false;
+    final change = ValueChange(List<String>.unmodifiable(next), reason);
+    handler?.call(change);
+    return !change.cancelled;
+  }
+
+  bool setExpanded(
+    Iterable<String> values, {
+    TreeReason reason = TreeReason.imperative,
+  }) {
+    final next = _ordered(values).where((v) => item(v).branch).toSet();
+    return _expansionRequest.run(
+      () => _accept(_expanded, next, reason, onExpand),
+      () {
+        if (!controlledExpansion) syncExpanded(next);
+      },
+    );
+  }
+
+  Map<String, AgentMethod> expansionActions({
+    bool Function(Iterable<String>)? write,
+  }) {
+    final change = write ?? setExpanded;
+    bool apply(Iterable<String> raw) {
+      final ids = raw.toSet();
+      if (disabled || !ids.every((id) => containsItem(id) && item(id).branch))
+        return false;
+      if ({
+        ...ids,
+        ...expanded,
+      }.any((v) => isDisabled(v) && ids.contains(v) != isExpanded(v)))
+        return false;
+      bool applied() => ids.length == expanded.length && ids.every(isExpanded);
+      return applied() || change(ids) && applied();
+    }
+
+    return {
+      'setExpanded': (args) =>
+          args.length == 1 &&
+          args.single is List &&
+          (args.single as List).every((v) => v is String) &&
+          apply((args.single as List).cast<String>()),
+      for (final open in [true, false])
+        (open ? 'expand' : 'collapse'): (args) {
+          if (args.length != 1 || args.single is! String) return false;
+          final v = args.single as String;
+          if (!containsItem(v) || !item(v).branch || isDisabled(v))
+            return false;
+          return apply(
+            open ? {...expanded, v} : expanded.where((id) => id != v),
+          );
+        },
+      'expandAll': (args) =>
+          args.isEmpty &&
+          apply({
+            ...expanded,
+            ..._items.keys.where((id) => item(id).branch && !isDisabled(id)),
+          }),
+      'collapseAll': (args) =>
+          args.isEmpty && apply(expanded.where(isDisabled)),
+    };
+  }
+
+  Map<String, AgentMethod> observationActions() => {
+    ...expansionActions(),
+    if (mode != TreeMode.none)
+      'setValue': (args) {
+        if (args.length != 1) return false;
+        final raw = args.single;
+        final ids = raw == null
+            ? <String>[]
+            : raw is String && mode == TreeMode.single
+            ? [raw]
+            : raw is List && raw.every((v) => v is String)
+            ? raw.cast<String>()
+            : null;
+        if (ids == null ||
+            !ids.every(containsItem) ||
+            ids.toSet().length != ids.length ||
+            {...ids, ...selected}.any(
+              (v) => isDisabled(v) && ids.contains(v) != selected.contains(v),
+            ))
+          return false;
+        bool applied() =>
+            ids.length == selected.length && ids.every(selected.contains);
+        return applied() || setSelected(ids) && applied();
+      },
+    if (checkable)
+      'setChecked': (args) {
+        if (args.length != 1 ||
+            args.single is! List ||
+            !(args.single as List).every((v) => v is String && containsItem(v)))
+          return false;
+        final keys = (args.single as List).cast<String>();
+        final expected = _expandChecks(_ordered(keys));
+        bool applied() =>
+            expected.length == _checks.length && expected.containsAll(_checks);
+        return applied() || setChecked(keys) && applied();
+      },
+  };
+
+  bool toggleBranch(String v, {TreeReason reason = TreeReason.indicatorPress}) {
+    if (isDisabled(v) || !item(v).branch) return false;
+    if (loadChildren != null &&
+        !isExpanded(v) &&
+        item(v).children!.isEmpty &&
+        !_loaded.contains(v)) {
+      final current = _loading.remove(v);
+      if (current != null) {
+        current._cancel.complete();
+        notifyListeners();
+        return true;
+      }
+      final request = _loading[v] = TreeLoadRequest();
+      _failures.remove(v);
+      notifyListeners();
+      if (!request.cancelled) unawaited(_load(v, request, reason));
+      return true;
+    }
+    return setExpanded(
+      isExpanded(v) ? _expanded.where((key) => key != v) : [..._expanded, v],
+      reason: reason,
+    );
+  }
+
+  void setCurrent(String? value) {
+    if (value != null && !_items.containsKey(value))
+      throw ArgumentError.value(value);
+    _current = value;
+    if (value != null) {
+      setExpanded({..._expanded, ..._ancestors(value)});
+      _active = value;
+    }
+    _repairFocus();
+    notifyListeners();
+  }
+
+  bool setSelected(
+    Iterable<String> values, {
+    TreeReason reason = TreeReason.imperative,
+  }) {
+    final next = _ordered(values);
+    if (mode == TreeMode.none || mode == TreeMode.single && next.length > 1)
+      return false;
+    return _selectionRequest.run(
+      () => _accept(_selected, next, reason, onSelect),
+      () {
+        if (!controlledSelection) syncSelected(next);
+      },
+    );
+  }
+
+  Iterable<String> _leaves(String key, {bool skipDisabled = false}) sync* {
+    if (skipDisabled && isDisabled(key)) return;
+    final children = item(key).children;
+    if (children == null || children.isEmpty) {
+      yield key;
+      return;
+    }
+    for (final child in children)
+      yield* _leaves(child.value, skipDisabled: skipDisabled);
+  }
+
+  Set<String> _expandChecks(Set<String> values) =>
+      strategy == TreeCheckStrategy.independent
+      ? values
+      : {for (final v in values) ..._leaves(v)};
+  Map<String, CheckState> _compute(Set<String> checks) {
+    final states = <String, CheckState>{};
+    for (final v in _items.keys.toList().reversed) {
+      final children = item(v).children;
+      if (strategy == TreeCheckStrategy.independent ||
+          children == null ||
+          children.isEmpty) {
+        states[v] = checks.contains(v)
+            ? CheckState.checked
+            : CheckState.unchecked;
+      } else {
+        final first = states[children.first.value]!;
+        states[v] = children.every((c) => states[c.value] == first)
+            ? first
+            : CheckState.mixed;
+      }
+    }
+    return states;
+  }
+
+  void _refreshChecks() => _states = _compute(_checks);
+  List<String> _report(Set<String> checks, Map<String, CheckState> states) => [
+    for (final v in _items.keys)
+      if (switch (strategy) {
+        TreeCheckStrategy.independent ||
+        TreeCheckStrategy.leaf => checks.contains(v),
+        TreeCheckStrategy.branch => states[v] == CheckState.checked,
+        TreeCheckStrategy.trunk =>
+          states[v] == CheckState.checked &&
+              states[_parents[v]] != CheckState.checked,
+      })
+        v,
+  ];
+  List<String> get checked => _report(_checks, _states);
+  bool toggleCheck(String v) {
+    if (!checkable || isDisabled(v)) return false;
+    final targets = strategy == TreeCheckStrategy.independent
+        ? [v]
+        : _leaves(v, skipDisabled: true).toList();
+    if (targets.isEmpty) return false;
+    final next = {..._checks};
+    if (targets.every(next.contains)) {
+      next.removeAll(targets);
+    } else {
+      next.addAll(targets);
+    }
+    return _changeChecks(next, TreeReason.itemPress);
+  }
+
+  bool setChecked(Iterable<String> values) {
+    if (disabled || !checkable) return false;
+    final next = _expandChecks(_ordered(values));
+    if ({
+      ...next,
+      ..._checks,
+    }.any((v) => isDisabled(v) && next.contains(v) != _checks.contains(v)))
+      return false;
+    return _changeChecks(next, TreeReason.imperative);
+  }
+
+  bool _changeChecks(Set<String> next, TreeReason reason) {
+    final states = _compute(next);
+    return _checkRequest.run(
+      () => _accept(
+        checked.toSet(),
+        _report(next, states).toSet(),
+        reason,
+        onCheck,
+      ),
+      () {
+        if (!controlledChecks) {
+          _checks = next;
+          _states = states;
+          notifyListeners();
+        }
+      },
+    );
+  }
+
+  void focus(String v) {
+    if (_active != v && _stops.contains(v)) {
+      _active = v;
+      notifyListeners();
+    }
+  }
+
+  void _select(
+    String v, {
+    required bool shift,
+    required bool toggle,
+    required TreeReason reason,
+    String? from,
+  }) {
+    if (mode == TreeMode.none || isDisabled(v)) return;
+    if (mode == TreeMode.multiple && shift) {
+      final visibleKeys = visible;
+      if (!visibleKeys.contains(_anchor)) _anchor = from ?? v;
+      final a = visibleKeys.indexOf(_anchor!), b = visibleKeys.indexOf(v);
+      _rangeBase ??= {..._selected};
+      setSelected({
+        ..._rangeBase!,
+        ...visibleKeys
+            .sublist(a < b ? a : b, (a > b ? a : b) + 1)
+            .where((k) => !isDisabled(k)),
+      }, reason: reason);
+    } else {
+      _anchor = v;
+      _rangeBase = null;
+      if (toggle && isSelected(v)) {
+        setSelected(_selected.where((k) => k != v), reason: reason);
+      } else {
+        setSelected([
+          if (mode == TreeMode.multiple && toggle) ..._selected,
+          v,
+        ], reason: reason);
+      }
+    }
+  }
+
+  void press(String v, {bool shift = false, bool modifier = false}) {
+    final from = active;
+    focus(v);
+    if (isDisabled(v) || pending(v)) return;
+    _select(
+      v,
+      shift: shift,
+      toggle: mode == TreeMode.multiple || modifier,
+      reason: TreeReason.itemPress,
+      from: from,
+    );
+    if (expandOnPress && item(v).branch)
+      toggleBranch(v, reason: TreeReason.itemPress);
+    _act(v);
+  }
+
+  bool key(
+    String key, {
+    bool rtl = false,
+    bool shift = false,
+    bool modifier = false,
+    Duration elapsed = Duration.zero,
+  }) {
+    final v = active;
+    if (v == null) return false;
+    final stops = _stops, at = stops.indexOf(v);
+    String? target;
+    if (key == 'ArrowUp' || key == 'ArrowDown') {
+      target =
+          stops[(at + (key == 'ArrowDown' ? 1 : -1)).clamp(
+            0,
+            stops.length - 1,
+          )];
+    } else if (key == 'Home' || key == 'End') {
+      target = key == 'Home' ? stops.first : stops.last;
+    } else if (key == (rtl ? 'ArrowLeft' : 'ArrowRight')) {
+      if (!item(v).branch) return false;
+      if (!isExpanded(v)) {
+        toggleBranch(v, reason: TreeReason.navigation);
+        return true;
+      }
+      target = item(
+        v,
+      ).children!.map((n) => n.value).where(stops.contains).firstOrNull;
+    } else if (key == (rtl ? 'ArrowRight' : 'ArrowLeft')) {
+      if (isExpanded(v) && !isDisabled(v)) {
+        toggleBranch(v, reason: TreeReason.navigation);
+        return true;
+      }
+      target = _ancestors(v).where(stops.contains).firstOrNull;
+    } else if (key == '*') {
+      setExpanded({
+        ..._expanded,
+        ..._items.keys.where(
+          (k) => _parents[k] == _parents[v] && item(k).branch && !isDisabled(k),
+        ),
+      }, reason: TreeReason.navigation);
+      return true;
+    } else if (key == 'Enter') {
+      press(v, shift: shift, modifier: modifier);
+      return true;
+    } else if (key == ' ') {
+      if (checkable) {
+        toggleCheck(v);
+      } else {
+        _select(v, shift: shift, toggle: true, reason: TreeReason.itemPress);
+      }
+      return true;
+    } else if (modifier &&
+        key.toLowerCase() == 'a' &&
+        mode == TreeMode.multiple) {
+      final allowed = visible.where((k) => !isDisabled(k)).toSet();
+      setSelected(
+        _selected.containsAll(allowed) ? [] : allowed,
+        reason: TreeReason.navigation,
+      );
+      return true;
+    } else if (!modifier && key.runes.length == 1) {
+      final letter = foldText(key),
+          continuing =
+              _lastKey != null &&
+              elapsed - _lastKey! < const Duration(milliseconds: 700);
+      final cycle = continuing && _prefix == letter;
+      _prefix = continuing && !cycle ? _prefix + letter : letter;
+      _lastKey = elapsed;
+      for (var i = 0; i < stops.length; i++) {
+        final k =
+            stops[(at + (continuing && !cycle ? 0 : 1) + i) % stops.length];
+        if (foldText(item(k).label).startsWith(_prefix)) {
+          target = k;
+          break;
+        }
+      }
+    } else {
+      return false;
+    }
+    if (target == null) return false;
+    focus(target);
+    onHighlight?.call(target, visible.indexOf(target));
+    if (mode == TreeMode.multiple &&
+            shift &&
+            (!(key == 'Home' || key == 'End') || modifier) ||
+        mode == TreeMode.single && automatic && !modifier && !shift) {
+      _select(
+        target,
+        shift: shift,
+        toggle: false,
+        reason: TreeReason.navigation,
+        from: v,
+      );
+    }
+    return true;
+  }
+}
+
+typedef TreeRow = ({TreeItem item, int level, int position, int siblings});
+
+/// Flattens expanded branches while preserving each row's hierarchical metadata.
+class TreeWindow {
+  TreeWindow(this.controller) : _active = controller.active {
+    _flatten();
+    layout = Virtualizer(
+      keys: rows.map((r) => r.item.value),
+      estimate: (_) => 32,
+    );
+    controller.addListener(_sync);
+  }
+  final TreeController controller;
+  late final Virtualizer layout;
+  late List<TreeRow> rows;
+  String? _active;
+  void _flatten() {
+    final next = <TreeRow>[];
+    void visit(List<TreeItem> siblings, int level) {
+      for (final (index, item) in siblings.indexed) {
+        next.add((
+          item: item,
+          level: level,
+          position: index + 1,
+          siblings: siblings.length,
+        ));
+        if (controller.isExpanded(item.value) && item.children != null)
+          visit(item.children!, level + 1);
+      }
+    }
+
+    visit(controller.roots, 1);
+    rows = next;
+  }
+
+  void _sync() {
+    _flatten();
+    final keys = rows.map((r) => r.item.value).toList();
+    if (keys.length != layout.keys.length ||
+        keys.indexed.any((e) => layout.keys[e.$1] != e.$2))
+      layout.replaceKeys(keys);
+    if (_active != controller.active) {
+      _active = controller.active;
+      final index = keys.indexOf(_active ?? '');
+      if (index >= 0) layout.scrollToIndex(index);
+    }
+  }
+
+  void dispose() {
+    controller.removeListener(_sync);
+    layout.dispose();
+  }
+}

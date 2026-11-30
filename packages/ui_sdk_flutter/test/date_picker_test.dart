@@ -1,0 +1,118 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
+
+void main() {
+  testWidgets('calendar month control and preset update the picker editor', (
+    tester,
+  ) async {
+    final day = DateTime.utc(2026, 4, 16);
+    final c = DatePickerController(
+      today: DateTime.utc(2026, 3, 1),
+      min: DateTime.utc(2026, 3, 1),
+      max: DateTime.utc(2026, 12, 1),
+    );
+    final preset = DatePickerPreset('Release day', [day]);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff222222),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => Align(
+            alignment: Alignment.topLeft,
+            child: SdkDatePicker(
+              label: 'Release',
+              presentation: PopupPresentation.sheet,
+              controller: c,
+              monthSelectLabel: 'Month',
+              yearSelectLabel: 'Year',
+              presets: [preset],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('March'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('May'));
+    await tester.tap(find.text('May'));
+    await tester.pumpAndSettle();
+    expect(c.calendar.month, DateTime.utc(2026, 5));
+    await tester.tap(find.text('Release day'));
+    await tester.pumpAndSettle();
+    expect(c.value, [day]);
+    expect(c.isOpen, false);
+    expect(c.text(0), '2026-04-16');
+  });
+  testWidgets(
+    'Form validates uncommitted drafts and saves only valid civil dates',
+    (tester) async {
+      final key = GlobalKey<FormState>(),
+          c = DatePickerController(
+            initial: [DateTime.utc(2026, 11, 1)],
+            required: true,
+          );
+      List<DateTime>? saved;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff222222),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Form(
+              key: key,
+              child: SdkDatePicker(
+                label: 'Date',
+                controller: c,
+                onSaved: (value) => saved = value,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText), '2026-11-31');
+      expect(key.currentState!.validate(), false);
+      key.currentState!.reset();
+      await tester.pump();
+      expect(c.text(0), '2026-11-01');
+      await tester.enterText(find.byType(EditableText), '2026-12-07');
+      expect(key.currentState!.validate(), true);
+      key.currentState!.save();
+      expect(saved, [DateTime.utc(2026, 12, 7)]);
+    },
+  );
+  testWidgets('typing and calendar selection update the same committed date', (
+    tester,
+  ) async {
+    final picker = DatePickerController(today: DateTime.utc(2024, 2, 29));
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff222222),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => Align(
+            alignment: Alignment.topLeft,
+            child: SdkDatePicker(label: 'Release date', controller: picker),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), '2024-03-12');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(picker.value.single, DateTime.utc(2024, 3, 12));
+    await tester.tap(find.text('Choose date'));
+    await tester.pumpAndSettle();
+    expect(find.text('March 2024'), findsOneWidget);
+    await tester.tap(find.text('14'));
+    await tester.pumpAndSettle();
+    expect(picker.value.single, DateTime.utc(2024, 3, 14));
+    expect(picker.isOpen, isFalse);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      '2024-03-14',
+    );
+  });
+}

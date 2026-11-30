@@ -1,0 +1,438 @@
+import 'primitive.dart';
+import 'dart:async';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+class SdkNumberInput extends StatefulComponent {
+  const SdkNumberInput({
+    super.key,
+    required this.controller,
+    required this.id,
+    required this.label,
+    this.name,
+    this.form,
+    this.required = false,
+    this.incrementLabel = 'Increase',
+    this.decrementLabel = 'Decrease',
+    this.scrubLabel,
+    this.verticalScrub = false,
+    this.pixelsPerStep = 2,
+  }) : assert(pixelsPerStep > 0);
+  final NumberInputController controller;
+  final String id, label, incrementLabel, decrementLabel;
+  final String? name, form, scrubLabel;
+  final bool required, verticalScrub;
+  final double pixelsPerStep;
+  @override
+  State<SdkNumberInput> createState() => _NumberState();
+}
+
+class _NumberState extends State<SdkNumberInput> {
+  final observation = ValueObservationBinding<double?>();
+
+  NumberInputController get c => component.controller;
+  web.HTMLInputElement? get el =>
+      web.document.getElementById(component.id) as web.HTMLInputElement?;
+  int request = 0;
+  Timer? repeat, wheel;
+  int? pointer;
+  bool composing = false;
+  void refresh() {
+    if (kIsWeb) {
+      if (component.name != null) {
+        final hidden =
+            web.document.getElementById('${component.id}-form-value')
+                as web.HTMLInputElement?;
+        if (hidden != null && hidden.value != c.formValue)
+          hidden.value = c.formValue;
+      }
+      if (request != c.focusRequest) {
+        request = c.focusRequest;
+        el?.focus();
+        el?.select();
+      }
+      if (!composing && el != null && el!.value != c.text) el!.value = c.text;
+    }
+    setState(() {});
+  }
+
+  late final reset = ((web.Event e) {
+    if (e.target == el?.form)
+      scheduleMicrotask(() {
+        if (mounted && !e.defaultPrevented) c.reset();
+      });
+  }).toJS;
+  @override
+  void initState() {
+    super.initState();
+    request = c.focusRequest;
+    c.addListener(refresh);
+    if (kIsWeb) web.document.addEventListener('reset', reset, true.toJS);
+  }
+
+  @override
+  void didUpdateComponent(SdkNumberInput old) {
+    super.didUpdateComponent(old);
+    if (old.controller != c) {
+      repeat?.cancel();
+      wheel?.cancel();
+      pointer = null;
+      old.controller.removeListener(refresh);
+      request = c.focusRequest;
+      c.addListener(refresh);
+    }
+  }
+
+  @override
+  void dispose() {
+    observation.dispose();
+    repeat?.cancel();
+    wheel?.cancel();
+    c.removeListener(refresh);
+    if (kIsWeb) web.document.removeEventListener('reset', reset, true.toJS);
+    super.dispose();
+  }
+
+  void end(web.Event event) {
+    final e = event as web.PointerEvent;
+    if (pointer != e.pointerId) return;
+    pointer = null;
+    repeat?.cancel();
+    c.endInteraction();
+  }
+
+  Component stepButton(int direction) {
+    final w = component,
+        reason = direction > 0
+            ? NumberInputReason.incrementPress
+            : NumberInputReason.decrementPress;
+    void step(bool large) => c.stepBy(
+      direction,
+      size: large ? NumberStep.large : NumberStep.normal,
+      reason: reason,
+    );
+    return button(
+      type: ButtonType.button,
+      disabled: !c.canStep(direction),
+      attributes: {
+        'aria-label': direction > 0 ? w.incrementLabel : w.decrementLabel,
+        'data-slot': direction > 0
+            ? 'number-input-increment'
+            : 'number-input-decrement',
+      },
+      events: {
+        'pointerdown': (event) {
+          final e = event as web.PointerEvent;
+          if (e.button != 0 || pointer != null || !c.canStep(direction)) return;
+          e.preventDefault();
+          pointer = e.pointerId;
+          (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
+          if (e.pointerType == 'mouse') el?.focus();
+          step(e.shiftKey);
+          repeat = Timer(const Duration(milliseconds: 400), () {
+            if (!mounted || pointer == null) return;
+            step(e.shiftKey);
+            repeat = Timer.periodic(const Duration(milliseconds: 70), (timer) {
+              if (c.canStep(direction)) {
+                step(e.shiftKey);
+              } else {
+                timer.cancel();
+              }
+            });
+          });
+        },
+        'pointerup': end,
+        'pointercancel': end,
+        'lostpointercapture': end,
+        'click': (event) {
+          final e = event as web.MouseEvent;
+          if (e.detail == 0) {
+            step(e.shiftKey);
+            c.endInteraction();
+          }
+        },
+      },
+      [.text(direction > 0 ? '+' : '−')],
+    );
+  }
+
+  @override
+  Component build(BuildContext context) {
+    final m = component.controller;
+    observation.bind(
+      SdkObservationScope.of(context),
+      m,
+      component: 'number-input',
+      extraActions: m.observationActions,
+      key: 'value',
+      action: 'setValue',
+      read: () => m.value,
+      write: m.setValue,
+      locked: () => m.locked || kIsWeb && el?.matches(':disabled') == true,
+      label: component.label,
+    );
+
+    final w = component;
+    return div(
+      attributes: {
+        'data-slot': 'number-input-root',
+        if (c.scrubbing) 'data-scrubbing': '',
+      },
+      [
+        if (w.scrubLabel != null)
+          SdkNumberScrubArea(
+            controller: c,
+            vertical: w.verticalScrub,
+            pixelsPerStep: w.pixelsPerStep,
+            child: Component.text(w.scrubLabel!),
+          ),
+        stepButton(-1),
+        input(
+          id: w.id,
+          type: InputType.text,
+          value: c.text,
+          disabled: c.disabled,
+          attributes: {
+            'role': 'spinbutton',
+            'aria-label': w.label,
+            'inputmode': 'decimal',
+            'data-slot': 'number-input-control',
+            if (c.min.isFinite) 'aria-valuemin': '${c.min}',
+            if (c.max.isFinite) 'aria-valuemax': '${c.max}',
+            if (c.value != null) 'aria-valuenow': c.formValue,
+            if (c.value != null) 'aria-valuetext': c.display(c.value),
+            if (c.readOnly) 'readonly': '',
+            if (w.required) 'required': '',
+            if (w.form != null) 'form': w.form!,
+          },
+          events: {
+            'beforeinput': (event) {
+              final e = event as web.InputEvent, input = el;
+              if (input == null ||
+                  e.isComposing ||
+                  e.data == null ||
+                  !e.inputType.startsWith('insert'))
+                return;
+              final next = input.value.replaceRange(
+                input.selectionStart ?? input.value.length,
+                input.selectionEnd ?? input.value.length,
+                e.data!,
+              );
+              if (!c.acceptsDraft(next)) e.preventDefault();
+            },
+            'input': (_) {
+              if (!composing) c.type(el!.value);
+            },
+            'compositionstart': (_) => composing = true,
+            'compositionend': (_) {
+              composing = false;
+              c.type(el!.value);
+            },
+            'blur': (_) => c.commitText(),
+            'keydown': (event) {
+              final e = event as web.KeyboardEvent;
+              if (e.metaKey || e.ctrlKey || e.isComposing) return;
+              if (c.key(e.key, shift: e.shiftKey, alt: e.altKey))
+                e.preventDefault();
+            },
+            'keyup': (_) => c.endInteraction(only: NumberInputReason.stepKey),
+            'wheel': (event) {
+              final e = event as web.WheelEvent;
+              if (!c.wheel ||
+                  c.locked ||
+                  web.document.activeElement != el ||
+                  e.ctrlKey ||
+                  e.deltaY == 0 ||
+                  e.deltaX.abs() > e.deltaY.abs())
+                return;
+              e.preventDefault();
+              c.stepBy(
+                e.deltaY < 0 ? 1 : -1,
+                size: e.shiftKey
+                    ? NumberStep.large
+                    : e.altKey
+                    ? NumberStep.small
+                    : NumberStep.normal,
+                reason: NumberInputReason.wheel,
+              );
+              wheel?.cancel();
+              wheel = Timer(
+                const Duration(milliseconds: 300),
+                () => c.endInteraction(only: NumberInputReason.wheel),
+              );
+            },
+          },
+        ),
+        stepButton(1),
+        if (w.name != null)
+          input(
+            id: '${w.id}-form-value',
+            type: InputType.hidden,
+            name: w.name,
+            value: c.formValue,
+            disabled: c.disabled,
+            attributes: {if (w.form != null) 'form': w.form!},
+          ),
+      ],
+    );
+  }
+}
+
+class SdkNumberScrubArea extends StatefulComponent {
+  const SdkNumberScrubArea({
+    super.key,
+    required this.controller,
+    required this.child,
+    this.vertical = false,
+    this.pixelsPerStep = 2,
+  });
+  final NumberInputController controller;
+  final Component child;
+  final bool vertical;
+  final double pixelsPerStep;
+  @override
+  State<SdkNumberScrubArea> createState() => _ScrubArea();
+}
+
+class _ScrubArea extends State<SdkNumberScrubArea> {
+  NumberScrubSession? session;
+  web.HTMLElement? handle;
+  int? pointer;
+  double x = 0, y = 0, originX = 0, originY = 0;
+  bool dragged = false, requested = false, locked = false;
+  void finish({bool click = false}) {
+    final active = session;
+    session = null;
+    if (handle != null && web.document.pointerLockElement == handle)
+      web.document.exitPointerLock();
+    handle = null;
+    pointer = null;
+    locked = false;
+    requested = false;
+    active?.finish(focusOnClick: click && !dragged);
+  }
+
+  Future<void> requestLock(
+    web.HTMLElement element,
+    NumberScrubSession active,
+  ) async {
+    try {
+      await element.requestPointerLock().toDart;
+      if ((!mounted || session != active) &&
+          web.document.pointerLockElement == element)
+        web.document.exitPointerLock();
+    } catch (_) {
+      // Pointer capture continues when the browser declines pointer lock.
+    }
+  }
+
+  late final lockChanged = ((web.Event _) {
+    if (handle == null) return;
+    if (web.document.pointerLockElement == handle) {
+      locked = true;
+    } else if (locked) {
+      finish();
+      if (mounted) setState(() {});
+    }
+  }).toJS;
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) web.document.addEventListener('pointerlockchange', lockChanged);
+  }
+
+  @override
+  void didUpdateComponent(SdkNumberScrubArea old) {
+    super.didUpdateComponent(old);
+    if (old.controller != component.controller) finish();
+  }
+
+  @override
+  void dispose() {
+    if (kIsWeb)
+      web.document.removeEventListener('pointerlockchange', lockChanged);
+    finish();
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) => span(
+    attributes: {
+      'data-slot': 'number-input-scrub-area',
+      'style':
+          'touch-action:none;user-select:none;cursor:${component.vertical ? "ns-resize" : "ew-resize"}',
+      if (session != null) 'data-scrubbing': '',
+    },
+    events: {
+      'pointerdown': (event) {
+        final e = event as web.PointerEvent;
+        if (e.button != 0 || pointer != null) return;
+        final active = component.controller.beginScrub(
+          pixelsPerStep: component.pixelsPerStep,
+        );
+        if (active == null) return;
+        session = active;
+        dragged = false;
+        pointer = e.pointerId;
+        x = originX = e.clientX.toDouble();
+        y = originY = e.clientY.toDouble();
+        handle = e.currentTarget as web.HTMLElement;
+        handle!.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        setState(() {});
+      },
+      'pointermove': (event) {
+        final e = event as web.PointerEvent, active = session;
+        if (active == null || e.pointerId != pointer) return;
+        final dx = locked ? e.movementX.toDouble() : e.clientX - x,
+            dy = locked ? e.movementY.toDouble() : e.clientY - y;
+        if (locked) {
+          x = (x + dx) % web.window.innerWidth;
+          y = (y + dy) % web.window.innerHeight;
+          setState(() {});
+        } else {
+          x = e.clientX.toDouble();
+          y = e.clientY.toDouble();
+        }
+        if ((x - originX).abs() > 3 || (y - originY).abs() > 3) dragged = true;
+        if (dragged && e.pointerType == 'mouse' && !requested) {
+          requested = true;
+          requestLock(handle!, active);
+        }
+        active.move(
+          component.vertical ? -dy : dx,
+          size: e.shiftKey
+              ? NumberStep.large
+              : e.altKey
+              ? NumberStep.small
+              : NumberStep.normal,
+        );
+      },
+      for (final type in ['pointerup', 'pointercancel', 'lostpointercapture'])
+        type: (event) {
+          if ((event as web.PointerEvent).pointerId != pointer ||
+              (type == 'lostpointercapture' &&
+                  (locked || web.document.pointerLockElement == handle)))
+            return;
+          finish(click: type == 'pointerup');
+          setState(() {});
+        },
+    },
+    [
+      component.child,
+      if (locked)
+        span(
+          attributes: {
+            'data-slot': 'number-input-scrub-area-cursor',
+            'aria-hidden': 'true',
+            'style':
+                'position:fixed;left:${x}px;top:${y}px;pointer-events:none;z-index:2147483647',
+          },
+          [Component.text(component.vertical ? '↕' : '↔')],
+        ),
+    ],
+  );
+}

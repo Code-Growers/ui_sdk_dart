@@ -1,0 +1,34 @@
+# Connect an agent to a running app
+
+Create an `ObservationRegistry` for the active app session and pass it to `SdkObservationScope` around the controls you want to expose. Start with one workflow and give its controls unique names.
+
+Expose the following registry methods through the agent tools your application already uses.
+
+| Method | Purpose |
+| --- | --- |
+| `snapshot()` | Read mounted controls, state, current actions, and available choices |
+| `revealTargets()` | Find named destinations with a registered path |
+| `act(steps, allow: ...)` | Run typed steps and report the outcome |
+
+For example, an agent can change Digest frequency in a closed Settings section after checking the current choice. Register the route when this part of the app mounts, and call the returned disposer when it unmounts.
+
+```dart
+final unregister = registry.registerRevealPath(
+  AgentRevealPath(
+    'Digest frequency',
+    [AgentStep('Settings', 'open', ['notifications'])],
+    settled: waitForNextFrame,
+  ),
+);
+
+final result = await registry.act([
+  AgentStep.expect('Digest frequency', 'Weekly'),
+  AgentStep('Digest frequency', 'setValue', ['Daily']),
+]);
+```
+
+Supply a renderer-appropriate `waitForNextFrame` so the registry can resolve the newly mounted control. Inspect `result.status` before reporting success. Controls can require confirmation. Pass an `allow` callback that asks the user, and keep credentials and sensitive values out of agent snapshots. Existing Jaspr native controls can opt in with `SdkDomObservation` and `data-agent-native`.
+
+On Jaspr, connect the registry in the hydrated app and scope it to the current session. On Flutter, use the same calls through the widget scope. The app supplies the model connection and any browser or remote transport.
+
+[Install with a coding agent](install-with-an-agent.md)

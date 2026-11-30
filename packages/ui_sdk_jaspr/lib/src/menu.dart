@@ -1,0 +1,695 @@
+import 'popup_geometry.dart';
+import 'dialog_layer.dart';
+import 'portal.dart';
+import 'disclosure_panel.dart' show waitForElementMotion;
+import 'document_scroll_lock.dart';
+import 'controller_view.dart';
+import 'primitive.dart';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+class SdkMenu extends StatefulComponent {
+  const SdkMenu({
+    super.key,
+    required this.id,
+    this.container,
+    required this.label,
+    required this.controller,
+    this.payload,
+    this.backLabel = 'Back',
+    this.triggerTabIndex = 0,
+    this.verticalBar = false,
+    this.contextTrigger = false,
+    this.presentation = PopupPresentation.popover,
+    this.pendingAnnouncement = 'Loading',
+    this.modality,
+    this.modalGroupId,
+    this.onOpenChangeComplete,
+    this.triggerAttributes = const {},
+    this.side = PopupSide.bottom,
+    this.align = PopupAlign.start,
+    this.gap = 0,
+    this.alignOffset = 0,
+    this.collisionPadding = 4,
+    this.arrowPadding = 6,
+    this.arrowBuilder,
+    this.itemBuilder,
+    this.finalFocusSelector,
+  });
+  final void Function(bool open)? onOpenChangeComplete;
+  final String? container;
+  final Object? payload;
+  final String id, label, backLabel, pendingAnnouncement;
+  final int triggerTabIndex;
+  final bool verticalBar, contextTrigger;
+  final PopupPresentation presentation;
+  final MenuModality? modality;
+  final String? modalGroupId;
+  final Map<String, String> triggerAttributes;
+  final PopupSide side;
+  final PopupAlign align;
+  final double gap, alignOffset, collisionPadding, arrowPadding;
+  final Component? Function(int depth)? arrowBuilder;
+  final Component Function(MenuEntry item, bool active, bool checked)?
+  itemBuilder;
+  final String? finalFocusSelector;
+  final SdkMenuController controller;
+  @override
+  State<SdkMenu> createState() => _Menu();
+}
+
+class _Menu extends State<SdkMenu> {
+  final observation = ValueObservationBinding<bool>();
+
+  SdkMenuController get c => component.controller;
+  String get activeId =>
+      c.activeTrigger is String ? c.activeTrigger as String : triggerId;
+  bool belongs(web.EventTarget? target) =>
+      target != null &&
+      target.isA<web.Element>() &&
+      (target as web.Element)
+              .closest('[data-menu-owner]')
+              ?.getAttribute('data-menu-owner') ==
+          component.id;
+  String get triggerId => '${component.id}-trigger';
+  String entryId(String id) =>
+      '${component.id}-entry-${Uri.encodeComponent(id)}';
+  web.HTMLElement? finalFocus(String fallback) =>
+      (component.finalFocusSelector == null
+              ? null
+              : web.document.querySelector(component.finalFocusSelector!))
+          as web.HTMLElement? ??
+      web.document.getElementById(fallback) as web.HTMLElement?;
+  final modalLayer = DialogLayer();
+  web.Element? get modalGroup => component.modalGroupId == null
+      ? null
+      : web.document.getElementById(component.modalGroupId!);
+  bool get groupHasOpenMenu =>
+      modalGroup?.querySelector('[data-slot=menu-root][data-open]') != null;
+  final scrollLock = DocumentScrollLock();
+  List<Component> visiblePanels = const [];
+  bool exiting = false;
+  int revision = 0;
+  List<web.HTMLElement> get panels {
+    final nodes = web.document.querySelectorAll('[data-slot="menu-content"]');
+    return [
+      for (var i = 0; i < nodes.length; i++)
+        if (nodes.item(i) case final web.HTMLElement panel
+            when panel.getAttribute('data-menu-owner') == component.id)
+          panel,
+    ];
+  }
+
+  void beginTransition(bool open, {String? restoreId}) {
+    final version = ++revision;
+    exiting = false;
+    if (open) {
+      for (final panel in panels) {
+        panel.removeAttribute('inert');
+        panel.removeAttribute('data-closed');
+        panel.setAttribute('data-open', '');
+      }
+      context.binding.addPostFrameCallback(() async {
+        if (!mounted || revision != version || !c.open) return;
+        position();
+        await Future.wait(panels.map(waitForElementMotion));
+        if (mounted && revision == version && c.open)
+          component.onOpenChangeComplete?.call(true);
+      });
+    } else {
+      final closing = panels;
+      for (final panel in closing) {
+        panel.removeAttribute('data-open');
+        panel.setAttribute('data-closed', '');
+        panel.setAttribute('inert', '');
+      }
+      exiting = closing.any((panel) => panel.getAnimations().toDart.isNotEmpty);
+      Future.wait(closing.map(waitForElementMotion)).then((_) {
+        if (!mounted || revision != version || c.open) return;
+        scrollLock.release();
+        modalLayer.release();
+        final layer =
+            web.document.getElementById(layerId) as web.HTMLDialogElement?;
+        if (layer?.open == true) {
+          layer!.close();
+          if (restoreId != null && !groupHasOpenMenu)
+            finalFocus(restoreId)?.focus();
+        }
+        setState(() {
+          exiting = false;
+          visiblePanels = const [];
+        });
+        component.onOpenChangeComplete?.call(false);
+      });
+    }
+  }
+
+  bool wasOpen = false, returnFocus = true;
+  late final outside = ((web.Event e) {
+    final target = e.target;
+    if (!c.open ||
+        belongs(target) ||
+        (target != null &&
+            target.isA<web.Element>() &&
+            (modalGroup?.contains(target as web.Element) == true ||
+                DialogLayer.isPersistent(target))))
+      return;
+    final el = web.document.getElementById(component.id);
+    if (el != null && !el.contains(e.target as web.Node)) {
+      if (modality != MenuModality.nonmodal) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      dismiss(MenuReason.outside);
+    }
+  }).toJS;
+  AnchorBox? point;
+  final _anchors = <int, PopupAnchorWatch>{};
+
+  void _clearAnchors({int from = 0}) {
+    for (final depth
+        in _anchors.keys.where((depth) => depth >= from).toList()) {
+      _anchors.remove(depth)!.clear();
+    }
+  }
+
+  PopupAnchorWatch _watchAnchor(int depth) => _anchors.putIfAbsent(
+    depth,
+    () => PopupAnchorWatch(position, () {
+      if (!c.open) return;
+      if (depth == 0) {
+        dismiss(MenuReason.anchorHidden);
+      } else {
+        while (c.path.length >= depth) {
+          c.back();
+        }
+      }
+    }),
+  );
+  double? touchY;
+  bool get sheet =>
+      kIsWeb &&
+      !component.contextTrigger &&
+      presentsAsSheet(
+        component.presentation,
+        width: web.window.innerWidth.toDouble(),
+        coarsePointer: web.window.matchMedia('(pointer: coarse)').matches,
+      );
+  MenuModality get modality =>
+      component.modality ?? (sheet ? MenuModality.modal : MenuModality.pointer);
+  String get layerId => '${component.id}-layer';
+  String popupId(int depth) =>
+      depth == 0 ? '${component.id}-popup' : '${component.id}-popup-$depth';
+
+  void position() {
+    if (!mounted || !c.open) return;
+    final layer =
+        web.document.getElementById(layerId) as web.HTMLDialogElement?;
+    scrollLock.update(layer != null);
+    if (layer != null && !layer.open) {
+      modalLayer.show(layer, [?modalGroup]);
+    }
+    _clearAnchors(from: sheet ? 0 : c.path.length + 1);
+    if (sheet) return;
+    final viewport = popupViewport();
+    for (var depth = 0; depth <= c.path.length; depth++) {
+      final el =
+          web.document.getElementById(popupId(depth)) as web.HTMLElement?;
+      if (el == null) continue;
+      final anchor = web.document.getElementById(
+        depth == 0 ? activeId : entryId(c.path[depth - 1]),
+      );
+      if (anchor == null) continue;
+      final rtl = web.window.getComputedStyle(anchor).direction == 'rtl';
+      final bounds =
+          (depth == 0 && activeId == triggerId ? point : null) ??
+          _watchAnchor(depth).read(anchor);
+      if (bounds == null) continue;
+      final align = depth == 0 ? component.align : PopupAlign.start;
+      final placement = positionPopup(
+        el,
+        bounds,
+        viewport: viewport,
+        side: depth == 0 ? component.side : PopupSide.end,
+        align: align,
+        gap: depth == 0 ? component.gap : 0,
+        alignOffset: depth == 0 ? component.alignOffset : 0,
+        padding: component.collisionPadding,
+        rtl: rtl,
+      );
+      if (component.arrowBuilder != null)
+        applyPopupArrow(
+          el,
+          anchor: bounds,
+          placement: placement,
+          selector: '[data-slot=menu-arrow]',
+          padding: component.arrowPadding,
+          align: align,
+        );
+    }
+  }
+
+  late final scroll = ((web.Event _) => position()).toJS;
+  late final resize = ((web.Event _) {
+    if (c.open) {
+      setState(() {});
+      context.binding.addPostFrameCallback(position);
+    }
+  }).toJS;
+  void openContext([web.MouseEvent? event]) {
+    point = event == null
+        ? null
+        : (
+            x: event.clientX.toDouble(),
+            y: event.clientY.toDouble(),
+            width: 0,
+            height: 0,
+          );
+    if (!c.triggerFrom(
+      triggerId,
+      payload: component.payload,
+      toggle: false,
+      reason: MenuReason.contextTrigger,
+    ))
+      position();
+  }
+
+  void dismiss(MenuReason reason) {
+    returnFocus = false;
+    c.setOpen(false, reason: reason);
+    returnFocus = true;
+  }
+
+  void update() {
+    final restore = wasOpen && !c.open && returnFocus;
+    final opener = activeId;
+    if (!c.open) _clearAnchors();
+    if (kIsWeb && wasOpen != c.open)
+      beginTransition(c.open, restoreId: restore ? opener : null);
+    wasOpen = c.open;
+    setState(() {});
+    if (kIsWeb)
+      context.binding.addPostFrameCallback(() {
+        if (!mounted) return;
+        position();
+        final id = c.open
+            ? c.active == null
+                  ? popupId(c.path.length)
+                  : entryId(c.active!)
+            : restore
+            ? opener
+            : null;
+        if (id != null && (c.open || !groupHasOpenMenu)) {
+          final node = c.open
+              ? web.document.getElementById(id) as web.HTMLElement?
+              : finalFocus(id);
+          node?.focus();
+        }
+      });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    wasOpen = c.open;
+    c.addListener(update);
+    if (kIsWeb) {
+      web.document.addEventListener('pointerdown', outside, true.toJS);
+      web.document.addEventListener('scroll', scroll, true.toJS);
+      web.window.addEventListener('resize', resize);
+      watchPopupViewport(resize, active: true);
+      if (c.open) beginTransition(true);
+    }
+  }
+
+  @override
+  void didUpdateComponent(SdkMenu old) {
+    super.didUpdateComponent(old);
+    if (old.controller != c) {
+      old.controller.removeListener(update);
+      c.addListener(update);
+      wasOpen = c.open;
+    }
+  }
+
+  @override
+  void dispose() {
+    _clearAnchors();
+    scrollLock.release();
+    if (kIsWeb) modalLayer.release();
+    observation.dispose();
+    c.removeListener(update);
+    c.cancelHover();
+    if (kIsWeb) {
+      web.document.removeEventListener('pointerdown', outside, true.toJS);
+      web.document.removeEventListener('scroll', scroll, true.toJS);
+      web.window.removeEventListener('resize', resize);
+      watchPopupViewport(resize, active: false);
+    }
+    super.dispose();
+  }
+
+  void key(web.Event event) {
+    final e = event as web.KeyboardEvent;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    final rtl =
+        web.window.getComputedStyle(e.currentTarget as web.Element).direction ==
+        'rtl';
+    switch (e.key) {
+      case 'ArrowDown':
+      case 'ArrowUp':
+        c.move(e.key == 'ArrowDown' ? 1 : -1);
+      case 'Home':
+      case 'End':
+        c.edge(e.key == 'End');
+      case 'Escape':
+        if (!c.back()) c.setOpen(false, reason: MenuReason.escape);
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        if ((e.key == 'ArrowLeft') == rtl) {
+          if (!c.enter(c.active ?? '')) return;
+        } else if (!c.back()) {
+          return;
+        }
+      case 'Enter':
+      case ' ':
+        c.choose();
+      case 'Tab':
+        dismiss(MenuReason.focusOut);
+        return;
+      default:
+        if (e.key.runes.length != 1) return;
+        c.type(e.key);
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    c.bindObservation(
+      observation,
+      SdkObservationScope.of(context),
+      label: component.label,
+    );
+    if (c.open) visiblePanels = contents();
+    return div(
+      id: component.id,
+      attributes: {
+        'data-slot': 'menu-root',
+        if (c.open) 'data-open': '',
+        'style': 'position:relative;display:inline-block',
+      },
+      events: {
+        'focusout': (event) {
+          final next = (event as web.FocusEvent).relatedTarget;
+          if (c.open &&
+              next != null &&
+              !belongs(next) &&
+              !DialogLayer.isPersistent(next) &&
+              !(event.currentTarget as web.Element).contains(next as web.Node))
+            dismiss(MenuReason.focusOut);
+        },
+      },
+      [
+        button(
+          id: triggerId,
+          type: ButtonType.button,
+          attributes: {
+            'aria-haspopup': 'menu',
+            'aria-expanded': (c.open && activeId == triggerId).toString(),
+            if (c.open) 'aria-controls': popupId(sheet ? c.path.length : 0),
+            'tabindex': '${component.triggerTabIndex}',
+            ...component.triggerAttributes,
+          },
+          onClick: component.contextTrigger
+              ? null
+              : () => c.triggerFrom(triggerId, payload: component.payload),
+          events: {
+            if (component.contextTrigger)
+              'contextmenu': (event) {
+                event.preventDefault();
+                openContext(event as web.MouseEvent);
+              },
+            'keydown': (event) {
+              final e = event as web.KeyboardEvent;
+              if (component.contextTrigger &&
+                  (e.key == 'ContextMenu' ||
+                      e.key == 'F10' && e.shiftKey ||
+                      e.key == 'Enter' ||
+                      e.key == ' ')) {
+                e.preventDefault();
+                openContext();
+                return;
+              }
+              if (component.verticalBar
+                  ? ['ArrowRight', 'ArrowLeft'].contains(e.key)
+                  : ['ArrowDown', 'ArrowUp'].contains(e.key)) {
+                e.preventDefault();
+                e.stopPropagation();
+                c.triggerFrom(
+                  triggerId,
+                  payload: component.payload,
+                  toggle: false,
+                  reason: MenuReason.trigger,
+                  last: e.key == 'ArrowUp',
+                );
+              }
+            },
+          },
+          [.text(component.label)],
+        ),
+        SdkPortal(
+          container: component.container,
+          onMount: position,
+          child: Component.fragment([
+            if (c.open || exiting)
+              if (modality == MenuModality.modal)
+                Component.element(
+                  tag: 'dialog',
+                  id: layerId,
+                  attributes: {
+                    'aria-label': component.label,
+                    if (modalLayer.managed) 'popover': 'manual',
+                    if (kIsWeb &&
+                        web.document
+                                .getElementById(layerId)
+                                ?.hasAttribute('open') ==
+                            true)
+                      'open': '',
+                    'style':
+                        'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;border:0;padding:0;background:transparent;${component.modalGroupId == null ? '' : 'pointer-events:none'}',
+                  },
+                  events: {
+                    'cancel': (e) {
+                      e.preventDefault();
+                      if (!c.back())
+                        c.setOpen(false, reason: MenuReason.escape);
+                    },
+                    'pointerdown': (e) {
+                      if (e.target == e.currentTarget)
+                        c.setOpen(false, reason: MenuReason.outside);
+                    },
+                  },
+                  children: visiblePanels,
+                )
+              else
+                ...visiblePanels,
+          ]),
+        ),
+      ],
+    );
+  }
+
+  List<Component> contents() => [
+    for (var depth = sheet ? c.path.length : 0; depth <= c.path.length; depth++)
+      div(
+        id: popupId(depth),
+        attributes: {
+          'role': 'menu',
+          'aria-label': depth == 0
+              ? component.label
+              : c
+                    .itemsAt(depth - 1)
+                    .firstWhere((item) => item.id == c.path[depth - 1])
+                    .label,
+          'style': sheet
+              ? 'position:fixed;bottom:0;left:0;right:0;max-height:100dvh;overflow:auto'
+              : 'position:fixed;max-height:calc(100dvh - 8px);overflow:auto;pointer-events:auto',
+          'data-presentation': sheet ? 'sheet' : 'popover',
+          'tabindex': '-1',
+          'data-slot': 'menu-content',
+          'data-menu-owner': component.id,
+          'data-open': '',
+        },
+        events: {
+          if (component.container != null)
+            'focusout': (event) {
+              final next = (event as web.FocusEvent).relatedTarget;
+              if (c.open &&
+                  next != null &&
+                  !belongs(next) &&
+                  !DialogLayer.isPersistent(next) &&
+                  web.document
+                          .getElementById(component.id)
+                          ?.contains(next as web.Node) !=
+                      true)
+                dismiss(MenuReason.focusOut);
+            },
+          'keydown': key,
+          'pointerleave': (_) => c.cancelHover(),
+          if (sheet)
+            'touchstart': (event) {
+              final e = event as web.TouchEvent;
+              touchY = e.touches.item(0)?.clientY.toDouble();
+            },
+          if (sheet)
+            'touchend': (event) {
+              final e = event as web.TouchEvent;
+              final start = touchY, end = e.changedTouches.item(0)?.clientY;
+              touchY = null;
+              if (start != null &&
+                  end != null &&
+                  dismissSheetDrag(
+                    end - start,
+                    (e.currentTarget as web.Element)
+                        .getBoundingClientRect()
+                        .height,
+                  ))
+                c.setOpen(false, reason: MenuReason.swipe);
+            },
+        },
+        [
+          if (component.arrowBuilder?.call(depth) case final arrow? when !sheet)
+            span(
+              attributes: {
+                'data-slot': 'menu-arrow',
+                'aria-hidden': 'true',
+                'style': 'position:absolute;pointer-events:none',
+              },
+              [arrow],
+            ),
+          if (sheet && c.path.isNotEmpty)
+            button(
+              type: ButtonType.button,
+              attributes: {'role': 'menuitem', 'tabindex': '-1'},
+              onClick: c.back,
+              [.text(component.backLabel)],
+            ),
+          for (final e in c.itemsAt(depth))
+            if (e.kind == MenuEntryKind.separator)
+              div(attributes: {'role': 'separator'}, [])
+            else
+              div(
+                id: entryId(e.id),
+                attributes: {
+                  'data-slot': 'menu-item',
+                  if (component.itemBuilder != null) 'aria-label': e.label,
+                  'role': switch (e.kind) {
+                    MenuEntryKind.radio => 'menuitemradio',
+                    MenuEntryKind.checkbox => 'menuitemcheckbox',
+                    _ => 'menuitem',
+                  },
+                  'tabindex': '-1',
+                  'aria-disabled': (e.disabled || c.pending(e.id)).toString(),
+                  if (e.kind == MenuEntryKind.checkbox ||
+                      e.kind == MenuEntryKind.radio)
+                    'aria-checked': c.checked(e).toString(),
+                  if (e.kind == MenuEntryKind.submenu) 'aria-haspopup': 'menu',
+                  if (e.kind == MenuEntryKind.submenu)
+                    'aria-expanded': c.path.contains(e.id).toString(),
+                  if (c.path.contains(e.id))
+                    'aria-controls': popupId(depth + 1),
+                  if (c.active == e.id || c.path.contains(e.id))
+                    'data-highlighted': '',
+                  if (c.pending(e.id)) ...{
+                    'aria-busy': 'true',
+                    'data-pending': '',
+                  },
+                  if (e.destructive) 'data-destructive': '',
+                  if (c.error(e.id) != null) 'data-error': '',
+                },
+                events: {
+                  'pointerenter': (_) {
+                    if (!c.path.contains(e.id) && c.address(depth, e.id))
+                      c.hover(e.id);
+                  },
+                  'click': (_) {
+                    if (c.address(depth, e.id)) c.choose(e.id);
+                  },
+                },
+                [
+                  component.itemBuilder?.call(
+                        e,
+                        c.active == e.id,
+                        c.checked(e),
+                      ) ??
+                      Component.text(e.label),
+                ],
+              ),
+        ],
+      ),
+    if (c.open)
+      span(
+        attributes: {
+          'role': 'status',
+          'style':
+              'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden',
+        },
+        [.text(c.announcePending ? component.pendingAnnouncement : '')],
+      ),
+  ];
+}
+
+class SdkMenuTrigger extends StatelessComponent {
+  const SdkMenuTrigger({
+    super.key,
+    required this.id,
+    required this.menuId,
+    required this.controller,
+    required this.child,
+    this.payload,
+    this.disabled = false,
+  });
+  final String id, menuId;
+  final Object? payload;
+  final bool disabled;
+  final SdkMenuController controller;
+  final Component child;
+  @override
+  Component build(BuildContext context) => ControllerView(
+    controller: controller,
+    builder: () {
+      final expanded = controller.open && controller.activeTrigger == id;
+      return button(
+        id: id,
+        type: ButtonType.button,
+        disabled: disabled,
+        attributes: {
+          'data-menu-owner': menuId,
+          'aria-haspopup': 'menu',
+          'aria-expanded': '$expanded',
+          if (expanded) 'aria-controls': '$menuId-popup',
+        },
+        onClick: () => controller.triggerFrom(id, payload: payload),
+        events: {
+          'keydown': (e) {
+            final key = e as web.KeyboardEvent;
+            if (key.key != 'ArrowDown' && key.key != 'ArrowUp') return;
+            key.preventDefault();
+            controller.triggerFrom(
+              id,
+              payload: payload,
+              last: key.key == 'ArrowUp',
+              toggle: false,
+            );
+          },
+        },
+        [child],
+      );
+    },
+  );
+}

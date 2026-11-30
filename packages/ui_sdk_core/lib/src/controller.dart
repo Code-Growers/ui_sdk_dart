@@ -1,0 +1,20 @@
+/// Synchronous change notifications for headless controllers on Dart or Flutter.
+mixin ControllerNotifications {
+  final _listeners = <void Function()>{};
+  void addListener(void Function() callback) => _listeners.add(callback);
+  void removeListener(void Function() callback) => _listeners.remove(callback);
+  void notifyListeners() {
+    for (final listener in _listeners.toList()) {
+      if (_listeners.contains(listener)) listener();
+    }
+  }
+}
+
+class ValueChange<T, R> {
+  ValueChange(this.value, this.reason);
+  final T value;
+  final R reason;
+  bool _cancelled = false;
+  bool get cancelled => _cancelled;
+  void cancel() => _cancelled = true;
+}

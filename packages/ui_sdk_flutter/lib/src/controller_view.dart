@@ -1,0 +1,59 @@
+import 'primitive.dart' show SdkObservationScope;
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+class ControllerView<T> extends StatefulWidget {
+  const ControllerView({
+    super.key,
+    required this.controller,
+    required this.builder,
+    this.bindObservation,
+  });
+  final void Function(ValueObservationBinding<T>, ObservationRegistry?)?
+  bindObservation;
+  final ControllerNotifications controller;
+  final Widget Function() builder;
+  @override
+  State<ControllerView<T>> createState() => _ControllerViewState<T>();
+}
+
+class _ControllerViewState<T> extends State<ControllerView<T>> {
+  ValueObservationBinding<T>? observation;
+  void refresh() => setState(() {});
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(refresh);
+  }
+
+  @override
+  void didUpdateWidget(ControllerView<T> old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      old.controller.removeListener(refresh);
+      widget.controller.addListener(refresh);
+    }
+  }
+
+  @override
+  void dispose() {
+    observation?.dispose();
+    widget.controller.removeListener(refresh);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bind = widget.bindObservation;
+    if (bind != null) {
+      bind(
+        observation ??= ValueObservationBinding<T>(),
+        SdkObservationScope.of(context),
+      );
+    } else {
+      observation?.dispose();
+      observation = null;
+    }
+    return widget.builder();
+  }
+}

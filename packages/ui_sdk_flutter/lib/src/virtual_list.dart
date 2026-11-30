@@ -1,0 +1,154 @@
+import 'dart:ui' show SemanticsRole;
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+class SdkVirtualList extends StatefulWidget {
+  const SdkVirtualList({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.extent,
+    required this.itemBuilder,
+    this.horizontal = false,
+    this.childrenRole,
+  }) : assert(extent > 0);
+  final Virtualizer controller;
+  final String label;
+  final double extent;
+  final bool horizontal;
+  final SemanticsRole? childrenRole;
+  final Widget Function(VirtualItem) itemBuilder;
+  @override
+  State<SdkVirtualList> createState() => _VirtualListState();
+}
+
+class _VirtualListState extends State<SdkVirtualList> {
+  final scroll = ScrollController();
+  final rows = <String, GlobalKey>{};
+  Virtualizer get c => widget.controller;
+  int request = 0;
+  void viewport() {
+    if (mounted && scroll.hasClients && scroll.position.hasViewportDimension) {
+      c.setViewport(
+        offset: scroll.offset,
+        extent: scroll.position.viewportDimension,
+      );
+    }
+  }
+
+  void refresh() {
+    if (request != c.scrollRequest) {
+      request = c.scrollRequest;
+      final target = c.offset;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && scroll.hasClients && scroll.offset != target)
+          scroll.jumpTo(target.clamp(0, scroll.position.maxScrollExtent));
+      });
+    }
+    setState(() {});
+  }
+
+  void measure() {
+    if (!mounted) return;
+    viewport();
+    final sizes = <String, double>{};
+    for (final entry in rows.entries) {
+      final box = entry.value.currentContext?.findRenderObject() as RenderBox?;
+      if (box?.hasSize == true)
+        sizes[entry.key] = widget.horizontal
+            ? box!.size.width
+            : box!.size.height;
+    }
+    c.measure(sizes);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(refresh);
+    scroll.addListener(viewport);
+  }
+
+  @override
+  void didUpdateWidget(SdkVirtualList old) {
+    super.didUpdateWidget(old);
+    if (old.controller != c) {
+      old.controller.removeListener(refresh);
+      c.addListener(refresh);
+      request = c.scrollRequest;
+    }
+  }
+
+  @override
+  void dispose() {
+    c.removeListener(refresh);
+    scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => measure());
+    final visible = c.items.map((row) => row.key).toSet();
+    rows.removeWhere((key, _) => !visible.contains(key));
+    return Semantics(
+      label: widget.label,
+      container: true,
+      explicitChildNodes: true,
+      child: SizedBox(
+        height: widget.horizontal ? null : widget.extent,
+        width: widget.horizontal ? widget.extent : null,
+        child: NotificationListener<SizeChangedLayoutNotification>(
+          onNotification: (_) {
+            WidgetsBinding.instance.addPostFrameCallback((_) => measure());
+            return false;
+          },
+          child: SingleChildScrollView(
+            controller: scroll,
+            scrollDirection: widget.horizontal
+                ? Axis.horizontal
+                : Axis.vertical,
+            child: SizedBox(
+              width: widget.horizontal ? c.size + c.scrollMargin : null,
+              height: widget.horizontal ? null : c.size + c.scrollMargin,
+              child: Semantics(
+                container: widget.childrenRole != null,
+                role: widget.childrenRole,
+                child: Stack(
+                  children: [
+                    for (final row in c.items)
+                      PositionedDirectional(
+                        key: ValueKey(row.key),
+                        start: widget.horizontal
+                            ? row.start + c.scrollMargin
+                            : 0,
+                        end: widget.horizontal ? null : 0,
+                        top: widget.horizontal ? 0 : row.start + c.scrollMargin,
+                        child: SizeChangedLayoutNotifier(
+                          child: Focus(
+                            canRequestFocus: false,
+                            skipTraversal: true,
+                            onFocusChange: (focus) {
+                              if (focus)
+                                c.focusKey(row.key);
+                              else if (c.focusedKey == row.key)
+                                c.focusKey(null);
+                            },
+                            child: IndexedSemantics(
+                              index: row.index,
+                              key: rows.putIfAbsent(row.key, GlobalKey.new),
+                              child: widget.itemBuilder(row),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

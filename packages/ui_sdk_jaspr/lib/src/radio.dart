@@ -1,0 +1,244 @@
+import 'primitive.dart';
+import 'choice_indicator.dart';
+import 'fieldset_state.dart';
+import 'package:jaspr/dom.dart' as dom show label;
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:universal_web/web.dart' as web;
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'dart:async';
+import 'package:universal_web/js_interop.dart';
+
+class SdkRadioGroup<T extends Object> extends StatefulComponent {
+  const SdkRadioGroup({
+    super.key,
+    required this.id,
+    required this.label,
+    required this.controller,
+    required this.itemBuilder,
+    this.observationComponent = 'radio',
+    this.itemLabel,
+    this.onItemEnter,
+    this.name,
+    this.form,
+    this.required = false,
+    this.serialize,
+    this.vertical,
+    this.indicator,
+    this.indicatorBuilder,
+    this.keepIndicatorMounted = false,
+    this.layoutBuilder,
+    this.inputAttributes = const {},
+  });
+  final String id, label;
+  final String observationComponent;
+  final RadioController<T> controller;
+  final Component Function(T value, bool checked) itemBuilder;
+  final String Function(T)? itemLabel, serialize;
+  final void Function(T)? onItemEnter;
+  final String? name, form;
+  final bool required, keepIndicatorMounted;
+  final bool? vertical;
+  final Component? indicator;
+  final Component Function(T value, bool checked)? indicatorBuilder;
+  final Map<String, String> inputAttributes;
+  final List<Component> Function(Component Function(T) radio)? layoutBuilder;
+  @override
+  State<SdkRadioGroup<T>> createState() => _RadioGroupState<T>();
+}
+
+class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
+    with FieldsetState<SdkRadioGroup<T>> {
+  @override
+  web.HTMLElement? get fieldsetControl =>
+      web.document.getElementById(component.id) as web.HTMLElement?;
+
+  final observation = ValueObservationBinding<T?>();
+
+  RadioController<T> get controller => component.controller;
+  int request = 0;
+  void refresh() {
+    setState(() {});
+    if (request == controller.focusRequest) return;
+    request = controller.focusRequest;
+    final stop = controller.tabStop;
+    if (kIsWeb && !fieldsetDisabled && stop != null)
+      (web.document.getElementById(itemId(stop)) as web.HTMLElement?)?.focus();
+  }
+
+  late final reset = ((web.Event event) {
+    if (controller.items.isEmpty) return;
+    final first =
+        web.document.getElementById(itemId(controller.items.first))
+            as web.HTMLInputElement?;
+    if (first?.form != event.target) return;
+    scheduleMicrotask(() {
+      if (!mounted || event.defaultPrevented) return;
+      controller.reset();
+      for (final value in controller.items) {
+        final input =
+            web.document.getElementById(itemId(value)) as web.HTMLInputElement?;
+        if (input != null) input.checked = controller.value == value;
+      }
+    });
+  }).toJS;
+  @override
+  void initState() {
+    super.initState();
+    request = controller.focusRequest;
+    controller.addListener(refresh);
+    if (kIsWeb) web.document.addEventListener('reset', reset, true.toJS);
+  }
+
+  @override
+  void didUpdateComponent(SdkRadioGroup<T> old) {
+    super.didUpdateComponent(old);
+    if (old.controller != controller) {
+      old.controller.removeListener(refresh);
+      request = controller.focusRequest;
+      controller.addListener(refresh);
+    }
+  }
+
+  @override
+  void dispose() {
+    observation.dispose();
+    controller.removeListener(refresh);
+    if (kIsWeb) web.document.removeEventListener('reset', reset, true.toJS);
+    super.dispose();
+  }
+
+  String itemId(T item) =>
+      '${component.id}-radio-${controller.items.indexOf(item)}';
+  Component item(T value) {
+    final checked = controller.value == value;
+    final disabled = !controller.enabled(value) || fieldsetDisabled;
+    final radio = component.observationComponent == 'radio';
+    return dom.label(
+      attributes: {
+        'for': itemId(value),
+        if (component.vertical != null) 'data-slot': 'segmented-control-item',
+        if (radio) 'data-slot': 'radio-root',
+        if (disabled) 'data-disabled': '',
+        if (controller.readOnly) 'data-readonly': '',
+        if (checked) 'data-checked': '',
+        if (!checked) 'data-unchecked': '',
+      },
+      events: {
+        if (component.onItemEnter != null)
+          'pointerenter': (event) {
+            if ((event as web.PointerEvent).pointerType != 'touch')
+              component.onItemEnter!(value);
+          },
+      },
+      [
+        input(
+          id: itemId(value),
+          type: InputType.radio,
+          name: component.name,
+          value: component.serialize?.call(value) ?? value.toString(),
+          checked: checked,
+          disabled: !controller.enabled(value),
+          attributes: {
+            ...component.inputAttributes,
+            if (radio) 'data-slot': 'radio-input',
+            if (component.form != null) 'form': component.form!,
+            if (component.required) 'required': '',
+            if (component.itemLabel != null)
+              'aria-label': component.itemLabel!(value),
+            'tabindex': controller.tabStop == value ? '0' : '-1',
+          },
+          events: {
+            'click': (e) {
+              final changed = controller.press(value);
+              if (!changed || controller.value != value) {
+                e.preventDefault();
+                scheduleMicrotask(() {
+                  if (!mounted) return;
+                  for (final v in controller.items) {
+                    final input =
+                        web.document.getElementById(itemId(v))
+                            as web.HTMLInputElement?;
+                    if (input != null) input.checked = controller.value == v;
+                  }
+                });
+              }
+            },
+            'keydown': (e) {
+              final event = e as web.KeyboardEvent;
+              final rtl =
+                  web.window
+                      .getComputedStyle(event.currentTarget as web.Element)
+                      .direction ==
+                  'rtl';
+              final delta = switch (event.key) {
+                'Home' || 'ArrowUp' => -1,
+                'End' || 'ArrowDown' => 1,
+                'ArrowLeft' => rtl ? 1 : -1,
+                'ArrowRight' => rtl ? -1 : 1,
+                _ => 0,
+              };
+              if (delta == 0) return;
+              event.preventDefault();
+              final next = controller.navigate(
+                value,
+                delta,
+                boundary: event.key == 'Home' || event.key == 'End',
+              );
+              if (next != null)
+                (web.document.getElementById(itemId(next)) as web.HTMLElement?)
+                    ?.focus();
+            },
+          },
+        ),
+        if (component.indicatorBuilder case final builder?)
+          ChoiceIndicator(
+            slot: 'radio-indicator',
+            checked: checked,
+            child: checked || component.keepIndicatorMounted
+                ? builder(value, checked)
+                : null,
+          ),
+        component.itemBuilder(value, checked),
+      ],
+    );
+  }
+
+  @override
+  Component build(BuildContext context) {
+    final m = component.controller;
+    observation.bind(
+      SdkObservationScope.of(context),
+      m,
+      component: component.observationComponent,
+      key: 'value',
+      action: 'setValue',
+      read: () => m.value,
+      write: m.setValue,
+      locked: () => m.disabled || m.readOnly || fieldsetDisabled,
+      label: component.label,
+    );
+    return div(
+      id: component.id,
+      attributes: {
+        'role': 'radiogroup',
+        if (component.observationComponent == 'radio')
+          'data-slot': 'radio-group',
+        'aria-label': component.label,
+        if (component.vertical != null)
+          'aria-orientation': component.vertical! ? 'vertical' : 'horizontal',
+        if (component.vertical != null) 'data-slot': 'segmented-control-root',
+        if (component.required) 'aria-required': 'true',
+        if (controller.readOnly) 'aria-readonly': 'true',
+        if (controller.disabled || fieldsetDisabled) 'aria-disabled': 'true',
+      },
+      [
+        if (component.indicator != null) component.indicator!,
+        if (component.layoutBuilder case final layout?)
+          ...layout(item)
+        else
+          for (final value in controller.items) item(value),
+      ],
+    );
+  }
+}

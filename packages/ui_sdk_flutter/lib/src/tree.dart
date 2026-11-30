@@ -1,0 +1,272 @@
+import 'virtual_list.dart';
+import 'dart:ui' show SemanticsRole;
+
+import 'package:flutter/services.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'controller_view.dart';
+
+class SdkTree extends StatefulWidget {
+  const SdkTree({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.rowBuilder,
+    this.keepMounted = false,
+    this.viewportExtent,
+  });
+  final double? viewportExtent;
+  final TreeController controller;
+  final bool keepMounted;
+  final String label;
+  final Widget Function(TreeItem item, bool focused)? rowBuilder;
+  @override
+  State<SdkTree> createState() => _TreeState();
+}
+
+class _TreeState extends State<SdkTree> {
+  TreeWindow? window;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.viewportExtent != null) window = TreeWindow(controller);
+  }
+
+  final focus = FocusNode();
+  final clock = Stopwatch()..start();
+  final rows = <String, GlobalKey>{};
+  TreeController get controller => widget.controller;
+
+  @override
+  void dispose() {
+    window?.dispose();
+    focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(SdkTree old) {
+    super.didUpdateWidget(old);
+    if (old.controller != controller ||
+        (old.viewportExtent == null) != (widget.viewportExtent == null)) {
+      window?.dispose();
+      window = widget.viewportExtent == null ? null : TreeWindow(controller);
+      rows.clear();
+    }
+  }
+
+  KeyEventResult handleKey(FocusNode _, KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    if (event is KeyUpEvent || keyboard.isAltPressed)
+      return KeyEventResult.ignored;
+    final key =
+        {
+          LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
+          LogicalKeyboardKey.arrowRight: 'ArrowRight',
+          LogicalKeyboardKey.arrowUp: 'ArrowUp',
+          LogicalKeyboardKey.arrowDown: 'ArrowDown',
+          LogicalKeyboardKey.home: 'Home',
+          LogicalKeyboardKey.end: 'End',
+          LogicalKeyboardKey.enter: 'Enter',
+          LogicalKeyboardKey.space: ' ',
+          LogicalKeyboardKey.keyA: 'a',
+        }[event.logicalKey] ??
+        event.character;
+    if (key == null ||
+        !controller.key(
+          key,
+          rtl: Directionality.of(context) == TextDirection.rtl,
+          shift: keyboard.isShiftPressed,
+          modifier: keyboard.isMetaPressed || keyboard.isControlPressed,
+          elapsed: clock.elapsed,
+        ))
+      return KeyEventResult.ignored;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final context = rows[controller.active]?.currentContext;
+      if (context != null) Scrollable.ensureVisible(context);
+    });
+    return KeyEventResult.handled;
+  }
+
+  Widget row(TreeItem item, int depth) {
+    final value = item.value, enabled = !controller.isDisabled(value);
+    final selected = controller.isSelected(value),
+        focused = focus.hasFocus && controller.active == value;
+    final check = controller.checkState(value);
+    void activate() {
+      focus.requestFocus();
+      final keyboard = HardwareKeyboard.instance;
+      controller.press(
+        value,
+        shift: keyboard.isShiftPressed,
+        modifier: keyboard.isMetaPressed || keyboard.isControlPressed,
+      );
+    }
+
+    Widget indicator(String text, VoidCallback action) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: enabled
+          ? () {
+              focus.requestFocus();
+              controller.focus(value);
+              action();
+            }
+          : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Text(text),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          key: rows.putIfAbsent(value, GlobalKey.new),
+          container: true,
+          role: SemanticsRole.listItem,
+          label: item.label,
+          value: controller.loading(value) || controller.pending(value)
+              ? 'Loading'
+              : controller.loadError(value) != null ||
+                    controller.actionError(value) != null
+              ? 'Unable to load children'
+              : null,
+          enabled: enabled,
+          focused: focused,
+          focusable: enabled || controller.focusableWhenDisabled,
+          selected: controller.mode == TreeMode.none ? null : selected,
+          expanded: item.branch ? controller.isExpanded(value) : null,
+          checked: controller.checkable ? check == CheckState.checked : null,
+          mixed: controller.checkable ? check == CheckState.mixed : null,
+          onTap: enabled ? activate : null,
+          onExpand: item.branch && enabled && !controller.isExpanded(value)
+              ? () => controller.toggleBranch(value)
+              : null,
+          onCollapse: item.branch && enabled && controller.isExpanded(value)
+              ? () => controller.toggleBranch(value)
+              : null,
+          customSemanticsActions: controller.checkable && enabled
+              ? {
+                  CustomSemanticsAction(
+                    label: check == CheckState.checked ? 'Uncheck' : 'Check',
+                  ): () =>
+                      controller.toggleCheck(value),
+                }
+              : null,
+          child: ExcludeSemantics(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: enabled ? activate : null,
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(start: 16.0 * depth),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (item.branch)
+                      indicator(
+                        controller.isExpanded(value) ? '▾' : '▸',
+                        () => controller.toggleBranch(value),
+                      ),
+                    if (controller.checkable)
+                      indicator(switch (check) {
+                        CheckState.checked => '☑',
+                        CheckState.mixed => '⊟',
+                        CheckState.unchecked => '☐',
+                      }, () => controller.toggleCheck(value)),
+                    widget.rowBuilder?.call(item, focused) ??
+                        Text(
+                          item.label,
+                          style: TextStyle(
+                            decoration: focused
+                                ? TextDecoration.underline
+                                : null,
+                            fontWeight: selected ? FontWeight.bold : null,
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (window == null &&
+            item.branch &&
+            (controller.isExpanded(value) || widget.keepMounted))
+          Offstage(
+            offstage: !controller.isExpanded(value),
+            child: ExcludeFocus(
+              excluding: !controller.isExpanded(value),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final child in item.children!) row(child, depth + 1),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ControllerView<List<String>>(
+    controller: controller,
+    bindObservation: (binding, registry) => binding.bind(
+      registry,
+      controller,
+      component: 'tree',
+      extraActions: controller.observationActions,
+      key: 'selected',
+      action: 'setSelected',
+      read: () => controller.selected,
+      write: (values) =>
+          values.toSet().length == values.length &&
+          values.every(controller.containsItem) &&
+          {...values, ...controller.selected}.every(
+            (id) =>
+                values.contains(id) == controller.selected.contains(id) ||
+                !controller.isDisabled(id),
+          ) &&
+          controller.setSelected(values),
+      locked: () => controller.disabled,
+      label: widget.label,
+    ),
+    builder: () => Focus(
+      focusNode: focus,
+      canRequestFocus: controller.active != null,
+      onKeyEvent: handleKey,
+      onFocusChange: (_) => setState(() {}),
+      child: Semantics(
+        container: true,
+        role: SemanticsRole.list,
+        label: widget.label,
+        explicitChildNodes: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (window case final view?)
+              SdkVirtualList(
+                childrenRole: SemanticsRole.list,
+                controller: view.layout,
+                label: widget.label,
+                extent: widget.viewportExtent!,
+                itemBuilder: (entry) {
+                  final r = view.rows[entry.index];
+                  return row(r.item, r.level - 1);
+                },
+              )
+            else
+              for (final item in controller.roots) row(item, 0),
+            if (controller.announcement.isNotEmpty)
+              Semantics(liveRegion: true, child: Text(controller.announcement)),
+          ],
+        ),
+      ),
+    ),
+  );
+}

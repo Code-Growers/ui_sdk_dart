@@ -1,0 +1,401 @@
+import 'package:flutter/widgets.dart';
+import 'dart:ui' show PointerDeviceKind;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
+
+void main() {
+  for (final modality in PopupModality.values) {
+    testWidgets('outside press follows ${modality.name} select policy', (
+      tester,
+    ) async {
+      final c = SelectController(const [SelectOption('a', 'Alpha')]);
+      var activations = 0;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    onTap: () => activations++,
+                    child: const Text('Background'),
+                  ),
+                  const SizedBox(height: 30),
+                  SdkSelect(
+                    controller: c,
+                    label: 'Letters',
+                    modality: modality,
+                    triggerBuilder: (_, __, ___) => const Text('Trigger'),
+                    optionBuilder: (option, _, __) => Text(option.label),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      final outside = tester.getCenter(find.text('Background'));
+      await tester.tap(find.text('Trigger'));
+      await tester.pumpAndSettle();
+      expect(c.isOpen, true);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is ModalBarrier && widget.semanticsLabel == 'Letters',
+        ),
+        modality == PopupModality.modal ? findsOneWidget : findsNothing,
+      );
+      await tester.tapAt(outside);
+      await tester.pumpAndSettle();
+      expect(c.isOpen, false);
+      expect(activations, modality == PopupModality.nonmodal ? 1 : 0);
+    });
+  }
+
+  for (final presentation in [
+    PopupPresentation.popover,
+    PopupPresentation.sheet,
+  ]) {
+    testWidgets('select focuses actual options in ${presentation.name}', (
+      tester,
+    ) async {
+      final c = SelectController(const [
+        SelectOption('a', 'Alpha'),
+        SelectOption('b', 'Beta', disabled: true),
+        SelectOption('g', 'Gamma'),
+      ]);
+      final after = FocusNode();
+      addTearDown(after.dispose);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SdkSelect(
+                    controller: c,
+                    label: 'Letters',
+                    presentation: presentation,
+                    virtualFocus: false,
+                    triggerBuilder: (_, __, ___) => const Text('Trigger'),
+                    optionBuilder: (option, _, __) => Text(option.label),
+                  ),
+                  Focus(focusNode: after, child: const Text('After')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      Future<void> send(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.text('Trigger'));
+      await tester.pumpAndSettle();
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'Select option Alpha',
+      );
+      await send(LogicalKeyboardKey.arrowDown);
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'Select option Gamma',
+      );
+      await send(LogicalKeyboardKey.escape);
+      expect(c.isOpen, false);
+      await send(LogicalKeyboardKey.arrowDown);
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'Select option Alpha',
+      );
+      if (presentation == PopupPresentation.popover) {
+        await send(LogicalKeyboardKey.tab);
+        expect(c.isOpen, false);
+        expect(after.hasPrimaryFocus, true);
+      } else {
+        await send(LogicalKeyboardKey.pageDown);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+        await tester.pumpAndSettle();
+        expect(c.selected, 'g');
+      }
+    });
+  }
+
+  testWidgets(
+    'clearing a multi-select keeps the overlay and full semantic control intact',
+    (tester) async {
+      final c = SelectController(
+        const [
+          SelectOption('a', 'Alpha'),
+          SelectOption('b', 'Beta'),
+          SelectOption('c', 'Gamma'),
+        ],
+        multiple: true,
+        initialValues: ['a', 'b', 'c'],
+      );
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: SdkSelect(
+                controller: c,
+                label: 'Letters',
+                clearLabel: 'Clear selection',
+                maxLabels: 1,
+                triggerBuilder: (_, __, ___) => const Text('Trigger'),
+                optionBuilder: (option, _, __) => Text(option.label),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('Trigger')).getSemanticsData().value,
+        'Alpha and 2 more',
+      );
+      await tester.tap(find.text('Trigger'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gamma'), findsOneWidget);
+      await tester.tap(find.text('Clear selection'));
+      await tester.pumpAndSettle();
+      expect(c.selectedValues, isEmpty);
+      expect(c.isOpen, true);
+      expect(find.text('Gamma'), findsOneWidget);
+      expect(find.text('Clear selection'), findsNothing);
+      semantics.dispose();
+    },
+  );
+
+  testWidgets('mouse alignment overlaps a selected row and touch opens below', (
+    tester,
+  ) async {
+    final c = SelectController(const [
+      SelectOption('a', 'Alpha'),
+      SelectOption('b', 'Beta'),
+      SelectOption('c', 'Gamma'),
+    ], initial: 'b');
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => Center(
+            child: SdkSelect(
+              controller: c,
+              label: 'Letter',
+              alignItemWithTrigger: true,
+              triggerBuilder: (_, __, ___) => const Text('Trigger'),
+              optionBuilder: (option, _, __) => Text(option.label),
+            ),
+          ),
+        ),
+      ),
+    );
+    final trigger = find.text('Trigger');
+    await tester.tap(trigger, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(find.text('Beta')).dy,
+      closeTo(tester.getCenter(trigger).dy, 1),
+    );
+    c.dismiss();
+    await tester.pumpAndSettle();
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Alpha')).dy,
+      greaterThan(tester.getBottomRight(trigger).dy),
+    );
+  });
+
+  testWidgets(
+    'select sheet anchors to the bottom, accepts keys and restores focus',
+    (tester) async {
+      final c = SelectController(const [
+        SelectOption('a', 'Alpha'),
+        SelectOption('b', 'Beta'),
+      ]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: SdkSelect(
+                controller: c,
+                label: 'Letter',
+                presentation: PopupPresentation.sheet,
+                triggerBuilder: (o, _, __) => Text(o?.label ?? 'Pick'),
+                optionBuilder: (o, _, __) => Text(o.label),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Pick'));
+      await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(find.text('Beta')).dy, closeTo(600, 1));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(c.selected, 'b');
+      expect(c.isOpen, false);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(c.isOpen, true);
+      c.dismiss();
+      await tester.pumpAndSettle();
+    },
+  );
+  testWidgets(
+    'searchable overlay retains focus while filtering and commits the result',
+    (tester) async {
+      final c = SelectController([
+        const SelectOption('a', 'Álpha'),
+        const SelectOption('b', 'Beta'),
+      ]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff000000),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: SdkSelect(
+                controller: c,
+                label: 'Letter',
+                searchLabel: 'Filter letters',
+                header: const Text('Choices'),
+                empty: const Text('No letter matches'),
+                arrow: const Text('Arrow'),
+                triggerBuilder: (o, _, __) => Text(o?.label ?? 'Pick'),
+                optionBuilder: (o, _, __) => Text(o.label),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pick'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choices'), findsOneWidget);
+      expect(find.text('Arrow'), findsOneWidget);
+      expect(find.bySemanticsLabel('Arrow'), findsNothing);
+      await tester.enterText(find.byType(EditableText), 'missing');
+      await tester.pump();
+      expect(find.text('No letter matches'), findsOneWidget);
+      await tester.enterText(find.byType(EditableText), 'alp');
+      await tester.pump();
+      expect(find.text('No letter matches'), findsNothing);
+      expect(c.visible.single.value, 'a');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(c.selected, 'a');
+      expect(find.byType(EditableText), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'multiple selections survive overlay updates and validate and reset with Form',
+    (tester) async {
+      final key = GlobalKey<FormState>();
+      final c = SelectController(
+        const [SelectOption('a', 'Alpha'), SelectOption('b', 'Beta')],
+        multiple: true,
+        required: true,
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff000000),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Form(
+              key: key,
+              child: SdkSelect(
+                controller: c,
+                label: 'Letters',
+                triggerBuilder: (_, __, ___) => const Text('Pick'),
+                multiTriggerBuilder: (items, _, __) =>
+                    Text('Pick ${items.map((o) => o.label).join(",")}'),
+                optionBuilder: (o, _, __) => Text(o.label),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(key.currentState!.validate(), false);
+      c.open();
+      await tester.pump();
+      await tester.tap(find.text('Beta'));
+      await tester.pump();
+      expect(c.isOpen, true);
+      expect(find.text('Pick Beta'), findsOneWidget);
+      expect(key.currentState!.validate(), true);
+      key.currentState!.reset();
+      await tester.pump();
+      expect(c.isOpen, false);
+      expect(c.selectedValues, isEmpty);
+      expect(find.text('Pick '), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'popup previews, cancels and commits using keyboard and pointer',
+    (tester) async {
+      final c = SelectController(const [
+        SelectOption('a', 'Alpha'),
+        SelectOption('b', 'Beta', disabled: true),
+        SelectOption('c', 'Charlie'),
+      ], initial: 'a');
+      final changes = <String>[];
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff000000),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: SdkSelect(
+                controller: c,
+                label: 'Letter',
+                triggerBuilder: (item, open, focused) =>
+                    Text('Value ${item?.label}'),
+                optionBuilder: (item, active, selected) => Text(item.label),
+                onChanged: changes.add,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Value Alpha'));
+      await tester.pump();
+      expect(find.text('Charlie'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      expect(c.active, 'c');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(find.text('Charlie'), findsNothing);
+      expect(changes, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.tap(find.text('Charlie'));
+      await tester.pump();
+      expect(find.text('Value Charlie'), findsOneWidget);
+      expect(changes, ['c']);
+      c.open();
+      await tester.pump();
+      expect(find.text('Alpha'), findsOneWidget);
+      c.choose('a');
+      await tester.pump();
+      expect(find.text('Value Alpha'), findsOneWidget);
+      expect(find.text('Charlie'), findsNothing);
+      expect(changes, ['c']);
+    },
+  );
+}

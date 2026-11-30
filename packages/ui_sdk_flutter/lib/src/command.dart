@@ -1,0 +1,212 @@
+import 'primitive.dart' show SdkObservationScope;
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'control.dart';
+import 'list_results_status.dart';
+
+class SdkCommand extends StatefulWidget {
+  const SdkCommand({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.emptyLabel = 'No commands',
+    this.backLabel = 'Back',
+    this.moreLabel = 'Load more',
+    this.loadingLabel = 'Loading',
+    this.errorLabel = 'Retry',
+    this.unavailableLabel = 'Unable to load commands',
+    this.pendingAnnouncement = 'Loading',
+    this.optionBuilder,
+    this.announcement,
+  });
+  final String moreLabel, loadingLabel, errorLabel;
+  final String unavailableLabel, pendingAnnouncement;
+  final String? Function(ListResultsAnnouncement)? announcement;
+  final Widget Function(CommandItem item, bool highlighted, bool pending)?
+  optionBuilder;
+  final String label, emptyLabel, backLabel;
+  final CommandController controller;
+  @override
+  State<SdkCommand> createState() => _Command();
+}
+
+class _Command extends State<SdkCommand> {
+  final observation = ValueObservationBinding<String?>();
+  CommandController get c => widget.controller;
+  late final editor = TextEditingController(text: c.query)..addListener(edit);
+  late final focus = FocusNode(onKeyEvent: handleKey);
+
+  bool get composing =>
+      editor.value.composing.isValid && !editor.value.composing.isCollapsed;
+
+  void edit() {
+    if (composing || editor.text == c.query) return;
+    c.search(editor.text);
+    if (editor.text != c.query) sync();
+  }
+
+  KeyEventResult handleKey(FocusNode _, KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    if (event is KeyUpEvent ||
+        composing ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isShiftPressed)
+      return KeyEventResult.ignored;
+    final key = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowDown => 'ArrowDown',
+      LogicalKeyboardKey.arrowUp => 'ArrowUp',
+      LogicalKeyboardKey.enter => 'Enter',
+      LogicalKeyboardKey.escape => 'Escape',
+      LogicalKeyboardKey.backspace => 'Backspace',
+      _ => null,
+    };
+    return key != null && c.key(key)
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored;
+  }
+
+  void sync() {
+    if (editor.text != c.query)
+      editor.value = TextEditingValue(
+        text: c.query,
+        selection: TextSelection.collapsed(offset: c.query.length),
+      );
+    setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(sync);
+  }
+
+  @override
+  void didUpdateWidget(SdkCommand old) {
+    super.didUpdateWidget(old);
+    if (old.controller != c) {
+      old.controller.removeListener(sync);
+      c.addListener(sync);
+      sync();
+    }
+  }
+
+  @override
+  void dispose() {
+    observation.dispose();
+    c.removeListener(sync);
+    editor.removeListener(edit);
+    editor.dispose();
+    focus.dispose();
+    super.dispose();
+  }
+
+  Widget option(CommandItem i) => ExcludeFocus(
+    child: MouseRegion(
+      onEnter: (_) => c.highlight(i.value),
+      child: SdkActionControl(
+        selected: c.active == i.value,
+        activate: i.disabled || c.pending(i.value)
+            ? null
+            : () => c.run(i.value),
+        child:
+            widget.optionBuilder?.call(
+              i,
+              c.active == i.value,
+              c.pending(i.value),
+            ) ??
+            Text(i.label),
+      ),
+    ),
+  );
+  @override
+  Widget build(BuildContext context) {
+    c.bindObservation(
+      observation,
+      SdkObservationScope.of(context),
+      label: widget.label,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (c.pages.isNotEmpty)
+          SdkActionControl(
+            button: true,
+            activate: () {
+              c.back();
+              focus.requestFocus();
+            },
+            child: Text(widget.backLabel),
+          ),
+        Semantics(
+          label: widget.label,
+          child: EditableText(
+            controller: editor,
+            focusNode: focus,
+            style: DefaultTextStyle.of(context).style,
+            cursorColor: const Color(0xff222222),
+            backgroundCursorColor: const Color(0xff888888),
+            onSubmitted: (_) {
+              if (!composing) c.run();
+            },
+          ),
+        ),
+        for (final group in c.groups.entries) ...[
+          if (group.key case final name?)
+            Semantics(header: true, child: Text(name)),
+          for (final i in group.value) option(i),
+        ],
+        if (c.status == AsyncOptionsStatus.loading)
+          Semantics(
+            liveRegion: c.query.trim().isEmpty,
+            child: Text(widget.loadingLabel),
+          )
+        else if (c.status == AsyncOptionsStatus.error)
+          if (c.canRetry)
+            SdkActionControl(
+              button: true,
+              activate: c.retry,
+              child: Text(widget.errorLabel),
+            )
+          else
+            Semantics(liveRegion: true, child: Text(widget.unavailableLabel))
+        else if (c.hasMore)
+          SdkActionControl(
+            button: true,
+            activate: c.loadMore,
+            child: Text(widget.moreLabel),
+          ),
+        if (c.results.isEmpty && c.status == AsyncOptionsStatus.idle)
+          Semantics(
+            liveRegion: c.query.trim().isEmpty,
+            child: Text(widget.emptyLabel),
+          ),
+        ListResultsStatus(
+          c.status == AsyncOptionsStatus.error
+              ? null
+              : (
+                  query: c.query,
+                  count: c.results.length,
+                  loading: c.status == AsyncOptionsStatus.loading,
+                ),
+          describe:
+              widget.announcement ??
+              (results) => results.loading
+                  ? widget.loadingLabel
+                  : results.count == 0
+                  ? widget.emptyLabel
+                  : describeListResults(results),
+        ),
+        Semantics(
+          container: true,
+          liveRegion: true,
+          label: c.announcePending ? widget.pendingAnnouncement : null,
+          child: const SizedBox(width: 1, height: 1),
+        ),
+      ],
+    );
+  }
+}

@@ -1,0 +1,642 @@
+import 'change_request.dart';
+import 'controller.dart';
+import 'observation.dart';
+import 'calendar_zone_native.dart'
+    if (dart.library.js_interop) 'calendar_zone_web.dart';
+import 'select.dart' show SelectOption;
+import 'package:intl/intl.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+enum CalendarPageBy { month, page }
+
+enum CalendarChoice { month, year }
+
+enum CalendarNameFormat { narrow, short, long }
+
+enum CalendarMode { single, multiple, range }
+
+enum CalendarReason { itemPress, imperative }
+
+enum CalendarNavigationReason {
+  monthSelect,
+  yearSelect,
+  previousPress,
+  nextPress,
+  listNavigation,
+  itemPress,
+  focusIn,
+  imperative,
+}
+
+enum CalendarAnchorReason { itemPress, escapeKey, imperative }
+
+enum CalendarKey { left, right, up, down, home, end, pageUp, pageDown }
+
+/// Dates use UTC midnight as a civil-date representation, independent of DST.
+DateTime civilDate(DateTime value) =>
+    DateTime.utc(value.year, value.month, value.day);
+
+/// The civil date at an instant, in an IANA zone or the local device zone.
+DateTime calendarToday({String? timeZone, DateTime? instant}) {
+  final now = instant ?? DateTime.now();
+  return civilDate(
+    timeZone == null ? now.toLocal() : inCalendarZone(now, timeZone),
+  );
+}
+
+String isoDay(DateTime value) =>
+    '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+DateTime? parseCivilDate(String text) {
+  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(text)) return null;
+  final d = DateTime.tryParse('${text}T00:00:00Z');
+  return d != null && d.year > 0 && isoDay(d) == text ? d : null;
+}
+
+DateTime shiftCalendarMonth(DateTime value, int delta) {
+  final last = DateTime.utc(value.year, value.month + delta + 1, 0);
+  return DateTime.utc(last.year, last.month, value.day.clamp(1, last.day));
+}
+
+class CalendarController with ControllerNotifications {
+  CalendarController({
+    this.mode = CalendarMode.single,
+    DateTime? today,
+    String? timeZone,
+    DateTime? initialMonth,
+    Iterable<DateTime> initial = const [],
+    DateTime? min,
+    DateTime? max,
+    this.unavailable,
+    this.disabled = false,
+    this.readOnly = false,
+    this.deselectable = false,
+    int? weekStartsOn,
+    this.months = 1,
+    this.pageBy = CalendarPageBy.month,
+    this.locale,
+    this.monthFormat = CalendarNameFormat.long,
+    this.weekdayFormat = CalendarNameFormat.short,
+    this.fixedWeeks = false,
+    this.showOutsideDays = true,
+    this.minDays = 1,
+    this.maxDays,
+    this.allowUnavailable = false,
+    this.controlled = false,
+    this.controlledMonth = false,
+    this.onFocusedChange,
+    this.onMonthChange,
+    this.onAnchorChange,
+    this.onChange,
+  }) : today = today == null
+           ? calendarToday(timeZone: timeZone)
+           : civilDate(today),
+       min = min == null ? null : civilDate(min),
+       max = max == null ? null : civilDate(max) {
+    if (locale != null) initializeDateFormatting();
+    final resolved = locale == null
+        ? null
+        : Intl.verifiedLocale(
+            locale,
+            DateFormat.localeExists,
+            onFailure: (_) => 'en',
+          );
+    this.weekStartsOn =
+        weekStartsOn ??
+        (resolved == null
+            ? 0
+            : (DateFormat.yMd(resolved).dateSymbols.FIRSTDAYOFWEEK + 1) % 7);
+    if (months < 1 ||
+        this.min != null && this.max != null && this.min!.isAfter(this.max!) ||
+        this.weekStartsOn < 0 ||
+        this.weekStartsOn > 6 ||
+        minDays < 1 ||
+        maxDays != null && maxDays! < minDays)
+      throw ArgumentError('Invalid calendar bounds.');
+    _value = _normalize(initial);
+    final preferred = _bound(_value.firstOrNull ?? this.today);
+    _focused = _bound(
+      initialMonth == null || sameMonth(initialMonth, preferred)
+          ? preferred
+          : DateTime.utc(initialMonth.year, initialMonth.month),
+    );
+  }
+  final CalendarMode mode;
+  final bool controlled, controlledMonth;
+  final void Function(
+    ValueChange<DateTime, CalendarNavigationReason>,
+  )? onFocusedChange,
+      onMonthChange;
+  final void Function(ValueChange<DateTime?, CalendarAnchorReason>)?
+  onAnchorChange;
+  final int months;
+  final String? locale;
+  final CalendarNameFormat monthFormat, weekdayFormat;
+  final CalendarPageBy pageBy;
+  final DateTime today;
+  final DateTime? min, max;
+  late final int weekStartsOn;
+  final int minDays;
+  final int? maxDays;
+  final bool disabled,
+      readOnly,
+      deselectable,
+      fixedWeeks,
+      showOutsideDays,
+      allowUnavailable;
+  final bool Function(DateTime)? unavailable;
+  final void Function(ValueChange<List<DateTime>, CalendarReason>)? onChange;
+  late List<DateTime> _value;
+  late DateTime _focused;
+  late DateTime _month = _boundMonth(_focused);
+  DateTime _boundMonth(DateTime candidate) {
+    var first = DateTime.utc(candidate.year, candidate.month);
+    if (max case final last?) {
+      final latest = DateTime.utc(last.year, last.month - months + 1);
+      if (first.isAfter(latest)) first = latest;
+    }
+    if (min case final earliest?) {
+      final start = DateTime.utc(earliest.year, earliest.month);
+      if (first.isBefore(start)) first = start;
+    }
+    return first;
+  }
+
+  DateTime? _anchor;
+  DateTime? get anchor => _anchor;
+  DateTime get focused => _focused;
+  DateTime get month => _month;
+  DateTime monthAt(int index) => DateTime.utc(month.year, month.month + index);
+  bool showsMonth(DateTime date) =>
+      !date.isBefore(month) && date.isBefore(monthAt(months));
+  bool showsCell(DateTime day, DateTime gridMonth) =>
+      sameMonth(day, gridMonth) || showOutsideDays && !showsMonth(day);
+  late final labels =
+      locale == null &&
+          monthFormat == CalendarNameFormat.long &&
+          weekdayFormat == CalendarNameFormat.short
+      ? const CalendarLabels()
+      : CalendarLabels.localized(
+          locale ?? 'en',
+          monthFormat: monthFormat,
+          weekdayFormat: weekdayFormat,
+        );
+
+  int choiceValue(CalendarChoice kind) =>
+      kind == CalendarChoice.month ? month.month : month.year;
+  List<SelectOption> choices(CalendarChoice kind, {CalendarLabels? labels}) {
+    final names = labels ?? this.labels;
+    if (kind == CalendarChoice.month)
+      return [
+        for (var i = 1; i <= 12; i++)
+          SelectOption(
+            '$i',
+            names.months[i - 1],
+            disabled:
+                min != null && month.year == min!.year && i < min!.month ||
+                max != null && month.year == max!.year && i > max!.month,
+          ),
+      ];
+    final from = min?.year ?? (month.year - 10).clamp(1, 9999);
+    final to = max?.year ?? (month.year + 10).clamp(1, 9999);
+    return [for (var y = from; y <= to; y++) SelectOption('$y', names.year(y))];
+  }
+
+  bool choosePeriod(CalendarChoice kind, int picked) {
+    if (disabled ||
+        picked < 1 ||
+        (kind == CalendarChoice.month ? picked > 12 : picked > 9999))
+      return false;
+    return setMonth(
+      DateTime.utc(
+        kind == CalendarChoice.month ? month.year : picked,
+        kind == CalendarChoice.month ? picked : month.month,
+      ),
+      reason: kind == CalendarChoice.month
+          ? CalendarNavigationReason.monthSelect
+          : CalendarNavigationReason.yearSelect,
+    );
+  }
+
+  List<DateTime> get value => _value;
+
+  static bool sameMonth(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month;
+  DateTime _bound(DateTime d) => min != null && d.isBefore(min!)
+      ? min!
+      : max != null && d.isAfter(max!)
+      ? max!
+      : d;
+  List<DateTime> _normalize(Iterable<DateTime> raw) {
+    final days = raw.map(civilDate).toList()..sort();
+    return List.unmodifiable(switch (mode) {
+      CalendarMode.single => days.take(1),
+      CalendarMode.multiple => days.toSet(),
+      CalendarMode.range => days.length == 2 ? days : <DateTime>[],
+    });
+  }
+
+  bool allowsSelection(List<DateTime> next) {
+    if (next.isEmpty) return true;
+    if (mode == CalendarMode.single && next.length != 1 ||
+        mode == CalendarMode.range &&
+            (next.length != 2 || next.last.isBefore(next.first)))
+      return false;
+    for (final day in next) {
+      if (min != null && day.isBefore(min!) ||
+          max != null && day.isAfter(max!) ||
+          unavailable?.call(day) == true)
+        return false;
+    }
+    if (mode == CalendarMode.range) {
+      final length = next.last.difference(next.first).inDays + 1;
+      if (length < minDays || maxDays != null && length > maxDays!)
+        return false;
+      if (!allowUnavailable && unavailable != null) {
+        for (
+          var day = next.first;
+          day.isBefore(next.last);
+          day = day.add(const Duration(days: 1))
+        ) {
+          if (unavailable!(day)) return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  bool _writeAgentSelection(
+    Object? raw,
+    bool Function(Iterable<DateTime>) write,
+  ) {
+    if (disabled || readOnly) return false;
+    final items = raw == null
+        ? const []
+        : raw is List
+        ? raw
+        : mode == CalendarMode.single && raw is String
+        ? [raw]
+        : null;
+    if (items == null || items.any((item) => item is! String)) return false;
+    final parsed = items.cast<String>().map(parseCivilDate).toList();
+    if (parsed.contains(null)) return false;
+    final days = parsed.cast<DateTime>();
+    if (!allowsSelection(days)) return false;
+    final expected = _normalize(days);
+    bool applied() =>
+        value.length == expected.length &&
+        expected.indexed.every((e) => e.$2 == value[e.$1]);
+    return applied() || write(days) && applied();
+  }
+
+  Map<String, AgentMethod> agentActions(
+    bool Function(Iterable<DateTime>) write,
+  ) => {
+    'setValue': (args) {
+      return args.length == 1 && _writeAgentSelection(args.single, write);
+    },
+    'setMonth': (args) {
+      if (disabled || args.length != 1 || args.single is! String) return false;
+      final date = parseCivilDate('${args.single}-01');
+      return date != null &&
+          date == _boundMonth(date) &&
+          (month == date || setMonth(date) && month == date);
+    },
+    for (final (name, delta) in [('previous', -1), ('next', 1)])
+      name: (args) {
+        if (args.isNotEmpty || !canPage(delta)) return false;
+        final old = month;
+        page(delta);
+        return month != old;
+      },
+  };
+
+  void bindObservation(
+    ValueObservationBinding<List<String>> binding,
+    ObservationRegistry? registry, {
+    String? label,
+  }) {
+    binding.bind(
+      registry,
+      this,
+      component: 'calendar',
+      key: 'value',
+      action: 'setValue',
+      label: label,
+      locked: () => disabled || readOnly,
+      read: () => value.map(isoDay).toList(),
+      write: (v) => _writeAgentSelection(v, setValue),
+      extraActions: () => agentActions(setValue),
+    );
+  }
+
+  bool isSelected(DateTime d) => mode == CalendarMode.range && value.length == 2
+      ? !d.isBefore(value.first) && !d.isAfter(value.last)
+      : value.contains(d);
+  bool isPickable(DateTime day) {
+    if (disabled || day != _bound(day) || unavailable?.call(day) == true)
+      return false;
+    final anchor = _anchor;
+    if (anchor == null) return true;
+    final start = anchor.isBefore(day) ? anchor : day;
+    final end = anchor.isBefore(day) ? day : anchor;
+    final count = end.difference(start).inDays + 1;
+    if (count < minDays || maxDays != null && count > maxDays!) return false;
+    if (!allowUnavailable && unavailable != null) {
+      for (var d = start; !d.isAfter(end); d = d.add(const Duration(days: 1))) {
+        if (unavailable!(d)) return false;
+      }
+    }
+    return true;
+  }
+
+  List<DateTime> get grid => gridAt(0);
+  List<DateTime> gridAt(int index) {
+    RangeError.checkValueInInterval(index, 0, months - 1);
+    final first = monthAt(index);
+    final offset = (first.weekday - weekStartsOn) % 7;
+    final days = DateTime.utc(first.year, first.month + 1, 0).day;
+    final count = fixedWeeks ? 42 : ((offset + days + 6) ~/ 7) * 7;
+    return List.generate(
+      count,
+      (i) => DateTime.utc(first.year, first.month, i + 1 - offset),
+    );
+  }
+
+  final _monthRequest = ChangeRequest();
+  final _valueRequest = ChangeRequest();
+
+  bool _requestMonth(DateTime next, CalendarNavigationReason reason) {
+    if (month == next) return true;
+    final event = ValueChange(next, reason);
+    return _monthRequest.run(
+          () {
+            onMonthChange?.call(event);
+            return !event.cancelled;
+          },
+          () {
+            if (!controlledMonth) _month = next;
+          },
+        ) &&
+        month == next;
+  }
+
+  void syncMonth(DateTime date) {
+    final next = _boundMonth(date);
+    _monthRequest.sync(() {
+      if (month == next) return;
+      final shift = (next.year - month.year) * 12 + next.month - month.month;
+      _month = next;
+      _focused = _bound(shiftCalendarMonth(focused, shift));
+      notifyListeners();
+    });
+  }
+
+  bool setMonth(
+    DateTime date, {
+    CalendarNavigationReason reason = CalendarNavigationReason.imperative,
+  }) {
+    final next = _boundMonth(date), previous = month, previousFocus = focused;
+    if (next == previous || !_requestMonth(next, reason)) return false;
+    if (focused == previousFocus) {
+      final shift =
+          (next.year - previous.year) * 12 + next.month - previous.month;
+      _focused = _bound(shiftCalendarMonth(previousFocus, shift));
+    }
+    notifyListeners();
+    return true;
+  }
+
+  bool focus(
+    DateTime date, {
+    CalendarNavigationReason reason = CalendarNavigationReason.imperative,
+  }) {
+    final next = _bound(civilDate(date));
+    if (disabled || _focused == next) return false;
+    final request = ValueChange(next, reason);
+    onFocusedChange?.call(request);
+    if (request.cancelled) return false;
+    var first = month;
+    if (next.isBefore(first)) first = _boundMonth(next);
+    if (!next.isBefore(monthAt(months)))
+      first = _boundMonth(DateTime.utc(next.year, next.month - months + 1));
+    if (!_requestMonth(first, reason)) return false;
+    _focused = next;
+    notifyListeners();
+    return true;
+  }
+
+  int get _pageSize => pageBy == CalendarPageBy.page ? months : 1;
+  bool canPage(int delta) {
+    if (disabled || delta == 0) return false;
+    if (delta > 0 &&
+        max != null &&
+        !monthAt(months).isBefore(DateTime.utc(max!.year, max!.month + 1)))
+      return false;
+    if (delta < 0 &&
+        min != null &&
+        !month.isAfter(DateTime.utc(min!.year, min!.month)))
+      return false;
+    return true;
+  }
+
+  void page(int delta, {CalendarNavigationReason? reason}) {
+    if (!canPage(delta)) return;
+    setMonth(
+      monthAt(delta * _pageSize),
+      reason:
+          reason ??
+          (delta < 0
+              ? CalendarNavigationReason.previousPress
+              : CalendarNavigationReason.nextPress),
+    );
+  }
+
+  void move(CalendarKey key, {bool rtl = false, bool shift = false}) {
+    final offset = (focused.weekday - weekStartsOn) % 7;
+    final days = switch (key) {
+      CalendarKey.left => rtl ? 1 : -1,
+      CalendarKey.right => rtl ? -1 : 1,
+      CalendarKey.up => -7,
+      CalendarKey.down => 7,
+      CalendarKey.home => -offset,
+      CalendarKey.end => 6 - offset,
+      _ => 0,
+    };
+    if (key == CalendarKey.pageUp || key == CalendarKey.pageDown) {
+      if (shift) {
+        focus(
+          shiftCalendarMonth(focused, key == CalendarKey.pageUp ? -12 : 12),
+          reason: CalendarNavigationReason.listNavigation,
+        );
+      } else {
+        page(
+          key == CalendarKey.pageUp ? -1 : 1,
+          reason: CalendarNavigationReason.listNavigation,
+        );
+      }
+    } else {
+      focus(
+        focused.add(Duration(days: days)),
+        reason: CalendarNavigationReason.listNavigation,
+      );
+    }
+  }
+
+  bool _allowsAnchor(DateTime? next, CalendarAnchorReason reason) {
+    final event = ValueChange<DateTime?, CalendarAnchorReason>(next, reason);
+    onAnchorChange?.call(event);
+    return !event.cancelled;
+  }
+
+  bool cancelRange() {
+    if (_anchor == null || !_allowsAnchor(null, CalendarAnchorReason.escapeKey))
+      return false;
+    _anchor = null;
+    notifyListeners();
+    return true;
+  }
+
+  bool setValue(
+    Iterable<DateTime> raw, {
+    CalendarReason reason = CalendarReason.imperative,
+  }) {
+    final next = _normalize(raw);
+    final same =
+        next.length == value.length &&
+        Iterable<int>.generate(next.length).every((i) => next[i] == value[i]);
+    if (same && _anchor == null) return false;
+    final accepted = _valueRequest.run(
+      () {
+        if (_anchor != null &&
+            !_allowsAnchor(
+              null,
+              reason == CalendarReason.itemPress
+                  ? CalendarAnchorReason.itemPress
+                  : CalendarAnchorReason.imperative,
+            ))
+          return false;
+        final change = ValueChange(next, reason);
+        onChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (!controlled) _value = next;
+        _anchor = null;
+      },
+    );
+    if (accepted) notifyListeners();
+    return accepted;
+  }
+
+  void syncValue(Iterable<DateTime> raw) {
+    final next = _normalize(raw);
+    _valueRequest.sync(() {
+      _value = next;
+      _anchor = null;
+      notifyListeners();
+    });
+  }
+
+  bool press(DateTime date) {
+    final day = civilDate(date);
+    if (disabled) return false;
+    if (day != focused &&
+        !focus(day, reason: CalendarNavigationReason.itemPress))
+      return false;
+    if (readOnly || !isPickable(day)) return false;
+    if (mode == CalendarMode.range && anchor == null) {
+      if (!_allowsAnchor(day, CalendarAnchorReason.itemPress)) return false;
+      _anchor = day;
+      notifyListeners();
+      return true;
+    }
+    final next = switch (mode) {
+      CalendarMode.single =>
+        deselectable && isSelected(day) ? <DateTime>[] : [day],
+      CalendarMode.multiple =>
+        isSelected(day) ? value.where((d) => d != day) : [...value, day],
+      CalendarMode.range => [anchor!, day],
+    };
+    return setValue(next, reason: CalendarReason.itemPress);
+  }
+}
+
+class CalendarLabels {
+  const CalendarLabels({
+    this.weekdays = const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    this.months = const [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ],
+    this.locale,
+    this.monthFormat = CalendarNameFormat.long,
+    this.previous = 'Previous month',
+    this.next = 'Next month',
+  });
+  factory CalendarLabels.localized(
+    String locale, {
+    CalendarNameFormat monthFormat = CalendarNameFormat.long,
+    CalendarNameFormat weekdayFormat = CalendarNameFormat.short,
+    String previous = 'Previous month',
+    String next = 'Next month',
+  }) {
+    initializeDateFormatting();
+    final resolved = Intl.verifiedLocale(
+      locale,
+      DateFormat.localeExists,
+      onFailure: (_) => 'en',
+    )!;
+    final symbols = DateFormat.yMd(resolved).dateSymbols;
+    return CalendarLabels(
+      locale: resolved,
+      monthFormat: monthFormat,
+      weekdays: switch (weekdayFormat) {
+        CalendarNameFormat.short => symbols.SHORTWEEKDAYS,
+        CalendarNameFormat.narrow => symbols.NARROWWEEKDAYS,
+        CalendarNameFormat.long => symbols.WEEKDAYS,
+      },
+      months: switch (monthFormat) {
+        CalendarNameFormat.short => symbols.SHORTMONTHS,
+        CalendarNameFormat.narrow => symbols.NARROWMONTHS,
+        CalendarNameFormat.long => symbols.MONTHS,
+      },
+      previous: previous,
+      next: next,
+    );
+  }
+  final String? locale;
+  final CalendarNameFormat monthFormat;
+  String year(int y) =>
+      locale == null ? '$y' : DateFormat.y(locale).format(DateTime.utc(y));
+  final List<String> weekdays, months;
+  final String previous, next;
+  String month(DateTime day) => locale == null
+      ? '${months[day.month - 1]} ${day.year}'
+      : switch (monthFormat) {
+          CalendarNameFormat.long => DateFormat.yMMMM(locale).format(day),
+          CalendarNameFormat.short => DateFormat.yMMM(locale).format(day),
+          CalendarNameFormat.narrow =>
+            DateFormat.yMMMM(locale)
+                .format(day)
+                .replaceFirst(
+                  DateFormat.MMMM(locale).format(day),
+                  months[day.month - 1],
+                ),
+        };
+  String dayNumber(DateTime day) => locale == null
+      ? '${day.day}'
+      : NumberFormat.decimalPattern(locale).format(day.day);
+  String day(DateTime day) => locale != null
+      ? DateFormat.yMMMMEEEEd(locale).format(day)
+      : '${weekdays[day.weekday % 7]}, ${months[day.month - 1]} ${day.day}, ${day.year}';
+}

@@ -1,0 +1,346 @@
+import 'change_request.dart';
+import 'calendar.dart';
+export 'calendar.dart' show parseCivilDate;
+import 'controller.dart';
+import 'observation.dart';
+
+enum DatePickerReason {
+  itemPress,
+  inputCommit,
+  presetPress,
+  clearPress,
+  reset,
+  imperative,
+}
+
+enum DatePopupReason {
+  triggerPress,
+  itemPress,
+  presetPress,
+  outsidePress,
+  swipe,
+  escapeKey,
+  focusOut,
+  anchorHidden,
+  closePress,
+  imperative,
+}
+
+class DatePickerPreset {
+  DatePickerPreset(this.label, Iterable<DateTime> dates)
+    : dates = List.unmodifiable(dates.map(civilDate));
+  final String label;
+  final List<DateTime> dates;
+}
+
+class DatePickerController with ControllerNotifications {
+  DatePickerController({
+    bool range = false,
+    DateTime? today,
+    String? timeZone,
+    DateTime? initialMonth,
+    bool controlled = false,
+    bool controlledMonth = false,
+    bool fixedWeeks = false,
+    bool showOutsideDays = true,
+    void Function(ValueChange<DateTime, CalendarNavigationReason>)?
+    onMonthChange,
+    bool? controlledOpen,
+    bool initialOpen = false,
+    this.dismissible = true,
+    this.onDismissAttempt,
+    int months = 1,
+    CalendarPageBy pageBy = CalendarPageBy.month,
+    String? locale,
+    CalendarNameFormat monthFormat = CalendarNameFormat.long,
+    CalendarNameFormat weekdayFormat = CalendarNameFormat.short,
+    int? weekStartsOn,
+    Iterable<DateTime> initial = const [],
+    DateTime? min,
+    DateTime? max,
+    bool Function(DateTime)? unavailable,
+    int minDays = 1,
+    int? maxDays,
+    bool allowUnavailable = false,
+    bool disabled = false,
+    bool readOnly = false,
+    this.required = false,
+    this.closeOnSelect = true,
+    this.onChange,
+    this.onOpenChange,
+  }) : _controlsOpen = controlledOpen != null,
+       _open = controlledOpen ?? initialOpen {
+    calendar = CalendarController(
+      today: today,
+      timeZone: timeZone,
+      initialMonth: initialMonth,
+      controlled: controlled,
+      controlledMonth: controlledMonth,
+      onMonthChange: onMonthChange,
+      fixedWeeks: fixedWeeks,
+      showOutsideDays: showOutsideDays,
+      months: months,
+      pageBy: pageBy,
+      locale: locale,
+      weekStartsOn: weekStartsOn,
+      monthFormat: monthFormat,
+      weekdayFormat: weekdayFormat,
+      mode: range ? CalendarMode.range : CalendarMode.single,
+      initial: initial,
+      min: min,
+      max: max,
+      unavailable: unavailable,
+      minDays: minDays,
+      maxDays: maxDays,
+      allowUnavailable: allowUnavailable,
+      disabled: disabled,
+      readOnly: readOnly,
+      onChange: (change) {
+        final reason = change.reason == CalendarReason.itemPress
+            ? DatePickerReason.itemPress
+            : _reason;
+        final event = ValueChange(change.value, reason);
+        onChange?.call(event);
+        if (event.cancelled) {
+          change.cancel();
+          return;
+        }
+        _accepted = reason;
+      },
+    )..addListener(_calendarChanged);
+    _initial = calendar.value;
+    _texts = List.filled(range ? 2 : 1, '');
+    _errors = List.filled(_texts.length, false);
+    _sync();
+  }
+  late final CalendarController calendar;
+  late final List<DateTime> _initial;
+  late final List<String> _texts;
+  late final List<bool> _errors;
+  final bool required, closeOnSelect;
+  final void Function(ValueChange<List<DateTime>, DatePickerReason>)? onChange;
+  final void Function(ValueChange<bool, DatePopupReason>)? onOpenChange;
+  DatePickerReason _reason = DatePickerReason.imperative;
+  DatePickerReason? _accepted;
+  DatePopupReason _lastOpenReason = DatePopupReason.imperative;
+  DatePopupReason get lastOpenReason => _lastOpenReason;
+  final bool dismissible, _controlsOpen;
+  final void Function(DatePopupReason)? onDismissAttempt;
+  bool _open;
+  void syncOpen(bool open) {
+    if (_controlsOpen)
+      _disclosureRequest.sync(() {
+        if (open != _open) _applyOpen(open);
+      });
+  }
+
+  void syncValue(Iterable<DateTime> next) {
+    calendar.syncValue(next);
+    _sync();
+    notifyListeners();
+  }
+
+  bool get isOpen => _open;
+  int get fields => _texts.length;
+  List<DateTime> get value => calendar.value;
+  String text(int index) => _texts[index];
+  bool invalid(int index) => _errors[index];
+  void _sync() {
+    for (var i = 0; i < fields; i++) {
+      _texts[i] = i < value.length ? isoDay(value[i]) : '';
+      _errors[i] = false;
+    }
+  }
+
+  void _calendarChanged() {
+    final reason = _accepted;
+    if (reason == null) return;
+    _accepted = null;
+    _sync();
+    if (closeOnSelect &&
+        (reason == DatePickerReason.itemPress ||
+            reason == DatePickerReason.presetPress)) {
+      setOpen(
+        false,
+        reason: reason == DatePickerReason.itemPress
+            ? DatePopupReason.itemPress
+            : DatePopupReason.presetPress,
+      );
+    }
+    notifyListeners();
+  }
+
+  final _disclosureRequest = ChangeRequest();
+  bool setOpen(
+    bool open, {
+    DatePopupReason reason = DatePopupReason.imperative,
+  }) {
+    if (_open == open || open && calendar.disabled) return false;
+    if (!open &&
+        !dismissible &&
+        const {
+          DatePopupReason.outsidePress,
+          DatePopupReason.escapeKey,
+          DatePopupReason.focusOut,
+          DatePopupReason.swipe,
+        }.contains(reason)) {
+      onDismissAttempt?.call(reason);
+      return false;
+    }
+    final event = ValueChange(open, reason);
+    return _disclosureRequest.run(
+      () {
+        onOpenChange?.call(event);
+        return !event.cancelled;
+      },
+      () {
+        _lastOpenReason = reason;
+        if (!_controlsOpen) _applyOpen(open);
+      },
+    );
+  }
+
+  void _applyOpen(bool open) {
+    _open = open;
+    if (!open) calendar.cancelRange();
+    notifyListeners();
+  }
+
+  /// Validity of the current editor drafts, including edits still in focus.
+  bool get validDraft {
+    if (calendar.disabled || calendar.readOnly) return true;
+    if (_texts.every((v) => v.trim().isEmpty)) return !required;
+    final days = _texts.map((v) => parseCivilDate(v.trim())).toList();
+    return !days.contains(null) && _allowed(days.cast<DateTime>());
+  }
+
+  bool _allowed(List<DateTime> next) => calendar.allowsSelection(next);
+
+  void bindObservation(
+    ValueObservationBinding<List<String>> binding,
+    ObservationRegistry? registry, {
+    required String label,
+    bool Function()? disabled,
+  }) {
+    binding.bind(
+      registry,
+      this,
+      component: 'date-picker',
+      key: 'value',
+      action: 'setValue',
+      label: label,
+      read: () => value.map(isoDay).toList(),
+      locked: () =>
+          calendar.disabled || calendar.readOnly || disabled?.call() == true,
+      write: (values) {
+        final parsed = values.map(parseCivilDate).toList();
+        if (parsed.contains(null) ||
+            parsed.length == 2 && parsed.first!.isAfter(parsed.last!))
+          return false;
+        return setValue(parsed.cast<DateTime>());
+      },
+      extraActions: () => {
+        ...calendar.agentActions(setValue),
+        'setOpen': (args) =>
+            args.length == 1 &&
+            args.single is bool &&
+            (isOpen == args.single ||
+                setOpen(args.single as bool) && isOpen == args.single),
+        'clear': (args) =>
+            args.isEmpty && (value.isEmpty || clear() && value.isEmpty),
+      },
+    );
+  }
+
+  bool canApplyPreset(DatePickerPreset preset) =>
+      !calendar.disabled &&
+      !calendar.readOnly &&
+      preset.dates.length == fields &&
+      _allowed(preset.dates.toList()..sort());
+
+  bool applyPreset(DatePickerPreset preset) =>
+      canApplyPreset(preset) &&
+      setValue(preset.dates, reason: DatePickerReason.presetPress);
+
+  bool setValue(
+    Iterable<DateTime> dates, {
+    DatePickerReason reason = DatePickerReason.imperative,
+  }) {
+    final next = dates.map(civilDate).toList()..sort();
+    if (calendar.disabled || calendar.readOnly || !_allowed(next)) return false;
+    _reason = reason;
+    try {
+      final changed = calendar.setValue(next);
+      if (changed && next.isNotEmpty) calendar.focus(next.first);
+      return changed;
+    } finally {
+      _reason = DatePickerReason.imperative;
+    }
+  }
+
+  void edit(int index, String draft) {
+    if (calendar.disabled || calendar.readOnly) return;
+    _texts[index] = draft;
+    _errors[index] = false;
+    notifyListeners();
+  }
+
+  bool commit(int index) {
+    if (calendar.disabled || calendar.readOnly) return false;
+    if (_texts.every((v) => v.trim().isEmpty)) {
+      if (required) {
+        _errors[index] = true;
+        notifyListeners();
+        return false;
+      }
+      return clear();
+    }
+    final days = _texts.map((s) => parseCivilDate(s.trim())).toList();
+    for (var i = 0; i < fields; i++)
+      _errors[i] = days[i] == null && (_texts[i].isNotEmpty || i == index);
+    if (days.contains(null)) {
+      notifyListeners();
+      return false;
+    }
+    final next = days.cast<DateTime>();
+    if (!_allowed(next)) {
+      _errors[index] = true;
+      notifyListeners();
+      return false;
+    }
+    if (!setValue(next, reason: DatePickerReason.inputCommit)) {
+      _sync();
+      notifyListeners();
+      return false;
+    }
+    return true;
+  }
+
+  bool clear() {
+    if (calendar.disabled || calendar.readOnly) return false;
+    if (value.isEmpty) {
+      _sync();
+      calendar.cancelRange();
+      notifyListeners();
+      return false;
+    }
+    return setValue([], reason: DatePickerReason.clearPress);
+  }
+
+  bool reset() {
+    if (setValue(_initial, reason: DatePickerReason.reset)) return true;
+    if (value.length != _initial.length ||
+        value.indexed.any((e) => e.$2 != _initial[e.$1]))
+      return false;
+    final dirty = _texts.asMap().entries.any(
+      (e) =>
+          _errors[e.key] ||
+          e.value != (e.key < value.length ? isoDay(value[e.key]) : ''),
+    );
+    if (dirty) {
+      _sync();
+      notifyListeners();
+    }
+    return dirty;
+  }
+}

@@ -1,0 +1,16 @@
+name: tabs_example
+publish_to: none
+environment:
+  sdk: ^3.11.0
+dependencies:
+  http: ^1.6.0
+  jaspr: 0.24.0-beta.1
+  ui_sdk_jaspr:
+    path: ../packages/ui_sdk_jaspr
+dev_dependencies:
+  jaspr_builder: 0.24.0-beta.1
+  build_runner: ^2.16.1
+  build_web_compilers: ^4.8.12
+  markdown: ^7.3.1
+jaspr:
+  mode: static

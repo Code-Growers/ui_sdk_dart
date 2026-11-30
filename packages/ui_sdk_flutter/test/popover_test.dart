@@ -1,0 +1,136 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
+
+void main() {
+  testWidgets('popover completion runs after entrance and exit transition', (
+    tester,
+  ) async {
+    final c = PopoverController<void, void>(), completed = <bool>[];
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => SdkPopover(
+            controller: c,
+            label: 'Details',
+            trigger: 'Show',
+            transitionDuration: const Duration(milliseconds: 120),
+            onOpenChangeComplete: completed.add,
+            content: (_) => const Text('Report'),
+          ),
+        ),
+      ),
+    );
+    c.open();
+    await tester.pump();
+    expect(completed, isEmpty);
+    await tester.pumpAndSettle();
+    expect(completed, [true]);
+    c.close();
+    await tester.pump();
+    expect(completed, [true]);
+    expect(find.text('Report'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(completed, [true, false]);
+  });
+
+  testWidgets('second trigger reanchors one open popover without closing', (
+    tester,
+  ) async {
+    final changes = <bool>[];
+    final c = PopoverController<String, String>(
+      onOpenChange: (e) => changes.add(e.value),
+    );
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SdkPopover(
+                  controller: c,
+                  trigger: 'First',
+                  label: 'Details',
+                  payload: 'A',
+                  gap: 0,
+                  align: PopupAlign.start,
+                  content: (p) => Text('Result $p'),
+                ),
+                const SizedBox(width: 50),
+                SdkPopoverTrigger(
+                  controller: c,
+                  payload: 'B',
+                  child: const Text('Second'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('First'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Second'));
+    await tester.pumpAndSettle();
+    expect(changes, [true]);
+    expect(c.payload, 'B');
+    expect(
+      tester.getTopLeft(find.text('Result B')),
+      tester.getBottomLeft(find.text('Second')),
+    );
+  });
+
+  testWidgets(
+    'anchored overlay opens with payload, escapes and allows an outside action',
+    (tester) async {
+      final c = PopoverController<String, int>();
+      var outside = 0;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    onTap: () => outside++,
+                    child: const Text('Outside'),
+                  ),
+                  SdkPopover(
+                    controller: c,
+                    label: 'Details',
+                    trigger: 'Show',
+                    payload: 'Build',
+                    content: (p) => Text('Details for $p'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show'));
+      await tester.pumpAndSettle();
+      expect(find.text('Details for Build'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Details for Build')).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.text('Show')).dy),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(c.isOpen, isFalse);
+      await tester.tap(find.text('Show'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Outside'));
+      await tester.pumpAndSettle();
+      expect(c.isOpen, isFalse);
+      expect(outside, 1);
+    },
+  );
+}

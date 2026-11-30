@@ -1,0 +1,74 @@
+import 'package:jaspr/jaspr.dart';
+import 'package:universal_web/web.dart' as web;
+
+/// Renders a primitive part during SSR and binds its element after mounting.
+/// [bind] may return a cleanup for observers, event listeners or measurements.
+class SdkDomPart extends StatefulComponent {
+  const SdkDomPart({
+    super.key,
+    required this.slot,
+    required this.tag,
+    this.id,
+    this.classes,
+    this.attributes = const {},
+    this.events = const {},
+    this.children = const [],
+    this.bind,
+  });
+  final String slot, tag;
+  final String? id, classes;
+  final Map<String, String> attributes;
+  final Map<String, EventCallback> events;
+  final List<Component> children;
+  final void Function()? Function(web.Element element)? bind;
+
+  @override
+  State<SdkDomPart> createState() => _DomPartState();
+}
+
+class _DomPartState extends State<SdkDomPart> {
+  final key = GlobalNodeKey<web.Element>();
+  web.Element? bound;
+  void Function()? cleanup;
+  void detach() {
+    bound = null;
+    final old = cleanup;
+    cleanup = null;
+    old?.call();
+  }
+
+  void sync() {
+    if (!mounted) return;
+    final node = key.currentNode;
+    if (node == bound) return;
+    detach();
+    bound = node;
+    if (node != null) cleanup = component.bind?.call(node);
+  }
+
+  @override
+  void didUpdateComponent(SdkDomPart old) {
+    super.didUpdateComponent(old);
+    if (old.bind != component.bind || old.slot != component.slot) detach();
+  }
+
+  @override
+  void dispose() {
+    detach();
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    if (kIsWeb) context.binding.addPostFrameCallback(sync);
+    return Component.element(
+      key: key,
+      tag: component.tag,
+      id: component.id,
+      classes: component.classes,
+      attributes: {...component.attributes, 'data-slot': component.slot},
+      events: component.events,
+      children: component.children,
+    );
+  }
+}

@@ -1,0 +1,821 @@
+import 'observation.dart';
+import 'action.dart' show popupResultFuture;
+import 'dart:async';
+import 'dart:math' as math;
+import 'change_request.dart';
+import 'async_options.dart';
+import 'text_match.dart';
+import 'controller.dart';
+import 'select.dart';
+import 'popover.dart' show AnchorBox;
+import 'token_input.dart';
+
+enum TriggerBoundary { start, line, word, anywhere }
+
+enum TriggerMenuReason {
+  input,
+  selection,
+  escape,
+  outside,
+  focusOut,
+  anchorHidden,
+  imperative,
+  shortcut,
+  unmount,
+}
+
+enum TriggerAfter { compose, submit, continueChoosing }
+
+class TriggerArgument {
+  const TriggerArgument(
+    this.name, {
+    this.hint,
+    this.required = false,
+    this.allowCustomValue = true,
+    this.items = const [],
+    this.load,
+  });
+  final String name;
+  final String? hint;
+  final bool required, allowCustomValue;
+  final List<SelectOption> items;
+  final FutureOr<List<SelectOption>> Function(String query)? load;
+}
+
+class TriggerOption extends SelectOption {
+  const TriggerOption(
+    super.value,
+    super.label, {
+    super.disabled,
+    super.group,
+    this.keywords = const [],
+    this.arguments = const [],
+    this.after = TriggerAfter.compose,
+    this.onSelect,
+  });
+  final List<String> keywords;
+  final List<TriggerArgument> arguments;
+  final TriggerAfter after;
+  final void Function(TriggerSelection)? onSelect;
+}
+
+class TriggerSelection {
+  TriggerSelection(this.item, this.match, this.arguments);
+  final SelectOption item;
+  final TriggerMatch match;
+  final Map<String, String> arguments;
+  bool _cancelled = false;
+  bool get cancelled => _cancelled;
+  void cancel() => _cancelled = true;
+  TokenInputSegment? replacement;
+  Future<InputToken?>? resolution;
+}
+
+class TriggerDefinition {
+  const TriggerDefinition(
+    this.trigger, {
+    this.items = const [],
+    this.load,
+    this.type = 'mention',
+    this.boundary = TriggerBoundary.word,
+    this.maxLength = 50,
+    this.allowSpaces = false,
+    this.maxWords,
+    this.pattern,
+    this.insert,
+  });
+  final String trigger, type;
+  final TriggerBoundary boundary;
+  final int maxLength;
+  final bool allowSpaces;
+  final int? maxWords;
+  final RegExp? pattern;
+  final List<SelectOption> items;
+  final FutureOr<List<SelectOption>> Function(String query)? load;
+  final TokenInputSegment Function(SelectOption option, TriggerMatch match)?
+  insert;
+}
+
+class TriggerMatch {
+  const TriggerMatch(this.rule, this.start, this.end, this.query);
+  final TriggerDefinition rule;
+  final int start, end;
+  final String query;
+}
+
+final _character = RegExp(r'[\p{L}\p{N}\p{M}_\-.]', unicode: true);
+final _space = RegExp(r'\s');
+final _fullWidth = RegExp('[＠＃／＋：［]');
+const _ascii = {'＠': '@', '＃': '#', '／': '/', '＋': '+', '：': ':', '［': '['};
+TriggerMatch? findTriggerMatch(
+  String text,
+  int caret,
+  List<TriggerDefinition> rules,
+) {
+  if (caret < 0 || caret > text.length || rules.isEmpty) return null;
+  final distance = rules.fold(
+    0,
+    (n, r) => math.max(n, r.trigger.length + r.maxLength),
+  );
+  final base = math.max(0, caret - distance - 1),
+      raw = text.substring(base, caret);
+  final source = raw.replaceAllMapped(_fullWidth, (m) => _ascii[m[0]]!);
+  for (var i = source.length - 1; i >= 0; i--) {
+    for (final r in rules) {
+      if (r.trigger.isEmpty || !source.startsWith(r.trigger, i)) continue;
+      final before = i > 0 ? source[i - 1] : '';
+      final boundary =
+          i + base == 0 ||
+          switch (r.boundary) {
+            TriggerBoundary.anywhere => true,
+            TriggerBoundary.start => false,
+            TriggerBoundary.line => before == '\n',
+            TriggerBoundary.word =>
+              _space.hasMatch(before) ||
+                  ['(', '[', '{', '"', "'", "\uFFFC"].contains(before),
+          };
+      if (!boundary) continue;
+      final query = source.substring(i + r.trigger.length);
+      if (query.length > r.maxLength ||
+          query.startsWith(_space) ||
+          query.contains('\n') ||
+          query.contains('  '))
+        continue;
+      if (query.contains(' ') && !r.allowSpaces && r.maxWords == null) continue;
+      if (r.maxWords case final words?
+          when query.trimRight().split(' ').length > words)
+        continue;
+      final pattern = r.pattern ?? _character;
+      if (query.runes.any(
+        (c) => c != 32 && !pattern.hasMatch(String.fromCharCode(c)),
+      ))
+        continue;
+      return TriggerMatch(
+        r,
+        base + i,
+        caret,
+        raw.substring(i + r.trigger.length),
+      );
+    }
+  }
+  return null;
+}
+
+typedef EditorSelection = ({int start, int end});
+
+enum EditorChange {
+  userInput,
+  programmaticInput,
+  selection,
+  compositionStart,
+  compositionEnd,
+}
+
+/// Connects an application-owned text editor to suggestion behavior.
+/// Text offsets count each inline token as one U+FFFC code unit.
+class TextEditorAdapter {
+  const TextEditorAdapter({
+    required this.text,
+    required this.selection,
+    required this.replace,
+    required this.subscribe,
+    this.rectAt,
+    this.focus,
+    this.submit,
+    this.isComposing,
+    this.acceptsTokens = false,
+  });
+
+  final String Function() text;
+  final EditorSelection? Function() selection;
+
+  /// Applies one edit and advances the selection to the end of the replacement.
+  final bool Function(
+    int start,
+    int end,
+    TokenInputSegment content,
+    Future<InputToken?>? pending,
+  )
+  replace;
+  final void Function() Function(void Function(EditorChange)) subscribe;
+
+  /// A caret rectangle in the renderer's global coordinate space.
+  final AnchorBox? Function(int offset)? rectAt;
+  final void Function()? focus, submit;
+  final bool Function()? isComposing;
+  final bool acceptsTokens;
+}
+
+class TriggerMenuController with ControllerNotifications {
+  TriggerMenuController(
+    TokenInputController? editor,
+    List<TriggerDefinition> rules, {
+    this.editorAdapter,
+    this.loop = true,
+    this.plainText = false,
+    this.onSelect,
+    this.onSubmit,
+    bool? controlledOpen,
+    this.onOpenChange,
+    this.onQueryChange,
+    this.dismissible = true,
+    this.onDismissAttempt,
+    this.autoHighlight = true,
+  }) : rules = List.unmodifiable(rules),
+       _tokenEditor = editor,
+       _ownerOpen = controlledOpen {
+    if ((editor == null) == (editorAdapter == null))
+      throw ArgumentError('Provide a token editor or a text editor adapter.');
+    if (editorAdapter case final adapter?) {
+      _disconnectEditor = adapter.subscribe((event) {
+        if (event == EditorChange.compositionStart) return;
+        _refresh(
+          allowOpen:
+              event == EditorChange.userInput ||
+              event == EditorChange.compositionEnd,
+        );
+      });
+    } else {
+      editor!.addListener(_refresh);
+      _disconnectEditor = () => editor.removeListener(_refresh);
+    }
+    _refresh(
+      approved: controlledOpen != null,
+      allowOpen: editorAdapter == null || controlledOpen == true,
+    );
+  }
+  factory TriggerMenuController.withEditor(
+    TextEditorAdapter editor,
+    List<TriggerDefinition> rules, {
+    bool loop = true,
+    void Function(TriggerSelection)? onSelect,
+    void Function()? onSubmit,
+    bool? controlledOpen,
+    void Function(ValueChange<bool, TriggerMenuReason>)? onOpenChange,
+    void Function(TriggerMatch, TriggerArgument?)? onQueryChange,
+    bool dismissible = true,
+    void Function(TriggerMenuReason)? onDismissAttempt,
+    bool autoHighlight = true,
+  }) => TriggerMenuController(
+    null,
+    rules,
+    editorAdapter: editor,
+    loop: loop,
+    onSelect: onSelect,
+    onSubmit: onSubmit,
+    controlledOpen: controlledOpen,
+    onOpenChange: onOpenChange,
+    onQueryChange: onQueryChange,
+    dismissible: dismissible,
+    onDismissAttempt: onDismissAttempt,
+    autoHighlight: autoHighlight,
+  );
+
+  final TokenInputController? _tokenEditor;
+  final TextEditorAdapter? editorAdapter;
+  late final void Function() _disconnectEditor;
+
+  TokenInputController get editor =>
+      _tokenEditor ??
+      (throw StateError('This menu uses an external text editor.'));
+
+  EditorSelection? get editorSelection => editorAdapter != null
+      ? editorAdapter!.selection()
+      : (start: editor.start, end: editor.end);
+  String get _text => editorAdapter?.text() ?? editor.offsetText;
+  bool get _textOnly => plainText || editorAdapter?.acceptsTokens == false;
+
+  final List<TriggerDefinition> rules;
+  final bool loop, autoHighlight, plainText, dismissible;
+  final void Function(ValueChange<bool, TriggerMenuReason>)? onOpenChange;
+  final void Function(TriggerMatch match, TriggerArgument? argument)?
+  onQueryChange;
+  final void Function(TriggerMenuReason)? onDismissAttempt;
+  Completer<TriggerMenuReason>? _session;
+  final _disclosureRequest = ChangeRequest();
+  bool? _ownerOpen;
+  bool _requestingOpen = false;
+  TriggerMenuReason? _pendingDisclosureReason;
+
+  /// Updates controlled disclosure. A menu still requires an editor match.
+  void syncOpen(bool value) {
+    if (_ownerOpen == null || _disposed) return;
+    _disclosureRequest.sync(() {
+      if (_ownerOpen == value) return;
+      _ownerOpen = value;
+      final reason = _pendingDisclosureReason ?? TriggerMenuReason.imperative;
+      _pendingDisclosureReason = null;
+      if (_requestingOpen) return;
+      if (value) {
+        _closedAt = null;
+        _dismissed = null;
+      }
+      _refresh(force: true, reason: reason, approved: true);
+    });
+  }
+
+  bool _requestOpen(bool open, TriggerMenuReason reason) {
+    if (_requestingOpen) return false;
+    if (!open &&
+        !dismissible &&
+        const {
+          TriggerMenuReason.escape,
+          TriggerMenuReason.outside,
+          TriggerMenuReason.focusOut,
+        }.contains(reason)) {
+      onDismissAttempt?.call(reason);
+      return false;
+    }
+    final change = ValueChange(open, reason);
+    _requestingOpen = true;
+    try {
+      return _disclosureRequest.run(
+        () {
+          onOpenChange?.call(change);
+          return !change.cancelled;
+        },
+        () {
+          if (_ownerOpen != null) _pendingDisclosureReason = reason;
+        },
+      );
+    } finally {
+      _requestingOpen = false;
+    }
+  }
+
+  void _settle(TriggerMenuReason reason) {
+    final previous = _session;
+    _session = null;
+    previous?.complete(reason);
+  }
+
+  /// Inserts the trigger at the caret when needed and follows the disclosure
+  /// until it closes. An unavailable trigger returns null.
+  Future<TriggerMenuReason>? openTrigger({
+    String? trigger,
+    TriggerMenuReason reason = TriggerMenuReason.imperative,
+  }) {
+    if (_disposed) return null;
+    final char = trigger ?? rules.firstOrNull?.trigger;
+    if (char == null || !rules.any((rule) => rule.trigger == char)) return null;
+    if (match?.rule.trigger != char) {
+      var selection = editorSelection;
+      if (selection == null) {
+        editorAdapter?.focus?.call();
+        selection = editorSelection;
+        if (selection == null) return null;
+      }
+      final at = selection.end;
+      final current = findTriggerMatch(_text, at, rules);
+      if (current?.rule.trigger != char && !_write(at, at, TokenText(char)))
+        return null;
+      reopen(reason: reason);
+    }
+    if (match?.rule.trigger != char) return null;
+    final session = _session ??= Completer<TriggerMenuReason>();
+    return popupResultFuture(session.future);
+  }
+
+  /// Updates text and selection from a platform text field as one menu update.
+  void editText(String text, int start, int end) {
+    if (!plainText || editorAdapter != null)
+      throw StateError('A built-in plain text editor is required');
+    _writing = true;
+    try {
+      if (editor.label != text &&
+          !editor.replace(0, editor.length, [
+            TokenText(text),
+          ], reason: TokenChangeReason.input))
+        return;
+      editor.select(start, end);
+    } finally {
+      _writing = false;
+      _refresh();
+    }
+  }
+
+  final void Function(TriggerSelection)? onSelect;
+  final void Function()? onSubmit;
+  TriggerOption? _command;
+  int _argIndex = 0, _queryStart = 0;
+  bool _continued = false, _writing = false;
+  String _prefix = '';
+  Map<String, String> _arguments = {};
+  TriggerArgument? get argument => _command?.arguments[_argIndex];
+  String? get hint => argument?.hint ?? argument?.name;
+  void _clearLevel() {
+    _command = null;
+    _continued = false;
+    _argIndex = 0;
+    _arguments = {};
+    _prefix = '';
+  }
+
+  bool _write(
+    int start,
+    int end,
+    TokenInputSegment content, {
+    Future<InputToken?>? pending,
+  }) {
+    _writing = true;
+    try {
+      if (editorAdapter case final adapter?) {
+        return adapter.replace(start, end, content, pending);
+      }
+      if (content is InputToken && pending != null)
+        return editor.replacePending(start, end, content, pending);
+      return editor.replace(start, end, [
+        content,
+      ], reason: TokenChangeReason.choose);
+    } finally {
+      _writing = false;
+    }
+  }
+
+  void _startQuery() {
+    _queryStart = editorSelection?.end ?? _text.length;
+    _prefix = _text.substring(0, _queryStart);
+    _refresh(force: true);
+  }
+
+  TriggerMatch? _match, _dismissed;
+  (int, int, TriggerDefinition, String)? _closedAt;
+  TriggerMatch? get match => _match;
+  bool get open => _match != null;
+  bool loading = false;
+  Object? error;
+  TriggerArgument? _listedArgument;
+  int _pending = 0;
+  Timer? _pendingTimer;
+  bool _announcePending = false;
+  bool get announcePending => _announcePending;
+
+  void _watchResolution(Future<InputToken?> resolution) {
+    if (_pending++ == 0) {
+      _pendingTimer = Timer(const Duration(seconds: 1), () {
+        _announcePending = true;
+        notifyListeners();
+      });
+    }
+    void settled() {
+      if (_disposed || --_pending != 0) return;
+      _pendingTimer?.cancel();
+      _pendingTimer = null;
+      if (_announcePending) {
+        _announcePending = false;
+        notifyListeners();
+      }
+    }
+
+    unawaited(
+      resolution.then<void>(
+        (_) => settled(),
+        onError: (Object _, StackTrace __) => settled(),
+      ),
+    );
+  }
+
+  List<SelectOption> _items = const [];
+  List<SelectOption> get items => _items;
+  String? _active;
+  String? get active => _active;
+  bool _navigated = false;
+  bool get navigated => _navigated;
+  int _generation = 0;
+  bool _disposed = false;
+  void dispose() {
+    _disposed = true;
+    _settle(TriggerMenuReason.unmount);
+    _pendingTimer?.cancel();
+    _generation++;
+    _disconnectEditor();
+  }
+
+  void _refresh({
+    bool force = false,
+    TriggerMenuReason reason = TriggerMenuReason.input,
+    bool approved = false,
+    bool allowOpen = true,
+  }) {
+    if (_disposed || _writing || editorAdapter?.isComposing?.call() == true)
+      return;
+    final selection = editorSelection, text = _text;
+    final caret = selection != null && selection.start == selection.end
+        ? selection.end
+        : null;
+    TriggerMatch? next;
+    if ((_command != null || _continued) &&
+        _match != null &&
+        caret != null &&
+        caret >= _queryStart &&
+        caret <= text.length &&
+        text.startsWith(_prefix)) {
+      final query = text.substring(_queryStart, caret);
+      if (!query.contains('\n') && !query.contains('\uFFFC'))
+        next = TriggerMatch(_match!.rule, _match!.start, caret, query);
+    }
+    if (next == null) {
+      _clearLevel();
+      next = caret == null ? null : findTriggerMatch(text, caret, rules);
+    }
+    final dismissed = _dismissed;
+    if (next == null ||
+        next.start != dismissed?.start ||
+        next.rule != dismissed?.rule)
+      _dismissed = null;
+    final position = next == null
+        ? null
+        : (next.start, next.end, next.rule, next.query);
+    if (position != _closedAt) _closedAt = null;
+    var m = _dismissed == null && _closedAt == null ? next : null;
+    final old = _match;
+    if (!allowOpen && old == null) return;
+    if (!allowOpen && (old?.start != m?.start || old?.rule != m?.rule))
+      m = null;
+    if (!force &&
+        m?.start == old?.start &&
+        m?.rule == old?.rule &&
+        m?.query == old?.query)
+      return;
+    if ((m != null) != (old != null) &&
+        !approved &&
+        !_requestOpen(m != null, reason) &&
+        (m != null || _ownerOpen == null))
+      return;
+    if (_ownerOpen == false) m = null;
+    if (m == null && old == null) return;
+    _match = m;
+    _navigated = false;
+    final generation = ++_generation;
+    final level = argument;
+    final load = m == null ? null : _loader(m);
+    final sameLevel =
+        m != null &&
+        old?.rule == m.rule &&
+        old?.start == m.start &&
+        _listedArgument == level;
+    _listedArgument = level;
+    error = null;
+    loading = load != null;
+
+    if (!sameLevel || load == null) {
+      final query = foldText(m?.query ?? '');
+      _show(
+        (m == null || load != null
+                ? const <SelectOption>[]
+                : level?.items ?? m.rule.items)
+            .where(
+              (option) =>
+                  foldText(option.label).contains(query) ||
+                  option is TriggerOption &&
+                      option.keywords.any(
+                        (word) => foldText(word).contains(query),
+                      ),
+            ),
+      );
+    }
+    if (m == null) {
+      if (old != null) _settle(reason);
+      notifyListeners();
+      return;
+    }
+    if (!sameLevel || old?.query != m.query) {
+      onQueryChange?.call(m, level);
+      if (generation != _generation || _disposed) return;
+    }
+    if (load != null) {
+      final query = m.query;
+      Future.sync(() => load(query)).then(
+        (values) {
+          if (generation != _generation) return;
+          loading = false;
+          _show(values);
+          notifyListeners();
+        },
+        onError: (Object e) {
+          if (generation != _generation) return;
+          error = e;
+          loading = false;
+          notifyListeners();
+        },
+      );
+    }
+    notifyListeners();
+  }
+
+  FutureOr<List<SelectOption>> Function(String)? _loader(TriggerMatch m) =>
+      argument == null ? m.rule.load : argument!.load;
+
+  void _show(Iterable<SelectOption> values) {
+    _items = List.unmodifiable(values);
+    _active = autoHighlight
+        ? _items.where((o) => !o.disabled).firstOrNull?.value
+        : null;
+  }
+
+  /// Publishes results for the current match when the app owns the request.
+  /// Responses for a previous match are ignored.
+  bool syncOptions(
+    TriggerMatch request,
+    Iterable<SelectOption> options, {
+    AsyncOptionsStatus status = AsyncOptionsStatus.idle,
+    Object? failure,
+  }) {
+    if (_disposed || !identical(match, request) || _loader(request) != null)
+      return false;
+    _show(options);
+    loading = status == AsyncOptionsStatus.loading;
+    error = status == AsyncOptionsStatus.error ? failure ?? status : null;
+    notifyListeners();
+    return true;
+  }
+
+  bool setOpen(bool next) {
+    if (_disposed || next == open) return false;
+    if (next) {
+      reopen(reason: TriggerMenuReason.imperative);
+    } else {
+      if (!_requestOpen(false, TriggerMenuReason.imperative) ||
+          _ownerOpen == true)
+        return false;
+      _clearLevel();
+      final caret = editorSelection?.end;
+      final current = caret == null
+          ? null
+          : findTriggerMatch(_text, caret, rules);
+      _closedAt = current == null
+          ? null
+          : (current.start, current.end, current.rule, current.query);
+      _match = null;
+      _navigated = false;
+      _listedArgument = null;
+      _settle(TriggerMenuReason.imperative);
+      _items = const [];
+      _active = null;
+      _generation++;
+      loading = false;
+      error = null;
+      notifyListeners();
+    }
+    return next == open;
+  }
+
+  bool insert(TokenInputSegment content) {
+    if (_disposed) return false;
+    final m = match, at = editorSelection?.end;
+    if (at == null) return false;
+    final inserted = _write(
+      m?.start ?? at,
+      at,
+      _textOnly && content is InputToken ? TokenText(content.label) : content,
+    );
+    if (inserted) {
+      _clearLevel();
+      _dismissed = m;
+      _refresh(force: true);
+    }
+    return inserted;
+  }
+
+  void bindObservation(
+    ValueObservationBinding<bool> binding,
+    ObservationRegistry? registry, {
+    required String label,
+  }) {
+    binding.bind(
+      registry,
+      this,
+      component: 'trigger-menu',
+      key: 'open',
+      action: 'setOpen',
+      label: label,
+      read: () => open,
+      write: setOpen,
+      locked: () => _disposed,
+      extraActions: () => {
+        'insert': (args) {
+          if (args.length != 1) return false;
+          final value = args.single;
+          final part = value is String
+              ? TokenText(value)
+              : InputToken.fromMap(value);
+          return part != null && insert(part);
+        },
+      },
+    );
+  }
+
+  void dismiss({TriggerMenuReason reason = TriggerMenuReason.escape}) {
+    if (!open || !_requestOpen(false, reason) || _ownerOpen == true) return;
+    _dismissed = _match;
+    _clearLevel();
+    _refresh(force: true, reason: reason, approved: true);
+  }
+
+  void reopen({TriggerMenuReason reason = TriggerMenuReason.imperative}) {
+    _closedAt = null;
+    _dismissed = null;
+    _refresh(force: true, reason: reason);
+  }
+
+  void move(int step) {
+    final enabled = items.where((o) => !o.disabled).toList();
+    if (enabled.isEmpty) return;
+    final previous = enabled.indexWhere((o) => o.value == active);
+    final i = previous < 0
+        ? (step < 0 ? enabled.length - 1 : 0)
+        : previous + step;
+    _navigated = true;
+    _active =
+        enabled[loop ? i % enabled.length : i.clamp(0, enabled.length - 1)]
+            .value;
+    notifyListeners();
+  }
+
+  bool choose([String? key]) => accept(key: key);
+
+  bool accept({String? key, bool tab = false}) {
+    final m = match;
+    if (m == null) return false;
+    final chosen = items
+        .where((o) => o.value == (key ?? active) && !o.disabled)
+        .firstOrNull;
+    if (key != null && chosen == null) return false;
+    final arg = argument;
+    if (arg != null) {
+      final value =
+          chosen?.value ?? (arg.allowCustomValue ? m.query.trim() : '');
+      if (value.isEmpty && arg.required) return false;
+      final values = {..._arguments, if (value.isNotEmpty) arg.name: value};
+      final command = _command!;
+      final rest = command.arguments.skip(_argIndex + 1);
+      if (rest.isEmpty || (!tab && rest.every((a) => !a.required)))
+        return _complete(command, m, values, tab);
+      final label = chosen?.label ?? m.query.trim();
+      if (label.isNotEmpty && !_write(_queryStart, m.end, TokenText('$label ')))
+        return false;
+      _arguments = values;
+      _argIndex++;
+      _startQuery();
+      return true;
+    }
+    if (chosen == null) return false;
+    if (chosen is TriggerOption && chosen.arguments.isNotEmpty) {
+      final text = '${_continued ? "" : m.rule.trigger}${chosen.label} ';
+      if (!_write(m.start, m.end, TokenText(text))) return false;
+      _command = chosen;
+      _argIndex = 0;
+      _startQuery();
+      return true;
+    }
+    return _complete(chosen, m, const {}, tab);
+  }
+
+  bool _complete(
+    SelectOption item,
+    TriggerMatch m,
+    Map<String, String> values,
+    bool tab,
+  ) {
+    final selection = TriggerSelection(item, m, Map.unmodifiable(values));
+    if (item is TriggerOption) item.onSelect?.call(selection);
+    onSelect?.call(selection);
+    if (selection.cancelled || _disposed || !identical(match, m)) return false;
+    final trigger = _continued ? '' : m.rule.trigger;
+    final token =
+        selection.replacement ??
+        m.rule.insert?.call(item, m) ??
+        (_textOnly
+            ? TokenText(
+                '${['$trigger${item.label}', ...values.values].join(" ")} ',
+              )
+            : InputToken(
+                type: m.rule.type,
+                value: item.value,
+                label: [item.label, ...values.values].join(' '),
+                data: {
+                  'trigger': trigger,
+                  if (values.isNotEmpty) 'arguments': selection.arguments,
+                },
+              ));
+    final output = _textOnly && token is InputToken
+        ? TokenText(token.label)
+        : token;
+    final pending = output is InputToken ? selection.resolution : null;
+    if (!_write(m.start, m.end, output, pending: pending)) return false;
+    if (pending != null) _watchResolution(pending);
+    _clearLevel();
+    if (item is TriggerOption && item.after == TriggerAfter.continueChoosing) {
+      _continued = true;
+      final at = editorSelection?.end ?? _text.length;
+      _match = TriggerMatch(m.rule, at, at, '');
+      _startQuery();
+    } else {
+      _dismissed = m;
+      _refresh(force: true, reason: TriggerMenuReason.selection);
+      if (!tab && item is TriggerOption && item.after == TriggerAfter.submit)
+        (onSubmit ?? editorAdapter?.submit)?.call();
+    }
+    return true;
+  }
+}

@@ -1,0 +1,411 @@
+@TestOn('browser')
+library;
+
+import 'dart:async';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+void main() {
+  testClient(
+    'a shared overlay host renders queued confirmations and notifications',
+    (tester) async {
+      final overlays = createOverlays();
+      final question = overlays.confirm(
+        const ConfirmOptions('Publish report?', confirmLabel: 'Publish'),
+      );
+      final toast = overlays.toaster.show('Ready', persistent: true);
+      var mounted = true;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (context, setState) => div([
+            button(
+              id: 'unmount-overlays',
+              onClick: () => setState(() => mounted = false),
+              [.text('Remove host')],
+            ),
+            if (mounted)
+              SdkOverlayHost(
+                id: 'overlays',
+                registry: overlays,
+                child: span([.text('Main')]),
+              ),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      expect(overlays.hasHost, true);
+      final popup = web.document.querySelector('[role=alertdialog]')!;
+      expect(popup.textContent, contains('Publish report?'));
+      final notification = web.document.querySelector('[data-toast="$toast"]')!;
+      expect(notification.textContent, contains('Ready'));
+      final publish =
+          popup.querySelector('button:not([data-dialog-close])')
+              as web.HTMLElement;
+      publish.click();
+      expect(await question, true);
+      (web.document.getElementById('unmount-overlays') as web.HTMLElement)
+          .click();
+      await pumpEventQueue();
+      expect(overlays.hasHost, false);
+    },
+  );
+
+  testClient(
+    'native bottom drawer settles at browser snap points, tints and restores theme colors',
+    (tester) async {
+      const low = DrawerSnap.pixels(100), high = DrawerSnap.pixels(300);
+      final c = DrawerController<void, void>(
+        points: const [low, high],
+        modalAbove: low,
+      );
+      final meta = web.document.createElement('meta') as web.HTMLMetaElement;
+      meta.name = 'theme-color';
+      meta.content = '#ffffff';
+      web.document.head!.appendChild(meta);
+      try {
+        tester.pumpComponent(
+          SdkDrawer(
+            id: 'snaps',
+            title: 'Files',
+            trigger: 'Open',
+            controller: c,
+            themeColor: true,
+            driver: DrawerDriver.scrollSnap,
+            content: (_) => span([.text('Contents')]),
+          ),
+        );
+        await pumpEventQueue();
+        c.open();
+        await pumpEventQueue();
+        final scroller =
+            web.document.querySelector('[data-slot=drawer-viewport]')
+                as web.HTMLElement;
+        expect(scroller.scrollTop, closeTo(100, 1));
+        scroller.scrollTop = 300;
+        scroller.dispatchEvent(web.Event('scroll'));
+        scroller.dispatchEvent(web.Event('scrollend'));
+        await pumpEventQueue();
+        expect(c.snap, high);
+        expect(meta.content, 'rgb(204 204 204)');
+        expect(
+          (web.document.getElementById('snaps') as web.HTMLDialogElement)
+              .matches(':modal'),
+          true,
+        );
+        c.setSnap(low);
+        await pumpEventQueue();
+        expect(scroller.scrollTop, closeTo(100, 1));
+        expect(meta.content, '#ffffff');
+        c.close();
+        await pumpEventQueue();
+        expect(meta.content, '#ffffff');
+      } finally {
+        meta.remove();
+      }
+    },
+  );
+
+  testClient(
+    'nested persistent elements stay focusable and inert and scroll styles restore',
+    (tester) async {
+      final outer = DialogController<void, void>(),
+          inner = DialogController<void, void>();
+      tester.pumpComponent(
+        div([
+          button(id: 'launcher', [.text('Help')]),
+          button(id: 'other', [.text('Other')]),
+          div(id: 'already', attributes: {'inert': ''}, [.text('Hidden')]),
+          SdkDialog(
+            id: 'parent',
+            title: 'Parent',
+            controller: outer,
+            content: (_) => div([
+              button(id: 'parent-control', [.text('Parent action')]),
+              SdkDialog(
+                id: 'child',
+                title: 'Child',
+                controller: inner,
+                persistentElements: ['#launcher'],
+                content: (_) => button(id: 'inside', [.text('Child action')]),
+              ),
+            ]),
+          ),
+        ]),
+      );
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id)! as web.HTMLElement;
+      final root = web.document.documentElement! as web.HTMLElement;
+      final previous = root.style.getPropertyValue('scroll-behavior');
+      root.style.setProperty('scroll-behavior', 'smooth');
+      try {
+        outer.open();
+        await pumpEventQueue();
+        expect(el('parent').matches(':modal'), true);
+        expect(root.style.getPropertyValue('scroll-behavior'), 'auto');
+        inner.open();
+        await pumpEventQueue();
+        expect(el('child').matches(':popover-open'), true);
+        expect(el('parent-control').closest('[inert]'), isNotNull);
+        expect(el('other').closest('[inert]'), isNotNull);
+        el('launcher').focus();
+        expect(web.document.activeElement, el('launcher'));
+        el('launcher').dispatchEvent(
+          web.PointerEvent('pointerdown', web.PointerEventInit(bubbles: true)),
+        );
+        expect(inner.isOpen, true);
+        inner.close();
+        await pumpEventQueue();
+        expect(el('parent').matches(':modal'), true);
+        expect(root.style.getPropertyValue('scroll-behavior'), 'auto');
+        outer.close();
+        await pumpEventQueue();
+        expect(el('other').closest('[inert]'), isNull);
+        expect(el('already').hasAttribute('inert'), true);
+        expect(root.style.getPropertyValue('scroll-behavior'), 'smooth');
+      } finally {
+        if (previous.isEmpty) {
+          root.style.removeProperty('scroll-behavior');
+        } else {
+          root.style.setProperty('scroll-behavior', previous);
+        }
+      }
+    },
+  );
+
+  testClient(
+    'detached drawer outlet seeks CSS keyframes while dragging and releases them on close',
+    (tester) async {
+      const low = DrawerSnap.pixels(100),
+          mid = DrawerSnap.pixels(200),
+          high = DrawerSnap.pixels(400);
+      final c = DrawerController<void, void>(
+        points: [low, mid, high],
+        modalAbove: mid,
+      );
+      c.measure(500, 500);
+      tester.pumpComponent(
+        SdkDrawerOutlet(
+          controller: c,
+          keyframes: const {
+            'opacity': [1, .4],
+          },
+          child: span([.text('Page')]),
+        ),
+      );
+      c.open();
+      await pumpEventQueue();
+      final outlet =
+          web.document.querySelector('[data-slot=drawer-outlet]')
+              as web.HTMLElement;
+      expect(outlet.style.getPropertyValue('--drawer-progress'), '0.25');
+      c.setSnap(mid);
+      c.startDrag();
+      c.dragBy(-100);
+      await pumpEventQueue();
+      expect(outlet.style.getPropertyValue('--drawer-expand'), '0.5');
+      expect(
+        double.parse(web.window.getComputedStyle(outlet).opacity),
+        closeTo(.7, .005),
+      );
+      c.close();
+      await pumpEventQueue();
+      expect(web.window.getComputedStyle(outlet).opacity, '1');
+      expect(outlet.hasAttribute('data-closed'), isTrue);
+    },
+  );
+  testClient(
+    'closing the parent settles its nested dialog during a pending action',
+    (tester) async {
+      final parent = DialogController<void, void>(),
+          inner = DialogController<void, void>();
+      tester.pumpComponent(
+        SdkDialog(
+          id: 'outer',
+          title: 'Outer',
+          controller: parent,
+          content: (_) => SdkDialog(
+            id: 'inner',
+            title: 'Inner',
+            controller: inner,
+            content: (_) => .text('Content'),
+          ),
+        ),
+      );
+      parent.open();
+      await pumpEventQueue();
+      final session = inner.open();
+      await pumpEventQueue();
+      expect(inner.nested, true);
+      expect(parent.stackDepth, 1);
+      final gate = Completer<void>();
+      final action = inner.pressClose(action: () => gate.future);
+      parent.close();
+      expect((await session!).reason, PopupReason.parentClose);
+      gate.complete();
+      expect(await action, false);
+      expect(parent.stackDepth, 0);
+      await pumpEventQueue();
+    },
+  );
+  testClient(
+    'CSS exit keeps its payload mounted until the modal animation completes',
+    (tester) async {
+      final c = DialogController<String, void>();
+      final completions = <bool>[];
+      tester.pumpComponent(
+        div([
+          Component.element(
+            tag: 'style',
+            children: [
+              .text(
+                '@keyframes sdkFade {from {opacity:1} to {opacity:0}} #animated[open][data-closed]{animation:sdkFade 10s linear}',
+              ),
+            ],
+          ),
+          SdkDialog(
+            id: 'animated',
+            controller: c,
+            title: 'Details',
+            onOpenChangeComplete: completions.add,
+            content: (p) => span([.text(p!)]),
+          ),
+        ]),
+      );
+      c.open(payload: 'Existing payload');
+      await pumpEventQueue();
+      expect(completions, [true]);
+      c.close();
+      await pumpEventQueue();
+      final dialog =
+          web.document.getElementById('animated') as web.HTMLDialogElement;
+      expect(dialog.textContent, contains('Existing payload'));
+      expect(dialog.hasAttribute('inert'), true);
+      for (final animation in dialog.getAnimations().toDart) {
+        animation.finish();
+      }
+      await pumpEventQueue();
+      expect(completions, [true, false]);
+      expect(dialog.open, false);
+      expect(dialog.textContent, isNot(contains('Existing payload')));
+    },
+  );
+  testClient(
+    'controlled horizontal drawer opens at its content width and retains the session until confirmed',
+    (tester) async {
+      final c = DrawerController<void, int>(
+        side: DrawerSide.left,
+        controlledOpen: false,
+      );
+      tester.pumpComponent(
+        SdkDrawer(
+          id: 'side-sheet',
+          controller: c,
+          title: 'Details',
+          trigger: 'Open',
+          content: (_) => div(attributes: const {'style': 'width:230px'}, []),
+        ),
+      );
+      final result = c.open();
+      expect(c.isOpen, false);
+      c.syncOpen(true);
+      await pumpEventQueue();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final frame =
+          web.document.getElementById('side-sheet') as web.HTMLDialogElement;
+      expect(frame.matches(':modal'), true);
+      expect(frame.offsetWidth, inInclusiveRange(230, 290));
+      expect(c.extent, closeTo(frame.offsetWidth, 1));
+      c.close(value: 7);
+      expect(frame.open, true);
+      c.syncOpen(false);
+      expect((await result!).value, 7);
+    },
+  );
+  testClient('confirm host focuses Cancel and advances the question queue', (
+    tester,
+  ) async {
+    late BuildContext caller;
+    tester.pumpComponent(
+      SdkConfirmHost(
+        id: 'questions',
+        child: Builder(
+          builder: (ctx) {
+            caller = ctx;
+            return span([]);
+          },
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    final first = sdkConfirm(
+          caller,
+          const ConfirmOptions('Overwrite?', confirmLabel: 'Overwrite'),
+        ),
+        second = sdkConfirm(caller, const ConfirmOptions('Archive?'));
+    await pumpEventQueue();
+    final dialog =
+        web.document.getElementById('questions') as web.HTMLDialogElement;
+    expect(dialog.matches(':modal'), true);
+    expect(web.document.activeElement?.textContent, 'Cancel');
+    (dialog.querySelector('button:not([data-dialog-close])') as web.HTMLElement)
+        .click();
+    expect(await first, true);
+    await pumpEventQueue();
+    expect(dialog.textContent, contains('Archive?'));
+    (dialog.querySelector('[data-dialog-close]') as web.HTMLElement).click();
+    expect(await second, false);
+  });
+
+  testClient(
+    'detached trigger opens a dialog and a pending close action preserves its session',
+    (tester) async {
+      final c = DialogController<String, int>(), gate = Completer<void>();
+      tester.pumpComponent(
+        div([
+          SdkDialogTrigger(
+            id: 'open',
+            dialogId: 'report',
+            label: 'Open report',
+            controller: c,
+            payload: 'Row 2',
+          ),
+          SdkDialog(
+            id: 'report',
+            title: 'Report',
+            controller: c,
+            closeValue: 7,
+            closeAction: () => gate.future,
+            content: (v) => span([.text(v!)]),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final trigger =
+          web.document.getElementById('open') as web.HTMLButtonElement;
+      trigger.focus();
+      trigger.click();
+      await pumpEventQueue();
+      final panel =
+          web.document.getElementById('report') as web.HTMLDialogElement;
+      expect(panel.matches(':modal'), true);
+      expect(panel.textContent, contains('Row 2'));
+      final result = c.open();
+      final close =
+          panel.querySelector('[data-dialog-close]') as web.HTMLButtonElement;
+      close.click();
+      await pumpEventQueue();
+      expect(close.getAttribute('aria-busy'), 'true');
+      panel.dispatchEvent(web.Event('cancel'));
+      expect(c.isOpen, true);
+      gate.complete();
+      expect((await result!).value, 7);
+      await pumpEventQueue();
+      expect(panel.open, false);
+      expect(web.document.activeElement, trigger);
+    },
+  );
+}

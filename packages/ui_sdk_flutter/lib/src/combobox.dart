@@ -1,0 +1,451 @@
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
+import 'shortcuts.dart' show ShortcutLayer;
+import 'primitive.dart' show SdkObservationScope;
+import 'option_groups.dart';
+import 'popup_layout.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'control.dart';
+import 'list_results_status.dart';
+
+class SdkCombobox extends StatefulWidget {
+  const SdkCombobox({
+    super.key,
+    required this.label,
+    this.side = PopupSide.bottom,
+    this.gap = 4,
+    this.alignOffset = 0,
+    this.collisionPadding = 4,
+    this.align = PopupAlign.start,
+    this.arrow,
+    this.arrowPadding = 6,
+    this.header,
+    this.empty,
+    this.onOpenChangeComplete,
+    this.presentation = PopupPresentation.popover,
+    this.modality,
+    required this.controller,
+    this.optionBuilder,
+    this.popupWidth = 280,
+    this.required = false,
+    this.requiredMessage = 'Choose an option.',
+    this.onSaved,
+    this.announcement,
+  });
+  final PopupPresentation presentation;
+  final PopupModality? modality;
+  final ValueChanged<bool>? onOpenChangeComplete;
+  final PopupSide side;
+  final double gap, alignOffset, collisionPadding, arrowPadding;
+  final Widget? arrow, header, empty;
+  final PopupAlign align;
+  final String label;
+  final SuggestionsController controller;
+  final Widget Function(SelectOption option, bool selected, bool highlighted)?
+  optionBuilder;
+  final double popupWidth;
+  final bool required;
+  final String requiredMessage;
+  final FormFieldSetter<Object?>? onSaved;
+  final String? Function(ListResultsAnnouncement)? announcement;
+  @override
+  State<SdkCombobox> createState() => _ComboboxState();
+}
+
+class _ComboboxState extends State<SdkCombobox> {
+  final portal = OverlayPortalController(), anchor = LayerLink();
+  final field = TextEditingController();
+  final formField = GlobalKey<FormFieldState<Object?>>();
+  final observation = ValueObservationBinding<Object?>();
+  bool resetting = false, sheet = false, restoringFocus = false;
+  double sheetDrag = 0;
+  late final sheetFocus = FocusNode(onKeyEvent: key);
+  final sheetScope = FocusScopeNode(
+    traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+  );
+  late final focus = FocusNode(onKeyEvent: key)..addListener(focusChanged);
+  SuggestionsController get c => widget.controller;
+  bool get modal =>
+      widget.modality == PopupModality.modal ||
+      (widget.modality == null && sheet);
+
+  void focusChanged() {
+    if (restoringFocus || modal && c.isOpen) return;
+    if (!focus.hasFocus) {
+      c.dismiss();
+    } else if (c case AutocompleteController(openOnFocus: true)) {
+      c.show();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(refresh);
+    field.addListener(fieldChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    sync();
+  }
+
+  @override
+  void didUpdateWidget(SdkCombobox old) {
+    super.didUpdateWidget(old);
+    if (old.controller != c) {
+      old.controller.removeListener(refresh);
+      c.addListener(refresh);
+      sync();
+    }
+  }
+
+  @override
+  void dispose() {
+    observation.dispose();
+    c.removeListener(refresh);
+    focus.removeListener(focusChanged);
+    focus.dispose();
+    sheetFocus.dispose();
+    sheetScope.dispose();
+    field.removeListener(fieldChanged);
+    field.dispose();
+    super.dispose();
+  }
+
+  bool wasComposing = false;
+  void fieldChanged() {
+    final range = field.value.composing;
+    final composing = range.isValid && !range.isCollapsed;
+    final committed = wasComposing && !composing;
+    wasComposing = composing;
+    if (committed && field.text == c.query) c.edit(field.text);
+  }
+
+  int disclosureRevision = 0;
+  void completeDisclosure(bool open) {
+    final revision = ++disclosureRevision;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && disclosureRevision == revision && c.isOpen == open) {
+        widget.onOpenChangeComplete?.call(open);
+      }
+    });
+  }
+
+  void sync() {
+    focus.canRequestFocus = !c.disabled;
+    if (field.text != c.query)
+      field.value = TextEditingValue(
+        text: c.query,
+        selection: TextSelection.collapsed(offset: c.query.length),
+      );
+    if (c.isOpen != portal.isShowing) {
+      if (c.isOpen) {
+        sheet = presentsAsSheet(
+          widget.presentation,
+          width: MediaQuery.sizeOf(context).width,
+          coarsePointer: const {
+            TargetPlatform.android,
+            TargetPlatform.iOS,
+            TargetPlatform.fuchsia,
+          }.contains(defaultTargetPlatform),
+        );
+        portal.show();
+        completeDisclosure(true);
+        if (modal)
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && c.isOpen) sheetFocus.requestFocus();
+          });
+      } else {
+        if (modal) {
+          restoringFocus = true;
+          focus.requestFocus();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            restoringFocus = false;
+          });
+        }
+        portal.hide();
+        completeDisclosure(false);
+      }
+    }
+  }
+
+  void refresh() {
+    if (!resetting && c.formValue != formField.currentState?.value)
+      formField.currentState?.didChange(c.formValue);
+    sync();
+    setState(() {});
+  }
+
+  KeyEventResult key(FocusNode _, KeyEvent e) {
+    if (e is KeyUpEvent ||
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed ||
+        field.value.composing.isValid && !field.value.composing.isCollapsed)
+      return KeyEventResult.ignored;
+    final k = {
+      LogicalKeyboardKey.arrowDown: 'ArrowDown',
+      LogicalKeyboardKey.arrowUp: 'ArrowUp',
+      LogicalKeyboardKey.enter: 'Enter',
+      LogicalKeyboardKey.escape: 'Escape',
+      LogicalKeyboardKey.tab: 'Tab',
+      LogicalKeyboardKey.backspace: 'Backspace',
+    }[e.logicalKey];
+    if (k == 'Tab' && modal && c.isOpen) return KeyEventResult.ignored;
+    return k != null &&
+            c.handleKey(k, alt: HardwareKeyboard.instance.isAltPressed)
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored;
+  }
+
+  Widget editor(FocusNode node) => EditableText(
+    controller: field,
+    focusNode: node,
+    style: DefaultTextStyle.of(context).style,
+    cursorColor: const Color(0xff222222),
+    backgroundCursorColor: const Color(0xff888888),
+    readOnly: c.readOnly || c.disabled,
+    onChanged: (s) {
+      if (!c.edit(s, composing: wasComposing)) sync();
+    },
+    onSubmitted: (_) => c.handleKey('Enter'),
+  );
+  Widget option(SelectOption o) {
+    final active = c.active == o.value,
+        selected = c.selected.contains(o.value),
+        enabled = !c.blocked(o);
+    void choose() {
+      c.choose(o.value);
+      (modal && c.isOpen ? sheetFocus : focus).requestFocus();
+    }
+
+    return Semantics(
+      selected: selected,
+      enabled: enabled,
+      label: o.label,
+      onTap: enabled ? choose : null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: enabled ? choose : null,
+        child: ExcludeSemantics(
+          child:
+              widget.optionBuilder?.call(o, selected, active) ?? Text(o.label),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    c.bindObservation(
+      observation,
+      SdkObservationScope.of(context),
+      label: widget.label,
+    );
+    return FormField<Object?>(
+      key: formField,
+      initialValue: c.formValue,
+      enabled: !c.disabled,
+      onSaved: (_) => widget.onSaved?.call(c.formValue),
+      onReset: () {
+        resetting = true;
+        try {
+          c.reset();
+        } finally {
+          resetting = false;
+        }
+      },
+      validator: (_) =>
+          widget.required && !c.disabled && !c.readOnly && !c.hasValue
+          ? widget.requiredMessage
+          : null,
+      builder: (_) => TapRegion(
+        groupId: this,
+        consumeOutsideTaps:
+            c.isOpen && widget.modality == PopupModality.pointer,
+        onTapOutside: (_) {
+          if (!modal) c.dismiss();
+        },
+        child: OverlayPortal.overlayChildLayoutBuilder(
+          controller: portal,
+          overlayChildBuilder: (context, info) {
+            final panel = PopupSurfaceLayout(
+              arrow: sheet ? null : widget.arrow,
+              arrowPadding: widget.arrowPadding,
+              layout: PopupLayoutDelegate(
+                MatrixUtils.transformRect(
+                  info.childPaintTransform,
+                  Offset.zero & info.childSize,
+                ),
+                widget.side,
+                widget.align,
+                widget.gap,
+                widget.alignOffset,
+                widget.collisionPadding,
+                Directionality.of(context) == TextDirection.rtl,
+                sheet,
+              ),
+              child: TapRegion(
+                groupId: this,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: widget.popupWidth,
+                    maxHeight:
+                        MediaQuery.sizeOf(context).height * (sheet ? .85 : .5),
+                  ),
+                  child: NotificationListener<ScrollUpdateNotification>(
+                    onNotification: (event) {
+                      if (event.depth == 0 &&
+                          event.metrics.extentAfter <= 1 &&
+                          c.hasMore &&
+                          c.status == AsyncOptionsStatus.idle)
+                        c.loadMore();
+                      return false;
+                    },
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (sheet)
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onVerticalDragStart: (_) => sheetDrag = 0,
+                              onVerticalDragUpdate: (d) =>
+                                  sheetDrag += d.delta.dy,
+                              onVerticalDragEnd: (d) {
+                                if (dismissSheetDrag(
+                                  sheetDrag,
+                                  sheetScope.context?.size?.height ?? 200,
+                                  velocity: d.primaryVelocity ?? 0,
+                                ))
+                                  c.dismiss();
+                              },
+                              child: const SizedBox(
+                                height: 24,
+                                width: double.infinity,
+                              ),
+                            ),
+                          if (modal)
+                            Semantics(
+                              label: widget.label,
+                              child: editor(sheetFocus),
+                            ),
+                          if (widget.header case final header?) header,
+                          ...renderOptionGroups(c.visible, option),
+                          if (c.status == AsyncOptionsStatus.idle &&
+                              c.visible.isEmpty &&
+                              widget.empty != null)
+                            widget.empty!,
+                          Semantics(
+                            liveRegion:
+                                c.status == AsyncOptionsStatus.error ||
+                                c.status == AsyncOptionsStatus.loading &&
+                                    c.query.trim().isEmpty,
+                            child: Text(switch (c.status) {
+                              AsyncOptionsStatus.loading => 'Loading',
+                              AsyncOptionsStatus.error =>
+                                'Unable to load results',
+                              _ => '${c.visible.length} results',
+                            }),
+                          ),
+                          ListResultsStatus(
+                            c.status != AsyncOptionsStatus.error
+                                ? (
+                                    query: c.query,
+                                    count: c.visible.length,
+                                    loading:
+                                        c.status == AsyncOptionsStatus.loading,
+                                  )
+                                : null,
+                            describe: widget.announcement,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            if (!modal) return panel;
+            return ShortcutLayer(
+              owner: this,
+              child: Stack(
+                children: [
+                  ModalBarrier(
+                    dismissible: true,
+                    semanticsLabel: widget.label,
+                    onDismiss: () => c.dismiss(),
+                  ),
+                  FocusScope(node: sheetScope, child: panel),
+                ],
+              ),
+            );
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (c.multiple)
+                Wrap(
+                  children: [
+                    for (final o in c.selectedOptions)
+                      SdkActionControl(
+                        label: 'Remove ${o.label}',
+                        button: true,
+                        activate: c.disabled || c.readOnly
+                            ? null
+                            : () => (c as ComboboxController).remove(o.value),
+                        child: Text(o.label),
+                      ),
+                  ],
+                ),
+              CompositedTransformTarget(
+                link: anchor,
+                child: Semantics(
+                  label: widget.label,
+                  expanded: c.isOpen,
+                  enabled: !c.disabled,
+                  child: Listener(
+                    onPointerUp: (_) => c.show(),
+                    child: editor(focus),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SdkAutocomplete extends SdkCombobox {
+  const SdkAutocomplete({
+    super.key,
+    required super.label,
+    super.side,
+    super.gap,
+    super.alignOffset,
+    super.collisionPadding,
+    super.align,
+    super.arrow,
+    super.arrowPadding,
+    super.header,
+    super.empty,
+    super.presentation,
+    super.modality,
+    super.onOpenChangeComplete,
+    required AutocompleteController controller,
+    super.optionBuilder,
+    super.popupWidth,
+    super.required,
+    super.requiredMessage,
+    super.onSaved,
+    super.announcement,
+  }) : super(controller: controller);
+}

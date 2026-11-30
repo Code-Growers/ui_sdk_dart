@@ -1,0 +1,663 @@
+import 'controller_view.dart';
+import 'popup_layout.dart' show popupArrowOffset;
+import 'control.dart';
+import 'shortcuts.dart' show ShortcutLayer;
+import 'primitive.dart';
+import 'dart:ui' show SemanticsRole;
+import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+class SdkMenu extends StatefulWidget {
+  const SdkMenu({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.payload,
+    this.backLabel = 'Back',
+    this.triggerFocus,
+    this.verticalBar = false,
+    this.contextTrigger = false,
+    this.presentation = PopupPresentation.popover,
+    this.pendingAnnouncement = 'Loading',
+    this.modality,
+    this.modalGroup,
+    this.onOpenChangeComplete,
+    this.skipTraversal = false,
+    this.onTriggerFocus,
+    this.onUnhandledKey,
+    this.side = PopupSide.bottom,
+    this.align = PopupAlign.start,
+    this.gap = 0,
+    this.alignOffset = 0,
+    this.collisionPadding = 4,
+    this.arrowPadding = 6,
+    this.arrowBuilder,
+    this.itemBuilder,
+    this.finalFocus,
+  });
+  final ValueChanged<bool>? onOpenChangeComplete;
+  final Object? payload;
+  final String label, backLabel, pendingAnnouncement;
+  final SdkMenuController controller;
+  final FocusNode? triggerFocus;
+  final FocusNode? finalFocus;
+  final bool verticalBar, skipTraversal, contextTrigger;
+  final PopupSide side;
+  final PopupAlign align;
+  final double gap, alignOffset, collisionPadding, arrowPadding;
+  final Widget? Function(int depth)? arrowBuilder;
+  final Widget Function(MenuEntry item, bool active, bool checked)? itemBuilder;
+  final PopupPresentation presentation;
+  final MenuModality? modality;
+  final GlobalKey? modalGroup;
+  final VoidCallback? onTriggerFocus;
+  final KeyEventResult Function(KeyEvent event)? onUnhandledKey;
+  @override
+  State<SdkMenu> createState() => _Menu();
+}
+
+class _Menu extends State<SdkMenu> {
+  final observation = ValueObservationBinding<bool>();
+
+  SdkMenuController get c => widget.controller;
+  MenuController get anchor => _anchorFor(c);
+  final ownFocus = FocusNode(), popupFocus = FocusNode();
+  FocusNode get trigger => widget.triggerFocus ?? ownFocus;
+  bool closing = false;
+  Offset? contextPoint;
+  double dragDistance = 0;
+  final panelKeys = <int, GlobalKey>{};
+  final entryKeys = <String, GlobalKey>{};
+  void openContext([Offset? local]) {
+    contextPoint = local;
+    if (!c.triggerFrom(
+      this,
+      payload: widget.payload,
+      reason: MenuReason.contextTrigger,
+      toggle: false,
+    ))
+      setState(() {});
+  }
+
+  bool wasOpen = false;
+  int revision = 0;
+  void update() {
+    if (!mounted) return;
+    if (wasOpen != c.open) {
+      final version = ++revision, open = wasOpen = c.open;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && version == revision && c.open == open)
+          widget.onOpenChangeComplete?.call(open);
+      });
+    }
+    if (c.open && !anchor.isOpen) {
+      anchor.open();
+      popupFocus.requestFocus();
+    }
+    if (!c.open && anchor.isOpen && !closing) {
+      anchor.close();
+      if (!closing) {
+        final active = c.activeTrigger;
+        (widget.finalFocus ??
+                (active is _MenuTriggerState && active.mounted
+                    ? active.focus
+                    : trigger))
+            .requestFocus();
+      }
+    }
+    setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(update);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && c.open) update();
+    });
+  }
+
+  @override
+  void didUpdateWidget(SdkMenu old) {
+    super.didUpdateWidget(old);
+    if (old.controller != c) {
+      old.controller.removeListener(update);
+      c.addListener(update);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) update();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    observation.dispose();
+    c.cancelHover();
+    c.removeListener(update);
+    ownFocus.dispose();
+    popupFocus.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult key(FocusNode focus, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final k = event.logicalKey,
+        rtl = Directionality.of(context) == TextDirection.rtl;
+    if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp)
+      c.move(k == LogicalKeyboardKey.arrowDown ? 1 : -1);
+    else if (k == LogicalKeyboardKey.home || k == LogicalKeyboardKey.end)
+      c.edge(k == LogicalKeyboardKey.end);
+    else if (k == LogicalKeyboardKey.escape) {
+      if (!c.back()) c.setOpen(false, reason: MenuReason.escape);
+    } else if (k ==
+        (rtl ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowRight)) {
+      if (!c.enter(c.active ?? '')) return KeyEventResult.ignored;
+    } else if (k ==
+        (rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft)) {
+      if (!c.back()) return KeyEventResult.ignored;
+    } else if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space)
+      c.choose();
+    else if (k == LogicalKeyboardKey.tab) {
+      c.setOpen(false, reason: MenuReason.focusOut);
+      return KeyEventResult.ignored;
+    } else if (event.character case final String text
+        when text.runes.length == 1) {
+      c.type(text);
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    c.bindObservation(
+      observation,
+      SdkObservationScope.of(context),
+      label: widget.label,
+    );
+    return RawMenuAnchor(
+      controller: anchor,
+      childFocusNode: trigger,
+      consumeOutsideTaps:
+          widget.modality != MenuModality.nonmodal &&
+          !(widget.modality == MenuModality.modal && widget.modalGroup != null),
+      onCloseRequested: (hide) {
+        if (c.open) {
+          closing = true;
+          try {
+            if (!c.setOpen(false, reason: MenuReason.outside) || c.open) return;
+          } finally {
+            closing = false;
+          }
+        }
+        hide();
+      },
+      overlayBuilder: (context, info) {
+        final sheet =
+            !widget.contextTrigger &&
+            presentsAsSheet(
+              widget.presentation,
+              width: MediaQuery.sizeOf(context).width,
+              coarsePointer: [
+                TargetPlatform.android,
+                TargetPlatform.iOS,
+                TargetPlatform.fuchsia,
+              ].contains(defaultTargetPlatform),
+            );
+        final modal =
+            widget.modality == MenuModality.modal ||
+            widget.modality == null && sheet;
+        final start = sheet ? c.path.length : 0;
+        final rtl = Directionality.of(context) == TextDirection.rtl;
+        final active = c.activeTrigger;
+        final external = active is _MenuTriggerState && active.mounted
+            ? active.context.findRenderObject() as RenderBox?
+            : null;
+        final root = external != null && external.attached && external.hasSize
+            ? MatrixUtils.transformRect(
+                external.getTransformTo(
+                  Overlay.of(context).context.findRenderObject(),
+                ),
+                Offset.zero & external.size,
+              )
+            : contextPoint == null
+            ? info.anchorRect
+            : (info.anchorRect.topLeft + contextPoint!) & Size.zero;
+        final overlay = Positioned.fill(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (modal)
+                _MenuBarrier(
+                  group: widget.modalGroup,
+                  label: widget.label,
+                  dismiss: () => c.setOpen(false, reason: MenuReason.outside),
+                ),
+              Focus(
+                focusNode: popupFocus,
+                onKeyEvent: (node, event) {
+                  final result = key(node, event);
+                  return result == KeyEventResult.ignored
+                      ? widget.onUnhandledKey?.call(event) ?? result
+                      : result;
+                },
+                child: CustomMultiChildLayout(
+                  delegate: _MenuLayout(
+                    root,
+                    c.path,
+                    entryKeys,
+                    panelKeys,
+                    rtl,
+                    sheet,
+                    widget,
+                  ),
+                  children: [
+                    for (var depth = start; depth <= c.path.length; depth++)
+                      LayoutId(
+                        id: depth,
+                        child: TapRegion(
+                          key: panelKeys.putIfAbsent(depth, GlobalKey.new),
+                          groupId: info.tapRegionGroupId,
+                          child: GestureDetector(
+                            onVerticalDragStart: sheet
+                                ? (_) {
+                                    dragDistance = 0;
+                                  }
+                                : null,
+                            onVerticalDragUpdate: sheet
+                                ? (d) {
+                                    dragDistance += d.delta.dy;
+                                  }
+                                : null,
+                            onVerticalDragEnd: sheet
+                                ? (d) {
+                                    final panel =
+                                        panelKeys[depth]?.currentContext?.size;
+                                    if (panel != null &&
+                                        dismissSheetDrag(
+                                          dragDistance,
+                                          panel.height,
+                                          velocity: d.primaryVelocity ?? 0,
+                                        ))
+                                      c.setOpen(
+                                        false,
+                                        reason: MenuReason.swipe,
+                                      );
+                                  }
+                                : null,
+                            child: SingleChildScrollView(
+                              child: Semantics(
+                                role: SemanticsRole.menu,
+                                label: depth == 0
+                                    ? widget.label
+                                    : c
+                                          .itemsAt(depth - 1)
+                                          .firstWhere(
+                                            (item) =>
+                                                item.id == c.path[depth - 1],
+                                          )
+                                          .label,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (c.announcePending &&
+                                        widget.pendingAnnouncement.isNotEmpty)
+                                      Semantics(
+                                        liveRegion: true,
+                                        label: widget.pendingAnnouncement,
+                                        child: const SizedBox.shrink(),
+                                      ),
+                                    if (sheet && c.path.isNotEmpty)
+                                      GestureDetector(
+                                        onTap: c.back,
+                                        child: Text(widget.backLabel),
+                                      ),
+                                    for (final e in c.itemsAt(depth))
+                                      if (e.kind == MenuEntryKind.separator)
+                                        const SizedBox(height: 1)
+                                      else
+                                        MouseRegion(
+                                          key: entryKeys.putIfAbsent(
+                                            e.id,
+                                            GlobalKey.new,
+                                          ),
+                                          onEnter: (_) {
+                                            if (!c.path.contains(e.id) &&
+                                                c.address(depth, e.id))
+                                              c.hover(e.id);
+                                          },
+                                          onExit: (_) => c.cancelHover(),
+                                          child: Semantics(
+                                            role: switch (e.kind) {
+                                              MenuEntryKind.checkbox =>
+                                                SemanticsRole.menuItemCheckbox,
+                                              MenuEntryKind.radio =>
+                                                SemanticsRole.menuItemRadio,
+                                              _ => SemanticsRole.menuItem,
+                                            },
+                                            focused: c.active == e.id,
+                                            enabled:
+                                                !e.disabled && !c.pending(e.id),
+                                            checked:
+                                                e.kind ==
+                                                        MenuEntryKind
+                                                            .checkbox ||
+                                                    e.kind ==
+                                                        MenuEntryKind.radio
+                                                ? c.checked(e)
+                                                : null,
+                                            child: GestureDetector(
+                                              onTap: e.disabled
+                                                  ? null
+                                                  : () {
+                                                      if (c.address(
+                                                        depth,
+                                                        e.id,
+                                                      ))
+                                                        c.choose(e.id);
+                                                    },
+                                              child:
+                                                  widget.itemBuilder?.call(
+                                                    e,
+                                                    c.active == e.id,
+                                                    c.checked(e),
+                                                  ) ??
+                                                  Text(e.label),
+                                            ),
+                                          ),
+                                        ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (!sheet)
+                      for (var depth = start; depth <= c.path.length; depth++)
+                        if (widget.arrowBuilder?.call(depth) case final arrow?)
+                          LayoutId(
+                            id: (depth, 'arrow'),
+                            child: ExcludeSemantics(
+                              child: IgnorePointer(child: arrow),
+                            ),
+                          ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+        return modal ? ShortcutLayer(owner: this, child: overlay) : overlay;
+      },
+      child: Semantics(
+        button: true,
+        expanded:
+            c.open && (c.activeTrigger == null || c.activeTrigger == this),
+        child: Focus(
+          focusNode: trigger,
+          skipTraversal: widget.skipTraversal,
+          onFocusChange: (focused) {
+            if (focused) widget.onTriggerFocus?.call();
+          },
+          onKeyEvent: (_, e) {
+            if (widget.contextTrigger &&
+                e is KeyDownEvent &&
+                (e.logicalKey == LogicalKeyboardKey.contextMenu ||
+                    e.logicalKey == LogicalKeyboardKey.f10 &&
+                        HardwareKeyboard.instance.isShiftPressed ||
+                    e.logicalKey == LogicalKeyboardKey.enter ||
+                    e.logicalKey == LogicalKeyboardKey.space)) {
+              openContext();
+              return KeyEventResult.handled;
+            }
+            if (e is KeyDownEvent &&
+                [
+                  if (widget.verticalBar) ...[
+                    LogicalKeyboardKey.arrowLeft,
+                    LogicalKeyboardKey.arrowRight,
+                  ] else ...[
+                    LogicalKeyboardKey.arrowUp,
+                    LogicalKeyboardKey.arrowDown,
+                  ],
+                  LogicalKeyboardKey.space,
+                  LogicalKeyboardKey.enter,
+                ].contains(e.logicalKey)) {
+              c.triggerFrom(
+                this,
+                payload: widget.payload,
+                reason: MenuReason.trigger,
+                last: e.logicalKey == LogicalKeyboardKey.arrowUp,
+              );
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: GestureDetector(
+            onSecondaryTapDown: widget.contextTrigger
+                ? (d) => openContext(d.localPosition)
+                : null,
+            onLongPressStart: widget.contextTrigger
+                ? (d) => openContext(d.localPosition)
+                : null,
+            onTap: widget.contextTrigger
+                ? null
+                : () => c.triggerFrom(this, payload: widget.payload),
+            child: Text(widget.label),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuBarrier extends StatelessWidget {
+  const _MenuBarrier({
+    required this.group,
+    required this.label,
+    required this.dismiss,
+  });
+  final GlobalKey? group;
+  final String label;
+  final VoidCallback dismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = group?.currentContext?.findRenderObject() as RenderBox?;
+    if (bar == null || !bar.hasSize || !bar.attached) {
+      return ModalBarrier(
+        dismissible: true,
+        semanticsLabel: label,
+        onDismiss: dismiss,
+      );
+    }
+    final rect = MatrixUtils.transformRect(
+      bar.getTransformTo(Overlay.of(context).context.findRenderObject()),
+      Offset.zero & bar.size,
+    );
+    return LayoutBuilder(
+      builder: (_, limits) {
+        final full = Offset.zero & limits.biggest;
+        final bar = rect.intersect(full);
+        return Stack(
+          children: [
+            for (final bounds in [
+              Rect.fromLTRB(0, 0, full.right, bar.top),
+              Rect.fromLTRB(0, bar.bottom, full.right, full.bottom),
+              Rect.fromLTRB(0, bar.top, bar.left, bar.bottom),
+              Rect.fromLTRB(bar.right, bar.top, full.right, bar.bottom),
+            ])
+              if (!bounds.isEmpty)
+                Positioned.fromRect(
+                  rect: bounds,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: dismiss,
+                  ),
+                ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MenuLayout extends MultiChildLayoutDelegate {
+  _MenuLayout(
+    this.anchor,
+    this.path,
+    this.entries,
+    this.panels,
+    this.rtl,
+    this.sheet,
+    this.menu,
+  );
+  final Rect anchor;
+  final List<String> path;
+  final Map<String, GlobalKey> entries;
+  final Map<int, GlobalKey> panels;
+  final bool rtl, sheet;
+  final SdkMenu menu;
+  @override
+  void performLayout(Size size) {
+    var target = anchor, previous = Offset.zero, previousSize = Size.zero;
+    for (var depth = sheet ? path.length : 0; depth <= path.length; depth++) {
+      final child = layoutChild(
+        depth,
+        BoxConstraints(
+          minWidth: sheet ? size.width : 0,
+          maxWidth: size.width,
+          maxHeight: size.height,
+        ),
+      );
+      if (sheet) {
+        positionChild(depth, Offset(0, size.height - child.height));
+        return;
+      }
+      if (depth > 0) {
+        final item =
+            entries[path[depth - 1]]?.currentContext?.findRenderObject()
+                as RenderBox?;
+        final parent =
+            panels[depth - 1]?.currentContext?.findRenderObject() as RenderBox?;
+        if (item != null && parent != null)
+          target =
+              Offset(
+                previous.dx,
+                previous.dy +
+                    item.localToGlobal(Offset.zero, ancestor: parent).dy,
+              ) &
+              Size(previousSize.width, 0);
+      }
+      final bounds = (
+        x: target.left,
+        y: target.top,
+        width: target.width,
+        height: target.height,
+      );
+      final position = placePopup(
+        bounds,
+        width: child.width,
+        height: child.height,
+        viewport: (x: 0, y: 0, width: size.width, height: size.height),
+        side: depth == 0 ? menu.side : PopupSide.end,
+        align: depth == 0 ? menu.align : PopupAlign.start,
+        alignOffset: depth == 0 ? menu.alignOffset : 0,
+        rtl: rtl,
+        padding: menu.collisionPadding,
+        gap: depth == 0 ? menu.gap : 0,
+      );
+      previous = Offset(position.x, position.y);
+      positionChild(depth, previous);
+      previousSize = child;
+      final arrowId = (depth, 'arrow');
+      if (hasChild(arrowId)) {
+        final arrow = layoutChild(arrowId, BoxConstraints.loose(size));
+        positionChild(
+          arrowId,
+          popupArrowOffset(bounds, position, child, arrow, menu.arrowPadding),
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRelayout(_MenuLayout old) =>
+      old.anchor != anchor ||
+      !listEquals(old.path, path) ||
+      old.menu != menu ||
+      old.sheet != sheet ||
+      old.rtl != rtl;
+}
+
+final _menuAnchors = Expando<MenuController>();
+MenuController _anchorFor(SdkMenuController controller) =>
+    _menuAnchors[controller] ??= MenuController();
+
+class SdkMenuTrigger extends StatefulWidget {
+  const SdkMenuTrigger({
+    super.key,
+    required this.controller,
+    required this.child,
+    this.payload,
+    this.disabled = false,
+  });
+  final SdkMenuController controller;
+  final Widget child;
+  final Object? payload;
+  final bool disabled;
+  @override
+  State<SdkMenuTrigger> createState() => _MenuTriggerState();
+}
+
+class _MenuTriggerState extends State<SdkMenuTrigger> {
+  final focus = FocusNode();
+  @override
+  void dispose() {
+    focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    return ControllerView(
+      controller: c,
+      builder: () => TapRegion(
+        groupId: _anchorFor(c),
+        child: Focus(
+          canRequestFocus: false,
+          onKeyEvent: (_, e) {
+            if (widget.disabled ||
+                e is! KeyDownEvent ||
+                ![
+                  LogicalKeyboardKey.arrowUp,
+                  LogicalKeyboardKey.arrowDown,
+                ].contains(e.logicalKey))
+              return KeyEventResult.ignored;
+            c.triggerFrom(
+              this,
+              payload: widget.payload,
+              last: e.logicalKey == LogicalKeyboardKey.arrowUp,
+              toggle: false,
+            );
+            return KeyEventResult.handled;
+          },
+          child: SdkActionControl(
+            focusNode: focus,
+            button: true,
+            expanded: c.open && c.activeTrigger == this,
+            activate: widget.disabled
+                ? null
+                : () => c.triggerFrom(this, payload: widget.payload),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}

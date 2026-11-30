@@ -1,0 +1,17 @@
+# ui_sdk_flutter
+
+Agent-first UI for Flutter. Expose widget state and actions through the same agent API as Jaspr.
+
+## Install the preview
+
+```sh
+flutter pub add ui_sdk_flutter:^0.1.0-dev.1
+```
+
+```dart
+import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
+```
+
+See the [quickstart](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/get-started.md) for SDK requirements and Git setup. The [agent installation guide](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/install-with-an-agent.md) includes a setup prompt and instructions for the bundled skill. The [runtime guide](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/connect-an-agent.md) shows discovery, a path into a closed view, and a typed action.
+
+The port follows Vercel UI SDK revision `3fe7192`. See the [coverage audit](https://github.com/Code-Growers/ui_sdk_dart/blob/main/COVERAGE.md) for renderer behavior and open parity work.

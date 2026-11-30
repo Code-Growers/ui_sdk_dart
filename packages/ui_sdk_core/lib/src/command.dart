@@ -1,0 +1,504 @@
+import 'async_options.dart';
+import 'text_match.dart';
+import 'shortcuts.dart';
+import 'dart:async';
+import 'dart:math' as math;
+import 'action.dart';
+import 'change_request.dart';
+import 'controller.dart';
+import 'observation.dart';
+
+class CommandItem {
+  const CommandItem(
+    this.value,
+    this.label, {
+    this.keywords = const [],
+    this.disabled = false,
+    this.children,
+    this.shortcut,
+    this.group,
+    this.onSelect,
+  });
+  final String value, label;
+  final List<String> keywords;
+  final bool disabled;
+  final List<CommandItem>? children;
+  final String? shortcut, group;
+  final void Function(ValueChange<String, CommandReason>)? onSelect;
+}
+
+enum CommandFilter { fuzzy, contains, startsWith, none }
+
+enum CommandReason { input, navigation, run, back, escape, imperative }
+
+double commandScore(String label, String query) => fuzzyScore(label, query);
+
+class CommandController with ControllerNotifications {
+  CommandController(
+    List<CommandItem> items, {
+    this.emptyItems,
+    this.filter = CommandFilter.fuzzy,
+    this.autoHighlight = true,
+    this.loop = true,
+    this.onAction,
+    this.onQueryChange,
+    this.onPagesChange,
+    this.onValueChange,
+    this.controlledQuery = false,
+    this.controlledPages = false,
+    this.controlledValue = false,
+    String initialQuery = "",
+    List<String> initialPages = const [],
+    String? initialValue,
+    this.source,
+  }) : _items = List.unmodifiable(items),
+       _query = initialQuery {
+    if (source?.hasLoaded == true) _items = List.unmodifiable(source!.items);
+    _setPages(initialPages);
+    _settle();
+    if (initialValue != null) _active = initialValue;
+    source?.addListener(_sourceChanged);
+  }
+  List<CommandItem> _items;
+  List<CommandItem> get items => _items;
+  final AsyncOptions<CommandItem>? source;
+  final _external = ExternalOptionState();
+  final _announcements = PendingAnnouncements();
+  bool _disposed = false;
+  bool get announcePending => _announcements.active;
+  AsyncOptionsStatus get status => _stack.isEmpty
+      ? source?.status ?? _external.status
+      : AsyncOptionsStatus.idle;
+  final bool controlledQuery, controlledPages, controlledValue;
+  final _shortcutCleanup = <void Function()>{};
+  final _shortcutUpdates = <void Function()>{};
+  void _sourceChanged() {
+    if (source!.status == AsyncOptionsStatus.idle)
+      replaceItems(source!.items);
+    else
+      notifyListeners();
+  }
+
+  void dispose() {
+    _disposed = true;
+    _announcements.clear();
+    source?.removeListener(_sourceChanged);
+    for (final remove in _shortcutCleanup.toList()) {
+      remove();
+    }
+  }
+
+  void replaceItems(Iterable<CommandItem> next) {
+    final path = pages;
+    _items = List.unmodifiable(next);
+    _setPages(path);
+    if (!controlledValue &&
+        !results.any((i) => i.value == active && !i.disabled))
+      _settle();
+    for (final update in _shortcutUpdates.toList()) update();
+    notifyListeners();
+  }
+
+  void _setPages(List<String> next) {
+    final previous = _stack.toList();
+    _stack.clear();
+    var level = items;
+    for (final (index, key) in next.indexed) {
+      final item = level
+          .where((i) => i.value == key && i.children != null)
+          .firstOrNull;
+      if (item == null) break;
+      _stack.add((
+        item,
+        index < previous.length && previous[index].$1.value == key
+            ? previous[index].$2
+            : query,
+      ));
+      level = item.children!;
+    }
+  }
+
+  final _pagesRequest = ChangeRequest();
+  final _queryRequest = ChangeRequest();
+  final _activeRequest = ChangeRequest();
+
+  void syncPages(List<String> path) {
+    final next = List<String>.of(path);
+    _pagesRequest.sync(() {
+      _setPages(next);
+      if (!controlledValue) _settle();
+      notifyListeners();
+    });
+  }
+
+  void syncQuery(String text) {
+    _queryRequest.sync(() {
+      _query = text;
+      if (!controlledValue) _settle();
+      if (_stack.isEmpty && source != null && source!.query != text)
+        source!.setQuery(text);
+      notifyListeners();
+    });
+  }
+
+  void syncValue(String? value) {
+    _activeRequest.sync(() {
+      if (value != active) {
+        _active = value;
+        notifyListeners();
+      }
+    });
+  }
+
+  bool get hasMore => _stack.isEmpty && (source?.hasMore ?? _external.hasMore);
+  bool get canRetry => _stack.isEmpty && (source != null || _external.hasMore);
+
+  /// Reports paging state when the app supplies command results.
+  void syncOptionStatus(
+    AsyncOptionsStatus status, {
+    Object? error,
+    FutureOr<void> Function()? onLoadMore,
+  }) {
+    if (source == null && _external.sync(status, error, onLoadMore))
+      notifyListeners();
+  }
+
+  void loadMore() {
+    if (!hasMore || status == AsyncOptionsStatus.loading) return;
+    if (source case final loader?) {
+      unawaited(loader.loadMore());
+    } else {
+      unawaited(
+        _external.loadMore((query, _stack.lastOrNull?.$1, results.length), () {
+          if (!_disposed) notifyListeners();
+        }),
+      );
+    }
+  }
+
+  void retry() {
+    if (!canRetry || status != AsyncOptionsStatus.error) return;
+    if (hasMore) {
+      loadMore();
+    } else if (source case final loader?) {
+      unawaited(loader.reload());
+    }
+  }
+
+  final List<CommandItem>? emptyItems;
+  final CommandFilter filter;
+  final bool autoHighlight, loop;
+  final FutureOr<void> Function(String value)? onAction;
+  final void Function(ValueChange<String, CommandReason>)? onQueryChange;
+  final void Function(ValueChange<List<String>, CommandReason>)? onPagesChange;
+  final void Function(ValueChange<String?, CommandReason>)? onValueChange;
+  final _stack = <(CommandItem, String)>[];
+  List<String> get pages => List.unmodifiable(_stack.map((v) => v.$1.value));
+  String _query;
+  String get query => _query;
+  String? _active;
+  String? get active => _active;
+  final _actions = <String, ButtonAction>{};
+  bool pending(String value) => _actions[value]?.pending ?? false;
+  Object? error(String value) => _actions[value]?.error;
+  List<CommandItem> get results {
+    final source =
+        _stack.lastOrNull?.$1.children ??
+        (query.isEmpty ? emptyItems : null) ??
+        items;
+    final ranked = <(CommandItem, double, int)>[];
+    final q = foldText(query.trim());
+    for (final (i, item) in source.indexed) {
+      double score(String label) => switch (filter) {
+        CommandFilter.fuzzy => commandScore(label, q),
+        CommandFilter.none => 1,
+        CommandFilter.contains => foldText(label).contains(q) ? 1 : 0,
+        CommandFilter.startsWith => foldText(label).startsWith(q) ? 1 : 0,
+      };
+      final weight = item.keywords.fold(
+        score(item.label),
+        (best, k) => math.max(best, .95 * score(k)),
+      );
+      if (weight > 0) ranked.add((item, weight, i));
+    }
+    ranked.sort(
+      (a, b) => a.$2 == b.$2 ? a.$3.compareTo(b.$3) : b.$2.compareTo(a.$2),
+    );
+    final groups = <String?, List<CommandItem>>{};
+    for (final (item, _, _) in ranked) (groups[item.group] ??= []).add(item);
+    return [for (final group in groups.values) ...group];
+  }
+
+  Map<String?, List<CommandItem>> get groups {
+    final groups = <String?, List<CommandItem>>{};
+    for (final item in results) (groups[item.group] ??= []).add(item);
+    return groups;
+  }
+
+  void _settle() => _active = autoHighlight
+      ? results.where((i) => !i.disabled).firstOrNull?.value
+      : null;
+  bool search(String text, {CommandReason reason = CommandReason.input}) {
+    if (text == query) return false;
+    final change = ValueChange(text, reason);
+    return _queryRequest.run(
+      () {
+        onQueryChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (!controlledQuery) syncQuery(text);
+      },
+    );
+  }
+
+  bool highlight(String? value) {
+    if (value == active ||
+        value != null && !results.any((i) => i.value == value && !i.disabled))
+      return false;
+    final change = ValueChange(value, CommandReason.navigation);
+    return _activeRequest.run(
+      () {
+        onValueChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (!controlledValue) syncValue(value);
+      },
+    );
+  }
+
+  void move(int delta, {bool edge = false}) {
+    final enabled = results.where((i) => !i.disabled).toList();
+    if (enabled.isEmpty) return;
+    var next = enabled.indexWhere((i) => i.value == active);
+    if (!edge && delta > 0 && next == enabled.length - 1 && hasMore) {
+      loadMore();
+      return;
+    }
+    next = next < 0 ? (delta < 0 ? enabled.length - 1 : 0) : next + delta;
+    highlight(
+      enabled[edge
+              ? (delta < 0 ? 0 : enabled.length - 1)
+              : loop
+              ? next % enabled.length
+              : next.clamp(0, enabled.length - 1)]
+          .value,
+    );
+  }
+
+  bool setPages(List<String> path) {
+    var level = items;
+    for (final key in path) {
+      final item = level
+          .where((i) => i.value == key && !i.disabled && i.children != null)
+          .firstOrNull;
+      if (item == null) return false;
+      level = item.children!;
+    }
+    bool applied() =>
+        path.length == pages.length &&
+        path.indexed.every((e) => pages[e.$1] == e.$2);
+    if (applied()) return true;
+    final event = ValueChange(
+      List<String>.unmodifiable(path),
+      CommandReason.imperative,
+    );
+    return _pagesRequest.run(
+          () {
+            onPagesChange?.call(event);
+            return !event.cancelled;
+          },
+          () {
+            if (!controlledPages) syncPages(event.value);
+          },
+        ) &&
+        applied();
+  }
+
+  void bindObservation(
+    ValueObservationBinding<String?> binding,
+    ObservationRegistry? registry, {
+    required String label,
+  }) {
+    binding.bind(
+      registry,
+      this,
+      component: 'command',
+      items: () => results.map(
+        (item) => AgentItem(item.value, item.label, disabled: item.disabled),
+      ),
+      key: 'value',
+      action: 'setValue',
+      read: () => active,
+      write: highlight,
+      label: label,
+      locked: () => false,
+      extraActions: () => {
+        'run': (args) => args.isEmpty
+            ? runAction()
+            : args.length == 1 && args.single is String
+            ? runAction(args.single as String)
+            : false,
+        'setQuery': (args) =>
+            args.length == 1 &&
+            args.single is String &&
+            (query == args.single ||
+                search(
+                      args.single as String,
+                      reason: CommandReason.imperative,
+                    ) &&
+                    query == args.single),
+        'setPages': (args) =>
+            args.length == 1 &&
+            args.single is List &&
+            (args.single as List).every((key) => key is String) &&
+            setPages((args.single as List).cast<String>()),
+      },
+    );
+  }
+
+  bool back({CommandReason reason = CommandReason.back}) {
+    if (_stack.isEmpty) return false;
+    final change = ValueChange(pages.take(pages.length - 1).toList(), reason);
+    return _pagesRequest.run(
+      () {
+        onPagesChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (controlledPages) return;
+        final (page, prior) = _stack.removeLast();
+        if (!controlledQuery) _query = prior;
+        if (!controlledValue) _active = page.value;
+        notifyListeners();
+      },
+    );
+  }
+
+  Iterable<CommandItem> _walk(List<CommandItem> data) sync* {
+    for (final item in data) {
+      yield item;
+      if (item.children case final children?) yield* _walk(children);
+    }
+  }
+
+  /// Returns the cleanup for this command tree's keyboard registrations.
+  void Function() registerShortcuts(
+    SdkShortcutRegistry registry, {
+    String? scope,
+  }) {
+    final removers = <void Function()>[];
+    void register() {
+      for (final remove in removers) remove();
+      removers.clear();
+      for (final item in _walk(items)) {
+        if (item.shortcut case final keys? when keys.isNotEmpty) {
+          removers.add(
+            registry.register(
+              ShortcutBinding(
+                keys,
+                () => unawaited(run(item.value)),
+                scope: scope,
+                description: item.label,
+                when: () => !item.disabled && !pending(item.value),
+              ),
+            ),
+          );
+        }
+      }
+    }
+
+    register();
+    _shortcutUpdates.add(register);
+    void detach() {
+      _shortcutCleanup.remove(detach);
+      _shortcutUpdates.remove(register);
+      for (final remove in removers) {
+        remove();
+      }
+      removers.clear();
+    }
+
+    _shortcutCleanup.add(detach);
+    return detach;
+  }
+
+  Future<void> run([String? value]) async {
+    await runAction(value);
+  }
+
+  Future<bool> runAction([String? value]) async {
+    final key = value ?? active;
+    final item =
+        results.where((i) => i.value == key).firstOrNull ??
+        _walk(items).where((i) => i.value == key).firstOrNull;
+    if (_disposed || item == null || item.disabled || pending(item.value))
+      return false;
+    bool select() {
+      final selection = ValueChange(item.value, CommandReason.run);
+      item.onSelect?.call(selection);
+      return !selection.cancelled;
+    }
+
+    if (item.children != null) {
+      final next = [...pages, item.value];
+      final accepted = _pagesRequest.run(
+        () {
+          if (!select()) return false;
+          final change = ValueChange(
+            List<String>.unmodifiable(next),
+            CommandReason.run,
+          );
+          onPagesChange?.call(change);
+          return !change.cancelled;
+        },
+        () {
+          if (controlledPages) return;
+          _stack.add((item, query));
+          if (!controlledQuery) _query = '';
+          if (!controlledValue) _settle();
+          notifyListeners();
+        },
+      );
+      return accepted && (!controlledPages || pages.lastOrNull == item.value);
+    }
+    if (!select()) return false;
+    if (onAction != null) {
+      final action = _actions.putIfAbsent(item.value, ButtonAction.new);
+      await action.press(
+        () => onAction!(item.value),
+        changed: () {
+          if (_disposed) return;
+          _announcements.update(item.value, action.pending, notifyListeners);
+          notifyListeners();
+        },
+      );
+    }
+    return error(item.value) == null;
+  }
+
+  bool key(String key) {
+    switch (key) {
+      case 'ArrowDown':
+      case 'ArrowUp':
+        move(key == 'ArrowDown' ? 1 : -1);
+        return true;
+      case 'Home':
+      case 'End':
+        move(key == 'End' ? 1 : -1, edge: true);
+        return true;
+      case 'Enter':
+        run();
+        return true;
+      case 'Escape':
+        return query.isNotEmpty
+            ? search('', reason: CommandReason.escape)
+            : back(reason: CommandReason.escape);
+      case 'Backspace':
+        return query.isEmpty && back();
+      default:
+        return false;
+    }
+  }
+}

@@ -1,0 +1,617 @@
+import 'portal.dart';
+import 'dialog_layer.dart';
+import 'document_scroll_lock.dart';
+import 'primitive.dart' show SdkObservationScope;
+import 'dart:async';
+import 'controller_view.dart';
+import 'disclosure_panel.dart' show waitForElementMotion;
+import 'shortcuts.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:universal_web/web.dart' as web;
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+/// Native modal dialog, including top-layer placement and browser focus containment.
+class SdkDialog<P, R> extends StatefulComponent {
+  const SdkDialog({
+    super.key,
+    required this.id,
+    this.container,
+    required this.title,
+    this.trigger,
+    this.triggerShortcut,
+    this.modal = true,
+    this.presentation = PopupPresentation.popover,
+    this.finalFocusSelector,
+    this.keepMounted = false,
+    this.onOpenChangeComplete,
+    required this.controller,
+    required this.content,
+    this.payload,
+    this.description,
+    this.closeLabel = 'Close',
+    this.closeAction,
+    this.closeValue,
+    this.pendingAnnouncement = 'Loading',
+    this.dialogAttributes = const {},
+    this.panelBuilder,
+    this.initialFocusSelector,
+    this.persistentElements = const [],
+    this.resolvePersistentElements,
+  });
+
+  /// CSS selectors evaluated on opening. Use [resolvePersistentElements] for
+  /// elements held by another component or returned by an integration.
+  final List<String> persistentElements;
+  final Iterable<web.Element> Function()? resolvePersistentElements;
+  final List<Component> Function(List<Component> children)? panelBuilder;
+  final Map<String, String> dialogAttributes;
+  final String? container;
+  final String id, title, closeLabel;
+  final String? trigger, triggerShortcut;
+  final bool modal, keepMounted;
+  final void Function(bool open)? onOpenChangeComplete;
+  final PopupPresentation presentation;
+  final String? finalFocusSelector;
+  final String? description, initialFocusSelector;
+  final P? payload;
+  final R? closeValue;
+  final String pendingAnnouncement;
+  final FutureOr<void> Function()? closeAction;
+  final DialogController<P, R> controller;
+  final Component Function(P? payload) content;
+  @override
+  State<SdkDialog<P, R>> createState() => _DialogState<P, R>();
+}
+
+class _ParentDialog extends InheritedComponent {
+  const _ParentDialog({required this.controller, required super.child});
+  final DialogController<dynamic, dynamic> controller;
+  @override
+  bool updateShouldNotify(_ParentDialog old) => controller != old.controller;
+}
+
+class _DialogState<P, R> extends State<SdkDialog<P, R>> {
+  final layer = DialogLayer();
+  final scrollLock = DocumentScrollLock();
+  final observation = ValueObservationBinding<bool>();
+
+  DialogController<P, R> get c => component.controller;
+  web.HTMLDialogElement? get element =>
+      web.document.getElementById(component.id) as web.HTMLDialogElement?;
+  web.HTMLElement? opener;
+  bool wasOpen = false, backdropDown = false, exiting = false;
+  int transition = 0;
+  P? lastPayload;
+  Future<void> opened(int revision) async {
+    if (!mounted || transition != revision || !c.isOpen) return;
+    applyNative();
+    final el = element;
+    if (el != null) await waitForElementMotion(el);
+    if (mounted && transition == revision && c.isOpen)
+      component.onOpenChangeComplete?.call(true);
+  }
+
+  void closing(int revision) {
+    final el = element;
+    if (el != null) {
+      el.removeAttribute('data-open');
+      el.setAttribute('data-closed', '');
+      exiting = el.getAnimations().toDart.isNotEmpty;
+    }
+    void finish() {
+      if (!mounted || transition != revision || c.isOpen) return;
+      exiting = false;
+      applyNative();
+      lastPayload = null;
+      setState(() {});
+      component.onOpenChangeComplete?.call(false);
+    }
+
+    if (exiting && el != null) {
+      el.setAttribute('inert', '');
+      waitForElementMotion(el).then((_) => finish());
+    } else {
+      finish();
+    }
+  }
+
+  late bool sheet = component.presentation == PopupPresentation.sheet;
+  double? drag;
+  late final persistentKey = ((web.KeyboardEvent event) {
+    if (c.isOpen &&
+        layer.managed &&
+        layer.top &&
+        event.key == 'Escape' &&
+        !event.defaultPrevented) {
+      final target = event.target as web.Element?;
+      if (target != null && DialogLayer.isPersistent(target)) {
+        event.preventDefault();
+        c.close(reason: PopupReason.escapeKey);
+      }
+    }
+  }).toJS;
+  late final outsideNonmodal = ((web.PointerEvent e) {
+    if (!c.isOpen) return;
+    final target = e.target as web.Element?;
+    if (component.modal || c.alert) {
+      if (layer.managed &&
+          layer.top &&
+          target != null &&
+          element?.contains(target) != true &&
+          !DialogLayer.isPersistent(target)) {
+        c.close(reason: PopupReason.outsidePress);
+      }
+      return;
+    }
+    if (!c.outsideCloses(modal: false)) return;
+    if (target != null &&
+        element?.contains(target) != true &&
+        target.closest('[aria-controls]')?.getAttribute('aria-controls') !=
+            component.id)
+      c.close(reason: PopupReason.outsidePress);
+  }).toJS;
+  void presentation() {
+    sheet = presentsAsSheet(
+      component.presentation,
+      width: web.window.innerWidth.toDouble(),
+      coarsePointer: web.window.matchMedia('(pointer: coarse)').matches,
+    );
+  }
+
+  Iterable<web.Element> _matches(String selector) sync* {
+    final nodes = web.document.querySelectorAll(selector);
+    for (var i = 0; i < nodes.length; i++) {
+      yield nodes.item(i)! as web.Element;
+    }
+  }
+
+  void applyNative() {
+    if (!mounted || !kIsWeb) return;
+    final el = element;
+    if (el == null) return;
+    scrollLock.update(c.isOpen || exiting ? component.modal || c.alert : false);
+    if (c.isOpen) {
+      final opening = !el.open;
+      if (opening) opener = web.document.activeElement as web.HTMLElement?;
+      if (component.modal || c.alert) {
+        layer.show(el, [
+          for (final selector in component.persistentElements)
+            ..._matches(selector),
+          ...?component.resolvePersistentElements?.call(),
+        ]);
+      } else {
+        layer.release();
+        if (el.matches(':modal')) el.close();
+        if (!el.open) el.show();
+      }
+      if (!opening) return;
+      final selector =
+          component.initialFocusSelector ??
+          (c.alert ? '[data-dialog-close]' : null);
+      if (selector != null)
+        (el.querySelector(selector) as web.HTMLElement?)?.focus();
+    } else if (!c.isOpen && !exiting) {
+      layer.release();
+      if (!el.open) return;
+      el.close();
+      final target = opener?.isConnected == true && opener != web.document.body
+          ? opener
+          : web.document.getElementById('${component.id}-trigger')
+                as web.HTMLElement?;
+      final chosen = component.finalFocusSelector == null
+          ? null
+          : web.document.querySelector(component.finalFocusSelector!)
+                as web.HTMLElement?;
+      if (chosen != null ||
+          component.modal ||
+          c.alert ||
+          web.document.activeElement == web.document.body ||
+          el.contains(web.document.activeElement))
+        (chosen ?? target)?.focus();
+      opener = null;
+    }
+  }
+
+  void changed() {
+    if (c.isOpen) lastPayload = c.payload;
+    final changed = wasOpen != c.isOpen;
+    wasOpen = c.isOpen;
+    if (changed && kIsWeb) {
+      final revision = ++transition;
+      if (c.isOpen) {
+        exiting = false;
+        presentation();
+        context.binding.addPostFrameCallback(() => opened(revision));
+      } else {
+        closing(revision);
+      }
+    }
+    setState(() {});
+  }
+
+  DialogController<dynamic, dynamic>? parent;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    parent = context
+        .dependOnInheritedComponentOfExactType<_ParentDialog>()
+        ?.controller;
+    c.bindParent(parent);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(changed);
+    if (kIsWeb) web.document.addEventListener('keydown', persistentKey);
+    if (kIsWeb)
+      web.document.addEventListener('pointerdown', outsideNonmodal, true.toJS);
+    if (kIsWeb && c.isOpen) {
+      presentation();
+      wasOpen = true;
+      lastPayload = c.payload;
+      final revision = ++transition;
+      context.binding.addPostFrameCallback(() => opened(revision));
+    }
+  }
+
+  @override
+  void didUpdateComponent(SdkDialog<P, R> old) {
+    super.didUpdateComponent(old);
+    if (kIsWeb &&
+        c.isOpen &&
+        (old.modal != component.modal ||
+            old.persistentElements != component.persistentElements ||
+            old.resolvePersistentElements !=
+                component.resolvePersistentElements))
+      context.binding.addPostFrameCallback(applyNative);
+    if (old.controller != c) {
+      old.controller.removeListener(changed);
+      old.controller.unmount();
+      c.bindParent(parent);
+      c.addListener(changed);
+      wasOpen = c.isOpen;
+      context.binding.addPostFrameCallback(applyNative);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (kIsWeb) layer.release();
+    scrollLock.release();
+    observation.dispose();
+    if (kIsWeb) web.document.removeEventListener('keydown', persistentKey);
+    if (kIsWeb)
+      web.document.removeEventListener(
+        'pointerdown',
+        outsideNonmodal,
+        true.toJS,
+      );
+    c.removeListener(changed);
+    c.unmount();
+    super.dispose();
+  }
+
+  bool outside(web.MouseEvent e) {
+    if (e.target != e.currentTarget) return false;
+    final b = element!.getBoundingClientRect();
+    return e.clientX < b.left ||
+        e.clientX > b.right ||
+        e.clientY < b.top ||
+        e.clientY > b.bottom;
+  }
+
+  @override
+  Component build(BuildContext context) {
+    c.bindObservation(
+      observation,
+      SdkObservationScope.of(context),
+      label: component.title,
+      payload: component.payload,
+      disabled: () =>
+          kIsWeb &&
+          (web.document
+                  .getElementById('${component.id}-trigger')
+                  ?.matches(':disabled') ??
+              false),
+    );
+    final id = component.id;
+    final parts = <Component>[
+      if (sheet)
+        div(
+          attributes: {
+            'data-slot': 'dialog-handle',
+            'aria-hidden': 'true',
+            'style': 'touch-action:none;height:1rem',
+          },
+          events: {
+            'pointerdown': (e) {
+              final event = e as web.PointerEvent;
+              if (event.button != 0) return;
+              drag = event.clientY.toDouble();
+              (event.currentTarget as web.Element).setPointerCapture(
+                event.pointerId,
+              );
+            },
+            'pointerup': (e) {
+              final start = drag;
+              drag = null;
+              if (start != null &&
+                  dismissSheetDrag(
+                    (e as web.PointerEvent).clientY - start,
+                    element!.offsetHeight.toDouble(),
+                  ))
+                c.close(reason: PopupReason.swipe);
+            },
+            'pointercancel': (_) => drag = null,
+          },
+          [],
+        ),
+      h2(id: '$id-title', [.text(component.title)]),
+      if (component.description case final description?)
+        p(id: '$id-description', [.text(description)]),
+      if (c.isOpen || component.keepMounted || exiting)
+        _ParentDialog(
+          controller: c,
+          child: component.content(exiting ? lastPayload : c.payload),
+        ),
+      button(
+        type: ButtonType.button,
+        attributes: {
+          'data-dialog-close': '',
+          if (c.pendingAction != null) ...{
+            'aria-disabled': 'true',
+            'aria-busy': 'true',
+          },
+          if (c.actionError('close') != null) 'data-error': '',
+        },
+        onClick: () => c.pressClose(
+          value: component.closeValue,
+          action: component.closeAction,
+        ),
+        [.text(component.closeLabel)],
+      ),
+      if (c.announcePending)
+        span(
+          attributes: {'role': 'status'},
+          [.text(component.pendingAnnouncement)],
+        ),
+    ];
+    return div([
+      if (component.trigger case final label?)
+        SdkDialogTrigger(
+          id: '$id-trigger',
+          dialogId: id,
+          label: label,
+          controller: c,
+          payload: component.payload,
+          shortcut: component.triggerShortcut,
+        ),
+      SdkPortal(
+        container: component.container,
+        onMount: applyNative,
+        child: Component.element(
+          tag: 'dialog',
+          id: id,
+          attributes: {
+            ...component.dialogAttributes,
+            'data-presentation': sheet ? 'sheet' : 'dialog',
+            if (sheet)
+              'style':
+                  '${component.dialogAttributes["style"] ?? ""};position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:100%;box-sizing:border-box',
+
+            // Preserve the browser-owned attribute when Jaspr patches a resized modal.
+            if (c.isOpen) 'data-open': '' else 'data-closed': '',
+            if (exiting) 'inert': '',
+            if (layer.managed) 'popover': 'manual',
+            if (kIsWeb && (c.isOpen || exiting) && element?.open == true)
+              'open': '',
+            'aria-labelledby': '$id-title',
+            if (component.modal || c.alert) 'aria-modal': 'true',
+            if (c.alert) 'role': 'alertdialog',
+            if (component.description != null)
+              'aria-describedby': '$id-description',
+          },
+          events: {
+            'keydown': (e) {
+              final event = e as web.KeyboardEvent;
+              if ((layer.managed && layer.top ||
+                      !component.modal && !c.alert) &&
+                  event.key == 'Escape' &&
+                  !event.defaultPrevented) {
+                event.preventDefault();
+                c.close(reason: PopupReason.escapeKey);
+              }
+            },
+            'cancel': (e) {
+              e.preventDefault();
+              c.close(reason: PopupReason.escapeKey);
+            },
+            'pointerdown': (e) => backdropDown = outside(e as web.MouseEvent),
+            'click': (e) {
+              if (backdropDown && outside(e as web.MouseEvent))
+                c.close(reason: PopupReason.outsidePress);
+              backdropDown = false;
+            },
+            'close': (_) {
+              if (c.isOpen && element?.open == false) {
+                if (!c.close(reason: PopupReason.closePress)) applyNative();
+              }
+            },
+          },
+          children: component.panelBuilder?.call(parts) ?? parts,
+        ),
+      ),
+    ]);
+  }
+}
+
+class SdkDialogTrigger<P, R> extends StatefulComponent {
+  const SdkDialogTrigger({
+    super.key,
+    required this.id,
+    required this.dialogId,
+    required this.label,
+    required this.controller,
+    this.payload,
+    this.shortcut,
+    this.disabled = false,
+    this.focusableWhenDisabled = false,
+  });
+  final String id, dialogId, label;
+  final String? shortcut;
+  final P? payload;
+  final bool disabled, focusableWhenDisabled;
+  final DialogController<P, R> controller;
+  @override
+  State<SdkDialogTrigger<P, R>> createState() => _DialogTrigger<P, R>();
+}
+
+class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
+  late final key = ((web.KeyboardEvent event) {
+    final w = component,
+        keys = w.shortcut,
+        el = web.document.getElementById(w.id) as web.HTMLElement?;
+    if (keys == null ||
+        el == null ||
+        w.disabled ||
+        event.repeat ||
+        event.defaultPrevented ||
+        el.matches(':disabled') ||
+        el.closest('[inert],[hidden]') != null)
+      return;
+    final layer = web.document.activeElement?.closest(':modal');
+    if (layer != null && layer.id != w.dialogId && !layer.contains(el)) return;
+    final press = shortcutPress(event);
+    if (press.inInput && !press.control && !press.alt && !press.meta ||
+        !matchesShortcut(press, keys, apple: appleShortcuts))
+      return;
+    event.preventDefault();
+    if (w.controller.isOpen)
+      w.controller.close(reason: PopupReason.shortcut);
+    else {
+      el.focus();
+      w.controller.open(payload: w.payload, reason: PopupReason.shortcut);
+    }
+  }).toJS;
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb && component.shortcut != null)
+      web.document.addEventListener('keydown', key);
+  }
+
+  @override
+  void didUpdateComponent(SdkDialogTrigger<P, R> old) {
+    super.didUpdateComponent(old);
+    if (!kIsWeb) return;
+    if (old.shortcut == null && component.shortcut != null)
+      web.document.addEventListener('keydown', key);
+    if (old.shortcut != null && component.shortcut == null)
+      web.document.removeEventListener('keydown', key);
+  }
+
+  @override
+  void dispose() {
+    if (kIsWeb) web.document.removeEventListener('keydown', key);
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    final w = component;
+    return ControllerView(
+      controller: w.controller,
+      builder: () => button(
+        id: w.id,
+        type: ButtonType.button,
+        disabled: w.disabled && !w.focusableWhenDisabled,
+        attributes: {
+          'aria-haspopup': 'dialog',
+          'aria-expanded': '${w.controller.isOpen}',
+          'aria-controls': w.dialogId,
+          if (w.disabled) 'aria-disabled': 'true',
+          if (w.shortcut != null)
+            'aria-keyshortcuts': ariaKeyshortcuts(
+              w.shortcut!,
+              apple: appleShortcuts,
+            ),
+        },
+        onClick: () {
+          if (!w.disabled)
+            w.controller.open(
+              payload: w.payload,
+              reason: PopupReason.triggerPress,
+            );
+        },
+        [.text(w.label)],
+      ),
+    );
+  }
+}
+
+/// Mount once inside the app's view to answer queued confirmation requests.
+class SdkConfirmHost extends StatefulComponent {
+  const SdkConfirmHost({
+    super.key,
+    required this.child,
+    this.queue,
+    required this.id,
+  });
+  final Component child;
+  final ConfirmQueue<ConfirmOptions>? queue;
+  final String id;
+  @override
+  State<SdkConfirmHost> createState() => _ConfirmHost();
+}
+
+class _ConfirmScope extends InheritedComponent {
+  const _ConfirmScope(this.queue, {required super.child});
+  final ConfirmQueue<ConfirmOptions> queue;
+  @override
+  bool updateShouldNotify(_ConfirmScope old) => queue != old.queue;
+}
+
+Future<bool> sdkConfirm(BuildContext context, ConfirmOptions options) {
+  final scope = context.dependOnInheritedComponentOfExactType<_ConfirmScope>();
+  if (scope == null)
+    throw StateError('Mount SdkConfirmHost above the requesting control.');
+  return scope.queue(options);
+}
+
+class _ConfirmHost extends State<SdkConfirmHost> {
+  final _localQueue = ConfirmQueue<ConfirmOptions>();
+  ConfirmQueue<ConfirmOptions> get queue => component.queue ?? _localQueue;
+  @override
+  Component build(BuildContext context) {
+    final controller = queue.controller;
+    final dialog = ControllerView(
+      controller: controller,
+      builder: () {
+        final options = controller.payload;
+        return SdkDialog<ConfirmOptions, String>(
+          id: component.id,
+          controller: controller,
+          title: options?.title ?? '',
+          description: options?.description,
+          closeLabel: options?.cancelLabel ?? 'Cancel',
+          initialFocusSelector: '[data-dialog-close]',
+          content: (question) => button(
+            type: ButtonType.button,
+            onClick: () => controller.close(
+              value: 'confirm',
+              reason: PopupReason.closePress,
+            ),
+            [.text(question!.confirmLabel)],
+          ),
+        );
+      },
+    );
+    return _ConfirmScope(
+      queue,
+      child: Component.fragment([component.child, dialog]),
+    );
+  }
+}

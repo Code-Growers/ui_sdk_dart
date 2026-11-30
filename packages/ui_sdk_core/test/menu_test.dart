@@ -1,0 +1,141 @@
+import 'dart:async';
+import 'package:test/test.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+void main() {
+  test(
+    'menubar does not open a second menu when the first vetoes or awaits its owner',
+    () {
+      var veto = true;
+      final first = SdkMenuController(
+        const [MenuEntry('one', 'One')],
+        controlledOpen: true,
+        onOpenChange: (change) {
+          if (veto) change.cancel();
+        },
+      );
+      final second = SdkMenuController(const [MenuEntry('two', 'Two')]);
+      final bar = MenubarController([
+        MenubarEntry('first', 'First', first),
+        MenubarEntry('second', 'Second', second),
+      ]);
+      expect(second.setOpen(true), false);
+      expect((first.open, second.open, bar.open), (true, false, 'first'));
+      veto = false;
+      expect(second.setOpen(true), false);
+      first.syncOpen(false);
+      expect(second.setOpen(true), true);
+      expect((first.open, second.open, bar.open), (false, true, 'second'));
+      bar.dispose();
+    },
+  );
+
+  test('controlled menu requests, dismissal refusal and item vetoes', () async {
+    var actions = 0;
+    final refused = <MenuReason>[], requests = <bool>[];
+    final c = SdkMenuController(
+      [
+        MenuEntry('stay', 'Stay', onSelect: (e) => e.cancel()),
+        const MenuEntry('run', 'Run'),
+      ],
+      controlledOpen: false,
+      onOpenChange: (e) => requests.add(e.value),
+      dismissible: false,
+      onDismissAttempt: refused.add,
+      onAction: (_) {
+        actions++;
+      },
+    );
+    expect(c.setOpen(true), true);
+    expect(c.open, false);
+    c.syncOpen(true);
+    expect(c.setOpen(false, reason: MenuReason.escape), false);
+    expect(refused, [MenuReason.escape]);
+    await c.choose();
+    expect(actions, 0);
+    await c.choose('run');
+    expect(actions, 1);
+    expect(requests, [true, false]);
+    expect(c.open, true);
+    c.syncOpen(false);
+    expect(c.active, isNull);
+  });
+
+  test(
+    'submenu choices, disabled traversal and cancellable checkbox changes',
+    () async {
+      final c = SdkMenuController(
+        const [
+          MenuEntry('off', 'Off', disabled: true),
+          MenuEntry(
+            'more',
+            'More',
+            kind: MenuEntryKind.submenu,
+            children: [
+              MenuEntry(
+                'check',
+                'Check',
+                kind: MenuEntryKind.checkbox,
+                closeOnSelect: false,
+              ),
+              MenuEntry('next', 'Next'),
+            ],
+          ),
+        ],
+        onCheckedChange: (_, change) {
+          if (!change.value) change.cancel();
+        },
+      );
+      c.setOpen(true);
+      expect(c.active, 'more');
+      await c.choose();
+      expect(c.active, 'check');
+      await c.choose();
+      await c.choose();
+      expect(c.checked(c.items.first), true);
+      c.type('n');
+      expect(c.active, 'next');
+      c.back();
+      expect(c.active, 'more');
+    },
+  );
+  test('an older async action cannot close a reopened menu', () async {
+    final work = Completer<void>();
+    int calls = 0;
+    final c = SdkMenuController(
+      const [MenuEntry('run', 'Run')],
+      onAction: (_) {
+        calls++;
+        return work.future;
+      },
+    );
+    c.setOpen(true);
+    final pending = c.choose();
+    await c.choose();
+    expect(calls, 1);
+    expect(c.pending('run'), true);
+    c.setOpen(false);
+    c.setOpen(true);
+    work.complete();
+    await pending;
+    expect(c.open, true);
+    expect(c.pending('run'), false);
+  });
+  test('open menubar switches across disabled triggers', () {
+    final a = SdkMenuController(const [MenuEntry('one', 'One')]),
+        b = SdkMenuController(const [MenuEntry('two', 'Two')]);
+    final bar = MenubarController([
+      MenubarEntry('a', 'A', a),
+      MenubarEntry('skip', 'Skip', SdkMenuController([]), disabled: true),
+      MenubarEntry('b', 'B', b),
+    ]);
+    bar.activate('a', openMenu: true);
+    bar.move(1);
+    expect(a.open, false);
+    expect(b.open, true);
+    expect(bar.active, 'b');
+    b.setOpen(false);
+    expect(bar.open, null);
+    bar.dispose();
+  });
+}

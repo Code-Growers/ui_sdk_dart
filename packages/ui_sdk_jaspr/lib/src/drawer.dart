@@ -1,0 +1,634 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+import 'dialog.dart';
+
+enum DrawerDriver { auto, pointer, scrollSnap }
+
+class SdkDrawer<P, R> extends StatefulComponent {
+  const SdkDrawer({
+    super.key,
+    required this.id,
+    this.container,
+    required this.title,
+    required this.trigger,
+    required this.controller,
+    required this.content,
+    this.payload,
+    this.maxExtent,
+    this.driver = DrawerDriver.auto,
+    this.description,
+    this.triggerShortcut,
+    this.pendingAnnouncement = 'Loading',
+    this.closeAction,
+    this.closeValue,
+    this.persistentElements = const [],
+    this.resolvePersistentElements,
+    this.initialFocusSelector,
+    this.finalFocusSelector,
+    this.keepMounted = false,
+    this.themeColor = false,
+    this.preventEdgeSwipe = false,
+
+    this.onOpenChangeComplete,
+    this.handleLabel = 'Resize drawer',
+    this.closeLabel = 'Close',
+  });
+  final String? container;
+  final String id, title, trigger, handleLabel, closeLabel;
+  final P? payload;
+  final String? description, triggerShortcut;
+  final String pendingAnnouncement;
+  final FutureOr<void> Function()? closeAction;
+  final R? closeValue;
+  final List<String> persistentElements;
+  final Iterable<web.Element> Function()? resolvePersistentElements;
+  final String? initialFocusSelector, finalFocusSelector;
+  final bool keepMounted, themeColor, preventEdgeSwipe;
+  final DrawerDriver driver;
+  final double? maxExtent;
+  final void Function(bool)? onOpenChangeComplete;
+  final DrawerController<P, R> controller;
+  final Component Function(P?) content;
+  @override
+  State<SdkDrawer<P, R>> createState() => _Drawer<P, R>();
+}
+
+class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
+  DrawerController<P, R> get c => component.controller;
+  final tint = _ThemeColor();
+  late final edgeTouch = ((web.TouchEvent e) {
+    if (!c.isOpen || !component.preventEdgeSwipe || !e.cancelable) return;
+    final touch = e.touches.item(0);
+    if (touch == null ||
+        (touch.clientX > 24 && touch.clientX < web.window.innerWidth - 24))
+      return;
+    final host = web.document.getElementById(component.id);
+    if (host?.contains(e.target as web.Node?) == true) e.preventDefault();
+  }).toJS;
+  int? pointer;
+  double last = 0, lastTime = 0, speed = 0;
+  web.ResizeObserver? observer;
+  final observed = <web.Element>{};
+  bool get scrollSnap =>
+      c.side == DrawerSide.bottom &&
+      (component.driver == DrawerDriver.scrollSnap ||
+          component.driver == DrawerDriver.auto &&
+              c.modalAbove == null &&
+              c.expandOnScroll &&
+              kIsWeb &&
+              web.window.matchMedia('(pointer: coarse)').matches);
+  void measureBody() {
+    if (!mounted ||
+        !kIsWeb ||
+        !c.isOpen ||
+        !c.points.any((p) => p.unit == DrawerSnapUnit.content))
+      return;
+    final frame =
+        web.document.getElementById(
+              scrollSnap ? '${component.id}-surface' : component.id,
+            )
+            as web.HTMLElement?;
+    if (frame == null || frame.offsetWidth == 0) return;
+    final children = frame.children,
+        parts = <web.HTMLElement>{
+          for (var i = 0; i < children.length; i++)
+            children.item(i) as web.HTMLElement,
+        };
+    double px(String value) => double.tryParse(value.replaceAll('px', '')) ?? 0;
+    final style = web.window.getComputedStyle(frame);
+    final height =
+        parts.fold(0.0, (sum, el) {
+          final css = web.window.getComputedStyle(el);
+          return sum +
+              el.offsetHeight +
+              px(css.marginTop) +
+              px(css.marginBottom);
+        }) +
+        px(style.paddingTop) +
+        px(style.paddingBottom) +
+        px(style.borderTopWidth) +
+        px(style.borderBottomWidth);
+    if (c.vertical) {
+      c.measureContent(height);
+    } else {
+      // Stretched block children inherit the current snap's width. Measure the
+      // intrinsic border box and restore the active snap before the next paint.
+      final width = frame.style.width;
+      try {
+        frame.style.width = 'max-content';
+        c.measureContent(frame.getBoundingClientRect().width);
+      } finally {
+        frame.style.width = width;
+      }
+    }
+    observer ??= web.ResizeObserver((() => measureBody()).toJS);
+    for (final old in observed.difference(parts)) observer!.unobserve(old);
+    for (final part in parts.difference(
+      observed.whereType<web.HTMLElement>().toSet(),
+    ))
+      observer!.observe(part);
+    observed
+      ..clear()
+      ..addAll(parts);
+  }
+
+  bool moved = false;
+  late final resize = ((web.Event _) => measure()).toJS;
+  void measure() {
+    if (!mounted) return;
+    final screen = (c.vertical ? web.window.innerHeight : web.window.innerWidth)
+        .toDouble();
+    final font = web.window
+        .getComputedStyle(web.document.documentElement!)
+        .fontSize;
+    c.measure(
+      screen,
+      math.min(screen, component.maxExtent ?? screen),
+      rootFont: double.tryParse(font.replaceAll('px', '')) ?? 16,
+    );
+  }
+
+  bool get rtl =>
+      web.window
+          .getComputedStyle(web.document.getElementById(component.id)!)
+          .direction ==
+      'rtl';
+  void update() {
+    if (kIsWeb) syncTint();
+    setState(() {});
+  }
+
+  bool guardingEdges = false;
+  void syncTint() {
+    if (!mounted || !kIsWeb) return;
+    final guard = component.preventEdgeSwipe && c.isOpen;
+    if (guard != guardingEdges) {
+      guardingEdges = guard;
+      if (guard) {
+        web.document.addEventListener(
+          'touchstart',
+          edgeTouch,
+          web.AddEventListenerOptions(passive: false),
+        );
+      } else {
+        web.document.removeEventListener('touchstart', edgeTouch);
+      }
+    }
+    if (!component.themeColor || !c.isOpen) {
+      tint.release();
+    } else if (!c.dragging) {
+      tint.write(c.outlet.dim * c.physics.dim);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(update);
+    if (kIsWeb) {
+      syncTint();
+      web.window.addEventListener('resize', resize);
+      context.binding.addPostFrameCallback(measure);
+    }
+  }
+
+  @override
+  void didUpdateComponent(SdkDrawer<P, R> old) {
+    super.didUpdateComponent(old);
+    if (old.controller != c) {
+      old.controller.removeListener(update);
+      c.addListener(update);
+    }
+    if (kIsWeb) {
+      syncTint();
+      context.binding.addPostFrameCallback(measure);
+    }
+  }
+
+  @override
+  void dispose() {
+    tint.release();
+    if (kIsWeb) web.document.removeEventListener('touchstart', edgeTouch);
+    observer?.disconnect();
+    c.removeListener(update);
+    if (kIsWeb) web.window.removeEventListener('resize', resize);
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    if (kIsWeb) context.binding.addPostFrameCallback(measureBody);
+    final edge = switch (c.side) {
+      DrawerSide.start => 'inset-inline-start',
+      DrawerSide.end => 'inset-inline-end',
+      _ => c.side.name,
+    };
+    final dimension = c.vertical ? 'height' : 'width',
+        cross = c.vertical ? 'width' : 'height';
+    final motion = c.motion;
+    final transition =
+        motion != null &&
+            motion.to == c.extent &&
+            !c.dragging &&
+            kIsWeb &&
+            !web.window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'transition:$dimension ${motion.duration.inMilliseconds}ms ${motion.cssEasing};'
+        : '';
+    return SdkDialog<P, R>(
+      id: component.id,
+      container: component.container,
+      title: component.title,
+      description: component.description,
+      triggerShortcut: component.triggerShortcut,
+      pendingAnnouncement: component.pendingAnnouncement,
+      closeAction: component.closeAction,
+      closeValue: component.closeValue,
+      persistentElements: component.persistentElements,
+      resolvePersistentElements: component.resolvePersistentElements,
+      initialFocusSelector: component.initialFocusSelector,
+      finalFocusSelector: component.finalFocusSelector,
+      keepMounted: component.keepMounted,
+
+      trigger: component.trigger,
+      controller: c,
+      modal: c.isModal,
+      payload: component.payload,
+      closeLabel: component.closeLabel,
+      onOpenChangeComplete: component.onOpenChangeComplete,
+      panelBuilder: scrollSnap
+          ? (children) => [
+              _ScrollSheet(id: component.id, controller: c, children: children),
+            ]
+          : null,
+      dialogAttributes: {
+        'data-driver': scrollSnap ? 'scroll-snap' : 'pointer',
+        'data-slot': 'drawer-content',
+        'data-side': c.side.name,
+        if (c.dragging) 'data-dragging': '',
+        'style': scrollSnap
+            ? 'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;background:transparent;margin:0;padding:0;border:0;pointer-events:none'
+            : '${transition}position:fixed;margin:0;inset:auto;$edge:0;${c.vertical ? 'inset-inline-start' : 'top'}:0;box-sizing:border-box;$dimension:${c.extent}px;$cross:100%;max-width:100%;max-height:100%;overflow:auto',
+      },
+      content: (p) => div(
+        events: {
+          'wheel': (event) {
+            final e = event as web.WheelEvent;
+            if (!scrollSnap &&
+                !e.ctrlKey &&
+                c.expandFromScroll(c.vertical ? e.deltaY : e.deltaX))
+              e.preventDefault();
+          },
+        },
+        [
+          button(
+            type: ButtonType.button,
+            attributes: {
+              'data-slot': 'drawer-handle',
+              'aria-controls': component.id,
+              'style': scrollSnap ? 'touch-action:pan-y' : 'touch-action:none',
+            },
+            events: {
+              'keydown': (event) {
+                final e = event as web.KeyboardEvent;
+                if (c.key(e.key, rtl: rtl)) e.preventDefault();
+              },
+              'pointerdown': (event) {
+                final e = event as web.PointerEvent;
+                if (scrollSnap || pointer != null || e.button != 0) return;
+                pointer = e.pointerId;
+                moved = false;
+                lastTime = e.timeStamp;
+                speed = 0;
+                last = (c.vertical ? e.clientY : e.clientX).toDouble();
+                (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
+                c.startDrag();
+              },
+              'pointermove': (event) {
+                final e = event as web.PointerEvent;
+                if (pointer != e.pointerId) return;
+                final pos = c.vertical ? e.clientY : e.clientX;
+                if ((pos - last).abs() < 3 && !moved) return;
+                moved = true;
+                if (e.timeStamp > lastTime)
+                  speed = (pos - last) / (e.timeStamp - lastTime);
+                lastTime = e.timeStamp;
+                c.dragBy(pos - last, rtl: rtl);
+                last = pos.toDouble();
+              },
+              'pointerup': (event) {
+                if (pointer != (event as web.PointerEvent).pointerId) return;
+                pointer = null;
+                c.endDrag(
+                  cancel: !moved,
+                  velocity: event.timeStamp - lastTime <= 70 ? speed : 0,
+                  rtl: rtl,
+                );
+              },
+              'lostpointercapture': (event) {
+                if (pointer != (event as web.PointerEvent).pointerId) return;
+                pointer = null;
+                c.endDrag(cancel: true);
+              },
+            },
+            onClick: () {
+              if (!moved)
+                c.step(1, cycle: true, reason: DrawerSnapReason.handle);
+              moved = false;
+            },
+            [.text(component.handleLabel)],
+          ),
+          component.content(p),
+        ],
+      ),
+    );
+  }
+}
+
+/// Styles the application shell or another element alongside a drawer.
+class SdkDrawerOutlet extends StatefulComponent {
+  const SdkDrawerOutlet({
+    super.key,
+    required this.controller,
+    required this.child,
+    this.keyframes = const {},
+  });
+  final DrawerController controller;
+  final Component child;
+  final Map<String, List<Object>> keyframes;
+  @override
+  State<SdkDrawerOutlet> createState() => _DrawerOutlet();
+}
+
+class _DrawerOutlet extends State<SdkDrawerOutlet> {
+  final node = GlobalNodeKey<web.HTMLElement>();
+  web.Animation? animation;
+  int? frame;
+  SpringMotion? motion;
+  void seek(double extent) {
+    final el = node.currentNode;
+    if (el == null) return;
+    final state = component.controller.outletAt(extent);
+    el.style.setProperty('--drawer-progress', '${state.progress}');
+    el.style.setProperty('--drawer-dim', '${state.dim}');
+    el.style.setProperty('--drawer-expand', '${state.expand}');
+    if (!state.open) {
+      animation?.cancel();
+      animation = null;
+      return;
+    }
+    if (component.keyframes.isEmpty) return;
+    animation ??= el.animate(
+      component.keyframes.jsify() as JSObject,
+      {'duration': 1000, 'fill': 'both'}.jsify()!,
+    )..pause();
+    animation!.currentTime = (1000 * state.expand).toJS;
+  }
+
+  void changed() {
+    setState(() {});
+    if (!kIsWeb) return;
+    final c = component.controller, next = candidateMotion;
+    if (next != null && next == motion) {
+      if (frame == null) seek(c.extent);
+      return;
+    }
+    stopFrame();
+    motion = next;
+    if (next == null ||
+        web.window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      seek(c.extent);
+      return;
+    }
+    final start = web.window.performance.now();
+    void tick(double timestamp) {
+      if (!mounted || motion != next) return;
+      final elapsed = timestamp - start;
+      if (elapsed >= next.duration.inMilliseconds) {
+        frame = null;
+        seek(c.extent);
+        return;
+      }
+      seek(next.position(elapsed));
+      frame = web.window.requestAnimationFrame(tick.toJS);
+    }
+
+    frame = web.window.requestAnimationFrame(tick.toJS);
+  }
+
+  SpringMotion? get candidateMotion =>
+      component.controller.isOpen && !component.controller.dragging
+      ? component.controller.motion
+      : null;
+  void stopFrame() {
+    if (frame case final id?) web.window.cancelAnimationFrame(id);
+    frame = null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    component.controller.addListener(changed);
+    if (kIsWeb)
+      context.binding.addPostFrameCallback(() {
+        if (mounted) seek(component.controller.extent);
+      });
+  }
+
+  @override
+  void didUpdateComponent(SdkDrawerOutlet old) {
+    super.didUpdateComponent(old);
+    if (old.controller != component.controller) {
+      old.controller.removeListener(changed);
+      component.controller.addListener(changed);
+    }
+    if (old.controller != component.controller ||
+        old.keyframes != component.keyframes) {
+      stopFrame();
+      animation?.cancel();
+      animation = null;
+      if (kIsWeb)
+        context.binding.addPostFrameCallback(() {
+          if (mounted) seek(component.controller.extent);
+        });
+    }
+  }
+
+  @override
+  void dispose() {
+    component.controller.removeListener(changed);
+    stopFrame();
+    animation?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    final state = component.controller.outlet;
+    return div(
+      key: node,
+      attributes: {
+        'data-slot': 'drawer-outlet',
+        if (state.open) 'data-open': '' else 'data-closed': '',
+        'style':
+            '--drawer-progress:${state.progress};--drawer-dim:${state.dim};--drawer-expand:${state.expand}',
+      },
+      [component.child],
+    );
+  }
+}
+
+/// Compose the shades of nested drawers from the page's original colors.
+class _ThemeColor {
+  static final _shades = <_ThemeColor, double>{};
+  static final _originals = <web.HTMLMetaElement, (String, List<double?>)>{};
+  void write(double shade) {
+    shade = (shade * 100).round() / 100;
+    if (_shades[this] == shade) return;
+    if (_shades.isEmpty) {
+      final metas = web.document.querySelectorAll('meta[name="theme-color"]');
+      for (var i = 0; i < metas.length; i++) {
+        final meta = metas.item(i)! as web.HTMLMetaElement;
+        final color = SdkColor.parse(meta.content);
+        if (color != null)
+          _originals[meta] = (
+            meta.content,
+            color.toGamut().convert(SdkColorSpace.srgb).coords,
+          );
+      }
+    }
+    _shades[this] = shade;
+    _apply();
+  }
+
+  void release() {
+    if (_shades.remove(this) == null) return;
+    _apply();
+    if (_shades.isEmpty) _originals.clear();
+  }
+
+  static void _apply() {
+    final light = _shades.values.fold(1.0, (a, b) => a * (1 - b));
+    for (final item in _originals.entries) {
+      final (original, channels) = item.value;
+      item.key.content = light == 1
+          ? original
+          : 'rgb(${channels.map((c) => ((c ?? 0) * light * 255).round()).join(" ")})';
+    }
+  }
+}
+
+class _ScrollSheet extends StatefulComponent {
+  const _ScrollSheet({
+    required this.id,
+    required this.controller,
+    required this.children,
+  });
+  final String id;
+  final DrawerController controller;
+  final List<Component> children;
+  @override
+  State<_ScrollSheet> createState() => _ScrollSheetState();
+}
+
+class _ScrollSheetState extends State<_ScrollSheet> {
+  final key = GlobalNodeKey<web.HTMLElement>();
+  Timer? idle;
+  DrawerController get c => component.controller;
+  double get minimum => c.dismissible ? 0 : c.resolve(c.ordered.first);
+  bool moving = false;
+  // Browsers round some scroll positions to device pixels.
+  bool near(double a, double b) => (a - b).abs() < 1;
+  void align() {
+    if (!mounted || !c.isOpen || moving) return;
+    final host = key.currentNode;
+    if (host == null) return;
+    final desired = c.resolve(c.snap) - minimum;
+    if (!near(host.scrollTop, desired)) host.scrollTop = desired;
+  }
+
+  void scroll() {
+    final host = key.currentNode;
+    if (!c.isOpen || host == null) return;
+    final extent = minimum + host.scrollTop;
+    if (!moving) {
+      if (near(c.extent, extent)) return;
+      moving = true;
+      c.startDrag();
+    }
+    c.dragBy(c.extent - extent);
+    idle?.cancel();
+    idle = Timer(const Duration(milliseconds: 160), settle);
+  }
+
+  void settle() {
+    if (!moving) return;
+    idle?.cancel();
+    moving = false;
+    c.endDrag();
+    align();
+  }
+
+  @override
+  void dispose() {
+    idle?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    if (kIsWeb) context.binding.addPostFrameCallback(align);
+    final largest = c.resolve(c.ordered.last);
+    final max = largest - minimum;
+    return div(
+      key: key,
+      attributes: {
+        'data-slot': 'drawer-viewport',
+        'style':
+            'position:absolute;inset:0;overflow-y:scroll;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;pointer-events:${c.isModal ? "auto" : "none"}',
+      },
+      events: {
+        'scroll': (_) => scroll(),
+        'scrollend': (_) => settle(),
+        'click': (e) {
+          if (e.target == e.currentTarget && c.isModal)
+            c.close(reason: PopupReason.outsidePress);
+        },
+      },
+      [
+        div(
+          attributes: {
+            'aria-hidden': 'true',
+            'style': 'height:calc(100% + ${max}px);pointer-events:none',
+          },
+          [],
+        ),
+        for (final stop in {
+          if (c.dismissible) 0.0,
+          ...c.ordered.map(c.resolve),
+        })
+          div(
+            attributes: {
+              'aria-hidden': 'true',
+              'style':
+                  'position:absolute;top:${stop - minimum}px;height:1px;width:1px;scroll-snap-align:start;pointer-events:none',
+            },
+            [],
+          ),
+        div(
+          id: '${component.id}-surface',
+          attributes: {
+            'data-slot': 'drawer-surface',
+            'style':
+                'position:absolute;top:calc(100% - ${minimum}px);width:100%;height:${largest}px;box-sizing:border-box;pointer-events:auto;background:Canvas;color:CanvasText;overflow-y:${near(c.extent, largest) ? "auto" : "hidden"}',
+          },
+          component.children,
+        ),
+      ],
+    );
+  }
+}

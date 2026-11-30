@@ -1,0 +1,339 @@
+import 'primitive.dart' show SdkObservationScope;
+import 'dart:async';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+class SdkOtpInput extends StatefulComponent {
+  const SdkOtpInput({
+    super.key,
+    required this.id,
+    required this.label,
+    required this.controller,
+    this.name,
+    this.form,
+    this.required = false,
+    this.inputMode,
+    this.autoComplete = 'one-time-code',
+    this.textAlign = 'start',
+    this.slotBuilder,
+  });
+  final String id, label, autoComplete, textAlign;
+  final String? name, form, inputMode;
+  final bool required;
+  final OtpController controller;
+  final Component Function(int, OtpSlot)? slotBuilder;
+  @override
+  State<SdkOtpInput> createState() => _OtpState();
+}
+
+class _OtpState extends State<SdkOtpInput> {
+  final observation = ValueObservationBinding<String>();
+  OtpController get c => component.controller;
+  web.HTMLInputElement? get el =>
+      web.document.getElementById(component.id) as web.HTMLInputElement?;
+  int request = 0;
+  bool composing = false, pushBadge = false;
+  web.MutationObserver? badgeObserver;
+  late final resize = ((web.Event _) => checkBadge()).toJS;
+  void checkBadge() {
+    if (!mounted) return;
+    final root = el?.parentElement;
+    final badge = web.document.querySelector(
+      '[data-lastpass-icon-root],com-1password-button,[data-dashlanecreated]',
+    );
+    final next =
+        root != null &&
+        badge != null &&
+        root.getBoundingClientRect().right + 40 <= web.window.innerWidth;
+    if (next != pushBadge) setState(() => pushBadge = next);
+  }
+
+  void watchBadge(bool focused) {
+    badgeObserver?.disconnect();
+    web.window.removeEventListener('resize', resize);
+    if (focused) {
+      final observer = badgeObserver ??= web.MutationObserver(
+        (() {
+          checkBadge();
+        }).toJS,
+      );
+      final body = web.document.body;
+      if (body != null)
+        observer.observe(
+          body,
+          web.MutationObserverInit(childList: true, subtree: true),
+        );
+      web.window.addEventListener('resize', resize);
+      checkBadge();
+    } else if (pushBadge) {
+      setState(() => pushBadge = false);
+    }
+  }
+
+  void sync() {
+    final input = el;
+    if (input == null || composing) return;
+    if (input.value != c.value) input.value = c.value;
+    if (c.focused &&
+        (input.selectionStart != c.selection.start ||
+            input.selectionEnd != c.selection.end))
+      input.setSelectionRange(c.selection.start, c.selection.end);
+  }
+
+  void refresh() {
+    if (kIsWeb) {
+      if (request != c.focusRequest) {
+        request = c.focusRequest;
+        el?.focus();
+      }
+      sync();
+    }
+    setState(() {});
+  }
+
+  void read() {
+    final input = el;
+    if (input != null && c.focused && !composing)
+      c.select(input.selectionStart ?? 0, input.selectionEnd ?? 0);
+  }
+
+  void edit(OtpReason reason) {
+    final input = el;
+    if (input == null || composing) return;
+    final text = input.value;
+    if (text != c.value &&
+        !c.edit(text, input.selectionStart ?? text.length, reason: reason) &&
+        text.length >= c.length &&
+        text != c.value) {
+      final code = c.normalizeInsertion(text);
+      if (code != null && code != text && code.length == c.length)
+        c.edit(code, code.length, reason: reason);
+    }
+    sync();
+  }
+
+  late final reset = ((web.Event event) {
+    if (event.target != el?.form) return;
+    scheduleMicrotask(() {
+      if (mounted && !event.defaultPrevented) {
+        c.reset();
+        sync();
+      }
+    });
+  }).toJS;
+  late final selection = ((web.Event _) {
+    if (web.document.activeElement == el) read();
+  }).toJS;
+  @override
+  void initState() {
+    super.initState();
+    request = c.focusRequest;
+    c.addListener(refresh);
+    if (kIsWeb) {
+      context.binding.addPostFrameCallback(() {
+        if (!mounted) return;
+        final input = el;
+        if (input == null) return;
+        if (!c.controlled && input.value.isNotEmpty && input.value != c.value) {
+          c.edit(input.value, input.value.length, reason: OtpReason.restore);
+        }
+        sync();
+      });
+      web.document.addEventListener('reset', reset, true.toJS);
+      web.document.addEventListener('selectionchange', selection);
+    }
+  }
+
+  @override
+  void didUpdateComponent(SdkOtpInput old) {
+    super.didUpdateComponent(old);
+    if (old.controller != c) {
+      old.controller.removeListener(refresh);
+      request = c.focusRequest;
+      c.addListener(refresh);
+      if (kIsWeb)
+        context.binding.addPostFrameCallback(() {
+          if (mounted) sync();
+        });
+    }
+  }
+
+  @override
+  void dispose() {
+    observation.dispose();
+    c.removeListener(refresh);
+    if (kIsWeb) {
+      badgeObserver?.disconnect();
+      web.window.removeEventListener('resize', resize);
+      web.document.removeEventListener('reset', reset, true.toJS);
+      web.document.removeEventListener('selectionchange', selection);
+    }
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    observation.bind(
+      SdkObservationScope.of(context),
+      c,
+      component: 'otp-input',
+      key: 'value',
+      action: 'setValue',
+      extraActions: () => {'clear': (args) => args.isEmpty && c.clear()},
+      label: component.label,
+      read: () => c.value,
+      write: c.setValue,
+      locked: () => true,
+    );
+
+    final w = component, slots = c.slots;
+    return div(
+      attributes: {
+        'data-slot': 'otp-input-root',
+        'style': 'position:relative;display:inline-flex',
+        if (c.complete) 'data-complete': '',
+        if (c.focused) 'data-focused': '',
+        if (c.disabled) 'data-disabled': '',
+      },
+      [
+        div(
+          attributes: {
+            'aria-hidden': 'true',
+            'data-slot': 'otp-input-group',
+            'style': 'display:flex',
+          },
+          [
+            for (final (i, slot) in slots.indexed)
+              span(
+                id: '${w.id}-slot-$i',
+                attributes: {
+                  'data-slot': 'otp-input-slot',
+                  if (slot.active) 'data-active': '',
+                  if (slot.caret) 'data-caret': '',
+                },
+                [
+                  w.slotBuilder?.call(i, slot) ??
+                      Component.text(slot.character ?? '\u00a0'),
+                ],
+              ),
+          ],
+        ),
+        input(
+          id: w.id,
+          type: InputType.text,
+          name: w.name,
+          value: c.value,
+          disabled: c.disabled,
+          attributes: {
+            'data-slot': 'otp-input-control',
+            'aria-label': w.label,
+            'style':
+                'position:absolute;inset:0;width:${pushBadge ? 'calc(100% + 40px)' : '100%'};${pushBadge ? 'clip-path:inset(0 40px 0 0);' : ''}height:100%;opacity:0;text-align:${w.textAlign};box-sizing:border-box',
+            'autocomplete': w.autoComplete,
+            'inputmode':
+                w.inputMode ??
+                (c.pattern == OtpPattern.digits && c.customPattern == null
+                    ? 'numeric'
+                    : 'text'),
+            'maxlength': '${c.length}',
+            'minlength': '${c.length}',
+            'pattern': '${c.characterClass}{${c.length}}',
+            if (w.form != null) 'form': w.form!,
+            if (w.required) 'required': '',
+            if (c.readOnly) 'readonly': '',
+          },
+          events: {
+            'focus': (_) {
+              watchBadge(true);
+              c.didFocus(true);
+              sync();
+            },
+            'blur': (_) {
+              watchBadge(false);
+              c.didFocus(false);
+            },
+            'compositionstart': (_) => composing = true,
+            'compositionend': (_) {
+              composing = false;
+              edit(OtpReason.input);
+            },
+            'input': (event) {
+              final e = event as web.InputEvent;
+              if (e.isComposing) return;
+              edit(switch (e.inputType) {
+                'historyUndo' => OtpReason.undo,
+                'historyRedo' => OtpReason.redo,
+                _ => OtpReason.input,
+              });
+            },
+            'paste': (event) {
+              final text = (event as web.ClipboardEvent).clipboardData?.getData(
+                'text/plain',
+              );
+              if (text == null) return;
+              event.preventDefault();
+              read();
+              c.insert(text);
+              sync();
+            },
+            'beforeinput': (event) {
+              final e = event as web.InputEvent;
+              if (e.isComposing || composing || !e.cancelable) return;
+              final text = e.data;
+              if (text == null || !e.inputType.startsWith('insert')) return;
+              final clean = c.normalizeInsertion(text);
+              if (clean == null) {
+                e.preventDefault();
+                return;
+              }
+              if (clean != text || text.length > 1) {
+                e.preventDefault();
+                read();
+                c.insert(clean, reason: OtpReason.input);
+                sync();
+              }
+            },
+            'pointerdown': (event) {
+              final e = event as web.PointerEvent;
+              if (e.pointerType != 'mouse' || e.button != 0 || c.disabled)
+                return;
+              for (var i = 0; i < c.length; i++) {
+                final rect = web.document
+                    .getElementById('${w.id}-slot-$i')
+                    ?.getBoundingClientRect();
+                if (rect != null &&
+                    e.clientX >= rect.left &&
+                    e.clientX <= rect.right &&
+                    e.clientY >= rect.top &&
+                    e.clientY <= rect.bottom) {
+                  e.preventDefault();
+                  c.pressSlot(i);
+                  break;
+                }
+              }
+            },
+            'keydown': (event) {
+              final e = event as web.KeyboardEvent;
+              if (e.altKey ||
+                  e.shiftKey ||
+                  e.ctrlKey ||
+                  e.metaKey ||
+                  e.isComposing)
+                return;
+              if (c.key(
+                e.key,
+                rtl: web.window.getComputedStyle(el!).direction == 'rtl',
+              )) {
+                e.preventDefault();
+                sync();
+              }
+            },
+          },
+        ),
+      ],
+    );
+  }
+}

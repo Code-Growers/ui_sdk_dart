@@ -1,0 +1,405 @@
+import 'primitive.dart' show SdkObservationScope;
+import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
+import 'field.dart' show SdkFieldSet;
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'control.dart';
+import 'controller_view.dart';
+
+class SdkInput extends StatefulWidget {
+  const SdkInput({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.disabled = false,
+    this.readOnly = false,
+    this.secret = false,
+    this.multiline = false,
+    this.submitShortcut,
+    this.obscure = false,
+    this.focusNode,
+    this.onSubmitted,
+    this.autofillHints = const [],
+    this.required = false,
+    this.requiredMessage = 'This field is required.',
+    this.validator,
+    this.onSaved,
+  });
+  final TextareaSubmitShortcut? submitShortcut;
+  final String label;
+  final InputController controller;
+  final bool secret;
+  final bool disabled, readOnly, multiline, obscure;
+  final FocusNode? focusNode;
+  final ValueChanged<String>? onSubmitted;
+  final List<String> autofillHints;
+  final bool required;
+  final String requiredMessage;
+  final FormFieldValidator<String>? validator;
+  final FormFieldSetter<String>? onSaved;
+  @override
+  State<SdkInput> createState() => _InputState();
+}
+
+class _InputState extends State<SdkInput> {
+  final observation = InputObservationBinding();
+  ObservationRegistry? registry;
+  bool inheritedDisabled = false;
+  void observe() => observation.bind(
+    registry,
+    widget.controller,
+    component: widget.controller is PasswordController
+        ? 'password-input'
+        : widget.multiline
+        ? 'textarea'
+        : 'input',
+    label: widget.label,
+    locked: () => widget.disabled || widget.readOnly || inheritedDisabled,
+    secret:
+        widget.secret ||
+        widget.obscure ||
+        sensitiveAutofill(widget.autofillHints),
+  );
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    inheritedDisabled = SdkFieldSet.disabledOf(context);
+    registry = SdkObservationScope.of(context);
+    observe();
+  }
+
+  late final editor = TextEditingController(text: widget.controller.value);
+  final ownFocus = FocusNode();
+  final field = GlobalKey<FormFieldState<String>>();
+  bool resetting = false;
+  bool get disabled => widget.disabled || inheritedDisabled;
+  void sync() {
+    final value = widget.controller.value;
+    if (!resetting && field.currentState?.value != value)
+      field.currentState?.didChange(value);
+    if (editor.text != value)
+      editor.value = TextEditingValue(
+        text: value,
+        selection: TextSelection.collapsed(offset: value.length),
+      );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(sync);
+  }
+
+  @override
+  void didUpdateWidget(SdkInput old) {
+    super.didUpdateWidget(old);
+    observe();
+    if (old.controller != widget.controller) {
+      old.controller.removeListener(sync);
+      widget.controller.addListener(sync);
+      sync();
+    }
+  }
+
+  @override
+  void dispose() {
+    observation.dispose();
+    widget.controller.removeListener(sync);
+    editor.dispose();
+    ownFocus.dispose();
+    super.dispose();
+  }
+
+  Widget editorWidget(BuildContext context) {
+    final input = Semantics(
+      label: widget.label,
+      enabled: !disabled,
+      child: ExcludeFocus(
+        excluding: disabled,
+        child: IgnorePointer(
+          ignoring: disabled,
+          child: EditableText(
+            controller: editor,
+            focusNode: widget.focusNode ?? ownFocus,
+            style: DefaultTextStyle.of(context).style,
+            cursorColor: const Color(0xff222222),
+            backgroundCursorColor: const Color(0xff888888),
+            readOnly: widget.readOnly || disabled,
+            obscureText: widget.obscure,
+            maxLines: widget.multiline ? null : 1,
+            autofillHints: widget.autofillHints,
+            keyboardType: widget.multiline
+                ? TextInputType.multiline
+                : TextInputType.text,
+            onSubmitted: widget.onSubmitted,
+            onChanged: (value) {
+              final source = currentChangeSource;
+              withChangeSource(
+                source == ChangeSource.programmatic
+                    ? ChangeSource.keyboard
+                    : source,
+                () => widget.controller.setValue(
+                  value,
+                  reason: InputReason.input,
+                  composing:
+                      editor.value.composing.isValid &&
+                      !editor.value.composing.isCollapsed,
+                ),
+              );
+              sync();
+            },
+          ),
+        ),
+      ),
+    );
+    final shortcut = widget.submitShortcut, submit = widget.onSubmitted;
+    if (!widget.multiline ||
+        shortcut == null ||
+        submit == null ||
+        disabled ||
+        widget.readOnly)
+      return input;
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (_, event) {
+        if (event is! KeyDownEvent ||
+            (event.logicalKey != LogicalKeyboardKey.enter &&
+                event.logicalKey != LogicalKeyboardKey.numpadEnter))
+          return KeyEventResult.ignored;
+        final keys = HardwareKeyboard.instance;
+        final apple =
+            defaultTargetPlatform == TargetPlatform.macOS ||
+            defaultTargetPlatform == TargetPlatform.iOS;
+        final range = editor.value.composing;
+        if (!shortcut.matches(
+          shift: keys.isShiftPressed,
+          modifier: apple ? keys.isMetaPressed : keys.isControlPressed,
+          alt: keys.isAltPressed,
+          composing: range.isValid && !range.isCollapsed,
+        ))
+          return KeyEventResult.ignored;
+        submit(widget.controller.value);
+        return KeyEventResult.handled;
+      },
+      child: input,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final input = editorWidget(context);
+    if (!widget.required && widget.validator == null && widget.onSaved == null)
+      return input;
+    return FormField<String>(
+      key: field,
+      initialValue: widget.controller.initial,
+      enabled: !disabled,
+      onSaved: (_) => widget.onSaved?.call(widget.controller.value),
+      validator: (_) {
+        if (disabled) return null;
+        final value = widget.controller.value;
+        if (widget.required && !widget.readOnly && value.isEmpty)
+          return widget.requiredMessage;
+        return widget.validator?.call(value);
+      },
+      onReset: () {
+        resetting = true;
+        try {
+          widget.controller.reset();
+        } finally {
+          resetting = false;
+        }
+      },
+      builder: (state) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          input,
+          if (state.errorText case final error?)
+            Semantics(liveRegion: true, child: Text(error)),
+        ],
+      ),
+    );
+  }
+}
+
+class SdkPasswordInput extends StatefulWidget {
+  const SdkPasswordInput({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.disabled = false,
+    this.required = false,
+    this.requiredMessage = 'This field is required.',
+    this.onSaved,
+    this.readOnly = false,
+    this.showLabel = 'Show password',
+    this.hideLabel = 'Hide password',
+    this.autofillHints = const [AutofillHints.password],
+  });
+  final String label, showLabel, hideLabel, requiredMessage;
+  final bool required;
+  final FormFieldSetter<String>? onSaved;
+  final PasswordController controller;
+  final bool disabled, readOnly;
+  final List<String> autofillHints;
+  @override
+  State<SdkPasswordInput> createState() => _PasswordState();
+}
+
+class _PasswordState extends State<SdkPasswordInput>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed)
+      widget.controller.setVisible(false, reason: PasswordReason.pageHidden);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final disabled = widget.disabled || SdkFieldSet.disabledOf(context);
+    return ControllerView(
+      controller: c,
+      builder: () => FormField<String>(
+        initialValue: c.initial,
+        enabled: !disabled,
+        onSaved: (_) => widget.onSaved?.call(c.value),
+        onReset: c.reset,
+        validator: (_) =>
+            !disabled && !widget.readOnly && widget.required && c.value.isEmpty
+            ? widget.requiredMessage
+            : null,
+        builder: (field) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SdkInput(
+              label: widget.label,
+              controller: c,
+              disabled: disabled,
+              readOnly: widget.readOnly,
+              obscure: !c.visible,
+              autofillHints: widget.autofillHints,
+              onSubmitted: (_) =>
+                  c.setVisible(false, reason: PasswordReason.submit),
+            ),
+            SdkActionControl(
+              button: true,
+              toggled: c.visible,
+              activate: disabled
+                  ? null
+                  : () =>
+                        c.setVisible(!c.visible, reason: PasswordReason.toggle),
+              child: Text(c.visible ? widget.hideLabel : widget.showLabel),
+            ),
+            if (field.errorText case final message?) Text(message),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SdkInputGroup extends StatefulWidget {
+  const SdkInputGroup({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.clearLabel = 'Clear',
+    this.disabled = false,
+    this.readOnly = false,
+    this.multiline = false,
+    this.prefix,
+    this.suffix,
+  });
+  final InputController controller;
+  final String label, clearLabel;
+  final bool disabled, readOnly, multiline;
+  final Widget? prefix, suffix;
+  @override
+  State<SdkInputGroup> createState() => _InputGroupState();
+}
+
+class _InputGroupState extends State<SdkInputGroup> {
+  final inputKey = GlobalKey<_InputState>();
+  final node = FocusNode();
+  @override
+  void dispose() {
+    node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final disabled = w.disabled || SdkFieldSet.disabledOf(context);
+    return ControllerView(
+      controller: w.controller,
+      builder: () {
+        final canClear = w.controller.filled && !w.readOnly && !disabled;
+        void clear() {
+          w.controller.clear();
+          node.requestFocus();
+        }
+
+        return Focus(
+          canRequestFocus: false,
+          onKeyEvent: (_, event) {
+            if (event is! KeyDownEvent ||
+                event.logicalKey != LogicalKeyboardKey.escape ||
+                !canClear ||
+                !node.hasPrimaryFocus)
+              return KeyEventResult.ignored;
+            final composition = inputKey.currentState?.editor.value.composing;
+            if (composition != null &&
+                composition.isValid &&
+                !composition.isCollapsed)
+              return KeyEventResult.ignored;
+            clear();
+            return KeyEventResult.handled;
+          },
+          child: GestureDetector(
+            excludeFromSemantics: true,
+            onTap: disabled ? null : node.requestFocus,
+            child: Row(
+              children: [
+                ?w.prefix,
+                Expanded(
+                  child: SdkInput(
+                    key: inputKey,
+                    label: w.label,
+                    controller: w.controller,
+                    focusNode: node,
+                    disabled: disabled,
+                    readOnly: w.readOnly,
+                    multiline: w.multiline,
+                  ),
+                ),
+                ?w.suffix,
+                if (canClear)
+                  SdkActionControl(
+                    button: true,
+                    activate: clear,
+                    child: Text(w.clearLabel),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

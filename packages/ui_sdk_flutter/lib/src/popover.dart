@@ -1,0 +1,809 @@
+import 'control.dart' show SdkActionControl;
+
+import 'field.dart' show SdkFieldSet;
+import 'primitive.dart' show SdkObservationScope;
+import 'popup_layout.dart';
+import 'shortcuts.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
+import 'dart:ui' show SemanticsRole;
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+class SdkPopover<P, R> extends StatefulWidget {
+  const SdkPopover({
+    super.key,
+    required this.controller,
+    required this.trigger,
+    this.triggerShortcut,
+    this.showShortcut = false,
+    required this.label,
+    this.title,
+    this.description,
+    this.closeLabel = 'Close',
+    this.showClose = false,
+    required this.content,
+    this.payload,
+    this.side = PopupSide.bottom,
+    this.align = PopupAlign.center,
+    this.gap = 4,
+    this.alignOffset = 0,
+    this.arrowPadding = 6,
+    this.arrow,
+    this.anchorKey,
+    this.padding = 4,
+    bool? modal,
+    this.presentation = PopupPresentation.popover,
+    this.trapFocus = false,
+    this.disabled = false,
+    this.focusableWhenDisabled = false,
+    this.initialFocus = PopoverFocus.auto,
+    this.initialFocusNode,
+    this.finalFocusNode,
+    this.returnFocus = true,
+    this.onOpenChangeComplete,
+    this.transitionDuration = Duration.zero,
+  }) : modalOverride = modal;
+  final PopoverController<P, R> controller;
+  final String? triggerShortcut;
+  final bool showShortcut;
+  final P? payload;
+  final String trigger, label;
+  final String? title, description;
+  final String closeLabel;
+  final bool showClose;
+  final Widget Function(P?) content;
+  final PopupSide side;
+  final PopupAlign align;
+  final GlobalKey? anchorKey;
+  final double gap, alignOffset, padding, arrowPadding;
+  final Widget? arrow;
+  final bool? modalOverride;
+  bool get modal => modalOverride ?? false;
+  final void Function(bool)? onOpenChangeComplete;
+  final Duration transitionDuration;
+  final PopupPresentation presentation;
+  final bool trapFocus, disabled, focusableWhenDisabled, returnFocus;
+  final PopoverFocus initialFocus;
+  final FocusNode? initialFocusNode, finalFocusNode;
+  String? get _shortcut => triggerShortcut;
+  bool get _isTooltip => false;
+  String? get _href => null;
+
+  bool get _namesTrigger => false;
+  void Function()? get _activation => null;
+  @override
+  State<SdkPopover<P, R>> createState() => _PopoverState<P, R>();
+}
+
+class SdkTooltip<P> extends SdkPopover<P, String> {
+  SdkTooltip({
+    super.key,
+    required TooltipController<P> controller,
+    required super.trigger,
+    required this.message,
+    this.onActivate,
+    this.namesTrigger = false,
+    this.shortcut,
+    super.showShortcut,
+    super.disabled,
+    Widget Function(P?)? messageBuilder,
+    super.payload,
+    super.side = PopupSide.top,
+    super.align,
+    super.gap,
+    super.alignOffset,
+    super.arrow,
+    super.arrowPadding,
+    super.anchorKey,
+    super.padding,
+    super.onOpenChangeComplete,
+    super.transitionDuration,
+  }) : super(
+         controller: controller,
+         label: message,
+         content: messageBuilder ?? ((_) => Text(message)),
+         initialFocus: PopoverFocus.none,
+         returnFocus: false,
+       );
+  final String message;
+  final bool namesTrigger;
+  final String? shortcut;
+  final void Function()? onActivate;
+  @override
+  bool get _isTooltip => true;
+  @override
+  String? get _shortcut =>
+      shortcut ?? (controller as TooltipController<P>).shortcutHint;
+  @override
+  bool get _namesTrigger => namesTrigger;
+
+  @override
+  void Function()? get _activation => onActivate;
+}
+
+class SdkHoverCard<P> extends SdkPopover<P, String> {
+  const SdkHoverCard({
+    super.key,
+    required HoverCardController<P> controller,
+    required super.trigger,
+    required this.href,
+    this.onNavigate,
+    required super.content,
+    super.payload,
+    super.side,
+    super.align,
+    super.gap,
+    super.alignOffset,
+    super.arrow,
+    super.arrowPadding,
+    super.anchorKey,
+    super.padding,
+    super.disabled,
+    super.onOpenChangeComplete,
+    super.transitionDuration,
+  }) : super(
+         controller: controller,
+         label: '',
+         initialFocus: PopoverFocus.none,
+         returnFocus: false,
+       );
+  final String href;
+  final void Function(String href)? onNavigate;
+  @override
+  void Function()? get _activation =>
+      () => onNavigate?.call(href);
+  @override
+  String get _href => href;
+}
+
+class _PopoverState<P, R> extends State<SdkPopover<P, R>>
+    with SingleTickerProviderStateMixin {
+  final observation = ValueObservationBinding<bool>();
+
+  late final animation = AnimationController(vsync: this);
+  int revision = 0;
+  P? lastPayload;
+  Object? exitAnchor;
+  void animate(bool open) {
+    final version = ++revision;
+    animation.duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : widget.transitionDuration;
+    final motion = open ? animation.forward() : animation.reverse();
+    motion.whenCompleteOrCancel(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || version != revision || open != c.isOpen) return;
+        if (!open) {
+          portal.hide();
+          lastPayload = null;
+        }
+        widget.onOpenChangeComplete?.call(open);
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
+    });
+  }
+
+  PopoverController<P, R> get c => widget.controller;
+  final portal = OverlayPortalController(),
+      button = FocusNode(),
+      content = FocusScopeNode();
+  bool shown = false, pointerFocus = false;
+  bool triggerFocused = false, sheet = false;
+  double dragOffset = 0;
+  bool get modal => widget.modalOverride ?? sheet;
+  bool get coarse => [
+    TargetPlatform.iOS,
+    TargetPlatform.android,
+    TargetPlatform.fuchsia,
+  ].contains(defaultTargetPlatform);
+
+  void update() {
+    if (c.isOpen) lastPayload = c.payload;
+    if (!c.isOpen) stopBridge();
+    if (!mounted) return;
+    if (shown != c.isOpen) {
+      shown = c.isOpen;
+      if (shown) {
+        sheet = presentsAsSheet(
+          widget.presentation,
+          width: MediaQuery.sizeOf(context).width,
+          coarsePointer: coarse,
+        );
+        dragOffset = 0;
+        portal.show();
+        animate(true);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !shown) return;
+          if (widget.initialFocusNode case final initial?) {
+            initial.requestFocus();
+          } else if (widget.initialFocus != PopoverFocus.none) {
+            content.requestFocus();
+            if (widget.initialFocus == PopoverFocus.auto) content.nextFocus();
+          }
+        });
+      } else {
+        final restore =
+            widget.returnFocus &&
+            (content.hasFocus || widget.finalFocusNode != null);
+        exitAnchor = c.activeTrigger;
+        animate(false);
+        if (restore) {
+          final trigger = c.activeTrigger;
+          (widget.finalFocusNode ??
+                  (trigger is _ExternalAnchor ? trigger.focus : button))
+              .requestFocus();
+        }
+      }
+    }
+    setState(() {});
+  }
+
+  void Function()? unregisterShortcut;
+  void bindShortcut() {
+    unregisterShortcut?.call();
+    unregisterShortcut = widget.triggerShortcut == null
+        ? null
+        : registerTriggerShortcut(triggerKey);
+  }
+
+  bool triggerKey(KeyEvent e) {
+    final keys = widget.triggerShortcut;
+    if (keys == null ||
+        widget.disabled ||
+        e is! KeyDownEvent ||
+        !shortcutLayerActive(context))
+      return false;
+    final press = shortcutPress(e);
+    if (press.inInput && !press.meta && !press.control && !press.alt ||
+        !matchesShortcut(press, keys, apple: appleShortcuts))
+      return false;
+    c.pressFrom(anchorKey, payload: widget.payload, shortcut: true);
+    return true;
+  }
+
+  void focusChanged() {
+    if (c case final HoverPopupController<P> preview) {
+      if (button.hasFocus != triggerFocused) {
+        triggerFocused = button.hasFocus;
+        if (triggerFocused && !pointerFocus)
+          preview.focusFrom(anchorKey, payload: widget.payload);
+        if (!triggerFocused &&
+            !content.hasFocus &&
+            c.activeTrigger == anchorKey)
+          preview.blur();
+      }
+      if (content.hasFocus) preview.focusContent();
+    }
+    if (!shown) return;
+    if (!content.hasFocus &&
+        !button.hasFocus &&
+        !(c.activeTrigger is _ExternalAnchor &&
+            (c.activeTrigger as _ExternalAnchor).focus.hasFocus)) {
+      if (modal || widget.trapFocus) {
+        content.requestFocus();
+      } else {
+        c.close(reason: PopupReason.focusOut);
+      }
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(update);
+    bindShortcut();
+    FocusManager.instance.addListener(focusChanged);
+    if (c.isOpen)
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) update();
+      });
+  }
+
+  @override
+  void didUpdateWidget(SdkPopover<P, R> old) {
+    super.didUpdateWidget(old);
+    if (old.triggerShortcut != widget.triggerShortcut) bindShortcut();
+    if (old.controller != c) {
+      stopBridge();
+      old.controller.removeListener(update);
+      old.controller.unmount();
+      c.addListener(update);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) update();
+      });
+    }
+  }
+
+  final bridge = PopupHoverBridge();
+  final anchorKey = GlobalKey(), panelKey = GlobalKey();
+  GlobalKey? bridgeTarget;
+  void crossing(PointerEvent event) {
+    if (event is! PointerHoverEvent) return;
+    final box = bridgeTarget?.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) {
+      leaveBridge();
+      return;
+    }
+    final rect = MatrixUtils.transformRect(
+      box.getTransformTo(null),
+      Offset.zero & box.size,
+    );
+    if (!bridge.move(
+      (x: event.position.dx, y: event.position.dy),
+      (x: rect.left, y: rect.top, width: rect.width, height: rect.height),
+      horizontal:
+          widget.side == PopupSide.left || widget.side == PopupSide.right,
+      onRest: leaveBridge,
+    ))
+      leaveBridge();
+  }
+
+  void stopBridge() {
+    bridge.stop();
+    if (bridgeTarget != null)
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(crossing);
+    bridgeTarget = null;
+  }
+
+  void leaveBridge() {
+    stopBridge();
+    c.leave();
+  }
+
+  void startBridge(PointerExitEvent event, GlobalKey target) {
+    stopBridge();
+    if (!c.isOpen || !c.openOnHover) {
+      c.leave();
+      return;
+    }
+    bridgeTarget = target;
+    bridge.start((x: event.position.dx, y: event.position.dy), leaveBridge);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(crossing);
+  }
+
+  @override
+  void dispose() {
+    observation.dispose();
+    revision++;
+    animation.dispose();
+    stopBridge();
+    unregisterShortcut?.call();
+    FocusManager.instance.removeListener(focusChanged);
+    c.removeListener(update);
+    c.unmount();
+    content.dispose();
+    button.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult escape(FocusNode _, KeyEvent event) {
+    if (c.isOpen &&
+        event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
+      c.close(reason: PopupReason.escapeKey);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void press() {
+    if (!widget.disabled) {
+      button.requestFocus();
+      c.pressFrom(anchorKey, payload: widget.payload);
+      widget._activation?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    c.bindObservation(
+      observation,
+      SdkObservationScope.of(context),
+      label: widget.label,
+      payload: widget.payload,
+      disabled: () => widget.disabled || SdkFieldSet.disabledOf(context),
+    );
+    final w = widget;
+    Widget panelContent() {
+      final child = w.content(c.isOpen ? c.payload : lastPayload);
+      if (w.title == null && w.description == null && !w.showClose)
+        return child;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (w.title case final title?)
+            Semantics(header: true, child: Text(title)),
+          if (w.description case final description?) Text(description),
+          child,
+          if (w.showClose)
+            SdkActionControl(
+              button: true,
+              activate: () => c.close(reason: PopupReason.closePress),
+              child: Text(w.closeLabel),
+            ),
+        ],
+      );
+    }
+
+    content.traversalEdgeBehavior = modal || w.trapFocus
+        ? TraversalEdgeBehavior.closedLoop
+        : TraversalEdgeBehavior.parentScope;
+    return PopScope(
+      canPop: !c.isOpen,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && c.isOpen) c.close(reason: PopupReason.back);
+      },
+      child: OverlayPortal.overlayChildLayoutBuilder(
+        controller: portal,
+        overlayChildBuilder: (context, info) {
+          final active = c.isOpen ? c.activeTrigger : exitAnchor;
+          final sourceKey =
+              w.anchorKey ?? (active is _ExternalAnchor ? active.key : null);
+          final box = sourceKey != null
+              ? sourceKey.currentContext?.findRenderObject() as RenderBox?
+              : null;
+          final anchor = box != null && box.attached && box.hasSize
+              ? MatrixUtils.transformRect(
+                  box.getTransformTo(
+                    Overlay.of(context).context.findRenderObject(),
+                  ),
+                  Offset.zero & box.size,
+                )
+              : MatrixUtils.transformRect(
+                  info.childPaintTransform,
+                  Offset.zero & info.childSize,
+                );
+          final overlay = Stack(
+            children: [
+              if (modal)
+                ModalBarrier(
+                  dismissible: true,
+                  onDismiss: () => c.close(reason: PopupReason.outsidePress),
+                ),
+              Positioned.fill(
+                child: PopupSurfaceLayout(
+                  arrow: sheet ? null : w.arrow,
+                  arrowPadding: w.arrowPadding,
+                  layout: PopupLayoutDelegate(
+                    anchor,
+                    w.side,
+                    w.align,
+                    w.gap,
+                    w.alignOffset,
+                    w.padding,
+                    Directionality.of(context) == TextDirection.rtl,
+                    sheet,
+                  ),
+                  child: TapRegion(
+                    groupId: c,
+                    onTapOutside: modal
+                        ? null
+                        : (_) => c.close(reason: PopupReason.outsidePress),
+                    child: MouseRegion(
+                      key: panelKey,
+                      onEnter: (_) {
+                        stopBridge();
+                        c.enterContent();
+                      },
+                      onExit: (e) => startBridge(
+                        e,
+                        c.activeTrigger is _ExternalAnchor
+                            ? (c.activeTrigger as _ExternalAnchor).key
+                            : anchorKey,
+                      ),
+                      child: FocusScope(
+                        node: content,
+                        onKeyEvent: escape,
+                        child: Semantics(
+                          container: true,
+                          role: w._isTooltip || w._href != null
+                              ? null
+                              : SemanticsRole.dialog,
+                          label: w._isTooltip ? null : w.label,
+                          liveRegion:
+                              w._isTooltip &&
+                              c is TooltipController &&
+                              (c as TooltipController).pressedOpen,
+                          explicitChildNodes: true,
+                          child: sheet
+                              ? Transform.translate(
+                                  offset: Offset(0, dragOffset),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Semantics(
+                                        button: true,
+                                        label: 'Dismiss',
+                                        onTap: () => c.close(
+                                          reason: PopupReason.closePress,
+                                        ),
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          excludeFromSemantics: true,
+                                          onTap: () => c.close(
+                                            reason: PopupReason.closePress,
+                                          ),
+                                          onVerticalDragUpdate: (e) => setState(
+                                            () => dragOffset =
+                                                (dragOffset + e.delta.dy).clamp(
+                                                  0,
+                                                  double.infinity,
+                                                ),
+                                          ),
+                                          onVerticalDragCancel: () =>
+                                              setState(() => dragOffset = 0),
+                                          onVerticalDragEnd: (e) {
+                                            final h =
+                                                panelKey
+                                                    .currentContext
+                                                    ?.size
+                                                    ?.height ??
+                                                0;
+                                            if (dismissSheetDrag(
+                                              dragOffset,
+                                              h,
+                                              velocity: e.primaryVelocity ?? 0,
+                                            ))
+                                              c.close(
+                                                reason: PopupReason.swipe,
+                                              );
+                                            setState(() => dragOffset = 0);
+                                          },
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(8),
+                                            child: Text(w.closeLabel),
+                                          ),
+                                        ),
+                                      ),
+                                      Flexible(
+                                        child: SingleChildScrollView(
+                                          child: panelContent(),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : w._isTooltip &&
+                                    w.showShortcut &&
+                                    w._shortcut != null
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    w.content(
+                                      c.isOpen ? c.payload : lastPayload,
+                                    ),
+                                    ExcludeSemantics(
+                                      child: Text(
+                                        formatShortcut(
+                                          w._shortcut!,
+                                          apple: appleShortcuts,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : panelContent(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+          final surface = modal
+              ? ShortcutLayer(owner: this, child: overlay)
+              : overlay;
+          return IgnorePointer(
+            ignoring: !shown,
+            child: ExcludeFocus(
+              excluding: !shown,
+              child: ExcludeSemantics(
+                excluding: !shown,
+                child: FadeTransition(opacity: animation, child: surface),
+              ),
+            ),
+          );
+        },
+        child: TapRegion(
+          groupId: c,
+          child: MouseRegion(
+            key: anchorKey,
+            onEnter: (_) {
+              stopBridge();
+              if (!w.disabled) c.enterFrom(anchorKey, payload: w.payload);
+            },
+            onExit: (e) => startBridge(e, panelKey),
+            child: Semantics(
+              button: w._href == null,
+              link: w._href != null,
+              tooltip: w._isTooltip && !w._namesTrigger ? w.label : null,
+              label: w._isTooltip && w._namesTrigger ? w.label : null,
+              expanded: w._isTooltip || w._href != null
+                  ? null
+                  : c.isOpen &&
+                        (c.activeTrigger == null ||
+                            c.activeTrigger == anchorKey),
+              enabled: !w.disabled,
+              onTap: w.disabled ? null : press,
+              child: Focus(
+                focusNode: button,
+                canRequestFocus: !w.disabled || w.focusableWhenDisabled,
+                onKeyEvent: (n, e) {
+                  if (e is KeyDownEvent &&
+                      c.isOpen &&
+                      w._href != null &&
+                      e.logicalKey == LogicalKeyboardKey.tab &&
+                      !HardwareKeyboard.instance.isShiftPressed) {
+                    if (content.nextFocus()) return KeyEventResult.handled;
+                  }
+                  if (e is KeyDownEvent &&
+                      (w._href == null &&
+                              e.logicalKey == LogicalKeyboardKey.space ||
+                          e.logicalKey == LogicalKeyboardKey.enter)) {
+                    press();
+                    return KeyEventResult.handled;
+                  }
+                  return escape(n, e);
+                },
+                child: GestureDetector(
+                  excludeFromSemantics: true,
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    pointerFocus = true;
+                    press();
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      pointerFocus = false;
+                    });
+                  },
+                  child: w._isTooltip && w._namesTrigger
+                      ? ExcludeSemantics(child: Text(w.trigger))
+                      : w.showShortcut && w.triggerShortcut != null
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(w.trigger),
+                            ExcludeSemantics(
+                              child: Text(
+                                formatShortcut(
+                                  w.triggerShortcut!,
+                                  apple: appleShortcuts,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Text(w.trigger),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ExternalAnchor {
+  final key = GlobalKey(), focus = FocusNode();
+}
+
+class SdkPopoverTrigger<P, R> extends StatefulWidget {
+  const SdkPopoverTrigger({
+    super.key,
+    required this.controller,
+    required this.child,
+    this.payload,
+    this.disabled = false,
+    this.href,
+    this.onActivate,
+    this.tooltip,
+  });
+  final PopoverController<P, R> controller;
+  final Widget child;
+  final P? payload;
+  final bool disabled;
+  final String? href, tooltip;
+  final VoidCallback? onActivate;
+  @override
+  State<SdkPopoverTrigger<P, R>> createState() => _ExternalTrigger<P, R>();
+}
+
+class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
+  final anchor = _ExternalAnchor();
+  void refresh() => setState(() {});
+  void press() {
+    if (widget.disabled) return;
+    widget.controller.pressFrom(anchor, payload: widget.payload);
+    widget.onActivate?.call();
+    if (!widget.controller.isOpen) anchor.focus.requestFocus();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(refresh);
+  }
+
+  @override
+  void didUpdateWidget(SdkPopoverTrigger<P, R> old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      old.controller.removeListener(refresh);
+      widget.controller.addListener(refresh);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(refresh);
+    anchor.focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TapRegion(
+    groupId: widget.controller,
+    key: anchor.key,
+    child: MouseRegion(
+      onEnter: (_) {
+        if (!widget.disabled)
+          widget.controller.enterFrom(anchor, payload: widget.payload);
+      },
+      onExit: (_) {
+        if (widget.controller.activeTrigger == anchor)
+          widget.controller.leave();
+      },
+      child: Semantics(
+        button: widget.href == null,
+        link: widget.href != null,
+        linkUrl: widget.href == null ? null : Uri.tryParse(widget.href!),
+        tooltip: widget.tooltip,
+        enabled: !widget.disabled,
+        expanded: widget.controller is HoverPopupController
+            ? null
+            : widget.controller.isOpen &&
+                  widget.controller.activeTrigger == anchor,
+        onTap: widget.disabled ? null : press,
+        child: Focus(
+          focusNode: anchor.focus,
+          canRequestFocus: !widget.disabled,
+          onFocusChange: (focused) {
+            if (widget.controller case final HoverPopupController<P> hover
+                when focused &&
+                    !widget.disabled &&
+                    FocusManager.instance.highlightMode ==
+                        FocusHighlightMode.traditional) {
+              hover.focusFrom(anchor, payload: widget.payload);
+            }
+          },
+          onKeyEvent: (_, e) {
+            if (e is KeyDownEvent &&
+                e.logicalKey == LogicalKeyboardKey.escape &&
+                widget.controller.isOpen) {
+              widget.controller.close(reason: PopupReason.escapeKey);
+              return KeyEventResult.handled;
+            }
+            if (e is KeyDownEvent &&
+                (e.logicalKey == LogicalKeyboardKey.enter ||
+                    widget.href == null &&
+                        e.logicalKey == LogicalKeyboardKey.space)) {
+              press();
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: GestureDetector(
+            excludeFromSemantics: true,
+            onTap: widget.disabled ? null : press,
+            child: widget.child,
+          ),
+        ),
+      ),
+    ),
+  );
+}

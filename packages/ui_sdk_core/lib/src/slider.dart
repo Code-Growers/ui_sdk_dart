@@ -1,0 +1,224 @@
+import 'package:intl/intl.dart';
+import 'change_request.dart';
+import 'controller.dart';
+
+enum SliderReason {
+  trackPress,
+  drag,
+  stepKey,
+  accessibilityAdjust,
+  reset,
+  restore,
+  imperative,
+}
+
+enum SliderKey { left, right, up, down, home, end, pageUp, pageDown }
+
+class SliderChange extends ValueChange<List<double>, SliderReason> {
+  SliderChange(super.value, super.reason, this.thumb);
+  final int? thumb;
+}
+
+/// Owner values can sit between steps. User gestures move on the step grid.
+class SliderController with ControllerNotifications {
+  SliderController({
+    this.min = 0,
+    this.max = 100,
+    this.step = 1,
+    double? largeStep,
+    this.minStepsBetweenThumbs = 0,
+    List<double>? initial,
+    this.controlled = false,
+    this.onChange,
+    this.onCommit,
+  }) : largeStep = largeStep ?? step * 10 {
+    if (!min.isFinite ||
+        !max.isFinite ||
+        max < min ||
+        !step.isFinite ||
+        step <= 0 ||
+        !this.largeStep.isFinite ||
+        this.largeStep <= 0 ||
+        minStepsBetweenThumbs < 0) {
+      throw ArgumentError('Invalid slider range or step.');
+    }
+    final span = (max - min) / step;
+    if (!span.isFinite || span > 9007199254740991)
+      throw ArgumentError('Too many steps.');
+    final nearest = span.round();
+    _end = (span - nearest).abs() < 1e-10 ? nearest : span.floor();
+    final start = initial ?? [min];
+    if (start.isEmpty) throw ArgumentError('Expected at least one thumb.');
+    _values = _normalize(start);
+    _initial = values;
+  }
+  final double min, max, step, largeStep;
+  final int minStepsBetweenThumbs;
+  final void Function(SliderChange)? onChange, onCommit;
+  late final int _end;
+  final bool controlled;
+  final _changeRequest = ChangeRequest();
+  late List<double> _values;
+  late final List<double> _initial;
+  List<double> get defaultValues => _initial;
+  int get length => _values.length;
+  List<double> _normalize(List<double> input) {
+    if (input.isEmpty || input.any((x) => !x.isFinite)) {
+      throw ArgumentError.value(input, 'values');
+    }
+    return input.map((v) => v.clamp(min, max).toDouble()).toList()..sort();
+  }
+
+  bool matches(List<double> other) =>
+      other.length == length &&
+      Iterable<int>.generate(length).every((i) => other[i] == _values[i]);
+  void syncValues(List<double> input) {
+    final next = _normalize(input);
+    _changeRequest.sync(() {
+      if (matches(next)) return;
+      _values = next;
+      notifyListeners();
+    });
+  }
+
+  double _value(int tick) =>
+      double.parse((min + tick * step).toStringAsPrecision(15));
+  int _tick(double value) {
+    if (!value.isFinite) throw ArgumentError.value(value, 'value');
+    return ((value.clamp(min, max) - min) / step).round().clamp(0, _end);
+  }
+
+  String formatValue(double value, {String? locale}) {
+    final format = NumberFormat.decimalPattern(locale == '' ? null : locale);
+    final stepText = step.toString().split('e');
+    final decimal = stepText.first.split('.');
+    final digits =
+        (decimal.length == 1
+            ? 0
+            : decimal.last.replaceFirst(RegExp(r'0+$'), '').length) -
+        (stepText.length == 1 ? 0 : int.parse(stepText.last));
+    format.maximumFractionDigits = digits.clamp(0, 20);
+    return format.format(value);
+  }
+
+  double valueAt(int index) => _values[index];
+  List<double> get values => List.unmodifiable(_values);
+  double fraction(int index) =>
+      max == min ? 0 : ((valueAt(index) - min) / (max - min)).clamp(0, 1);
+  double valueForFraction(double fraction) =>
+      min + (max - min) * fraction.clamp(0, 1);
+  (double, double) bounds(int index) {
+    final end = _value(_end), gap = minStepsBetweenThumbs * step;
+    double clean(double value) => double.parse(value.toStringAsPrecision(15));
+    final lower = index == 0
+        ? min
+        : clean(valueAt(index - 1) + gap).clamp(min, end).toDouble();
+    final upper = index + 1 == length
+        ? end
+        : clean(valueAt(index + 1) - gap).clamp(lower, end).toDouble();
+    return (lower, upper);
+  }
+
+  bool _write(List<double> next, SliderReason reason, int? index) {
+    if (matches(next)) return false;
+    final change = SliderChange(List.unmodifiable(next), reason, index);
+    return _changeRequest.run(
+      () {
+        onChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (!controlled) syncValues(next);
+      },
+    );
+  }
+
+  bool setValues(
+    List<double> next, {
+    SliderReason reason = SliderReason.imperative,
+  }) {
+    return _write(_normalize(next), reason, null);
+  }
+
+  bool reset() => setValues(_initial, reason: SliderReason.reset);
+  double adjustedValue(int index, double target) {
+    final (lo, hi) = bounds(index);
+    return _value(_tick(target)).clamp(lo, hi).toDouble();
+  }
+
+  bool move(int index, double target, SliderReason reason) {
+    final next = _values.toList();
+    next[index] = adjustedValue(index, target);
+    return _write(next, reason, index);
+  }
+
+  bool key(
+    int index,
+    SliderKey key, {
+    bool rtl = false,
+    bool vertical = false,
+    bool shift = false,
+    SliderReason reason = SliderReason.stepKey,
+  }) {
+    final (lo, hi) = bounds(index);
+    final amount = shift || key == SliderKey.pageUp || key == SliderKey.pageDown
+        ? largeStep
+        : step;
+    final value = valueAt(index);
+    final position = (value - min) / step;
+    final offGrid = (position - position.round()).abs() > 1e-10;
+    final up = offGrid && amount == step
+        ? _value(position.ceil())
+        : value + amount;
+    final down = offGrid && amount == step
+        ? _value(position.floor())
+        : value - amount;
+    final target = switch (key) {
+      SliderKey.home => lo,
+      SliderKey.end => hi,
+      SliderKey.up || SliderKey.pageUp => up,
+      SliderKey.down || SliderKey.pageDown => down,
+      SliderKey.left => rtl && !vertical ? up : down,
+      SliderKey.right => rtl && !vertical ? down : up,
+    };
+    return move(index, target, reason);
+  }
+
+  void commit(int index, SliderReason reason) =>
+      onCommit?.call(SliderChange(values, reason, index));
+}
+
+/// Shared pointer interaction, including thumb choice when two handles overlap.
+class SliderDrag {
+  SliderDrag(this.controller, double target) : _start = controller.values {
+    final values = controller.values;
+    var nearest = 0;
+    for (var i = 1; i < values.length; i++) {
+      if ((values[i] - target).abs() < (values[nearest] - target).abs())
+        nearest = i;
+    }
+    _first = values.indexOf(values[nearest]);
+    _last = values.lastIndexOf(values[nearest]);
+    _origin = values[nearest];
+    if (_first == _last || target != _origin) update(target, press: true);
+  }
+  final SliderController controller;
+  final List<double> _start;
+  late final int _first, _last;
+  late final double _origin;
+  int? index;
+  SliderReason? _changed;
+  void update(double target, {bool press = false}) {
+    if (controller.length != _start.length) return;
+    if (index == null && target == _origin && _first != _last) return;
+    final thumb = index ??= target > _origin ? _last : _first;
+    final reason = press ? SliderReason.trackPress : SliderReason.drag;
+    if (controller.move(thumb, target, reason)) _changed = reason;
+  }
+
+  void finish() {
+    if (_changed case final reason? when !controller.matches(_start))
+      controller.commit(index!, reason);
+    _changed = null;
+  }
+}

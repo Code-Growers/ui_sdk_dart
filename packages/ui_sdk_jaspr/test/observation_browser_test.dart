@@ -1,0 +1,349 @@
+@TestOn('browser')
+library;
+
+import 'package:jaspr/dom.dart';
+import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/web.dart' as web;
+
+void main() {
+  testClient(
+    'marked native controls join observation and honor dynamic privacy and confirmation',
+    (tester) async {
+      final registry = ObservationRegistry(), history = SdkHistory(registry);
+      var saves = 0;
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkDomObservation(
+            id: 'observed-native',
+            child: div([
+              label(attributes: {'for': 'native-title'}, [.text('Title')]),
+              input(
+                id: 'native-title',
+                type: InputType.text,
+                value: 'Draft',
+                attributes: {'data-agent-native': ''},
+              ),
+              label(
+                attributes: {'for': 'native-private'},
+                [.text('Secret key')],
+              ),
+              input(
+                id: 'native-private',
+                type: InputType.password,
+                value: 'private',
+                attributes: {'data-agent-native': ''},
+              ),
+              select(
+                id: 'native-filters',
+                multiple: true,
+                attributes: {'data-agent-native': '', 'aria-label': 'Filters'},
+                [
+                  option(value: 'test', [.text('Test')]),
+                  option(value: 'release', [.text('Release')]),
+                ],
+              ),
+              button(
+                id: 'native-save',
+                attributes: {
+                  'data-agent-native': '',
+                  'data-agent-confirm': 'Save now?',
+                },
+                onClick: () => saves++,
+                [.text('Save draft')],
+              ),
+              button(onClick: () => fail('unmarked'), [.text('Unmarked')]),
+            ]),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(registry.query(text: 'Unmarked'), isEmpty);
+      expect(registry.query(text: 'Secret key').single.state, {
+        'value': '[redacted]',
+      });
+      expect(registry.query(text: 'Secret key').single.actions, isEmpty);
+      expect(
+        registry
+            .query(within: 'Filters', text: 'release')
+            .single
+            .items
+            .single
+            .value,
+        'release',
+      );
+      final title =
+          web.document.getElementById('native-title') as web.HTMLInputElement;
+      final edited = await registry.act([
+        AgentStep('Title', 'setValue', ['Updated']),
+        AgentStep('Filters', 'setValue', [
+          ['release', 'test'],
+        ]),
+      ]);
+      expect(edited.status, AgentStatus.completed);
+      expect(title.value, 'Updated');
+      expect(history.entries.first.source, ChangeSource.agent);
+      expect(history.seek(0), true);
+      expect(title.value, 'Draft');
+      final press = AgentStep('Save draft', 'press');
+      expect(
+        (await registry.act([press])).status,
+        AgentStatus.confirmationRequired,
+      );
+      expect(
+        (await registry.act([press], allow: (_, __) => true)).status,
+        AgentStatus.completed,
+      );
+      expect(saves, 1);
+      title.setAttribute('autocomplete', 'one-time-code');
+      expect(registry.query(text: 'Title').single.state, {
+        'value': '[redacted]',
+      });
+      title.setAttribute('data-agent-hidden', '');
+      expect(registry.query(text: 'Title'), isEmpty);
+      expect(
+        (await registry.act([
+          AgentStep('Title', 'setValue', ['Hidden']),
+        ])).status,
+        AgentStatus.unavailable,
+      );
+      (web.document.getElementById('native-save') as web.HTMLElement).remove();
+      await pumpEventQueue();
+      expect(registry.query(text: 'Save draft'), isEmpty);
+      history.dispose();
+    },
+  );
+
+  testClient(
+    'a declared path reveals a closed section before applying an agent step',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final settings = AccordionController(['notifications']);
+      final digest = InputController(initial: 'Weekly');
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkAccordion(
+            id: 'settings-route',
+            observationLabel: 'Settings',
+            controller: settings,
+            triggerBuilder: (_, _) => .text('Notifications'),
+            panelBuilder: (_) => SdkInput(
+              id: 'live-digest',
+              label: 'Digest frequency',
+              controller: digest,
+            ),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(registry.query(text: 'Digest'), isEmpty);
+      final unregister = registry.registerRevealPath(
+        AgentRevealPath('Digest frequency', [
+          AgentStep('Settings', 'open', ['notifications']),
+        ], settled: () => pumpEventQueue()),
+      );
+      expect(registry.revealTargets(query: 'digest'), ['Digest frequency']);
+      final calls = <String>[];
+      final result = await registry.act(
+        [
+          AgentStep.expect('Digest frequency', 'Weekly'),
+          AgentStep('Digest frequency', 'setValue', ['Daily']),
+          AgentStep.expect('Digest frequency', 'Weekly'),
+          AgentStep('Digest frequency', 'setValue', ['Never']),
+        ],
+        allow: (control, _) {
+          calls.add(control.label!);
+          return true;
+        },
+      );
+      await pumpEventQueue();
+      expect(calls, ['Settings', 'Digest frequency']);
+      expect(result.status, AgentStatus.refused);
+      expect(result.completed, 2);
+      expect(digest.value, 'Daily');
+      expect(
+        (web.document.getElementById('live-digest') as web.HTMLInputElement)
+            .value,
+        'Daily',
+      );
+      expect(registry.revealTargets(), isEmpty);
+      unregister();
+    },
+  );
+
+  testClient(
+    'date picker restores ranges and one-time codes stay redacted throughout history',
+    (tester) async {
+      final registry = ObservationRegistry(), history = SdkHistory(registry);
+      final otp = OtpController(), picker = DatePickerController(range: true);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: div([
+            SdkOtpInput(id: 'otp', label: 'Code', controller: otp),
+            SdkDatePicker(id: 'period', label: 'Period', controller: picker),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      final code = registry.snapshot(query: 'Code').single;
+      expect(code.actions, isEmpty);
+      otp.setValue('123456');
+      expect(registry.snapshot(query: 'Code').single.state, {
+        'value': '[redacted]',
+      });
+      final record = history.entries.single;
+      expect(record.previous, '[redacted]');
+      expect(record.value, '[redacted]');
+      expect(record.redacted, true);
+      final result = await registry.act([
+        AgentStep('Period', 'setValue', [
+          ['2026-05-08', '2026-05-11'],
+        ]),
+      ]);
+      expect(result.status, AgentStatus.completed);
+      expect(picker.text(1), '2026-05-11');
+      expect(history.seek(1), true);
+      expect(picker.value, isEmpty);
+      expect(history.seek(0), false);
+      history.dispose();
+    },
+  );
+
+  testClient(
+    'JSON arrays update live slider thumbs and history restores them',
+    (tester) async {
+      final registry = ObservationRegistry(),
+          history = SdkHistory(registry, keys: {'values'});
+      final c = SliderController(initial: [20, 80]);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkSlider(
+            id: 'price',
+            controller: c,
+            thumbLabel: (i) => i == 0 ? 'Minimum price' : 'Maximum price',
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(
+        (await registry.act([
+          AgentStep('Minimum price', 'setValues', [
+            <Object?>[25, 70],
+          ]),
+        ])).status,
+        AgentStatus.completed,
+      );
+      expect(c.values, [25, 70]);
+      expect(history.entries.single.source, ChangeSource.agent);
+      expect(
+        (await registry.act([
+          AgentStep('Minimum price', 'setValues', [
+            <Object?>[10, 'invalid'],
+          ]),
+        ])).status,
+        AgentStatus.refused,
+      );
+      expect(c.values, [25, 70]);
+      expect(history.seek(0), true);
+      expect(c.values, [20, 80]);
+      history.dispose();
+    },
+  );
+  testClient(
+    'agent edits reach the native input and disabled fieldsets block actions',
+    (tester) async {
+      final registry = ObservationRegistry();
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: fieldset(id: 'controls', [
+            SdkInput(
+              id: 'title',
+              label: 'Title',
+              controller: InputController(),
+            ),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      final setTitle = AgentStep('Title', 'setValue', ['Export']);
+      expect((await registry.act([setTitle])).status, AgentStatus.completed);
+      await pumpEventQueue();
+      final el = web.document.getElementById('title') as web.HTMLInputElement;
+      expect(el.value, 'Export');
+      (web.document.getElementById('controls') as web.HTMLFieldSetElement)
+              .disabled =
+          true;
+      expect(registry.snapshot().single.actions, isEmpty);
+      expect(
+        (await registry.act([AgentStep('Title', 'clear')])).status,
+        AgentStatus.unavailable,
+      );
+      expect(el.value, 'Export');
+    },
+  );
+
+  testClient(
+    'text editor history restores its native value and redacts a revealed password',
+    (tester) async {
+      final registry = ObservationRegistry(),
+          editor = InputController(initial: 'before'),
+          password = PasswordController(visible: true);
+      final history = SdkHistory(registry);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: div([
+            SdkInput(id: 'title', controller: editor),
+            SdkPasswordInput(
+              id: 'password',
+              label: 'Secret',
+              controller: password,
+            ),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      editor.setValue('after');
+      expect(history.seek(0), true);
+      await pumpEventQueue();
+      expect(
+        (web.document.getElementById('title') as web.HTMLInputElement).value,
+        'before',
+      );
+      password.setValue('secret');
+      expect(history.entries.single.redacted, true);
+      expect(history.entries.single.value, '[redacted]');
+      expect(history.seek(0), false);
+      history.dispose();
+    },
+  );
+  testClient(
+    'a scoped toggle participates in history and undo updates its native state',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final history = SdkHistory(registry);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkToggle(id: 'pin', child: span([])),
+        ),
+      );
+      await pumpEventQueue();
+      final button =
+          web.document.getElementById('pin') as web.HTMLButtonElement;
+      button.click();
+      await pumpEventQueue();
+      expect(history.entries.single.value, true);
+      expect(button.getAttribute('aria-pressed'), 'true');
+      expect(history.seek(0), true);
+      await pumpEventQueue();
+      expect(button.getAttribute('aria-pressed'), 'false');
+      history.dispose();
+    },
+  );
+}

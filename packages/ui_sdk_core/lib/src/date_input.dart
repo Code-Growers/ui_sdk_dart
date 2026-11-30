@@ -1,0 +1,349 @@
+import 'calendar.dart';
+import 'package:intl/intl.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'controller.dart';
+
+enum DatePart { year, month, day, hour, minute, second, dayPeriod }
+
+enum HourCycle { h12, h24 }
+
+enum DatePrecision { day, hour, minute, second }
+
+enum DateInputReason { edit, step, paste, reset, imperative }
+
+class DateInputController with ControllerNotifications {
+  DateInputController({
+    this.timeOnly = false,
+    this.controlled = false,
+    HourCycle? hourCycle,
+    String? amLabel,
+    String? pmLabel,
+    this.locale,
+    this.precision = DatePrecision.day,
+    List<DatePart>? dateOrder,
+    String? initial,
+    this.min,
+    this.max,
+    this.disabled = false,
+    this.readOnly = false,
+    this.required = false,
+    this.unavailable,
+    this.onChange,
+  }) : _initial = initial {
+    var periodFirst = false;
+    if (locale != null) {
+      initializeDateFormatting();
+      final resolved = Intl.verifiedLocale(
+        locale,
+        DateFormat.localeExists,
+        onFailure: (_) => 'en',
+      );
+      final date = DateFormat.yMd(resolved), time = DateFormat.jm(resolved);
+      final tokens = RegExp('y+|M+|L+|d+').allMatches(date.pattern!).toList();
+      if (dateOrder == null && tokens.length == 3) {
+        dateOrder = [
+          for (final m in tokens)
+            switch (m.group(0)![0]) {
+              'y' => DatePart.year,
+              'd' => DatePart.day,
+              _ => DatePart.month,
+            },
+        ];
+        for (var i = 0; i < 2; i++)
+          _dateSeparators[dateOrder[i]] = date.pattern!
+              .substring(tokens[i].end, tokens[i + 1].start)
+              .replaceAll("'", '');
+      }
+      final clockPattern = time.pattern!;
+      hourCycle ??= clockPattern.contains('h') ? HourCycle.h12 : HourCycle.h24;
+      periodFirst = clockPattern.trimLeft().startsWith('a');
+      amLabel ??= date.dateSymbols.AMPMS[0];
+      pmLabel ??= date.dateSymbols.AMPMS[1];
+      _zero = date.dateSymbols.ZERODIGIT?.runes.firstOrNull ?? 48;
+    }
+    this.hourCycle = hourCycle ?? HourCycle.h24;
+    this.amLabel = amLabel ?? 'AM';
+    this.pmLabel = pmLabel ?? 'PM';
+    dateOrder ??= const [DatePart.month, DatePart.day, DatePart.year];
+    final period =
+        this.hourCycle == HourCycle.h12 &&
+        (timeOnly || precision != DatePrecision.day);
+    if (dateOrder.length != 3 ||
+        !dateOrder.toSet().containsAll([
+          DatePart.year,
+          DatePart.month,
+          DatePart.day,
+        ]))
+      throw ArgumentError.value(dateOrder);
+    parts = List.unmodifiable([
+      if (!timeOnly) ...dateOrder,
+      if (period && periodFirst) DatePart.dayPeriod,
+      if (timeOnly || precision != DatePrecision.day) DatePart.hour,
+      if (timeOnly && precision == DatePrecision.day ||
+          precision.index >= DatePrecision.minute.index)
+        DatePart.minute,
+      if (precision == DatePrecision.second) DatePart.second,
+      if (period && !periodFirst) DatePart.dayPeriod,
+    ]);
+    if (initial != null) {
+      final fields = _parse(initial);
+      if (fields == null) throw ArgumentError.value(initial, 'initial');
+      _fields = fields;
+    }
+  }
+  final DatePrecision precision;
+  final String? locale;
+  final _dateSeparators = <DatePart, String>{};
+  int _zero = 48;
+  late final HourCycle hourCycle;
+  late final String amLabel, pmLabel;
+  String _displayDigits(String ascii) => _zero == 48
+      ? ascii
+      : String.fromCharCodes(ascii.runes.map((n) => n - 48 + _zero));
+  String _asciiDigits(String localized) => _zero == 48
+      ? localized
+      : String.fromCharCodes(
+          localized.runes.map(
+            (n) => n >= _zero && n < _zero + 10 ? n - _zero + 48 : n,
+          ),
+        );
+  final bool timeOnly, disabled, readOnly, required, controlled;
+  final String? min, max, _initial;
+  final bool Function(DateTime)? unavailable;
+  final void Function(ValueChange<String?, DateInputReason>)? onChange;
+  late final List<DatePart> parts;
+  Map<DatePart, String> _fields = {};
+  String text(DatePart part) => part == DatePart.dayPeriod
+      ? switch (_fields[part]) {
+          '0' => amLabel,
+          '1' => pmLabel,
+          _ => '',
+        }
+      : _displayDigits(_fields[part] ?? '');
+  int? number(DatePart part) => int.tryParse(_fields[part] ?? '');
+  int width(DatePart part) => part == DatePart.dayPeriod
+      ? (amLabel.length > pmLabel.length ? amLabel.length : pmLabel.length)
+      : part == DatePart.year
+      ? 4
+      : 2;
+  (int, int) bounds(DatePart part) => switch (part) {
+    DatePart.year => (1, 9999),
+    DatePart.month => (1, 12),
+    DatePart.day => (1, _daysIn(_fields)),
+    DatePart.hour => hourCycle == HourCycle.h12 ? (1, 12) : (0, 23),
+    DatePart.dayPeriod => (0, 1),
+    _ => (0, 59),
+  };
+  int _daysIn(Map<DatePart, String> fields) => DateTime.utc(
+    int.tryParse(fields[DatePart.year] ?? '') ?? 2000,
+    (int.tryParse(fields[DatePart.month] ?? '') ?? 1) + 1,
+    0,
+  ).day;
+  String? _iso(Map<DatePart, String> fields) {
+    final values = {for (final p in parts) p: int.tryParse(fields[p] ?? '')};
+    if (values.values.contains(null)) return null;
+    if (!timeOnly &&
+        (values[DatePart.year]! < 1 ||
+            values[DatePart.month]! < 1 ||
+            values[DatePart.day]! < 1 ||
+            values[DatePart.day]! > _daysIn(fields)))
+      return null;
+    String pad(DatePart p, int width) =>
+        (values[p] ?? 0).toString().padLeft(width, '0');
+    final date = timeOnly
+        ? ''
+        : '${pad(DatePart.year, 4)}-${pad(DatePart.month, 2)}-${pad(DatePart.day, 2)}';
+    if (!parts.contains(DatePart.hour)) return date;
+    final displayHour = values[DatePart.hour]!;
+    if (hourCycle == HourCycle.h12 && displayHour < 1) return null;
+    final hour = hourCycle == HourCycle.h12
+        ? displayHour % 12 + 12 * values[DatePart.dayPeriod]!
+        : displayHour;
+    final clock =
+        '${hour.toString().padLeft(2, '0')}:${pad(DatePart.minute, 2)}${parts.contains(DatePart.second) ? ':${pad(DatePart.second, 2)}' : ''}';
+    return timeOnly ? clock : '${date}T$clock';
+  }
+
+  String? get value => _iso(_fields);
+  bool get invalid {
+    final v = value;
+    if (v == null) return required || _fields.values.any((v) => v.isNotEmpty);
+    int compare(String bound) => !timeOnly && bound.length == 10
+        ? v.substring(0, 10).compareTo(bound)
+        : v.compareTo(bound);
+    return min != null && compare(min!) < 0 ||
+        max != null && compare(max!) > 0 ||
+        !timeOnly &&
+            unavailable?.call(
+                  DateTime.parse('${v.substring(0, 10)}T00:00:00Z'),
+                ) ==
+                true;
+  }
+
+  Map<DatePart, String>? _parse(String v) {
+    final fields = <DatePart, String>{};
+    final split = v.split('T');
+    if (split.length > 2) return null;
+    if (!timeOnly) {
+      final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(split.first);
+      if (m == null) return null;
+      final date = DateTime.utc(
+        int.parse(m[1]!),
+        int.parse(m[2]!),
+        int.parse(m[3]!),
+      );
+      if (date.year < 1 || isoDay(date) != split.first) return null;
+      fields.addAll({
+        DatePart.year: m[1]!,
+        DatePart.month: m[2]!,
+        DatePart.day: m[3]!,
+      });
+    }
+    if (parts.contains(DatePart.hour)) {
+      if (timeOnly && split.length != 1 || !timeOnly && split.length != 2)
+        return null;
+      final m = RegExp(
+        r'^(\d{2}):(\d{2})(?::(\d{2}))?$',
+      ).firstMatch(split.last);
+      if (m == null ||
+          int.parse(m[1]!) > 23 ||
+          int.parse(m[2]!) > 59 ||
+          int.parse(m[3] ?? '0') > 59)
+        return null;
+      final hour = int.parse(m[1]!);
+      if (hourCycle == HourCycle.h12) {
+        fields[DatePart.hour] = ((hour + 11) % 12 + 1).toString().padLeft(
+          2,
+          '0',
+        );
+        fields[DatePart.dayPeriod] = hour < 12 ? '0' : '1';
+      } else {
+        fields[DatePart.hour] = m[1]!;
+      }
+      if (parts.contains(DatePart.minute)) fields[DatePart.minute] = m[2]!;
+      if (parts.contains(DatePart.second))
+        fields[DatePart.second] = m[3] ?? '00';
+    } else if (split.length != 1)
+      return null;
+    return fields;
+  }
+
+  bool _apply(Map<DatePart, String> next, DateInputReason reason) {
+    if (parts.every((p) => (_fields[p] ?? '') == (next[p] ?? ''))) return false;
+    final nextValue = _iso(next);
+    if (nextValue != value) {
+      final change = ValueChange(nextValue, reason);
+      onChange?.call(change);
+      if (change.cancelled) return false;
+      if (controlled) return true;
+    }
+    _fields = next;
+    notifyListeners();
+    return true;
+  }
+
+  bool setValue(
+    String? value, {
+    DateInputReason reason = DateInputReason.imperative,
+  }) {
+    final next = value == null ? <DatePart, String>{} : _parse(value);
+    return next != null && _apply(next, reason);
+  }
+
+  void syncValue(String? value) {
+    final fields = value == null ? <DatePart, String>{} : _parse(value);
+    if (fields == null) throw ArgumentError.value(value, 'value');
+    if (parts.every((p) => (_fields[p] ?? '') == (fields[p] ?? ''))) return;
+    _fields = fields;
+    notifyListeners();
+  }
+
+  bool reset() => setValue(_initial, reason: DateInputReason.reset);
+  bool edit(
+    DatePart part,
+    String digits, {
+    DateInputReason reason = DateInputReason.edit,
+  }) {
+    if (part == DatePart.dayPeriod) {
+      if (disabled || readOnly || !parts.contains(part)) return false;
+      final typed = digits.trim().toLowerCase();
+      final matches = [
+        amLabel,
+        pmLabel,
+      ].indexed.where((v) => v.$2.toLowerCase().startsWith(typed)).toList();
+      if (typed.isNotEmpty && matches.length != 1) return false;
+      return _apply({
+        ..._fields,
+        part: typed.isEmpty ? '' : '${matches.single.$1}',
+      }, reason);
+    }
+    digits = _asciiDigits(digits);
+    if (disabled ||
+        readOnly ||
+        !parts.contains(part) ||
+        !RegExp(r'^\d*$').hasMatch(digits) ||
+        digits.length > (part == DatePart.year ? 4 : 2))
+      return false;
+    final (lo, hi) = bounds(part);
+    final n = int.tryParse(digits);
+    if (n != null &&
+        (n > hi || n < lo && digits.length == (part == DatePart.year ? 4 : 2)))
+      return false;
+    final next = {..._fields, part: digits};
+    if ((part == DatePart.month ||
+            part == DatePart.year && digits.length == 4) &&
+        digits.isNotEmpty) {
+      final last = _daysIn(next);
+      if ((int.tryParse(next[DatePart.day] ?? '') ?? 0) > last)
+        next[DatePart.day] = '$last';
+    }
+    return _apply(next, reason);
+  }
+
+  bool step(DatePart part, int delta, {bool boundary = false}) {
+    final (lo, hi) = bounds(part);
+    final old = number(part);
+    final n = boundary
+        ? (delta < 0 ? lo : hi)
+        : old == null
+        ? lo
+        : lo + (old - lo + delta) % (hi - lo + 1);
+    return edit(
+      part,
+      part == DatePart.dayPeriod
+          ? (n == 0 ? amLabel : pmLabel)
+          : n.toString().padLeft(part == DatePart.year ? 4 : 2, '0'),
+      reason: DateInputReason.step,
+    );
+  }
+
+  String separatorAfter(int index) {
+    if (index + 1 == parts.length) return '';
+    if (parts[index] == DatePart.dayPeriod ||
+        parts[index + 1] == DatePart.hour ||
+        parts[index + 1] == DatePart.dayPeriod)
+      return ' ';
+    return parts[index].index >= DatePart.hour.index
+        ? ':'
+        : _dateSeparators[parts[index]] ?? '/';
+  }
+}
+
+/// A standalone segmented time editor using the same civil-time model as Date Input.
+class TimeInputController extends DateInputController {
+  TimeInputController({
+    super.initial,
+    super.controlled,
+    super.locale,
+    super.hourCycle,
+    super.amLabel,
+    super.pmLabel,
+    super.precision = DatePrecision.minute,
+    super.min,
+    super.max,
+    super.disabled,
+    super.readOnly,
+    super.required,
+    super.onChange,
+  }) : super(timeOnly: true);
+}

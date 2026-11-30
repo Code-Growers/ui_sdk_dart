@@ -1,0 +1,117 @@
+@TestOn('browser')
+library;
+
+import 'package:jaspr/dom.dart';
+import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/web.dart' as web;
+
+void main() {
+  testClient(
+    'period selectors respect bounds and presets commit back to the editor',
+    (tester) async {
+      final day = DateTime.utc(2026, 4, 16);
+      final c = DatePickerController(
+        today: DateTime.utc(2026, 3, 1),
+        min: DateTime.utc(2026, 3, 1),
+        max: DateTime.utc(2026, 12, 1),
+      );
+      final preset = DatePickerPreset('Release day', [day]);
+      tester.pumpComponent(
+        SdkDatePicker(
+          id: 'period',
+          presentation: PopupPresentation.sheet,
+          label: 'Release',
+          controller: c,
+          monthSelectLabel: 'Month',
+          yearSelectLabel: 'Year',
+          presets: [preset],
+        ),
+      );
+      await pumpEventQueue();
+      (web.document.getElementById('period-trigger') as web.HTMLButtonElement)
+          .click();
+      await pumpEventQueue();
+      expect(web.document.querySelector('dialog:modal'), isNotNull);
+      final month =
+          web.document.querySelector('select[aria-label="Month"]')
+              as web.HTMLSelectElement;
+      expect(
+        (month.querySelector('option[value="1"]') as web.HTMLOptionElement)
+            .disabled,
+        true,
+      );
+      month.value = '5';
+      month.dispatchEvent(web.Event('change', web.EventInit(bubbles: true)));
+      await pumpEventQueue();
+      expect(c.calendar.month, DateTime.utc(2026, 5));
+      (web.document.querySelector('#period-popup button')
+              as web.HTMLButtonElement)
+          .click();
+      await pumpEventQueue();
+      expect(c.value, [day]);
+      expect(c.isOpen, false);
+      expect(web.document.querySelector('dialog:modal'), isNull);
+      expect(web.document.activeElement?.id, 'period-trigger');
+      expect(c.text(0), '2026-04-16');
+    },
+  );
+  testClient(
+    'external form validates current date drafts, commits on submit and resets stale drafts',
+    (tester) async {
+      final original = DateTime.utc(2026, 11, 1);
+      final c = DatePickerController(initial: [original], required: true);
+      var submits = 0;
+      tester.pumpComponent(
+        div([
+          form(
+            id: 'release-form',
+            events: {
+              'submit': (e) {
+                e.preventDefault();
+                submits++;
+              },
+            },
+            [],
+          ),
+          SdkDatePicker(
+            id: 'release',
+            label: 'Date',
+            name: 'date',
+            form: 'release-form',
+            controller: c,
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final formEl =
+          web.document.getElementById('release-form') as web.HTMLFormElement;
+      final editor =
+          web.document.getElementById('release-field-0')
+              as web.HTMLInputElement;
+      void edit(String value) {
+        editor.value = value;
+        editor.dispatchEvent(web.Event('input', web.EventInit(bubbles: true)));
+      }
+
+      edit('2026-11-31');
+      expect(formEl.checkValidity(), false);
+      formEl.requestSubmit();
+      expect(submits, 0);
+      formEl.reset();
+      await pumpEventQueue();
+      expect(c.text(0), '2026-11-01');
+      expect(editor.value, '2026-11-01');
+      edit('2026-12-07');
+      expect(formEl.checkValidity(), true);
+      formEl.requestSubmit();
+      expect(submits, 1);
+      expect(c.value.single, DateTime.utc(2026, 12, 7));
+      expect(
+        (web.document.getElementById('release-value-0') as web.HTMLInputElement)
+            .value,
+        '2026-12-07',
+      );
+    },
+  );
+}

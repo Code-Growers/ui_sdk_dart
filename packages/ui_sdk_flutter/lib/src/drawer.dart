@@ -1,0 +1,256 @@
+import 'dart:async';
+import 'controller_view.dart';
+import 'dart:math' as math;
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'dialog.dart';
+import 'control.dart';
+
+class SdkDrawer<P, R> extends StatefulWidget {
+  const SdkDrawer({
+    super.key,
+    required this.title,
+    required this.trigger,
+    required this.controller,
+    required this.content,
+    this.payload,
+    this.maxExtent,
+    this.description,
+    this.triggerShortcut,
+    this.pendingAnnouncement = 'Loading',
+    this.closeAction,
+    this.closeValue,
+    this.persistentContent,
+    this.initialFocus,
+    this.finalFocus,
+
+    this.onOpenChangeComplete,
+    this.closeLabel = 'Close',
+    this.handleLabel = 'Resize drawer',
+  });
+  final String title, trigger, closeLabel, handleLabel;
+  final String? description, triggerShortcut;
+  final String pendingAnnouncement;
+  final FutureOr<void> Function()? closeAction;
+  final R? closeValue;
+  final WidgetBuilder? persistentContent;
+  final FocusNode? initialFocus, finalFocus;
+  final double? maxExtent;
+  final void Function(bool)? onOpenChangeComplete;
+  final P? payload;
+  final DrawerController<P, R> controller;
+  final Widget Function(P?) content;
+  @override
+  State<SdkDrawer<P, R>> createState() => _Drawer<P, R>();
+}
+
+class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
+  late bool modal;
+  void updateModal() {
+    if (modal != c.isModal) setState(() => modal = c.isModal);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    modal = c.isModal;
+    c.addListener(updateModal);
+  }
+
+  @override
+  void didUpdateWidget(SdkDrawer<P, R> old) {
+    super.didUpdateWidget(old);
+    if (old.controller != c) {
+      old.controller.removeListener(updateModal);
+      c.addListener(updateModal);
+      modal = c.isModal;
+    }
+  }
+
+  @override
+  void dispose() {
+    c.removeListener(updateModal);
+    super.dispose();
+  }
+
+  final bodyKey = GlobalKey();
+  void measureBody() {
+    if (!mounted ||
+        !c.isOpen ||
+        !c.points.any((p) => p.unit == DrawerSnapUnit.content))
+      return;
+    final size = bodyKey.currentContext?.size;
+    if (size != null) c.measureContent(c.vertical ? size.height : size.width);
+  }
+
+  DrawerController<P, R> get c => widget.controller;
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context),
+        screen = c.vertical ? size.height : size.width,
+        limit = math.min(screen, widget.maxExtent ?? screen);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) c.measure(screen, limit);
+    });
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final align = switch (c.physical(rtl)) {
+      DrawerSide.top => Alignment.topCenter,
+      DrawerSide.left => Alignment.centerLeft,
+      DrawerSide.right => Alignment.centerRight,
+      _ => Alignment.bottomCenter,
+    };
+    return SdkDialog<P, R>(
+      title: widget.title,
+      description: widget.description,
+      triggerShortcut: widget.triggerShortcut,
+      pendingAnnouncement: widget.pendingAnnouncement,
+      closeAction: widget.closeAction,
+      closeValue: widget.closeValue,
+      persistentContent: widget.persistentContent,
+      initialFocus: widget.initialFocus,
+      finalFocus: widget.finalFocus,
+
+      modal: modal,
+      trigger: widget.trigger,
+      controller: c,
+      content: (payload) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Focus(
+            canRequestFocus: false,
+            onKeyEvent: (_, event) {
+              final key = {
+                LogicalKeyboardKey.arrowUp: 'ArrowUp',
+                LogicalKeyboardKey.arrowDown: 'ArrowDown',
+                LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
+                LogicalKeyboardKey.arrowRight: 'ArrowRight',
+                LogicalKeyboardKey.home: 'Home',
+                LogicalKeyboardKey.end: 'End',
+              }[event.logicalKey];
+              return event is! KeyUpEvent && key != null && c.key(key, rtl: rtl)
+                  ? KeyEventResult.handled
+                  : KeyEventResult.ignored;
+            },
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanStart: (_) => c.startDrag(),
+              onPanUpdate: (d) =>
+                  c.dragBy(c.vertical ? d.delta.dy : d.delta.dx, rtl: rtl),
+              onPanEnd: (e) => c.endDrag(
+                velocity:
+                    (c.vertical
+                        ? e.velocity.pixelsPerSecond.dy
+                        : e.velocity.pixelsPerSecond.dx) /
+                    1000,
+                rtl: rtl,
+              ),
+              onPanCancel: () => c.endDrag(cancel: true),
+              child: SdkActionControl(
+                button: true,
+                activate: () =>
+                    c.step(1, cycle: true, reason: DrawerSnapReason.handle),
+                child: Text(widget.handleLabel),
+              ),
+            ),
+          ),
+          widget.content(payload),
+        ],
+      ),
+      payload: widget.payload,
+      closeLabel: widget.closeLabel,
+      onOpenChangeComplete: widget.onOpenChangeComplete,
+      alignment: align,
+      frame: (_, panel) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => measureBody());
+        final motion = c.motion;
+        final animated =
+            motion != null &&
+            motion.to == c.extent &&
+            !c.dragging &&
+            !MediaQuery.disableAnimationsOf(context);
+        return AnimatedContainer(
+          duration: animated ? motion.duration : Duration.zero,
+          curve: animated ? _DrawerCurve(motion) : Curves.linear,
+          height: c.vertical ? c.extent : double.infinity,
+          width: c.vertical ? double.infinity : c.extent,
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (n) {
+              if (n is ScrollUpdateNotification &&
+                  n.dragDetails != null &&
+                  c.expandOnScroll &&
+                  (n.scrollDelta ?? 0) > 0) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) c.expandFromScroll(n.scrollDelta!);
+                });
+              }
+              return false;
+            },
+            child: SingleChildScrollView(
+              scrollDirection: c.vertical ? Axis.vertical : Axis.horizontal,
+              child: NotificationListener<SizeChangedLayoutNotification>(
+                onNotification: (_) {
+                  WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => measureBody(),
+                  );
+                  return false;
+                },
+                child: SizeChangedLayoutNotifier(
+                  child: KeyedSubtree(
+                    key: bodyKey,
+                    child: c.vertical
+                        ? panel
+                        : ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: limit),
+                            child: SingleChildScrollView(child: panel),
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DrawerCurve extends Curve {
+  const _DrawerCurve(this.motion);
+  final SpringMotion motion;
+  @override
+  double transformInternal(double t) => motion.progress(t);
+}
+
+/// Builds the presenting surface from the same extent used to lay out the drawer.
+class SdkDrawerOutlet extends StatelessWidget {
+  const SdkDrawerOutlet({
+    super.key,
+    required this.controller,
+    required this.builder,
+    required this.child,
+  });
+  final DrawerController controller;
+  final Widget child;
+  final Widget Function(BuildContext, DrawerOutletState, Widget) builder;
+  @override
+  Widget build(BuildContext context) => ControllerView(
+    controller: controller,
+    builder: () {
+      final motion = controller.motion;
+      final animate =
+          motion != null &&
+          controller.isOpen &&
+          !controller.dragging &&
+          !MediaQuery.disableAnimationsOf(context);
+      return TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: controller.isOpen ? controller.extent : 0),
+        duration: animate ? motion.duration : Duration.zero,
+        curve: animate ? _DrawerCurve(motion) : Curves.linear,
+        child: child,
+        builder: (context, extent, child) =>
+            builder(context, controller.outletAt(extent), child!),
+      );
+    },
+  );
+}

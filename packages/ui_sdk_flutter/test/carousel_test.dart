@@ -1,0 +1,129 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
+
+void main() {
+  for (final free in [false, true])
+    testWidgets(
+      'measured track scroll wraps from variable first to last slide (free drag $free)',
+      (tester) async {
+        final c = CarouselController(
+          slideCount: 5,
+          dragFree: free,
+          loop: true,
+          variableSize: true,
+        );
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            builder: (_, __) => Center(
+              child: SizedBox(
+                width: 120,
+                child: SdkCarousel(
+                  controller: c,
+                  label: 'Slides',
+                  slideExtent: (i) => [100.0, 110, 120, 90, 110][i].toDouble(),
+                  slideBuilder: (i) => Text('Slide $i'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(c.rotatesMeasuredTrack, true);
+        final pos = tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position;
+        pos.jumpTo(pos.pixels - (free ? 90 : 110));
+        await tester.pumpAndSettle();
+        expect(c.page, 4);
+        expect(pos.pixels, closeTo(c.offsetFor(120) + (free ? 20 : 0), 1));
+      },
+    );
+  testWidgets('page drag wraps through both ends of a looping track', (
+    tester,
+  ) async {
+    final c = CarouselController(slideCount: 4, loop: true);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, __) => Center(
+          child: SizedBox(
+            width: 250,
+            child: SdkCarousel(
+              controller: c,
+              label: 'Slides',
+              slideBuilder: (i) => Text('Slide $i'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(PageView), const Offset(215, 0));
+    await tester.pumpAndSettle();
+    expect(c.page, 3);
+    await tester.drag(find.byType(PageView), const Offset(-215, 0));
+    await tester.pumpAndSettle();
+    expect(c.page, 0);
+  });
+  testWidgets('variable slides use measured extents to group pages', (
+    tester,
+  ) async {
+    final c = CarouselController(slideCount: 4, perPage: null);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff111111),
+        builder: (_, __) => Center(
+          child: SizedBox(
+            width: 250,
+            child: SdkCarousel(
+              label: 'Slides',
+              controller: c,
+              slideBuilder: (i) => SizedBox(
+                width: [80.0, 130, 140, 110][i].toDouble(),
+                child: Text('Slide $i'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(c.pageCount, 2);
+    expect(c.slidesOnPage(1), [2, 3]);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position;
+    expect(position.pixels, 210);
+  });
+  testWidgets('buttons and native drag reach the matching page', (
+    tester,
+  ) async {
+    final c = CarouselController(slideCount: 3);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, __) => Center(
+          child: SizedBox(
+            width: 300,
+            child: SdkCarousel(
+              label: 'Artifacts',
+              controller: c,
+              slideBuilder: (i) => Text('Artifact $i'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(c.page, 1);
+    await tester.drag(find.byType(PageView), const Offset(-255, 0));
+    await tester.pumpAndSettle();
+    expect(c.page, 2);
+    await tester.pumpWidget(const SizedBox());
+  });
+}

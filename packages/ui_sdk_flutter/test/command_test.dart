@@ -1,0 +1,113 @@
+import 'dart:async';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
+
+void main() {
+  testWidgets('IME commit schedules the localized results announcement', (
+    tester,
+  ) async {
+    final c = CommandController(const [
+      CommandItem('build', 'Build'),
+      CommandItem('test', 'Test'),
+    ]);
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, __) => SdkCommand(
+          label: 'Search commands',
+          controller: c,
+          announcement: (results) =>
+              'Matches for ${results.query}: ${results.count}',
+        ),
+      ),
+    );
+    await tester.showKeyboard(find.byType(EditableText));
+    const composing = TextEditingValue(
+      text: 'bui',
+      selection: TextSelection.collapsed(offset: 3),
+      composing: TextRange(start: 0, end: 3),
+    );
+    tester.testTextInput.updateEditingValue(composing);
+    await tester.pump();
+    expect(c.query, isEmpty);
+    tester.testTextInput.updateEditingValue(
+      composing.copyWith(composing: TextRange.empty),
+    );
+    await tester.pump();
+    expect(c.query, 'bui');
+    expect(find.bySemanticsLabel('Matches for bui: 1'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.bySemanticsLabel('Matches for bui: 1'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+    semantics.dispose();
+  });
+
+  testWidgets('pending action announces once its first second elapses', (
+    tester,
+  ) async {
+    final task = Completer<void>();
+    final c = CommandController(const [
+      CommandItem('run', 'Run'),
+    ], onAction: (_) => task.future);
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, __) => SdkCommand(
+          label: 'Commands',
+          controller: c,
+          pendingAnnouncement: 'Running command',
+          optionBuilder: (option, _, __) => Text(option.label.toUpperCase()),
+        ),
+      ),
+    );
+    await tester.tap(find.text('RUN'));
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.bySemanticsLabel('Running command'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.bySemanticsLabel('Running command'), findsOneWidget);
+    task.complete();
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Running command'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+    semantics.dispose();
+  });
+
+  testWidgets('typing and Enter run commands on a nested page', (tester) async {
+    String? chosen;
+    final c = CommandController(
+      const [
+        CommandItem(
+          'build',
+          'Build',
+          children: [CommandItem('log', 'Show log')],
+        ),
+      ],
+      onAction: (id) {
+        chosen = id;
+      },
+    );
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, __) => Center(
+          child: SdkCommand(label: 'Search commands', controller: c),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(EditableText), 'bui');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(c.pages, ['build']);
+    await tester.enterText(find.byType(EditableText), 'sl');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(chosen, 'log');
+  });
+}

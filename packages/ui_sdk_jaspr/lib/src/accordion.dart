@@ -1,0 +1,180 @@
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'controller_view.dart';
+import 'fieldset_state.dart';
+import 'package:universal_web/web.dart' as web;
+import 'disclosure_panel.dart';
+
+class SdkAccordion extends StatefulComponent {
+  const SdkAccordion({
+    super.key,
+    required this.id,
+    required this.controller,
+    required this.triggerBuilder,
+    required this.panelBuilder,
+    this.keepMounted = false,
+    this.onItemChangeComplete,
+    this.keepItemMounted,
+    this.triggerDisabled,
+    this.observationLabel,
+    this.hiddenUntilFound = false,
+    this.findItemInPage,
+    this.headingLevel = 3,
+  });
+  final String id;
+  final bool Function(String)? findItemInPage;
+  final AccordionController controller;
+  final String? observationLabel;
+  final Component Function(String item, bool open) triggerBuilder;
+  final Component Function(String item) panelBuilder;
+  final bool keepMounted, hiddenUntilFound;
+  final int headingLevel;
+  final bool Function(String)? keepItemMounted, triggerDisabled;
+  final void Function(String, bool)? onItemChangeComplete;
+  @override
+  State<SdkAccordion> createState() => _AccordionState();
+}
+
+class _AccordionState extends State<SdkAccordion>
+    with FieldsetState<SdkAccordion> {
+  final node = GlobalNodeKey<web.HTMLElement>();
+  @override
+  web.HTMLElement? get fieldsetControl => node.currentNode;
+  AccordionController get controller => component.controller;
+  void focusItem(String value) {
+    if (kIsWeb)
+      (web.document.getElementById(
+                '${component.id}-${Uri.encodeComponent(value)}-trigger',
+              )
+              as web.HTMLElement?)
+          ?.focus();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    controller.addFocusHandler(focusItem);
+  }
+
+  @override
+  void didUpdateComponent(SdkAccordion old) {
+    super.didUpdateComponent(old);
+    if (old.controller != controller) {
+      old.controller.removeFocusHandler(focusItem);
+      controller.addFocusHandler(focusItem);
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.removeFocusHandler(focusItem);
+    super.dispose();
+  }
+
+  Component item(String value) {
+    final open = controller.isOpen(value);
+    final stem = '${component.id}-${Uri.encodeComponent(value)}';
+    final keepMounted =
+        component.keepItemMounted?.call(value) ?? component.keepMounted;
+    final find =
+        component.findItemInPage?.call(value) ?? component.hiddenUntilFound;
+    final mounted = open || keepMounted || find;
+    final disabled = fieldsetDisabled || controller.isDisabled(value);
+    final triggerDisabled =
+        disabled || component.triggerDisabled?.call(value) == true;
+    final state = {
+      if (open) 'data-open': '' else 'data-closed': '',
+      if (disabled) 'data-disabled': '',
+    };
+    return div(
+      key: ValueKey(value),
+      attributes: {...state, 'data-slot': 'accordion-item'},
+      [
+        div(
+          attributes: {
+            ...state,
+            'data-slot': 'accordion-header',
+            'role': 'heading',
+            'aria-level': '${component.headingLevel.clamp(1, 6)}',
+          },
+          [
+            button(
+              id: '$stem-trigger',
+              type: ButtonType.button,
+              attributes: {
+                ...state,
+                'data-slot': 'accordion-trigger',
+                if (triggerDisabled) 'data-disabled': '',
+                'aria-expanded': '$open',
+                if (mounted) 'aria-controls': '$stem-panel',
+                if (triggerDisabled || !controller.canToggle(value))
+                  'aria-disabled': 'true',
+              },
+              onClick: () {
+                if (!triggerDisabled)
+                  controller.toggle(
+                    value,
+                    reason: AccordionReason.triggerPress,
+                  );
+              },
+              [component.triggerBuilder(value, open)],
+            ),
+          ],
+        ),
+        DisclosurePanel(
+          id: '$stem-panel',
+          slot: 'accordion-panel',
+          open: open,
+          keepMounted: keepMounted,
+          hiddenUntilFound: find,
+          attributes: {
+            ...state,
+            'role': 'region',
+            'aria-labelledby': '$stem-trigger',
+          },
+          onReveal: () =>
+              controller.open(value, reason: AccordionReason.findInPage),
+          onComplete: (open) =>
+              component.onItemChangeComplete?.call(value, open),
+          builder: () => component.panelBuilder(value),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Component build(BuildContext context) => ControllerView<List<String>>(
+    controller: controller,
+    bindObservation: (binding, registry) => binding.bind(
+      registry,
+      controller,
+      component: 'accordion',
+      extraActions: controller.observationActions,
+      key: 'value',
+      action: 'setValue',
+      read: () => controller.value,
+      write: (v) =>
+          (controller.multiple || v.length <= 1) &&
+          v.every(controller.items.contains) &&
+          {...v, ...controller.value}.every(
+            (key) =>
+                controller.isOpen(key) == v.contains(key) ||
+                !controller.isDisabled(key),
+          ) &&
+          v.toSet().length == v.length &&
+          controller.setValue(v),
+      locked: () => controller.disabled || fieldsetDisabled,
+      label: component.observationLabel,
+    ),
+    builder: () => div(
+      key: node,
+      id: component.id,
+      attributes: {
+        'data-slot': 'accordion-root',
+        if (fieldsetDisabled || controller.disabled) 'data-disabled': '',
+      },
+      [for (final v in controller.items) item(v)],
+    ),
+  );
+}

@@ -1,0 +1,97 @@
+@TestOn('browser')
+library;
+
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+void main() {
+  testClient('radio indicators retain their visual state through a CSS exit', (
+    tester,
+  ) async {
+    final c = RadioController(['a', 'b'], initial: 'a');
+    tester.pumpComponent(
+      div([
+        Component.element(
+          tag: 'style',
+          children: [
+            .text(
+              '@keyframes radioExit{to{opacity:0}} [data-slot=radio-indicator][data-unchecked]{animation:radioExit 10s linear}',
+            ),
+          ],
+        ),
+        SdkRadioGroup(
+          id: 'radio-indicators',
+          label: 'Choice',
+          controller: c,
+          itemBuilder: (value, _) => .text(value.toUpperCase()),
+          indicatorBuilder: (_, _) => .text('Selected'),
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    final group = web.document.getElementById('radio-indicators')!;
+    final previous =
+        group.querySelector('[data-slot=radio-indicator]') as web.HTMLElement;
+    final second =
+        group.querySelector('input[value=b]') as web.HTMLInputElement;
+    second.click();
+    await pumpEventQueue();
+    expect(c.value, 'b');
+    expect(previous.isConnected, true);
+    expect(previous.hasAttribute('data-unchecked'), true);
+    expect(previous.getAttribute('aria-hidden'), 'true');
+    expect(
+      group
+          .querySelectorAll('[data-slot=radio-indicator][data-checked]')
+          .length,
+      1,
+    );
+    for (final animation in previous.getAnimations().toDart) {
+      animation.finish();
+    }
+    await pumpEventQueue();
+    expect(previous.isConnected, false);
+  });
+  testClient(
+    'half stars share a visual item, submit the score and clear an already selected radio',
+    (tester) async {
+      final c = RatingController(step: .5, deselectable: true);
+      tester.pumpComponent(
+        form(id: 'review', [
+          SdkRating.stars(
+            id: 'rating',
+            label: 'Stars',
+            controller: c,
+            name: 'score',
+            starBuilder: (star) => span([.text('★')]),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final root = web.document.getElementById('rating')!;
+      expect(root.querySelectorAll('[data-slot="rating-item"]').length, 5);
+      expect(root.querySelectorAll('input[type=radio]').length, 10);
+      final half =
+          root.querySelector('input[value="2.5"]') as web.HTMLInputElement;
+      half.click();
+      await pumpEventQueue();
+      expect(c.value, 2.5);
+      expect(
+        root.querySelector('[data-partial]')!.hasAttribute('data-checked'),
+        true,
+      );
+      final formNode =
+          web.document.getElementById('review') as web.HTMLFormElement;
+      expect((web.FormData(formNode).get('score') as JSString).toDart, '2.5');
+      half.click();
+      await pumpEventQueue();
+      expect(c.value, null);
+      expect(half.checked, false);
+      expect(web.FormData(formNode).has('score'), false);
+    },
+  );
+}

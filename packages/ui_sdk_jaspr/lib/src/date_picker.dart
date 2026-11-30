@@ -1,0 +1,337 @@
+import 'dialog_layer.dart';
+import 'dart:async';
+import 'choice_popup.dart';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:universal_web/web.dart' as web;
+import 'package:universal_web/js_interop.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'calendar.dart';
+import 'controller_view.dart';
+
+class SdkDatePicker extends StatefulComponent {
+  const SdkDatePicker({
+    super.key,
+    required this.id,
+    this.container,
+    this.onOpenChangeComplete,
+    required this.label,
+    required this.controller,
+    this.name,
+    this.endName,
+    this.form,
+    this.labels,
+    this.monthSelectLabel,
+    this.yearSelectLabel,
+    this.presets = const [],
+    this.triggerLabel = 'Choose date',
+    this.endLabel = 'End date',
+    this.clearLabel = 'Clear',
+    this.invalidMessage = 'Invalid date',
+    this.presentation = PopupPresentation.popover,
+    this.side = PopupSide.bottom,
+    this.gap = 4,
+    this.alignOffset = 0,
+    this.collisionPadding = 4,
+    this.anchorElement,
+    this.arrow,
+    this.arrowPadding = 6,
+    this.finalFocusSelector,
+    this.align = PopupAlign.start,
+  });
+  final String? container;
+  final void Function(bool)? onOpenChangeComplete;
+  final String id, label, triggerLabel, endLabel, clearLabel, invalidMessage;
+  final List<DatePickerPreset> presets;
+  final String? monthSelectLabel, yearSelectLabel;
+  final PopupPresentation presentation;
+  final PopupSide side;
+  final double gap, alignOffset, collisionPadding, arrowPadding;
+  final Component? arrow;
+  final String? finalFocusSelector;
+  final web.HTMLElement? Function()? anchorElement;
+  final PopupAlign align;
+  final String? name, endName, form;
+  final CalendarLabels? labels;
+  final DatePickerController controller;
+  @override
+  State<SdkDatePicker> createState() => _PickerState();
+}
+
+class _PickerState extends State<SdkDatePicker> {
+  DatePickerController get c => component.controller;
+  String get id => component.id;
+  bool wasOpen = false;
+  bool get sheet => presentsAsSheet(
+    component.presentation,
+    width: kIsWeb ? web.window.innerWidth.toDouble() : 0,
+    coarsePointer: kIsWeb && web.window.matchMedia('(pointer: coarse)').matches,
+  );
+  web.HTMLInputElement? editor(int i) =>
+      web.document.getElementById('$id-field-$i') as web.HTMLInputElement?;
+  void validity() {
+    if (!mounted || !kIsWeb) return;
+    for (var i = 0; i < c.fields; i++) {
+      editor(
+        i,
+      )?.setCustomValidity(c.validDraft ? '' : component.invalidMessage);
+      final hidden =
+          web.document.getElementById('$id-value-$i') as web.HTMLInputElement?;
+      if (hidden != null)
+        hidden.value = i < c.value.length ? isoDay(c.value[i]) : '';
+    }
+  }
+
+  late final reset = ((web.Event event) {
+    if (event.target != editor(0)?.form) return;
+    scheduleMicrotask(() {
+      if (mounted && !event.defaultPrevented) c.reset();
+    });
+  }).toJS;
+  late final submit = ((web.Event event) {
+    if (event.target != editor(0)?.form || !c.validDraft) return;
+    c.commit(0);
+    validity();
+  }).toJS;
+
+  void syncFocus() {
+    validity();
+    if (wasOpen == c.isOpen) return;
+    wasOpen = c.isOpen;
+    if (wasOpen) {
+      focus('calendar-${isoDay(c.calendar.focused)}');
+    } else if (c.lastOpenReason != DatePopupReason.outsidePress &&
+        c.lastOpenReason != DatePopupReason.focusOut) {
+      restoreFocus();
+    }
+  }
+
+  void restoreFocus() {
+    if (!kIsWeb) return;
+
+    if (component.finalFocusSelector case final selector?) {
+      context.binding.addPostFrameCallback(() {
+        if (!mounted || c.isOpen) return;
+        final target = web.document.querySelector(selector) as web.HTMLElement?;
+        (target ??
+                web.document.getElementById('$id-trigger') as web.HTMLElement?)
+            ?.focus();
+      });
+    } else {
+      focus('trigger');
+    }
+  }
+
+  @override
+  void didUpdateComponent(SdkDatePicker old) {
+    super.didUpdateComponent(old);
+    if (old.controller != c) {
+      old.controller.removeListener(syncFocus);
+      c.addListener(syncFocus);
+      syncFocus();
+    }
+  }
+
+  late final outside = ((web.Event e) {
+    if (!c.isOpen || DialogLayer.isPersistent(e.target)) return;
+    final target = e.target;
+    if (target != null &&
+        target.isA<web.Node>() &&
+        web.document
+                .getElementById('$id-popup')
+                ?.contains(target as web.Node) !=
+            true &&
+        web.document.getElementById(id)?.contains(target as web.Node) ==
+            false) {
+      c.setOpen(
+        false,
+        reason: e.type == 'focusin'
+            ? DatePopupReason.focusOut
+            : DatePopupReason.outsidePress,
+      );
+    }
+  }).toJS;
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(syncFocus);
+    if (kIsWeb) {
+      web.document.addEventListener('pointerdown', outside, true.toJS);
+      web.document.addEventListener('focusin', outside, true.toJS);
+      web.document.addEventListener('reset', reset, true.toJS);
+      web.document.addEventListener('submit', submit, true.toJS);
+      context.binding.addPostFrameCallback(syncFocus);
+    }
+  }
+
+  @override
+  void dispose() {
+    c.removeListener(syncFocus);
+    if (kIsWeb) {
+      web.document.removeEventListener('pointerdown', outside, true.toJS);
+      web.document.removeEventListener('focusin', outside, true.toJS);
+      web.document.removeEventListener('reset', reset, true.toJS);
+      web.document.removeEventListener('submit', submit, true.toJS);
+    }
+    super.dispose();
+  }
+
+  void focus(String suffix) => context.binding.addPostFrameCallback(() {
+    if (mounted)
+      (web.document.getElementById('$id-$suffix') as web.HTMLElement?)?.focus();
+  });
+  void toggle() => c.setOpen(!c.isOpen, reason: DatePopupReason.triggerPress);
+  Component field(int i) {
+    final inputId = '$id-field-$i';
+    return label(
+      attributes: {'for': inputId},
+      [
+        .text(i == 0 ? component.label : component.endLabel),
+        input(
+          id: inputId,
+          type: InputType.text,
+          value: c.text(i),
+          disabled: c.calendar.disabled,
+          attributes: {
+            'placeholder': 'YYYY-MM-DD',
+            if (c.calendar.readOnly) 'readonly': '',
+            if (c.required) 'required': '',
+            if (component.form case final form?) 'form': form,
+            if (c.invalid(i)) 'aria-invalid': 'true',
+          },
+          onInput: (String text) => c.edit(i, text),
+          events: {
+            'blur': (_) => c.commit(i),
+            'keydown': (e) {
+              final key = e as web.KeyboardEvent;
+              if (key.key == 'Enter') {
+                key.preventDefault();
+                c.commit(i);
+              }
+            },
+          },
+        ),
+        if (component.name != null || i == 1 && component.endName != null)
+          input(
+            id: '$id-value-$i',
+            type: InputType.hidden,
+            name: i == 1 ? component.endName ?? component.name : component.name,
+            value: i < c.value.length ? isoDay(c.value[i]) : '',
+            disabled: c.calendar.disabled,
+            attributes: {if (component.form case final form?) 'form': form},
+          ),
+      ],
+    );
+  }
+
+  @override
+  Component build(BuildContext context) => ControllerView<List<String>>(
+    controller: c,
+    bindObservation: (binding, registry) => c.bindObservation(
+      binding,
+      registry,
+      label: component.label,
+      disabled: () => kIsWeb && editor(0)?.matches(':disabled') == true,
+    ),
+    builder: () => div(
+      id: id,
+      attributes: {'data-date-picker': ''},
+      events: {
+        'keydown': (e) {
+          final key = e as web.KeyboardEvent;
+          if (!sheet &&
+              key.key == 'Escape' &&
+              c.setOpen(false, reason: DatePopupReason.escapeKey)) {
+            key.preventDefault();
+            key.stopPropagation();
+            focus('trigger');
+          }
+        },
+      },
+      [
+        for (var i = 0; i < c.fields; i++) field(i),
+        button(
+          id: '$id-trigger',
+          type: ButtonType.button,
+          disabled: c.calendar.disabled,
+          attributes: {
+            'aria-haspopup': 'dialog',
+            'aria-expanded': '${c.isOpen}',
+            'aria-controls': '$id-popup',
+          },
+          onClick: toggle,
+          [.text(component.triggerLabel)],
+        ),
+        button(
+          type: ButtonType.button,
+          disabled: c.calendar.disabled || c.calendar.readOnly,
+          onClick: c.clear,
+          [.text(component.clearLabel)],
+        ),
+        ChoicePopup(
+          onOpenChangeComplete: component.onOpenChangeComplete,
+          container: component.container,
+          anchorId: '$id-trigger',
+          sheet: sheet,
+          label: component.label,
+          onDismiss: (reason) => c.setOpen(
+            false,
+            reason: switch (reason) {
+              PopupReason.escapeKey => DatePopupReason.escapeKey,
+              PopupReason.swipe => DatePopupReason.swipe,
+              PopupReason.anchorHidden => DatePopupReason.anchorHidden,
+              _ => DatePopupReason.outsidePress,
+            },
+          ),
+          open: c.isOpen,
+          more: false,
+          loadMore: () {},
+          side: component.side,
+          align: component.align,
+          gap: component.gap,
+          alignOffset: component.alignOffset,
+          collisionPadding: component.collisionPadding,
+          anchorElement: component.anchorElement,
+          arrow: component.arrow,
+          arrowPadding: component.arrowPadding,
+          finalFocusSelector: component.finalFocusSelector,
+          children: [
+            div(
+              id: '$id-popup',
+              attributes: {
+                if (!sheet) 'role': 'dialog',
+                'aria-label': component.label,
+                if (!c.isOpen) 'hidden': '',
+              },
+              events: {
+                'click': (_) {
+                  if (!c.isOpen) restoreFocus();
+                },
+                'keyup': (_) {
+                  if (!c.isOpen) restoreFocus();
+                },
+              },
+              [
+                for (final preset in component.presets)
+                  button(
+                    type: ButtonType.button,
+                    disabled: !c.canApplyPreset(preset),
+                    onClick: () => c.applyPreset(preset),
+                    [.text(preset.label)],
+                  ),
+                SdkCalendar(
+                  observe: false,
+                  id: '$id-calendar',
+                  controller: c.calendar,
+                  labels: component.labels,
+                  monthSelectLabel: component.monthSelectLabel,
+                  yearSelectLabel: component.yearSelectLabel,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}

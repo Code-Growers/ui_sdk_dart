@@ -1,0 +1,203 @@
+import 'input_event.dart';
+import 'list_results_status.dart';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/web.dart' as web;
+import 'controller_view.dart';
+
+class SdkCommand extends StatelessComponent {
+  const SdkCommand({
+    super.key,
+    required this.id,
+    required this.label,
+    required this.controller,
+    this.emptyLabel = 'No commands',
+    this.backLabel = 'Back',
+    this.moreLabel = 'Load more',
+    this.loadingLabel = 'Loading',
+    this.errorLabel = 'Retry',
+    this.unavailableLabel = 'Unable to load commands',
+    this.pendingAnnouncement = 'Loading',
+    this.optionBuilder,
+    this.announcement,
+  });
+  final String moreLabel, loadingLabel, errorLabel;
+  final String unavailableLabel, pendingAnnouncement;
+  final String? Function(ListResultsAnnouncement)? announcement;
+  final Component Function(CommandItem item, bool highlighted, bool pending)?
+  optionBuilder;
+  final String id, label, emptyLabel, backLabel;
+  final CommandController controller;
+  @override
+  Component build(BuildContext context) => ControllerView<String?>(
+    controller: controller,
+    bindObservation: (binding, registry) =>
+        controller.bindObservation(binding, registry, label: label),
+    builder: () {
+      final c = controller, list = '$id-list';
+      String itemId(String value) =>
+          '$id-command-${Uri.encodeComponent(value)}';
+      void edit(web.Event event) {
+        final field = event.target as web.HTMLInputElement;
+        c.search(field.value);
+        if (field.value != c.query) field.value = c.query;
+      }
+
+      Component option(CommandItem i) => div(
+        id: itemId(i.value),
+        attributes: {
+          'role': 'option',
+          'data-slot': 'command-item',
+          if (optionBuilder != null) 'aria-label': i.label,
+          'aria-selected': (c.active == i.value).toString(),
+          'aria-disabled': (i.disabled || c.pending(i.value)).toString(),
+          if (c.pending(i.value)) 'aria-busy': 'true',
+          if (c.error(i.value) != null) 'data-error': '',
+        },
+        events: {
+          'pointermove': (_) => c.highlight(i.value),
+          'mousedown': (e) => e.preventDefault(),
+          'click': (_) => c.run(i.value),
+        },
+        [
+          optionBuilder?.call(i, c.active == i.value, c.pending(i.value)) ??
+              Component.text(i.label),
+        ],
+      );
+      return div(
+        id: id,
+        attributes: {'data-slot': 'command-root'},
+        [
+          if (c.pages.isNotEmpty)
+            button(
+              type: ButtonType.button,
+              onClick: () {
+                c.back();
+                (web.document.getElementById('$id-search') as web.HTMLElement?)
+                    ?.focus();
+              },
+              [.text(backLabel)],
+            ),
+          input(
+            id: '$id-search',
+            type: InputType.text,
+            value: c.query,
+            attributes: {
+              'role': 'combobox',
+              'aria-label': label,
+              'aria-autocomplete': 'list',
+              'aria-controls': list,
+              'aria-expanded': 'true',
+              'autocomplete': 'off',
+              if (c.active != null) 'aria-activedescendant': itemId(c.active!),
+            },
+            events: {
+              'input': (e) {
+                if (!isComposingInput(e)) edit(e);
+              },
+              'compositionend': edit,
+              'keydown': (event) {
+                final e = event as web.KeyboardEvent;
+                if (!e.isComposing &&
+                    !e.metaKey &&
+                    !e.ctrlKey &&
+                    !e.altKey &&
+                    c.key(e.key)) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  final field = e.target as web.HTMLInputElement;
+                  if (field.value != c.query) field.value = c.query;
+                }
+              },
+            },
+          ),
+          div(
+            id: list,
+            attributes: {
+              'role': 'listbox',
+              'aria-label': label,
+              if (c.status == AsyncOptionsStatus.loading) 'aria-busy': 'true',
+            },
+            events: {
+              'scroll': (event) {
+                final list = event.currentTarget as web.HTMLElement;
+                if (list.scrollHeight - list.scrollTop - list.clientHeight <= 1)
+                  c.loadMore();
+              },
+            },
+            [
+              for (final group in c.groups.entries)
+                if (group.key case final name?)
+                  div(
+                    attributes: {
+                      'role': 'group',
+                      'aria-label': name,
+                      'data-slot': 'command-group',
+                    },
+                    [
+                      div(
+                        attributes: {
+                          'data-slot': 'command-group-label',
+                          'aria-hidden': 'true',
+                        },
+                        [.text(name)],
+                      ),
+                      for (final i in group.value) option(i),
+                    ],
+                  )
+                else
+                  for (final i in group.value) option(i),
+            ],
+          ),
+          if (c.status == AsyncOptionsStatus.loading)
+            div(
+              attributes: {if (c.query.trim().isEmpty) 'role': 'status'},
+              [.text(loadingLabel)],
+            )
+          else if (c.status == AsyncOptionsStatus.error)
+            if (c.canRetry)
+              button(type: ButtonType.button, onClick: c.retry, [
+                .text(errorLabel),
+              ])
+            else
+              div(attributes: {'role': 'status'}, [.text(unavailableLabel)])
+          else if (c.hasMore)
+            button(type: ButtonType.button, onClick: c.loadMore, [
+              .text(moreLabel),
+            ]),
+          if (c.results.isEmpty && c.status == AsyncOptionsStatus.idle)
+            div(
+              attributes: {if (c.query.trim().isEmpty) 'role': 'status'},
+              [.text(emptyLabel)],
+            ),
+          ListResultsStatus(
+            c.status == AsyncOptionsStatus.error
+                ? null
+                : (
+                    query: c.query,
+                    count: c.results.length,
+                    loading: c.status == AsyncOptionsStatus.loading,
+                  ),
+            describe:
+                announcement ??
+                (results) => results.loading
+                    ? loadingLabel
+                    : results.count == 0
+                    ? emptyLabel
+                    : describeListResults(results),
+          ),
+          span(
+            attributes: {
+              'role': 'status',
+              'aria-atomic': 'true',
+              'style':
+                  'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden',
+            },
+            [if (c.announcePending) .text(pendingAnnouncement)],
+          ),
+        ],
+      );
+    },
+  );
+}

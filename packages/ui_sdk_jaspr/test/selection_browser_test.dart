@@ -1,0 +1,229 @@
+@TestOn('browser')
+library;
+
+import 'package:jaspr/dom.dart';
+import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+void main() {
+  testClient(
+    'tab icons mirror in RTL and panels can opt into retained content',
+    (tester) async {
+      final c = TabsController(['a', 'b', 'c']);
+      tester.pumpComponent(
+        div(
+          attributes: {'dir': 'rtl'},
+          [
+            SdkTabs(
+              id: 'parts',
+              label: 'Parts',
+              controller: c,
+              tabLabel: (v) => v,
+              panel: (v) => span(id: 'content-$v', [.text(v)]),
+              keepMounted: false,
+              keepPanelMounted: (v) => v == 'b',
+              tabIcon: (v) => v == 'a' ? span([.text('Icon')]) : null,
+              mirrorTabIcon: (v) => v == 'a',
+              indicator: span(id: 'custom-indicator', []),
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final icon = web.document.querySelector('[data-slot=tabs-tab-icon]')!;
+      expect(icon.getAttribute('aria-hidden'), 'true');
+      expect(
+        web.window.getComputedStyle(icon).getPropertyValue('scale'),
+        '-1 1',
+      );
+      expect(icon.closest('[role=tab]')!.hasAttribute('data-has-icon'), isTrue);
+      expect(web.document.getElementById('custom-indicator'), isNotNull);
+      final retained = web.document.getElementById('content-b');
+      expect(retained, isNotNull);
+      expect(web.document.getElementById('content-c'), isNull);
+      c.select('b');
+      await pumpEventQueue();
+      expect(web.document.getElementById('content-b'), retained);
+    },
+  );
+
+  testClient(
+    'tab indicator measures scaled layout and follows collection changes',
+    (tester) async {
+      final c = TabsController(['a', 'b', 'c']);
+      tester.pumpComponent(
+        div(
+          attributes: {
+            'style': 'transform:scale(.75);transform-origin:top left',
+          },
+          [
+            SdkTabs(
+              id: 'scaled',
+              label: 'Letters',
+              controller: c,
+              tabLabel: (v) => v,
+              panel: (v) => span([.text(v)]),
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final indicator =
+          web.document.getElementById('scaled-indicator') as web.HTMLElement;
+      final first =
+          web.document.getElementById('scaled-tab-a') as web.HTMLElement;
+      expect(indicator.hasAttribute('data-visible'), true);
+      final width = double.parse(
+        indicator.style
+            .getPropertyValue('--active-tab-width')
+            .replaceAll('px', ''),
+      );
+      expect(width, closeTo(first.offsetWidth, 1));
+      c.select('b');
+      await pumpEventQueue();
+      expect(indicator.getAttribute('data-activation-direction'), 'right');
+      c.replaceTabs(['a', 'c']);
+      await pumpEventQueue();
+      expect(c.selected, 'c');
+      expect(web.document.getElementById('scaled-tab-b'), isNull);
+      expect(indicator.hasAttribute('data-visible'), true);
+    },
+  );
+
+  testClient(
+    'search stays focused through empty results and restores the trigger after selection',
+    (tester) async {
+      final c = SelectController([
+        const SelectOption('a', 'Álpha'),
+        const SelectOption('b', 'Beta'),
+      ]);
+      tester.pumpComponent(
+        SdkSelect(
+          id: 'searchable',
+          label: 'Letter',
+          placeholder: 'Pick',
+          searchLabel: 'Filter letters',
+          controller: c,
+        ),
+      );
+      await pumpEventQueue();
+      final trigger =
+          web.document.getElementById('searchable-trigger')
+              as web.HTMLButtonElement;
+      trigger.focus();
+      trigger.click();
+      await pumpEventQueue();
+      final search =
+          web.document.getElementById('searchable-search')
+              as web.HTMLInputElement;
+      expect(web.document.activeElement?.id, search.id);
+      search.value = 'missing';
+      search.dispatchEvent(web.InputEvent('input'));
+      await pumpEventQueue();
+      expect(c.isOpen, true);
+      expect(c.visible, isEmpty);
+      search.value = 'alp';
+      search.dispatchEvent(web.InputEvent('input'));
+      await pumpEventQueue();
+      search.dispatchEvent(
+        web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'Enter')),
+      );
+      await pumpEventQueue();
+      expect(c.selected, 'a');
+      expect(web.document.activeElement?.id, trigger.id);
+    },
+  );
+
+  testClient(
+    'multiple select validates, submits repeated names to its owner and resets',
+    (tester) async {
+      final c = SelectController(
+        const [SelectOption('a', 'A'), SelectOption('b', 'B')],
+        multiple: true,
+        required: true,
+      );
+      tester.pumpComponent(
+        div([
+          form(id: 'owner', []),
+          SdkSelect(
+            id: 'many',
+            label: 'Many',
+            placeholder: 'Choose',
+            controller: c,
+            name: 'item',
+            form: 'owner',
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final formNode =
+          web.document.getElementById('owner') as web.HTMLFormElement;
+      expect(formNode.checkValidity(), false);
+      c.open();
+      c.choose('b');
+      c.choose('a');
+      await pumpEventQueue();
+      expect(c.isOpen, true);
+      expect(web.document.getElementById('many-trigger')!.textContent, 'B, A');
+      expect(formNode.checkValidity(), true);
+      expect(
+        web.FormData(
+          formNode,
+        ).getAll('item').toDart.map((value) => (value as JSString).toDart),
+        ['a', 'b'],
+      );
+      formNode.reset();
+      await pumpEventQueue();
+      expect(c.selectedValues, isEmpty);
+      expect(formNode.checkValidity(), false);
+    },
+  );
+  testClient('external changes update tab panels, selection and popup', (
+    tester,
+  ) async {
+    final tabs = TabsController(
+      ['a', 'b'],
+      orientation: TabsOrientation.vertical,
+      activation: TabsActivation.automatic,
+      loop: false,
+    );
+    final select = SelectController(const [
+      SelectOption('a', 'First'),
+      SelectOption('b', 'Second'),
+    ]);
+    tester.pumpComponent(
+      div([
+        SdkTabs(
+          id: 'tabs',
+          label: 'Tabs',
+          controller: tabs,
+          tabLabel: (v) => v,
+          panel: (v) => .text(v),
+        ),
+        SdkSelect(
+          id: 'pick',
+          label: 'Pick',
+          placeholder: 'Choose',
+          controller: select,
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    tabs.move(TabMove.next);
+    tabs.move(TabMove.next);
+    select.boundary(last: true);
+    await pumpEventQueue();
+    final trigger = web.document.getElementById('pick-trigger')!;
+    expect(
+      web.document.getElementById('tabs-panel-b')!.hasAttribute('hidden'),
+      false,
+    );
+    expect(trigger.getAttribute('aria-activedescendant'), 'pick-option-b');
+    select.choose('b');
+    await pumpEventQueue();
+    expect(trigger.textContent, 'Second');
+    expect(trigger.getAttribute('aria-expanded'), 'false');
+  });
+}

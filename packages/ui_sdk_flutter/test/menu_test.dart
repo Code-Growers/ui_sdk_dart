@@ -1,0 +1,223 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
+
+void main() {
+  testWidgets(
+    'menu areas place a decorative arrow and return focus to the configured node',
+    (tester) async {
+      final c = SdkMenuController(const [MenuEntry('save', 'Save report')]);
+      final finalFocus = FocusNode();
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Focus(
+                    focusNode: finalFocus,
+                    child: const Text('Return here'),
+                  ),
+                  SdkMenu(
+                    label: 'Tools',
+                    controller: c,
+                    side: PopupSide.right,
+                    gap: 12,
+                    arrowBuilder: (_) => const Text('Arrow'),
+                    itemBuilder: (item, _, __) =>
+                        Text(item.label.toUpperCase()),
+                    finalFocus: finalFocus,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+      final content = tester.getRect(find.text('SAVE REPORT'));
+      expect(
+        content.left,
+        closeTo(tester.getRect(find.text('Tools')).right + 12, 1),
+      );
+      expect(tester.getCenter(find.text('Arrow')).dx, closeTo(content.left, 1));
+      expect(find.bySemanticsLabel('Arrow'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(c.open, false);
+      expect(finalFocus.hasFocus, true);
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+      finalFocus.dispose();
+    },
+  );
+
+  testWidgets('modal menubar lets another menu trigger receive a tap', (
+    tester,
+  ) async {
+    final first = SdkMenuController(const [MenuEntry('one', 'One')]);
+    final second = SdkMenuController(const [MenuEntry('two', 'Two')]);
+    final bar = MenubarController([
+      MenubarEntry('first', 'First', first),
+      MenubarEntry('second', 'Second', second),
+    ], modality: MenuModality.modal);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => Center(
+            child: SdkMenubar(label: 'Bar', controller: bar),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('First'));
+    await tester.pumpAndSettle();
+    expect(first.open, true);
+    await tester.tap(find.text('Second'));
+    await tester.pumpAndSettle();
+    expect((first.open, second.open, bar.open), (false, true, 'second'));
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(second.open, false);
+  });
+
+  testWidgets(
+    'a detached anchor opens the menu at its own position with its payload',
+    (tester) async {
+      Object? chosen;
+      late final SdkMenuController c;
+      c = SdkMenuController(
+        [const MenuEntry('save', 'Save')],
+        onAction: (_) {
+          chosen = c.payload;
+        },
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SdkMenu(label: 'First', payload: 'first', controller: c),
+                  const SizedBox(width: 80),
+                  SdkMenuTrigger(
+                    controller: c,
+                    payload: 'other',
+                    child: const Text('Other'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('First'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Other'));
+      await tester.pumpAndSettle();
+      expect(c.payload, 'other');
+      expect(
+        tester.getTopLeft(find.text('Save')).dx,
+        closeTo(tester.getTopLeft(find.text('Other')).dx, 8),
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(chosen, 'other');
+    },
+  );
+
+  testWidgets(
+    'secondary click places a menu at the pointer and opens an adjacent submenu',
+    (tester) async {
+      final c = SdkMenuController(const [
+        MenuEntry(
+          'more',
+          'More',
+          kind: MenuEntryKind.submenu,
+          children: [MenuEntry('save', 'Save')],
+        ),
+      ]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: SdkMenu(
+                label: 'Actions',
+                controller: c,
+                contextTrigger: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      final point =
+          tester.getTopLeft(find.text('Actions')) + const Offset(3, 4);
+      await tester.tapAt(
+        point,
+        buttons: kSecondaryMouseButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('More')), point);
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('Save')),
+        tester.getTopRight(find.text('More')),
+      );
+    },
+  );
+
+  testWidgets(
+    'menubar opens an overlay and switches to another menu with arrows',
+    (tester) async {
+      final a = SdkMenuController(const [
+            MenuEntry(
+              'check',
+              'Pin',
+              kind: MenuEntryKind.checkbox,
+              closeOnSelect: false,
+            ),
+          ]),
+          b = SdkMenuController(const [MenuEntry('help', 'Help topics')]);
+      final bar = MenubarController([
+        MenubarEntry('file', 'File', a),
+        MenubarEntry('help', 'Help', b),
+      ]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: SdkMenubar(label: 'Actions', controller: bar),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('File'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pin'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(a.checked(a.entries.first), true);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.text('Help topics'), findsOneWidget);
+      expect(a.open, false);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(b.open, false);
+      await tester.pumpWidget(const SizedBox());
+      bar.dispose();
+    },
+  );
+}

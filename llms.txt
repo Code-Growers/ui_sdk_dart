@@ -1,0 +1,11 @@
+# UI SDK Dart
+
+> Agent-first UI for Dart apps. Agents can discover controls, navigate app-defined paths, and invoke typed actions through Jaspr and Flutter.
+
+- [Get started](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/get-started.md)
+- [Install with a coding agent](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/install-with-an-agent.md)
+- [Connect a runtime agent](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/connect-an-agent.md)
+- [Build with the ui-sdk-core-agent skill](https://github.com/Code-Growers/ui_sdk_dart/blob/main/packages/ui_sdk_core/skills/ui-sdk-core-agent/SKILL.md)
+- [Component coverage](https://github.com/Code-Growers/ui_sdk_dart/blob/main/COVERAGE.md)
+- [Pinned upstream API catalogue](https://github.com/Code-Growers/ui_sdk_dart/blob/main/UPSTREAM.md)
+- [Dart agent registry API source](https://github.com/Code-Growers/ui_sdk_dart/blob/main/packages/ui_sdk_core/lib/src/observation.dart)

@@ -1,0 +1,239 @@
+import 'package:universal_web/web.dart' as web;
+import 'package:jaspr/dom.dart' as dom;
+import 'package:jaspr/jaspr.dart';
+import 'text_input.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+import 'label.dart';
+export 'label.dart';
+
+class FieldControl {
+  const FieldControl({
+    required this.id,
+    required this.disabled,
+    required this.required,
+    required this.attributes,
+    required this.reveal,
+    required this.update,
+    required this.reset,
+    this.name,
+  });
+  final String id;
+  final String? name;
+  final bool disabled, required;
+  final Map<String, String> attributes;
+  final void Function(String) reveal, update;
+  final void Function() reset;
+  SdkInput input(
+    InputController controller, {
+    bool multiline = false,
+    dom.InputType type = dom.InputType.text,
+    String? placeholder,
+  }) => SdkInput(
+    id: id,
+    controller: controller,
+    name: name,
+    disabled: disabled,
+    required: required,
+    multiline: multiline,
+    type: type,
+    placeholder: placeholder,
+    attributes: attributes,
+    onInvalid: reveal,
+    onValidityChange: update,
+    onReset: reset,
+  );
+}
+
+class SdkField extends StatefulComponent {
+  const SdkField({
+    super.key,
+    required this.id,
+    required this.label,
+    required this.builder,
+    this.name,
+    this.description,
+    this.descriptions = const [],
+    this.error,
+    this.errors = const [],
+    this.invalid,
+    this.disabled = false,
+    this.required = false,
+    this.describedBy,
+  });
+  final String id, label;
+  final String? name, description, error, describedBy;
+  final List<FieldText> descriptions;
+  final List<FieldErrorMessage> errors;
+  final bool? invalid;
+  final bool disabled, required;
+  final Component Function(FieldControl control) builder;
+  @override
+  State<SdkField> createState() => _FieldState();
+}
+
+class _FieldState extends State<SdkField> {
+  String message = '';
+  bool revealed = false, focused = false;
+  Set<FieldValidity> flags = {};
+  Set<FieldValidity> validity() {
+    if (!kIsWeb) return {};
+    final el = web.document.getElementById(component.id);
+    final v = switch (el?.tagName) {
+      'INPUT' => (el as web.HTMLInputElement).validity,
+      'TEXTAREA' => (el as web.HTMLTextAreaElement).validity,
+      'SELECT' => (el as web.HTMLSelectElement).validity,
+      _ => null,
+    };
+    return {
+      if (v?.valueMissing == true) FieldValidity.valueMissing,
+      if (v?.typeMismatch == true) FieldValidity.typeMismatch,
+      if (v?.patternMismatch == true) FieldValidity.patternMismatch,
+      if (v?.tooLong == true) FieldValidity.tooLong,
+      if (v?.tooShort == true) FieldValidity.tooShort,
+      if (v?.rangeUnderflow == true) FieldValidity.rangeUnderflow,
+      if (v?.rangeOverflow == true) FieldValidity.rangeOverflow,
+      if (v?.stepMismatch == true) FieldValidity.stepMismatch,
+      if (v?.badInput == true) FieldValidity.badInput,
+      if (v?.customError == true) FieldValidity.customError,
+    };
+  }
+
+  void update(String text) {
+    final next = validity();
+    if (message != text ||
+        flags.length != next.length ||
+        !flags.containsAll(next))
+      setState(() {
+        message = text;
+        flags = next;
+      });
+  }
+
+  void reveal(String text) => setState(() {
+    flags = validity();
+    revealed = true;
+    message = text;
+  });
+  @override
+  Component build(BuildContext context) {
+    final f = component,
+        id = f.id,
+        invalid = f.invalid ?? (revealed && message.isNotEmpty);
+    final error = f.error ?? message;
+    final errors = f.errors.where(
+      (e) => e.shows(
+        invalid: invalid,
+        disabled: f.disabled,
+        external: f.invalid != null,
+        flags: flags,
+      ),
+    );
+    final showDefault =
+        !f.disabled &&
+        invalid &&
+        error.isNotEmpty &&
+        (f.errors.isEmpty || f.error != null);
+    final ids = {
+      ...?f.describedBy?.split(RegExp(r'\s+')).where((s) => s.isNotEmpty),
+      if (f.description != null) '$id-description',
+      ...f.descriptions.map((d) => d.id),
+      if (showDefault) '$id-error',
+      ...errors.map((e) => e.id),
+    }.join(' ');
+    return dom.div(
+      attributes: {
+        'data-field': '',
+        if (focused) 'data-focused': '',
+        if (f.disabled) 'data-disabled': '',
+        if (f.required) 'data-required': '',
+        if (invalid) 'data-invalid': '',
+        if (f.invalid == null && revealed && !invalid) 'data-valid': '',
+      },
+      events: {
+        'focusin': (_) => setState(() => focused = true),
+        'focusout': (_) => setState(() => focused = false),
+      },
+      [
+        SdkLabel(
+          id: '$id-label',
+          controlId: id,
+          child: Component.text(f.label),
+        ),
+        f.builder(
+          FieldControl(
+            id: id,
+            name: f.name,
+            disabled: f.disabled,
+            required: f.required,
+            attributes: {
+              if (ids.isNotEmpty) 'aria-describedby': ids,
+              if (invalid) 'aria-invalid': 'true',
+            },
+            reveal: reveal,
+            update: update,
+            reset: () => setState(() {
+              revealed = false;
+              message = '';
+            }),
+          ),
+        ),
+        if (f.description case final text?)
+          dom.p(id: '$id-description', [.text(text)]),
+        for (final d in f.descriptions) dom.p(id: d.id, [.text(d.text)]),
+        if (showDefault) dom.p(id: '$id-error', [.text(error)]),
+        for (final e in errors) dom.p(id: e.id, [.text(e.text)]),
+      ],
+    );
+  }
+}
+
+class SdkFieldGroup extends StatelessComponent {
+  const SdkFieldGroup(this.children, {super.key});
+  final List<Component> children;
+  @override
+  Component build(BuildContext context) =>
+      dom.div(attributes: {'data-slot': 'field-group'}, children);
+}
+
+class SdkFieldSet extends StatelessComponent {
+  const SdkFieldSet({
+    super.key,
+    required this.id,
+    required this.legend,
+    this.legends = const [],
+    required this.children,
+    this.description,
+    this.descriptions = const [],
+    this.disabled = false,
+  });
+  final String id, legend;
+  final List<FieldText> legends, descriptions;
+  final String? description;
+  final bool disabled;
+  final List<Component> children;
+  @override
+  Component build(BuildContext context) => dom.fieldset(
+    id: id,
+    disabled: disabled,
+    attributes: {
+      'data-slot': 'field-set',
+      'aria-labelledby': ['$id-legend', ...legends.map((e) => e.id)].join(' '),
+      if (description != null || descriptions.isNotEmpty)
+        'aria-describedby': [
+          if (description != null) '$id-description',
+          ...descriptions.map((e) => e.id),
+        ].join(' '),
+      if (disabled) 'data-disabled': '',
+    },
+    [
+      dom.legend(id: '$id-legend', [Component.text(legend)]),
+      for (final legend in legends)
+        dom.legend(id: legend.id, [Component.text(legend.text)]),
+      for (final d in descriptions) dom.p(id: d.id, [Component.text(d.text)]),
+      if (description case final value?)
+        dom.p(id: '$id-description', [Component.text(value)]),
+      ...children,
+    ],
+  );
+}

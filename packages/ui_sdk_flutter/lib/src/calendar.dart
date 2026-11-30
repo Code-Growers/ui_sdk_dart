@@ -1,0 +1,261 @@
+import 'select.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'control.dart';
+import 'controller_view.dart';
+
+class SdkCalendar extends StatefulWidget {
+  const SdkCalendar({
+    super.key,
+    required this.controller,
+    CalendarLabels? labels,
+    this.dayBuilder,
+    this.observe = true,
+    this.label,
+    this.monthSelectLabel,
+    this.yearSelectLabel,
+  }) : _labels = labels;
+  final bool observe;
+  final String? label;
+  final String? monthSelectLabel, yearSelectLabel;
+  final CalendarController controller;
+  final CalendarLabels? _labels;
+  CalendarLabels get labels => _labels ?? controller.labels;
+  final Widget Function(DateTime date, bool selected, bool focused)? dayBuilder;
+  @override
+  State<SdkCalendar> createState() => _CalendarState();
+}
+
+class _CalendarState extends State<SdkCalendar> {
+  final nodes = <DateTime, FocusNode>{};
+  CalendarController get c => widget.controller;
+  @override
+  void dispose() {
+    for (final node in nodes.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void restoreDayFocus() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) nodes[c.focused]?.requestFocus();
+    });
+  }
+
+  Widget cell(DateTime day, DateTime month) {
+    if (!c.showsCell(day, month)) return const SizedBox.shrink();
+    final node = nodes.putIfAbsent(day, FocusNode.new);
+    final selected = c.isSelected(day), enabled = c.isPickable(day);
+    void press() {
+      node.requestFocus();
+      c.press(day);
+      restoreDayFocus();
+    }
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: enabled,
+      readOnly: c.readOnly,
+      label: widget.labels.day(day),
+      onTap: enabled && !c.readOnly ? press : null,
+      child: Focus(
+        focusNode: node,
+        canRequestFocus: !c.disabled,
+        skipTraversal: c.focused != day,
+        onFocusChange: (_) {
+          if (mounted) setState(() {});
+        },
+        onKeyEvent: (_, event) {
+          if (event is KeyUpEvent) return KeyEventResult.ignored;
+          final k = event.logicalKey;
+          if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space) {
+            press();
+            return KeyEventResult.handled;
+          }
+          if (k == LogicalKeyboardKey.escape && c.cancelRange())
+            return KeyEventResult.handled;
+          final move = {
+            LogicalKeyboardKey.arrowLeft: CalendarKey.left,
+            LogicalKeyboardKey.arrowRight: CalendarKey.right,
+            LogicalKeyboardKey.arrowUp: CalendarKey.up,
+            LogicalKeyboardKey.arrowDown: CalendarKey.down,
+            LogicalKeyboardKey.home: CalendarKey.home,
+            LogicalKeyboardKey.end: CalendarKey.end,
+            LogicalKeyboardKey.pageUp: CalendarKey.pageUp,
+            LogicalKeyboardKey.pageDown: CalendarKey.pageDown,
+          }[k];
+          if (move == null) return KeyEventResult.ignored;
+          c.focus(day);
+          c.move(
+            move,
+            rtl: Directionality.of(context) == TextDirection.rtl,
+            shift: HardwareKeyboard.instance.isShiftPressed,
+          );
+          restoreDayFocus();
+          return KeyEventResult.handled;
+        },
+        child: GestureDetector(
+          excludeFromSemantics: true,
+          behavior: HitTestBehavior.opaque,
+          onTap: c.disabled ? null : press,
+          child: ExcludeSemantics(
+            child:
+                widget.dayBuilder?.call(day, selected, node.hasFocus) ??
+                Text(widget.labels.dayNumber(day)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget grid(int index) {
+    final month = c.monthAt(index), dates = c.gridAt(index);
+    return Semantics(
+      container: true,
+      label: c.months > 1 ? widget.labels.month(month) : null,
+      child: Table(
+        children: [
+          TableRow(
+            children: [
+              for (var i = 0; i < 7; i++)
+                Text(widget.labels.weekdays[(c.weekStartsOn + i) % 7]),
+            ],
+          ),
+          for (var i = 0; i < dates.length; i += 7)
+            TableRow(
+              children: [
+                for (final day in dates.skip(i).take(7)) cell(day, month),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ControllerView<List<String>>(
+    controller: c,
+    bindObservation: widget.observe
+        ? (binding, registry) =>
+              c.bindObservation(binding, registry, label: widget.label)
+        : null,
+    builder: () {
+      Set<DateTime> visible() => {
+        for (var i = 0; i < c.months; i++)
+          ...c.gridAt(i).where((day) => c.showsCell(day, c.monthAt(i))),
+      };
+      final shown = visible();
+      final stale = nodes.keys.where((day) => !shown.contains(day)).toList();
+      if (stale.isNotEmpty)
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final current = visible();
+          for (final day in stale) {
+            if (!current.contains(day)) nodes.remove(day)?.dispose();
+          }
+        });
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Wrap(
+            children: [
+              SdkActionControl(
+                button: true,
+                activate: c.canPage(-1) ? () => c.page(-1) : null,
+                child: Text(widget.labels.previous),
+              ),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  c.months == 1
+                      ? widget.labels.month(c.month)
+                      : '${widget.labels.month(c.month)} – ${widget.labels.month(c.monthAt(c.months - 1))}',
+                ),
+              ),
+              SdkActionControl(
+                button: true,
+                activate: c.canPage(1) ? () => c.page(1) : null,
+                child: Text(widget.labels.next),
+              ),
+            ],
+          ),
+          for (final kind in CalendarChoice.values)
+            if ((kind == CalendarChoice.month
+                    ? widget.monthSelectLabel
+                    : widget.yearSelectLabel)
+                case final label?)
+              _PeriodSelect(
+                key: ValueKey((c, c.month, widget.labels, kind)),
+                calendar: c,
+                labels: widget.labels,
+                kind: kind,
+                label: label,
+              ),
+          if (c.months == 1)
+            grid(0)
+          else
+            LayoutBuilder(
+              builder: (_, constraints) {
+                final columns = constraints.hasBoundedWidth
+                    ? (constraints.maxWidth ~/ 280).clamp(1, c.months)
+                    : c.months;
+                final width = constraints.hasBoundedWidth
+                    ? constraints.maxWidth / columns
+                    : 280.0;
+                return Wrap(
+                  children: [
+                    for (var i = 0; i < c.months; i++)
+                      SizedBox(width: width, child: grid(i)),
+                  ],
+                );
+              },
+            ),
+        ],
+      );
+    },
+  );
+}
+
+class _PeriodSelect extends StatefulWidget {
+  const _PeriodSelect({
+    super.key,
+    required this.calendar,
+    required this.labels,
+    required this.kind,
+    required this.label,
+  });
+  final CalendarController calendar;
+  final CalendarLabels labels;
+  final CalendarChoice kind;
+  final String label;
+  @override
+  State<_PeriodSelect> createState() => _PeriodSelectState();
+}
+
+class _PeriodSelectState extends State<_PeriodSelect> {
+  late final select = SelectController(
+    widget.calendar.choices(widget.kind, labels: widget.labels),
+    initial: '${widget.calendar.choiceValue(widget.kind)}',
+    controlled: true,
+    disabled: widget.calendar.disabled,
+    onChange: (e) {
+      widget.calendar.choosePeriod(widget.kind, int.parse(e.value.single));
+    },
+  );
+  @override
+  void dispose() {
+    select.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SdkSelect(
+    controller: select,
+    label: widget.label,
+    triggerBuilder: (o, _, __) => Text(o?.label ?? ''),
+    optionBuilder: (o, _, __) => Text(o.label),
+  );
+}

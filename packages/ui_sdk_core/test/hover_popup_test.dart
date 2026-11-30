@@ -1,0 +1,64 @@
+import 'package:test/test.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+void main() {
+  test(
+    'focus opens at once, a warm neighbor takes over, and press pins hover',
+    () async {
+      final group = TooltipGroup(), reasons = <PopupReason>[];
+      final a = TooltipController<int>(
+        group: group,
+        onOpenChange: (e) => reasons.add(e.reason),
+      );
+      final b = TooltipController<int>(group: group, toggleable: true);
+      a.focusTrigger(payload: 1);
+      expect(a.payload, 1);
+      expect(a.isOpen, isTrue);
+      b.enterTrigger(payload: 2);
+      expect(b.isOpen, isTrue);
+      expect(a.isOpen, isFalse);
+      expect(reasons.last, PopupReason.triggerHover);
+      b.press();
+      b.leave();
+      await Future<void>.delayed(Duration.zero);
+      expect(b.isOpen, isTrue);
+      b.press();
+      expect(b.isOpen, isFalse);
+      a.unmount();
+      b.unmount();
+    },
+  );
+  test(
+    'hover card cancels pending focus open and stays present while focused inside',
+    () async {
+      final c = HoverCardController<void>(
+        delay: const Duration(milliseconds: 5),
+        closeDelay: Duration.zero,
+      );
+      c.focusTrigger();
+      c.blur();
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+      expect(c.isOpen, isFalse);
+      c.enterTrigger();
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+      expect(c.isOpen, isTrue);
+      c.leave();
+      c.enterContent();
+      c.focusContent();
+      c.leave();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.isOpen, isTrue);
+      c.blur();
+      expect(c.isOpen, isFalse);
+      c.unmount();
+    },
+  );
+  test('disabled preview leaves the trigger action independent', () {
+    final tip = TooltipController<void>(disabled: true, toggleable: true);
+    tip.focusTrigger();
+    tip.enterTrigger();
+    tip.press();
+    expect(tip.isOpen, isFalse);
+    tip.unmount();
+  });
+}

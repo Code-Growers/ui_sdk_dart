@@ -1,0 +1,47 @@
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+class ListResultsStatus extends StatefulWidget {
+  const ListResultsStatus(this.snapshot, {this.describe});
+
+  final ListResultsAnnouncement? snapshot;
+  final String? Function(ListResultsAnnouncement)? describe;
+
+  @override
+  State<ListResultsStatus> createState() => _ListResultsStatusState();
+}
+
+class _ListResultsStatusState extends State<ListResultsStatus> {
+  late final announcer = ListResultsAnnouncer((text) {
+    if (mounted) setState(() => message = text);
+  });
+  String message = '';
+
+  void sync() => announcer.update(widget.snapshot, describe: widget.describe);
+
+  @override
+  void initState() {
+    super.initState();
+    sync();
+  }
+
+  @override
+  void didUpdateWidget(ListResultsStatus oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    sync();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    label: message,
+    child: const SizedBox(width: 1, height: 1),
+  );
+
+  @override
+  void dispose() {
+    announcer.dispose();
+    super.dispose();
+  }
+}

@@ -1,0 +1,192 @@
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+class PopupLayoutDelegate extends SingleChildLayoutDelegate {
+  const PopupLayoutDelegate(
+    this.anchor,
+    this.side,
+    this.align,
+    this.gap,
+    this.alignOffset,
+    this.padding,
+    this.rtl,
+    this.sheet, {
+    this.alignmentCenter,
+  });
+  final Rect anchor;
+  final PopupSide side;
+  final PopupAlign align;
+  final double gap, alignOffset, padding;
+  final bool rtl, sheet;
+  final double? alignmentCenter;
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints c) => sheet
+      ? BoxConstraints(
+          minWidth: c.maxWidth,
+          maxWidth: c.maxWidth,
+          maxHeight: c.maxHeight,
+        )
+      : BoxConstraints.loose(
+          Size(
+            (c.maxWidth - 2 * padding).clamp(0, c.maxWidth),
+            (c.maxHeight - 2 * padding).clamp(0, c.maxHeight),
+          ),
+        );
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    if (sheet) return Offset(0, size.height - childSize.height);
+    final pos = placement(size, childSize);
+    return Offset(pos.x, pos.y);
+  }
+
+  PopupPlacement placement(Size size, Size childSize) {
+    final bounds = (
+      x: anchor.left,
+      y: anchor.top,
+      width: anchor.width,
+      height: anchor.height,
+    );
+    final viewport = (x: 0.0, y: 0.0, width: size.width, height: size.height);
+    final center = alignmentCenter;
+    final top = center == null || sheet
+        ? null
+        : itemAlignedPopupTop(
+            bounds,
+            viewport,
+            itemCenter: center,
+            popupHeight: childSize.height,
+          );
+    return placePopup(
+      top == null
+          ? bounds
+          : (x: bounds.x, y: top, width: bounds.width, height: 0),
+      width: childSize.width,
+      height: childSize.height,
+      viewport: viewport,
+      side: top == null ? side : PopupSide.bottom,
+      align: top == null ? align : PopupAlign.start,
+      gap: top == null ? gap : 0,
+      alignOffset: alignOffset,
+      padding: padding,
+      rtl: rtl,
+    );
+  }
+
+  @override
+  bool shouldRelayout(PopupLayoutDelegate old) =>
+      old.anchor != anchor ||
+      old.side != side ||
+      old.align != align ||
+      old.gap != gap ||
+      old.alignOffset != alignOffset ||
+      old.padding != padding ||
+      old.alignmentCenter != alignmentCenter ||
+      old.rtl != rtl ||
+      old.sheet != sheet;
+}
+
+/// Keeps pointer interaction in a nested overlay inside its parent popup.
+class PopupTapScope extends InheritedWidget {
+  const PopupTapScope({required this.group, required super.child});
+  final Object group;
+
+  static Widget includeParent(BuildContext context, Widget child) {
+    final scope = context.dependOnInheritedWidgetOfExactType<PopupTapScope>();
+    return scope == null
+        ? child
+        : TapRegion(groupId: scope.group, child: child);
+  }
+
+  @override
+  bool updateShouldNotify(PopupTapScope oldWidget) => group != oldWidget.group;
+}
+
+class PopupSurfaceLayout extends StatelessWidget {
+  const PopupSurfaceLayout({
+    required this.layout,
+    required this.arrowPadding,
+    required this.child,
+    this.arrow,
+  });
+  final PopupLayoutDelegate layout;
+  final double arrowPadding;
+  final Widget child;
+  final Widget? arrow;
+  @override
+  Widget build(BuildContext context) {
+    if (arrow == null)
+      return CustomSingleChildLayout(delegate: layout, child: child);
+    return CustomMultiChildLayout(
+      delegate: _ArrowLayout(layout, arrowPadding),
+      children: [
+        LayoutId(id: 0, child: child),
+        LayoutId(
+          id: 1,
+          child: ExcludeSemantics(child: IgnorePointer(child: arrow!)),
+        ),
+      ],
+    );
+  }
+}
+
+Offset popupArrowOffset(
+  AnchorBox anchor,
+  PopupPlacement position,
+  Size panel,
+  Size arrow,
+  double padding,
+) {
+  final side = position.side;
+  final vertical = side == PopupSide.top || side == PopupSide.bottom;
+  final across = placePopupArrow(
+    anchor: anchor,
+    popup: (
+      x: position.x,
+      y: position.y,
+      width: panel.width,
+      height: panel.height,
+    ),
+    side: side,
+    length: vertical ? arrow.width : arrow.height,
+    padding: padding,
+  ).offset.toDouble();
+  return Offset(position.x, position.y) +
+      switch (side) {
+        PopupSide.top => Offset(across, panel.height - arrow.height / 2),
+        PopupSide.bottom => Offset(across, -arrow.height / 2),
+        PopupSide.left ||
+        PopupSide.start => Offset(panel.width - arrow.width / 2, across),
+        PopupSide.right || PopupSide.end => Offset(-arrow.width / 2, across),
+      };
+}
+
+class _ArrowLayout extends MultiChildLayoutDelegate {
+  _ArrowLayout(this.layout, this.padding);
+  final PopupLayoutDelegate layout;
+  final double padding;
+  @override
+  void performLayout(Size size) {
+    final panel = layoutChild(
+      0,
+      layout.getConstraintsForChild(BoxConstraints.tight(size)),
+    );
+    final pos = layout.placement(size, panel);
+    positionChild(0, Offset(pos.x, pos.y));
+    final arrow = layoutChild(1, BoxConstraints.loose(size));
+    final a = layout.anchor;
+    positionChild(
+      1,
+      popupArrowOffset(
+        (x: a.left, y: a.top, width: a.width, height: a.height),
+        pos,
+        panel,
+        arrow,
+        padding,
+      ),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_ArrowLayout old) =>
+      padding != old.padding || layout.shouldRelayout(old.layout);
+}

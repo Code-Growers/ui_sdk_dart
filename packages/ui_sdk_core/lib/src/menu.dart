@@ -1,0 +1,451 @@
+import 'change_request.dart';
+import 'text_match.dart';
+import 'dart:async';
+import 'action.dart';
+import 'observation.dart';
+import 'shortcuts.dart';
+import 'controller.dart';
+
+enum MenuModality { pointer, modal, nonmodal }
+
+enum MenuEntryKind { action, checkbox, radio, submenu, separator }
+
+class MenuEntry {
+  const MenuEntry(
+    this.id,
+    this.label, {
+    this.kind = MenuEntryKind.action,
+    this.disabled = false,
+    this.closeOnSelect = true,
+    this.destructive = false,
+    this.onSelect,
+    this.initialChecked = false,
+    this.group,
+    this.shortcut,
+    this.children = const [],
+  });
+  final String id, label;
+  final MenuEntryKind kind;
+  final bool disabled, closeOnSelect, initialChecked, destructive;
+  final FutureOr<void> Function(ValueChange<String, MenuReason>)? onSelect;
+  final String? group, shortcut;
+  final List<MenuEntry> children;
+}
+
+enum MenuReason {
+  trigger,
+  contextTrigger,
+  swipe,
+  item,
+  shortcut,
+  escape,
+  outside,
+  focusOut,
+  anchorHidden,
+  imperative,
+}
+
+class SdkMenuController with ControllerNotifications {
+  SdkMenuController(
+    List<MenuEntry> entries, {
+    this.loop = true,
+    this.onAction,
+    this.dismissible = true,
+    this.onDismissAttempt,
+    this.itemShortcuts = true,
+    bool initialOpen = false,
+    bool? controlledOpen,
+    this.onOpenChange,
+    this.onPayloadChange,
+    this.onCheckedChange,
+    this.onRadioChange,
+    this.hoverDelay = const Duration(milliseconds: 100),
+  }) : entries = List.unmodifiable(entries),
+       _controlled = controlledOpen != null,
+       _open = controlledOpen ?? initialOpen {
+    void register(List<MenuEntry> entries) {
+      for (final e in entries) {
+        if (_byId.containsKey(e.id))
+          throw ArgumentError('Duplicate menu id ${e.id}');
+        _byId[e.id] = e;
+        if (e.kind == MenuEntryKind.checkbox && e.initialChecked)
+          _checks.add(e.id);
+        if (e.kind == MenuEntryKind.radio) {
+          if (e.group == null)
+            throw ArgumentError('Radio items require a group');
+          if (e.initialChecked) _radio[e.group!] = e.id;
+        }
+        register(e.children);
+      }
+    }
+
+    register(entries);
+    if (open) _active = _enabled.firstOrNull?.id;
+  }
+  Object? _activeTrigger, _payload;
+  Object? get activeTrigger => _activeTrigger;
+  Object? get payload => _payload;
+  final void Function(ValueChange<Object?, MenuReason>)? onPayloadChange;
+
+  bool triggerFrom(
+    Object trigger, {
+    Object? payload,
+    bool last = false,
+    bool toggle = true,
+    MenuReason reason = MenuReason.trigger,
+  }) {
+    final same = _activeTrigger == trigger;
+    if (open && same && toggle) return setOpen(false, reason: reason);
+    if (open && same) return false;
+    final previous = _activeTrigger, oldPayload = _payload;
+    if (payload != oldPayload) {
+      final change = ValueChange(payload, reason);
+      onPayloadChange?.call(change);
+      if (change.cancelled) return false;
+    }
+    _activeTrigger = trigger;
+    _payload = payload;
+    if (!open) {
+      if (setOpen(true, reason: reason, last: last)) return true;
+      _activeTrigger = previous;
+      _payload = oldPayload;
+      return false;
+    }
+    _applyOpen(true, last);
+    return true;
+  }
+
+  final List<MenuEntry> entries;
+  final bool loop;
+  final Duration hoverDelay;
+  final FutureOr<void> Function(String id)? onAction;
+  final void Function(ValueChange<bool, MenuReason>)? onOpenChange;
+  final void Function(String id, ValueChange<bool, MenuReason>)?
+  onCheckedChange;
+  final void Function(String group, ValueChange<String, MenuReason>)?
+  onRadioChange;
+  final _byId = <String, MenuEntry>{},
+      _checks = <String>{},
+      _radio = <String, String>{},
+      _actions = <String, ButtonAction>{};
+  final _path = <String>[];
+  final bool _controlled, dismissible, itemShortcuts;
+  bool _open;
+  final void Function(MenuReason)? onDismissAttempt;
+  final _announcements = PendingAnnouncements();
+  bool get announcePending => _announcements.active;
+  bool get open => _open;
+  int _session = 0;
+  String? _active;
+  String? get active => _active;
+  List<String> get path => List.unmodifiable(_path);
+  List<MenuEntry> get items =>
+      _path.isEmpty ? entries : _byId[_path.last]!.children;
+  List<MenuEntry> itemsAt(int depth) =>
+      depth == 0 ? entries : _byId[_path[depth - 1]]!.children;
+
+  /// Restores the addressed ancestor level before interacting with a sibling.
+  bool address(int depth, String id) {
+    if (!open || depth < 0 || depth > _path.length) return false;
+    final item = itemsAt(depth).where((entry) => entry.id == id).firstOrNull;
+    if (item == null || item.disabled || item.kind == MenuEntryKind.separator)
+      return false;
+    if (depth == _path.length) return true;
+    _timer?.cancel();
+    _path.removeRange(depth, _path.length);
+    _prefix = '';
+    _active = id;
+    notifyListeners();
+    return true;
+  }
+
+  bool checked(MenuEntry e) => e.kind == MenuEntryKind.radio
+      ? _radio[e.group] == e.id
+      : _checks.contains(e.id);
+  bool pending(String id) => _actions[id]?.pending ?? false;
+  Object? error(String id) => _actions[id]?.error;
+  Iterable<MenuEntry> get _enabled =>
+      items.where((e) => e.kind != MenuEntryKind.separator && !e.disabled);
+  final _disclosureRequest = ChangeRequest();
+  final _openingGuards = <bool Function()>{};
+
+  /// A composite can hold the opening until another menu has closed.
+  void Function() guardOpening(bool Function() guard) {
+    _openingGuards.add(guard);
+    return () => _openingGuards.remove(guard);
+  }
+
+  bool setOpen(
+    bool value, {
+    MenuReason reason = MenuReason.imperative,
+    bool last = false,
+  }) {
+    if (_open == value) return false;
+    if (!value &&
+        !dismissible &&
+        const {
+          MenuReason.escape,
+          MenuReason.outside,
+          MenuReason.focusOut,
+          MenuReason.swipe,
+        }.contains(reason)) {
+      onDismissAttempt?.call(reason);
+      return false;
+    }
+    final change = ValueChange(value, reason);
+    final requested = _disclosureRequest.run(
+      () {
+        onOpenChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (!_controlled) _applyOpen(value, last);
+      },
+    );
+    return requested && (_controlled || _open == value);
+  }
+
+  void syncOpen(bool value, {bool last = false}) {
+    if (_controlled)
+      _disclosureRequest.sync(() {
+        if (_open != value) _applyOpen(value, last);
+      });
+  }
+
+  void _applyOpen(bool value, bool last) {
+    if (value && !_open && !_openingGuards.toList().every((guard) => guard()))
+      return;
+    _timer?.cancel();
+    _clearAnnouncements();
+    _session++;
+    _open = value;
+    if (!value) _payload = null;
+    _path.clear();
+    _prefix = '';
+    _active = value
+        ? (last ? _enabled.lastOrNull : _enabled.firstOrNull)?.id
+        : null;
+    notifyListeners();
+    if (!value && !_open) _activeTrigger = null;
+  }
+
+  void highlight(String id) {
+    if (!open || _active == id || !_enabled.any((e) => e.id == id)) return;
+    _timer?.cancel();
+    _active = id;
+    notifyListeners();
+  }
+
+  Timer? _timer;
+  void hover(String id) {
+    highlight(id);
+    _timer?.cancel();
+    if (_active == id && _byId[id]?.kind == MenuEntryKind.submenu)
+      _timer = Timer(hoverDelay, () => enter(id));
+  }
+
+  void cancelHover() => _timer?.cancel();
+  void move(int delta) {
+    final items = _enabled.toList();
+    if (!open || items.isEmpty) return;
+    final index = items.indexWhere((e) => e.id == active) + delta;
+    highlight(
+      items[loop ? index % items.length : index.clamp(0, items.length - 1)].id,
+    );
+  }
+
+  void edge(bool last) {
+    final e = last ? _enabled.lastOrNull : _enabled.firstOrNull;
+    if (e != null) highlight(e.id);
+  }
+
+  String _prefix = '';
+  DateTime? _typed;
+  void type(String key, {DateTime? now}) {
+    if (!open || key.runes.length != 1) return;
+    now ??= DateTime.now();
+    if (_typed == null ||
+        now.difference(_typed!) > const Duration(milliseconds: 500))
+      _prefix = '';
+    _typed = now;
+    _prefix += foldText(key);
+    final search = _prefix.split('').toSet().length == 1 ? _prefix[0] : _prefix;
+    final items = _enabled.toList(),
+        index = _enabled.toList().indexWhere((e) => e.id == active);
+    for (var step = 1; step <= items.length; step++) {
+      final e = items[(index + step) % items.length];
+      if (foldText(e.label).startsWith(search)) {
+        highlight(e.id);
+        return;
+      }
+    }
+  }
+
+  bool enter(String id) {
+    final e = _enabled.where((e) => e.id == id).firstOrNull;
+    if (!open || e?.kind != MenuEntryKind.submenu) return false;
+    _timer?.cancel();
+    _path.add(id);
+    _prefix = '';
+    _active = _enabled.firstOrNull?.id;
+    notifyListeners();
+    return true;
+  }
+
+  bool back() {
+    if (_path.isEmpty) return false;
+    _timer?.cancel();
+    _active = _path.removeLast();
+    _prefix = '';
+    notifyListeners();
+    return true;
+  }
+
+  void bindObservation(
+    ValueObservationBinding<bool> binding,
+    ObservationRegistry? registry, {
+    required String label,
+  }) {
+    binding.bind(
+      registry,
+      this,
+      component: 'menu',
+      key: 'open',
+      action: 'setOpen',
+      read: () => open,
+      write: setOpen,
+      locked: () => false,
+      label: label,
+      items: () => items
+          .where((entry) => entry.kind != MenuEntryKind.separator)
+          .map(
+            (entry) =>
+                AgentItem(entry.id, entry.label, disabled: entry.disabled),
+          ),
+      extraActions: () => {
+        'press': (args) {
+          if (args.length != 1 || args.single is! String) return false;
+          final value = args.single as String;
+          final labeled = _enabled.where((entry) => entry.label == value);
+          final entry =
+              _enabled.where((entry) => entry.id == value).firstOrNull ??
+              (labeled.length == 1 ? labeled.single : null);
+          if (entry == null || pending(entry.id)) return false;
+          if (!open && (!setOpen(true) || !open)) return false;
+          return _activate(entry, MenuReason.item);
+        },
+      },
+    );
+  }
+
+  Future<void> choose([String? id]) async {
+    final e = _enabled.where((e) => e.id == (id ?? active)).firstOrNull;
+    if (!open || e == null) return;
+    await _activate(e, MenuReason.item);
+  }
+
+  void Function() registerShortcuts(
+    SdkShortcutRegistry registry, {
+    String? scope,
+  }) {
+    final removers = <void Function()>[];
+    void visit(List<MenuEntry> items) {
+      for (final item in items) {
+        if (item.disabled || item.kind == MenuEntryKind.separator) continue;
+        if (item.kind == MenuEntryKind.submenu) {
+          visit(item.children);
+          continue;
+        }
+        if (item.shortcut case final keys? when keys.isNotEmpty) {
+          removers.add(
+            registry.register(
+              ShortcutBinding(
+                keys,
+                () => unawaited(_activate(item, MenuReason.shortcut)),
+                description: item.label,
+                scope: scope,
+                when: () => (open || itemShortcuts) && !pending(item.id),
+              ),
+            ),
+          );
+        }
+      }
+    }
+
+    visit(entries);
+    return () {
+      for (final remove in removers) {
+        remove();
+      }
+      removers.clear();
+    };
+  }
+
+  Future<bool> _activate(MenuEntry e, MenuReason reason) async {
+    if (pending(e.id)) return false;
+    final session = _session;
+    switch (e.kind) {
+      case MenuEntryKind.submenu:
+        return enter(e.id);
+      case MenuEntryKind.separator:
+        return false;
+      case MenuEntryKind.checkbox:
+        final change = ValueChange(!checked(e), reason);
+        onCheckedChange?.call(e.id, change);
+        if (change.cancelled) return false;
+        if (change.value) {
+          _checks.add(e.id);
+        } else {
+          _checks.remove(e.id);
+        }
+      case MenuEntryKind.radio:
+        if (!checked(e)) {
+          final change = ValueChange(e.id, reason);
+          onRadioChange?.call(e.group!, change);
+          if (change.cancelled) return false;
+          _radio[e.group!] = e.id;
+        }
+      case MenuEntryKind.action:
+        if (onAction != null || e.onSelect != null) {
+          final action = _actions.putIfAbsent(e.id, ButtonAction.new);
+          final selection = ValueChange(e.id, reason);
+          await action.press(
+            () {
+              final selecting = e.onSelect?.call(selection);
+              final running = selection.cancelled ? null : onAction?.call(e.id);
+              final futures = <Future<void>>[
+                if (selecting is Future<void> && awaitsAction(selecting))
+                  selecting,
+                if (running is Future<void> && awaitsAction(running)) running,
+              ];
+              if (futures.isNotEmpty)
+                return Future.wait(futures).then<void>((_) {});
+            },
+            changed: () {
+              if (session != _session) {
+                notifyListeners();
+                return;
+              }
+              _announcements.update(e.id, action.pending, notifyListeners);
+              notifyListeners();
+            },
+          );
+          if (selection.cancelled ||
+              action.error != null ||
+              session != _session)
+            return false;
+        }
+    }
+    notifyListeners();
+    if (e.closeOnSelect && session == _session) setOpen(false, reason: reason);
+    return true;
+  }
+
+  void _clearAnnouncements() => _announcements.clear();
+
+  void dispose() {
+    _clearAnnouncements();
+    _timer?.cancel();
+    _session++;
+  }
+}

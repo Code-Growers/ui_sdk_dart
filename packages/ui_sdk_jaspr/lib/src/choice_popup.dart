@@ -1,0 +1,417 @@
+import 'popup_geometry.dart';
+import 'dialog_layer.dart';
+import 'disclosure_panel.dart' show waitForElementMotion;
+import 'portal.dart';
+import 'document_scroll_lock.dart';
+import 'dart:async';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+class ChoicePopup extends StatefulComponent {
+  const ChoicePopup({
+    required this.anchorId,
+    this.ownerId,
+    this.container,
+    required this.open,
+    required this.children,
+    required this.more,
+    required this.loadMore,
+    this.sheet = false,
+    this.modality,
+    this.keepMounted = true,
+    this.label,
+    this.onDismiss,
+    this.onOpenChangeComplete,
+    this.onRestoreFocus,
+    this.onKey,
+    this.side = PopupSide.bottom,
+    this.gap = 4,
+    this.alignOffset = 0,
+    this.collisionPadding = 4,
+    this.anchorElement,
+    this.alignedItemId,
+    this.arrow,
+    this.arrowPadding = 6,
+    this.finalFocusSelector,
+    this.initialFocus,
+    this.align = PopupAlign.start,
+  });
+  final String anchorId;
+  final String? ownerId;
+  final String? container, finalFocusSelector;
+  final Component? arrow;
+  final double arrowPadding;
+  final bool open, more, sheet, keepMounted;
+  final PopupModality? modality;
+  bool get modal =>
+      modality == PopupModality.modal || (modality == null && sheet);
+  final String? label;
+  final void Function(PopupReason)? onDismiss;
+  final void Function(bool)? onOpenChangeComplete;
+  final void Function(void Function() restore)? onRestoreFocus;
+  final void Function(web.KeyboardEvent)? onKey;
+  final web.HTMLElement? Function()? initialFocus;
+  final List<Component> children;
+  final void Function() loadMore;
+  final PopupSide side;
+  final double gap, alignOffset, collisionPadding;
+  final web.HTMLElement? Function()? anchorElement;
+  final String? alignedItemId;
+  final PopupAlign align;
+  @override
+  State<ChoicePopup> createState() => _ChoicePopup();
+}
+
+class _ChoicePopup extends State<ChoicePopup> {
+  final popoverNode = GlobalNodeKey<web.HTMLElement>();
+  final dialogNode = GlobalNodeKey<web.HTMLDialogElement>();
+  GlobalNodeKey<web.HTMLElement> get node =>
+      component.modal ? dialogNode : popoverNode;
+  web.ResizeObserver? observer;
+  double? alignedCenter;
+  late final anchorWatch = PopupAnchorWatch(
+    position,
+    () => component.onDismiss?.call(PopupReason.anchorHidden),
+  );
+  late final scroll = ((web.Event _) => position()).toJS;
+  void position() {
+    if (!mounted || !component.open) return;
+    final anchor =
+            component.anchorElement?.call() ??
+            web.document.getElementById(component.anchorId),
+        el = node.currentNode;
+    if (anchor == null || el == null) return;
+    if (component.sheet) return;
+    final bounds = anchorWatch.read(anchor);
+    if (bounds == null) return;
+    final viewport = popupViewport();
+    double? alignedTop;
+    if (component.alignedItemId case final id?) {
+      final item = web.document.getElementById(id);
+      if (item != null &&
+          el.contains(item) &&
+          item.getClientRects().length != 0) {
+        final row = item.getBoundingClientRect();
+        final panel = el.getBoundingClientRect();
+        alignedCenter ??= row.top + row.height / 2 - panel.top;
+        alignedTop = itemAlignedPopupTop(
+          bounds,
+          viewport,
+          itemCenter: alignedCenter!,
+          popupHeight: panel.height,
+        );
+      }
+    }
+    final aligned = alignedTop != null;
+    final placingAnchor = aligned
+        ? (x: bounds.x, y: alignedTop, width: bounds.width, height: 0.0)
+        : bounds;
+    final placement = positionPopup(
+      el,
+      placingAnchor,
+      matchAnchorWidth: true,
+      viewport: viewport,
+      side: aligned ? PopupSide.bottom : component.side,
+      align: aligned ? PopupAlign.start : component.align,
+      gap: aligned ? 0 : component.gap,
+      alignOffset: component.alignOffset,
+      padding: component.collisionPadding,
+      rtl: web.window.getComputedStyle(anchor).direction == 'rtl',
+    );
+    applyPopupArrow(
+      el,
+      anchor: bounds,
+      placement: placement,
+      selector: '[data-choice-arrow]',
+      padding: component.arrowPadding,
+      align: component.align,
+    );
+  }
+
+  final scrollLock = DocumentScrollLock();
+  final modalLayer = DialogLayer();
+  web.EventTarget? consumedOutsidePress;
+  late final outsideClick = ((web.MouseEvent event) {
+    final target = consumedOutsidePress;
+    consumedOutsidePress = null;
+    if (event.detail > 0 && target != null && event.target == target) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }).toJS;
+  late final outside = ((web.PointerEvent event) {
+    consumedOutsidePress = null;
+    final target = event.target;
+    if (!component.open ||
+        target == null ||
+        !target.isA<web.Element>() ||
+        DialogLayer.isPersistent(target) ||
+        node.currentNode?.contains(target as web.Node) == true) {
+      return;
+    }
+    if (component.modal) {
+      if (!modalLayer.managed || !modalLayer.top) return;
+    } else {
+      final id = component.ownerId;
+      if (id == null ||
+          web.document.getElementById(id)?.contains(target as web.Node) !=
+              false)
+        return;
+      if (component.modality == PopupModality.pointer) {
+        consumedOutsidePress = target;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+    component.onDismiss?.call(PopupReason.outsidePress);
+  }).toJS;
+  bool listening = false, exiting = false;
+  int revision = 0;
+  List<Component>? closingChildren;
+
+  void complete(bool open) {
+    final version = ++revision;
+    context.binding.addPostFrameCallback(() async {
+      final el = node.currentNode;
+      if (!mounted || revision != version || component.open != open) return;
+      if (open) sync();
+      if (el != null) await waitForElementMotion(el);
+      if (!mounted || revision != version || component.open != open) return;
+      if (exiting) {
+        setState(() {
+          exiting = false;
+          closingChildren = null;
+        });
+        sync();
+      }
+      component.onOpenChangeComplete?.call(open);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) {
+      web.document.addEventListener('pointerdown', outside, true.toJS);
+      web.document.addEventListener('click', outsideClick, true.toJS);
+      if (component.open) complete(true);
+    }
+  }
+
+  @override
+  void didUpdateComponent(ChoicePopup old) {
+    super.didUpdateComponent(old);
+    if (!kIsWeb) return;
+    if (old.modal != component.modal) {
+      modalLayer.release();
+      if (dialogNode.currentNode case final dialog?
+          when old.modal && dialog.open)
+        dialog.close();
+      detach();
+      swipeStart = null;
+    }
+    if (old.open == component.open) return;
+    exiting = false;
+    closingChildren = null;
+    alignedCenter = null;
+    final el = node.currentNode;
+    if (!component.open && old.modal == component.modal && el != null) {
+      el.removeAttribute('data-open');
+      el.setAttribute('data-closed', '');
+      exiting = !component.keepMounted || el.getAnimations().toDart.isNotEmpty;
+      if (exiting) closingChildren = old.children;
+    }
+    complete(component.open);
+  }
+
+  double? swipeStart;
+  void sync() {
+    if (!mounted) return;
+    final el = node.currentNode;
+    scrollLock.update(component.modal && (component.open || exiting));
+    if (component.modal && el != null && el.isConnected) {
+      final dialog = el as web.HTMLDialogElement;
+      if (component.open &&
+          !(modalLayer.managed
+              ? dialog.matches(':popover-open')
+              : dialog.matches(':modal'))) {
+        modalLayer.show(dialog, const []);
+        (component.initialFocus?.call() ??
+                (dialog.querySelector('input') ??
+                        dialog.querySelector('[role=listbox]'))
+                    as web.HTMLElement?)
+            ?.focus();
+      } else if (!component.open && !exiting && (dialog.open || listening)) {
+        void restore(void Function() callback) {
+          final wrap = component.onRestoreFocus;
+          if (wrap != null)
+            wrap(callback);
+          else
+            callback();
+        }
+
+        final selector = component.finalFocusSelector;
+        final anchor =
+            (selector == null ? null : web.document.querySelector(selector))
+                as web.HTMLElement? ??
+            web.document.getElementById(component.anchorId) as web.HTMLElement?;
+        restore(() {
+          if (dialog.matches(':modal') && !dialog.open) dialog.open = true;
+          modalLayer.release();
+          if (dialog.open) dialog.close();
+          anchor?.focus();
+        });
+        scheduleMicrotask(() {
+          if (mounted &&
+              !component.open &&
+              web.document.activeElement == web.document.body)
+            restore(() => anchor?.focus());
+        });
+      }
+    }
+    if (component.open && !listening) {
+      listening = true;
+      observer = web.ResizeObserver((() => position()).toJS);
+      if (node.currentNode case final el?) observer!.observe(el);
+      web.document.addEventListener('scroll', scroll, true.toJS);
+      web.window.addEventListener('resize', scroll);
+      watchPopupViewport(scroll, active: true);
+    } else if (!component.open) {
+      detach();
+    }
+    position();
+  }
+
+  void detach() {
+    if (!listening) return;
+    listening = false;
+    observer?.disconnect();
+    anchorWatch.clear();
+    web.document.removeEventListener('scroll', scroll, true.toJS);
+    web.window.removeEventListener('resize', scroll);
+    watchPopupViewport(scroll, active: false);
+  }
+
+  @override
+  void dispose() {
+    scrollLock.release();
+    if (kIsWeb) {
+      modalLayer.release();
+      web.document.removeEventListener('pointerdown', outside, true.toJS);
+      web.document.removeEventListener('click', outsideClick, true.toJS);
+    }
+    detach();
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    if (kIsWeb) context.binding.addPostFrameCallback(sync);
+    if (!component.open && !exiting && !component.keepMounted)
+      return Component.fragment([]);
+    return SdkPortal(
+      key: ValueKey(component.modal),
+      container: component.container,
+      onMount: sync,
+      child: Component.element(
+        tag: component.modal ? 'dialog' : 'div',
+        key: node,
+        attributes: {
+          'data-slot': 'choice-popup',
+          if (modalLayer.managed) 'popover': 'manual',
+          if (component.modal &&
+              listening &&
+              (node.currentNode?.matches(':modal') == true ||
+                  modalLayer.managed))
+            'open': '',
+          'data-anchor-owner': component.anchorId,
+          'data-presentation': component.sheet ? 'sheet' : 'popover',
+          if (component.modal && component.label != null)
+            'aria-label': component.label!,
+          if (component.modal) 'aria-modal': 'true',
+          if (component.open) 'data-open': '' else 'data-closed': '',
+          if (exiting) 'inert': '',
+          if (!component.open && !exiting) 'hidden': '',
+          'style': component.sheet
+              ? 'position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:100%;max-height:85dvh;box-sizing:border-box;overflow:auto'
+              : 'position:fixed;z-index:1;inset:auto;margin:0;max-width:calc(100vw - 8px);max-height:50dvh;overflow:auto;box-sizing:border-box',
+        },
+        events: {
+          if (component.modal) ...{
+            'cancel': (e) {
+              e.preventDefault();
+              component.onDismiss?.call(PopupReason.escapeKey);
+            },
+            'click': (e) {
+              final event = e as web.MouseEvent;
+              final bounds = node.currentNode!.getBoundingClientRect();
+              if (event.target == node.currentNode &&
+                  (event.clientY < bounds.top ||
+                      event.clientY > bounds.bottom ||
+                      event.clientX < bounds.left ||
+                      event.clientX > bounds.right))
+                component.onDismiss?.call(PopupReason.outsidePress);
+            },
+            'keydown': (e) {
+              final key = e as web.KeyboardEvent;
+              if (!key.defaultPrevented &&
+                  (key.target as web.Element).getAttribute('role') == 'listbox')
+                component.onKey?.call(key);
+            },
+          },
+          'scroll': (e) {
+            final el = e.currentTarget as web.HTMLElement;
+            if (component.more &&
+                el.scrollHeight - el.scrollTop - el.clientHeight <= 1)
+              component.loadMore();
+          },
+        },
+        children: [
+          if (component.sheet)
+            div(
+              attributes: const {
+                'data-slot': 'sheet-handle',
+                'aria-hidden': 'true',
+                'style': 'touch-action:none;height:18px',
+              },
+              events: {
+                'pointerdown': (e) {
+                  final event = e as web.PointerEvent;
+                  swipeStart = event.clientY.toDouble();
+                  (event.currentTarget as web.Element).setPointerCapture(
+                    event.pointerId,
+                  );
+                },
+                'pointerup': (e) {
+                  final start = swipeStart;
+                  swipeStart = null;
+                  if (start != null &&
+                      dismissSheetDrag(
+                        (e as web.PointerEvent).clientY - start,
+                        node.currentNode!.clientHeight.toDouble(),
+                      ))
+                    component.onDismiss?.call(PopupReason.swipe);
+                },
+                'pointercancel': (_) => swipeStart = null,
+              },
+              [],
+            ),
+          if (component.arrow case final arrow? when !component.sheet)
+            span(
+              attributes: {
+                'aria-hidden': 'true',
+                'data-choice-arrow': '',
+                'data-slot': 'choice-popup-arrow',
+                'style': 'position:absolute;pointer-events:none',
+              },
+              [arrow],
+            ),
+          ...(closingChildren ?? component.children),
+        ],
+      ),
+    );
+  }
+}

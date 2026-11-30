@@ -1,0 +1,433 @@
+import 'dart:async';
+import 'controller.dart';
+import 'observation.dart';
+
+enum ToastType { normal, success, error, info, warning, loading }
+
+enum ToastDismissReason {
+  timeout,
+  closePress,
+  swipe,
+  escapeKey,
+  action,
+  imperative,
+}
+
+class ToastAction {
+  const ToastAction(this.label, {this.run, this.dismiss = true, this.href});
+  final String label;
+  final FutureOr<void> Function()? run;
+  final bool dismiss;
+  final String? href;
+}
+
+class ToastEntry {
+  const ToastEntry._(
+    this.id,
+    this.order,
+    this.version,
+    this.title,
+    this.description,
+    this.type,
+    this.duration,
+    this.assertive,
+    this.dismissible,
+    this.action,
+    this.cancel,
+    this.onDismiss,
+  );
+  final String id, title;
+  final String? description;
+  final ToastType type;
+  final int version, order;
+  final Duration? duration;
+  final bool assertive, dismissible;
+  final ToastAction? action, cancel;
+  final void Function(ValueChange<String, ToastDismissReason>)? onDismiss;
+}
+
+class Toaster with ControllerNotifications {
+  Toaster({this.defaultDuration = const Duration(seconds: 5)});
+  final Duration defaultDuration;
+  List<ToastEntry> _entries = const [];
+  List<ToastEntry> get entries => _entries;
+  final _pending = <String, Object>{}, _errors = <String, Object>{};
+  int _order = 0, _sequence = 0;
+  bool pending(String id) => _pending.containsKey(id);
+  Object? error(String id) => _errors[id];
+  ToastEntry? entry(String id) => _entries.where((t) => t.id == id).firstOrNull;
+  String _nextId() {
+    while (true) {
+      final id = 'toast-${++_sequence}';
+      if (entry(id) == null) return id;
+    }
+  }
+
+  String show(
+    String title, {
+    String? id,
+    String? description,
+    ToastType? type,
+    Duration? duration,
+    bool? persistent,
+    bool? assertive,
+    bool? dismissible,
+    ToastAction? action,
+    ToastAction? cancel,
+    void Function(ValueChange<String, ToastDismissReason>)? onDismiss,
+  }) {
+    final key = id ?? _nextId(),
+        old = entry(key),
+        kind = type ?? old?.type ?? ToastType.normal;
+    final changed = old == null || kind != old.type;
+    final timeout = persistent == true
+        ? null
+        : duration ??
+              (!changed && persistent == null
+                  ? old.duration
+                  : kind == ToastType.loading && persistent != false
+                  ? null
+                  : defaultDuration);
+    final next = ToastEntry._(
+      key,
+      old?.order ?? ++_order,
+      (old?.version ?? 0) + 1,
+      title,
+      description ?? old?.description,
+      kind,
+      timeout,
+      assertive ?? (!changed ? old.assertive : kind == ToastType.error),
+      dismissible ?? old?.dismissible ?? true,
+      action ?? old?.action,
+      cancel ?? old?.cancel,
+      onDismiss ?? old?.onDismiss,
+    );
+    _entries = List.unmodifiable(
+      old == null
+          ? [next, ..._entries]
+          : [for (final t in _entries) t == old ? next : t],
+    );
+    _pending.remove(key);
+    _errors.remove(key);
+    notifyListeners();
+    return key;
+  }
+
+  bool update(
+    String id, {
+    String? title,
+    String? description,
+    ToastType? type,
+    Duration? duration,
+    bool? persistent,
+    ToastAction? action,
+  }) {
+    final old = entry(id);
+    if (old == null) return false;
+    show(
+      title ?? old.title,
+      id: id,
+      description: description,
+      type: type,
+      duration: duration,
+      persistent: persistent,
+      action: action,
+    );
+    return true;
+  }
+
+  bool dismiss(
+    String id, {
+    ToastDismissReason reason = ToastDismissReason.imperative,
+  }) {
+    final old = entry(id);
+    if (old == null) return false;
+    if (!old.dismissible &&
+        (reason == ToastDismissReason.swipe ||
+            reason == ToastDismissReason.escapeKey ||
+            reason == ToastDismissReason.closePress))
+      return false;
+    final event = ValueChange(id, reason);
+    old.onDismiss?.call(event);
+    if (event.cancelled || entry(id) != old) return false;
+    _entries = List.unmodifiable(_entries.where((t) => t != old));
+    _pending.remove(id);
+    _errors.remove(id);
+    notifyListeners();
+    return true;
+  }
+
+  void dismissAll() {
+    for (final t in entries) dismiss(t.id);
+  }
+
+  Future<bool> activate(String id, {bool cancel = false}) async {
+    final old = entry(id), action = cancel ? old?.cancel : old?.action;
+    if (old == null ||
+        action == null ||
+        pending(id) ||
+        cancel && !old.dismissible)
+      return false;
+    final token = Object();
+    _pending[id] = token;
+    _errors.remove(id);
+    notifyListeners();
+    try {
+      await action.run?.call();
+      if (_pending[id] != token) return false;
+      if (action.dismiss)
+        dismiss(
+          id,
+          reason: cancel
+              ? ToastDismissReason.closePress
+              : ToastDismissReason.action,
+        );
+      return true;
+    } catch (error) {
+      if (_pending[id] == token) _errors[id] = error;
+      return false;
+    } finally {
+      if (_pending[id] == token) {
+        _pending.remove(id);
+        notifyListeners();
+      }
+    }
+  }
+
+  String promise<T>(
+    Future<T> Function() operation, {
+    required String loading,
+    String Function(T)? success,
+    String Function(Object)? failure,
+    String? id,
+  }) {
+    final key = show(loading, id: id, type: ToastType.loading),
+        old = entry(key);
+    void settle(String? message, ToastType type) {
+      if (entry(key) != old) return;
+      if (message == null) {
+        dismiss(key);
+      } else {
+        update(key, title: message, type: type);
+      }
+    }
+
+    Future.sync(operation).then(
+      (value) => settle(success?.call(value), ToastType.success),
+      onError: (Object error, StackTrace stack) =>
+          settle(failure?.call(error), ToastType.error),
+    );
+    return key;
+  }
+}
+
+class _Countdown {
+  _Countdown(this.version, this.remaining);
+  final int version;
+  Duration remaining;
+  Duration? started;
+  Timer? timer;
+  void stop(Duration now) {
+    timer?.cancel();
+    timer = null;
+    if (started case final start?) {
+      remaining -= now - start;
+      started = null;
+    }
+  }
+}
+
+/// A mounted region owns countdowns. Updating a toast restarts its timer, while
+/// hiding it behind newer entries preserves the remaining time.
+typedef ToastRegionItem = ({ToastEntry toast, int index, bool leaving});
+
+class ToastRegionController with ControllerNotifications {
+  ToastRegionController(
+    this.toaster, {
+    int maxVisible = 3,
+    Duration Function()? now,
+  }) : _maxVisible = maxVisible,
+       _now = now ?? _monotonic() {
+    _refreshItems();
+    toaster.addListener(_sync);
+  }
+  static Duration Function() _monotonic() {
+    final clock = Stopwatch()..start();
+    return () => clock.elapsed;
+  }
+
+  final Toaster toaster;
+  final Duration Function() _now;
+  final _timers = <String, _Countdown>{}, _pauses = <String>{};
+  List<ToastRegionItem> _items = const [];
+  List<ToastRegionItem> get items => _items;
+  Timer? _announcementTimer;
+  bool _announcePending = false;
+  bool get announcePending => _announcePending;
+  void _refreshItems() {
+    final active = visible, shown = active.map((t) => t.id).toSet();
+    final next = [
+      for (final (i, t) in active.indexed) (toast: t, index: i, leaving: false),
+      for (final row in _items)
+        if (!shown.contains(row.toast.id))
+          (toast: row.toast, index: row.index, leaving: true),
+    ]..sort((a, b) => b.toast.order.compareTo(a.toast.order));
+    _items = List.unmodifiable(next);
+  }
+
+  void finishExit(ToastEntry entry) {
+    if (!_items.any((r) => r.leaving && identical(r.toast, entry))) return;
+    _items = List.unmodifiable(_items.where((r) => !identical(r.toast, entry)));
+    notifyListeners();
+  }
+
+  void _pendingStatus() {
+    if (visible.any((t) => toaster.pending(t.id))) {
+      if (!_announcePending && _announcementTimer == null) {
+        _announcementTimer = Timer(const Duration(seconds: 1), () {
+          _announcementTimer = null;
+          _announcePending = true;
+          notifyListeners();
+        });
+      }
+    } else {
+      _announcementTimer?.cancel();
+      _announcementTimer = null;
+      _announcePending = false;
+    }
+  }
+
+  bool _attached = false;
+  int _maxVisible;
+  int get maxVisible => _maxVisible;
+  set maxVisible(int n) {
+    if (n != _maxVisible) {
+      _maxVisible = n;
+      _sync();
+    }
+  }
+
+  List<ToastEntry> get visible => toaster.entries
+      .take(_maxVisible.clamp(0, toaster.entries.length))
+      .toList(growable: false);
+  bool get paused => _pauses.isNotEmpty;
+  bool get expanded => _pauses.contains('focus') || _pauses.contains('hover');
+  void attach() {
+    _attached = true;
+    _sync();
+  }
+
+  void pause(String reason) {
+    if (_pauses.add(reason)) _sync();
+  }
+
+  void bindObservation(
+    ValueObservationBinding<List<String>> binding,
+    ObservationRegistry? registry, {
+    required String label,
+  }) {
+    binding.bind(
+      visible.isEmpty ? null : registry,
+      this,
+      component: 'toast',
+      key: 'items',
+      label: label,
+      read: () => visible.map((entry) => entry.id).toList(),
+      write: (_) => false,
+      locked: () => visible.isEmpty,
+      extraActions: () => {
+        'pause': (args) {
+          if (args.length != 1 || args.first is! String) return false;
+          final reason = switch (args.first as String) {
+            'item-hover' => 'hover',
+            'focus-in' => 'focus',
+            'window-blur' => 'window',
+            'page-hide' => 'page',
+            final reason => reason,
+          };
+          pause(reason);
+          return true;
+        },
+      },
+    );
+  }
+
+  void resume(String reason) {
+    if (_pauses.remove(reason)) _sync();
+  }
+
+  void _sync() {
+    _refreshItems();
+    _pendingStatus();
+    final now = _now(), ids = visible.map((t) => t.id).toSet();
+    _timers.removeWhere((id, timer) {
+      final toast = toaster.entry(id);
+      if (toast == null ||
+          toast.duration == null ||
+          toast.version != timer.version) {
+        timer.stop(now);
+        return true;
+      }
+      return false;
+    });
+    for (final e in _timers.entries) {
+      if (!ids.contains(e.key) || paused || toaster.pending(e.key))
+        e.value.stop(now);
+    }
+    for (final t in visible) {
+      final duration = t.duration;
+      if (duration == null) continue;
+      final timer = _timers.putIfAbsent(
+        t.id,
+        () => _Countdown(t.version, duration),
+      );
+      if (!_attached ||
+          paused ||
+          toaster.pending(t.id) ||
+          timer.started != null)
+        continue;
+      timer.started = now;
+      timer.timer = Timer(timer.remaining, () {
+        timer.started = null;
+        timer.timer = null;
+        if (!toaster.dismiss(t.id, reason: ToastDismissReason.timeout) &&
+            identical(_timers[t.id], timer)) {
+          timer.remaining = duration;
+          _sync();
+        }
+      });
+    }
+    notifyListeners();
+  }
+
+  void dispose() {
+    toaster.removeListener(_sync);
+    _announcementTimer?.cancel();
+    for (final t in _timers.values) t.timer?.cancel();
+    _timers.clear();
+    _attached = false;
+  }
+}
+
+enum ToastSide { top, bottom }
+
+enum ToastAlign { start, center, end }
+
+bool toastSwipeDismisses(
+  double dx,
+  double dy, {
+  required double vx,
+  required double vy,
+  required ToastSide side,
+  required ToastAlign align,
+  required bool rtl,
+}) {
+  final horizontal = dx.abs() > dy.abs();
+  if (horizontal && align == ToastAlign.center) return false;
+  final positive = horizontal
+      ? (align == ToastAlign.end) != rtl
+      : side == ToastSide.bottom;
+  final distance = (horizontal ? dx : dy) * (positive ? 1 : -1),
+      speed = (horizontal ? vx : vy) * (positive ? 1 : -1);
+  return distance >= 40 || distance > 8 && speed >= 0.3;
+}

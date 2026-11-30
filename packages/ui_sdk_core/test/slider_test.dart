@@ -1,0 +1,91 @@
+import 'package:test/test.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+void main() {
+  test('owner acknowledgements wait for the request to be accepted', () {
+    var veto = true;
+    late final SliderController c;
+    c = SliderController(
+      initial: [10],
+      controlled: true,
+      onChange: (event) {
+        c.syncValues(event.value);
+        expect(c.values, [10]);
+        if (veto) event.cancel();
+      },
+    );
+    var notifications = 0;
+    c.addListener(() => notifications++);
+    expect(c.key(0, SliderKey.right), isFalse);
+    expect(c.values, [10]);
+    expect(notifications, 0);
+    veto = false;
+    expect(c.key(0, SliderKey.right), isTrue);
+    expect(c.values, [11]);
+    expect(notifications, 1);
+  });
+  test(
+    'controlled values retain external precision, step directionally and commit net movement',
+    () {
+      final proposals = <SliderChange>[], commits = <SliderChange>[];
+      final c = SliderController(
+        controlled: true,
+        step: 5,
+        initial: [13],
+        onChange: proposals.add,
+        onCommit: commits.add,
+      );
+      expect(c.valueAt(0), 13);
+      c.key(0, SliderKey.left);
+      expect(proposals.last.value, [10]);
+      c.key(0, SliderKey.right);
+      expect(proposals.last.value, [15]);
+      expect(c.values, [13]);
+      SliderDrag(c, 25).finish();
+      expect(commits, isEmpty);
+      c.syncValues([90, 32]);
+      expect(c.values, [32, 90]);
+      expect(c.formatValue(1500, locale: 'en'), '1,500');
+      final u = SliderController(initial: [10], onCommit: commits.add);
+      final drag = SliderDrag(u, 20);
+      drag.update(10);
+      drag.finish();
+      expect(commits, isEmpty);
+    },
+  );
+  test('fractional steps, nonaligned end, constraints and veto', () {
+    final c = SliderController(
+      min: 0.1,
+      max: 1.15,
+      step: 0.1,
+      minStepsBetweenThumbs: 2,
+      initial: [0.9, 0.3],
+      onChange: (e) {
+        if (e.value.first == 0.4) e.cancel();
+      },
+    );
+    expect(c.values, [0.3, 0.9]);
+    expect(c.key(0, SliderKey.right), isFalse);
+    c.key(0, SliderKey.end);
+    expect(c.values, [0.7, 0.9]);
+    c.key(1, SliderKey.end);
+    expect(c.values, [0.7, 1.1]);
+    c.key(1, SliderKey.right, rtl: true);
+    expect(c.values, [0.7, 1.0]);
+    c.reset();
+    expect(c.values, [0.3, 0.9]);
+  });
+  test('overlapping thumbs choose by first movement and commit only once', () {
+    final events = <SliderChange>[];
+    final c = SliderController(initial: [50, 50], onCommit: events.add);
+    final drag = SliderDrag(c, 50);
+    expect(drag.index, isNull);
+    drag.update(65);
+    drag.update(70);
+    drag.finish();
+    drag.finish();
+    expect(c.values, [50, 70]);
+    expect(events.single.thumb, 1);
+    expect(events.single.reason, SliderReason.drag);
+  });
+}

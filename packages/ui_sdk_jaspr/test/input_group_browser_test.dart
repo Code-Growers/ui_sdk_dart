@@ -1,0 +1,130 @@
+@TestOn('browser')
+library;
+
+import 'package:jaspr/dom.dart';
+import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/web.dart' as web;
+
+void main() {
+  testClient(
+    'descriptions and only matching field errors name a native invalid input',
+    (tester) async {
+      final c = InputController();
+      tester.pumpComponent(
+        SdkField(
+          id: 'mail',
+          label: 'Email',
+          required: true,
+          descriptions: const [FieldText('work', 'Use your work address')],
+          errors: const [
+            FieldErrorMessage(
+              'missing',
+              'Enter an email',
+              match: FieldValidity.valueMissing,
+            ),
+            FieldErrorMessage(
+              'bad',
+              'Check the address',
+              match: FieldValidity.typeMismatch,
+            ),
+          ],
+          builder: (f) => f.input(c, type: InputType.email),
+        ),
+      );
+      await pumpEventQueue();
+      final el = web.document.getElementById('mail') as web.HTMLInputElement;
+      expect(el.getAttribute('aria-describedby'), 'work');
+      expect(el.checkValidity(), false);
+      await pumpEventQueue();
+      expect(el.getAttribute('aria-describedby'), 'work missing');
+      el.value = 'invalid';
+      el.dispatchEvent(web.Event('input', web.EventInit(bubbles: true)));
+      await pumpEventQueue();
+      expect(el.getAttribute('aria-describedby'), 'work bad');
+      expect(web.document.getElementById('missing'), isNull);
+    },
+  );
+
+  testClient(
+    'textarea ignores IME and Shift+Enter and submits its owner form',
+    (tester) async {
+      var submissions = 0;
+      tester.pumpComponent(
+        form(
+          events: {
+            'submit': (event) {
+              event.preventDefault();
+              submissions++;
+            },
+          },
+          [
+            SdkInput(
+              id: 'body',
+              controller: InputController(initial: 'draft'),
+              multiline: true,
+              autoResize: true,
+              submitShortcut: TextareaSubmitShortcut.enter,
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('body') as web.HTMLTextAreaElement;
+      void enter({bool composing = false, bool shift = false}) =>
+          editor.dispatchEvent(
+            web.KeyboardEvent(
+              'keydown',
+              web.KeyboardEventInit(
+                key: 'Enter',
+                bubbles: true,
+                cancelable: true,
+                isComposing: composing,
+                shiftKey: shift,
+              ),
+            ),
+          );
+      enter(composing: true);
+      enter(shift: true);
+      expect(submissions, 0);
+      enter();
+      expect(submissions, 1);
+      expect(editor.style.getPropertyValue('field-sizing'), 'content');
+    },
+  );
+  testClient('clear returns focus and native form omits disabled field sets', (
+    tester,
+  ) async {
+    final c = InputController(initial: 'hello');
+    tester.pumpComponent(
+      form(id: 'form', [
+        SdkFieldSet(
+          id: 'set',
+          legend: 'Contact',
+          description: 'Details',
+          children: [
+            SdkInputGroup(
+              input: SdkInput(id: 'query', name: 'q', controller: c),
+            ),
+          ],
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    final field = web.document.getElementById('query')!;
+    (web.document.querySelector('#set button') as web.HTMLButtonElement)
+        .click();
+    await pumpEventQueue();
+    expect(c.value, isEmpty);
+    expect(web.document.activeElement, field);
+    c.setValue('again');
+    web.document.getElementById('set')!.setAttribute('disabled', '');
+    await pumpEventQueue();
+    final data = web.FormData(
+      web.document.getElementById('form') as web.HTMLFormElement,
+    );
+    expect(data.has('q'), false);
+    expect(field.matches(':disabled'), true);
+  });
+}

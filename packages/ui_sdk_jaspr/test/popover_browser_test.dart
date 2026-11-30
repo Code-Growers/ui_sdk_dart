@@ -1,0 +1,235 @@
+@TestOn('browser')
+library;
+
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/web.dart' as web;
+import 'package:universal_web/js_interop.dart';
+
+void main() {
+  testClient(
+    'CSS exit keeps its payload mounted until the modal animation completes',
+    (tester) async {
+      final c = PopoverController<String, void>();
+      final completions = <bool>[];
+      tester.pumpComponent(
+        div([
+          Component.element(
+            tag: 'style',
+            children: [
+              .text(
+                '@keyframes sdkFade {from {opacity:1} to {opacity:0}} #animated:popover-open[data-closed]{animation:sdkFade 10s linear}',
+              ),
+            ],
+          ),
+          SdkPopover(
+            id: 'animated',
+            controller: c,
+            label: 'Details',
+            trigger: 'Show',
+            onOpenChangeComplete: completions.add,
+            content: (p) => span([.text(p!)]),
+          ),
+        ]),
+      );
+      c.open(payload: 'Existing payload');
+      await pumpEventQueue();
+      expect(completions, [true]);
+      c.close();
+      await pumpEventQueue();
+      final dialog = web.document.getElementById('animated') as web.HTMLElement;
+      expect(dialog.textContent, contains('Existing payload'));
+      expect(dialog.hasAttribute('inert'), true);
+      for (final animation in dialog.getAnimations().toDart) {
+        animation.finish();
+      }
+      await pumpEventQueue();
+      expect(completions, [true, false]);
+      expect(dialog.matches(':popover-open'), false);
+      expect(dialog.textContent, isNot(contains('Existing payload')));
+    },
+  );
+
+  testClient(
+    'detached hover card link takes over without closing and keeps native link semantics',
+    (tester) async {
+      final c = HoverCardController<String>(delay: Duration.zero);
+      tester.pumpComponent(
+        div([
+          SdkHoverCard(
+            id: 'card',
+            trigger: 'First',
+            href: '#one',
+            controller: c,
+            payload: 'one',
+            content: (value) => .text(value ?? ''),
+          ),
+          SdkPopoverTrigger(
+            id: 'second',
+            popoverId: 'card',
+            href: '#two',
+            controller: c,
+            payload: 'two',
+            child: .text('Second'),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final first = web.document.getElementById('card-trigger')!,
+          second = web.document.getElementById('second')!;
+      void enter(web.Element element) => element.dispatchEvent(
+        web.PointerEvent(
+          'pointerenter',
+          web.PointerEventInit(pointerType: 'mouse'),
+        ),
+      );
+      enter(first);
+      await pumpEventQueue();
+      final session = c.open();
+      enter(second);
+      await pumpEventQueue();
+      expect(c.payload, 'two');
+      expect(c.activeTrigger, 'second');
+      expect(web.document.getElementById('card')!.textContent, 'two');
+      expect(second.getAttribute('href'), '#two');
+      expect(second.hasAttribute('aria-haspopup'), false);
+      c.close();
+      expect((await session!).reason, PopupReason.imperative);
+    },
+  );
+  testClient(
+    'detached popover trigger takes over the session and receives focus on close',
+    (tester) async {
+      final transitions = <bool>[];
+      final c = PopoverController<String, String>(
+        onOpenChange: (e) => transitions.add(e.value),
+      );
+      tester.pumpComponent(
+        div([
+          SdkPopover(
+            id: 'shared',
+            label: 'Info',
+            controller: c,
+            trigger: 'First',
+            payload: 'A',
+            content: (value) => span([.text(value!)]),
+          ),
+          SdkPopoverTrigger(
+            id: 'second',
+            popoverId: 'shared',
+            controller: c,
+            payload: 'B',
+            child: span([.text('Second')]),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final primary =
+              web.document.getElementById('shared-trigger') as web.HTMLElement,
+          second = web.document.getElementById('second') as web.HTMLElement;
+      primary.click();
+      await pumpEventQueue();
+      second.focus();
+      second.click();
+      await pumpEventQueue();
+      expect(transitions, [true]);
+      expect(c.payload, 'B');
+      expect(second.getAttribute('aria-expanded'), 'true');
+      expect(primary.getAttribute('aria-expanded'), 'false');
+      final panel = web.document.getElementById('shared') as web.HTMLElement;
+      panel.focus();
+      c.close();
+      await pumpEventQueue();
+      expect(web.document.activeElement, second);
+    },
+  );
+
+  testClient(
+    'trigger shortcut opens with its payload and closes with the shortcut reason',
+    (tester) async {
+      final reasons = <PopupReason>[];
+      final c = PopoverController<String, String>(
+        onOpenChange: (e) => reasons.add(e.reason),
+      );
+      tester.pumpComponent(
+        SdkPopover(
+          id: 'info',
+          controller: c,
+          trigger: 'Details',
+          label: 'Info',
+          triggerShortcut: 'ctrl+i',
+          showShortcut: true,
+          payload: 'row 7',
+          content: (p) => span([.text(p!)]),
+        ),
+      );
+      await pumpEventQueue();
+      void toggle() => web.document.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: 'i',
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+          ),
+        ),
+      );
+      toggle();
+      await pumpEventQueue();
+      expect(c.payload, 'row 7');
+      expect(
+        web.document
+            .getElementById('info-trigger')!
+            .getAttribute('aria-keyshortcuts'),
+        'Control+I',
+      );
+      toggle();
+      await pumpEventQueue();
+      expect(c.isOpen, false);
+      expect(reasons, [PopupReason.shortcut, PopupReason.shortcut]);
+    },
+  );
+  testClient(
+    'sheet is modal, positioned at the viewport edge and returns focus after Escape',
+    (tester) async {
+      final c = PopoverController<String, String>();
+      tester.pumpComponent(
+        SdkPopover(
+          id: 'details',
+          label: 'Details',
+          controller: c,
+          presentation: PopupPresentation.sheet,
+          trigger: 'Open details',
+          content: (_) => span([.text('Body')]),
+        ),
+      );
+      await pumpEventQueue();
+      final trigger =
+          web.document.getElementById('details-trigger')
+              as web.HTMLButtonElement;
+      trigger.focus();
+      trigger.click();
+      await pumpEventQueue();
+      final panel =
+          web.document.getElementById('details') as web.HTMLDialogElement;
+      expect(panel.matches(':modal'), true);
+      expect(panel.getAttribute('data-presentation'), 'sheet');
+      expect(
+        panel.getBoundingClientRect().bottom,
+        closeTo(web.window.innerHeight, 1),
+      );
+      panel.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Escape', bubbles: true),
+        ),
+      );
+      await pumpEventQueue();
+      expect(c.isOpen, false);
+      expect(web.document.activeElement, trigger);
+    },
+  );
+}

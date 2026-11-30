@@ -1,0 +1,96 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+/// Marks a modal focus region that shares its Navigator route with the page.
+class ShortcutLayer extends InheritedWidget {
+  const ShortcutLayer({required this.owner, required super.child});
+  final Object owner;
+  @override
+  bool updateShouldNotify(ShortcutLayer old) => old.owner != owner;
+}
+
+bool shortcutLayerActive(BuildContext owner) {
+  if (ModalRoute.of(owner)?.isCurrent == false) return false;
+  final focused = FocusManager.instance.primaryFocus?.context;
+  final active = focused?.getInheritedWidgetOfExactType<ShortcutLayer>()?.owner;
+  return active == null ||
+      identical(
+        active,
+        owner.getInheritedWidgetOfExactType<ShortcutLayer>()?.owner,
+      );
+}
+
+class SdkShortcutHost extends StatelessWidget {
+  const SdkShortcutHost({
+    super.key,
+    required this.registry,
+    required this.child,
+  });
+  final SdkShortcutRegistry registry;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    onKeyEvent: (_, event) {
+      if (!shortcutLayerActive(context) || event is KeyUpEvent)
+        return KeyEventResult.ignored;
+      return registry.dispatch(shortcutPress(event), apple: appleShortcuts)
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    },
+    child: child,
+  );
+}
+
+bool get appleShortcuts =>
+    defaultTargetPlatform == TargetPlatform.macOS ||
+    defaultTargetPlatform == TargetPlatform.iOS;
+ShortcutPress shortcutPress(KeyEvent event) {
+  final keyboard = HardwareKeyboard.instance;
+  final focus = FocusManager.instance.primaryFocus?.context;
+  final editor = focus?.findAncestorStateOfType<EditableTextState>();
+  final composition = editor?.textEditingValue.composing;
+  final key = event.logicalKey.keyLabel.replaceAll(' ', '');
+  final usage = event.physicalKey.usbHidUsage;
+  final code = switch (usage) {
+    >= 0x70004 && <= 0x7001d =>
+      "Key${String.fromCharCode(65 + usage - 0x70004)}",
+    >= 0x7001e && <= 0x70027 => "Digit${(usage - 0x7001d) % 10}",
+    _ => "",
+  };
+  return ShortcutPress(
+    event.character ??
+        (event.logicalKey == LogicalKeyboardKey.space ? ' ' : key),
+    code: code,
+    control: keyboard.isControlPressed,
+    meta: keyboard.isMetaPressed,
+    alt: keyboard.isAltPressed,
+    shift: keyboard.isShiftPressed,
+    repeat: event is KeyRepeatEvent,
+    inInput: editor != null,
+    composing:
+        composition != null && composition.isValid && !composition.isCollapsed,
+  );
+}
+
+final _globalHandlers = <bool Function(KeyEvent)>[];
+bool _dispatchGlobal(KeyEvent event) {
+  for (final handler in _globalHandlers.toList().reversed) {
+    if (_globalHandlers.contains(handler) && handler(event)) return true;
+  }
+  return false;
+}
+
+/// Returns an unregister callback. The most recently bound eligible trigger wins.
+void Function() registerTriggerShortcut(bool Function(KeyEvent) handler) {
+  if (_globalHandlers.isEmpty)
+    HardwareKeyboard.instance.addHandler(_dispatchGlobal);
+  _globalHandlers.add(handler);
+  return () {
+    if (_globalHandlers.remove(handler) && _globalHandlers.isEmpty) {
+      HardwareKeyboard.instance.removeHandler(_dispatchGlobal);
+    }
+  };
+}

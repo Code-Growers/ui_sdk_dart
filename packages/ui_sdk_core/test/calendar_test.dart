@@ -1,0 +1,169 @@
+import 'package:test/test.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+DateTime day(int month, int day) => DateTime.utc(2024, month, day);
+void main() {
+  test('vetoing echoed month and range changes preserves focus and anchor', () {
+    late final CalendarController c;
+    var veto = true;
+    c = CalendarController(
+      controlled: true,
+      controlledMonth: true,
+      today: day(1, 20),
+      mode: CalendarMode.range,
+      onMonthChange: (event) {
+        c.syncMonth(event.value);
+        if (veto) event.cancel();
+      },
+      onChange: (event) {
+        c.syncValue(event.value);
+        if (veto) event.cancel();
+      },
+    );
+    expect(c.setMonth(day(2, 1)), false);
+    expect(c.month, day(1, 1));
+    expect(c.focused, day(1, 20));
+    expect(c.press(day(1, 20)), true);
+    expect(c.press(day(1, 21)), false);
+    expect(c.anchor, day(1, 20));
+    expect(c.value, isEmpty);
+    veto = false;
+    expect(c.press(day(1, 21)), true);
+    expect(c.value, [day(1, 20), day(1, 21)]);
+    expect(c.anchor, isNull);
+    expect(c.setMonth(day(2, 1)), true);
+    expect(c.focused, day(2, 21));
+  });
+  test('today uses the requested zone across midnight and DST', () {
+    final instant = DateTime.utc(2026, 3, 9, 4, 30);
+    expect(
+      calendarToday(timeZone: 'America/New_York', instant: instant),
+      DateTime.utc(2026, 3, 9),
+    );
+    expect(
+      calendarToday(timeZone: 'America/Chicago', instant: instant),
+      DateTime.utc(2026, 3, 8),
+    );
+    expect(
+      CalendarController(today: instant, timeZone: 'America/Chicago').today,
+      DateTime.utc(2026, 3, 9),
+    );
+  });
+
+  test('month navigation clamps leap years and respects the first weekday', () {
+    final c = CalendarController(
+      today: day(1, 31),
+      weekStartsOn: 1,
+      fixedWeeks: true,
+      min: day(1, 10),
+      max: day(3, 2),
+    );
+    c.move(CalendarKey.pageDown);
+    expect(c.focused, day(2, 29));
+    expect(c.grid.first, day(1, 29));
+    expect(c.grid.length, 42);
+    c.move(CalendarKey.home);
+    expect(c.focused, day(2, 26));
+    c.move(CalendarKey.end);
+    expect(c.focused, day(3, 2));
+    expect(c.canPage(1), isFalse);
+  });
+  test('range preserves anchor across forbidden dates and vetoes', () {
+    var veto = true;
+    final c = CalendarController(
+      today: day(3, 10),
+      mode: CalendarMode.range,
+      minDays: 2,
+      unavailable: (d) => d.day == 13,
+      onChange: (change) {
+        if (veto) change.cancel();
+      },
+    );
+    c.press(day(3, 12));
+    expect(c.press(day(3, 14)), isFalse);
+    expect(c.anchor, day(3, 12));
+    c.press(day(3, 11));
+    expect(c.anchor, day(3, 12));
+    expect(c.value, isEmpty);
+    veto = false;
+    c.press(day(3, 11));
+    expect(c.value, [day(3, 11), day(3, 12)]);
+    expect(c.anchor, isNull);
+    c.press(day(3, 16));
+    expect(c.cancelRange(), isTrue);
+    expect(c.value.length, 2);
+  });
+  test('two-month page preserves focused day and clamps the final window', () {
+    final c = CalendarController(
+      today: day(1, 31),
+      months: 2,
+      max: day(5, 10),
+      pageBy: CalendarPageBy.page,
+      locale: 'cs-CZ',
+    );
+    expect(c.weekStartsOn, 1);
+    c.move(CalendarKey.right);
+    expect(c.month, day(1, 1));
+    expect(c.focused, day(2, 1));
+    final visible = [
+      for (var i = 0; i < 2; i++)
+        ...c.gridAt(i).where((d) => c.showsCell(d, c.monthAt(i))),
+    ];
+    expect(visible.toSet().length, visible.length);
+    c.page(1);
+    expect(c.focused, day(4, 1));
+    c.page(1);
+    expect(c.month, day(4, 1));
+    expect(c.focused, day(5, 1));
+    expect(c.canPage(1), false);
+  });
+  test(
+    'controlled calendar requests updates and respects independent vetoes',
+    () {
+      var allowFocus = false;
+      var allowAnchor = false;
+      final requested = <List<DateTime>>[];
+      final months = <DateTime>[];
+      final c = CalendarController(
+        today: day(1, 5),
+        controlled: true,
+        controlledMonth: true,
+        mode: CalendarMode.range,
+        onChange: (e) => requested.add(e.value),
+        onMonthChange: (e) => months.add(e.value),
+        onFocusedChange: (e) {
+          if (!allowFocus) e.cancel();
+        },
+        onAnchorChange: (e) {
+          if (!allowAnchor) e.cancel();
+        },
+      );
+      c.page(1);
+      expect(months, [day(2, 1)]);
+      expect(c.month, day(1, 1));
+      c.syncMonth(months.single);
+      expect(c.focused, day(2, 5));
+      expect(c.press(day(2, 8)), false);
+      allowFocus = true;
+      expect(c.press(day(2, 8)), false);
+      allowAnchor = true;
+      expect(c.press(day(2, 8)), true);
+      allowAnchor = false;
+      expect(c.cancelRange(), false);
+      expect(c.press(day(2, 10)), false);
+      expect(requested, isEmpty);
+      allowAnchor = true;
+      expect(c.press(day(2, 10)), true);
+      expect(c.value, isEmpty);
+      c.syncValue(requested.single);
+      expect(c.value, [day(2, 8), day(2, 10)]);
+    },
+  );
+  test('multiple toggles once per civil day and keeps values sorted', () {
+    final c = CalendarController(mode: CalendarMode.multiple);
+    c.press(day(6, 3));
+    c.press(day(6, 1));
+    c.press(DateTime(2024, 6, 3, 21));
+    expect(c.value, [day(6, 1)]);
+  });
+}

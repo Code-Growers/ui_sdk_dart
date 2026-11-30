@@ -1,0 +1,98 @@
+import 'dart:async';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+class ButtonElementBinding {
+  final node = GlobalNodeKey<web.HTMLElement>();
+  ChangeSource clickSource(web.Event event) {
+    if (currentChangeSource != ChangeSource.programmatic)
+      return currentChangeSource;
+    if (!event.isTrusted) return ChangeSource.programmatic;
+    if (event.isA<web.PointerEvent>()) {
+      final pointer = event as web.PointerEvent;
+      switch (pointer.pointerType) {
+        case 'mouse':
+          return ChangeSource.mouse;
+        case 'touch':
+          return ChangeSource.touch;
+        case 'pen':
+          return ChangeSource.pen;
+      }
+    }
+    if (event.isA<web.MouseEvent>() && (event as web.MouseEvent).detail > 0)
+      return ChangeSource.mouse;
+    return keyboardClick ? ChangeSource.keyboard : ChangeSource.virtual;
+  }
+
+  bool keyboardClick = false;
+
+  void key(web.KeyboardEvent event, bool down, bool custom) {
+    if (event.target != node.currentNode ||
+        (event.key != 'Enter' && event.key != ' '))
+      return;
+    keyboardClick = event.isTrusted;
+    if (custom) {
+      event.preventDefault();
+      if ((event.key == 'Enter' && down && !event.repeat) ||
+          (event.key == ' ' && !down)) {
+        withChangeSource(
+          event.isTrusted ? ChangeSource.keyboard : currentChangeSource,
+          () => node.currentNode?.click(),
+        );
+      }
+    }
+    if (!down) scheduleMicrotask(() => keyboardClick = false);
+  }
+
+  Component render({
+    String? id,
+    String tag = 'button',
+    ButtonType type = ButtonType.button,
+    required Map<String, String> attributes,
+    required Component child,
+    required bool disabled,
+    required bool focusableWhenDisabled,
+    bool pending = false,
+    required void Function() activate,
+  }) {
+    final native = tag == 'button';
+    final custom = !native && !(tag == 'a' && attributes.containsKey('href'));
+    return Component.element(
+      key: node,
+      id: id,
+      tag: tag,
+      attributes: {
+        ...attributes,
+        if (native) 'type': type.name,
+        if (native && disabled && !focusableWhenDisabled) 'disabled': '',
+        if (custom) 'role': 'button',
+        if (!native && disabled && !focusableWhenDisabled)
+          'tabindex': '-1'
+        else if (custom)
+          'tabindex': '0',
+        if (disabled) 'data-disabled': '',
+        if (pending) 'data-pending': '',
+        if (disabled || pending) 'aria-disabled': 'true',
+        if (pending) 'aria-busy': 'true',
+      },
+      events: {
+        'pointerdown': (_) => keyboardClick = false,
+        'blur': (_) => keyboardClick = false,
+        'keydown': (event) => key(event as web.KeyboardEvent, true, custom),
+        'keyup': (event) => key(event as web.KeyboardEvent, false, custom),
+        'click': (event) {
+          if (disabled || pending) {
+            event.preventDefault();
+            return;
+          }
+          withChangeSource(clickSource(event), activate);
+          keyboardClick = false;
+        },
+      },
+      children: [child],
+    );
+  }
+}

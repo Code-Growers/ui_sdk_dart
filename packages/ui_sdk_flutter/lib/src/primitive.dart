@@ -1,0 +1,184 @@
+import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+class SdkObservationScope extends InheritedWidget {
+  const SdkObservationScope({
+    super.key,
+    required this.registry,
+    required super.child,
+  });
+  final ObservationRegistry registry;
+  @override
+  bool updateShouldNotify(SdkObservationScope old) => old.registry != registry;
+  static ObservationRegistry? of(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<SdkObservationScope>()
+      ?.registry;
+}
+
+/// Mounts one primitive instance and renders its current parts on state changes.
+class SdkPrimitive<O, S, A, P> extends StatefulWidget {
+  const SdkPrimitive({
+    super.key,
+    required this.definition,
+    required this.options,
+    required this.builder,
+    this.observer,
+    this.observationLabel,
+    this.secret = false,
+    this.offLimits = false,
+    this.confirm,
+  });
+  final ObservationRegistry? observer;
+  final String? observationLabel, confirm;
+  final bool secret, offLimits;
+  final PrimitiveDefinition<O, S, A, P> definition;
+  final O options;
+  final Widget Function(PrimitiveInstance<O, S, A, P> instance) builder;
+  @override
+  State<SdkPrimitive<O, S, A, P>> createState() =>
+      _PrimitiveState<O, S, A, P>();
+}
+
+class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
+  late PrimitiveInstance<O, S, A, P> instance;
+  void attach() {
+    instance = widget.definition.create(
+      widget.options,
+      observer: widget.observer,
+      label: widget.observationLabel,
+      secret: widget.secret,
+      offLimits: widget.offLimits,
+      confirm: widget.confirm,
+    );
+    instance.context.addListener(refresh);
+  }
+
+  ObservationRegistry? inheritedRegistry;
+  void bindObserver() => instance.setObserver(
+    widget.observer ?? inheritedRegistry,
+    label: widget.observationLabel,
+    secret: widget.secret,
+    offLimits: widget.offLimits,
+    confirm: widget.confirm,
+  );
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    inheritedRegistry = SdkObservationScope.of(context);
+    bindObserver();
+  }
+
+  void detach() {
+    instance.context.removeListener(refresh);
+    instance.dispose();
+  }
+
+  void refresh() => setState(() {});
+  @override
+  void initState() {
+    super.initState();
+    attach();
+  }
+
+  @override
+  void didUpdateWidget(SdkPrimitive<O, S, A, P> old) {
+    super.didUpdateWidget(old);
+    if (old.definition != widget.definition) {
+      detach();
+      attach();
+      bindObserver();
+    } else {
+      bindObserver();
+      instance.context.removeListener(refresh);
+      try {
+        instance.updateOptions(widget.options);
+      } finally {
+        instance.context.addListener(refresh);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    detach();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _PrimitiveScope<O, S, A, P>(
+    instance: instance,
+    child: _SchemaScope(
+      schema: instance.definition.schema,
+      ancestors: const {},
+      child: widget.builder(instance),
+    ),
+  );
+}
+
+class _PrimitiveScope<O, S, A, P> extends InheritedWidget {
+  const _PrimitiveScope({required this.instance, required super.child});
+  final PrimitiveInstance<O, S, A, P> instance;
+  @override
+  bool updateShouldNotify(_PrimitiveScope<O, S, A, P> old) => true;
+}
+
+/// Reads the owning primitive from a separately composed part. Descendants
+/// rebuild when the primitive state or owner options change.
+extension PrimitiveScopeLookup<O, S, A, P> on PrimitiveDefinition<O, S, A, P> {
+  PrimitiveInstance<O, S, A, P> of(BuildContext context) {
+    final instance = context
+        .dependOnInheritedWidgetOfExactType<_PrimitiveScope<O, S, A, P>>()
+        ?.instance;
+    if (instance == null || !identical(this, instance.definition))
+      throw StateError('No matching $name primitive above this part.');
+    return instance;
+  }
+}
+
+class _SchemaScope extends InheritedWidget {
+  const _SchemaScope({
+    required this.schema,
+    required this.ancestors,
+    required super.child,
+  });
+  final PrimitiveSchema? schema;
+  final Map<String, Object?> ancestors;
+  @override
+  bool updateShouldNotify(_SchemaScope old) =>
+      old.schema != schema || old.ancestors != ancestors;
+}
+
+/// Resolves this slot's attributes and inherited properties before building its
+/// view. Explicit Dart properties take precedence over the attribute values.
+class SdkPrimitivePart extends StatelessWidget {
+  const SdkPrimitivePart({
+    super.key,
+    required this.slot,
+    required this.builder,
+    this.attributes = const {},
+    this.properties = const {},
+  });
+  final String slot;
+  final Map<String, String> attributes;
+  final Map<String, Object?> properties;
+  final Widget Function(Map<String, Object?> props) builder;
+  @override
+  Widget build(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<_SchemaScope>();
+    if (scope == null)
+      throw StateError('A primitive part requires an SdkPrimitive host.');
+    final resolved = Map<String, Object?>.unmodifiable({
+      ...?scope.schema?.readAttributes(
+        attributes,
+        slot: slot,
+        ancestors: scope.ancestors,
+      ),
+      ...properties,
+    });
+    return _SchemaScope(
+      schema: scope.schema,
+      ancestors: {...scope.ancestors, slot: resolved},
+      child: builder(resolved),
+    );
+  }
+}

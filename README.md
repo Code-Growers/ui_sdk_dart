@@ -1,0 +1,104 @@
+# UI SDK Dart
+
+**Agent-first UI for Dart apps. Give agents a way to navigate and operate your app through its existing controls.**
+
+Agents can discover controls by name, read their current state, follow app-defined paths to open panels or reach controls that have yet to mount, and invoke the same actions users do. Apps choose what to expose and can require confirmation, redact sensitive values, and support undo for controls that provide it. Jaspr is the primary renderer, and Flutter uses the same agent API.
+
+A Dart-native port of [Vercel UI SDK at revision 3fe7192](https://github.com/vercel-labs/ui/tree/3fe7192e00cc14700ac9a29b4e4776e7467df84d). [Coverage](COVERAGE.md) tracks each upstream family and the implementation status of both renderers.
+
+- `packages/ui_sdk_core` contains platform-independent controllers, value constraints, change events, and navigation logic.
+- `packages/ui_sdk_jaspr` renders semantic HTML and handles browser input after hydration.
+- `packages/ui_sdk_flutter` provides widgets, focus management, pointer handling, and platform semantics around the same core.
+
+## Get started
+
+- [Install UI SDK Dart](docs/get-started.md)
+- [Install with a coding agent and add the skill](docs/install-with-an-agent.md)
+- [Connect an agent to your running app](docs/connect-an-agent.md)
+- [Machine-readable guide](llms.txt)
+
+## Give an agent a path through your app
+
+Wrap the relevant controls in `SdkObservationScope` and pass an `ObservationRegistry`. Use `registry.snapshot()` to read mounted controls, their current state and available actions. Use `registry.revealTargets()` to list destinations with a registered path, and `registry.act()` to run typed steps by control reference or unique label. Connect these methods to the tools your agent uses. Jaspr buttons derive their observation label from their rendered name. Flutter buttons accept `observationLabel` on the widget. Use `confirm` for actions that need the caller's approval.
+
+In Jaspr, place `SdkDomObservation` inside the observation scope to expose existing native controls. The default selector finds controls marked with `data-agent-native` and uses their accessible names. Use `data-agent-confirm` for an approval prompt, `data-agent-secret` to redact a value, or `data-agent-hidden` to exclude a control.
+
+To reach an editor in an unmounted accordion section, register an `AgentRevealPath` with the editor's label and the normal accordion action. Supply `settled` to wait for the renderer to mount the next control after each disclosure. Call the returned disposer when the route leaves the app.
+
+```dart
+final unregister = registry.registerRevealPath(
+  AgentRevealPath(
+    'Digest frequency',
+    [AgentStep('Settings', 'open', ['notifications'])],
+    settled: waitForNextFrame,
+  ),
+);
+
+final result = await registry.act([
+  AgentStep.expect('Digest frequency', 'Weekly'),
+  AgentStep('Digest frequency', 'setValue', ['Daily']),
+]);
+```
+
+## Related packages on pub.dev
+
+Naked UI is a headless Flutter widget library with accessibility semantics, keyboard behavior, and observable interaction states such as focus and hover. Its public API documents widget behavior and composition. UI SDK Dart adds an app-level registry for agent discovery, navigation, and actions. [Naked UI on pub.dev](https://pub.dev/packages/naked_ui) · [Naked UI API reference](https://pub.dev/documentation/naked_ui/latest/)
+
+Jaspr also has a component library inspired by shadcn/ui. [shadcn_jaspr on pub.dev](https://pub.dev/packages/shadcn_jaspr)
+
+## Try the Jaspr demo
+
+With Dart and Jaspr CLI 0.24.0-beta.1 installed:
+
+```sh
+cd example
+dart pub get
+jaspr build
+python3 -m http.server 8427 --bind 127.0.0.1 --directory build/jaspr
+```
+
+Open http://127.0.0.1:8427. Focus Overview and press ArrowRight to inspect the disabled Draft tab. Press ArrowRight again and Enter to display Keyboard. Under Select, focus Release status and press ArrowDown to open. Type “ready” in the filter and press Enter to choose Ready. Escape dismisses the popup and returns focus to the trigger. CSS lives in the example, so consumers can style the same markup independently.
+
+In the command demo, Command+Shift+Y on macOS or Ctrl+Shift+Y elsewhere runs **Show report** when the browser delivers the shortcut. The demo also includes a token editor. Type `@` in **Review message**, use the arrow keys to select a reviewer, and press Enter. Under **Image Cropper**, drag a handle, rotate the preview, then use **Export crop** and **Download PNG** to inspect the cropped pixels. The sample image comes from the [upstream UI SDK launch announcement](https://github.com/vercel-labs/ui/blob/3fe7192e00cc14700ac9a29b4e4776e7467df84d/apps/docs/public/changelog/ui-sdk-launch.webp).
+
+Use `TriggerMenuController.withEditor` to attach suggestions to an app-owned editor. Its `TextEditorAdapter` supplies text offsets, selection, change notifications and an edit callback. The optional `rectAt` callback anchors the list to the caret. Provide the editor through `SdkTriggerMenu.editorBuilder`. In Jaspr, apply the builder's supplied attributes to the focused editor element.
+
+Select keeps virtual option focus by default. Pass `virtualFocus: false` in either renderer to move keyboard focus to the active option in a non-searchable Select. A searchable Select keeps focus on its editor. Its controller accepts `emptyItems` for recent choices. Select, Combobox, Autocomplete and Command accept an `announcement` callback for localized search results. Return `null` to silence a message. Use `SdkMatchedText` inside an option builder to emphasize the matching part of each label. Both demos use it in Release status.
+
+Select, Combobox and Autocomplete accept `PopupModality.nonmodal` to allow outside presses through, `PopupModality.pointer` to consume the dismissing press, or `PopupModality.modal` to keep interaction inside the popup. Both anchored panels and bottom sheets support these settings.
+
+### Place an overlay in an existing DOM container
+
+Jaspr dialogs, drawers, menus, navigation menus, popovers and choice controls accept a CSS selector through `container`. Declare the target in the page and pass its selector, such as `container: '#overlays'`. The panel renders inline on the server and mounts in the target on the client. Its Dart ancestors still provide controller and observation scopes.
+
+### Open notifications and confirmations from application code
+
+Create a registry with `createOverlays()` and pass it to `SdkOverlayHost` around the app content. Call `registry.toaster.show('Saved')` to display a notification, or await `registry.confirm(const ConfirmOptions('Publish this report?'))` for a decision. Use an app-owned registry when serving multiple sessions.
+
+## Try the Flutter demo
+
+```sh
+cd example_flutter
+flutter pub get
+flutter run -d chrome
+```
+
+Filter the release status to **Ready**, toggle reviewer notifications, and choose **Review changes**. The confirmation displays both values and saving shows a dismissible toast. Run `flutter test` in the same directory to exercise this flow.
+
+## Author a primitive
+
+Define reusable behavior with `PrimitiveDefinition` in `ui_sdk_core`. Its API factory runs once per instance. Methods read current options through `context.options`. Inspect `primitiveSchemas['select']` to read the pinned option names, slot names, property types and inherited properties. Its `readAttributes` method converts kebab-case HTML attributes to option values. Each typed slot derives the state and actions needed by one part of a component. Attach another controller with `context.listenTo` and release resources with `context.onDispose`.
+
+Mount a definition with `SdkPrimitive` from either renderer. The host synchronizes new options and disposes the instance on unmount. For example, the [Jaspr mute button](example/lib/primitive_demo.dart) supplies its own HTML and uses the [shared toggle definition](packages/ui_sdk_core/lib/src/toggle_primitive.dart) for its behavior. The same definition backs both adapters' public `SdkToggle`.
+
+## Verify
+
+```sh
+(cd packages/ui_sdk_core && dart pub get && dart test)
+(cd packages/ui_sdk_jaspr && dart pub get && dart test && dart test -p chrome -j 1 test/*_browser_test.dart)
+(cd packages/ui_sdk_flutter && flutter pub get && flutter test)
+```
+
+Tabs and Select update mounted adapters when their controllers change, including programmatic selection and popup dismissal. Tabs default to automatic activation. The demo uses manual activation so you can move focus before selecting a panel.
+
+In the demo, focus Minimum price and press End. The lower handle stops five steps below the upper handle. In Delivery method, ArrowRight skips the disabled Express option.

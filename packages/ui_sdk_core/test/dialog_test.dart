@@ -1,0 +1,111 @@
+import 'dart:async';
+import 'package:test/test.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+void main() {
+  test(
+    'controlled dialogs preserve payload and result through deferred and synchronous updates',
+    () async {
+      final reasons = <PopupReason>[];
+      final c = DialogController<String, int>(
+        controlledOpen: false,
+        onOpenChange: (e) => reasons.add(e.reason),
+      );
+      final result = c.open(payload: 'draft', reason: PopupReason.triggerPress);
+      expect(c.isOpen, false);
+      c.syncOpen(true);
+      expect(c.payload, 'draft');
+      expect(c.close(value: 7, reason: PopupReason.closePress), true);
+      expect(c.isOpen, true);
+      c.syncOpen(false);
+      expect((await result!).value, 7);
+      expect(reasons, [PopupReason.triggerPress, PopupReason.closePress]);
+      final abandoned = c.open();
+      c.unmount();
+      expect((await abandoned!).reason, PopupReason.unmount);
+      late DialogController<void, int> immediate;
+      immediate = DialogController(
+        controlledOpen: true,
+        onOpenChange: (e) {
+          immediate.syncOpen(e.value);
+          if (e.reason == PopupReason.escapeKey) e.cancel();
+        },
+      );
+      expect(immediate.isOpen, true);
+      final initial = immediate.open();
+      expect(immediate.close(reason: PopupReason.escapeKey), false);
+      expect(immediate.isOpen, true);
+      expect(immediate.close(value: 9), true);
+      expect((await initial!).value, 9);
+      final reopened = immediate.open();
+      expect(immediate.isOpen, true);
+      immediate.unmount();
+      expect((await reopened!).reason, PopupReason.unmount);
+    },
+  );
+  test(
+    'uncontrolled initially open dialog closes using the normal lifecycle',
+    () async {
+      final c = DialogController<void, void>(initialOpen: true);
+      final result = c.open();
+      c.close(reason: PopupReason.escapeKey);
+      expect((await result!).reason, PopupReason.escapeKey);
+    },
+  );
+  test(
+    'pending close actions suppress dismissal and ignore completion from an old session',
+    () async {
+      final c = DialogController<String, int>();
+      final result = c.open(payload: 'first'), gate = Completer<void>();
+      final running = c.pressClose(value: 1, action: () => gate.future);
+      expect(c.close(reason: PopupReason.escapeKey), false);
+      expect(await c.pressClose(value: 2), false);
+      expect(c.close(value: 3), true);
+      expect((await result!).value, 3);
+      final second = c.open(payload: 'second');
+      gate.complete();
+      expect(await running, false);
+      expect(c.isOpen, true);
+      expect(
+        await c.pressClose(action: () => throw StateError('retry')),
+        false,
+      );
+      expect(c.actionError('close'), isA<StateError>());
+      expect(await c.pressClose(value: 4, action: () {}), true);
+      expect((await second!).reason, PopupReason.action);
+    },
+  );
+  test(
+    'openers share a result and vetoed dismissal keeps the session',
+    () async {
+      final refused = <PopupReason>[];
+      final c = DialogController<String, int>(
+        dismissible: false,
+        onDismissAttempt: refused.add,
+      );
+      final result = c.open(payload: 'one');
+      final second = c.open(payload: 'two');
+      expect(identical(result, second), true);
+      expect(c.payload, 'two');
+      expect(c.close(reason: PopupReason.escapeKey), false);
+      expect(refused, [PopupReason.escapeKey]);
+      expect(c.close(value: 3, reason: PopupReason.closePress), true);
+      expect((await result!).value, 3);
+      final reopened = c.open();
+      c.unmount();
+      expect((await reopened!).reason, PopupReason.unmount);
+    },
+  );
+  test('alert refuses outside press and open changes are cancellable', () {
+    final c = DialogController<void, void>(
+      alert: true,
+      onOpenChange: (e) {
+        if (e.reason == PopupReason.imperative) e.cancel();
+      },
+    );
+    expect(c.open(), isNull);
+    c.open(reason: PopupReason.triggerPress);
+    expect(c.close(reason: PopupReason.outsidePress), false);
+    expect(c.close(reason: PopupReason.escapeKey), true);
+  });
+}

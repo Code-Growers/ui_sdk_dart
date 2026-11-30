@@ -1,0 +1,78 @@
+import 'package:test/test.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+void main() {
+  final child = WaterfallSpan('child', 'Child', -10, 14),
+      root = WaterfallSpan('root', 'Root', 2, 18, children: [child]),
+      other = WaterfallSpan('other', 'Other', 19, 5);
+  test(
+    'time domain includes hidden descendants and bars clip at both edges',
+    () {
+      final c = WaterfallController([root, other]);
+      expect(c.range, (start: -10.0, end: 24.0));
+      c.setRange((start: 0, end: 20));
+      expect(c.placement(child), (start: 0.0, size: 20.0));
+      expect(c.placement(other), (start: 95.0, size: 5.0));
+      expect(c.ticks(3).map((t) => t.time), [0, 5, 10]);
+      expect(c.rows.length, 2);
+      c.setRange((start: 3, end: 3));
+      expect(c.ticks().single.time, 3);
+      expect(c.placement(root).size, 0);
+    },
+  );
+  test('reveal expands ancestors and row navigation preserves the column', () {
+    final c = WaterfallController([root, other]);
+    c.reveal('child');
+    expect(c.active, 'child');
+    expect(c.expanded, ['root']);
+    c.key('ArrowRight');
+    c.key('ArrowDown');
+    expect(c.active, 'other');
+    expect(c.column, 1);
+    c.key('End');
+    expect(c.column, 2);
+    c.key('Home', modifier: true);
+    expect(c.active, 'root');
+    expect(c.column, 2);
+    c.key('Enter');
+    expect(c.selected, 'root');
+    c.focus('child', 1);
+    c.collapseAll();
+    expect(c.active, 'root');
+    expect(c.column, 0);
+  });
+  test(
+    'replacing trace data keeps focus and controlled selections by span ID',
+    () {
+      final c = WaterfallController(
+        [root, other],
+        expanded: ['root'],
+        controlledSelection: true,
+      );
+      c.focus('child', 3);
+      c.setValue('child');
+      expect(c.selected, isNull);
+      c.syncValue('child');
+      final window = WaterfallWindow(c);
+      c.replaceItems([other, root]);
+      window.sync(c);
+      expect(window.layout.keys, ['other', 'root', 'child']);
+      expect(c.active, 'child');
+      expect(c.column, 3);
+      expect(c.selected, 'child');
+      expect(() => c.replaceItems([root, root]), throwsArgumentError);
+      expect(c.selected, 'child');
+      c.replaceItems([other]);
+      expect(c.selected, isNull);
+      expect(c.active, 'other');
+      expect(c.column, 0);
+    },
+  );
+  test('vetoed reveal keeps the focused row', () {
+    final c = WaterfallController([root, other], onExpand: (e) => e.cancel());
+    c.focus('other');
+    c.reveal('child');
+    expect(c.active, 'other');
+    expect(c.expanded, isEmpty);
+  });
+}

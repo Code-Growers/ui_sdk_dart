@@ -1,0 +1,585 @@
+import 'dart:async';
+import 'change_request.dart';
+import 'async_options.dart';
+import 'controller.dart';
+import 'observation.dart';
+import 'dialog.dart';
+import 'text_match.dart';
+
+class SelectOption {
+  const SelectOption(
+    this.value,
+    this.label, {
+    this.disabled = false,
+    this.group,
+  });
+  final String value, label;
+  final String? group;
+  final bool disabled;
+}
+
+/// Projects domain objects to stable form values while preserving the original
+/// objects for consumers of selection changes.
+class SelectCollection<T> {
+  factory SelectCollection(
+    Iterable<T> items, {
+    required String Function(T) itemToValue,
+    required String Function(T) itemToLabel,
+    bool Function(T)? isDisabled,
+    String? Function(T)? itemToGroup,
+  }) {
+    final values = <String, T>{}, options = <SelectOption>[];
+    for (final item in items) {
+      final key = itemToValue(item);
+      if (key.isEmpty || values.containsKey(key))
+        throw ArgumentError.value(
+          key,
+          'itemToValue',
+          'Expected a unique nonempty value',
+        );
+      values[key] = item;
+      options.add(
+        SelectOption(
+          key,
+          itemToLabel(item),
+          disabled: isDisabled?.call(item) ?? false,
+          group: itemToGroup?.call(item),
+        ),
+      );
+    }
+    return SelectCollection._(
+      Map.unmodifiable(values),
+      List.unmodifiable(options),
+    );
+  }
+  SelectCollection._(this.byValue, this.options);
+  final Map<String, T> byValue;
+  final List<SelectOption> options;
+}
+
+typedef OptionGroup = ({String? label, List<SelectOption> options});
+
+/// Consecutive groups retain the collection's navigation and submission order.
+Iterable<OptionGroup> optionGroups(Iterable<SelectOption> options) sync* {
+  String? label;
+  var members = <SelectOption>[];
+  for (final option in options) {
+    if (option.group != label && members.isNotEmpty) {
+      yield (label: label, options: members);
+      members = <SelectOption>[];
+    }
+    label = option.group;
+    members.add(option);
+  }
+  if (members.isNotEmpty) yield (label: label, options: members);
+}
+
+/// Formats the selected options for a compact trigger or accessible value.
+String selectValueLabel(
+  Iterable<String> labels, {
+  int? maxLabels,
+  String Function(int remaining)? getMoreLabel,
+  String Function(List<String> labels)? formatList,
+}) {
+  if (maxLabels == null) return labels.join(', ');
+  final items = labels.toList();
+  final cap = maxLabels.clamp(0, items.length);
+  final shown = [
+    ...items.take(cap),
+    if (cap < items.length)
+      getMoreLabel?.call(items.length - cap) ?? '${items.length - cap} more',
+  ];
+  if (formatList != null) return formatList(List.unmodifiable(shown));
+  return switch (shown.length) {
+    0 || 1 => shown.join(),
+    2 => '${shown.first} and ${shown.last}',
+    _ => '${shown.take(shown.length - 1).join(', ')}, and ${shown.last}',
+  };
+}
+
+enum SelectReason { itemPress, typeahead, clear, reset, imperative, input }
+
+/// Single or multiple selection in an ordered collection. Open-list navigation is
+/// provisional until choose() commits an enabled option.
+class SelectController with ControllerNotifications {
+  SelectController(
+    Iterable<SelectOption> items, {
+    String? initial,
+    Iterable<String> initialValues = const [],
+    this.multiple = false,
+    this.disabled = false,
+    this.readOnly = false,
+    this.required = false,
+    this.loop = true,
+    this.onChange,
+    this.controlled = false,
+    bool? controlledOpen,
+    bool initialOpen = false,
+    String? controlledQuery,
+    String initialQuery = '',
+    Iterable<SelectOption>? emptyItems,
+    this.filter,
+    this.onOpenChange,
+    this.onQueryChange,
+    this.onHighlight,
+    this.dismissible = true,
+    this.onDismissAttempt,
+  }) : _options = _validateOptions(items),
+       _emptyItems = emptyItems == null ? null : _validateOptions(emptyItems),
+       _controlsOpen = controlledOpen != null,
+       _controlsQuery = controlledQuery != null,
+       _query = controlledQuery ?? initialQuery {
+    final start = {...initialValues, ?initial};
+    if ((!multiple && start.length > 1) ||
+        !start.every((v) => _byValue[v]?.disabled == false))
+      throw ArgumentError.value(start, 'initialValues');
+    _initial = _values = List.unmodifiable(start);
+    if (controlledOpen ?? initialOpen) _applyOpen(true);
+  }
+
+  List<SelectOption> _options;
+  List<SelectOption> get options => _options;
+  List<SelectOption>? _emptyItems;
+  final bool controlled;
+  final bool _controlsOpen, _controlsQuery, dismissible;
+  final bool Function(SelectOption, String)? filter;
+  final void Function(ValueChange<bool, PopupReason>)? onOpenChange;
+  final void Function(ValueChange<String, SelectReason>)? onQueryChange;
+  final void Function(String? value, int index)? onHighlight;
+  final void Function(PopupReason)? onDismissAttempt;
+  String _query;
+  String get query => _query;
+  AsyncOptions<SelectOption>? _source;
+  List<SelectOption>? _lastItems;
+  final _external = ExternalOptionState();
+  AsyncOptionsStatus get status => _source?.status ?? _external.status;
+  Object? get loadError => _source == null ? _external.error : _source!.error;
+  bool get hasMore => _source?.hasMore ?? _external.hasMore;
+
+  /// Supplies the status of an app-managed option request. An attached source
+  /// owns its own loading state and pagination.
+  void syncStatus(
+    AsyncOptionsStatus status, {
+    Object? error,
+    FutureOr<void> Function()? loadMore,
+  }) {
+    if (_external.sync(status, error, loadMore) && _source == null)
+      notifyListeners();
+  }
+
+  Future<void> loadMore() =>
+      _source?.loadMore() ??
+      _external.loadMore((query, visible.length), () {
+        if (_source == null) notifyListeners();
+      });
+
+  Future<void> reload() async => _source?.reload();
+  void bindSource(AsyncOptions<SelectOption>? source) {
+    _source?.removeListener(_sourceChanged);
+    _source = source;
+    _lastItems = null;
+    source?.addListener(_sourceChanged);
+    _sourceChanged();
+  }
+
+  void _sourceChanged() {
+    final items = _source?.items;
+    if (items != null && !identical(items, _lastItems)) {
+      _lastItems = items;
+      replaceOptions(items);
+    } else {
+      notifyListeners();
+    }
+  }
+
+  void dispose() {
+    _source?.removeListener(_sourceChanged);
+    _source = null;
+  }
+
+  List<SelectOption> get visible {
+    if (query.isEmpty) return isOpen ? _emptyItems ?? options : options;
+    if (_source != null) return options;
+    return options
+        .where(
+          (o) =>
+              filter?.call(o, query) ??
+              foldText(o.label).contains(foldText(query)),
+        )
+        .toList();
+  }
+
+  Iterable<SelectOption> get formOptions => _byValue.values;
+
+  final _queryRequest = ChangeRequest(), _valueRequest = ChangeRequest();
+
+  void setQuery(String query, {bool composing = false}) {
+    if (_query == query) {
+      _applyQuery(query, composing);
+      return;
+    }
+    final event = ValueChange(query, SelectReason.input);
+    _queryRequest.run(
+      () {
+        onQueryChange?.call(event);
+        return !event.cancelled;
+      },
+      () {
+        if (!_controlsQuery) _applyQuery(query, composing);
+      },
+    );
+    if (_controlsQuery || event.cancelled) notifyListeners();
+  }
+
+  void syncQuery(String query, {bool composing = false}) {
+    if (_controlsQuery) _queryRequest.sync(() => _applyQuery(query, composing));
+  }
+
+  void _applyQuery(String query, bool composing) {
+    if (!composing && _source?.query != query) _source?.setQuery(query);
+    if (_query == query) return;
+    _query = query;
+    _repairActive();
+    notifyListeners();
+  }
+
+  void _repairActive() {
+    if (isOpen && !_enabled.any((o) => o.value == active)) {
+      _highlight(_enabled.firstOrNull?.value);
+    }
+  }
+
+  /// Keeps committed labels and the initial form value available across pages.
+  void replaceOptions(Iterable<SelectOption> items) {
+    _options = _validateOptions(items);
+    _syncOptions();
+  }
+
+  /// Supplies a separate list, such as recent choices, while the open search
+  /// is empty. Pass null to resume showing the main collection.
+  void replaceEmptyOptions(Iterable<SelectOption>? items) {
+    _emptyItems = items == null ? null : _validateOptions(items);
+    _syncOptions();
+  }
+
+  static List<SelectOption> _validateOptions(Iterable<SelectOption> items) {
+    final list = List<SelectOption>.unmodifiable(items);
+    final keys = list.map((o) => o.value).toSet();
+    if (keys.length != list.length || keys.contains(''))
+      throw ArgumentError('Expected unique, nonempty option values.');
+    return list;
+  }
+
+  Map<String, SelectOption> _optionLookup() => {
+    for (final option in <SelectOption>[...?_emptyItems, ..._options])
+      option.value: option,
+  };
+
+  void _syncOptions() {
+    final lookup = _optionLookup();
+    for (final key in {..._initial, ..._values}) {
+      final old = _byValue[key];
+      if (old != null) lookup.putIfAbsent(key, () => old);
+    }
+    _byValue = lookup;
+    _repairActive();
+    notifyListeners();
+  }
+
+  late var _byValue = _optionLookup();
+  final bool multiple, disabled, readOnly, required, loop;
+  final void Function(ValueChange<List<String>, SelectReason>)? onChange;
+  late final List<String> _initial;
+  late List<String> _values;
+  List<SelectOption> get _enabled => visible
+      .where((o) => !o.disabled && _byValue[o.value]?.disabled == false)
+      .toList();
+  String? _active;
+  bool _open = false;
+  bool get isOpen => _open;
+  bool get hasChoices =>
+      !disabled &&
+      (_source != null ||
+          isOpen ||
+          options.any((o) => !o.disabled) ||
+          (_emptyItems?.any(
+                (o) => !o.disabled && _byValue[o.value]?.disabled == false,
+              ) ??
+              false));
+  bool get invalid => !disabled && required && _values.isEmpty;
+  String? get active => _active;
+  String? get selected => _values.firstOrNull;
+  List<String> get selectedValues => _values;
+  List<SelectOption> get selectedOptions => [
+    for (final v in _values) _byValue[v]!,
+  ];
+  bool isSelected(String value) => _values.contains(value);
+
+  void open({PopupReason reason = PopupReason.imperative}) {
+    if (!isOpen && hasChoices && !readOnly) _requestOpen(true, reason);
+  }
+
+  void dismiss({PopupReason reason = PopupReason.imperative}) {
+    if (!isOpen) return;
+    if (!dismissible &&
+        const {
+          PopupReason.escapeKey,
+          PopupReason.outsidePress,
+          PopupReason.focusOut,
+          PopupReason.swipe,
+          PopupReason.back,
+        }.contains(reason)) {
+      onDismissAttempt?.call(reason);
+      return;
+    }
+    _requestOpen(false, reason);
+  }
+
+  final _disclosureRequest = ChangeRequest();
+  void _requestOpen(bool next, PopupReason reason) {
+    final event = ValueChange(next, reason);
+    _disclosureRequest.run(
+      () {
+        onOpenChange?.call(event);
+        return !event.cancelled;
+      },
+      () {
+        if (!_controlsOpen) _applyOpen(next);
+      },
+    );
+  }
+
+  void syncOpen(bool open) {
+    if (_controlsOpen)
+      _disclosureRequest.sync(() {
+        if (isOpen != open) _applyOpen(open);
+      });
+  }
+
+  void _applyOpen(bool next) {
+    _resetSearch();
+    _open = next;
+    if (next) {
+      if (_source case final source? when source.query != _query)
+        source.setQuery(_query);
+      _highlight(
+        _enabled.any((o) => o.value == selected)
+            ? selected
+            : _enabled.firstOrNull?.value,
+      );
+    } else {
+      _highlight(null);
+      if (_query.isNotEmpty) {
+        final event = ValueChange('', SelectReason.reset);
+        onQueryChange?.call(event);
+        if (!event.cancelled && !_controlsQuery) _query = '';
+      }
+    }
+    notifyListeners();
+  }
+
+  void _highlight(String? value) {
+    if (_active == value) return;
+    _active = value;
+    onHighlight?.call(
+      value,
+      value == null ? -1 : visible.indexWhere((o) => o.value == value),
+    );
+  }
+
+  void highlight(String value) {
+    if (isOpen && _enabled.any((o) => o.value == value)) _setActive(value);
+  }
+
+  void _setActive(String? value) {
+    if (_active == value) return;
+    _highlight(value);
+    notifyListeners();
+  }
+
+  void step(int delta) {
+    if (!isOpen || _enabled.isEmpty) return;
+    _resetSearch();
+    final index = _enabled.indexWhere((o) => o.value == active);
+    if (index < 0) {
+      _setActive((delta < 0 ? _enabled.last : _enabled.first).value);
+      return;
+    }
+    if (delta > 0 && index == _enabled.length - 1 && hasMore) {
+      if (status == AsyncOptionsStatus.idle) loadMore();
+      return;
+    }
+    _setActive(
+      _enabled[loop
+              ? (index + delta) % _enabled.length
+              : (index + delta).clamp(0, _enabled.length - 1)]
+          .value,
+    );
+  }
+
+  void boundary({required bool last}) {
+    if (!hasChoices || readOnly || _enabled.isEmpty) return;
+    if (!isOpen) open(reason: PopupReason.triggerPress);
+    if (!isOpen) return;
+    _resetSearch();
+    _setActive((last ? _enabled.last : _enabled.first).value);
+  }
+
+  void choose(String? value) {
+    if (disabled ||
+        readOnly ||
+        value == null ||
+        !_enabled.any((o) => o.value == value))
+      return;
+    final next = multiple
+        ? (isSelected(value)
+              ? _values.where((v) => v != value)
+              : [..._values, value])
+        : [value];
+    _setValues(next, SelectReason.itemPress, close: !multiple);
+  }
+
+  /// Commit the active option on Alt+ArrowUp. Multiple selection retains its
+  /// current values and closes the popup.
+  void chooseAndClose() {
+    if (!isOpen || disabled || readOnly) return;
+    if (multiple || active == null) {
+      dismiss(reason: PopupReason.action);
+    } else {
+      choose(active);
+    }
+  }
+
+  void syncValues(Iterable<String> values) {
+    final next = List<String>.unmodifiable(values.toSet());
+    if ((!multiple && next.length > 1) || !next.every(_byValue.containsKey))
+      throw ArgumentError.value(values, 'values');
+    _valueRequest.sync(() {
+      _values = next;
+      notifyListeners();
+    });
+  }
+
+  Map<String, AgentMethod> observationActions() => {
+    'setOpen': (args) {
+      if (args.length != 1 || args.single is! bool) return false;
+      if (args.single == true)
+        open();
+      else
+        dismiss();
+      return isOpen == args.single;
+    },
+    'setQuery': (args) {
+      if (args.length != 1 || args.single is! String) return false;
+      setQuery(args.single as String);
+      return query == args.single;
+    },
+    'clear': (args) =>
+        args.isEmpty &&
+        (selectedValues.isEmpty || clear() && selectedValues.isEmpty),
+    'setValue': (args) {
+      if (args.length != 1) return false;
+      final raw = args.single;
+      final values = raw == null
+          ? const <String>[]
+          : raw is String && !multiple
+          ? [raw]
+          : raw is List && raw.every((v) => v is String)
+          ? raw.cast<String>()
+          : null;
+      if (values == null || values.toSet().length != values.length)
+        return false;
+      bool applied() =>
+          values.length == selectedValues.length &&
+          values.indexed.every((e) => selectedValues[e.$1] == e.$2);
+      return applied() || setValues(values) && applied();
+    },
+  };
+
+  bool setValues(Iterable<String> values) =>
+      _setValues(values, SelectReason.imperative);
+  bool clear() => !disabled && !readOnly && _setValues([], SelectReason.clear);
+  bool reset() => _setValues(_initial, SelectReason.reset, close: true);
+  bool _setValues(
+    Iterable<String> values,
+    SelectReason reason, {
+    bool close = false,
+  }) {
+    final next = List<String>.unmodifiable(values.toSet());
+    if ((!multiple && next.length > 1) ||
+        !next.every((v) => _byValue[v]?.disabled == false))
+      return false;
+    final changed =
+        next.length != _values.length ||
+        next.indexed.any((item) => item.$2 != _values[item.$1]);
+    if (changed) {
+      final event = ValueChange(next, reason);
+      if (!_valueRequest.run(
+        () {
+          onChange?.call(event);
+          return !event.cancelled;
+        },
+        () {
+          if (!controlled) _values = next;
+        },
+      ))
+        return false;
+    }
+    final closed = close && isOpen;
+    if (closed)
+      dismiss(
+        reason: reason == SelectReason.itemPress
+            ? PopupReason.action
+            : PopupReason.imperative,
+      );
+    if (changed && (!closed || isOpen)) notifyListeners();
+    return changed || (closed && !isOpen);
+  }
+
+  String _prefix = '';
+  Duration? _lastKey;
+  void _resetSearch() {
+    _prefix = '';
+    _lastKey = null;
+  }
+
+  bool _typingAt(Duration elapsed) =>
+      _lastKey != null &&
+      elapsed - _lastKey! < const Duration(milliseconds: 700);
+
+  /// A space can extend a recent prefix before it is used to activate.
+  bool continueWithSpace(Duration elapsed) {
+    if (!_typingAt(elapsed)) return false;
+    if (type(' ', elapsed)) return true;
+    _resetSearch();
+    return false;
+  }
+
+  /// Elapsed time is supplied by the renderer so search is deterministic.
+  bool type(String character, Duration elapsed) {
+    if (!hasChoices ||
+        readOnly ||
+        (!isOpen && multiple) ||
+        character.runes.length != 1)
+      return false;
+    final continuing = _typingAt(elapsed);
+    final key = character.toLowerCase();
+    final cycle = continuing && _prefix == key;
+    _prefix = continuing && !cycle ? _prefix + key : key;
+    _lastKey = elapsed;
+    final current = _enabled.indexWhere((o) => o.value == (active ?? selected));
+    final start = current < 0 ? 0 : current + (continuing && !cycle ? 0 : 1);
+    for (var offset = 0; offset < _enabled.length; offset++) {
+      final option = _enabled[(start + offset) % _enabled.length];
+      if (foldText(option.label).startsWith(foldText(_prefix))) {
+        if (isOpen) {
+          _setActive(option.value);
+        } else {
+          _setValues([option.value], SelectReason.typeahead);
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+}

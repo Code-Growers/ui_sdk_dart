@@ -1,0 +1,763 @@
+import 'dialog_layer.dart';
+import 'input_event.dart';
+import 'list_results_status.dart';
+import 'option_groups.dart';
+import 'choice_popup.dart';
+import 'primitive.dart';
+import 'dart:async';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/web.dart' as web;
+import 'package:universal_web/js_interop.dart';
+
+class SdkSelect extends StatefulComponent {
+  const SdkSelect({
+    required this.id,
+    this.container,
+    this.onOpenChangeComplete,
+    required this.label,
+    this.presentation = PopupPresentation.popover,
+    this.modality,
+    this.side = PopupSide.bottom,
+    this.gap = 4,
+    this.alignOffset = 0,
+    this.collisionPadding = 4,
+    this.anchorElement,
+    this.align = PopupAlign.start,
+    this.arrow,
+    this.arrowPadding = 6,
+    this.keepMounted = true,
+    this.alignItemWithTrigger = false,
+    this.header,
+    this.empty,
+    this.optionBuilder,
+    this.maxLabels,
+    this.getMoreLabel,
+    this.formatList,
+    this.clearLabel,
+    this.keepClearMounted = false,
+    this.virtualFocus = true,
+    required this.placeholder,
+    required this.controller,
+    this.onChanged,
+    this.name,
+    this.form,
+    this.autocomplete,
+    this.searchLabel,
+    this.loadingLabel = 'Loading',
+    this.errorLabel = 'Unable to load results',
+    this.announcement,
+    super.key,
+  });
+  final String loadingLabel, errorLabel;
+  final String? Function(ListResultsAnnouncement)? announcement;
+  final String? container;
+  final void Function(bool)? onOpenChangeComplete;
+  final PopupPresentation presentation;
+  final PopupModality? modality;
+  final PopupSide side;
+  final double gap, alignOffset, collisionPadding, arrowPadding;
+  final bool keepMounted, alignItemWithTrigger, keepClearMounted;
+
+  /// Keep focus on the trigger, or move it to the active option when open.
+  /// Searchable selects always keep focus on their search input.
+  final bool virtualFocus;
+  final int? maxLabels;
+  final String? clearLabel;
+  final String Function(int remaining)? getMoreLabel;
+  final String Function(List<String> labels)? formatList;
+  final Component? arrow, header, empty;
+  final Component Function(SelectOption option, bool active, bool selected)?
+  optionBuilder;
+  final web.HTMLElement? Function()? anchorElement;
+  final PopupAlign align;
+  final String id, label, placeholder;
+  final String? name, form, autocomplete, searchLabel;
+  final SelectController controller;
+  final void Function(String)? onChanged;
+  @override
+  State<SdkSelect> createState() => _SelectState();
+}
+
+class _SelectState extends State<SdkSelect> {
+  final observation = ValueObservationBinding<List<String>>();
+
+  bool wasOpen = false;
+  bool sheet = false;
+  bool openedByTouch = false;
+  bool listHasFocus = false;
+  bool get modal =>
+      component.modality == PopupModality.modal ||
+      (component.modality == null && sheet);
+  String? focusedOption;
+  bool get realListFocus =>
+      !component.virtualFocus && component.searchLabel == null;
+  web.HTMLElement? get trigger =>
+      web.document.getElementById('${component.id}-trigger')
+          as web.HTMLElement?;
+  String optionId(String value) =>
+      '${component.id}-option-${Uri.encodeComponent(value)}';
+
+  web.HTMLElement? get activeOption {
+    final active = component.controller.active;
+    return web.document.getElementById(
+          active == null ? '${component.id}-list' : optionId(active),
+        )
+        as web.HTMLElement?;
+  }
+
+  void scheduleOptionFocus() {
+    context.binding.addPostFrameCallback(
+      () => scheduleMicrotask(() {
+        if (!mounted || !realListFocus || !component.controller.isOpen) return;
+        focusedOption = component.controller.active;
+        activeOption?.focus(web.FocusOptions(preventScroll: true));
+        final active = web.document.activeElement;
+        listHasFocus = active != null && insidePanel(active);
+      }),
+    );
+  }
+
+  void resolvePresentation() {
+    sheet = presentsAsSheet(
+      component.presentation,
+      width: kIsWeb ? web.window.innerWidth.toDouble() : 0,
+      coarsePointer:
+          kIsWeb && web.window.matchMedia('(pointer: coarse)').matches,
+    );
+  }
+
+  void refresh() {
+    final open = component.controller.isOpen;
+    if (open && !wasOpen) resolvePresentation();
+    if (!open && wasOpen) openedByTouch = false;
+    if (kIsWeb && realListFocus) {
+      if (open && (!wasOpen || focusedOption != component.controller.active)) {
+        scheduleOptionFocus();
+      } else if (!open && wasOpen) {
+        focusedOption = null;
+        listHasFocus = false;
+        final active = web.document.activeElement;
+        if (active != null && insidePanel(active))
+          context.binding.addPostFrameCallback(() {
+            if (mounted &&
+                !component.controller.isOpen &&
+                (web.document.activeElement == web.document.body ||
+                    web.document.activeElement == active))
+              trigger?.focus();
+          });
+      }
+    }
+    if (kIsWeb && open != wasOpen && component.searchLabel != null) {
+      final doc = web.document;
+      final id = component.id;
+      if (open || doc.activeElement?.id == '$id-search') {
+        context.binding.addPostFrameCallback(() {
+          if (!mounted || component.controller.isOpen != open) return;
+          (doc.getElementById(open ? '$id-search' : '$id-trigger')
+                  as web.HTMLElement?)
+              ?.focus();
+        });
+      }
+    }
+    if (kIsWeb && modal && wasOpen && !open) {
+      context.binding.addPostFrameCallback(
+        () => scheduleMicrotask(() {
+          if (mounted && !component.controller.isOpen)
+            (web.document.getElementById('${component.id}-trigger')
+                    as web.HTMLElement?)
+                ?.focus();
+        }),
+      );
+    }
+    wasOpen = open;
+    setState(() {});
+    syncNative();
+  }
+
+  bool insidePanel(web.EventTarget target) =>
+      target.isA<web.Element>() &&
+      (target as web.Element)
+              .closest('[data-anchor-owner]')
+              ?.getAttribute('data-anchor-owner') ==
+          '${component.id}-trigger';
+
+  late final focusChanged = ((web.Event event) {
+    final target = event.target;
+    if (!realListFocus || !component.controller.isOpen || target == null)
+      return;
+    if (insidePanel(target)) {
+      listHasFocus = true;
+    } else if (listHasFocus &&
+        target != trigger &&
+        !DialogLayer.isPersistent(target)) {
+      update(() => component.controller.dismiss(reason: PopupReason.focusOut));
+    }
+  }).toJS;
+
+  ({int id, double x, double y, double time, bool opening})? _pointer;
+  bool _consumeTriggerClick = false;
+  String? _consumeOptionClick;
+  Timer? _clickExpiry;
+
+  void stopPointer() {
+    if (_pointer == null) return;
+    _pointer = null;
+    web.window.removeEventListener('pointerup', pointerUp, true.toJS);
+    web.window.removeEventListener('pointercancel', pointerCancel, true.toJS);
+    web.window.removeEventListener('blur', pointerBlur);
+  }
+
+  void expireClicks() {
+    _clickExpiry?.cancel();
+    _clickExpiry = Timer(Duration.zero, () {
+      _consumeTriggerClick = false;
+      _consumeOptionClick = null;
+    });
+  }
+
+  void cancelPointer() {
+    stopPointer();
+    _consumeTriggerClick = false;
+    _consumeOptionClick = null;
+  }
+
+  late final pointerCancel = ((web.PointerEvent event) {
+    if (event.pointerId == _pointer?.id) cancelPointer();
+  }).toJS;
+  late final pointerBlur = ((web.Event _) => cancelPointer()).toJS;
+
+  late final pointerUp = ((web.PointerEvent up) {
+    final down = _pointer;
+    if (down == null || up.pointerId != down.id) return;
+    stopPointer();
+    final target = up.composedPath().toDart.firstOrNull;
+    final trigger = web.document.getElementById('${component.id}-trigger');
+    if (target == null || !target.isA<web.Element>() || trigger == null) {
+      _consumeTriggerClick = false;
+      return;
+    }
+    final element = target as web.Element;
+    _consumeTriggerClick = trigger.contains(element);
+    expireClicks();
+    final c = component.controller;
+    if (_consumeTriggerClick || !down.opening || !c.isOpen) return;
+    final dx = up.clientX - down.x, dy = up.clientY - down.y;
+    if (up.timeStamp - down.time < 200 && dx * dx + dy * dy <= 16) return;
+    final option = element.closest('[data-select-option]');
+    if (option == null || !insidePanel(option)) return;
+    final value = option.getAttribute('data-select-option');
+    if (value == null) return;
+    _consumeOptionClick = value;
+    update(() => c.choose(value));
+  }).toJS;
+
+  void pointerPress(web.PointerEvent event) {
+    final c = component.controller;
+    if (event.button != 0 ||
+        event.pointerType == 'touch' ||
+        (event.currentTarget as web.Element).matches(':disabled') ||
+        !c.hasChoices ||
+        c.readOnly)
+      return;
+    stopPointer();
+    _clickExpiry?.cancel();
+    _consumeTriggerClick = true;
+    _consumeOptionClick = null;
+    openedByTouch = false;
+    final opening = !c.isOpen;
+    _pointer = (
+      id: event.pointerId,
+      x: event.clientX.toDouble(),
+      y: event.clientY.toDouble(),
+      time: event.timeStamp,
+      opening: opening,
+    );
+    web.window.addEventListener('pointerup', pointerUp, true.toJS);
+    web.window.addEventListener('pointercancel', pointerCancel, true.toJS);
+    web.window.addEventListener('blur', pointerBlur);
+    update(
+      opening
+          ? () => c.open(reason: PopupReason.triggerPress)
+          : () => c.dismiss(reason: PopupReason.triggerPress),
+    );
+  }
+
+  final clock = Stopwatch()..start();
+  @override
+  void didUpdateComponent(SdkSelect oldWidget) {
+    super.didUpdateComponent(oldWidget);
+    if (oldWidget.controller != component.controller) {
+      oldWidget.controller.removeListener(refresh);
+      component.controller.addListener(refresh);
+    }
+  }
+
+  late final reset = ((web.Event event) {
+    final el =
+        web.document.getElementById('${component.id}-form')
+            as web.HTMLSelectElement?;
+    if (el == null || event.target != el.form) return;
+    scheduleMicrotask(() {
+      if (mounted && !event.defaultPrevented) {
+        component.controller.reset();
+        syncNative();
+      }
+    });
+  }).toJS;
+  void syncNative() {
+    if (!kIsWeb || !mounted) return;
+    final el =
+        web.document.getElementById('${component.id}-form')
+            as web.HTMLSelectElement?;
+    if (el == null) return;
+    for (var i = 0; i < el.options.length; i++) {
+      final option = el.options.item(i) as web.HTMLOptionElement;
+      option.selected = option.value.isEmpty
+          ? component.controller.selected == null
+          : component.controller.isSelected(option.value);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    component.controller.addListener(refresh);
+    wasOpen = component.controller.isOpen;
+    if (wasOpen) {
+      resolvePresentation();
+      if (kIsWeb && realListFocus) scheduleOptionFocus();
+    }
+    if (kIsWeb) {
+      web.document.addEventListener('reset', reset, true.toJS);
+      web.document.addEventListener('focus', focusChanged, true.toJS);
+    }
+  }
+
+  @override
+  void dispose() {
+    _clickExpiry?.cancel();
+    if (kIsWeb) stopPointer();
+    observation.dispose();
+    component.controller.removeListener(refresh);
+    if (kIsWeb) {
+      web.document.removeEventListener('reset', reset, true.toJS);
+      web.document.removeEventListener('focus', focusChanged, true.toJS);
+    }
+    super.dispose();
+  }
+
+  void update(void Function() action) {
+    final c = component.controller;
+    final old = c.selected;
+    action();
+    if (c.selected != old && c.selected != null)
+      component.onChanged?.call(c.selected!);
+  }
+
+  void keyboard(web.KeyboardEvent event) {
+    if (event.isComposing || event.ctrlKey || event.metaKey) return;
+    final c = component.controller;
+    if (!c.isOpen) openedByTouch = false;
+    final key = event.key;
+    if (event.altKey) {
+      if (key == 'ArrowUp' && c.isOpen) {
+        event.preventDefault();
+        update(c.chooseAndClose);
+      } else if (key == 'ArrowDown' && !c.isOpen) {
+        event.preventDefault();
+        update(() => c.open(reason: PopupReason.triggerPress));
+      }
+      return;
+    }
+    if (key == 'Tab') {
+      if (c.isOpen) {
+        if (modal) return;
+        update(() => c.dismiss(reason: PopupReason.focusOut));
+        if (realListFocus && !c.isOpen) trigger?.focus();
+      }
+      return;
+    }
+    final void Function() action;
+    switch (key) {
+      case 'ArrowDown':
+      case 'ArrowUp':
+        action = c.isOpen
+            ? () => c.step(key == 'ArrowDown' ? 1 : -1)
+            : () => c.open(reason: PopupReason.triggerPress);
+      case 'PageUp' when c.isOpen:
+      case 'PageDown' when c.isOpen:
+      case 'Home':
+      case 'End':
+        action = () => c.boundary(last: key == 'End' || key == 'PageDown');
+      case 'Escape':
+        if (!c.isOpen) return;
+        event.stopPropagation();
+        action = () => c.dismiss(reason: PopupReason.escapeKey);
+      case 'Enter':
+      case ' ':
+        action = () {
+          if (key == ' ' && c.continueWithSpace(clock.elapsed)) return;
+          if (c.isOpen) {
+            c.choose(c.active);
+          } else {
+            c.open(reason: PopupReason.triggerPress);
+          }
+        };
+      default:
+        if (key.runes.length != 1) return;
+        action = () => c.type(key, clock.elapsed);
+    }
+    event.preventDefault();
+    update(action);
+    if (c.isOpen && c.active != null) {
+      context.binding.addPostFrameCallback(() {
+        if (mounted && c.isOpen && c.active != null)
+          activeOption?.scrollIntoView(
+            web.ScrollIntoViewOptions(block: 'nearest', inline: 'nearest'),
+          );
+      });
+    }
+  }
+
+  @override
+  Component build(BuildContext context) {
+    final m = component.controller;
+    observation.bind(
+      SdkObservationScope.of(context),
+      m,
+      items: () => m.formOptions.map(
+        (option) =>
+            AgentItem(option.value, option.label, disabled: option.disabled),
+      ),
+      component: 'select',
+      extraActions: m.observationActions,
+      key: 'value',
+      action: 'setValue',
+      read: () => m.selectedValues,
+      write: m.setValues,
+      locked: () => m.disabled || m.readOnly,
+      label: component.label,
+    );
+
+    final c = component.controller;
+    final id = component.id;
+    final label = selectValueLabel(
+      c.selectedOptions.map((o) => o.label),
+      maxLabels: component.maxLabels,
+      getMoreLabel: component.getMoreLabel,
+      formatList: component.formatList,
+    );
+    final hasValue = c.selectedValues.isNotEmpty;
+    return div(
+      id: id,
+      attributes: {'data-sdk-select': ''},
+      [
+        if (component.name != null ||
+            c.required ||
+            component.form != null ||
+            component.autocomplete != null)
+          select(
+            id: '$id-form',
+            name: component.name,
+            multiple: c.multiple,
+            required: c.required && !c.readOnly,
+            disabled: c.disabled,
+            attributes: {
+              'aria-hidden': 'true',
+              'tabindex': '-1',
+              'style':
+                  'position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden',
+              if (component.form case final form?) 'form': form,
+              if (component.autocomplete case final hint?) 'autocomplete': hint,
+            },
+            events: {
+              'invalid': (e) {
+                e.preventDefault();
+                (web.document.getElementById('$id-trigger') as web.HTMLElement?)
+                    ?.focus();
+              },
+              'change': (e) {
+                final el = e.currentTarget as web.HTMLSelectElement;
+                c.setValues(
+                  [
+                    for (var i = 0; i < el.selectedOptions.length; i++)
+                      (el.selectedOptions.item(i) as web.HTMLOptionElement)
+                          .value,
+                  ].where((v) => v.isNotEmpty),
+                );
+              },
+            },
+            [
+              if (!c.multiple)
+                option(
+                  value: '',
+                  selected: c.selected == null,
+                  disabled: true,
+                  [.text(component.placeholder)],
+                ),
+              for (final item in c.formOptions)
+                option(
+                  value: item.value,
+                  selected: c.isSelected(item.value),
+                  disabled: item.disabled,
+                  [.text(item.label)],
+                ),
+            ],
+          ),
+        span(id: '$id-label', [.text(component.label)]),
+        button(
+          id: '$id-trigger',
+          type: ButtonType.button,
+          disabled: !c.hasChoices,
+          attributes: {
+            'role': 'combobox',
+            if (c.required) 'aria-required': 'true',
+            if (c.readOnly) 'aria-readonly': 'true',
+            'aria-haspopup': 'listbox',
+            'aria-controls': '$id-list',
+            'aria-expanded': '${c.isOpen}',
+            'aria-labelledby': '$id-label',
+            if (!realListFocus && c.active != null)
+              'aria-activedescendant': optionId(c.active!),
+          },
+          events: {
+            'keydown': (e) => keyboard(e as web.KeyboardEvent),
+            'pointerdown': (e) => pointerPress(e as web.PointerEvent),
+            'click': (event) {
+              if (_consumeTriggerClick) {
+                _consumeTriggerClick = false;
+                return;
+              }
+              if (c.isOpen) {
+                update(() => c.dismiss(reason: PopupReason.triggerPress));
+              } else {
+                openedByTouch =
+                    event.isA<web.PointerEvent>() &&
+                    (event as web.PointerEvent).pointerType == 'touch';
+                update(() => c.open(reason: PopupReason.triggerPress));
+              }
+            },
+            'blur': (e) {
+              final target = (e as web.FocusEvent).relatedTarget;
+              if (DialogLayer.isPersistent(target)) return;
+              if (target != null &&
+                  target.isA<web.Element>() &&
+                  ((target as web.Element).id == '$id-search' ||
+                      realListFocus && insidePanel(target) ||
+                      modal &&
+                          (insidePanel(target) ||
+                              web.document
+                                      .getElementById(id)
+                                      ?.contains(target) ==
+                                  true)))
+                return;
+              if (c.isOpen)
+                update(() => c.dismiss(reason: PopupReason.focusOut));
+            },
+          },
+          [
+            span(
+              id: '$id-value',
+              attributes: {
+                'data-slot': 'select-value',
+                if (!hasValue) 'data-placeholder': '',
+              },
+              [.text(hasValue ? label : component.placeholder)],
+            ),
+          ],
+        ),
+        if (component.clearLabel case final clear?
+            when hasValue || component.keepClearMounted)
+          button(
+            type: ButtonType.button,
+            disabled: !hasValue || c.disabled || c.readOnly,
+            attributes: {
+              'data-slot': 'select-clear',
+              'aria-label': clear,
+              if (!hasValue) 'hidden': '',
+            },
+            events: {'mousedown': (e) => e.preventDefault()},
+            onClick: () {
+              update(c.clear);
+              (web.document.getElementById('$id-trigger') as web.HTMLElement?)
+                  ?.focus();
+            },
+            [.text(clear)],
+          ),
+        ChoicePopup(
+          onOpenChangeComplete: component.onOpenChangeComplete,
+          container: component.container,
+          anchorId: '$id-trigger',
+          ownerId: id,
+          sheet: sheet,
+          modality: component.modality,
+          keepMounted: component.keepMounted,
+          label: component.label,
+          initialFocus: realListFocus ? () => activeOption : null,
+          onKey: realListFocus ? null : keyboard,
+          onDismiss: (reason) => c.dismiss(reason: reason),
+          open: c.isOpen,
+          more: c.hasMore && c.status == AsyncOptionsStatus.idle,
+          loadMore: c.loadMore,
+          side: component.side,
+          align: component.align,
+          gap: component.gap,
+          alignOffset: component.alignOffset,
+          collisionPadding: component.collisionPadding,
+          anchorElement: component.anchorElement,
+          alignedItemId:
+              component.alignItemWithTrigger &&
+                  component.anchorElement == null &&
+                  !openedByTouch &&
+                  c.selected != null
+              ? optionId(c.selected!)
+              : null,
+          arrow: component.arrow,
+          arrowPadding: component.arrowPadding,
+          children: [
+            if (component.header case final header?) header,
+            if (component.searchLabel case final title? when c.isOpen)
+              input(
+                id: '$id-search',
+                type: InputType.text,
+                value: c.query,
+                attributes: {
+                  'role': 'combobox',
+                  'aria-label': title,
+                  'aria-controls': '$id-list',
+                  'aria-expanded': 'true',
+                  if (c.active case final value?)
+                    'aria-activedescendant': optionId(value),
+                },
+                events: {
+                  'input': (e) => c.setQuery(
+                    (e.currentTarget as web.HTMLInputElement).value,
+                    composing: isComposingInput(e),
+                  ),
+                  'compositionend': (e) => c.setQuery(
+                    (e.currentTarget as web.HTMLInputElement).value,
+                  ),
+                  'keydown': (e) {
+                    final event = e as web.KeyboardEvent;
+                    if (const {
+                      'ArrowUp',
+                      'ArrowDown',
+                      'PageUp',
+                      'PageDown',
+                      'Enter',
+                      'Escape',
+                    }.contains(event.key))
+                      keyboard(event);
+                  },
+                  'blur': (e) {
+                    final next = (e as web.FocusEvent).relatedTarget;
+                    if (DialogLayer.isPersistent(next)) return;
+                    if (next != null &&
+                        next.isA<web.Node>() &&
+                        (insidePanel(next) ||
+                            web.document
+                                    .getElementById(id)
+                                    ?.contains(next as web.Node) ==
+                                true))
+                      return;
+                    if (c.isOpen)
+                      update(() => c.dismiss(reason: PopupReason.focusOut));
+                  },
+                },
+              ),
+            div(
+              id: '$id-list',
+              attributes: {
+                'role': 'listbox',
+                if (modal || realListFocus) 'tabindex': '-1',
+                if (modal && !realListFocus && c.active != null)
+                  'aria-activedescendant': optionId(c.active!),
+                if (c.status == AsyncOptionsStatus.loading) 'aria-busy': 'true',
+                if (c.multiple) 'aria-multiselectable': 'true',
+                'aria-labelledby': '$id-label',
+                if (!c.isOpen) 'hidden': '',
+              },
+              events: realListFocus
+                  ? {'keydown': (e) => keyboard(e as web.KeyboardEvent)}
+                  : null,
+              renderOptionGroups(
+                '$id-list',
+                c.visible,
+                (option) => div(
+                  id: optionId(option.value),
+                  attributes: {
+                    'role': 'option',
+                    if (realListFocus) 'tabindex': '-1',
+                    'data-select-option': option.value,
+                    'aria-selected': '${c.isSelected(option.value)}',
+                    if (option.disabled) 'aria-disabled': 'true',
+                    if (option.value == c.active) 'data-active': '',
+                  },
+                  events: {
+                    'pointermove': (_) => c.highlight(option.value),
+                    'mousedown': (e) => e.preventDefault(),
+                    if (realListFocus) ...{
+                      'focus': (_) => c.highlight(option.value),
+                    },
+                    'click': (_) {
+                      if (_consumeOptionClick == option.value) {
+                        _consumeOptionClick = null;
+                        return;
+                      }
+                      update(() => c.choose(option.value));
+                    },
+                  },
+                  [
+                    component.optionBuilder?.call(
+                          option,
+                          option.value == c.active,
+                          c.isSelected(option.value),
+                        ) ??
+                        Component.text(option.label),
+                  ],
+                ),
+              ),
+            ),
+            if (c.status == AsyncOptionsStatus.idle &&
+                c.visible.isEmpty &&
+                component.empty != null)
+              component.empty!,
+            if (c.status != AsyncOptionsStatus.idle)
+              span(
+                attributes: {
+                  if (c.status == AsyncOptionsStatus.error ||
+                      component.searchLabel == null ||
+                      c.query.trim().isEmpty)
+                    'role': 'status',
+                },
+                [
+                  .text(
+                    c.status == AsyncOptionsStatus.loading
+                        ? component.loadingLabel
+                        : component.errorLabel,
+                  ),
+                ],
+              ),
+            if (component.searchLabel != null)
+              ListResultsStatus(
+                c.isOpen && c.status != AsyncOptionsStatus.error
+                    ? (
+                        query: c.query,
+                        count: c.visible.length,
+                        loading: c.status == AsyncOptionsStatus.loading,
+                      )
+                    : null,
+                describe:
+                    component.announcement ??
+                    (results) => results.loading
+                        ? component.loadingLabel
+                        : describeListResults(results),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}

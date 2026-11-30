@@ -1,0 +1,249 @@
+import 'dart:async';
+import 'controller.dart';
+import 'change_request.dart';
+import 'observation.dart';
+
+class NavigationLink {
+  const NavigationLink(
+    this.id,
+    this.label,
+    this.href, {
+    this.current = false,
+    this.closeOnSelect,
+  });
+  final String id, label, href;
+  final bool current;
+  final bool? closeOnSelect;
+}
+
+class NavigationItem {
+  const NavigationItem(
+    this.id,
+    this.label, {
+    this.links = const [],
+    this.href,
+    this.submenu,
+    this.disabled = false,
+    this.current = false,
+  });
+  final String id, label;
+  final String? href;
+  final NavigationMenuController? submenu;
+  final bool disabled, current;
+  final List<NavigationLink> links;
+}
+
+enum NavigationReason {
+  hover,
+  press,
+  escape,
+  outside,
+  focusOut,
+  anchorHidden,
+  findInPage,
+  link,
+  imperative,
+}
+
+class NavigationMenuController with ControllerNotifications {
+  NavigationMenuController(
+    List<NavigationItem> items, {
+    String? initial,
+    this.vertical = false,
+    this.controlled = false,
+    this.openOnHover = true,
+    this.closeOnSelect = true,
+    this.delay = const Duration(milliseconds: 50),
+    this.closeDelay = const Duration(milliseconds: 50),
+    this.onChange,
+  }) : items = List.unmodifiable(items) {
+    final ids = <String>{};
+    for (final i in items) {
+      for (final id in [i.id, ...i.links.map((l) => l.id)]) {
+        if (id.isEmpty || !ids.add(id))
+          throw ArgumentError('Expected unique navigation ids');
+      }
+    }
+    if (initial != null && !_panel(initial)) throw ArgumentError.value(initial);
+    for (final item in items) {
+      if (item.submenu case final child?) {
+        if (child._parent != null || item.href != null)
+          throw ArgumentError('A submenu requires its own disclosure item');
+      }
+    }
+    for (final item in items) {
+      item.submenu?._parent = this;
+    }
+    _value = initial;
+  }
+  final List<NavigationItem> items;
+  final bool vertical, controlled, openOnHover, closeOnSelect;
+  final Duration delay, closeDelay;
+  final void Function(ValueChange<String?, NavigationReason>)? onChange;
+  NavigationMenuController? _parent;
+  String? _value, previous, focusTarget;
+  String? get value => _value;
+  int focusRequest = 0;
+  Timer? _timer;
+  NavigationItem? item(String? id) =>
+      items.where((i) => i.id == id).firstOrNull;
+  bool _panel(String id) {
+    final i = item(id);
+    return i != null && !i.disabled && i.href == null;
+  }
+
+  final _request = ChangeRequest();
+  void sync(String? id) => _request.sync(() {
+    if (id == _value || id != null && !_panel(id)) return;
+    previous = _value;
+    _value = id;
+    item(previous)?.submenu?.setValue(null);
+    notifyListeners();
+  });
+
+  String? motion(String id) {
+    if (previous == null || value == null) return null;
+    final forward =
+        items.indexWhere((i) => i.id == value) >
+        items.indexWhere((i) => i.id == previous);
+    if (id == value) return forward ? 'from-end' : 'from-start';
+    if (id == previous) return forward ? 'to-start' : 'to-end';
+    return null;
+  }
+
+  bool setValue(
+    String? id, {
+    NavigationReason reason = NavigationReason.imperative,
+  }) {
+    cancelHover();
+    if (id == value || id != null && !_panel(id)) return false;
+    return _request.run(
+      () {
+        final change = ValueChange(id, reason);
+        onChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (!controlled) sync(id);
+      },
+    );
+  }
+
+  void focus([String? id]) {
+    id ??= value ?? items.where((i) => !i.disabled).firstOrNull?.id;
+    if (id == null) return;
+    focusTarget = id;
+    focusRequest++;
+    notifyListeners();
+  }
+
+  void toggle(String id) =>
+      setValue(value == id ? null : id, reason: NavigationReason.press);
+  void selectLink(NavigationLink? link, {bool modified = false}) {
+    if (modified || !(link?.closeOnSelect ?? closeOnSelect)) return;
+    for (
+      NavigationMenuController? menu = this;
+      menu != null;
+      menu = menu._parent
+    ) {
+      if (menu.value != null &&
+          !menu.setValue(null, reason: NavigationReason.link))
+        break;
+    }
+  }
+
+  void cancelHover() => _timer?.cancel();
+  void hover(String id) {
+    cancelHover();
+    if (!openOnHover || !_panel(id)) return;
+    if (value != null) {
+      setValue(id, reason: NavigationReason.hover);
+      return;
+    }
+    _timer = Timer(delay, () => setValue(id, reason: NavigationReason.hover));
+  }
+
+  void leave() {
+    cancelHover();
+    if (openOnHover && value != null)
+      _timer = Timer(
+        closeDelay,
+        () => setValue(null, reason: NavigationReason.hover),
+      );
+  }
+
+  bool key(String id, String key, {bool rtl = false}) {
+    final end = rtl ? 'ArrowLeft' : 'ArrowRight',
+        start = rtl ? 'ArrowRight' : 'ArrowLeft',
+        top = item(id) != null;
+    if (key == 'Escape') {
+      final old = value;
+      if (old == null || !setValue(null, reason: NavigationReason.escape))
+        return false;
+      focus(old);
+      return true;
+    }
+    if (top && key == (vertical ? end : 'ArrowDown') && _panel(id)) {
+      if (value != id && !setValue(id, reason: NavigationReason.press))
+        return false;
+      if (value == id) {
+        final opened = item(id)!;
+        if (opened.links.isNotEmpty) {
+          focus(opened.links.first.id);
+        } else {
+          opened.submenu?.focus();
+        }
+      }
+      return true;
+    }
+    final ids = top
+        ? items.where((i) => !i.disabled).map((i) => i.id).toList()
+        : item(value)?.links.map((l) => l.id).toList() ?? [];
+    final at = ids.indexOf(id);
+    if (at < 0) return false;
+    int next;
+    if (key == 'Home') {
+      next = 0;
+    } else if (key == 'End') {
+      next = ids.length - 1;
+    } else if (key == (top && vertical ? 'ArrowDown' : end) ||
+        !top && key == 'ArrowDown') {
+      next = at + 1;
+    } else if (key == (top && vertical ? 'ArrowUp' : start) ||
+        !top && key == 'ArrowUp') {
+      next = at - 1;
+    } else {
+      return false;
+    }
+    focus(ids[next.clamp(0, ids.length - 1)]);
+    return true;
+  }
+
+  void bindObservation(
+    ValueObservationBinding<String?> binding,
+    ObservationRegistry? registry, {
+    required String label,
+  }) {
+    binding.bind(
+      registry,
+      this,
+      component: 'navigation-menu',
+      key: 'value',
+      read: () => value,
+      label: label,
+      action: 'setValue',
+      write: setValue,
+      locked: () => false,
+      extraActions: () => {
+        'close': agentCommand(() => value, () => setValue(null)),
+      },
+    );
+  }
+
+  void dispose() {
+    cancelHover();
+    for (final item in items) {
+      if (item.submenu?._parent == this) item.submenu?._parent = null;
+    }
+  }
+}

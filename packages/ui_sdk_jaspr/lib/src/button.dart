@@ -1,0 +1,161 @@
+import 'button_element.dart';
+import 'dom_observation.dart' show nativeAccessibleName;
+import 'primitive.dart' show SdkObservationScope;
+import 'package:universal_web/web.dart' as web;
+import 'fieldset_state.dart';
+import 'dart:async';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+class SdkButton extends StatefulComponent {
+  const SdkButton({
+    super.key,
+    this.action,
+    required this.builder,
+    this.disabled = false,
+    this.focusableWhenDisabled = false,
+    this.type = ButtonType.button,
+    this.tag = 'button',
+    this.attributes = const {},
+    this.pendingAnnouncement = 'Loading',
+    this.observationLabel,
+    this.offLimits = false,
+    this.confirm,
+  });
+  final FutureOr<void> Function()? action;
+  final Component Function(ButtonAction) builder;
+  final bool disabled, focusableWhenDisabled;
+  final ButtonType type;
+  final String tag;
+  final Map<String, String> attributes;
+  final String pendingAnnouncement;
+  final String? observationLabel, confirm;
+  final bool offLimits;
+  @override
+  State<SdkButton> createState() => _ButtonState();
+}
+
+class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
+  @override
+  web.HTMLElement? get fieldsetControl => element.node.currentNode;
+  final element = ButtonElementBinding();
+  bool get disabled => fieldsetDisabled || component.disabled;
+  final action = ButtonAction();
+  final observation = ButtonObservationBinding();
+  ObservationRegistry? registry;
+  Future<void>? activation;
+  bool agentActivation = false;
+
+  String? accessibleLabel(web.HTMLElement? control) {
+    if (component.observationLabel case final label?) return label;
+    if (control == null) return null;
+    return nativeAccessibleName(control);
+  }
+
+  bool get canPress {
+    final control = element.node.currentNode;
+    if (control == null ||
+        !control.isConnected ||
+        disabled ||
+        action.running ||
+        control.matches(':disabled') ||
+        control.closest('[inert], [hidden]') != null ||
+        control.getClientRects().length == 0 ||
+        web.window.getComputedStyle(control).visibility != 'visible')
+      return false;
+    return component.action != null ||
+        component.tag == 'button' && component.type != ButtonType.button ||
+        component.tag == 'a' && control.hasAttribute('href');
+  }
+
+  void bindObservation() {
+    if (!mounted) return;
+    observation.bind(
+      registry,
+      label: accessibleLabel(element.node.currentNode),
+      available: () => canPress,
+      press: () async {
+        final control = element.node.currentNode;
+        if (!canPress || control == null) return false;
+        activation = null;
+        agentActivation = true;
+        try {
+          control.click();
+        } finally {
+          agentActivation = false;
+        }
+        await activation;
+        return action.error == null;
+      },
+      read: () => {'pending': action.pending, 'disabled': disabled},
+      confirm: component.confirm,
+      offLimits: component.offLimits,
+    );
+  }
+
+  Timer? announcement;
+  bool announced = false;
+  void refresh() {
+    if (!mounted) return;
+    announcement?.cancel();
+    announced = false;
+    if (action.pending && component.pendingAnnouncement.isNotEmpty) {
+      announcement = Timer(const Duration(seconds: 1), () {
+        setState(() => announced = true);
+      });
+    }
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    observation.dispose();
+    announcement?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    final w = component;
+    registry = SdkObservationScope.of(context);
+    if (kIsWeb && registry != null) {
+      context.binding.addPostFrameCallback(bindObservation);
+    } else {
+      observation.dispose();
+    }
+    return span([
+      element.render(
+        tag: w.tag,
+        type: w.type,
+        disabled: disabled,
+        focusableWhenDisabled: w.focusableWhenDisabled,
+        pending: action.pending,
+        attributes: {
+          ...w.attributes,
+          'data-slot': 'button',
+          if (action.error != null) 'data-error': '',
+        },
+        activate: () {
+          if (w.action case final run?) {
+            Future<void> press() => action.press(run, changed: refresh);
+            if (agentActivation) {
+              activation = withChangeSource(ChangeSource.agent, press);
+            } else {
+              unawaited(press());
+            }
+          }
+        },
+        child: w.builder(action),
+      ),
+      span(
+        attributes: {
+          'role': 'status',
+          'style':
+              'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden',
+        },
+        [if (announced) Component.text(component.pendingAnnouncement)],
+      ),
+    ]);
+  }
+}

@@ -1,0 +1,243 @@
+export 'src/overlay_host.dart';
+export 'src/portal.dart';
+import 'src/disclosure_panel.dart';
+import 'src/primitive.dart';
+export 'src/virtual_list.dart';
+export 'src/matched_text.dart';
+export 'src/shortcuts.dart' show SdkShortcutHost;
+export "src/toggle_group.dart";
+export "src/image_cropper.dart";
+export "src/color_picker.dart";
+export "src/command.dart";
+export "src/drawer.dart";
+export "src/carousel.dart";
+export "src/navigation_menu.dart";
+export "src/menubar.dart";
+export "src/menu.dart";
+export "src/trigger_menu.dart";
+export "src/token_input.dart";
+export "src/timeline.dart";
+import 'src/selection_indicator.dart';
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/web.dart' as web;
+export 'src/avatar.dart';
+export 'src/separator.dart';
+export 'src/primitive.dart';
+export 'src/dom_part.dart';
+export 'src/dom_observation.dart' show SdkDomObservation;
+export 'src/accordion.dart';
+export 'src/button.dart';
+export 'src/pagination.dart';
+export "src/calendar.dart";
+export "src/tree.dart";
+export "src/toolbar.dart";
+export "src/popover.dart";
+export "src/toast.dart";
+export "src/resizable.dart";
+export "src/scroll_area.dart";
+export "src/waterfall.dart";
+export "src/otp_input.dart";
+export "src/number_input.dart";
+export "src/field.dart";
+export "src/text_input.dart";
+export "src/file_input.dart";
+export "src/dialog.dart";
+export "src/combobox.dart";
+export "src/listbox.dart";
+export "src/date_picker.dart";
+export "src/date_input.dart";
+export "src/rating.dart";
+export "src/radio.dart";
+export "src/segmented_control.dart";
+export "src/slider.dart";
+export 'package:ui_sdk_core/ui_sdk_core.dart';
+export "src/select.dart";
+export "src/gauges.dart";
+export "src/toggles.dart";
+
+/// Accessible tab list and panels. Give each instance a unique id.
+class SdkTabs extends StatefulComponent {
+  const SdkTabs({
+    required this.id,
+    required this.label,
+    required this.controller,
+    this.keepMounted = true,
+    this.hiddenUntilFound = false,
+    this.revealPanelOnFind,
+    this.indicator,
+    this.followHover = false,
+    this.keepPanelMounted,
+    this.tabIcon,
+    this.mirrorTabIcon,
+    this.tabBuilder,
+    required this.tabLabel,
+    required this.panel,
+    super.key,
+  });
+  final Component? indicator;
+  final bool Function(String value)? revealPanelOnFind;
+  final String id, label;
+  final bool keepMounted, hiddenUntilFound, followHover;
+  final Component Function(String value, bool selected)? tabBuilder;
+  final TabsController controller;
+  final bool Function(String value)? keepPanelMounted, mirrorTabIcon;
+  final Component? Function(String value)? tabIcon;
+  final String Function(String) tabLabel;
+  final Component Function(String) panel;
+  @override
+  State<SdkTabs> createState() => _TabsState();
+}
+
+class _TabsState extends State<SdkTabs> {
+  final observation = ValueObservationBinding<String?>();
+  void refresh() => setState(() {});
+
+  String id(String part, String value) =>
+      '${component.id}-$part-${Uri.encodeComponent(value)}';
+  @override
+  void dispose() {
+    component.controller.removeListener(refresh);
+    observation.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateComponent(SdkTabs oldWidget) {
+    super.didUpdateComponent(oldWidget);
+    if (oldWidget.controller != component.controller) {
+      oldWidget.controller.removeListener(refresh);
+      component.controller.addListener(refresh);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    component.controller.addListener(refresh);
+  }
+
+  @override
+  Component build(BuildContext context) {
+    final tabs = component.controller;
+    observation.bind(
+      SdkObservationScope.of(context),
+      tabs,
+      component: 'tabs',
+      key: 'value',
+      action: 'setValue',
+      read: () => tabs.selected,
+      write: tabs.select,
+      locked: () => false,
+      label: component.label,
+    );
+    final icons = {
+      for (final value in tabs.values)
+        if (component.tabIcon?.call(value) case final icon?) value: icon,
+    };
+    bool keepMounted(String value) =>
+        component.keepPanelMounted?.call(value) ?? component.keepMounted;
+    bool revealOnFind(String value) =>
+        component.revealPanelOnFind?.call(value) ?? component.hiddenUntilFound;
+    return div(id: component.id, [
+      if (component.mirrorTabIcon != null && icons.isNotEmpty)
+        Component.element(
+          tag: 'style',
+          children: [
+            .text(
+              '@layer ui-sdk {:where([data-slot=tabs-tab-icon][data-mirror]) {display:inline-block} :where([data-slot=tabs-tab-icon][data-mirror]:dir(rtl)) {scale:-1 1}}',
+            ),
+          ],
+        ),
+      div(
+        attributes: {
+          'role': 'tablist',
+          'aria-label': component.label,
+          'aria-orientation': tabs.orientation.name,
+          if (icons.isNotEmpty) 'data-has-icons': '',
+        },
+        [
+          SelectionIndicator(
+            id: '${component.id}-indicator',
+            slot: 'tabs-indicator',
+            prefix: 'active-tab',
+            item: '[role=tab]',
+            selected: '[role=tab][data-selected]',
+            vertical: tabs.orientation == TabsOrientation.vertical,
+            followHover: component.followHover,
+            child: component.indicator,
+          ),
+          for (final v in tabs.values)
+            button(
+              id: id('tab', v),
+              type: ButtonType.button,
+
+              attributes: {
+                'role': 'tab',
+                if (icons.containsKey(v)) 'data-has-icon': '',
+                if (tabs.disabled.contains(v)) 'aria-disabled': 'true',
+                if (tabs.disabled.contains(v)) 'data-disabled': '',
+                if (tabs.selected == v) 'data-selected': '',
+                'aria-selected': '${v == tabs.selected}',
+                'tabindex': v == tabs.focused ? '0' : '-1',
+                if (keepMounted(v) || revealOnFind(v) || v == tabs.selected)
+                  'aria-controls': id('panel', v),
+              },
+              onClick: () => tabs.activate(v),
+              events: {
+                'focus': (_) => tabs.didFocus(v),
+                'keydown': (event) {
+                  final key = event as web.KeyboardEvent;
+                  final direction = tabs.movementForKey(
+                    key.key,
+                    rtl: (key.currentTarget as web.Element).matches(
+                      ':dir(rtl)',
+                    ),
+                  );
+                  if (direction == null) return;
+                  key.preventDefault();
+                  final next = tabs.move(direction);
+                  if (next != null) {
+                    (web.document.getElementById(id('tab', next))
+                            as web.HTMLElement?)
+                        ?.focus();
+                  }
+                },
+              },
+              [
+                if (icons[v] case final icon?)
+                  span(
+                    attributes: {
+                      'aria-hidden': 'true',
+                      'data-slot': 'tabs-tab-icon',
+                      if (component.mirrorTabIcon?.call(v) == true)
+                        'data-mirror': '',
+                    },
+                    [icon],
+                  ),
+                component.tabBuilder?.call(v, tabs.selected == v) ??
+                    .text(component.tabLabel(v)),
+              ],
+            ),
+        ],
+      ),
+      for (final v in tabs.values)
+        DisclosurePanel(
+          key: ValueKey(v),
+          id: id('panel', v),
+          slot: 'tabs-panel',
+          open: v == tabs.selected,
+          keepMounted: keepMounted(v),
+          hiddenUntilFound: revealOnFind(v),
+          attributes: {
+            'role': 'tabpanel',
+            'tabindex': v == tabs.selected ? '0' : '-1',
+            'aria-labelledby': id('tab', v),
+          },
+          onReveal: () => tabs.select(v, reason: TabChangeReason.findInPage),
+          builder: () => component.panel(v),
+        ),
+    ]);
+  }
+}

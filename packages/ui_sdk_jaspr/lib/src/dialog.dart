@@ -2,10 +2,13 @@ import 'portal.dart';
 import 'dialog_layer.dart';
 import 'document_scroll_lock.dart';
 import 'primitive.dart' show SdkObservationScope;
+
 import 'dart:async';
+
 import 'controller_view.dart';
 import 'disclosure_panel.dart' show waitForElementMotion;
 import 'shortcuts.dart';
+
 import 'package:universal_web/js_interop.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -312,10 +315,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       payload: component.payload,
       disabled: () =>
           kIsWeb &&
-          (web.document
+          web.document
                   .getElementById('${component.id}-trigger')
-                  ?.matches(':disabled') ??
-              false),
+                  ?.matches(':disabled, [aria-disabled=true]') ==
+              true,
     );
     final id = component.id;
     final parts = <Component>[

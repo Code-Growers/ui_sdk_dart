@@ -97,12 +97,48 @@ class _DomObservationState extends State<SdkDomObservation> {
   }
 }
 
+const _privateNameSource = '[data-agent-secret], [data-agent-hidden]';
+
+String _agentText(web.Element? source, {bool rendered = false}) {
+  if (source == null || source.closest(_privateNameSource) != null) return '';
+  if (source.querySelector(_privateNameSource) == null) {
+    return (rendered && source.isA<web.HTMLElement>()
+            ? (source as web.HTMLElement).innerText
+            : source.textContent ?? '')
+        .trim();
+  }
+  final text = StringBuffer();
+  void append(web.Node node) {
+    if (node.isA<web.Element>()) {
+      final element = node as web.Element;
+      if (element.matches(_privateNameSource)) return;
+      if (rendered &&
+          (element.matches('[hidden], script, style, template') ||
+              web.window.getComputedStyle(element).display == 'none'))
+        return;
+    }
+    if (node.nodeType == 3) {
+      text.write(node.textContent ?? '');
+      return;
+    }
+    for (
+      var child = node.firstChild;
+      child != null;
+      child = child.nextSibling
+    ) {
+      append(child);
+    }
+  }
+
+  append(source);
+  return text.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
+}
+
 String nativeAccessibleName(web.HTMLElement node) {
   final ids =
       node.getAttribute('aria-labelledby')?.split(RegExp(r'\s+')) ?? const [];
   final text = ids
-      .map((id) => node.ownerDocument?.getElementById(id)?.textContent?.trim())
-      .whereType<String>()
+      .map((id) => _agentText(node.ownerDocument?.getElementById(id)))
       .where((label) => label.isNotEmpty)
       .join(' ');
   if (text.isNotEmpty) return text;
@@ -119,15 +155,16 @@ String nativeAccessibleName(web.HTMLElement node) {
   final named = [
     if (labels != null)
       for (var i = 0; i < labels.length; i++)
-        labels.item(i)?.textContent?.trim() ?? '',
+        _agentText(labels.item(i) as web.Element?),
   ].where((s) => s.isNotEmpty).join(' ');
   if (named.isNotEmpty) return named;
   if (node.tagName == 'INPUT') {
     final input = node as web.HTMLInputElement;
-    if (const {'button', 'submit', 'reset'}.contains(input.type))
+    if (node.closest(_privateNameSource) == null &&
+        const {'button', 'submit', 'reset'}.contains(input.type))
       return input.value.trim();
   } else if (!const {'TEXTAREA', 'SELECT'}.contains(node.tagName)) {
-    final content = node.innerText.trim();
+    final content = _agentText(node, rendered: true);
     if (content.isNotEmpty) return content;
   }
   return node.getAttribute('title')?.trim() ?? '';
@@ -155,8 +192,9 @@ class _NativeControl {
         _NativeKind.select => 'select',
       },
       label: metadata.name,
+      resolveLabel: () => nativeAccessibleName(node),
       offLimits: metadata.offLimits,
-      hidden: () => hidden,
+      hidden: () => hidden || nativeAccessibleName(node).isEmpty,
       secret: metadata.secret,
       confirm: metadata.confirm,
       read: () => {

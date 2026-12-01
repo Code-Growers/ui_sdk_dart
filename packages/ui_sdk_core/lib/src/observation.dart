@@ -160,6 +160,7 @@ class ObservationRegistry {
   ObservedControl attach(
     String component, {
     String? label,
+    String? Function()? resolveLabel,
     bool secret = false,
     bool offLimits = false,
     bool Function()? hidden,
@@ -175,6 +176,7 @@ class ObservationRegistry {
       ref,
       component,
       label,
+      resolveLabel,
       secret || component == 'password-input' || component == 'otp-input',
       restore,
       offLimits,
@@ -335,7 +337,8 @@ class ObservedControl {
     this._registry,
     this.ref,
     this.component,
-    this.label,
+    this._label,
+    this._resolveLabel,
     this.secret,
     this._restore,
     this.offLimits,
@@ -347,7 +350,13 @@ class ObservedControl {
   );
   final ObservationRegistry _registry;
   final String ref, component;
-  final String? label;
+  final String? _label;
+  final String? Function()? _resolveLabel;
+  String? get label {
+    final resolveLabel = _resolveLabel;
+    return resolveLabel == null ? _label : resolveLabel();
+  }
+
   final bool secret, offLimits;
   final bool Function()? _hidden;
   bool get hidden => offLimits || _hidden?.call() == true;
@@ -608,15 +617,19 @@ class SdkHistory with ControllerNotifications {
 
 /// Exposes a renderer's native activation through the scoped agent registry.
 class ButtonObservationBinding {
-  (ObservationRegistry, String, bool, String?)? _identity;
+  (ObservationRegistry, String?, bool, String?)? _identity;
   ObservedControl? _entry;
   late bool Function() _available;
   late FutureOr<bool> Function() _press;
   late Map<String, Object?> Function() _read;
+  String? Function()? _resolveLabel;
+  bool Function()? _hidden;
 
   void bind(
     ObservationRegistry? registry, {
     required String? label,
+    String? Function()? resolveLabel,
+    bool Function()? hidden,
     required bool Function() available,
     required FutureOr<bool> Function() press,
     required Map<String, Object?> Function() read,
@@ -626,7 +639,10 @@ class ButtonObservationBinding {
     _available = available;
     _press = press;
     _read = read;
-    if (registry == null || label == null || label.isEmpty) {
+    _resolveLabel = resolveLabel;
+    _hidden = hidden;
+    if (registry == null ||
+        (resolveLabel == null && (label == null || label.isEmpty))) {
       dispose();
       return;
     }
@@ -637,6 +653,11 @@ class ButtonObservationBinding {
     _entry = registry.attach(
       'button',
       label: label,
+      resolveLabel: () {
+        final resolveLabel = _resolveLabel;
+        return resolveLabel == null ? label : resolveLabel();
+      },
+      hidden: () => _hidden?.call() ?? false,
       offLimits: offLimits,
       confirm: confirm,
       read: () => _read(),

@@ -1,9 +1,13 @@
 import 'button_element.dart';
 import 'dom_observation.dart' show nativeAccessibleName;
 import 'primitive.dart' show SdkObservationScope;
+
 import 'package:universal_web/web.dart' as web;
+
 import 'fieldset_state.dart';
+
 import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -73,7 +77,15 @@ class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
     if (!mounted) return;
     observation.bind(
       registry,
-      label: accessibleLabel(element.node.currentNode),
+      label: component.observationLabel,
+      resolveLabel: () => accessibleLabel(element.node.currentNode),
+      hidden: () {
+        final control = element.node.currentNode;
+        return control == null ||
+            control.closest('[data-agent-secret], [data-agent-hidden]') !=
+                null ||
+            accessibleLabel(control)?.isNotEmpty != true;
+      },
       available: () => canPress,
       press: () async {
         final control = element.node.currentNode;
@@ -151,8 +163,7 @@ class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
       span(
         attributes: {
           'role': 'status',
-          'style':
-              'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden',
+          'style': 'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden',
         },
         [if (announced) Component.text(component.pendingAnnouncement)],
       ),

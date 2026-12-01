@@ -6,7 +6,7 @@ import 'package:universal_web/web.dart' as web;
 /// the remaining branches without moving any renderer-owned elements.
 class DialogLayer {
   static final _stack = <DialogLayer>[];
-  static final _inert = <web.Element>{};
+  static final _inert = <web.Element, _InertOwnership>{};
   static final _globalPersistent = <web.HTMLElement>{};
 
   static void Function() keepPersistent(web.HTMLElement element) {
@@ -139,15 +139,47 @@ class DialogLayer {
 
     if (allowed.isNotEmpty && web.document.body != null)
       visit(web.document.body!);
-    for (final el in _inert.difference(blocked)) {
-      el.removeAttribute('inert');
-      _inert.remove(el);
+    for (final el
+        in _inert.keys.where((el) => !blocked.contains(el)).toList()) {
+      _inert.remove(el)!.release();
     }
     for (final el in blocked) {
       if (!el.hasAttribute('inert')) {
+        _inert.remove(el)?.release();
         el.setAttribute('inert', '');
-        _inert.add(el);
+        _inert[el] = _InertOwnership(el);
       }
     }
+  }
+}
+
+class _InertOwnership {
+  _InertOwnership(this.element) {
+    observer = web.MutationObserver(note.toJS)
+      ..observe(
+        element,
+        web.MutationObserverInit(
+          attributes: true,
+          attributeFilter: ['inert'.toJS].toJS,
+          attributeOldValue: true,
+        ),
+      );
+  }
+
+  final web.Element element;
+  late final web.MutationObserver observer;
+  bool wrote = false, readded = false;
+
+  void note(JSArray<web.MutationRecord> records) {
+    final list = records.toDart;
+    wrote |= list.isNotEmpty;
+    readded |= list.any((record) => record.oldValue == null);
+  }
+
+  void release() {
+    // Include page writes made in the same task as the modal close.
+    note(observer.takeRecords());
+    observer.disconnect();
+    if (!wrote || readded) element.removeAttribute('inert');
   }
 }

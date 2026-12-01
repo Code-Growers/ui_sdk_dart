@@ -4,6 +4,29 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('agent group actions preserve a disabled pressed member', () async {
+    final registry = ObservationRegistry();
+    final group = ToggleGroupController(
+      const [ToggleItem('a', 'A', disabled: true), ToggleItem('b', 'B')],
+      initial: ['a'],
+      deselectable: false,
+    );
+    final binding = ValueObservationBinding<List<String>>();
+    group.bindObservation(binding, registry, label: 'Choices');
+    for (final step in [
+      AgentStep('Choices', 'toggle', ['b']),
+      AgentStep('Choices', 'setValue', [
+        ['b'],
+      ]),
+      AgentStep('Choices', 'setValue', [[]]),
+    ]) {
+      expect((await registry.act([step])).status, AgentStatus.refused);
+      expect(group.value, ['a']);
+    }
+    binding.dispose();
+    group.dispose();
+  });
+
   test('confirmation expires and a late reply cannot run the action', () {
     fakeAsync((clock) {
       final registry = ObservationRegistry(

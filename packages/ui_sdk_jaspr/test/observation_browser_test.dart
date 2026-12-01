@@ -7,6 +7,60 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('private label text never enters live agent control names', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: div([
+          span(id: 'outside-name', [
+            .text('Release '),
+            span(id: 'private-label', [.text('internal-code')]),
+          ]),
+          SdkDomObservation(
+            id: 'observed-names',
+            child: input(
+              type: InputType.text,
+              attributes: {
+                'data-agent-native': '',
+                'aria-labelledby': 'outside-name',
+              },
+            ),
+          ),
+          SdkButton(
+            action: () {},
+            builder: (_) => span([
+              .text('Apply '),
+              span(
+                attributes: {'data-agent-hidden': ''},
+                [.text('secret step')],
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+    await pumpEventQueue();
+    final original = registry.query(text: 'Release internal-code').single;
+    web.document
+        .getElementById('private-label')!
+        .setAttribute('data-agent-secret', '');
+    expect(registry.query(text: 'internal-code'), isEmpty);
+    expect(registry.query(text: 'secret step'), isEmpty);
+    expect(registry.query(text: 'Apply').single.label, 'Apply');
+    final renamed = registry.query(text: 'Release').single;
+    expect(renamed.label, 'Release');
+    expect(renamed.ref, original.ref);
+    expect(
+      (await registry.act([
+        AgentStep('Release internal-code', 'setValue', ['X']),
+      ])).status,
+      AgentStatus.unavailable,
+    );
+  });
+
   testClient(
     'marked native controls join observation and honor dynamic privacy and confirmation',
     (tester) async {
@@ -164,8 +218,9 @@ void main() {
       expect(result.completed, 2);
       expect(digest.value, 'Daily');
       expect(
-        (web.document.getElementById('live-digest') as web.HTMLInputElement)
-            .value,
+        (web.document.getElementById(
+          'live-digest',
+        ) as web.HTMLInputElement).value,
         'Daily',
       );
       expect(registry.revealTargets(), isEmpty);
@@ -275,9 +330,9 @@ void main() {
       await pumpEventQueue();
       final el = web.document.getElementById('title') as web.HTMLInputElement;
       expect(el.value, 'Export');
-      (web.document.getElementById('controls') as web.HTMLFieldSetElement)
-              .disabled =
-          true;
+      (web.document.getElementById(
+        'controls',
+      ) as web.HTMLFieldSetElement).disabled = true;
       expect(registry.snapshot().single.actions, isEmpty);
       expect(
         (await registry.act([AgentStep('Title', 'clear')])).status,

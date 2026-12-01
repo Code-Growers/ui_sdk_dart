@@ -277,6 +277,7 @@ class TokenInputController with ControllerNotifications {
   final _settledProposals = Expando<void Function()>();
   ({List<TokenInputSegment> value, int start, int end, void Function() record})?
   _proposed;
+  ({List<TokenInputSegment> value, int start, int end})? _cancelledEdit;
   List<TokenInputSegment> get initialValue => _initial;
 
   bool _sameValue(
@@ -307,15 +308,22 @@ class TokenInputController with ControllerNotifications {
       final proposed = _proposed;
       _proposed = null;
       if (_sameValue(value, _value)) return;
+      final cancelled = _cancelledEdit;
+      _cancelledEdit = null;
       if (proposed != null && _sameValue(value, proposed.value)) {
         proposed.record();
         _start = proposed.start;
         _end = proposed.end;
       } else {
         sealHistory();
-        final length = value.fold(0, (sum, part) => sum + part.length);
-        _start = _start.clamp(0, length);
-        _end = _end.clamp(_start, length);
+        if (cancelled != null && _sameValue(value, cancelled.value)) {
+          _start = cancelled.start;
+          _end = cancelled.end;
+        } else {
+          final length = value.fold(0, (sum, part) => sum + part.length);
+          _start = _start.clamp(0, length);
+          _end = _end.clamp(_start, length);
+        }
       }
       _value = value;
       notifyListeners();
@@ -385,6 +393,9 @@ class TokenInputController with ControllerNotifications {
       () {
         final event = ValueChange(next, reason);
         onChange?.call(event);
+        _cancelledEdit = event.cancelled
+            ? (value: next, start: start, end: end)
+            : null;
         return !event.cancelled;
       },
       () {

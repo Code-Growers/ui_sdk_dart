@@ -3,6 +3,20 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('an owner can restore a vetoed edit with its intended caret', () {
+    final editor = TokenInputController(
+      controlledValue: const [TokenText('ab')],
+      onChange: (event) => event.cancel(),
+    );
+    editor.select(1, 1);
+    expect(editor.insert([const TokenText('x')]), false);
+    expect((editor.label, editor.start, editor.end), ('ab', 1, 1));
+    editor.syncValue(const [TokenText('ab')]);
+    editor.syncValue(const [TokenText('axb')]);
+    expect((editor.label, editor.start, editor.end), ('axb', 2, 2));
+    expect(editor.canUndo, false);
+  });
+
   test(
     'controlled edits honor a synchronous veto and record acknowledged edits',
     () {

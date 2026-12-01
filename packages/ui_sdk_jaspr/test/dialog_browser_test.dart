@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
@@ -42,9 +43,9 @@ void main() {
       expect(popup.textContent, contains('Publish report?'));
       final notification = web.document.querySelector('[data-toast="$toast"]')!;
       expect(notification.textContent, contains('Ready'));
-      final publish =
-          popup.querySelector('button:not([data-dialog-close])')
-              as web.HTMLElement;
+      final publish = popup.querySelector(
+        'button:not([data-dialog-close])',
+      ) as web.HTMLElement;
       publish.click();
       expect(await question, true);
       (web.document.getElementById('unmount-overlays') as web.HTMLElement)
@@ -81,9 +82,9 @@ void main() {
         await pumpEventQueue();
         c.open();
         await pumpEventQueue();
-        final scroller =
-            web.document.querySelector('[data-slot=drawer-viewport]')
-                as web.HTMLElement;
+        final scroller = web.document.querySelector(
+          '[data-slot=drawer-viewport]',
+        ) as web.HTMLElement;
         expect(scroller.scrollTop, closeTo(100, 1));
         scroller.scrollTop = 300;
         scroller.dispatchEvent(web.Event('scroll'));
@@ -118,6 +119,7 @@ void main() {
         div([
           button(id: 'launcher', [.text('Help')]),
           button(id: 'other', [.text('Other')]),
+          button(id: 'page-locked', [.text('Page locked')]),
           div(id: 'already', attributes: {'inert': ''}, [.text('Hidden')]),
           SdkDialog(
             id: 'parent',
@@ -151,6 +153,8 @@ void main() {
         expect(el('child').matches(':popover-open'), true);
         expect(el('parent-control').closest('[inert]'), isNotNull);
         expect(el('other').closest('[inert]'), isNotNull);
+        expect(el('page-locked').hasAttribute('inert'), true);
+        el('page-locked').setAttribute('inert', '');
         el('launcher').focus();
         expect(web.document.activeElement, el('launcher'));
         el('launcher').dispatchEvent(
@@ -164,6 +168,7 @@ void main() {
         outer.close();
         await pumpEventQueue();
         expect(el('other').closest('[inert]'), isNull);
+        expect(el('page-locked').hasAttribute('inert'), true);
         expect(el('already').hasAttribute('inert'), true);
         expect(root.style.getPropertyValue('scroll-behavior'), 'smooth');
       } finally {
@@ -198,9 +203,9 @@ void main() {
       );
       c.open();
       await pumpEventQueue();
-      final outlet =
-          web.document.querySelector('[data-slot=drawer-outlet]')
-              as web.HTMLElement;
+      final outlet = web.document.querySelector(
+        '[data-slot=drawer-outlet]',
+      ) as web.HTMLElement;
       expect(outlet.style.getPropertyValue('--drawer-progress'), '0.25');
       c.setSnap(mid);
       c.startDrag();

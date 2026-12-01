@@ -91,6 +91,22 @@ class ToggleGroupController with ControllerNotifications {
     required String label,
     bool Function()? inheritedDisabled,
   }) {
+    bool setAgentValue(List<String> next) {
+      final ids = next.toSet();
+      if (ids.length != next.length ||
+          (!multiple && ids.length > 1) ||
+          (!multiple && !deselectable && ids.isEmpty) ||
+          !ids.every((id) => items.any((item) => item.value == id)) ||
+          items.any(
+            (item) =>
+                item.disabled &&
+                ids.contains(item.value) != pressed(item.value),
+          )) {
+        return false;
+      }
+      return setValue(next);
+    }
+
     binding.bind(
       registry,
       this,
@@ -99,12 +115,18 @@ class ToggleGroupController with ControllerNotifications {
       label: label,
       action: 'setValue',
       read: () => value,
-      write: setValue,
+      write: setAgentValue,
       locked: () => disabled || (inheritedDisabled?.call() ?? false),
       extraActions: () => {
         'toggle': (args) {
           if (args.length != 1 || args.single is! String) return false;
           final key = args.single as String, next = !pressed(key);
+          if (!items.any((item) => item.value == key) ||
+              items.any(
+                (item) =>
+                    !multiple && next && item.disabled && pressed(item.value),
+              ))
+            return false;
           return setPressed(key, next) && pressed(key) == next;
         },
       },

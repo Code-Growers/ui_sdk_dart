@@ -2,11 +2,13 @@ import 'popup_geometry.dart';
 import 'portal.dart';
 import 'disclosure_panel.dart';
 import 'shortcuts.dart' show appleShortcuts, shortcutPress;
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
+
 import 'controller_view.dart';
 import 'token_input.dart';
 
@@ -58,8 +60,19 @@ class SdkTriggerMenu extends StatelessComponent {
   @override
   Component build(BuildContext context) => ControllerView<bool>(
     controller: controller,
-    bindObservation: (binding, registry) =>
-        controller.bindObservation(binding, registry, label: label),
+    bindObservation: (binding, registry) => controller.bindObservation(
+      binding,
+      registry,
+      label: label,
+      editorLocked: () =>
+          kIsWeb &&
+          web.document
+                  .getElementById(id)
+                  ?.matches(
+                    ':disabled, [readonly], [aria-readonly=true], [aria-disabled=true], [contenteditable=false]',
+                  ) ==
+              true,
+    ),
     builder: () {
       final c = controller, listId = '$id-suggestions';
       final editor = editorBuilder;
@@ -252,8 +265,7 @@ class SdkTriggerMenu extends StatelessComponent {
             attributes: {
               'role': 'status',
               'aria-atomic': 'true',
-              'style':
-                  'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden',
+              'style': 'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden',
             },
             [if (c.announcePending) .text(pendingAnnouncement)],
           ),

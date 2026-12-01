@@ -183,6 +183,7 @@ class TextEditorAdapter {
     this.focus,
     this.submit,
     this.isComposing,
+    this.isReadOnly,
     this.acceptsTokens = false,
   });
 
@@ -203,6 +204,7 @@ class TextEditorAdapter {
   final AnchorBox? Function(int offset)? rectAt;
   final void Function()? focus, submit;
   final bool Function()? isComposing;
+  final bool Function()? isReadOnly;
   final bool acceptsTokens;
 }
 
@@ -417,6 +419,7 @@ class TriggerMenuController with ControllerNotifications {
     TokenInputSegment content, {
     Future<InputToken?>? pending,
   }) {
+    if (editorAdapter?.isReadOnly?.call() == true) return false;
     _writing = true;
     try {
       if (editorAdapter case final adapter?) {
@@ -681,6 +684,7 @@ class TriggerMenuController with ControllerNotifications {
     ValueObservationBinding<bool> binding,
     ObservationRegistry? registry, {
     required String label,
+    bool Function()? editorLocked,
   }) {
     binding.bind(
       registry,
@@ -691,7 +695,10 @@ class TriggerMenuController with ControllerNotifications {
       label: label,
       read: () => open,
       write: setOpen,
-      locked: () => _disposed,
+      locked: () =>
+          _disposed ||
+          editorAdapter?.isReadOnly?.call() == true ||
+          editorLocked?.call() == true,
       extraActions: () => {
         'insert': (args) {
           if (args.length != 1) return false;

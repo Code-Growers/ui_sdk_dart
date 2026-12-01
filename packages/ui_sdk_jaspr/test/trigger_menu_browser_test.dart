@@ -44,19 +44,23 @@ void main() {
           ),
         ],
       );
+      final registry = ObservationRegistry();
       tester.pumpComponent(
-        SdkTriggerMenu(
-          id: 'external-mention',
-          label: 'External',
-          controller: model,
-          keepMounted: true,
-          alignOffset: 8,
-          arrow: .text('^'),
-          itemBuilder: (item, _) => strong([.text(item.label)]),
-          editorBuilder: (attributes) => input(
-            type: InputType.text,
-            attributes: attributes,
-            events: {'input': (_) => notify(EditorChange.userInput)},
+        SdkObservationScope(
+          registry: registry,
+          child: SdkTriggerMenu(
+            id: 'external-mention',
+            label: 'External',
+            controller: model,
+            keepMounted: true,
+            alignOffset: 8,
+            arrow: .text('^'),
+            itemBuilder: (item, _) => strong([.text(item.label)]),
+            editorBuilder: (attributes) => input(
+              type: InputType.text,
+              attributes: attributes,
+              events: {'input': (_) => notify(EditorChange.userInput)},
+            ),
           ),
         ),
       );
@@ -83,6 +87,15 @@ void main() {
             ?.getAttribute('data-side'),
         'bottom',
       );
+      editor.readOnly = true;
+      expect(
+        (await registry.act([
+          AgentStep('External', 'insert', ['Rejected']),
+        ])).status,
+        AgentStatus.unavailable,
+      );
+      expect(editor.value, '@ad');
+      editor.readOnly = false;
       editor.dispatchEvent(
         web.KeyboardEvent(
           'keydown',
@@ -129,11 +142,9 @@ void main() {
       await pumpEventQueue();
       c.openTrigger();
       await pumpEventQueue();
-      final panel =
-          web.document.querySelector(
-                '#suggestion-target [data-slot=trigger-menu-content]',
-              )
-              as web.HTMLElement;
+      final panel = web.document.querySelector(
+        '#suggestion-target [data-slot=trigger-menu-content]',
+      ) as web.HTMLElement;
       expect(completed, [true]);
       final textbox = web.document.getElementById('mention')!;
       expect(textbox.getAttribute('role'), 'textbox');

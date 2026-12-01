@@ -104,7 +104,11 @@ class ToggleGroupController with ControllerNotifications {
           )) {
         return false;
       }
-      return setValue(next);
+      final ordered = _ordered(next);
+      bool applied() =>
+          ordered.length == value.length &&
+          ordered.indexed.every((entry) => entry.$2 == value[entry.$1]);
+      return applied() || _setValue(ordered, notifyItems: true) && applied();
     }
 
     binding.bind(
@@ -118,16 +122,19 @@ class ToggleGroupController with ControllerNotifications {
       write: setAgentValue,
       locked: () => disabled || (inheritedDisabled?.call() ?? false),
       extraActions: () => {
+        'setValue': (args) =>
+            args.length == 1 &&
+            args.single is List &&
+            (args.single as List).every((item) => item is String) &&
+            setAgentValue((args.single as List).cast<String>()),
         'toggle': (args) {
           if (args.length != 1 || args.single is! String) return false;
           final key = args.single as String, next = !pressed(key);
-          if (!items.any((item) => item.value == key) ||
-              items.any(
-                (item) =>
-                    !multiple && next && item.disabled && pressed(item.value),
-              ))
-            return false;
-          return setPressed(key, next) && pressed(key) == next;
+          if (!items.any((item) => item.value == key)) return false;
+          return setAgentValue([
+            if (multiple) ...value.where((id) => id != key),
+            if (next) key,
+          ]);
         },
       },
     );
@@ -148,6 +155,12 @@ class ToggleGroupController with ControllerNotifications {
   bool setValue(
     Iterable<String> next, {
     ToggleGroupReason reason = ToggleGroupReason.imperative,
+  }) => _setValue(next, reason: reason);
+
+  bool _setValue(
+    Iterable<String> next, {
+    ToggleGroupReason reason = ToggleGroupReason.imperative,
+    bool notifyItems = false,
   }) {
     if (disabled) return false;
     final ordered = _ordered(next);
@@ -157,6 +170,20 @@ class ToggleGroupController with ControllerNotifications {
     return _request.run(
       () {
         final change = ValueChange(ordered, reason);
+        if (notifyItems) {
+          for (final id in [
+            ...ordered.where((id) => !pressed(id)),
+            ...value.where((id) => !ordered.contains(id)),
+          ]) {
+            final item = items.where((item) => item.value == id).firstOrNull;
+            final pressedChange = ValueChange(
+              ordered.contains(id),
+              PressReason.imperative,
+            );
+            item?.onChange?.call(pressedChange);
+            if (pressedChange.cancelled) return false;
+          }
+        }
         onChange?.call(change);
         return !change.cancelled;
       },

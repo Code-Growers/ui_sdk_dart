@@ -10,9 +10,10 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 import 'controller_view.dart';
+import 'dom_tree.dart';
 import 'token_input.dart';
 
-class SdkTriggerMenu extends StatelessComponent {
+class SdkTriggerMenu extends StatefulComponent {
   const SdkTriggerMenu({
     super.key,
     required this.id,
@@ -58,7 +59,12 @@ class SdkTriggerMenu extends StatelessComponent {
   final void Function(bool)? onOpenChangeComplete;
   final TriggerMenuController controller;
   @override
-  Component build(BuildContext context) => ControllerView<bool>(
+  State<SdkTriggerMenu> createState() => _TriggerMenuState();
+
+  Component _build(
+    GlobalNodeKey<web.HTMLElement> root,
+    web.HTMLElement? Function() editorNode,
+  ) => ControllerView<bool>(
     controller: controller,
     bindObservation: (binding, registry) => controller.bindObservation(
       binding,
@@ -66,11 +72,9 @@ class SdkTriggerMenu extends StatelessComponent {
       label: label,
       editorLocked: () =>
           kIsWeb &&
-          web.document
-                  .getElementById(id)
-                  ?.matches(
-                    ':disabled, [readonly], [aria-readonly=true], [aria-disabled=true], [contenteditable=false]',
-                  ) ==
+          editorNode()?.matches(
+                ':disabled, [readonly], [aria-readonly=true], [aria-disabled=true], [contenteditable=false]',
+              ) ==
               true,
     ),
     builder: () {
@@ -108,6 +112,7 @@ class SdkTriggerMenu extends StatelessComponent {
           'aria-activedescendant': optionId(c.active!),
       };
       return div(
+        key: root,
         attributes: {
           'data-slot': 'trigger-menu-root',
           'style': 'position:relative',
@@ -174,6 +179,7 @@ class SdkTriggerMenu extends StatelessComponent {
             ),
           _CaretPopup(
             editorId: id,
+            editor: editorNode,
             caretRect: () {
               final selection = c.editorSelection;
               return selection == null
@@ -275,6 +281,20 @@ class SdkTriggerMenu extends StatelessComponent {
   );
 }
 
+class _TriggerMenuState extends State<SdkTriggerMenu> {
+  final root = GlobalNodeKey<web.HTMLElement>();
+
+  web.HTMLElement? editorNode() {
+    final wrapper = root.currentNode;
+    if (wrapper == null) return null;
+    final editor = elementInTree(wrapper, component.id) as web.HTMLElement?;
+    return wrapper.contains(editor) ? editor : null;
+  }
+
+  @override
+  Component build(BuildContext context) => component._build(root, editorNode);
+}
+
 class _TriggerTextInput extends StatefulComponent {
   const _TriggerTextInput({
     required this.id,
@@ -292,15 +312,15 @@ class _TriggerTextInput extends StatefulComponent {
 }
 
 class _TextInputState extends State<_TriggerTextInput> {
+  final node = GlobalNodeKey<web.HTMLInputElement>();
   bool editing = false, composing = false;
   TriggerMenuController get c => component.controller;
-  web.HTMLInputElement? get field =>
-      web.document.getElementById(component.id) as web.HTMLInputElement?;
+  web.HTMLInputElement? get field => node.currentNode;
   void sync() {
     final el = kIsWeb ? field : null;
     if (el == null || editing || composing) return;
     if (el.value != c.editor.label) el.value = c.editor.label;
-    if (web.document.activeElement == el &&
+    if (hasTreeFocus(el) &&
         (el.selectionStart != c.editor.start ||
             el.selectionEnd != c.editor.end))
       el.setSelectionRange(c.editor.start, c.editor.end);
@@ -342,6 +362,7 @@ class _TextInputState extends State<_TriggerTextInput> {
 
   @override
   Component build(BuildContext context) => input(
+    key: node,
     id: component.id,
     name: component.name,
     value: c.editor.label,
@@ -366,6 +387,7 @@ class _TextInputState extends State<_TriggerTextInput> {
 class _CaretPopup extends StatefulComponent {
   const _CaretPopup({
     required this.editorId,
+    required this.editor,
     required this.caretRect,
     required this.open,
     required this.onOutside,
@@ -382,6 +404,7 @@ class _CaretPopup extends StatefulComponent {
     required this.children,
   });
   final String editorId;
+  final web.HTMLElement? Function() editor;
   final AnchorBox? Function() caretRect;
   final String? container;
   final bool open;
@@ -398,6 +421,12 @@ class _CaretPopup extends StatefulComponent {
 
 class _CaretPopupState extends State<_CaretPopup> {
   String get panelId => '${component.editorId}-suggestions-panel';
+  web.HTMLElement? panelFor(web.HTMLElement? editor) =>
+      ((editor == null ? null : elementInTree(editor, panelId)) ??
+              (component.container == null
+                  ? null
+                  : web.document.getElementById(panelId)))
+          as web.HTMLElement?;
   List<Component>? exiting;
   bool watching = false;
   web.ResizeObserver? observer;
@@ -452,9 +481,8 @@ class _CaretPopupState extends State<_CaretPopup> {
 
   void position() {
     if (!mounted || !component.open) return;
-    final el = web.document.getElementById(panelId) as web.HTMLElement?,
-        editor =
-            web.document.getElementById(component.editorId) as web.HTMLElement?;
+    final editor = component.editor();
+    final el = panelFor(editor);
     if (el == null || editor == null) return;
     final editorBounds = anchorWatch.read(editor);
     if (editorBounds == null) return;
@@ -495,11 +523,12 @@ class _CaretPopupState extends State<_CaretPopup> {
 
   late final update = ((web.Event _) => position()).toJS;
   late final outside = ((web.Event e) {
-    final target = e.target as web.Node?;
-    final editor = web.document.getElementById(component.editorId);
+    final target = e.composedPath().toDart.firstOrNull;
+    final editor = component.editor();
     if (target != null &&
-        editor?.contains(target) != true &&
-        web.document.getElementById(panelId)?.contains(target) != true) {
+        target.isA<web.Node>() &&
+        editor?.contains(target as web.Node) != true &&
+        panelFor(editor)?.contains(target as web.Node) != true) {
       component.onOutside();
     }
   }).toJS;

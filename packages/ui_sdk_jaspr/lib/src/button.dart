@@ -1,5 +1,6 @@
 import 'button_element.dart';
 import 'dom_observation.dart' show nativeAccessibleName;
+import 'dom_tree.dart' show composedClosest;
 import 'primitive.dart' show SdkObservationScope;
 
 import 'package:universal_web/web.dart' as web;
@@ -82,7 +83,10 @@ class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
       hidden: () {
         final control = element.node.currentNode;
         return control == null ||
-            control.closest('[data-agent-secret], [data-agent-hidden]') !=
+            composedClosest(
+                  control,
+                  '[data-agent-secret], [data-agent-hidden]',
+                ) !=
                 null ||
             accessibleLabel(control)?.isNotEmpty != true;
       },

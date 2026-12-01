@@ -371,14 +371,14 @@ packages:
       path: "../packages/ui_sdk_core"
       relative: true
     source: path
-    version: "0.1.0-dev.1"
+    version: "0.1.0-dev.2"
   ui_sdk_flutter:
     dependency: "direct main"
     description:
       path: "../packages/ui_sdk_flutter"
       relative: true
     source: path
-    version: "0.1.0-dev.1"
+    version: "0.1.0-dev.2"
   unorm_dart:
     dependency: transitive
     description:

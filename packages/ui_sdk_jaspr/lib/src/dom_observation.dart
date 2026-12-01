@@ -7,6 +7,7 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 import 'primitive.dart' show SdkObservationScope;
+import 'dom_tree.dart';
 
 /// Observes native controls that are part of an application but have no SDK
 /// controller. Mark the controls with `data-agent-native` or set a selector.
@@ -100,7 +101,8 @@ class _DomObservationState extends State<SdkDomObservation> {
 const _privateNameSource = '[data-agent-secret], [data-agent-hidden]';
 
 String _agentText(web.Element? source, {bool rendered = false}) {
-  if (source == null || source.closest(_privateNameSource) != null) return '';
+  if (source == null || composedClosest(source, _privateNameSource) != null)
+    return '';
   if (source.querySelector(_privateNameSource) == null) {
     return (rendered && source.isA<web.HTMLElement>()
             ? (source as web.HTMLElement).innerText
@@ -138,7 +140,7 @@ String nativeAccessibleName(web.HTMLElement node) {
   final ids =
       node.getAttribute('aria-labelledby')?.split(RegExp(r'\s+')) ?? const [];
   final text = ids
-      .map((id) => _agentText(node.ownerDocument?.getElementById(id)))
+      .map((id) => _agentText(elementInTree(node, id)))
       .where((label) => label.isNotEmpty)
       .join(' ');
   if (text.isNotEmpty) return text;
@@ -160,7 +162,7 @@ String nativeAccessibleName(web.HTMLElement node) {
   if (named.isNotEmpty) return named;
   if (node.tagName == 'INPUT') {
     final input = node as web.HTMLInputElement;
-    if (node.closest(_privateNameSource) == null &&
+    if (composedClosest(node, _privateNameSource) == null &&
         const {'button', 'submit', 'reset'}.contains(input.type))
       return input.value.trim();
   } else if (!const {'TEXTAREA', 'SELECT'}.contains(node.tagName)) {
@@ -252,17 +254,18 @@ class _NativeControl {
       kind: kind,
       name: name,
       secret: _sensitive(node),
-      offLimits: node.closest('[data-agent-hidden]') != null,
-      confirm: node
-          .closest('[data-agent-confirm]')
-          ?.getAttribute('data-agent-confirm'),
+      offLimits: composedClosest(node, '[data-agent-hidden]') != null,
+      confirm: composedClosest(
+        node,
+        '[data-agent-confirm]',
+      )?.getAttribute('data-agent-confirm'),
     );
   }
 
   static bool _sensitive(web.HTMLElement node) {
     final autocomplete =
         node.getAttribute('autocomplete')?.split(RegExp(r'\s+')) ?? const [];
-    return node.closest('[data-agent-secret]') != null ||
+    return composedClosest(node, '[data-agent-secret]') != null ||
         node.getAttribute('type')?.toLowerCase() == 'password' ||
         autocomplete.any(
           (part) =>
@@ -285,7 +288,8 @@ class _NativeControl {
 
   bool get hidden =>
       !node.isConnected ||
-      node.closest(
+      composedClosest(
+            node,
             '[inert], [hidden], [data-agent-hidden], [aria-hidden=true]',
           ) !=
           null ||

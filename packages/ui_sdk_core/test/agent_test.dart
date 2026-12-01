@@ -4,6 +4,62 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'agent toggle changes let every affected item veto the group update',
+    () async {
+      final calls = <String>[];
+      var veto = true;
+      late final ToggleGroupController group;
+      group = ToggleGroupController(
+        [
+          ToggleItem(
+            'a',
+            'A',
+            onChange: (event) {
+              calls.add('a:${event.value}');
+              if (veto) event.cancel();
+            },
+          ),
+          ToggleItem(
+            'b',
+            'B',
+            onChange: (event) {
+              calls.add('b:${event.value}');
+              group.sync(['b']);
+            },
+          ),
+        ],
+        initial: ['a'],
+        onChange: (_) => calls.add('group'),
+      );
+      final registry = ObservationRegistry();
+      final binding = ValueObservationBinding<List<String>>();
+      group.bindObservation(binding, registry, label: 'Choices');
+      expect(
+        (await registry.act([
+          AgentStep('Choices', 'setValue', [
+            ['b'],
+          ]),
+        ])).status,
+        AgentStatus.refused,
+      );
+      expect(group.value, ['a']);
+      expect(calls, ['b:true', 'a:false']);
+      calls.clear();
+      veto = false;
+      expect(
+        (await registry.act([
+          AgentStep('Choices', 'toggle', ['b']),
+        ])).status,
+        AgentStatus.completed,
+      );
+      expect(group.value, ['b']);
+      expect(calls, ['b:true', 'a:false', 'group']);
+      binding.dispose();
+      group.dispose();
+    },
+  );
+
   test('agent group actions preserve a disabled pressed member', () async {
     final registry = ObservationRegistry();
     final group = ToggleGroupController(

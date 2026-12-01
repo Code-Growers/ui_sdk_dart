@@ -5,7 +5,7 @@ Agent-first UI for Flutter. Expose widget state and actions through the same age
 ## Install the preview
 
 ```sh
-flutter pub add ui_sdk_flutter:^0.1.0-dev.1
+flutter pub add ui_sdk_flutter:^0.1.0-dev.2
 ```
 
 ```dart

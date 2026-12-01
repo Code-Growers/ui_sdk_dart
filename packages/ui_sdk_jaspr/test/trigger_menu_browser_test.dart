@@ -9,6 +9,57 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('plain Trigger Menu restores the caret inside a shadow root', (
+    tester,
+  ) async {
+    final editor = TokenInputController();
+    final controller = TriggerMenuController(editor, const [
+      TriggerDefinition('@', items: [SelectOption('ada', 'Ada')]),
+    ], plainText: true);
+    tester.pumpComponent(
+      div([
+        div(id: 'editor-shadow-host', []),
+        div(id: 'editor-shadow-content', [
+          SdkTriggerMenu(
+            id: 'inside-editor',
+            label: 'Message',
+            controller: controller,
+          ),
+        ]),
+      ]),
+    );
+    await pumpEventQueue();
+    final host = web.document.getElementById('editor-shadow-host')!;
+    final content = web.document.getElementById('editor-shadow-content')!;
+    final originalParent = content.parentNode!;
+    final shadow = host.attachShadow(web.ShadowRootInit(mode: 'open'));
+    shadow.appendChild(content);
+    try {
+      final field =
+          shadow.getElementById('inside-editor') as web.HTMLInputElement;
+      field.focus();
+      field.value = '@ad again';
+      field.setSelectionRange(3, 3);
+      field.dispatchEvent(web.Event('input'));
+      await pumpEventQueue();
+      expect(controller.open, true);
+      field.dispatchEvent(
+        web.PointerEvent(
+          'pointerdown',
+          web.PointerEventInit(bubbles: true, composed: true),
+        ),
+      );
+      expect(controller.open, true);
+      expect(controller.choose('ada'), true);
+      await pumpEventQueue();
+      expect(field.value, '@Ada  again');
+      expect(shadow.activeElement, field);
+      expect(field.selectionStart, 5);
+    } finally {
+      originalParent.appendChild(content);
+    }
+  });
+
   testClient(
     'an application editor uses the supplied caret and native keyboard',
     (tester) async {

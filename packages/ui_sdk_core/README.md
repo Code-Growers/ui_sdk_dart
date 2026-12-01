@@ -5,7 +5,7 @@ Dart controllers and an app-scoped registry for agent discovery, navigation, and
 ## Install the preview
 
 ```sh
-dart pub add ui_sdk_core:^0.1.0-dev.1
+dart pub add ui_sdk_core:^0.1.0-dev.2
 ```
 
 ```dart

@@ -7,6 +7,48 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'shadow roots resolve local labels and honor private host ancestry',
+    (tester) async {
+      final registry = ObservationRegistry();
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: div([
+            span(id: 'shadow-label', [.text('Document label')]),
+            div(id: 'shadow-host', []),
+            SdkDomObservation(
+              id: 'shadow-controls',
+              child: div([
+                span(id: 'shadow-label', [.text('Local label')]),
+                input(
+                  attributes: {
+                    'aria-labelledby': 'shadow-label',
+                    'data-agent-native': '',
+                  },
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      final host = web.document.getElementById('shadow-host')!;
+      final root = web.document.getElementById('shadow-controls')!;
+      final originalParent = root.parentNode!;
+      final shadow = host.attachShadow(web.ShadowRootInit(mode: 'open'));
+      shadow.appendChild(root);
+      try {
+        expect(registry.query(text: 'Local label').single.label, 'Local label');
+        expect(registry.query(text: 'Document label'), isEmpty);
+        host.setAttribute('data-agent-secret', '');
+        expect(registry.query(text: 'Local label'), isEmpty);
+      } finally {
+        originalParent.appendChild(root);
+      }
+    },
+  );
+
   testClient('private label text never enters live agent control names', (
     tester,
   ) async {

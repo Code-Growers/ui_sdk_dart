@@ -1,0 +1,47 @@
+# Upstream review through 941398e
+
+This review covers all 60 commits from the catalogue pin at `3fe7192` through `941398e`. The catalogue stays pinned while the applicable gaps below are open. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...941398eca5e21ec443cfa6083d3e0c106e4ebc1b)
+
+## Covered in Dart
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `a91eb90`, `83e116e` | Jaspr observation excludes private text from discovered accessible names, including references into protected DOM. |
+| `78a66e3`, `0e2ca5b` | Agent toggle-group writes honor the individual toggle callback and refuse releasing a disabled pressed member. |
+| `eb1a0ac`, `0118f40` | Jaspr Trigger Menu recognizes shadow-root focus and refuses writes to read-only fields. |
+| `0c63e51` | Jaspr modal isolation preserves inert state that the page sets while the modal is open. |
+| `d6535c8`, `7157307` | Token Input preserves the caret when a change is canceled or the same value is written back. |
+| `abed07b`, `a14cbce` | Tree accepts a unique visible label in agent bulk writes and refuses a leaf as an expansion target. |
+| `6d432b0` | Searchable Select highlights newly arrived matches and preserves manual highlight while its item remains available. |
+| `02a1369`, `26ef55a` | Number Input's observed numeric field rejects nonnumeric values. Carousel's observed page setter requires an integer. |
+| `1c51135`, `60c2384` | Agent steps support expectations, and a refused mutation reports a refused step. |
+| `a3bc191` | Jaspr reads the DOM's native labels collection on supported native control elements. |
+| `c6d8fea`, `437655d` | The built-in Jaspr Command renders the search input with its referenced list. Select renders its filtered data set. Independently authored slots are outside this coverage. |
+| `7aefd18` | Agent layout writes and panel collapse or expansion respect locked Resizable handles. This landed after dev.3. |
+| `21919d1` | Shortcut hints use Apple modifier order. This landed after dev.3. |
+
+## Applicable gaps
+
+| Upstream | Remaining verification or implementation |
+| --- | --- |
+| `b2711e7` | Dev.3 covers Jaspr Menu. Check disabled trigger sets and input-only Combobox opening across the other popup families. |
+| `1c5bbbf` | Agent Tree refuses single expand or collapse calls when the target already has the requested state. Audit the same result contract in other expansion primitives. |
+| `6c7715a`, `2291c8c`, `2c51e5d` | Compare Rating score membership, Waterfall target membership and scalar-to-list coercion against each typed agent action. Include malformed values and verify no write happens on refusal. |
+| `01f5485`, `919ea82` | Verify decoded Token Input values and Image Cropper maps against the upstream rejection cases, including missing members and out-of-range values. |
+| `cc2582e`, `433b764`, `8f985e9`, `c29512e`, `12af339` | Verify observation names for labelled sections and fieldsets, singleton trees, empty inputs and popup bodies. Include private descendants and references in the naming tests. |
+| `9945702`, `0f7dffc`, `df2999f` | Check observation order after reordering components and parts, and prove that a shared popup is attributed to the row that opened it. |
+| `87353ee`, `795748d` | Check ancestor expansion when the current Tree item arrives late. Dart trees consume data and explicit branch flags, so composed React part registration has no direct Dart API. |
+| `1b9191a` | Verify Navigation Menu values for ordinary links with no corresponding panel. |
+| `0227ad1`, `708ac1d`, `add5b6a` | Verify first paint for previously hidden content, nesting of initially open overlays and measurement after Carousel resize. |
+| `51bada0`, `35162ea`, `021d538` | Verify date-segment selection contrast, single empty-results announcements and native reset with composed Jaspr form controls. |
+| `1991657` | Measure Dart virtualizer work after one row's dimensions change before deciding whether to carry over the update algorithm. |
+
+## Upstream-specific changes
+
+| Upstream | Scope |
+| --- | --- |
+| `941398e`, `09b5f96` | Solid stores and spread-based hydration. |
+| `b5468c6`, `868e338` | Angular integration and slot attribution. |
+| `fbf3903`, `6965fac` | Svelte part state and Vue menu indicators. |
+| `aa3aa41`, `a131f02`, `b74a47e` | Upstream Web Component parser properties, part ownership and removed-node attributes. |
+| `c6f7103`, `9e68edf`, `4f5659e`, `c448165`, `e93ba31` | JavaScript package versions, publishing workflow and documentation analytics. |

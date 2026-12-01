@@ -98,6 +98,30 @@ void main() {
       expect(locked.layout, [45, 25, 30]);
     },
   );
+  test('agent layouts and panel actions respect disabled handles', () async {
+    final controller = ResizableController(
+      panes,
+      initial: [40, 30, 30],
+      disabledHandles: [0],
+    );
+    final registry = ObservationRegistry();
+    final binding = ValueObservationBinding<List<double>>();
+    controller.bindObservation(binding, registry, label: 'Panes');
+    addTearDown(binding.dispose);
+    Future<AgentStatus> act(String action, Object argument) async =>
+        (await registry.act([
+          AgentStep('Panes', action, [argument]),
+        ])).status;
+
+    expect(await act('setLayout', [20, 40, 40]), AgentStatus.refused);
+    expect(await act('collapse', 'a'), AgentStatus.refused);
+    expect(controller.layout, [40, 30, 30]);
+    expect(await act('setLayout', [80, 50, 70]), AgentStatus.completed);
+    expect(controller.layout, [40, 25, 35]);
+    expect(controller.collapse('a'), true);
+    expect(await act('expand', 'a'), AgentStatus.refused);
+    expect(controller.expand('a'), true);
+  });
   test('keyboard commit, collapse memory, RTL and veto', () {
     final c = ResizableController(
       panes,

@@ -2,6 +2,8 @@
 
 Component directories from [upstream revision 3fe7192](https://github.com/vercel-labs/ui/tree/3fe7192e00cc14700ac9a29b4e4776e7467df84d/packages/core/src/components). Partial means native implementations are available with open coverage items. Verified means the family-specific interactions, parts and accessibility contracts listed below have been checked for that renderer. Full parity requires checking the upstream options, parts, interaction cases and accessible output.
 
+See the [upstream review](docs/upstream-review.md) for changes after the catalogue pin.
+
 | Family | Jaspr | Flutter |
 | --- | --- | --- |
 | accordion | Partial | Partial |

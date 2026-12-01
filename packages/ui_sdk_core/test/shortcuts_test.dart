@@ -40,6 +40,10 @@ void main() {
     expect(registry.active, isEmpty);
   });
   test('platform display, physical keys, scopes and typing exclusions', () {
+    expect(
+      formatShortcut('mod+shift+alt+ctrl+k', apple: true),
+      '\u2066⌃⌥⇧⌘K\u2069',
+    );
     expect(ariaKeyshortcuts('mod+shift+k', apple: true), 'Meta+Shift+K');
     expect(formatShortcut('mod+k', apple: false), '\u2066Ctrl+K\u2069');
     expect(

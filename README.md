@@ -17,6 +17,7 @@ The preview is published on pub.dev. [Jaspr](https://pub.dev/packages/ui_sdk_jas
 - [Install UI SDK Dart](docs/get-started.md)
 - [Install with a coding agent and add the skill](docs/install-with-an-agent.md)
 - [Connect an agent to your running app](docs/connect-an-agent.md)
+- [Jaspr and Flutter renderer differences](docs/renderer-differences.md)
 - [Machine-readable guide](llms.txt)
 
 ## Give an agent a path through your app

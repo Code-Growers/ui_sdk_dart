@@ -1,3 +1,9 @@
+## Unreleased
+
+- Keep agent resize operations from moving disabled handles.
+- Refuse single Tree expand or collapse actions when the branch already has the requested state.
+- Display Apple keyboard shortcut modifiers in platform order.
+
 ## 0.1.0-dev.3
 
 - Require a live trigger for renderer-backed agent Menu actions.

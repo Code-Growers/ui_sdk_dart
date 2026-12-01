@@ -11,6 +11,10 @@ void main() {
       'install-with-an-agent.html',
     ),
     'connect-an-agent': ('Connect an agent', 'connect-an-agent.html'),
+    'renderer-differences': (
+      'Renderer differences',
+      'renderer-differences.html',
+    ),
   };
   for (final (source, (title, file)) in pages.entries.map(
     (page) => (page.key, page.value),

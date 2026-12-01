@@ -72,6 +72,15 @@ String formatShortcut(String shortcut, {required bool apple}) {
     'ArrowRight': 'Right',
   };
   final parts = ariaKeyshortcuts(shortcut, apple: apple).split('+');
+  if (apple) {
+    const modifiers = ['Control', 'Alt', 'Shift', 'Meta'];
+    parts.replaceRange(0, parts.length, [
+      for (final modifier in modifiers)
+        for (final part in parts)
+          if (part == modifier) part,
+      ...parts.where((part) => !modifiers.contains(part)),
+    ]);
+  }
   final hint = parts
       .map((p) => (apple ? glyphs : names)[p] ?? p)
       .join(apple ? '' : '+');

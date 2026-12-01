@@ -390,6 +390,17 @@ class ResizableController with ControllerNotifications {
 
   bool setLayout(List<double> sizes) =>
       _instant(_fit(sizes), ResizeReason.imperative);
+  bool _setAgentLayout(List<double> sizes) {
+    final next = _fit(sizes);
+    final current = _current;
+    var offset = 0.0;
+    for (var index = 0; index < next.length - 1; index++) {
+      offset += next[index] - current[index];
+      if (locked(index) && offset.abs() >= _eps) return false;
+    }
+    return _same(current, next) || _instant(next, ResizeReason.imperative);
+  }
+
   void syncLayout(List<double> sizes) {
     final next = List<double>.of(sizes);
     _layoutRequest.sync(() {
@@ -432,14 +443,18 @@ class ResizableController with ControllerNotifications {
         _resizePanel(i, target, ResizeReason.imperative, false, threshold: .5);
   }
 
-  bool collapse(Object panel) {
+  bool collapse(Object panel) => _collapse(panel, barriers: false);
+
+  bool _collapse(Object panel, {required bool barriers}) {
     final i = _index(panel);
     return i >= 0 &&
         panels[i].collapsible &&
-        _resizePanel(i, _rules[i].low, ResizeReason.collapse, false);
+        _resizePanel(i, _rules[i].low, ResizeReason.collapse, barriers);
   }
 
-  bool expand(Object panel) {
+  bool expand(Object panel) => _expand(panel, barriers: false);
+
+  bool _expand(Object panel, {required bool barriers}) {
     final i = _index(panel);
     return i >= 0 &&
         isCollapsed(i) &&
@@ -450,7 +465,7 @@ class ResizableController with ControllerNotifications {
             _remember[i] ?? _rules[i].initial ?? _rules[i].min,
           ),
           ResizeReason.expand,
-          false,
+          barriers,
         );
   }
 
@@ -467,7 +482,7 @@ class ResizableController with ControllerNotifications {
       action: 'setLayout',
       label: label,
       read: () => layout,
-      write: setLayout,
+      write: _setAgentLayout,
       locked: () => disabled,
       extraActions: () => {
         'setLayout': (args) {
@@ -477,12 +492,16 @@ class ResizableController with ControllerNotifications {
               raw.any((n) => n is! num || !n.isFinite || n < 0))
             return false;
           final next = raw.cast<num>().map((n) => n.toDouble()).toList();
-          return _same(layout, next) || setLayout(next);
+          return _setAgentLayout(next);
         },
         'collapse': (args) =>
-            args.length == 1 && args.first != null && collapse(args.first!),
+            args.length == 1 &&
+            args.first != null &&
+            _collapse(args.first!, barriers: true),
         'expand': (args) =>
-            args.length == 1 && args.first != null && expand(args.first!),
+            args.length == 1 &&
+            args.first != null &&
+            _expand(args.first!, barriers: true),
       },
     );
   }

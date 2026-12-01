@@ -22,3 +22,14 @@ The renderer overrides point to the core checkout. They are excluded from the ar
 4. Install each renderer in a fresh consumer app from pub.dev and verify the bundled agent skill can be found. Follow the pub.dev publisher transfer process if the packages belong to a verified organization publisher.
 
 The manually triggered Documentation workflow builds the guide site, Jaspr demo, and API references for GitHub Pages. The package metadata points to the guides in the GitHub repository. [Documentation site](https://code-growers.github.io/ui_sdk_dart/)
+
+## Verify a stable candidate
+
+Run the preview validation on the candidate commit. Record the OS, browser or Flutter build, device, and observed outcomes for the following checks.
+
+- In Safari on a physical iPhone, use touch to open and dismiss a choice popup and confirmation. Confirm the background remains usable when the popup is nonmodal and that a modal keeps interaction inside until dismissal.
+- In Safari with VoiceOver, move through Menu, Tree, and searchable Select. Check control and option names, announced expanded and selected states, focus after dismissal, and empty search announcements.
+- On a physical Flutter target, use the platform screen reader and touch to complete the same demo flow. Check the focus return, announcement order, and app-defined confirmation.
+- Compare the two renderers against the [documented interaction differences](renderer-differences.md) and check the [port coverage](../COVERAGE.md) for differences affecting the release.
+
+Record simulator and desktop browser results separately from on-device results.

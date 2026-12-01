@@ -4,7 +4,9 @@ import 'portal.dart';
 import 'disclosure_panel.dart' show waitForElementMotion;
 import 'document_scroll_lock.dart';
 import 'controller_view.dart';
+import 'dom_tree.dart' show composedClosest;
 import 'primitive.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -75,6 +77,13 @@ class _Menu extends State<SdkMenu> {
               ?.getAttribute('data-menu-owner') ==
           component.id;
   String get triggerId => '${component.id}-trigger';
+  MenuAgentTrigger? agentTrigger() {
+    if (!kIsWeb || !_canUseMenuTrigger(web.document.getElementById(triggerId)))
+      return null;
+    point = null;
+    return (key: triggerId, payload: component.payload);
+  }
+
   String entryId(String id) =>
       '${component.id}-entry-${Uri.encodeComponent(id)}';
   web.HTMLElement? finalFocus(String fallback) =>
@@ -394,6 +403,8 @@ class _Menu extends State<SdkMenu> {
       observation,
       SdkObservationScope.of(context),
       label: component.label,
+      primaryTrigger: agentTrigger,
+      triggerOwner: component.id,
     );
     if (c.open) visiblePanels = contents();
     return div(
@@ -636,15 +647,22 @@ class _Menu extends State<SdkMenu> {
       span(
         attributes: {
           'role': 'status',
-          'style':
-              'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden',
+          'style': 'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden',
         },
         [.text(c.announcePending ? component.pendingAnnouncement : '')],
       ),
   ];
 }
 
-class SdkMenuTrigger extends StatelessComponent {
+bool _canUseMenuTrigger(web.Element? node) =>
+    node != null &&
+    node.isConnected &&
+    !node.matches(':disabled') &&
+    composedClosest(node, '[aria-disabled=true], [inert], [hidden]') == null &&
+    node.getClientRects().length != 0 &&
+    web.window.getComputedStyle(node).visibility == 'visible';
+
+class SdkMenuTrigger extends StatefulComponent {
   const SdkMenuTrigger({
     super.key,
     required this.id,
@@ -660,35 +678,78 @@ class SdkMenuTrigger extends StatelessComponent {
   final SdkMenuController controller;
   final Component child;
   @override
+  State<SdkMenuTrigger> createState() => _MenuTriggerState();
+}
+
+class _MenuTriggerState extends State<SdkMenuTrigger> {
+  final node = GlobalNodeKey<web.HTMLElement>();
+  void Function()? unregister;
+
+  MenuAgentTrigger? resolve() =>
+      kIsWeb && !component.disabled && _canUseMenuTrigger(node.currentNode)
+      ? (key: component.id, payload: component.payload)
+      : null;
+
+  @override
+  void initState() {
+    super.initState();
+    unregister = component.controller.registerAgentTrigger(
+      resolve,
+      owner: component.menuId,
+    );
+  }
+
+  @override
+  void didUpdateComponent(SdkMenuTrigger old) {
+    super.didUpdateComponent(old);
+    if (old.controller == component.controller &&
+        old.menuId == component.menuId)
+      return;
+    unregister?.call();
+    unregister = component.controller.registerAgentTrigger(
+      resolve,
+      owner: component.menuId,
+    );
+  }
+
+  @override
+  void dispose() {
+    unregister?.call();
+    super.dispose();
+  }
+
+  @override
   Component build(BuildContext context) => ControllerView(
-    controller: controller,
+    controller: component.controller,
     builder: () {
-      final expanded = controller.open && controller.activeTrigger == id;
+      final w = component;
+      final expanded = w.controller.open && w.controller.activeTrigger == w.id;
       return button(
-        id: id,
+        key: node,
+        id: w.id,
         type: ButtonType.button,
-        disabled: disabled,
+        disabled: w.disabled,
         attributes: {
-          'data-menu-owner': menuId,
+          'data-menu-owner': w.menuId,
           'aria-haspopup': 'menu',
           'aria-expanded': '$expanded',
-          if (expanded) 'aria-controls': '$menuId-popup',
+          if (expanded) 'aria-controls': '${w.menuId}-popup',
         },
-        onClick: () => controller.triggerFrom(id, payload: payload),
+        onClick: () => w.controller.triggerFrom(w.id, payload: w.payload),
         events: {
           'keydown': (e) {
             final key = e as web.KeyboardEvent;
             if (key.key != 'ArrowDown' && key.key != 'ArrowUp') return;
             key.preventDefault();
-            controller.triggerFrom(
-              id,
-              payload: payload,
+            w.controller.triggerFrom(
+              w.id,
+              payload: w.payload,
               last: key.key == 'ArrowUp',
               toggle: false,
             );
           },
         },
-        [child],
+        [w.child],
       );
     },
   );

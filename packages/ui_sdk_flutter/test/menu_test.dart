@@ -6,6 +6,68 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'agent opening uses only an enabled trigger and keeps its payload',
+    (tester) async {
+      final registry = ObservationRegistry();
+      Object? chosen;
+      late final SdkMenuController c;
+      c = SdkMenuController(const [
+        MenuEntry('save', 'Save'),
+      ], onAction: (_) => chosen = c.payload);
+      var enableDetached = false;
+      late StateSetter update;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => SdkObservationScope(
+              registry: registry,
+              child: StatefulBuilder(
+                builder: (_, setState) {
+                  update = setState;
+                  return Center(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SdkMenu(label: 'Tools', disabled: true, controller: c),
+                        const SizedBox(width: 80),
+                        SdkMenuTrigger(
+                          controller: c,
+                          disabled: !enableDetached,
+                          payload: 'detached',
+                          child: const Text('Detached'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final open = AgentStep('Tools', 'setOpen', [true]);
+      final press = AgentStep('Tools', 'press', ['Save']);
+      for (final step in [open, press]) {
+        expect((await registry.act([step])).status, AgentStatus.refused);
+        expect(c.open, false);
+        expect(chosen, isNull);
+      }
+      update(() => enableDetached = true);
+      await tester.pumpAndSettle();
+      expect((await registry.act([open])).status, AgentStatus.completed);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('Save')).dx,
+        closeTo(tester.getTopLeft(find.text('Detached')).dx, 8),
+      );
+      expect((await registry.act([press])).status, AgentStatus.completed);
+      expect(chosen, 'detached');
+    },
+  );
+
+  testWidgets(
     'menu areas place a decorative arrow and return focus to the configured node',
     (tester) async {
       final c = SdkMenuController(const [MenuEntry('save', 'Save report')]);

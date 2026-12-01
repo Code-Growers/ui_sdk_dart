@@ -10,6 +10,78 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'agent opening respects disabled fieldsets and uses the enabled detached trigger',
+    (tester) async {
+      final registry = ObservationRegistry();
+      Object? chosen;
+      late final SdkMenuController c;
+      c = SdkMenuController(const [
+        MenuEntry('save', 'Save'),
+      ], onAction: (_) => chosen = c.payload);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: div([
+            fieldset(disabled: true, [
+              SdkMenu(id: 'agent-tools', label: 'Tools', controller: c),
+            ]),
+            fieldset(id: 'detached-fieldset', disabled: true, [
+              SdkMenuTrigger(
+                id: 'agent-detached',
+                menuId: 'agent-tools',
+                controller: c,
+                payload: 'detached',
+                child: .text('Detached'),
+              ),
+            ]),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      final open = AgentStep('Tools', 'setOpen', [true]);
+      final press = AgentStep('Tools', 'press', ['Save']);
+      for (final step in [open, press]) {
+        expect((await registry.act([step])).status, AgentStatus.refused);
+        expect(c.open, false);
+        expect(chosen, isNull);
+      }
+      final detachedFieldset = web.document.getElementById(
+        'detached-fieldset',
+      ) as web.HTMLFieldSetElement;
+      detachedFieldset.disabled = false;
+      expect(
+        (await registry.act(
+          [open],
+          allow: (_, __) async {
+            detachedFieldset.disabled = true;
+            return true;
+          },
+        )).status,
+        AgentStatus.refused,
+      );
+      expect(c.open, false);
+      detachedFieldset.disabled = false;
+      expect((await registry.act([open])).status, AgentStatus.completed);
+      await pumpEventQueue();
+      expect(c.activeTrigger, 'agent-detached');
+      final anchor = web.document
+          .getElementById('agent-detached')!
+          .getBoundingClientRect();
+      final panel = web.document
+          .getElementById('agent-tools-popup')!
+          .getBoundingClientRect();
+      expect(panel.left, closeTo(anchor.left, 1));
+      expect((await registry.act([press])).status, AgentStatus.completed);
+      expect(chosen, 'detached');
+      await pumpEventQueue();
+      expect(c.open, false);
+      chosen = null;
+      expect((await registry.act([press])).status, AgentStatus.completed);
+      expect(chosen, 'detached');
+    },
+  );
+
+  testClient(
     'menu placement, custom item visuals and final focus use the configured parts',
     (tester) async {
       final c = SdkMenuController(const [MenuEntry('save', 'Save report')]);
@@ -34,9 +106,9 @@ void main() {
         ),
       );
       await pumpEventQueue();
-      final opener =
-          web.document.getElementById('custom-menu-position-trigger')
-              as web.HTMLElement;
+      final opener = web.document.getElementById(
+        'custom-menu-position-trigger',
+      ) as web.HTMLElement;
       opener.focus();
       opener.click();
       await pumpEventQueue();

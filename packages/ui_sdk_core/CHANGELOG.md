@@ -1,3 +1,9 @@
+## 0.1.0-dev.3
+
+- Require a live trigger for renderer-backed agent Menu actions.
+- Resolve Tree actions by exact ID or unique visible label.
+- Keep automatic Select highlighting in sync with async results while preserving manual navigation.
+
 ## 0.1.0-dev.2
 
 - Let affected toggles veto agent-driven selection changes before the group commits.

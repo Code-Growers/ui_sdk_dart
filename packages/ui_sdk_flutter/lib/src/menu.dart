@@ -3,7 +3,9 @@ import 'popup_layout.dart' show popupArrowOffset;
 import 'control.dart';
 import 'shortcuts.dart' show ShortcutLayer;
 import 'primitive.dart';
+
 import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -19,6 +21,7 @@ class SdkMenu extends StatefulWidget {
     this.triggerFocus,
     this.verticalBar = false,
     this.contextTrigger = false,
+    this.disabled = false,
     this.presentation = PopupPresentation.popover,
     this.pendingAnnouncement = 'Loading',
     this.modality,
@@ -43,7 +46,7 @@ class SdkMenu extends StatefulWidget {
   final SdkMenuController controller;
   final FocusNode? triggerFocus;
   final FocusNode? finalFocus;
-  final bool verticalBar, skipTraversal, contextTrigger;
+  final bool verticalBar, skipTraversal, contextTrigger, disabled;
   final PopupSide side;
   final PopupAlign align;
   final double gap, alignOffset, collisionPadding, arrowPadding;
@@ -177,6 +180,12 @@ class _Menu extends State<SdkMenu> {
       observation,
       SdkObservationScope.of(context),
       label: widget.label,
+      primaryTrigger: () {
+        if (!mounted || widget.disabled || !trigger.canRequestFocus)
+          return null;
+        contextPoint = null;
+        return (key: this, payload: widget.payload);
+      },
     );
     return RawMenuAnchor(
       controller: anchor,
@@ -396,58 +405,63 @@ class _Menu extends State<SdkMenu> {
       },
       child: Semantics(
         button: true,
+        enabled: !widget.disabled,
         expanded:
             c.open && (c.activeTrigger == null || c.activeTrigger == this),
-        child: Focus(
-          focusNode: trigger,
-          skipTraversal: widget.skipTraversal,
-          onFocusChange: (focused) {
-            if (focused) widget.onTriggerFocus?.call();
-          },
-          onKeyEvent: (_, e) {
-            if (widget.contextTrigger &&
-                e is KeyDownEvent &&
-                (e.logicalKey == LogicalKeyboardKey.contextMenu ||
-                    e.logicalKey == LogicalKeyboardKey.f10 &&
-                        HardwareKeyboard.instance.isShiftPressed ||
-                    e.logicalKey == LogicalKeyboardKey.enter ||
-                    e.logicalKey == LogicalKeyboardKey.space)) {
-              openContext();
-              return KeyEventResult.handled;
-            }
-            if (e is KeyDownEvent &&
-                [
-                  if (widget.verticalBar) ...[
-                    LogicalKeyboardKey.arrowLeft,
-                    LogicalKeyboardKey.arrowRight,
-                  ] else ...[
-                    LogicalKeyboardKey.arrowUp,
-                    LogicalKeyboardKey.arrowDown,
-                  ],
-                  LogicalKeyboardKey.space,
-                  LogicalKeyboardKey.enter,
-                ].contains(e.logicalKey)) {
-              c.triggerFrom(
-                this,
-                payload: widget.payload,
-                reason: MenuReason.trigger,
-                last: e.logicalKey == LogicalKeyboardKey.arrowUp,
-              );
-              return KeyEventResult.handled;
-            }
-            return KeyEventResult.ignored;
-          },
-          child: GestureDetector(
-            onSecondaryTapDown: widget.contextTrigger
-                ? (d) => openContext(d.localPosition)
-                : null,
-            onLongPressStart: widget.contextTrigger
-                ? (d) => openContext(d.localPosition)
-                : null,
-            onTap: widget.contextTrigger
-                ? null
-                : () => c.triggerFrom(this, payload: widget.payload),
-            child: Text(widget.label),
+        child: ExcludeFocus(
+          excluding: widget.disabled,
+          child: Focus(
+            focusNode: trigger,
+            skipTraversal: widget.skipTraversal,
+            onFocusChange: (focused) {
+              if (focused) widget.onTriggerFocus?.call();
+            },
+            onKeyEvent: (_, e) {
+              if (widget.disabled) return KeyEventResult.ignored;
+              if (widget.contextTrigger &&
+                  e is KeyDownEvent &&
+                  (e.logicalKey == LogicalKeyboardKey.contextMenu ||
+                      e.logicalKey == LogicalKeyboardKey.f10 &&
+                          HardwareKeyboard.instance.isShiftPressed ||
+                      e.logicalKey == LogicalKeyboardKey.enter ||
+                      e.logicalKey == LogicalKeyboardKey.space)) {
+                openContext();
+                return KeyEventResult.handled;
+              }
+              if (e is KeyDownEvent &&
+                  [
+                    if (widget.verticalBar) ...[
+                      LogicalKeyboardKey.arrowLeft,
+                      LogicalKeyboardKey.arrowRight,
+                    ] else ...[
+                      LogicalKeyboardKey.arrowUp,
+                      LogicalKeyboardKey.arrowDown,
+                    ],
+                    LogicalKeyboardKey.space,
+                    LogicalKeyboardKey.enter,
+                  ].contains(e.logicalKey)) {
+                c.triggerFrom(
+                  this,
+                  payload: widget.payload,
+                  reason: MenuReason.trigger,
+                  last: e.logicalKey == LogicalKeyboardKey.arrowUp,
+                );
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: GestureDetector(
+              onSecondaryTapDown: !widget.disabled && widget.contextTrigger
+                  ? (d) => openContext(d.localPosition)
+                  : null,
+              onLongPressStart: !widget.disabled && widget.contextTrigger
+                  ? (d) => openContext(d.localPosition)
+                  : null,
+              onTap: widget.disabled || widget.contextTrigger
+                  ? null
+                  : () => c.triggerFrom(this, payload: widget.payload),
+              child: Text(widget.label),
+            ),
           ),
         ),
       ),
@@ -616,8 +630,30 @@ class SdkMenuTrigger extends StatefulWidget {
 
 class _MenuTriggerState extends State<SdkMenuTrigger> {
   final focus = FocusNode();
+  void Function()? unregister;
+
+  MenuAgentTrigger? resolve() =>
+      mounted && !widget.disabled && focus.canRequestFocus
+      ? (key: this, payload: widget.payload)
+      : null;
+
+  @override
+  void initState() {
+    super.initState();
+    unregister = widget.controller.registerAgentTrigger(resolve);
+  }
+
+  @override
+  void didUpdateWidget(SdkMenuTrigger oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller == widget.controller) return;
+    unregister?.call();
+    unregister = widget.controller.registerAgentTrigger(resolve);
+  }
+
   @override
   void dispose() {
+    unregister?.call();
     focus.dispose();
     super.dispose();
   }

@@ -10,6 +10,8 @@ enum MenuModality { pointer, modal, nonmodal }
 
 enum MenuEntryKind { action, checkbox, radio, submenu, separator }
 
+typedef MenuAgentTrigger = ({Object key, Object? payload});
+
 class MenuEntry {
   const MenuEntry(
     this.id,
@@ -86,6 +88,18 @@ class SdkMenuController with ControllerNotifications {
   Object? get activeTrigger => _activeTrigger;
   Object? get payload => _payload;
   final void Function(ValueChange<Object?, MenuReason>)? onPayloadChange;
+
+  final _agentTriggers = <(String?, MenuAgentTrigger? Function())>[];
+
+  /// Registers a mounted detached trigger for agent-initiated opening.
+  void Function() registerAgentTrigger(
+    MenuAgentTrigger? Function() resolve, {
+    String? owner,
+  }) {
+    final entry = (owner, resolve);
+    _agentTriggers.add(entry);
+    return () => _agentTriggers.remove(entry);
+  }
 
   bool triggerFrom(
     Object trigger, {
@@ -305,7 +319,23 @@ class SdkMenuController with ControllerNotifications {
     ValueObservationBinding<bool> binding,
     ObservationRegistry? registry, {
     required String label,
+    MenuAgentTrigger? Function()? primaryTrigger,
+    String? triggerOwner,
   }) {
+    bool setAgentOpen(bool next) {
+      if (open == next) return true;
+      if (!next || primaryTrigger == null) return setOpen(next);
+      final trigger =
+          primaryTrigger() ??
+          _agentTriggers
+              .where((entry) => entry.$1 == triggerOwner)
+              .map((entry) => entry.$2())
+              .nonNulls
+              .firstOrNull;
+      if (trigger == null) return false;
+      return triggerFrom(trigger.key, payload: trigger.payload, toggle: false);
+    }
+
     binding.bind(
       registry,
       this,
@@ -313,7 +343,7 @@ class SdkMenuController with ControllerNotifications {
       key: 'open',
       action: 'setOpen',
       read: () => open,
-      write: setOpen,
+      write: setAgentOpen,
       locked: () => false,
       label: label,
       items: () => items
@@ -331,7 +361,7 @@ class SdkMenuController with ControllerNotifications {
               _enabled.where((entry) => entry.id == value).firstOrNull ??
               (labeled.length == 1 ? labeled.single : null);
           if (entry == null || pending(entry.id)) return false;
-          if (!open && (!setOpen(true) || !open)) return false;
+          if (!open && (!setAgentOpen(true) || !open)) return false;
           return _activate(entry, MenuReason.item);
         },
       },
@@ -444,6 +474,7 @@ class SdkMenuController with ControllerNotifications {
   void _clearAnnouncements() => _announcements.clear();
 
   void dispose() {
+    _agentTriggers.clear();
     _clearAnnouncements();
     _timer?.cancel();
     _session++;

@@ -60,6 +60,8 @@ The [upstream catalogue](UPSTREAM.md) lists each exported primitive, its options
 
 ## Primitive authoring
 
+Agent actions on a closed Menu resolve a live trigger before opening or invoking an item. If the primary trigger is disabled, an enabled detached trigger supplies the anchor and payload. Tree expansion and checking actions accept exact keys and unique visible item labels. Searchable Select tracks the first enabled async result until the user moves the highlight.
+
 Agent-driven toggle group edits call every affected toggle before the group commits, so a toggle can veto the change. Jaspr resolves agent label references in the control's own DOM tree, filters private host ancestry, and restores Trigger Menu focus and caret inside a shadow root.
 
 The observation registry resolves Jaspr DOM labels at read time and omits text from sources marked `data-agent-hidden` or `data-agent-secret`. Agent toggle-group actions preserve disabled selections, and a read-only Trigger Menu editor refuses agent edits. The Jaspr managed dialog layer preserves an `inert` attribute the page writes during a modal session. The shared Token Input preserves the intended caret when an owner later writes back a vetoed edit.

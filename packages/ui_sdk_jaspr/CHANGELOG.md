@@ -1,3 +1,8 @@
+## 0.1.0-dev.3
+
+- Use an enabled Menu trigger for agent activation, including native disabled fieldsets and detached anchors.
+- Use the shared Tree label resolution and Select highlight behavior.
+
 ## 0.1.0-dev.2
 
 - Resolve agent names within their DOM tree and exclude private label text across shadow boundaries.

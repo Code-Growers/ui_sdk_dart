@@ -1,7 +1,63 @@
+import 'dart:async';
+import 'package:fake_async/fake_async.dart';
 import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('async Select follows results until the user moves the highlight', () {
+    fakeAsync((clock) {
+      final requests = <Completer<OptionsPage<SelectOption>>>[];
+      final loader = AsyncOptions<SelectOption>((_, __) {
+        final request = Completer<OptionsPage<SelectOption>>();
+        requests.add(request);
+        return request.future;
+      }, debounce: Duration.zero);
+      final select = SelectController(const [])..bindSource(loader);
+      select.open();
+      select.setQuery('a');
+      clock.elapse(Duration.zero);
+      expect(select.active, isNull);
+      requests.last.complete(
+        OptionsPage(const [
+          SelectOption('b', 'Beta'),
+          SelectOption('a', 'Alpha'),
+        ]),
+      );
+      clock.flushMicrotasks();
+      expect(select.active, 'b');
+
+      select.setQuery('al');
+      clock.elapse(Duration.zero);
+      requests.last.complete(
+        OptionsPage(const [
+          SelectOption('disabled', 'Disabled', disabled: true),
+          SelectOption('a', 'Alpha'),
+          SelectOption('b', 'Beta'),
+        ]),
+      );
+      clock.flushMicrotasks();
+      expect(select.active, 'a');
+      select.step(1);
+      expect(select.active, 'b');
+      select.reload();
+      requests.last.complete(
+        OptionsPage(const [
+          SelectOption('a', 'Alpha'),
+          SelectOption('b', 'Beta'),
+          SelectOption('c', 'Charlie'),
+        ]),
+      );
+      clock.flushMicrotasks();
+      expect(select.active, 'b');
+      select.reload();
+      requests.last.complete(OptionsPage(const [SelectOption('c', 'Charlie')]));
+      clock.flushMicrotasks();
+      expect(select.active, 'c');
+      expect(select.selected, isNull);
+      select.dispose();
+    });
+  });
+
   test('recent options stay grouped and selectable across query changes', () {
     final c = SelectController(
       const [SelectOption('a', 'Alpha'), SelectOption('b', 'Beta')],

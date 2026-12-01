@@ -236,17 +236,24 @@ class SelectController with ControllerNotifications {
   }
 
   void _applyQuery(String query, bool composing) {
+    final changed = _query != query;
+    if (changed) {
+      _query = query;
+      _searchPlacedHighlight = isOpen;
+    }
     if (!composing && _source?.query != query) _source?.setQuery(query);
-    if (_query == query) return;
-    _query = query;
+    if (!changed) return;
     _repairActive();
     notifyListeners();
   }
 
   void _repairActive() {
-    if (isOpen && !_enabled.any((o) => o.value == active)) {
-      _highlight(_enabled.firstOrNull?.value);
-    }
+    if (!isOpen) return;
+    final enabled = _enabled;
+    if (!_searchPlacedHighlight && enabled.any((o) => o.value == active))
+      return;
+    _searchPlacedHighlight |= query.isNotEmpty;
+    _highlight(enabled.firstOrNull?.value);
   }
 
   /// Keeps committed labels and the initial form value available across pages.
@@ -295,6 +302,7 @@ class SelectController with ControllerNotifications {
       .where((o) => !o.disabled && _byValue[o.value]?.disabled == false)
       .toList();
   String? _active;
+  bool _searchPlacedHighlight = false;
   bool _open = false;
   bool get isOpen => _open;
   bool get hasChoices =>
@@ -359,11 +367,12 @@ class SelectController with ControllerNotifications {
   void _applyOpen(bool next) {
     _resetSearch();
     _open = next;
+    _searchPlacedHighlight = next && query.isNotEmpty;
     if (next) {
       if (_source case final source? when source.query != _query)
         source.setQuery(_query);
       _highlight(
-        _enabled.any((o) => o.value == selected)
+        !_searchPlacedHighlight && _enabled.any((o) => o.value == selected)
             ? selected
             : _enabled.firstOrNull?.value,
       );
@@ -393,6 +402,7 @@ class SelectController with ControllerNotifications {
 
   void _setActive(String? value) {
     if (_active == value) return;
+    _searchPlacedHighlight = false;
     _highlight(value);
     notifyListeners();
   }

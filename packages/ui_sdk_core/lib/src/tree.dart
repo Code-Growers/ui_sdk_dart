@@ -387,6 +387,23 @@ class TreeController with ControllerNotifications {
     );
   }
 
+  String? _agentItemKey(String input) {
+    if (containsItem(input)) return input;
+    return visible.where((key) => item(key).label == input).singleOrNull;
+  }
+
+  List<String>? _agentItemKeys(Object? input) {
+    if (input is! List) return null;
+    final keys = <String>[];
+    for (final value in input) {
+      if (value is! String) return null;
+      final key = _agentItemKey(value);
+      if (key == null) return null;
+      keys.add(key);
+    }
+    return keys;
+  }
+
   Map<String, AgentMethod> expansionActions({
     bool Function(Iterable<String>)? write,
   }) {
@@ -405,17 +422,15 @@ class TreeController with ControllerNotifications {
     }
 
     return {
-      'setExpanded': (args) =>
-          args.length == 1 &&
-          args.single is List &&
-          (args.single as List).every((v) => v is String) &&
-          apply((args.single as List).cast<String>()),
+      'setExpanded': (args) {
+        final keys = args.length == 1 ? _agentItemKeys(args.single) : null;
+        return keys != null && apply(keys);
+      },
       for (final open in [true, false])
         (open ? 'expand' : 'collapse'): (args) {
           if (args.length != 1 || args.single is! String) return false;
-          final v = args.single as String;
-          if (!containsItem(v) || !item(v).branch || isDisabled(v))
-            return false;
+          final v = _agentItemKey(args.single as String);
+          if (v == null || !item(v).branch || isDisabled(v)) return false;
           return apply(
             open ? {...expanded, v} : expanded.where((id) => id != v),
           );
@@ -457,11 +472,8 @@ class TreeController with ControllerNotifications {
       },
     if (checkable)
       'setChecked': (args) {
-        if (args.length != 1 ||
-            args.single is! List ||
-            !(args.single as List).every((v) => v is String && containsItem(v)))
-          return false;
-        final keys = (args.single as List).cast<String>();
+        final keys = args.length == 1 ? _agentItemKeys(args.single) : null;
+        if (keys == null) return false;
         final expected = _expandChecks(_ordered(keys));
         bool applied() =>
             expected.length == _checks.length && expected.containsAll(_checks);

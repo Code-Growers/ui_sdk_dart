@@ -2,6 +2,70 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'agent Tree writes resolve unique visible labels before changing state',
+    () async {
+      final controller = TreeController([
+        TreeItem(
+          'folder',
+          'Project',
+          children: [TreeItem('readme', 'Read me')],
+        ),
+        TreeItem('duplicate-1', 'Repeated'),
+        TreeItem('duplicate-2', 'Repeated'),
+      ], checkable: true);
+      final registry = ObservationRegistry();
+      registry.attach(
+        'tree',
+        label: 'Files',
+        actions: controller.observationActions,
+      );
+      Future<AgentStatus> act(String action, List<Object?> args) async =>
+          (await registry.act([AgentStep('Files', action, args)])).status;
+
+      expect(
+        await act('setChecked', [
+          ['Read me'],
+        ]),
+        AgentStatus.refused,
+      );
+      expect(
+        await act('setExpanded', [
+          ['Project'],
+        ]),
+        AgentStatus.completed,
+      );
+      expect(controller.expanded, contains('folder'));
+      expect(
+        await act('setChecked', [
+          ['Read me'],
+        ]),
+        AgentStatus.completed,
+      );
+      expect(controller.checkState('readme'), CheckState.checked);
+      expect(
+        await act('setChecked', [
+          ['Repeated'],
+        ]),
+        AgentStatus.refused,
+      );
+      expect(
+        await act('setExpanded', [
+          ['Read me'],
+        ]),
+        AgentStatus.refused,
+      );
+      expect(controller.checkState('readme'), CheckState.checked);
+      expect(await act('collapse', ['Project']), AgentStatus.completed);
+      expect(
+        await act('setChecked', [
+          ['readme'],
+        ]),
+        AgentStatus.completed,
+      );
+    },
+  );
+
   final roots = [
     TreeItem(
       'a',

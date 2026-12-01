@@ -1,3 +1,8 @@
+## 0.1.0-dev.3
+
+- Guard agent Menu activation and preserve an enabled detached trigger’s anchor and payload.
+- Use the shared Tree label resolution and Select highlight behavior.
+
 ## 0.1.0-dev.2
 
 - Use the shared agent toggle veto, read-only editor adapter, and token caret fixes.

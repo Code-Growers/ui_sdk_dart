@@ -26,6 +26,25 @@ void main() {
     expect(c.value.rotation, 90);
     expect(commits, [CropReason.rotate]);
   });
+  test('the agent cannot set a crop with missing or nonfinite edges', () async {
+    final controller = ImageCropperController(width: 240, height: 160);
+    final registry = ObservationRegistry();
+    final binding = ValueObservationBinding<Object?>();
+    controller.bindObservation(binding, registry, label: 'Image');
+    addTearDown(binding.dispose);
+    final initial = controller.crop;
+    for (final crop in [
+      {'x': 0, 'y': 0, 'width': 15},
+      {'x': 0, 'y': 0, 'width': 15, 'height': double.nan},
+      {'x': 0, 'y': 0, 'width': 15, 'height': '15'},
+    ]) {
+      final result = await registry.act([
+        AgentStep('Image', 'setCrop', [crop]),
+      ]);
+      expect(result.status, AgentStatus.refused);
+      expect(controller.crop, initial);
+    }
+  });
   test('slider and wheel bursts commit independently', () async {
     final commits = <CropReason>[];
     final c = ImageCropperController(

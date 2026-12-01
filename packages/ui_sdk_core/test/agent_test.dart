@@ -429,6 +429,15 @@ void main() {
         ]),
         AgentStatus.refused,
       );
+      expect(
+        await act('setValue', [
+          [
+            'discard',
+            {'type': 'mention', 'value': 'ada'},
+          ],
+        ]),
+        AgentStatus.refused,
+      );
       expect(editor.label, 'Ask Ada ');
       expect(await act('removeToken', [id]), AgentStatus.completed);
       editor.history();

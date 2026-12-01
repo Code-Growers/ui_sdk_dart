@@ -20,6 +20,18 @@ void main() {
       expect(c.placement(root).size, 0);
     },
   );
+  test('the agent cannot change selection to an unknown span', () async {
+    final controller = WaterfallController([root, other], selected: 'other');
+    final registry = ObservationRegistry();
+    final binding = ValueObservationBinding<String?>();
+    controller.bindObservation(binding, registry, label: 'Trace');
+    addTearDown(binding.dispose);
+    final result = await registry.act([
+      AgentStep('Trace', 'setValue', ['missing']),
+    ]);
+    expect(result.status, AgentStatus.refused);
+    expect(controller.selected, 'other');
+  });
   test('reveal expands ancestors and row navigation preserves the column', () {
     final c = WaterfallController([root, other]);
     c.reveal('child');

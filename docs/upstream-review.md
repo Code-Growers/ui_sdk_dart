@@ -18,6 +18,8 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | `a3bc191` | Jaspr reads the DOM's native labels collection on supported native control elements. |
 | `c6d8fea`, `437655d` | The built-in Jaspr Command renders the search input with its referenced list. Select renders its filtered data set. Independently authored slots are outside this coverage. |
 | `7aefd18` | Agent layout writes and panel collapse or expansion respect locked Resizable handles. This landed after dev.3. |
+| `2291c8c` | Waterfall refuses agent selection of an unknown span ID and retains the current selection. |
+| `01f5485`, `919ea82` | Agent Token Input validates every segment before replacing content. Image Cropper requires finite numeric edges before it applies crop bounds. |
 | `21919d1` | Shortcut hints use Apple modifier order. This landed after dev.3. |
 
 ## Applicable gaps
@@ -26,8 +28,7 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | --- | --- |
 | `b2711e7` | Dev.3 covers Jaspr Menu. Check disabled trigger sets and input-only Combobox opening across the other popup families. |
 | `1c5bbbf` | Agent Tree refuses single expand or collapse calls when the target already has the requested state. Audit the same result contract in other expansion primitives. |
-| `6c7715a`, `2291c8c`, `2c51e5d` | Compare Rating score membership, Waterfall target membership and scalar-to-list coercion against each typed agent action. Include malformed values and verify no write happens on refusal. |
-| `01f5485`, `919ea82` | Verify decoded Token Input values and Image Cropper maps against the upstream rejection cases, including missing members and out-of-range values. |
+| `6c7715a`, `2c51e5d` | Compare Rating score membership and scalar-to-list coercion against each typed agent action. Include malformed values and verify no write happens on refusal. |
 | `cc2582e`, `433b764`, `8f985e9`, `c29512e`, `12af339` | Verify observation names for labelled sections and fieldsets, singleton trees, empty inputs and popup bodies. Include private descendants and references in the naming tests. |
 | `9945702`, `0f7dffc`, `df2999f` | Check observation order after reordering components and parts, and prove that a shared popup is attributed to the row that opened it. |
 | `87353ee`, `795748d` | Check ancestor expansion when the current Tree item arrives late. Dart trees consume data and explicit branch flags, so composed React part registration has no direct Dart API. |

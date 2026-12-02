@@ -370,7 +370,7 @@ class _Region extends State<SdkToastRegion> {
   Component build(BuildContext context) {
     region.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: component.label,
     );
     final w = component, toasts = region.visible;

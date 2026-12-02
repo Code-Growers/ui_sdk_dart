@@ -577,7 +577,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
 
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: component.label,
       resolveRow: () {
         if (!kIsWeb) return null;

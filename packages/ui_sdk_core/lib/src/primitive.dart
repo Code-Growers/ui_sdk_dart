@@ -147,7 +147,7 @@ class PrimitiveContext<O, S> with ControllerNotifications {
   }
 }
 
-class PrimitiveInstance<O, S, A, P> {
+class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
   PrimitiveInstance._(
     this.definition,
     O options,
@@ -204,6 +204,7 @@ class PrimitiveInstance<O, S, A, P> {
     _confirmation = confirm;
     context._control = registry?.attach(
       definition.name,
+      resolvePosition: currentPosition,
       label: label,
       secret: secret,
       offLimits: offLimits,

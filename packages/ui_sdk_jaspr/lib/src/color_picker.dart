@@ -100,7 +100,7 @@ class _Picker extends State<SdkColorPicker> {
   Component build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: component.label,
     );
     final w = component, color = c.color;

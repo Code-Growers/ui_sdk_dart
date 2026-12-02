@@ -272,7 +272,7 @@ class _CheckState<T> extends State<_Check<T>> {
   Component build(BuildContext context) {
     model.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       component: component.role,
       rendererLocked: () => disabled || readOnly,
       resolveSecret: () =>
@@ -438,7 +438,7 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
   Component build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: component.label,
       resolveLabel: () =>
           observationRootName(root.currentNode, component.label),

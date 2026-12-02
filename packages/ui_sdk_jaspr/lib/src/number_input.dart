@@ -163,7 +163,7 @@ class _NumberState extends State<SdkNumberInput> {
   Component build(BuildContext context) {
     final m = component.controller;
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       m,
       component: 'number-input',
       extraActions: m.observationActions,

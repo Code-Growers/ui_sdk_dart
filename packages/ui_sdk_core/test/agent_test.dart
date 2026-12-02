@@ -3,7 +3,59 @@ import 'package:fake_async/fake_async.dart';
 import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+class _Position implements ObservationPosition {
+  const _Position(this.tree, this.index);
+  @override
+  final String tree;
+  final int index;
+  @override
+  int compareTo(covariant _Position other) => index.compareTo(other.index);
+}
+
 void main() {
+  test(
+    'renderer positions preserve registration slots for other trees and break ties in mount order',
+    () {
+      final registry = ObservationRegistry();
+      final positions = <String, _Position>{
+        'Last': const _Position('page', 3),
+        'Other page': const _Position('other', 1),
+        'First': const _Position('page', 1),
+        'Same place': const _Position('page', 1),
+      };
+      for (final name in [
+        'Last',
+        'Headless',
+        'Other page',
+        'First',
+        'Same place',
+      ]) {
+        registry.attach(
+          'button',
+          label: name,
+          resolvePosition: () => positions[name],
+        );
+      }
+      List<String?> names() =>
+          registry.snapshot().map((entry) => entry.label).toList();
+      expect(names(), [
+        'First',
+        'Headless',
+        'Other page',
+        'Same place',
+        'Last',
+      ]);
+      positions.remove('First');
+      expect(names(), [
+        'Same place',
+        'Headless',
+        'Other page',
+        'First',
+        'Last',
+      ]);
+    },
+  );
+
   for (final kind in ['checkbox', 'toggle', 'single toggle']) {
     test(
       'private $kind replacements preserve disabled choices and redact events',

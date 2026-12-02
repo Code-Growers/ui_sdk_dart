@@ -75,7 +75,7 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
   Component build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: component.label,
       resolveLabel: () =>
           observationRootName(root.currentNode, component.label),

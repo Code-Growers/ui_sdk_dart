@@ -266,7 +266,7 @@ class _Carousel extends State<SdkCarousel> {
   Component build(BuildContext context) {
     final m = component.controller;
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       m,
       component: 'carousel',
       extraActions: m.observationActions,

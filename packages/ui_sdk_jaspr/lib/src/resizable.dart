@@ -191,7 +191,7 @@ class _ResizableState extends State<SdkResizable> {
   Component build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: component.label,
     );
     return div(

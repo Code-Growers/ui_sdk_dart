@@ -63,7 +63,7 @@ class _ListboxState extends State<SdkListbox> {
   Component build(BuildContext context) {
     final c = component.controller;
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       c,
       items: () => c.options.map(
         (option) =>

@@ -141,6 +141,18 @@ class AgentResult {
   final int completed;
 }
 
+/// A live position comparable with others of the same type in the same tree.
+abstract interface class ObservationPosition
+    implements Comparable<ObservationPosition> {
+  Object get tree;
+}
+
+/// Lets a renderer supply the current position of a mounted binding.
+mixin ObservationPlacement {
+  ObservationPosition? Function()? resolvePosition;
+  ObservationPosition? currentPosition() => resolvePosition?.call();
+}
+
 class ObservationRegistry {
   ObservationRegistry({this.confirmationTimeout = const Duration(minutes: 5)});
 
@@ -173,7 +185,37 @@ class ObservationRegistry {
       !_entries.containsKey(ref) &&
       !_entries.values.any((c) => c._matchesLabel(ref));
 
-  List<ObservedControl> get controls => List.unmodifiable(_entries.values);
+  List<ObservedControl> get controls {
+    final ordered = _entries.values.toList();
+    // Only reorder entries that share a rendered tree. Headless entries and
+    // controls from other trees retain their registration slots.
+    final groups =
+        <(Type, Object), List<({int index, ObservationPosition position})>>{};
+    for (final (index, control) in ordered.indexed) {
+      final position = control._resolvePosition?.call();
+      if (position != null) {
+        final group = groups.putIfAbsent((
+          position.runtimeType,
+          position.tree,
+        ), () => []);
+        group.add((index: index, position: position));
+      }
+    }
+    for (final group in groups.values) {
+      if (group.length < 2) continue;
+      final sorted = group.toList()
+        ..sort((a, b) {
+          final order = a.position.compareTo(b.position);
+          return order == 0 ? a.index.compareTo(b.index) : order;
+        });
+      final controls = [for (final item in sorted) ordered[item.index]];
+      for (final (i, item) in group.indexed) {
+        ordered[item.index] = controls[i];
+      }
+    }
+    return List.unmodifiable(ordered);
+  }
+
   ObservedControl? lookup(String ref) => _entries[ref];
 
   ObservedControl attach(
@@ -182,6 +224,7 @@ class ObservationRegistry {
     String? Function()? resolveLabel,
     String? Function()? resolvePlaceholder,
     String? Function()? resolveRow,
+    ObservationPosition? Function()? resolvePosition,
     List<String> Function()? resolveSections,
     bool secret = false,
     bool Function()? resolveSecret,
@@ -203,6 +246,7 @@ class ObservationRegistry {
       resolveLabel,
       resolvePlaceholder,
       resolveRow,
+      resolvePosition,
       resolveSections,
       secret || component == 'password-input' || component == 'otp-input',
       resolveSecret,
@@ -370,6 +414,7 @@ class ObservedControl {
     this._resolveLabel,
     this._resolvePlaceholder,
     this._resolveRow,
+    this._resolvePosition,
     this._resolveSections,
     this._secret,
     this._resolveSecret,
@@ -386,6 +431,7 @@ class ObservedControl {
   final String ref, component;
   final String? _label;
   final String? Function()? _resolveLabel, _resolvePlaceholder, _resolveRow;
+  final ObservationPosition? Function()? _resolvePosition;
   final List<String> Function()? _resolveSections;
   List<String> get _sections => _resolveSections?.call() ?? const [];
   String? get _qualifiedControlLabel => _qualifiedLabel(label, _sections);
@@ -701,7 +747,7 @@ class SdkHistory with ControllerNotifications {
 }
 
 /// Exposes a renderer's native activation through the scoped agent registry.
-class ButtonObservationBinding {
+class ButtonObservationBinding with ObservationPlacement {
   (ObservationRegistry, String?, bool, String?)? _identity;
   ObservedControl? _entry;
   late bool Function() _available;
@@ -747,6 +793,7 @@ class ButtonObservationBinding {
         final resolveLabel = _resolveLabel;
         return resolveLabel == null ? label : resolveLabel();
       },
+      resolvePosition: currentPosition,
       resolveRow: () => _resolveRow?.call(),
       resolveSections: () => _resolveSections?.call() ?? const [],
       hidden: () => _hidden?.call() ?? false,
@@ -780,7 +827,7 @@ bool _sameObservedValue(Object? a, Object? b) {
 
 /// Exposes the mounted renderer's value through its ordinary controller.
 /// List-valued getters may allocate a fresh immutable copy on every read.
-class ValueObservationBinding<T> {
+class ValueObservationBinding<T> with ObservationPlacement {
   (
     ObservationRegistry,
     ControllerNotifications,
@@ -893,6 +940,7 @@ class ValueObservationBinding<T> {
       },
       resolveSections: () => _resolveSections?.call() ?? const [],
       resolvePlaceholder: () => _resolvePlaceholder?.call(),
+      resolvePosition: currentPosition,
       resolveRow: () => _resolveRow?.call(),
       resolveSecret: () => _resolveSecret?.call() == true,
       canReplaceSecretSelection: canReplaceSecretSelection == null

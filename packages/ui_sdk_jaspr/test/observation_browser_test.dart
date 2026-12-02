@@ -9,6 +9,81 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'snapshots follow live page order across native controls, nested components and shadow hosts',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final outer = AccordionController(['shipping'], initial: ['shipping']);
+      final inner = AccordionController(['express']);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkDomObservation(
+            id: 'page-order',
+            child: div(id: 'order-parent', [
+              button(
+                id: 'order-native',
+                attributes: {'data-agent-native': ''},
+                [.text('Start')],
+              ),
+              div(id: 'order-host', []),
+              SdkAccordion(
+                id: 'outer-accordion',
+                observationLabel: 'Help topics',
+                controller: outer,
+                triggerBuilder: (_, _) => .text('Shipping'),
+                panelBuilder: (_) => SdkAccordion(
+                  id: 'inner-accordion',
+                  observationLabel: 'Shipping regions',
+                  controller: inner,
+                  triggerBuilder: (_, _) => .text('Express'),
+                  panelBuilder: (_) => .text('Next day'),
+                ),
+              ),
+              SdkButton(
+                attributes: {'id': 'order-button'},
+                builder: (_) => .text('Finish'),
+                action: () {},
+              ),
+            ]),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      List<String?> names() =>
+          registry.snapshot().map((entry) => entry.label).toList();
+      final refs = {
+        for (final entry in registry.snapshot()) entry.label: entry.ref,
+      };
+      expect(names(), ['Start', 'Help topics', 'Shipping regions', 'Finish']);
+      web.Element el(String id) => web.document.getElementById(id)!;
+      final parent = el('order-parent'),
+          host = el('order-host'),
+          finish = el('order-button'),
+          start = el('order-native');
+      final buttonParent = finish.parentNode!,
+          buttonSibling = finish.nextSibling;
+      final shadow = host.attachShadow(web.ShadowRootInit(mode: 'open'));
+      final nestedHost = web.document.createElement('div');
+      shadow.appendChild(nestedHost);
+      final innerShadow = nestedHost.attachShadow(
+        web.ShadowRootInit(mode: 'open'),
+      );
+      try {
+        innerShadow.appendChild(finish);
+        expect(names(), ['Start', 'Finish', 'Help topics', 'Shipping regions']);
+        parent.appendChild(start);
+        expect(names(), ['Finish', 'Help topics', 'Shipping regions', 'Start']);
+        expect({
+          for (final entry in registry.query()) entry.label: entry.ref,
+        }, refs);
+      } finally {
+        parent.insertBefore(start, host);
+        buttonParent.insertBefore(finish, buttonSibling);
+      }
+    },
+  );
+
+  testClient(
     'row text distinguishes native and SDK buttons with the same label',
     (tester) async {
       final registry = ObservationRegistry();

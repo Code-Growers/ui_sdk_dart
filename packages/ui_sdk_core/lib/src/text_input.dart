@@ -121,7 +121,7 @@ enum TextareaSubmitShortcut {
 }
 
 /// Connects a mounted text editor to its nearest observation scope.
-class InputObservationBinding {
+class InputObservationBinding with ObservationPlacement {
   bool Function()? _locked, _resolveSecret;
   String? Function()? _resolvePlaceholder;
   (ObservationRegistry?, InputController, String, String?, bool)? _identity;
@@ -146,6 +146,7 @@ class InputObservationBinding {
     if (registry == null) return;
     final entry = registry.attach(
       component,
+      resolvePosition: currentPosition,
       label: label,
       secret: secret || controller is PasswordController,
       resolveSecret: () => _resolveSecret?.call() == true,

@@ -1,5 +1,5 @@
 import 'package:ui_sdk_core/ui_sdk_core.dart'
-    show ChangeSource, withChangeSource;
+    show ChangeSource, ObservationPosition, withChangeSource;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -103,4 +103,34 @@ web.Element? availablePopupTrigger(web.NodeList triggers) {
     if (canUsePopupTrigger(trigger)) return trigger;
   }
   return null;
+}
+
+/// Orders connected nodes through their shadow hosts as well as within a root.
+class DomObservationPosition implements ObservationPosition {
+  DomObservationPosition._(web.Node node)
+    : tree = node.ownerDocument!,
+      path = [node] {
+    for (var host = _shadowHost(node); host != null; host = _shadowHost(host)) {
+      path.insert(0, host);
+    }
+  }
+
+  static DomObservationPosition? of(web.Node? node) =>
+      node == null || !node.isConnected || node.ownerDocument == null
+      ? null
+      : DomObservationPosition._(node);
+
+  @override
+  final web.Document tree;
+  final List<web.Node> path;
+
+  @override
+  int compareTo(covariant DomObservationPosition other) {
+    for (var i = 0; i < path.length && i < other.path.length; i++) {
+      if (path[i] == other.path[i]) continue;
+      final order = path[i].compareDocumentPosition(other.path[i]);
+      return order & web.Node.DOCUMENT_POSITION_FOLLOWING != 0 ? -1 : 1;
+    }
+    return path.length.compareTo(other.path.length);
+  }
 }

@@ -329,6 +329,7 @@ class _NativeControl {
       },
       label: metadata.name,
       resolveLabel: () => nativeAccessibleName(node),
+      resolvePosition: () => DomObservationPosition.of(node),
       resolveRow: () => nativeObservationRow(node),
       resolveSections: () => nativeObservationSections(node),
       offLimits: metadata.offLimits,

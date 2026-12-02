@@ -215,7 +215,7 @@ class _Cropper extends State<SdkImageCropper> {
   Component build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: component.label,
     );
     final w = component,

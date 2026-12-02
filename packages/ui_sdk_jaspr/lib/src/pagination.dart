@@ -131,7 +131,7 @@ class _PaginationState extends State<SdkPagination> {
   Component build(BuildContext context) {
     final m = component.controller;
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       m,
       component: 'pagination',
       extraActions: m.observationActions,

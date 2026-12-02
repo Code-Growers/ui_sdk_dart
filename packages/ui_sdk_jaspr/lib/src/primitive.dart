@@ -1,5 +1,9 @@
 import 'package:jaspr/jaspr.dart';
+
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+import 'package:universal_web/web.dart' as web;
+
+import 'dom_tree.dart' show DomObservationPosition;
 
 class SdkObservationScope extends InheritedComponent {
   const SdkObservationScope({
@@ -10,9 +14,20 @@ class SdkObservationScope extends InheritedComponent {
   final ObservationRegistry registry;
   @override
   bool updateShouldNotify(SdkObservationScope old) => old.registry != registry;
-  static ObservationRegistry? of(BuildContext context) => context
-      .dependOnInheritedComponentOfExactType<SdkObservationScope>()
-      ?.registry;
+  static ObservationRegistry? of(
+    BuildContext context, {
+    ObservationPlacement? placement,
+    web.Node? Function()? anchor,
+  }) {
+    if (kIsWeb && placement != null && context is Element) {
+      placement.resolvePosition = () => DomObservationPosition.of(
+        anchor == null ? context.slot.target?.renderObject.node : anchor(),
+      );
+    }
+    return context
+        .dependOnInheritedComponentOfExactType<SdkObservationScope>()
+        ?.registry;
+  }
 }
 
 /// Mounts one primitive instance and renders its current parts on state changes.
@@ -64,7 +79,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    inheritedRegistry = SdkObservationScope.of(context);
+    inheritedRegistry = SdkObservationScope.of(context, placement: instance);
     bindObserver();
   }
 
@@ -86,6 +101,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     if (old.definition != component.definition) {
       detach();
       attach();
+      inheritedRegistry = SdkObservationScope.of(context, placement: instance);
       bindObserver();
     } else {
       bindObserver();

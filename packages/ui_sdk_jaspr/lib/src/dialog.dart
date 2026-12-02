@@ -319,7 +319,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: component.title,
       resolveRow: () => !kIsWeb
           ? null

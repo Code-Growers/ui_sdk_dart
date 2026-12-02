@@ -138,7 +138,11 @@ class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
   @override
   Component build(BuildContext context) {
     final w = component;
-    registry = SdkObservationScope.of(context);
+    registry = SdkObservationScope.of(
+      context,
+      placement: observation,
+      anchor: () => element.node.currentNode,
+    );
     if (kIsWeb && registry != null) {
       context.binding.addPostFrameCallback(bindObservation);
     } else {

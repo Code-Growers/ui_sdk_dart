@@ -82,7 +82,11 @@ class _InputState extends State<SdkInput> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    registry = SdkObservationScope.of(context);
+    registry = SdkObservationScope.of(
+      context,
+      placement: observation,
+      anchor: () => editorKey.currentNode,
+    );
     observe();
   }
 

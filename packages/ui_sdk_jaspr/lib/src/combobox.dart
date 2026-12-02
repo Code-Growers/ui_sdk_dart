@@ -422,7 +422,7 @@ class _SuggestionFormState extends State<_SuggestionForm> {
     if (kIsWeb) context.binding.addPostFrameCallback(validity);
     component.controller.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: component.label,
       resolvePlaceholder: () =>
           kIsWeb ? input?.getAttribute('placeholder') : component.placeholder,

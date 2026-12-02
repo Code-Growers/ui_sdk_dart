@@ -371,7 +371,7 @@ class _Navigation extends State<SdkNavigationMenu> {
   Component build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: component.label,
       resolveSections: () =>
           nativeObservationSections(observationRoot.currentNode),

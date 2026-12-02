@@ -2,12 +2,74 @@
 library;
 
 import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final closeFirst in [false, true]) {
+    testClient(
+      'exit measures rows added with the close (close first: $closeFirst)',
+      (tester) async {
+        final controller = CollapsibleController();
+        final css = web.HTMLStyleElement()
+          ..textContent = """
+        @keyframes row-fold { from { height:var(--collapsible-panel-height) } to { height:0 } }
+        #rows[data-ending-style] { animation:row-fold 30s linear; overflow:hidden }
+      """;
+        web.document.head!.append(css);
+        addTearDown(() => css.remove());
+        var rows = 2;
+        tester.pumpComponent(
+          StatefulBuilder(
+            builder: (_, setState) => div([
+              button(
+                id: 'close-rows',
+                onClick: () {
+                  if (closeFirst) controller.close();
+                  setState(() => rows++);
+                  if (!closeFirst) controller.close();
+                },
+                [.text('Finish')],
+              ),
+              SdkCollapsible(
+                id: 'rows',
+                defaultOpen: true,
+                controller: controller,
+                keepMounted: true,
+                trigger: .text('Details'),
+                content: div([
+                  for (var i = 0; i < rows; i++)
+                    div(
+                      attributes: {'style': 'height:28px'},
+                      [.text('Row $i')],
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+        );
+        await pumpEventQueue();
+        final el = web.document.getElementById('rows') as web.HTMLElement;
+        String height() =>
+            el.style.getPropertyValue('--collapsible-panel-height');
+        expect(height(), '56px');
+        (web.document.getElementById('close-rows') as web.HTMLElement).click();
+        await pumpEventQueue();
+        expect(height(), '84px');
+        final animations = el.getAnimations().toDart;
+        expect(animations, isNotEmpty);
+        for (final animation in animations) {
+          animation.finish();
+        }
+        await pumpEventQueue();
+        expect(el.hasAttribute('hidden'), isTrue);
+        expect(height(), '0px');
+      },
+    );
+  }
   testClient(
     'closing CSS animation retains the panel until completion, including after reopening',
     (tester) async {
@@ -70,9 +132,9 @@ void main() {
     );
     await pumpEventQueue();
     final panel = web.document.getElementById('panel')!;
-    final trigger =
-        web.document.querySelector('[aria-controls="panel"]')
-            as web.HTMLButtonElement;
+    final trigger = web.document.querySelector(
+      '[aria-controls="panel"]',
+    ) as web.HTMLButtonElement;
     expect(panel.getAttribute('hidden'), 'until-found');
     trigger.click();
     expect(c.isOpen, false);

@@ -3,6 +3,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('a closing collapsible folds from the updated child height', (
+    tester,
+  ) async {
+    Widget view(bool open, double height) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: Center(
+        child: SdkCollapsible(
+          expanded: open,
+          duration: const Duration(milliseconds: 200),
+          trigger: const Text('Details'),
+          content: SizedBox(height: height, width: 40),
+        ),
+      ),
+    );
+    await tester.pumpWidget(view(true, 56));
+    final panel = find.byType(SizeTransition);
+    expect(tester.getSize(panel).height, 56);
+    await tester.pumpWidget(view(false, 84));
+    expect(tester.getSize(panel).height, 84);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getSize(panel).height, closeTo(42, 1));
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+  });
   testWidgets('accordion exit can reverse without a stale completion', (
     tester,
   ) async {

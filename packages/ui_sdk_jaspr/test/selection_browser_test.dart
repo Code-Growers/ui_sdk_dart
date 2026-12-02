@@ -8,6 +8,52 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('Alt-arrow leaves tabs and radio choices with the browser', (
+    tester,
+  ) async {
+    final tabs = TabsController(['first', 'second']);
+    final radio = RadioController(['first', 'second'], initial: 'first');
+    tester.pumpComponent(
+      div([
+        SdkTabs(
+          id: 'alt-tabs',
+          label: 'Pages',
+          controller: tabs,
+          tabLabel: (value) => value,
+          panel: (value) => .text(value),
+        ),
+        SdkRadioGroup(
+          id: 'alt-radio',
+          controller: radio,
+          itemBuilder: (value, _) => .text(value),
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    for (final (id, value) in [
+      ('alt-tabs-tab-first', () => tabs.focused),
+      ('alt-radio-radio-0', () => radio.value),
+    ]) {
+      final node = web.document.getElementById(id) as web.HTMLElement;
+      node.focus();
+      bool right(bool alt) => node.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: 'ArrowRight',
+            bubbles: true,
+            cancelable: true,
+            altKey: alt,
+          ),
+        ),
+      );
+      expect(right(true), isTrue);
+      expect(value(), 'first');
+      expect(right(false), isFalse);
+      expect(value(), 'second');
+    }
+  });
+
   testClient(
     'tab icons mirror in RTL and panels can opt into retained content',
     (tester) async {

@@ -124,6 +124,7 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
             press();
             return KeyEventResult.handled;
           }
+          if (HardwareKeyboard.instance.isAltPressed) return KeyEventResult.ignored;
           final rtl = Directionality.of(context) == TextDirection.rtl;
           final delta = {
             LogicalKeyboardKey.home: -1,

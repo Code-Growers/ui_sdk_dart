@@ -60,6 +60,7 @@ The next comparison target is upstream main at `aba5a0ef85cc9eab6c55b237b4012e36
 
 | Upstream | Dart behavior |
 | --- | --- |
+| `16bf264` | Jaspr and Flutter tabs, radios and segmented controls leave Alt-arrow navigation to the browser or operating system. Ordinary arrow keys continue to move focus and selection according to the control’s activation mode. |
 | `dc96653` | Shortcut alternatives share one handler. ARIA lists every combination and the hint displays the first. In a text editor, the default accepts a command modifier, and explicit `allowInInput` enables or suppresses all alternatives. |
 | `4a222ce` | Scroll Area keeps a viewport with no overflow out of the tab order. An overflowing viewport supplies a stop while it has no focusable content. Chrome and Firefox cover resizing, adding and disabling controls, inert content, and an authored tab index. |
 | `b0c2c58` | `matchesSheet()` exposes the same media query that Jaspr and Flutter web popups use on open. The browser test changes the query result during an open Combobox and checks the next opening. |

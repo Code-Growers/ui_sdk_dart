@@ -178,6 +178,7 @@ class _TabsState extends State<SdkTabs> {
             activate();
             return KeyEventResult.handled;
           }
+          if (HardwareKeyboard.instance.isAltPressed) return KeyEventResult.ignored;
           final name = {
             LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
             LogicalKeyboardKey.arrowRight: 'ArrowRight',

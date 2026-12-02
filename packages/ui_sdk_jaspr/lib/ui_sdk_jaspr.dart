@@ -196,6 +196,7 @@ class _TabsState extends State<SdkTabs> {
                 'focus': (_) => tabs.didFocus(v),
                 'keydown': (event) {
                   final key = event as web.KeyboardEvent;
+                  if (key.altKey || key.defaultPrevented || key.isComposing) return;
                   final direction = tabs.movementForKey(
                     key.key,
                     rtl: (key.currentTarget as web.Element).matches(

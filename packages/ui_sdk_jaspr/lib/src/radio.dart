@@ -175,6 +175,7 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
             },
             'keydown': (e) {
               final event = e as web.KeyboardEvent;
+              if (event.altKey || event.defaultPrevented || event.isComposing) return;
               final rtl =
                   web.window
                       .getComputedStyle(event.currentTarget as web.Element)

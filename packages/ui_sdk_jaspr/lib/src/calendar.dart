@@ -4,8 +4,9 @@ import 'package:universal_web/web.dart' as web;
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'controller_view.dart';
+import 'dom_tree.dart' show pageLocale;
 
-class SdkCalendar extends StatelessComponent {
+class SdkCalendar extends StatefulComponent {
   const SdkCalendar({
     super.key,
     required this.id,
@@ -13,12 +14,13 @@ class SdkCalendar extends StatelessComponent {
     CalendarLabels? labels,
     this.dayBuilder,
     this.observe = true,
+    this.inheritLocale = true,
     this.label,
     this.monthSelectLabel,
     this.yearSelectLabel,
   }) : _labels = labels;
   final String id;
-  final bool observe;
+  final bool observe, inheritLocale;
   final String? label;
   final String? monthSelectLabel, yearSelectLabel;
   final CalendarController controller;
@@ -129,7 +131,12 @@ class SdkCalendar extends StatelessComponent {
   }
 
   @override
-  Component build(BuildContext context) => ControllerView<List<String>>(
+  State<SdkCalendar> createState() => _CalendarState();
+
+  Component _view(
+    BuildContext context,
+    GlobalNodeKey<web.HTMLElement> root,
+  ) => ControllerView<List<String>>(
     controller: controller,
     bindObservation: observe
         ? (binding, registry) =>
@@ -137,7 +144,7 @@ class SdkCalendar extends StatelessComponent {
         : null,
     builder: () {
       final c = controller;
-      return div(id: id, [
+      return div(key: root, id: id, [
         button(
           type: ButtonType.button,
           disabled: !c.canPage(-1),
@@ -198,4 +205,23 @@ class SdkCalendar extends StatelessComponent {
       ]);
     },
   );
+}
+
+class _CalendarState extends State<SdkCalendar> {
+  final root = GlobalNodeKey<web.HTMLElement>();
+
+  @override
+  Component build(BuildContext context) {
+    if (kIsWeb &&
+        component.inheritLocale &&
+        component.controller.locale == null) {
+      context.binding.addPostFrameCallback(() {
+        final node = root.currentNode;
+        if (mounted && node != null && component.inheritLocale) {
+          component.controller.setInheritedLocale(pageLocale(node));
+        }
+      });
+    }
+    return component._view(context, root);
+  }
 }

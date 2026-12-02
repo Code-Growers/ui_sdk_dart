@@ -323,6 +323,7 @@ class _PickerState extends State<SdkDatePicker> {
                                 group: this,
                                 child: SdkCalendar(
                                   autofocus: true,
+                                  inheritLocale: false,
                                   observe: false,
                                   controller: c.calendar,
                                   labels: widget.labels,

@@ -1,11 +1,38 @@
 @TestOn('browser')
 library;
 
+import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'standalone calendar inherits week start and language from its ancestor',
+    (tester) async {
+      final c = CalendarController(today: DateTime.utc(2026, 10, 16));
+      tester.pumpComponent(
+        div(
+          attributes: {'lang': 'de_DE.UTF-8'},
+          [SdkCalendar(id: 'local', controller: c)],
+        ),
+      );
+      await pumpEventQueue();
+      expect(c.weekStartsOn, 1);
+      expect(
+        web.document
+            .querySelector('#local [role=grid]')!
+            .getAttribute('aria-label'),
+        'Oktober 2026',
+      );
+      expect(
+        web.document
+            .getElementById('local-2026-10-16')!
+            .getAttribute('aria-label'),
+        'Freitag, 16. Oktober 2026',
+      );
+    },
+  );
   testClient('multiple calendar grids share one keyboard focus target', (
     tester,
   ) async {

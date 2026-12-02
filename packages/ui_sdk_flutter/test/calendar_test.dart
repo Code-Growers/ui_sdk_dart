@@ -6,6 +6,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('standalone calendar adopts the locale of its widget tree', (
+    tester,
+  ) async {
+    final c = CalendarController(today: DateTime.utc(2026, 10, 16));
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff222222),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (context, _, __) => Localizations.override(
+            context: context,
+            locale: const Locale('de'),
+            child: SdkCalendar(controller: c),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(c.weekStartsOn, 1);
+    expect(find.text('Oktober 2026'), findsOneWidget);
+    expect(find.bySemanticsLabel('Freitag, 16. Oktober 2026'), findsOneWidget);
+  });
   testWidgets(
     'hover and keys preview a valid range without publishing a value',
     (tester) async {

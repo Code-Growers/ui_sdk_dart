@@ -14,12 +14,13 @@ class SdkCalendar extends StatefulWidget {
     CalendarLabels? labels,
     this.dayBuilder,
     this.observe = true,
+    this.inheritLocale = true,
     this.autofocus = false,
     this.label,
     this.monthSelectLabel,
     this.yearSelectLabel,
   }) : _labels = labels;
-  final bool observe, autofocus;
+  final bool observe, autofocus, inheritLocale;
   final String? label;
   final String? monthSelectLabel, yearSelectLabel;
   final CalendarController controller;
@@ -37,6 +38,27 @@ class _CalendarState extends State<SdkCalendar> {
   void initState() {
     super.initState();
     if (widget.autofocus) restoreDayFocus();
+  }
+
+  void readLocale() {
+    if (widget.inheritLocale && c.locale == null) {
+      c.setInheritedLocale(
+        Localizations.maybeLocaleOf(context)?.toLanguageTag(),
+      );
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    readLocale();
+  }
+
+  @override
+  void didUpdateWidget(SdkCalendar old) {
+    super.didUpdateWidget(old);
+    if (old.controller != c || old.inheritLocale != widget.inheritLocale)
+      readLocale();
   }
 
   @override

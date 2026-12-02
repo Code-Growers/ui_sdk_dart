@@ -347,6 +347,7 @@ class _PickerState extends State<SdkDatePicker> {
                     [.text(preset.label)],
                   ),
                 SdkCalendar(
+                  inheritLocale: false,
                   observe: false,
                   id: '$id-calendar',
                   controller: c.calendar,

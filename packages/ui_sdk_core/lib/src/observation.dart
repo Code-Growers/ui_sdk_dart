@@ -275,12 +275,33 @@ class ObservationRegistry {
     String query = '',
     String? component,
     int itemLimit = 20,
-  }) => this.query(text: query, component: component, itemLimit: itemLimit);
+  }) => _find(
+    text: query,
+    component: component,
+    itemLimit: itemLimit,
+    matchItems: false,
+  );
 
   /// Finds mounted controls and, within a control, pages through matching options.
   /// A scoped query returns up to 50 items by default, after skipping [from] matches.
   List<AgentComponent> query({
     String text = '',
+    String? component,
+    String? within,
+    int? from,
+    int? itemLimit,
+  }) => _find(
+    text: text,
+    component: component,
+    within: within,
+    from: from,
+    itemLimit: itemLimit,
+    matchItems: true,
+  );
+
+  List<AgentComponent> _find({
+    required String text,
+    required bool matchItems,
     String? component,
     String? within,
     int? from,
@@ -296,25 +317,32 @@ class ObservationRegistry {
       );
     }
     final term = _foldAgentText(text);
-    return List.unmodifiable([
-      for (final control in controls)
-        if (!control.hidden &&
-            (component == null || component == control.component) &&
-            (within == null ||
-                control.ref == within ||
-                control._matchesLabel(within)) &&
-            (within != null ||
-                term.isEmpty ||
-                _foldAgentText(
-                  '${control._qualifiedControlLabel ?? ''} ${control.row ?? ''} ${control.component} ${control.ref}',
-                ).contains(term)))
-          control._snapshot(
-            itemLimit: itemLimit ?? (within == null ? null : 50),
-            from: from ?? 0,
-            itemQuery: within == null ? '' : term,
-            within: within != null,
-          ),
-    ]);
+    final results = <AgentComponent>[];
+    for (final control in controls) {
+      if (control.hidden || component != null && component != control.component)
+        continue;
+      if (within != null &&
+          within != control.ref &&
+          !control._matchesLabel(within))
+        continue;
+      final named =
+          within != null ||
+          term.isEmpty ||
+          _foldAgentText(
+            '${control._qualifiedControlLabel ?? ''} ${control.row ?? ''} ${control.component} ${control.ref}',
+          ).contains(term);
+      if (!named && !matchItems) continue;
+      final searchOptions = within != null || !named;
+      final page = control._itemPage(
+        itemLimit: itemLimit ?? (searchOptions ? 50 : null),
+        from: from ?? 0,
+        itemQuery: searchOptions ? term : '',
+        useData: searchOptions,
+      );
+      if (named || page.items.isNotEmpty || page.more > 0)
+        results.add(control._snapshot(page: page));
+    }
+    return List.unmodifiable(results);
   }
 
   /// Executes in order and reports how many steps ran before a refusal.
@@ -505,14 +533,14 @@ class ObservedControl {
     return {'setValue': (args) => guard() ? replace(args) : false};
   }
 
-  AgentComponent _snapshot({
+  ({List<AgentItem> items, int more}) _itemPage({
     int? itemLimit,
     String itemQuery = '',
     int from = 0,
-    bool within = false,
+    bool useData = false,
   }) {
     Iterable<AgentItem> availableItems() =>
-        (within ? null : _renderedItems?.call()) ?? _items?.call() ?? const [];
+        (useData ? null : _renderedItems?.call()) ?? _items?.call() ?? const [];
     final page = <AgentItem>[];
     var more = 0;
     if (!secret) {
@@ -531,6 +559,11 @@ class ObservedControl {
         }
       }
     }
+    return (items: page, more: more);
+  }
+
+  AgentComponent _snapshot({({List<AgentItem> items, int more})? page}) {
+    final visible = page ?? _itemPage();
     final state = secret
         ? const {'value': '[redacted]'}
         : _read?.call() ?? const <String, Object?>{};
@@ -550,8 +583,8 @@ class ObservedControl {
           : placeholder,
       sections: _sections,
       row: row,
-      items: page,
-      moreItems: more,
+      items: visible.items,
+      moreItems: visible.more,
     );
   }
 

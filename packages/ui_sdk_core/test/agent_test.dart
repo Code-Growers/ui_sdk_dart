@@ -416,6 +416,44 @@ void main() {
   );
 
   test(
+    'an unscoped query finds matching options without reading private lists',
+    () {
+      final registry = ObservationRegistry();
+      final list = registry.attach(
+        'select',
+        label: 'Places',
+        items: () => const [
+          AgentItem('prg', 'Staré Město'),
+          AgentItem('brn', 'Brno'),
+        ],
+      );
+      registry.attach(
+        'select',
+        label: 'Secret',
+        secret: true,
+        items: () => throw StateError('private read'),
+      );
+      registry.attach(
+        'select',
+        label: 'Hidden',
+        offLimits: true,
+        items: () => throw StateError('hidden read'),
+      );
+      registry.attach('input', label: 'Město', read: () => {'value': ''});
+      final matches = registry.query(text: 'mesto');
+      expect(matches.map((entry) => entry.label), ['Places', 'Město']);
+      expect(matches.first.items.single.value, 'prg');
+      expect(
+        registry.query(text: 'brn', component: 'select').single.ref,
+        list.ref,
+      );
+      expect(registry.query(text: 'brn', component: 'input'), isEmpty);
+      expect(registry.snapshot(query: 'mesto').single.label, 'Město');
+      expect(registry.query(text: 'unknown'), isEmpty);
+    },
+  );
+
+  test(
     'snapshot limits options and queries live items without disclosing secret lists',
     () {
       final registry = ObservationRegistry();

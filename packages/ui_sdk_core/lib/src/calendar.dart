@@ -393,8 +393,13 @@ class CalendarController with ControllerNotifications {
     if (_updatePreview(day)) notifyListeners();
   }
 
+  bool inBounds(DateTime date) {
+    final day = civilDate(date);
+    return day == _bound(day);
+  }
+
   bool isAvailable(DateTime day) =>
-      !disabled && day == _bound(day) && unavailable?.call(day) != true;
+      !disabled && inBounds(day) && unavailable?.call(day) != true;
 
   bool isPickable(DateTime day) {
     if (!isAvailable(day)) return false;
@@ -618,7 +623,7 @@ class CalendarController with ControllerNotifications {
 
   bool press(DateTime date) {
     final day = civilDate(date);
-    if (disabled) return false;
+    if (disabled || !inBounds(day)) return false;
     if (day != focused &&
         !focus(day, reason: CalendarNavigationReason.itemPress))
       return false;

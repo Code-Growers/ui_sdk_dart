@@ -7,6 +7,44 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('pressing dates beyond the bounds preserves keyboard focus', (
+    tester,
+  ) async {
+    final today = DateTime.utc(2026, 10, 16);
+    final c = CalendarController(
+      today: today,
+      min: DateTime.utc(2026, 10, 10),
+      max: DateTime.utc(2026, 10, 20),
+    );
+    tester.pumpComponent(SdkCalendar(id: 'bounded', controller: c));
+    await pumpEventQueue();
+    final active =
+        web.document.getElementById('bounded-2026-10-16') as web.HTMLElement;
+    active.focus();
+    for (final n in ['09', '21']) {
+      final blocked =
+          web.document.getElementById('bounded-2026-10-$n') as web.HTMLElement;
+      expect(
+        blocked.dispatchEvent(
+          web.MouseEvent(
+            'mousedown',
+            web.MouseEventInit(cancelable: true, bubbles: true),
+          ),
+        ),
+        false,
+      );
+      blocked.click();
+      await pumpEventQueue();
+      expect(c.focused, today);
+      expect(c.value, isEmpty);
+      expect(web.document.activeElement, active);
+    }
+    active.dispatchEvent(
+      web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'ArrowRight')),
+    );
+    await pumpEventQueue();
+    expect(web.document.activeElement?.id, 'bounded-2026-10-17');
+  });
   testClient(
     'standalone calendar inherits week start and language from its ancestor',
     (tester) async {

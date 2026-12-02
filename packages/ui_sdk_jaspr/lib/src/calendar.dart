@@ -58,6 +58,7 @@ class SdkCalendar extends StatefulComponent {
           },
           onClick: () => c.press(date),
           events: {
+            if (!c.inBounds(date)) 'mousedown': (e) => e.preventDefault(),
             if (c.mode == CalendarMode.range)
               'pointerenter': (_) => c.previewRangeTo(date),
             'keydown': (e) {

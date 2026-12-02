@@ -6,6 +6,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'a tap on an out-of-bounds date leaves arrow navigation on the active day',
+    (tester) async {
+      final c = CalendarController(
+        today: DateTime.utc(2026, 10, 16),
+        min: DateTime.utc(2026, 10, 10),
+        max: DateTime.utc(2026, 10, 20),
+        showOutsideDays: false,
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(child: SdkCalendar(controller: c, autofocus: true)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final n in ['9', '21']) {
+        await tester.tap(find.text(n));
+        await tester.pumpAndSettle();
+        expect(c.value, isEmpty);
+        expect(c.focused.day, 16);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(c.value, [DateTime.utc(2026, 10, 17)]);
+    },
+  );
   testWidgets('standalone calendar adopts the locale of its widget tree', (
     tester,
   ) async {

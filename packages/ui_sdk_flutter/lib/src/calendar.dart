@@ -78,6 +78,7 @@ class _CalendarState extends State<SdkCalendar> {
   Widget cell(DateTime day, DateTime month) {
     if (!c.showsCell(day, month)) return const SizedBox.shrink();
     final node = nodes.putIfAbsent(day, FocusNode.new);
+    final focusable = !c.disabled && c.inBounds(day);
     final selected = c.isSelected(day), enabled = c.isPickable(day);
     void press() {
       node.requestFocus();
@@ -94,7 +95,7 @@ class _CalendarState extends State<SdkCalendar> {
       onTap: enabled && !c.readOnly ? press : null,
       child: Focus(
         focusNode: node,
-        canRequestFocus: !c.disabled,
+        canRequestFocus: focusable,
         skipTraversal: c.focused != day,
         onFocusChange: (_) {
           if (mounted) setState(() {});
@@ -131,7 +132,7 @@ class _CalendarState extends State<SdkCalendar> {
         child: GestureDetector(
           excludeFromSemantics: true,
           behavior: HitTestBehavior.opaque,
-          onTap: c.disabled ? null : press,
+          onTap: focusable ? press : null,
           child: ExcludeSemantics(
             child:
                 widget.dayBuilder?.call(day, selected, node.hasFocus) ??

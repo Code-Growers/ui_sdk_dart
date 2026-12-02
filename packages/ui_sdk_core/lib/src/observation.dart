@@ -96,6 +96,7 @@ class AgentComponent {
     Iterable<String> actions,
     this.confirm, {
     this.placeholder,
+    this.row,
     Iterable<AgentItem> items = const [],
     this.moreItems = 0,
     Iterable<String> sections = const [],
@@ -104,7 +105,7 @@ class AgentComponent {
        state = Map.unmodifiable(state),
        actions = List.unmodifiable(actions);
   final String ref, component;
-  final String? label, confirm, placeholder;
+  final String? label, confirm, placeholder, row;
   final Map<String, Object?> state;
   final List<String> actions, sections;
 
@@ -174,6 +175,7 @@ class ObservationRegistry {
     String? label,
     String? Function()? resolveLabel,
     String? Function()? resolvePlaceholder,
+    String? Function()? resolveRow,
     List<String> Function()? resolveSections,
     bool secret = false,
     bool Function()? resolveSecret,
@@ -194,6 +196,7 @@ class ObservationRegistry {
       label,
       resolveLabel,
       resolvePlaceholder,
+      resolveRow,
       resolveSections,
       secret || component == 'password-input' || component == 'otp-input',
       resolveSecret,
@@ -236,7 +239,7 @@ class ObservationRegistry {
             (within != null ||
                 term.isEmpty ||
                 foldText(
-                  '${control._qualifiedControlLabel ?? ''} ${control.component} ${control.ref}',
+                  '${control._qualifiedControlLabel ?? ''} ${control.row ?? ''} ${control.component} ${control.ref}',
                 ).contains(term)))
           control._snapshot(
             itemLimit: itemLimit,
@@ -360,6 +363,7 @@ class ObservedControl {
     this._label,
     this._resolveLabel,
     this._resolvePlaceholder,
+    this._resolveRow,
     this._resolveSections,
     this._secret,
     this._resolveSecret,
@@ -375,14 +379,20 @@ class ObservedControl {
   final ObservationRegistry _registry;
   final String ref, component;
   final String? _label;
-  final String? Function()? _resolveLabel, _resolvePlaceholder;
+  final String? Function()? _resolveLabel, _resolvePlaceholder, _resolveRow;
   final List<String> Function()? _resolveSections;
   List<String> get _sections => _resolveSections?.call() ?? const [];
   String? get _qualifiedControlLabel => _qualifiedLabel(label, _sections);
 
+  String? get row {
+    final resolve = _resolveRow;
+    return resolve == null || secret ? null : resolve();
+  }
+
   bool _matchesLabel(String target) {
     final name = label;
     return name == target ||
+        (target.isNotEmpty && row == target) ||
         target.contains(' > ') && _qualifiedLabel(name, _sections) == target;
   }
 
@@ -443,6 +453,7 @@ class ObservedControl {
           ? null
           : placeholder,
       sections: _sections,
+      row: row,
       items: matching.take(limit),
       moreItems: matching.length > limit ? matching.length - limit : 0,
     );
@@ -767,7 +778,7 @@ class ValueObservationBinding<T> {
   late T Function() _read;
   Object? Function(Object?)? _normalizeValue;
   Iterable<AgentItem> Function()? _items;
-  String? Function()? _resolveLabel, _resolvePlaceholder;
+  String? Function()? _resolveLabel, _resolvePlaceholder, _resolveRow;
   List<String> Function()? _resolveSections;
   late bool Function(T) _write;
   late bool Function() _locked;
@@ -789,6 +800,7 @@ class ValueObservationBinding<T> {
     String? label,
     String? Function()? resolveLabel,
     String? Function()? resolvePlaceholder,
+    String? Function()? resolveRow,
     List<String> Function()? resolveSections,
     Map<String, AgentMethod> Function()? extraActions,
     Iterable<AgentItem> Function()? items,
@@ -797,6 +809,7 @@ class ValueObservationBinding<T> {
     _items = items;
     _resolveLabel = resolveLabel;
     _resolvePlaceholder = resolvePlaceholder;
+    _resolveRow = resolveRow;
     _resolveSections = resolveSections;
     _read = read;
     _normalizeValue = normalizeValue;
@@ -862,6 +875,7 @@ class ValueObservationBinding<T> {
       },
       resolveSections: () => _resolveSections?.call() ?? const [],
       resolvePlaceholder: () => _resolvePlaceholder?.call(),
+      resolveRow: () => _resolveRow?.call(),
       resolveSecret: () => _resolveSecret?.call() == true,
       canReplaceSecretSelection: canReplaceSecretSelection == null
           ? null

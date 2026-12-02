@@ -1,15 +1,37 @@
 import 'popup_layout.dart' show popupPresentsAsSheet;
 import 'persistent_overlay.dart';
 import 'field.dart' show SdkFieldSet;
-import 'primitive.dart' show SdkObservationScope;
+import 'primitive.dart' show SdkObservationScope, SdkObservationRow;
+
 import 'dart:async';
+
 import 'shortcuts.dart';
+
 import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
 import 'controller_view.dart';
+
+String? _dialogRow(DialogController controller, BuildContext root) {
+  final triggers = controller.mountedTriggers.whereType<BuildContext>();
+  final active = controller.openingTrigger;
+  final anchors = triggers.contains(active)
+      ? [active as BuildContext]
+      : triggers.isEmpty
+      ? [root]
+      : triggers;
+  final rows = {
+    for (final anchor in anchors)
+      if (anchor.mounted)
+        anchor.getElementForInheritedWidgetOfExactType<SdkObservationRow>(),
+  };
+  final row = rows.singleOrNull?.widget as SdkObservationRow?;
+  return row == null || row.label.isEmpty ? null : row.label;
+}
 
 class SdkDialog<P, R> extends StatefulWidget {
   const SdkDialog({
@@ -442,6 +464,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       observation,
       SdkObservationScope.of(context),
       label: widget.title,
+      resolveRow: () => _dialogRow(c, context),
       payload: widget.payload,
       disabled: () => SdkFieldSet.disabledOf(context),
     );
@@ -477,6 +500,7 @@ class SdkDialogTrigger<P, R> extends StatefulWidget {
 
 class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
   void Function()? unregister;
+  late void Function() detachTrigger;
   final focus = FocusNode();
   void bind() {
     unregister?.call();
@@ -494,7 +518,8 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
         widget.controller.close(reason: PopupReason.shortcut);
       } else {
         focus.requestFocus();
-        widget.controller.open(
+        widget.controller.openFrom(
+          context,
           payload: widget.payload,
           reason: PopupReason.shortcut,
         );
@@ -506,17 +531,23 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
   @override
   void initState() {
     super.initState();
+    detachTrigger = widget.controller.registerTrigger(context);
     bind();
   }
 
   @override
   void didUpdateWidget(SdkDialogTrigger<P, R> old) {
     super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      detachTrigger();
+      detachTrigger = widget.controller.registerTrigger(context);
+    }
     if (old.shortcut != widget.shortcut) bind();
   }
 
   @override
   void dispose() {
+    detachTrigger();
     unregister?.call();
     focus.dispose();
     super.dispose();
@@ -528,13 +559,17 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
     builder: () => SdkActionControl(
       button: true,
       focusNode: focus,
-      expanded: widget.controller.isOpen,
+      expanded:
+          widget.controller.isOpen &&
+          (widget.controller.openingTrigger == null ||
+              widget.controller.openingTrigger == context),
       focusableWhenDisabled: widget.focusableWhenDisabled,
       activate: widget.disabled
           ? null
           : () {
               focus.requestFocus();
-              widget.controller.open(
+              widget.controller.openFrom(
+                context,
                 payload: widget.payload,
                 reason: PopupReason.triggerPress,
               );

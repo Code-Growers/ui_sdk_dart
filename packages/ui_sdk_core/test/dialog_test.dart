@@ -4,6 +4,38 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'controlled dialogs commit and release the trigger with their session',
+    () async {
+      final dialog = DialogController<String, void>(
+        controlledOpen: false,
+        onPayloadChange: (change) {
+          if (change.value == 'veto') change.cancel();
+        },
+      );
+      final first = Object(), second = Object();
+      final pending = dialog.openFrom(first, payload: 'file');
+      expect(dialog.openingTrigger, isNull);
+      dialog.syncOpen(true);
+      expect(dialog.openingTrigger, first);
+      dialog.openFrom(second, payload: 'veto');
+      expect(dialog.openingTrigger, first);
+      expect(dialog.payload, 'file');
+      dialog.openFrom(second, payload: 'file');
+      expect(dialog.openingTrigger, second);
+      dialog.close();
+      expect(dialog.openingTrigger, second);
+      dialog.syncOpen(false);
+      expect(dialog.openingTrigger, isNull);
+      await pending;
+      final cancelled = dialog.openFrom(first);
+      dialog.syncOpen(false);
+      await cancelled;
+      dialog.syncOpen(true);
+      expect(dialog.openingTrigger, isNull);
+    },
+  );
+
+  test(
     'controlled dialogs preserve payload and result through deferred and synchronous updates',
     () async {
       final reasons = <PopupReason>[];

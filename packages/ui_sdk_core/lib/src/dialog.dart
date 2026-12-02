@@ -49,6 +49,7 @@ class DialogController<P, R> with ControllerNotifications {
     ObservationRegistry? registry, {
     required String label,
     List<String> Function()? resolveSections,
+    String? Function()? resolveRow,
     P? payload,
     required bool Function() disabled,
     bool Function()? openFromTrigger,
@@ -59,6 +60,7 @@ class DialogController<P, R> with ControllerNotifications {
       component: observationComponent,
       label: label,
       resolveSections: resolveSections,
+      resolveRow: resolveRow,
       key: 'open',
       action: 'setOpen',
       read: () => isOpen,
@@ -74,6 +76,7 @@ class DialogController<P, R> with ControllerNotifications {
   final bool _controlled;
   Completer<PopupResult<R>>? _requestedSession;
   P? _requestedPayload;
+  Object? _requestedTrigger, _trigger;
   PopupResult<R>? _requestedClose;
   bool _changing = false;
   bool? _ownerUpdate;
@@ -91,6 +94,8 @@ class DialogController<P, R> with ControllerNotifications {
       _sessionNumber++;
       _session = _requestedSession ?? Completer<PopupResult<R>>();
       _requestedSession = null;
+      _trigger = _requestedTrigger;
+      _requestedTrigger = null;
       _payload = _requestedPayload;
       _requestedPayload = null;
       notifyListeners();
@@ -110,6 +115,7 @@ class DialogController<P, R> with ControllerNotifications {
   void _cancelOpen(PopupReason reason) {
     _requestedSession?.complete(PopupResult(reason, null));
     _requestedSession = null;
+    _requestedTrigger = null;
     _requestedPayload = null;
   }
 
@@ -219,14 +225,49 @@ class DialogController<P, R> with ControllerNotifications {
   bool get isOpen => _session != null;
   P? get payload => _payload;
 
+  /// The renderer trigger that owns the visible session, if it has one.
+  Object? get openingTrigger => _trigger;
+
+  final _triggers = <Object>{};
+  Iterable<Object> get mountedTriggers => _triggers.toList(growable: false);
+
+  /// Allows detached triggers to share the same dialog across renderer roots.
+  void Function() registerTrigger(Object trigger) {
+    _triggers.add(trigger);
+    return () {
+      _triggers.remove(trigger);
+      if (identical(_trigger, trigger)) _trigger = null;
+      if (identical(_requestedTrigger, trigger)) _requestedTrigger = null;
+    };
+  }
+
+  Object? _nextTrigger;
+
+  /// Runs the normal opening policy for a particular renderer trigger.
+  Future<PopupResult<R>>? openFrom(
+    Object trigger, {
+    P? payload,
+    PopupReason reason = PopupReason.triggerPress,
+  }) {
+    _nextTrigger = trigger;
+    try {
+      return open(payload: payload, reason: reason);
+    } finally {
+      _nextTrigger = null;
+    }
+  }
+
   /// A vetoed opening returns null. Repeat opens share the active close result.
   Future<PopupResult<R>>? open({
     P? payload,
     PopupReason reason = PopupReason.imperative,
   }) {
+    final trigger = _nextTrigger;
+    _nextTrigger = null;
     final existing = _session;
     if (existing != null) {
-      if (payload != null) _setPayload(payload, reason);
+      if (payload != null || trigger != null)
+        _setPayload(payload, reason, trigger: trigger);
       return popupResultFuture(existing.future);
     }
     if (_changing || !_request(true, reason)) return null;
@@ -237,12 +278,14 @@ class DialogController<P, R> with ControllerNotifications {
     if (_controlled) {
       _requestedSession = session;
       _requestedPayload = nextPayload;
+      _requestedTrigger = trigger;
       _applyOwnerUpdate();
     } else {
       prepareOpening();
       _sessionNumber++;
       _session = session;
       _payload = nextPayload;
+      _trigger = trigger;
       notifyListeners();
     }
     return popupResultFuture(session.future);
@@ -250,12 +293,18 @@ class DialogController<P, R> with ControllerNotifications {
 
   void setPayload(P? next) => _setPayload(next, PopupReason.imperative);
   bool updatePayload(P? next, PopupReason reason) => _setPayload(next, reason);
-  bool _setPayload(P? next, PopupReason reason) {
-    if (isOpen && _payload != next) {
+  bool _setPayload(P? next, PopupReason reason, {Object? trigger}) {
+    final session = _session;
+    if (session == null) return false;
+    final changed = _payload != next;
+    if (changed) {
       final change = ValueChange(next, reason);
       onPayloadChange?.call(change);
-      if (change.cancelled) return false;
+      if (change.cancelled || _session != session) return false;
+    }
+    if (changed || (trigger != null && trigger != _trigger)) {
       _payload = next;
+      if (trigger != null) _trigger = trigger;
       notifyListeners();
     }
     return isOpen;
@@ -306,6 +355,7 @@ class DialogController<P, R> with ControllerNotifications {
     _actionErrors.clear();
     _session = null;
     _payload = null;
+    _trigger = null;
     for (final child in _children.toList().reversed) {
       if (child.isOpen) child.close(reason: PopupReason.parentClose);
     }

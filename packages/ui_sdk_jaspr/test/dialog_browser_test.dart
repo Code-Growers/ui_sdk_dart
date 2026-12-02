@@ -11,6 +11,72 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('a shared dialog belongs to the row that opened it', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    final dialog = DialogController<String, void>();
+    Component row(String id, String file) => li([
+      span(id: 'name-$id', [.text(file)]),
+      span(attributes: {'data-agent-secret': ''}, [.text('Private detail')]),
+      SdkDialogTrigger(
+        id: id,
+        dialogId: 'delete',
+        label: 'Delete',
+        controller: dialog,
+        payload: 'same',
+      ),
+    ]);
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: div([
+          ul([row('report', 'Report.pdf'), row('assets', 'Assets.zip')]),
+          SdkDialog(
+            id: 'delete',
+            title: 'Delete file',
+            controller: dialog,
+            modal: false,
+            content: (_) => .text('Confirm deletion'),
+          ),
+        ]),
+      ),
+    );
+    await pumpEventQueue();
+    AgentComponent snapshot() => registry.snapshot(component: 'dialog').single;
+    void press(String id) =>
+        (web.document.getElementById(id) as web.HTMLElement).click();
+    expect(snapshot().row, isNull);
+    press('assets');
+    await pumpEventQueue();
+    final ref = snapshot().ref;
+    expect(snapshot().row, 'Assets.zip');
+    expect(registry.snapshot(query: 'Assets.zip').single.ref, ref);
+    expect(registry.snapshot(query: 'Private detail'), isEmpty);
+    Future<AgentStatus> close(String row) async => (await registry.act([
+      AgentStep(row, 'setOpen', [false]),
+    ])).status;
+    expect(await close('Report.pdf'), AgentStatus.unavailable);
+    final waiting = Completer<bool>();
+    final decision = registry.act([
+      AgentStep('Assets.zip', 'setOpen', [false]),
+    ], allow: (_, _) => waiting.future);
+    press('report');
+    waiting.complete(true);
+    expect((await decision).status, AgentStatus.unavailable);
+    expect(dialog.isOpen, isTrue);
+    expect(snapshot().row, 'Report.pdf');
+    final active = web.document.getElementById('report')!;
+    active.setAttribute('data-agent-secret', '');
+    expect(snapshot().row, isNull);
+    active.removeAttribute('data-agent-secret');
+    web.document.getElementById('name-report')!.textContent = 'Revised.pdf';
+    expect(await close('Report.pdf'), AgentStatus.unavailable);
+    expect(await close('Revised.pdf'), AgentStatus.completed);
+    expect(snapshot().row, isNull);
+    expect(snapshot().ref, ref);
+  });
+
   testClient(
     'a shared overlay host renders queued confirmations and notifications',
     (tester) async {

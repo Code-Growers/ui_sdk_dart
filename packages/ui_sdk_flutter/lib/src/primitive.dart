@@ -15,6 +15,18 @@ class SdkObservationScope extends InheritedWidget {
       ?.registry;
 }
 
+/// Supplies the record name for observed controls in a list or table row.
+class SdkObservationRow extends InheritedWidget {
+  const SdkObservationRow({
+    super.key,
+    required this.label,
+    required super.child,
+  });
+  final String label;
+  @override
+  bool updateShouldNotify(SdkObservationRow old) => label != old.label;
+}
+
 /// Mounts one primitive instance and renders its current parts on state changes.
 class SdkPrimitive<O, S, A, P> extends StatefulWidget {
   const SdkPrimitive({

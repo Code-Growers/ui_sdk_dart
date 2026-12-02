@@ -1,4 +1,5 @@
-import 'dom_observation.dart' show nativeObservationSections;
+import 'dom_observation.dart'
+    show nativeObservationSections, popupObservationRow;
 import 'portal.dart';
 import 'dialog_layer.dart';
 import 'dom_tree.dart';
@@ -320,6 +321,20 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       observation,
       SdkObservationScope.of(context),
       label: component.title,
+      resolveRow: () => !kIsWeb
+          ? null
+          : popupObservationRow(
+              observationRoot.currentNode,
+              c.mountedTriggers
+                  .whereType<GlobalNodeKey<web.HTMLButtonElement>>()
+                  .map((key) => key.currentNode)
+                  .nonNulls,
+              active: (c.openingTrigger is GlobalNodeKey<web.HTMLButtonElement>)
+                  ? (c.openingTrigger as GlobalNodeKey<web.HTMLButtonElement>)
+                        .currentNode
+                  : null,
+              content: element,
+            ),
       resolveSections: () =>
           nativeObservationSections(observationRoot.currentNode),
       payload: component.payload,
@@ -491,10 +506,10 @@ class SdkDialogTrigger<P, R> extends StatefulComponent {
 }
 
 class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
+  late void Function() detachTrigger;
+  final triggerKey = GlobalNodeKey<web.HTMLButtonElement>();
   late final key = ((web.KeyboardEvent event) {
-    final w = component,
-        keys = w.shortcut,
-        el = web.document.getElementById(w.id) as web.HTMLElement?;
+    final w = component, keys = w.shortcut, el = triggerKey.currentNode;
     if (keys == null ||
         el == null ||
         w.disabled ||
@@ -514,12 +529,17 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
       w.controller.close(reason: PopupReason.shortcut);
     else {
       el.focus();
-      w.controller.open(payload: w.payload, reason: PopupReason.shortcut);
+      w.controller.openFrom(
+        triggerKey,
+        payload: w.payload,
+        reason: PopupReason.shortcut,
+      );
     }
   }).toJS;
   @override
   void initState() {
     super.initState();
+    detachTrigger = component.controller.registerTrigger(triggerKey);
     if (kIsWeb && component.shortcut != null)
       web.document.addEventListener('keydown', key);
   }
@@ -527,6 +547,10 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
   @override
   void didUpdateComponent(SdkDialogTrigger<P, R> old) {
     super.didUpdateComponent(old);
+    if (old.controller != component.controller) {
+      detachTrigger();
+      detachTrigger = component.controller.registerTrigger(triggerKey);
+    }
     if (!kIsWeb) return;
     if (old.shortcut == null && component.shortcut != null)
       web.document.addEventListener('keydown', key);
@@ -536,6 +560,7 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
 
   @override
   void dispose() {
+    detachTrigger();
     if (kIsWeb) web.document.removeEventListener('keydown', key);
     super.dispose();
   }
@@ -546,12 +571,14 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
     return ControllerView(
       controller: w.controller,
       builder: () => button(
+        key: triggerKey,
         id: w.id,
         type: ButtonType.button,
         disabled: w.disabled && !w.focusableWhenDisabled,
         attributes: {
           'aria-haspopup': 'dialog',
-          'aria-expanded': '${w.controller.isOpen}',
+          'aria-expanded':
+              '${w.controller.isOpen && (w.controller.openingTrigger == null || w.controller.openingTrigger == triggerKey)}',
           'aria-controls': w.dialogId,
           'data-dialog-trigger': w.dialogId,
           if (w.disabled) 'aria-disabled': 'true',
@@ -563,12 +590,18 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
         },
         events: {
           agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {
-            if (!w.disabled) w.controller.open(payload: w.payload);
+            if (!w.disabled)
+              w.controller.openFrom(
+                triggerKey,
+                payload: w.payload,
+                reason: PopupReason.imperative,
+              );
           }),
         },
         onClick: () {
           if (!w.disabled)
-            w.controller.open(
+            w.controller.openFrom(
+              triggerKey,
               payload: w.payload,
               reason: PopupReason.triggerPress,
             );

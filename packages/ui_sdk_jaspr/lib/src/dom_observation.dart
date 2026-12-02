@@ -209,16 +209,82 @@ List<String> nativeObservationSections(web.HTMLElement? node) {
   return sections.reversed.toList();
 }
 
+web.NodeList? _labels(web.Element node) => switch (node.tagName) {
+  'INPUT' => (node as web.HTMLInputElement).labels,
+  'SELECT' => (node as web.HTMLSelectElement).labels,
+  'TEXTAREA' => (node as web.HTMLTextAreaElement).labels,
+  'BUTTON' => (node as web.HTMLButtonElement).labels,
+  _ => null,
+};
+
+/// Reads the surrounding record while excluding the popup, its triggers and
+/// their form labels. Multiple triggers must agree on one row, unless a
+/// particular trigger owns the current opening.
+String? popupObservationRow(
+  web.HTMLElement? root,
+  Iterable<web.Element> triggers, {
+  web.Element? active,
+  web.Element? content,
+}) {
+  if (root == null || !root.isConnected) return null;
+  final parts = triggers.where((node) => node.isConnected).toList();
+  final anchors = parts.contains(active)
+      ? [active!]
+      : parts.isEmpty
+      ? [root]
+      : parts;
+  if (anchors.any((node) => composedClosest(node, _privateNameSource) != null))
+    return null;
+  const records = 'li, tr, [role=row], [role=listitem]';
+  final rows = {for (final node in anchors) composedClosest(node, records)};
+  final row = rows.singleOrNull;
+  if (row == null ||
+      composedClosest(row, 'thead, $_privateNameSource, [hidden]') != null ||
+      row.querySelector(':scope > :not(th):not([role=columnheader])') == null &&
+          row.childElementCount > 0)
+    return null;
+  final own = <web.Element>{root, ...parts, ?content};
+  if (own.any((part) => part.contains(row))) return null;
+  for (final part in parts) {
+    final labels = _labels(part);
+    if (labels == null) continue;
+    for (var i = 0; i < labels.length; i++) {
+      own.add(labels.item(i) as web.Element);
+    }
+  }
+  final words = <String>[];
+  void visit(web.Node node) {
+    if (node.nodeType == 3) {
+      final word = node.textContent?.trim() ?? '';
+      if (word.isNotEmpty) words.add(word);
+      return;
+    }
+    if (node.isA<web.Element>()) {
+      final el = node as web.Element;
+      if (own.contains(el) ||
+          el.matches(
+            '$_privateNameSource, [hidden], [aria-hidden=true], input, select, textarea, script, style, template',
+          ))
+        return;
+    }
+    for (
+      var child = node.firstChild;
+      child != null;
+      child = child.nextSibling
+    ) {
+      visit(child);
+    }
+  }
+
+  visit(row);
+  final name = words.join(' ');
+  return name.isEmpty ? null : name.substring(0, name.length.clamp(0, 200));
+}
+
 String nativeAccessibleName(web.HTMLElement node) {
   final explicit = _explicitAccessibleName(node);
   if (explicit.isNotEmpty) return explicit;
-  final labels = switch (node.tagName) {
-    'INPUT' => (node as web.HTMLInputElement).labels,
-    'SELECT' => (node as web.HTMLSelectElement).labels,
-    'TEXTAREA' => (node as web.HTMLTextAreaElement).labels,
-    'BUTTON' => (node as web.HTMLButtonElement).labels,
-    _ => null,
-  };
+  final labels = _labels(node);
   final named = [
     if (labels != null)
       for (var i = 0; i < labels.length; i++)

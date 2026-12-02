@@ -1,10 +1,70 @@
 import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'a detached dialog uses the observation row of its opening trigger',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final dialog = DialogController<String, void>();
+      Widget trigger(String file) => SdkObservationRow(
+        label: file,
+        child: SdkDialogTrigger(
+          label: 'Delete $file',
+          payload: 'same',
+          controller: dialog,
+        ),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => SdkObservationScope(
+              registry: registry,
+              child: Column(
+                children: [
+                  trigger('Report.pdf'),
+                  trigger('Assets.zip'),
+                  SdkDialog(
+                    title: 'Delete file',
+                    controller: dialog,
+                    modal: false,
+                    content: (_) => const Text('Confirm'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      AgentComponent snapshot() =>
+          registry.snapshot(component: 'dialog').single;
+      expect(snapshot().row, isNull);
+      await tester.tap(find.text('Delete Assets.zip'));
+      await tester.pumpAndSettle();
+      expect(snapshot().row, 'Assets.zip');
+      expect(
+        (await registry.act([
+          AgentStep('Report.pdf', 'setOpen', [false]),
+        ])).status,
+        AgentStatus.unavailable,
+      );
+      expect(
+        (await registry.act([
+          AgentStep('Assets.zip', 'setOpen', [false]),
+        ])).status,
+        AgentStatus.completed,
+      );
+      await tester.pumpAndSettle();
+      expect(snapshot().row, isNull);
+    },
+  );
+
   testWidgets(
     'a shared overlay host renders queued confirmations and notifications',
     (tester) async {

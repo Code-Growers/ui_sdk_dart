@@ -39,6 +39,8 @@ void main() {
   testWidgets('second trigger reanchors one open popover without closing', (
     tester,
   ) async {
+    final registry = ObservationRegistry();
+    String? row() => registry.snapshot(component: 'popover').single.row;
     final changes = <bool>[];
     final c = PopoverController<String, String>(
       onOpenChange: (e) => changes.add(e.value),
@@ -47,41 +49,56 @@ void main() {
       WidgetsApp(
         color: const Color(0xffffffff),
         onGenerateRoute: (_) => PageRouteBuilder<void>(
-          pageBuilder: (_, __, ___) => Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SdkPopover(
-                  controller: c,
-                  trigger: 'First',
-                  label: 'Details',
-                  payload: 'A',
-                  gap: 0,
-                  align: PopupAlign.start,
-                  content: (p) => Text('Result $p'),
-                ),
-                const SizedBox(width: 50),
-                SdkPopoverTrigger(
-                  controller: c,
-                  payload: 'B',
-                  child: const Text('Second'),
-                ),
-              ],
+          pageBuilder: (_, __, ___) => SdkObservationScope(
+            registry: registry,
+            child: Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SdkObservationRow(
+                    label: 'First record',
+                    child: SdkPopover(
+                      controller: c,
+                      trigger: 'First',
+                      label: 'Details',
+                      payload: 'A',
+                      gap: 0,
+                      align: PopupAlign.start,
+                      content: (p) => Text('Result $p'),
+                    ),
+                  ),
+                  const SizedBox(width: 50),
+                  SdkObservationRow(
+                    label: 'Second record',
+                    child: SdkPopoverTrigger(
+                      controller: c,
+                      payload: 'B',
+                      child: const Text('Second'),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
+    expect(row(), isNull);
     await tester.tap(find.text('First'));
     await tester.pumpAndSettle();
+    expect(row(), 'First record');
     await tester.tap(find.text('Second'));
     await tester.pumpAndSettle();
     expect(changes, [true]);
     expect(c.payload, 'B');
+    expect(row(), 'Second record');
     expect(
       tester.getTopLeft(find.text('Result B')),
       tester.getBottomLeft(find.text('Second')),
     );
+    c.close();
+    await tester.pumpAndSettle();
+    expect(row(), isNull);
   });
 
   testWidgets(

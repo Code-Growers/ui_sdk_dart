@@ -102,40 +102,54 @@ void main() {
   testClient(
     'detached popover trigger takes over the session and receives focus on close',
     (tester) async {
+      final registry = ObservationRegistry();
+      String? row() => registry.snapshot(component: 'popover').single.row;
       final transitions = <bool>[];
       final c = PopoverController<String, String>(
         onOpenChange: (e) => transitions.add(e.value),
       );
       tester.pumpComponent(
-        div([
-          SdkPopover(
-            id: 'shared',
-            label: 'Info',
-            controller: c,
-            trigger: 'First',
-            payload: 'A',
-            content: (value) => span([.text(value!)]),
-          ),
-          SdkPopoverTrigger(
-            id: 'second',
-            popoverId: 'shared',
-            controller: c,
-            payload: 'B',
-            child: span([.text('Second')]),
-          ),
-        ]),
+        SdkObservationScope(
+          registry: registry,
+          child: ul([
+            li([
+              .text('First record'),
+              SdkPopover(
+                id: 'shared',
+                label: 'Info',
+                controller: c,
+                trigger: 'First',
+                payload: 'A',
+                content: (value) => span([.text(value!)]),
+              ),
+            ]),
+            li([
+              .text('Second record'),
+              SdkPopoverTrigger(
+                id: 'second',
+                popoverId: 'shared',
+                controller: c,
+                payload: 'B',
+                child: span([.text('Second')]),
+              ),
+            ]),
+          ]),
+        ),
       );
       await pumpEventQueue();
       final primary =
               web.document.getElementById('shared-trigger') as web.HTMLElement,
           second = web.document.getElementById('second') as web.HTMLElement;
+      expect(row(), isNull);
       primary.click();
       await pumpEventQueue();
+      expect(row(), 'First record');
       second.focus();
       second.click();
       await pumpEventQueue();
       expect(transitions, [true]);
       expect(c.payload, 'B');
+      expect(row(), 'Second record');
       expect(second.getAttribute('aria-expanded'), 'true');
       expect(primary.getAttribute('aria-expanded'), 'false');
       final panel = web.document.getElementById('shared') as web.HTMLElement;
@@ -143,6 +157,7 @@ void main() {
       c.close();
       await pumpEventQueue();
       expect(web.document.activeElement, second);
+      expect(row(), isNull);
     },
   );
 
@@ -207,9 +222,9 @@ void main() {
         ),
       );
       await pumpEventQueue();
-      final trigger =
-          web.document.getElementById('details-trigger')
-              as web.HTMLButtonElement;
+      final trigger = web.document.getElementById(
+        'details-trigger',
+      ) as web.HTMLButtonElement;
       trigger.focus();
       trigger.click();
       await pumpEventQueue();

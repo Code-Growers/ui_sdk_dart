@@ -1,11 +1,14 @@
 import 'control.dart' show SdkActionControl;
 
 import 'field.dart' show SdkFieldSet;
-import 'primitive.dart' show SdkObservationScope;
+import 'primitive.dart' show SdkObservationScope, SdkObservationRow;
 import 'popup_layout.dart';
 import 'shortcuts.dart';
+
 import 'package:flutter/gestures.dart';
+
 import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -159,6 +162,7 @@ class SdkHoverCard<P> extends SdkPopover<P, String> {
 
 class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     with SingleTickerProviderStateMixin {
+  late void Function() detachTrigger;
   final observation = ValueObservationBinding<bool>();
 
   late final animation = AnimationController(vsync: this);
@@ -282,6 +286,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
   @override
   void initState() {
     super.initState();
+    detachTrigger = c.registerTrigger(anchorKey);
     c.addListener(update);
     bindShortcut();
     FocusManager.instance.addListener(focusChanged);
@@ -296,6 +301,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     super.didUpdateWidget(old);
     if (old.triggerShortcut != widget.triggerShortcut) bindShortcut();
     if (old.controller != c) {
+      detachTrigger();
+      detachTrigger = c.registerTrigger(anchorKey);
       stopBridge();
       old.controller.removeListener(update);
       old.controller.unmount();
@@ -355,6 +362,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
 
   @override
   void dispose() {
+    detachTrigger();
     observation.dispose();
     revision++;
     animation.dispose();
@@ -393,6 +401,18 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
       SdkObservationScope.of(context),
       label: widget.label,
       payload: widget.payload,
+      resolveRow: () {
+        final active = c.isOpen ? c.activeTrigger : null;
+        final key = active is _ExternalAnchor ? active.key : active;
+        return SdkObservationRow.popupName(
+          context,
+          triggers: c.mountedTriggers
+              .whereType<GlobalKey>()
+              .map((key) => key.currentContext)
+              .nonNulls,
+          active: key is GlobalKey ? key.currentContext : null,
+        );
+      },
       disabled: () => widget.disabled || SdkFieldSet.disabledOf(context),
     );
     final w = widget;
@@ -704,6 +724,7 @@ class SdkPopoverTrigger<P, R> extends StatefulWidget {
 
 class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
   final anchor = _ExternalAnchor();
+  late void Function() detachTrigger;
   void refresh() => setState(() {});
   void press() {
     if (widget.disabled) return;
@@ -715,6 +736,7 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
   @override
   void initState() {
     super.initState();
+    detachTrigger = widget.controller.registerTrigger(anchor.key);
     widget.controller.addListener(refresh);
   }
 
@@ -722,6 +744,8 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
   void didUpdateWidget(SdkPopoverTrigger<P, R> old) {
     super.didUpdateWidget(old);
     if (old.controller != widget.controller) {
+      detachTrigger();
+      detachTrigger = widget.controller.registerTrigger(anchor.key);
       old.controller.removeListener(refresh);
       widget.controller.addListener(refresh);
     }
@@ -729,6 +753,7 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
 
   @override
   void dispose() {
+    detachTrigger();
     widget.controller.removeListener(refresh);
     anchor.focus.dispose();
     super.dispose();

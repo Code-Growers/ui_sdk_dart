@@ -16,23 +16,6 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'control.dart';
 import 'controller_view.dart';
 
-String? _dialogRow(DialogController controller, BuildContext root) {
-  final triggers = controller.mountedTriggers.whereType<BuildContext>();
-  final active = controller.openingTrigger;
-  final anchors = triggers.contains(active)
-      ? [active as BuildContext]
-      : triggers.isEmpty
-      ? [root]
-      : triggers;
-  final rows = {
-    for (final anchor in anchors)
-      if (anchor.mounted)
-        anchor.getElementForInheritedWidgetOfExactType<SdkObservationRow>(),
-  };
-  final row = rows.singleOrNull?.widget as SdkObservationRow?;
-  return row == null || row.label.isEmpty ? null : row.label;
-}
-
 class SdkDialog<P, R> extends StatefulWidget {
   const SdkDialog({
     super.key,
@@ -464,7 +447,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       observation,
       SdkObservationScope.of(context),
       label: widget.title,
-      resolveRow: () => _dialogRow(c, context),
+      resolveRow: () => SdkObservationRow.popupName(
+        context,
+        triggers: c.mountedTriggers.whereType<BuildContext>(),
+        active: c.openingTrigger,
+      ),
       payload: widget.payload,
       disabled: () => SdkFieldSet.disabledOf(context),
     );

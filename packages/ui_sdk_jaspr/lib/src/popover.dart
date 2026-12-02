@@ -1,4 +1,5 @@
-import 'dom_observation.dart' show nativeObservationSections;
+import 'dom_observation.dart'
+    show nativeObservationSections, popupObservationRow;
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
 import 'dom_tree.dart';
@@ -6,9 +7,12 @@ import 'portal.dart';
 import 'document_scroll_lock.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'disclosure_panel.dart' show waitForElementMotion;
+
 import 'package:jaspr/dom.dart';
+
 import 'controller_view.dart';
 import 'shortcuts.dart' show appleShortcuts, shortcutPress;
+
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
@@ -171,13 +175,11 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   PopoverController<P, R> get c => component.controller;
   web.HTMLElement? get panel =>
       web.document.getElementById(component.id) as web.HTMLElement?;
-  web.HTMLElement? get trigger =>
-      web.document.getElementById(
-            c.activeTrigger is String
-                ? c.activeTrigger as String
-                : '${component.id}-trigger',
-          )
-          as web.HTMLElement?;
+  web.HTMLElement? get trigger => web.document.getElementById(
+    c.activeTrigger is String
+        ? c.activeTrigger as String
+        : '${component.id}-trigger',
+  ) as web.HTMLElement?;
   bool shown = false, restore = false, exiting = false, desiredOpen = false;
   int revision = 0;
   P? lastPayload;
@@ -572,10 +574,24 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           ? primary
           : availablePopupTrigger(popupTriggers('data-popover-owner', w.id));
     }
+
     c.bindObservation(
       observation,
       SdkObservationScope.of(context),
       label: component.label,
+      resolveRow: () {
+        if (!kIsWeb) return null;
+        final nodes = popupTriggers('data-popover-owner', w.id);
+        return popupObservationRow(
+          observationRoot.currentNode,
+          [
+            for (var index = 0; index < nodes.length; index++)
+              nodes.item(index) as web.Element,
+          ],
+          active: c.isOpen && c.activeTrigger != null ? trigger : null,
+          content: panel,
+        );
+      },
       resolveSections: () =>
           nativeObservationSections(observationRoot.currentNode),
       payload: component.payload,

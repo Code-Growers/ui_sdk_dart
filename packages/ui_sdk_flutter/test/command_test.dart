@@ -1,10 +1,43 @@
 import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('a visible empty message owns the live region during search', (
+    tester,
+  ) async {
+    final c = CommandController(const [CommandItem('new', 'New file')]);
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, _) => SdkCommand(
+          controller: c,
+          label: 'Commands',
+          emptyLabel: 'No commands found',
+          announcement: (_) => 'Count announcement',
+        ),
+      ),
+    );
+    c.search('zzz');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    final live = tester.widgetList<Semantics>(
+      find.ancestor(
+        of: find.text('No commands found'),
+        matching: find.byType(Semantics),
+      ),
+    );
+    expect(live.any((entry) => entry.properties.liveRegion == true), isTrue);
+    expect(find.bySemanticsLabel('Count announcement'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+    semantics.dispose();
+  });
+
   testWidgets('IME commit schedules the localized results announcement', (
     tester,
   ) async {

@@ -258,7 +258,7 @@ class SdkCombobox extends StatelessComponent {
                 if (c.status == AsyncOptionsStatus.idle &&
                     c.visible.isEmpty &&
                     empty != null)
-                  empty!,
+                  listEmptyStatus(empty!),
                 if (c.isOpen)
                   span(
                     attributes: {
@@ -283,6 +283,7 @@ class SdkCombobox extends StatelessComponent {
                           loading: c.status == AsyncOptionsStatus.loading,
                         )
                       : null,
+                  hasEmptyPart: empty != null,
                   describe: announcement,
                 ),
               ],

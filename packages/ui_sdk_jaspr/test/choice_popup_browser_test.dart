@@ -11,6 +11,106 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'command announces an empty search once with or without an authored empty message',
+    (tester) async {
+      final commands = [
+        for (var index = 0; index < 2; index++)
+          CommandController(const [CommandItem('new', 'New file')]),
+      ];
+      tester.pumpComponent(
+        div([
+          for (final (index, controller) in commands.indexed)
+            SdkCommand(
+              id: 'commands-$index',
+              label: 'Commands',
+              controller: controller,
+              emptyLabel: index == 0 ? 'No commands found' : '',
+            ),
+        ]),
+      );
+      await pumpEventQueue();
+      for (final controller in commands) {
+        controller.search('zzz');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      await pumpEventQueue();
+      for (final (index, expected) in [
+        'No commands found',
+        'No results',
+      ].indexed) {
+        final nodes = web.document
+            .getElementById('commands-$index')!
+            .querySelectorAll('[role=status], [aria-live=polite]');
+        expect(
+          [
+            for (var i = 0; i < nodes.length; i++)
+              if (nodes.item(i)!.textContent!.isNotEmpty)
+                nodes.item(i)!.textContent,
+          ],
+          [expected],
+        );
+      }
+    },
+  );
+
+  for (final kind in ['select', 'combobox', 'autocomplete']) {
+    testClient('$kind exposes its empty part as the only live search message', (
+      tester,
+    ) async {
+      const options = [SelectOption('a', 'Alpha')];
+      final empty = span(id: 'empty-message', [.text('No letters match')]);
+      final Component control;
+      final void Function() search;
+      if (kind == 'select') {
+        final c = SelectController(options);
+        control = SdkSelect(
+          id: 'letters',
+          label: 'Letters',
+          placeholder: 'Choose',
+          searchLabel: 'Search',
+          controller: c,
+          empty: empty,
+        );
+        search = () {
+          c.open();
+          c.setQuery('zzz');
+        };
+      } else if (kind == 'combobox') {
+        final c = ComboboxController(options);
+        control = SdkCombobox(
+          id: 'letters',
+          label: 'Letters',
+          controller: c,
+          empty: empty,
+        );
+        search = () => c.edit('zzz');
+      } else {
+        final c = AutocompleteController(options);
+        control = SdkAutocomplete(
+          id: 'letters',
+          label: 'Letters',
+          controller: c,
+          empty: empty,
+        );
+        search = () => c.edit('zzz');
+      }
+      tester.pumpComponent(control);
+      await pumpEventQueue();
+      search();
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      await pumpEventQueue();
+      final message = web.document.getElementById('empty-message')!;
+      expect(message.closest('[role=status]')?.textContent, 'No letters match');
+      expect(
+        web.document
+            .querySelector('[data-slot=list-results-status]')!
+            .textContent,
+        isEmpty,
+      );
+    });
+  }
+
   testClient('auto presentation samples the sheet query on each open', (
     tester,
   ) async {

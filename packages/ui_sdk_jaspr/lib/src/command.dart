@@ -1,9 +1,11 @@
 import 'input_event.dart';
 import 'list_results_status.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
+
 import 'controller_view.dart';
 
 class SdkCommand extends StatelessComponent {
@@ -166,11 +168,10 @@ class SdkCommand extends StatelessComponent {
             button(type: ButtonType.button, onClick: c.loadMore, [
               .text(moreLabel),
             ]),
-          if (c.results.isEmpty && c.status == AsyncOptionsStatus.idle)
-            div(
-              attributes: {if (c.query.trim().isEmpty) 'role': 'status'},
-              [.text(emptyLabel)],
-            ),
+          if (c.results.isEmpty &&
+              c.status == AsyncOptionsStatus.idle &&
+              emptyLabel.isNotEmpty)
+            div(attributes: {'role': 'status'}, [.text(emptyLabel)]),
           ListResultsStatus(
             c.status == AsyncOptionsStatus.error
                 ? null
@@ -179,20 +180,18 @@ class SdkCommand extends StatelessComponent {
                     count: c.results.length,
                     loading: c.status == AsyncOptionsStatus.loading,
                   ),
+            hasEmptyPart: emptyLabel.isNotEmpty,
             describe:
                 announcement ??
                 (results) => results.loading
                     ? loadingLabel
-                    : results.count == 0
-                    ? emptyLabel
                     : describeListResults(results),
           ),
           span(
             attributes: {
               'role': 'status',
               'aria-atomic': 'true',
-              'style':
-                  'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden',
+              'style': 'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden',
             },
             [if (c.announcePending) .text(pendingAnnouncement)],
           ),

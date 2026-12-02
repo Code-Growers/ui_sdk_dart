@@ -340,7 +340,7 @@ class _ComboboxState extends State<SdkCombobox> {
                           if (c.status == AsyncOptionsStatus.idle &&
                               c.visible.isEmpty &&
                               widget.empty != null)
-                            widget.empty!,
+                            Semantics(liveRegion: true, child: widget.empty!),
                           Semantics(
                             liveRegion:
                                 c.status == AsyncOptionsStatus.error ||
@@ -362,6 +362,7 @@ class _ComboboxState extends State<SdkCombobox> {
                                         c.status == AsyncOptionsStatus.loading,
                                   )
                                 : null,
+                            hasEmptyPart: widget.empty != null,
                             describe: widget.announcement,
                           ),
                         ],

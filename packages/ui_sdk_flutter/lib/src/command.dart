@@ -1,7 +1,9 @@
 import 'primitive.dart' show SdkObservationScope;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
 import 'list_results_status.dart';
 
@@ -179,11 +181,10 @@ class _Command extends State<SdkCommand> {
             activate: c.loadMore,
             child: Text(widget.moreLabel),
           ),
-        if (c.results.isEmpty && c.status == AsyncOptionsStatus.idle)
-          Semantics(
-            liveRegion: c.query.trim().isEmpty,
-            child: Text(widget.emptyLabel),
-          ),
+        if (c.results.isEmpty &&
+            c.status == AsyncOptionsStatus.idle &&
+            widget.emptyLabel.isNotEmpty)
+          Semantics(liveRegion: true, child: Text(widget.emptyLabel)),
         ListResultsStatus(
           c.status == AsyncOptionsStatus.error
               ? null
@@ -192,12 +193,11 @@ class _Command extends State<SdkCommand> {
                   count: c.results.length,
                   loading: c.status == AsyncOptionsStatus.loading,
                 ),
+          hasEmptyPart: widget.emptyLabel.isNotEmpty,
           describe:
               widget.announcement ??
               (results) => results.loading
                   ? widget.loadingLabel
-                  : results.count == 0
-                  ? widget.emptyLabel
                   : describeListResults(results),
         ),
         Semantics(

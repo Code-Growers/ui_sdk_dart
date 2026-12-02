@@ -731,7 +731,7 @@ class _SelectState extends State<SdkSelect> {
             if (c.status == AsyncOptionsStatus.idle &&
                 c.visible.isEmpty &&
                 component.empty != null)
-              component.empty!,
+              listEmptyStatus(component.empty!),
             if (c.status != AsyncOptionsStatus.idle)
               span(
                 attributes: {
@@ -757,6 +757,7 @@ class _SelectState extends State<SdkSelect> {
                         loading: c.status == AsyncOptionsStatus.loading,
                       )
                     : null,
+                hasEmptyPart: component.empty != null,
                 describe:
                     component.announcement ??
                     (results) => results.loading

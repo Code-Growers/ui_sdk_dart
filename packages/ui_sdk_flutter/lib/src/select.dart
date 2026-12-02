@@ -484,7 +484,7 @@ class _SelectState extends State<SdkSelect> {
                         if (c.status == AsyncOptionsStatus.idle &&
                             c.visible.isEmpty &&
                             widget.empty != null)
-                          widget.empty!,
+                          Semantics(liveRegion: true, child: widget.empty!),
                         if (c.status != AsyncOptionsStatus.idle)
                           Semantics(
                             liveRegion:
@@ -507,6 +507,7 @@ class _SelectState extends State<SdkSelect> {
                                         c.status == AsyncOptionsStatus.loading,
                                   )
                                 : null,
+                            hasEmptyPart: widget.empty != null,
                             describe:
                                 widget.announcement ??
                                 (results) => results.loading

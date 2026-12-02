@@ -26,10 +26,16 @@ class ListResultsAnnouncer {
   void update(
     ListResultsAnnouncement? snapshot, {
     String? Function(ListResultsAnnouncement)? describe,
+    bool hasEmptyPart = false,
   }) {
     final previous = _previous;
     _previous = snapshot;
-    if (snapshot == null || snapshot.query.trim().isEmpty) {
+    if (snapshot == null ||
+        snapshot.query.trim().isEmpty ||
+        hasEmptyPart && !snapshot.loading && snapshot.count == 0) {
+      // The visible empty region announces the author’s message. Clearing the
+      // previous snapshot also lets the count resume if that part is removed.
+      _previous = null;
       _timer?.cancel();
       _timer = null;
       _announcedLoading = false;

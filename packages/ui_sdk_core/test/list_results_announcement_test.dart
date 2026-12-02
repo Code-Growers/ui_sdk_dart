@@ -3,6 +3,35 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/src/list_results_announcement.dart';
 
 void main() {
+  test(
+    'an empty part owns the zero count and a removed part restores the fallback',
+    () {
+      fakeAsync((clock) {
+        final messages = <String>[];
+        final announcer = ListResultsAnnouncer(messages.add);
+        const delay = Duration(milliseconds: 500);
+        const empty = (query: 'zzz', count: 0, loading: false);
+        announcer.update((
+          query: 'zzz',
+          count: 0,
+          loading: true,
+        ), hasEmptyPart: true);
+        clock.elapse(delay);
+        expect(messages, ['Loading']);
+        announcer.update(
+          empty,
+          hasEmptyPart: true,
+          describe: (_) => fail('empty part owns the announcement'),
+        );
+        clock.elapse(delay);
+        expect(messages, ['Loading', '']);
+        announcer.update(empty);
+        clock.elapse(delay);
+        expect(messages.last, 'No results');
+      });
+    },
+  );
+
   test('debounces typing and announces results after announced loading', () {
     fakeAsync((clock) {
       final messages = <String>[];

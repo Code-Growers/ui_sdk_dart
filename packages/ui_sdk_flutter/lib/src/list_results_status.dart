@@ -2,9 +2,14 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 class ListResultsStatus extends StatefulWidget {
-  const ListResultsStatus(this.snapshot, {this.describe});
+  const ListResultsStatus(
+    this.snapshot, {
+    this.describe,
+    this.hasEmptyPart = false,
+  });
 
   final ListResultsAnnouncement? snapshot;
+  final bool hasEmptyPart;
   final String? Function(ListResultsAnnouncement)? describe;
 
   @override
@@ -17,7 +22,11 @@ class _ListResultsStatusState extends State<ListResultsStatus> {
   });
   String message = '';
 
-  void sync() => announcer.update(widget.snapshot, describe: widget.describe);
+  void sync() => announcer.update(
+    widget.snapshot,
+    describe: widget.describe,
+    hasEmptyPart: widget.hasEmptyPart,
+  );
 
   @override
   void initState() {

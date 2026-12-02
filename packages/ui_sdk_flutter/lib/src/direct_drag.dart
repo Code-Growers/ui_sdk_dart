@@ -1,6 +1,26 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart' show CanvasPoint, DragModifiers;
+
+CanvasPoint dragPoint(PointerEvent e) => (x: e.position.dx, y: e.position.dy);
+DragModifiers get dragModifiers {
+  final keyboard = HardwareKeyboard.instance;
+  return DragModifiers(
+    alt: keyboard.isAltPressed,
+    control: keyboard.isControlPressed,
+    shift: keyboard.isShiftPressed,
+    meta: keyboard.isMetaPressed,
+  );
+}
+
+String? dragArrow(LogicalKeyboardKey key) => switch (key) {
+  LogicalKeyboardKey.arrowLeft => 'ArrowLeft',
+  LogicalKeyboardKey.arrowRight => 'ArrowRight',
+  LogicalKeyboardKey.arrowUp => 'ArrowUp',
+  LogicalKeyboardKey.arrowDown => 'ArrowDown',
+  _ => null,
+};
 
 /// Participates in Flutter's gesture arena as soon as the controller considers
 /// the press a drag. A child tap can still win on an ordinary release.

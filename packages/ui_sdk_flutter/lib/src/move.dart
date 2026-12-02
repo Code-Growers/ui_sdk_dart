@@ -82,13 +82,7 @@ class _MoveItemState extends State<SdkMoveItem> {
           focusNode: widget.focusNode,
           onKeyEvent: (_, event) {
             if (event is KeyUpEvent) return KeyEventResult.ignored;
-            final key = switch (event.logicalKey) {
-              LogicalKeyboardKey.arrowLeft => 'ArrowLeft',
-              LogicalKeyboardKey.arrowRight => 'ArrowRight',
-              LogicalKeyboardKey.arrowUp => 'ArrowUp',
-              LogicalKeyboardKey.arrowDown => 'ArrowDown',
-              _ => null,
-            };
+            final key = dragArrow(event.logicalKey);
             return key != null &&
                     c.handleKey(
                       item,
@@ -105,17 +99,8 @@ class _MoveItemState extends State<SdkMoveItem> {
             label: widget.label,
             child: DirectDragSurface(
               key: ValueKey((c, item)),
-              start: (e) =>
-                  c.beginDrag(item, (x: e.position.dx, y: e.position.dy)),
-              move: (e) => c.updateDrag(
-                (x: e.position.dx, y: e.position.dy),
-                modifiers: DragModifiers(
-                  alt: keyboard.isAltPressed,
-                  control: keyboard.isControlPressed,
-                  shift: keyboard.isShiftPressed,
-                  meta: keyboard.isMetaPressed,
-                ),
-              ),
+              start: (e) => c.beginDrag(item, dragPoint(e)),
+              move: (e) => c.updateDrag(dragPoint(e), modifiers: dragModifiers),
               end: (cancelled) => c.endDrag(cancel: cancelled),
               child: Stack(
                 children: [

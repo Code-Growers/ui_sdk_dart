@@ -1,3 +1,4 @@
+export 'src/resize.dart';
 export 'src/move.dart';
 export 'src/canvas_viewport.dart';
 export 'src/overlay_host.dart';

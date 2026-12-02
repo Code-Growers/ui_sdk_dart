@@ -147,6 +147,7 @@ class InputObservationBinding with ObservationPlacement {
     final entry = registry.attach(
       component,
       resolvePosition: currentPosition,
+      resolveSections: currentSections,
       label: label,
       secret: secret || controller is PasswordController,
       resolveSecret: () => _resolveSecret?.call() == true,

@@ -127,7 +127,7 @@ class _TabsState extends State<SdkTabs> {
   Component build(BuildContext context) {
     final tabs = component.controller;
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       tabs,
       component: 'tabs',
       key: 'value',

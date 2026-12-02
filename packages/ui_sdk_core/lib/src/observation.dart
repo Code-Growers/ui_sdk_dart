@@ -151,6 +151,9 @@ abstract interface class ObservationPosition
 mixin ObservationPlacement {
   ObservationPosition? Function()? resolvePosition;
   ObservationPosition? currentPosition() => resolvePosition?.call();
+
+  List<String> Function()? surroundingSections;
+  List<String> currentSections() => surroundingSections?.call() ?? const [];
 }
 
 class ObservationRegistry {
@@ -795,7 +798,7 @@ class ButtonObservationBinding with ObservationPlacement {
       },
       resolvePosition: currentPosition,
       resolveRow: () => _resolveRow?.call(),
-      resolveSections: () => _resolveSections?.call() ?? const [],
+      resolveSections: () => _resolveSections?.call() ?? currentSections(),
       hidden: () => _hidden?.call() ?? false,
       offLimits: offLimits,
       confirm: confirm,
@@ -938,7 +941,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
         final resolve = _resolveLabel;
         return resolve == null ? label : resolve();
       },
-      resolveSections: () => _resolveSections?.call() ?? const [],
+      resolveSections: () => _resolveSections?.call() ?? currentSections(),
       resolvePlaceholder: () => _resolvePlaceholder?.call(),
       resolvePosition: currentPosition,
       resolveRow: () => _resolveRow?.call(),

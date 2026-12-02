@@ -205,6 +205,7 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
     context._control = registry?.attach(
       definition.name,
       resolvePosition: currentPosition,
+      resolveSections: currentSections,
       label: label,
       secret: secret,
       offLimits: offLimits,

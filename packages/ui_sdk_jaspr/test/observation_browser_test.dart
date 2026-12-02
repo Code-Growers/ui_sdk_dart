@@ -9,6 +9,64 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'rendered roots qualify text fields, controller views and custom primitives in repeated sections',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final titles = [InputController(), InputController()];
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: div([
+            for (final (index, name) in ['Billing', 'Shipping'].indexed)
+              fieldset([
+                legend([
+                  span(id: 'legend-$index', [.text(name)]),
+                  span(
+                    attributes: {'data-agent-secret': ''},
+                    [.text('Private')],
+                  ),
+                ]),
+                SdkInput(
+                  id: 'title-$index',
+                  label: 'Title',
+                  controller: titles[index],
+                ),
+                SdkDateInput(
+                  id: 'due-$index',
+                  label: 'Due',
+                  controller: DateInputController(),
+                ),
+                SdkPrimitive(
+                  definition: togglePrimitive,
+                  options: const ToggleOptions(),
+                  observationLabel: 'Flag',
+                  builder: (_) => button([.text('Flag')]),
+                ),
+              ]),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      for (final name in ['Title', 'Due', 'Flag']) {
+        expect(
+          registry.query(within: name).map((entry) => entry.qualifiedLabel),
+          ['Billing > $name', 'Shipping > $name'],
+        );
+      }
+      final result = await registry.act([
+        AgentStep('Shipping > Title', 'setValue', ['parcel']),
+      ]);
+      expect(result.status, AgentStatus.completed);
+      expect(titles.map((editor) => editor.value), ['', 'parcel']);
+      web.document.getElementById('legend-1')!.textContent = 'Delivery';
+      expect(registry.query(within: 'Shipping > Flag'), isEmpty);
+      expect(registry.query(within: 'Delivery > Flag').single.sections, [
+        'Delivery',
+      ]);
+    },
+  );
+
+  testClient(
     'snapshots follow live page order across native controls, nested components and shadow hosts',
     (tester) async {
       final registry = ObservationRegistry();

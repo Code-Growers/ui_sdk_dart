@@ -16,12 +16,15 @@ class SdkOtpInput extends StatefulComponent {
     this.form,
     this.required = false,
     this.inputMode,
+    this.inputAttributes = const {},
     this.autoComplete = 'one-time-code',
     this.textAlign = 'start',
     this.slotBuilder,
   });
   final String id, label, autoComplete, textAlign;
   final String? name, form, inputMode;
+  /// Attributes for the native editor, including ARIA state and field references.
+  final Map<String, String> inputAttributes;
   final bool required;
   final OtpController controller;
   final Component Function(int, OtpSlot)? slotBuilder;
@@ -228,8 +231,9 @@ class _OtpState extends State<SdkOtpInput> {
           value: c.value,
           disabled: c.disabled,
           attributes: {
-            'data-slot': 'otp-input-control',
             'aria-label': w.label,
+            ...w.inputAttributes,
+            'data-slot': 'otp-input-control',
             'style':
                 'position:absolute;inset:0;width:${pushBadge ? 'calc(100% + 40px)' : '100%'};${pushBadge ? 'clip-path:inset(0 40px 0 0);' : ''}height:100%;opacity:0;text-align:${w.textAlign};box-sizing:border-box',
             'autocomplete': w.autoComplete,

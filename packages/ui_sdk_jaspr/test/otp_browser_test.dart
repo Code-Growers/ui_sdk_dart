@@ -6,6 +6,51 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('field naming, state and help references reach the OTP editor', (
+    tester,
+  ) async {
+    final controller = OtpController();
+    tester.pumpComponent(
+      SdkField(
+        id: 'otp',
+        label: 'Verification code',
+        description: 'Enter the code.',
+        error: 'Request another code.',
+        invalid: true,
+        builder: (field) => SdkOtpInput(
+          id: field.id,
+          label: 'Code',
+          controller: controller,
+          inputAttributes: {
+            ...field.attributes,
+            'aria-labelledby': 'otp-label',
+            'aria-busy': 'true',
+            'aria-required': 'true',
+            'aria-errormessage': 'otp-error',
+            'aria-details': 'otp-description',
+          },
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    final input = web.document.getElementById('otp') as web.HTMLInputElement;
+    final root = input.parentElement!;
+    for (final entry in {
+      'aria-label': 'Code',
+      'aria-labelledby': 'otp-label',
+      'aria-describedby': 'otp-description otp-error',
+      'aria-invalid': 'true',
+      'aria-busy': 'true',
+      'aria-required': 'true',
+      'aria-errormessage': 'otp-error',
+      'aria-details': 'otp-description',
+    }.entries) {
+      expect(input.getAttribute(entry.key), entry.value);
+      expect(root.hasAttribute(entry.key), isFalse);
+    }
+    expect(input.required, isFalse);
+  });
+
   testClient('password manager badge reserves space while the editor is focused', (
     tester,
   ) async {

@@ -112,7 +112,7 @@ void main() {
     expect(pressed, ['payment', 'draft', 'draft']);
   });
 
-  Future<void> setShippingStatus(
+  Future<ObservationRegistry> setShippingStatus(
     ClientTester tester, {
     required Component billing,
     required Component shipping,
@@ -143,6 +143,7 @@ void main() {
     ])).status;
     expect(await setStatus('Status'), AgentStatus.ambiguous);
     expect(await setStatus('Shipping > Status'), AgentStatus.completed);
+    return registry;
   }
 
   testClient('fieldset legends qualify radio group actions', (tester) async {
@@ -185,6 +186,32 @@ void main() {
     );
     expect(billing.value, isEmpty);
     expect(shipping.value, ['ready']);
+  });
+
+  testClient('fieldset legends qualify toggle group actions', (tester) async {
+    const items = [ToggleItem('ready', 'Ready'), ToggleItem('sent', 'Sent')];
+    final billing = ToggleGroupController(items, multiple: true);
+    final shipping = ToggleGroupController(items, multiple: true);
+    final registry = await setShippingStatus(
+      tester,
+      billing: SdkToggleGroup(
+        id: 'billing-toggles',
+        label: 'Status',
+        controller: billing,
+      ),
+      shipping: SdkToggleGroup(
+        id: 'shipping-toggles',
+        label: 'Status',
+        controller: shipping,
+      ),
+      value: ['ready'],
+    );
+    final result = await registry.act([
+      AgentStep('Shipping > Status', 'toggle', ['sent']),
+    ]);
+    expect(result.status, AgentStatus.completed);
+    expect(billing.value, isEmpty);
+    expect(shipping.value, ['ready', 'sent']);
   });
 
   testClient('qualified SDK actions reveal the right unmounted control', (

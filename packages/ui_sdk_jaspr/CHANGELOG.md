@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Qualify native controls, SDK buttons, radio and checkbox groups, and the navigation and popup controls with their labelled sections and fieldset legends.
+- Qualify native controls, SDK buttons, radio, checkbox and toggle groups, and the navigation and popup controls with their labelled sections and fieldset legends.
 
 ## 0.1.0-dev.5
 

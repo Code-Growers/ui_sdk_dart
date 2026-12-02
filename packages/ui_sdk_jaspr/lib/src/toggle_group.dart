@@ -1,3 +1,4 @@
+import 'dom_observation.dart' show nativeObservationSections;
 import 'fieldset_state.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'package:jaspr/dom.dart';
@@ -21,9 +22,9 @@ class SdkToggleGroup extends StatefulComponent {
 }
 
 class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
+  final root = GlobalNodeKey<web.HTMLElement>();
   @override
-  web.HTMLElement? get fieldsetControl =>
-      web.document.getElementById(component.id) as web.HTMLElement?;
+  web.HTMLElement? get fieldsetControl => root.currentNode;
   final observation = ValueObservationBinding<List<String>>();
   ToggleGroupController get c => component.controller;
   int request = 0;
@@ -68,9 +69,11 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
       observation,
       SdkObservationScope.of(context),
       label: component.label,
+      resolveSections: () => nativeObservationSections(root.currentNode),
       inheritedDisabled: () => fieldsetDisabled,
     );
     return div(
+      key: root,
       id: component.id,
       attributes: {
         'role': 'group',

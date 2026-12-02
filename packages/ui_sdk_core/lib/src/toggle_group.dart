@@ -89,6 +89,7 @@ class ToggleGroupController with ControllerNotifications {
     ValueObservationBinding<List<String>> binding,
     ObservationRegistry? registry, {
     required String label,
+    List<String> Function()? resolveSections,
     bool Function()? inheritedDisabled,
   }) {
     bool setAgentValue(List<String> next) {
@@ -117,6 +118,7 @@ class ToggleGroupController with ControllerNotifications {
       component: 'toggle-group',
       key: 'value',
       label: label,
+      resolveSections: resolveSections,
       action: 'setValue',
       read: () => value,
       write: setAgentValue,

@@ -1,4 +1,5 @@
 import 'observation.dart';
+import 'primitive_schema.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'change_request.dart';
@@ -497,9 +498,15 @@ class ResizableController with ControllerNotifications {
       locked: () => disabled,
       extraActions: () => {
         'setLayout': (args) {
-          if (args.length != 1 || args.first is! List) return false;
-          final raw = args.first as List;
-          if (raw.length != panels.length ||
+          if (args.length != 1) return false;
+          final value = args.single;
+          final raw = value is String
+              ? primitiveSchemas['resizable']!.readAttributes({
+                  'layout': value,
+                })['layout']
+              : value;
+          if (raw is! List ||
+              raw.length != panels.length ||
               raw.any((n) => n is! num || !n.isFinite || n < 0))
             return false;
           final next = raw.cast<num>().map((n) => n.toDouble()).toList();

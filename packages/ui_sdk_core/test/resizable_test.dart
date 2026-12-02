@@ -145,11 +145,24 @@ void main() {
           AgentStep('Panes', action, [argument]),
         ])).status;
 
+    for (final value in [
+      '20,40,40',
+      '40,oops,30',
+      '40,-5,65',
+      '40,60',
+      true,
+      10,
+    ]) {
+      expect(await act('setLayout', value), AgentStatus.refused);
+      expect(controller.layout, [40, 30, 30]);
+    }
     expect(await act('setLayout', [20, 40, 40]), AgentStatus.refused);
     expect(await act('collapse', 'a'), AgentStatus.refused);
     expect(controller.layout, [40, 30, 30]);
     expect(await act('setLayout', [80, 50, 70]), AgentStatus.completed);
     expect(controller.layout, [40, 25, 35]);
+    expect(await act('setLayout', '40, 28, 32'), AgentStatus.completed);
+    expect(controller.layout, [40, 28, 32]);
     expect(controller.collapse('a'), true);
     expect(await act('expand', 'a'), AgentStatus.refused);
     expect(controller.expand('a'), true);

@@ -8,6 +8,41 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'agent layout text uses the same proportions as numeric array input',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final c = ResizableController(const [
+        ResizablePanel('left'),
+        ResizablePanel('right'),
+      ]);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkResizable(
+            id: 'layout',
+            label: 'Columns',
+            controller: c,
+            panelBuilder: (p) => .text(p.id),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      Future<AgentStatus> layout(Object value) async => (await registry.act([
+        AgentStep('Columns', 'setLayout', [value]),
+      ])).status;
+      expect(await layout('60,40'), AgentStatus.completed);
+      await pumpEventQueue();
+      final handle = web.document.querySelector('#layout > [role=separator]')!;
+      expect(handle.getAttribute('aria-valuenow'), '60');
+      expect(await layout('20,no'), AgentStatus.refused);
+      expect(c.layout, [60, 40]);
+      expect(await layout([35, 65]), AgentStatus.completed);
+      await pumpEventQueue();
+      expect(handle.getAttribute('aria-valuenow'), '35');
+    },
+  );
+
+  testClient(
     'nested handles address their own panels and another window can restore saved proportions',
     (tester) async {
       const panes = [ResizablePanel('left'), ResizablePanel('right')];

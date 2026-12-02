@@ -29,6 +29,8 @@ final result = await registry.act([
 
 Supply a renderer-appropriate `waitForNextFrame` so the registry can resolve the newly mounted control. Inspect `result.status` before reporting success. Controls can require confirmation. Pass an `allow` callback that asks the user, and keep credentials and sensitive values out of agent snapshots. Existing Jaspr native controls can opt in with `SdkDomObservation` and `data-agent-native`.
 
+The development version on `main` adds section-qualified targets for Jaspr native controls and `SdkButton`. When several controls share a label, use the snapshot's `qualifiedLabel`, such as `Account > Payments > Delete`, in an `AgentStep`. The `sections` list contains the enclosing names in page order from outermost to innermost. Use the snapshot's `ref` if two controls share the entire path.
+
 On Jaspr, connect the registry in the hydrated app and scope it to the current session. On Flutter, use the same calls through the widget scope. The app supplies the model connection and any browser or remote transport.
 
 [Install with a coding agent](install-with-an-agent.md)

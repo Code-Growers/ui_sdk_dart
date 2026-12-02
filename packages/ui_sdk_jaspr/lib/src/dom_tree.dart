@@ -22,12 +22,14 @@ bool hasTreeFocus(web.Element element) {
   };
 }
 
+web.Element? composedParent(web.Element node) =>
+    node.assignedSlot ?? node.parentElement ?? _shadowHost(node);
+
 web.Element? composedClosest(web.Element element, String selector) {
   for (
     web.Element? current = element;
     current != null;
-    current =
-        current.assignedSlot ?? current.parentElement ?? _shadowHost(current)
+    current = composedParent(current)
   ) {
     if (current.matches(selector)) return current;
   }

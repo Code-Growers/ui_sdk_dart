@@ -1,3 +1,7 @@
+## Unreleased
+
+- Expose named section paths in agent snapshots and let agents target controls by qualified label.
+
 ## 0.1.0-dev.4
 
 - Keep agent resize operations from moving disabled handles.

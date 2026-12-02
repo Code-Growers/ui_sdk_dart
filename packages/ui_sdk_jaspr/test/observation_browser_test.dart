@@ -7,6 +7,110 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('named sections distinguish duplicate native and SDK controls', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    final pressed = <String>[];
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: SdkDomObservation(
+          id: 'named-sections',
+          child: div([
+            section(
+              id: 'agent-drafts',
+              attributes: {'aria-label': 'Drafts'},
+              [
+                button(
+                  attributes: {'data-agent-native': ''},
+                  onClick: () => pressed.add('draft'),
+                  [.text('Delete')],
+                ),
+              ],
+            ),
+            section(
+              attributes: {'aria-labelledby': 'account-title'},
+              [
+                h2(id: 'account-title', [.text('Account')]),
+                fieldset([
+                  legend([
+                    .text('Payments '),
+                    span(
+                      attributes: {'data-agent-secret': ''},
+                      [.text('4242')],
+                    ),
+                  ]),
+                  SdkButton(
+                    builder: (_) => .text('Delete'),
+                    action: () => pressed.add('payment'),
+                  ),
+                ]),
+              ],
+            ),
+            fieldset([
+              legend(
+                attributes: {'data-agent-hidden': ''},
+                [.text('Private group')],
+              ),
+              button(
+                attributes: {'data-agent-native': ''},
+                onClick: () => pressed.add('ungrouped'),
+                [.text('Reset')],
+              ),
+            ]),
+            section([
+              h2([.text('Unlabelled content')]),
+              button(
+                attributes: {'data-agent-native': ''},
+                onClick: () => pressed.add('save'),
+                [.text('Save')],
+              ),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    final deletes = registry.snapshot(query: 'Delete');
+    expect(
+      deletes.map((entry) => entry.qualifiedLabel),
+      unorderedEquals(['Drafts > Delete', 'Account > Payments > Delete']),
+    );
+    expect(registry.snapshot(query: 'Payments').single.sections, [
+      'Account',
+      'Payments',
+    ]);
+    expect(
+      registry.query(within: 'Account > Payments > Delete').single.label,
+      'Delete',
+    );
+    expect(registry.snapshot(query: 'Reset').single.sections, isEmpty);
+    expect(registry.snapshot(query: 'Save').single.sections, isEmpty);
+    expect(registry.snapshot(query: '4242'), isEmpty);
+    expect(registry.snapshot(query: 'Private group'), isEmpty);
+
+    Future<AgentStatus> press(String target) async =>
+        (await registry.act([AgentStep(target, 'press')])).status;
+    expect(await press('Delete'), AgentStatus.ambiguous);
+    expect(await press('Account > Payments > Delete'), AgentStatus.completed);
+    expect(await press('Drafts > Delete'), AgentStatus.completed);
+    expect(pressed, ['payment', 'draft']);
+
+    final drafts = web.document.getElementById('agent-drafts')!;
+    final result = await registry.act(
+      [AgentStep('Drafts > Delete', 'press')],
+      allow: (_, _) async {
+        drafts.setAttribute('aria-label', 'Archived');
+        return true;
+      },
+    );
+    expect(result.status, AgentStatus.unavailable);
+    expect(pressed, ['payment', 'draft']);
+    expect(await press('Archived > Delete'), AgentStatus.completed);
+    expect(pressed, ['payment', 'draft', 'draft']);
+  });
+
   testClient(
     'shadow roots resolve local labels and honor private host ancestry',
     (tester) async {

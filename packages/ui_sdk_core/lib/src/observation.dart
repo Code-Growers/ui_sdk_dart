@@ -97,16 +97,26 @@ class AgentComponent {
     this.confirm, {
     Iterable<AgentItem> items = const [],
     this.moreItems = 0,
-  }) : items = List.unmodifiable(items),
+    Iterable<String> sections = const [],
+  }) : sections = List.unmodifiable(sections),
+       items = List.unmodifiable(items),
        state = Map.unmodifiable(state),
        actions = List.unmodifiable(actions);
   final String ref, component;
   final String? label, confirm;
   final Map<String, Object?> state;
-  final List<String> actions;
+  final List<String> actions, sections;
+
+  /// A label qualified by the named sections containing the control.
+  String? get qualifiedLabel => _qualifiedLabel(label, sections);
   final List<AgentItem> items;
   final int moreItems;
 }
+
+String? _qualifiedLabel(String? label, List<String> sections) =>
+    label == null || sections.isEmpty
+    ? label
+    : [...sections, label].join(' > ');
 
 enum AgentStatus {
   completed,
@@ -152,7 +162,8 @@ class ObservationRegistry {
   }
 
   bool _canReveal(String ref) =>
-      !_entries.containsKey(ref) && !_entries.values.any((c) => c.label == ref);
+      !_entries.containsKey(ref) &&
+      !_entries.values.any((c) => c._matchesLabel(ref));
 
   List<ObservedControl> get controls => List.unmodifiable(_entries.values);
   ObservedControl? lookup(String ref) => _entries[ref];
@@ -161,6 +172,7 @@ class ObservationRegistry {
     String component, {
     String? label,
     String? Function()? resolveLabel,
+    List<String> Function()? resolveSections,
     bool secret = false,
     bool offLimits = false,
     bool Function()? hidden,
@@ -177,6 +189,7 @@ class ObservationRegistry {
       component,
       label,
       resolveLabel,
+      resolveSections,
       secret || component == 'password-input' || component == 'otp-input',
       restore,
       offLimits,
@@ -212,11 +225,11 @@ class ObservationRegistry {
             (component == null || component == control.component) &&
             (within == null ||
                 control.ref == within ||
-                control.label == within) &&
+                control._matchesLabel(within)) &&
             (within != null ||
                 term.isEmpty ||
                 foldText(
-                  '${control.label ?? ''} ${control.component} ${control.ref}',
+                  '${control._qualifiedControlLabel ?? ''} ${control.component} ${control.ref}',
                 ).contains(term)))
           control._snapshot(
             itemLimit: itemLimit,
@@ -265,7 +278,7 @@ class ObservationRegistry {
     if (direct != null) return direct.hidden ? [] : [direct];
     return [
       for (final control in _entries.values)
-        if (!control.hidden && control.label == ref) control,
+        if (!control.hidden && control._matchesLabel(ref)) control,
     ];
   }
 
@@ -339,6 +352,7 @@ class ObservedControl {
     this.component,
     this._label,
     this._resolveLabel,
+    this._resolveSections,
     this.secret,
     this._restore,
     this.offLimits,
@@ -352,6 +366,16 @@ class ObservedControl {
   final String ref, component;
   final String? _label;
   final String? Function()? _resolveLabel;
+  final List<String> Function()? _resolveSections;
+  List<String> get _sections => _resolveSections?.call() ?? const [];
+  String? get _qualifiedControlLabel => _qualifiedLabel(label, _sections);
+
+  bool _matchesLabel(String target) {
+    final name = label;
+    return name == target ||
+        target.contains(' > ') && _qualifiedLabel(name, _sections) == target;
+  }
+
   String? get label {
     final resolveLabel = _resolveLabel;
     return resolveLabel == null ? _label : resolveLabel();
@@ -385,6 +409,7 @@ class ObservedControl {
       secret ? const {'value': '[redacted]'} : _read?.call() ?? const {},
       _methods.keys,
       confirm,
+      sections: _sections,
       items: matching.take(limit),
       moreItems: matching.length > limit ? matching.length - limit : 0,
     );
@@ -623,12 +648,14 @@ class ButtonObservationBinding {
   late FutureOr<bool> Function() _press;
   late Map<String, Object?> Function() _read;
   String? Function()? _resolveLabel;
+  List<String> Function()? _resolveSections;
   bool Function()? _hidden;
 
   void bind(
     ObservationRegistry? registry, {
     required String? label,
     String? Function()? resolveLabel,
+    List<String> Function()? resolveSections,
     bool Function()? hidden,
     required bool Function() available,
     required FutureOr<bool> Function() press,
@@ -640,6 +667,7 @@ class ButtonObservationBinding {
     _press = press;
     _read = read;
     _resolveLabel = resolveLabel;
+    _resolveSections = resolveSections;
     _hidden = hidden;
     if (registry == null ||
         (resolveLabel == null && (label == null || label.isEmpty))) {
@@ -657,6 +685,7 @@ class ButtonObservationBinding {
         final resolveLabel = _resolveLabel;
         return resolveLabel == null ? label : resolveLabel();
       },
+      resolveSections: () => _resolveSections?.call() ?? const [],
       hidden: () => _hidden?.call() ?? false,
       offLimits: offLimits,
       confirm: confirm,

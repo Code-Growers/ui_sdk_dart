@@ -136,7 +136,7 @@ String _agentText(web.Element? source, {bool rendered = false}) {
   return text.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
 }
 
-String nativeAccessibleName(web.HTMLElement node) {
+String _explicitAccessibleName(web.Element node) {
   final ids =
       node.getAttribute('aria-labelledby')?.split(RegExp(r'\s+')) ?? const [];
   final text = ids
@@ -147,6 +147,41 @@ String nativeAccessibleName(web.HTMLElement node) {
   if (node.getAttribute('aria-label')?.trim() case final label?
       when label.isNotEmpty)
     return label;
+  return '';
+}
+
+List<String> nativeObservationSections(web.HTMLElement? node) {
+  if (node == null || composedClosest(node, _privateNameSource) != null)
+    return const [];
+  final sections = <String>[];
+  const landmarks =
+      'section, fieldset, [role=region], [role=group], [role=tabpanel]';
+  for (
+    var parent = composedParent(node);
+    parent != null;
+    parent = composedParent(parent)
+  ) {
+    if (!parent.matches(landmarks) ||
+        parent.matches('[hidden], [aria-hidden=true]'))
+      continue;
+    var name = _explicitAccessibleName(parent);
+    if (name.isEmpty && parent.tagName == 'FIELDSET') {
+      final legend = parent.querySelector(':scope > legend');
+      if (legend != null &&
+          !legend.matches('[hidden], [aria-hidden=true]') &&
+          legend.getClientRects().length > 0 &&
+          web.window.getComputedStyle(legend).visibility == 'visible') {
+        name = _agentText(legend, rendered: true);
+      }
+    }
+    if (name.isNotEmpty) sections.add(name);
+  }
+  return sections.reversed.toList();
+}
+
+String nativeAccessibleName(web.HTMLElement node) {
+  final explicit = _explicitAccessibleName(node);
+  if (explicit.isNotEmpty) return explicit;
   final labels = switch (node.tagName) {
     'INPUT' => (node as web.HTMLInputElement).labels,
     'SELECT' => (node as web.HTMLSelectElement).labels,
@@ -195,6 +230,7 @@ class _NativeControl {
       },
       label: metadata.name,
       resolveLabel: () => nativeAccessibleName(node),
+      resolveSections: () => nativeObservationSections(node),
       offLimits: metadata.offLimits,
       hidden: () => hidden || nativeAccessibleName(node).isEmpty,
       secret: metadata.secret,

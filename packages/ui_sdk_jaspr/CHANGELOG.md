@@ -1,3 +1,7 @@
+## Unreleased
+
+- Qualify native controls and SDK buttons with their labelled sections and fieldset legends.
+
 ## 0.1.0-dev.5
 
 - Preserve agent attribution when an enabled trigger opens a dialog or popover.

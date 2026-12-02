@@ -56,3 +56,4 @@ The next comparison target is upstream main at `aba5a0ef85cc9eab6c55b237b4012e36
 | Upstream | Dart behavior |
 | --- | --- |
 | `dc96653` | Shortcut alternatives share one handler. ARIA lists every combination and the hint displays the first. In a text editor, the default accepts a command modifier, and explicit `allowInInput` enables or suppresses all alternatives. |
+| `4a222ce` | Scroll Area keeps a viewport with no overflow out of the tab order. An overflowing viewport supplies a stop while it has no focusable content. Chrome and Firefox cover resizing, adding and disabling controls, inert content, and an authored tab index. |

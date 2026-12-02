@@ -7,6 +7,62 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('viewport tab order follows overflow and live focusable content', (
+    tester,
+  ) async {
+    tester.pumpComponent(
+      div([
+        SdkScrollArea(
+          id: 'log',
+          label: 'Log',
+          controller: ScrollAreaController(),
+          height: 100,
+          content: div(id: 'entries', attributes: {'style': 'height:20px'}, []),
+        ),
+        SdkScrollArea(
+          id: 'custom',
+          label: 'Custom',
+          controller: ScrollAreaController(),
+          height: 100,
+          viewportTabIndex: 2,
+          content: div([]),
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    final viewport = web.document.getElementById('log-viewport')!;
+    final entries = web.document.getElementById('entries') as web.HTMLElement;
+    expect(viewport.getAttribute('tabindex'), '-1');
+    expect(
+      web.document.getElementById('custom-viewport')!.getAttribute('tabindex'),
+      '2',
+    );
+    entries.style.height = '300px';
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(viewport.getAttribute('tabindex'), '0');
+    final control =
+        web.document.createElement('button') as web.HTMLButtonElement;
+    entries.appendChild(control);
+    await pumpEventQueue();
+    expect(viewport.hasAttribute('tabindex'), isFalse);
+    control.disabled = true;
+    await pumpEventQueue();
+    expect(viewport.getAttribute('tabindex'), '0');
+    control.disabled = false;
+    entries.setAttribute('inert', '');
+    await pumpEventQueue();
+    expect(viewport.getAttribute('tabindex'), '0');
+    entries.removeAttribute('inert');
+    await pumpEventQueue();
+    expect(viewport.hasAttribute('tabindex'), isFalse);
+    control.remove();
+    await pumpEventQueue();
+    expect(viewport.getAttribute('tabindex'), '0');
+    entries.style.height = '20px';
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(viewport.getAttribute('tabindex'), '-1');
+  });
+
   testClient(
     'nested scrollers keep independent axis metrics and CSS variables',
     (tester) async {

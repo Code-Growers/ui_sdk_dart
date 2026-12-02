@@ -68,6 +68,26 @@ void main() {
     },
   );
 
+  test(
+    'accessible dates use contextual month names, eras and locale digits',
+    () {
+      for (final (locale, date, label) in [
+        ('en-US', '2026-10-16', 'Friday, October 16, 2026'),
+        ('ca', '2026-04-04', 'dissabte, 4 d’abril del 2026'),
+        ('ru', '2026-01-16', 'пятница, 16 января 2026 г.'),
+        ('ja-JP-u-ca-japanese', '2019-05-01', '令和元年5月1日水曜日'),
+        ('zh-TW-u-ca-roc', '2026-10-16', '民國115年10月16日星期五'),
+        ('de-u-nu-arab', '2026-10-16', 'Freitag, ١٦. Oktober ٢٠٢٦'),
+      ]) {
+        expect(
+          DateTextFormat(locale).formatLong(parseCivilDate(date)!),
+          label,
+          reason: locale,
+        );
+      }
+    },
+  );
+
   test('numeric display and field hints use the same local grammar', () {
     for (final (locale, expected) in [
       ('en-US', '10/16/2026'),

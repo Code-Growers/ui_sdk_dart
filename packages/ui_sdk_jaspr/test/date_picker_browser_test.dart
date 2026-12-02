@@ -37,7 +37,10 @@ void main() {
           web.KeyboardEventInit(key: 'Enter', bubbles: true),
         ),
       );
-      (web.document.getElementById('stay-trigger') as web.HTMLElement).click();
+      final trigger =
+          web.document.getElementById('stay-trigger') as web.HTMLElement;
+      expect(trigger.getAttribute('aria-label'), 'Choose dates');
+      trigger.click();
       await pumpEventQueue();
       expect(picker.value, isEmpty);
       expect(
@@ -63,6 +66,10 @@ void main() {
       endDay.click();
       await pumpEventQueue();
       expect(picker.isOpen, false);
+      expect(
+        trigger.getAttribute('aria-label'),
+        'Choose dates, Dienstag, 20. Oktober 2026 to Freitag, 23. Oktober 2026',
+      );
       expect(
         (web.document.getElementById(
           'stay-field-1',
@@ -111,6 +118,12 @@ void main() {
       ) as web.HTMLInputElement;
       expect(editor.value, '07.12.2026');
       expect(editor.placeholder, 'TT.MM.JJJJ');
+      expect(
+        web.document
+            .getElementById('language-trigger')!
+            .getAttribute('aria-label'),
+        'Choose date, Montag, 7. Dezember 2026',
+      );
       editor.focus();
       editor.dispatchEvent(
         web.KeyboardEvent(

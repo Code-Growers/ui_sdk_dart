@@ -5,6 +5,34 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'range trigger announces the committed dates and updates on clear',
+    (tester) async {
+      final c = DatePickerController(range: true, locale: 'en-US');
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff222222),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: SdkDatePicker(label: 'Stay', controller: c),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final button = find.text('Choose dates');
+      expect(tester.getSemantics(button).label, 'Choose dates');
+      c.setValue([DateTime.utc(2026, 10, 16), DateTime.utc(2026, 10, 20)]);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(button).label,
+        'Choose dates, Friday, October 16, 2026 to Tuesday, October 20, 2026',
+      );
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(button).label, 'Choose dates');
+    },
+  );
+  testWidgets(
     'Alt+Down in a date field focuses the calendar day for keyboard selection',
     (tester) async {
       final c = DatePickerController(initial: [DateTime.utc(2026, 12, 7)]);

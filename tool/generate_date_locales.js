@@ -49,11 +49,92 @@ const starts = {
   buddhist: [new Date("0001-01-01T00:00:00Z")],
   gregory: [new Date("0001-01-01T00:00:00Z")],
 };
+const longNames = new Map(), longFormats = new Map(), numberAffixes = new Map();
 const lexicons = new Map(),
   formats = new Map(),
   eraSets = new Map(),
   byLocale = new Map();
-function readFormat(tag, calendar) {
+// Keep month and weekday names in their grammatical context. Some locales
+// also change the literal before a month (for example Catalan "d’abril").
+function readLongFormat(format, calendar, zero, affixes) {
+  const options = {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  };
+  const full = format(options);
+  const otherDigits = format({
+    ...options,
+    numberingSystem: zero === "0" ? "arab" : "latn",
+  });
+  const part = (date, type) =>
+    full.formatToParts(date).find((p) => p.type === type)?.value ?? "";
+  const monthNames = [], patterns = [];
+  for (let month = 0; month < 12; month++) {
+    const date = new Date(Date.UTC(2026, month, 1));
+    const parts = full.formatToParts(date);
+    const monthName = parts.find((p) => p.type === "month").value;
+    const numericMonth = /^\p{Nd}+$/u.test(monthName) &&
+      otherDigits.formatToParts(date).find((p) => p.type === "month").value !==
+        monthName;
+    monthNames.push(numericMonth ? "" : monthName);
+    patterns.push(
+      parts.map((p) => {
+        switch (p.type) {
+          case "literal":
+            return p.value;
+          case "day":
+            return p.value.startsWith(zero) ? "{dd}" : "{d}";
+          case "weekday":
+            return "{w}";
+          case "month":
+            return numericMonth
+              ? (monthName.startsWith(zero) ? "{mm}" : "{n}")
+              : "{m}";
+          case "year":
+            return "{y}";
+          case "era":
+            return "{g}";
+          default:
+            throw new Error("Unexpected date part " + p.type);
+        }
+      }).join(""),
+    );
+  }
+  const weekdays = Array.from(
+    { length: 7 },
+    (_, i) => part(new Date(Date.UTC(2026, 0, 5 + i)), "weekday"),
+  );
+  const eraLabels = [], firstYears = [];
+  for (const start of starts[calendar]) {
+    const sample = calendar === "japanese"
+      ? start
+      : new Date(Date.UTC(2026, 9, 16));
+    eraLabels.push(part(sample, "era"));
+    firstYears.push(calendar === "japanese" ? part(start, "year") : "");
+  }
+  const compact = (values) =>
+    intern(
+      longNames,
+      values.every((v) => v === values[0]) ? [values[0]] : values,
+    );
+  return intern(
+    longFormats,
+    [
+      ...[patterns, monthNames, weekdays, eraLabels, firstYears].map(compact),
+      affixes,
+      calendar === "japanese"
+        ? null
+        : calendar === "buddhist"
+        ? -543
+        : calendar === "roc"
+        ? 1911
+        : 0,
+    ],
+  );
+}
+function readFormat(tag, calendar, affixes) {
   function name(text) {
     for (const ch of text) {
       const upper = ch.toUpperCase();
@@ -170,11 +251,33 @@ function readFormat(tag, calendar) {
     lexicon,
     eraIndex,
     calendar === "japanese" ? 0 : eras[0][1],
+    readLongFormat(format, calendar, zero, affixes),
   ]);
+}
+// A numbering system can supply literal text around its decimal digits.
+function decimalAffixes(tag) {
+  const affixes = [];
+  for (const numberingSystem of Intl.supportedValuesOf("numberingSystem")) {
+    const parts = new Intl.NumberFormat(tag, {
+      numberingSystem,
+      useGrouping: false,
+    }).formatToParts(0);
+    const i = parts.findIndex((p) => p.type === "integer");
+    if (i < 0 || parts.length === 1 || !/^\p{Nd}$/u.test(parts[i].value)) {
+      continue;
+    }
+    affixes.push([
+      parts[i].value.codePointAt(0),
+      parts.slice(0, i).map((p) => p.value).join(""),
+      parts.slice(i + 1).map((p) => p.value).join(""),
+    ]);
+  }
+  return intern(numberAffixes, affixes);
 }
 for (const tag of locales) {
   const resolved = new Intl.DateTimeFormat(tag).resolvedOptions().calendar;
-  const all = calendars.map((calendar) => readFormat(tag, calendar));
+  const affixes = decimalAffixes(tag);
+  const all = calendars.map((calendar) => readFormat(tag, calendar, affixes));
   byLocale.set(tag.toLowerCase(), [
     all[calendars.indexOf(resolved)] ?? all[0],
     ...all,
@@ -210,6 +313,26 @@ const output = [
     "  [" + JSON.parse(row).map((e) =>
       "_Era(" + e.map(value).join(", ") + ")"
     ).join(", ") + "],"
+  ),
+  "];",
+  "",
+  "const _dateNumberAffixes = <Map<int, (String, String)>>[",
+  ...[...numberAffixes.keys()].map((row) =>
+    "  {" + JSON.parse(row).map(([zero, before, after]) =>
+      zero + ": (" + literal(before) + ", " + literal(after) + ")"
+    ).join(", ") + "},"
+  ),
+  "];",
+  "",
+  "const _dateLongNames = <List<String>>[",
+  ...[...longNames.keys()].map((row) =>
+    "  [" + JSON.parse(row).map(literal).join(", ") + "],"
+  ),
+  "];",
+  "",
+  "const _dateLongFormats = <_LongDateRules>[",
+  ...[...longFormats.keys()].map((row) =>
+    "  _LongDateRules(" + JSON.parse(row).map(String).join(", ") + "),"
   ),
   "];",
   "",

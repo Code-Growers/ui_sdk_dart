@@ -78,6 +78,56 @@ class DateTextFormat {
     });
   }
 
+  /// The full date used in calendar day and picker button accessible names.
+  String formatLong(DateTime date) {
+    final era = _eraAt(date);
+    if (era == null) return isoDay(date);
+    final rules = _dateLongFormats[_rules.longFormat];
+    final eraIndex = _eras.indexOf(era);
+    String name(int group, int index) {
+      final names = _dateLongNames[group];
+      return names.length == 1 ? names.single : names[index];
+    }
+
+    final baseZero = _rules.zero.runes.first;
+    String localize(String value, int fromZero) => String.fromCharCodes(
+      value.runes.map(
+        (r) => r >= fromZero && r < fromZero + 10 ? r - fromZero + _zero : r,
+      ),
+    );
+    final affix = _dateNumberAffixes[rules.affixes][_zero];
+    String number(String ascii) {
+      final digits = localize(ascii, 48);
+      return affix == null ? digits : '${affix.$1}$digits${affix.$2}';
+    }
+
+    final year = date.year - (rules.yearOffset ?? (era.start ~/ 10000 - 1));
+    return name(rules.patterns, date.month - 1).replaceAllMapped(_longToken, (
+      match,
+    ) {
+      switch (match[1]) {
+        case 'd':
+          return number('${date.day}');
+        case 'dd':
+          return number(date.day.toString().padLeft(2, '0'));
+        case 'w':
+          return name(rules.weekdays, date.weekday - 1);
+        case 'm':
+          return name(rules.months, date.month - 1);
+        case 'n':
+          return number('${date.month}');
+        case 'mm':
+          return number(date.month.toString().padLeft(2, '0'));
+        case 'g':
+          return name(rules.eras, eraIndex);
+        default:
+          final first = name(rules.firstYears, eraIndex);
+          if (year == 1 && first.isNotEmpty) return localize(first, baseZero);
+          return number('$year');
+      }
+    });
+  }
+
   _Era? _eraAt(DateTime date) {
     final day = date.year * 10000 + date.month * 100 + date.day;
     return _eras.reversed.where((era) => day >= era.start).firstOrNull;
@@ -203,6 +253,7 @@ class DateTextFormat {
 DateTime? parseDate(String text, {String? locale, DateTime? referenceDate}) =>
     DateTextFormat(locale).parse(text, referenceDate: referenceDate);
 
+final _longToken = RegExp(r'\{(d|dd|m|mm|n|w|y|g)\}');
 final _directionMarks = RegExp('[\u200e\u200f\u061c]');
 final _tokens = RegExp(r'\p{N}+|[\p{L}\p{M}]+', unicode: true);
 final _unicodeNumber = RegExp(r'\p{N}', unicode: true);
@@ -261,6 +312,20 @@ class _Era {
   final String label, names, firstYears;
 }
 
+class _LongDateRules {
+  const _LongDateRules(
+    this.patterns,
+    this.months,
+    this.weekdays,
+    this.eras,
+    this.firstYears,
+    this.affixes,
+    this.yearOffset,
+  );
+  final int? yearOffset;
+  final int patterns, months, weekdays, eras, firstYears, affixes;
+}
+
 class _DateRules {
   const _DateRules(
     this.pattern,
@@ -274,6 +339,7 @@ class _DateRules {
     this.lexicon,
     this.eras,
     this.yearOffset,
+    this.longFormat,
   );
   final String pattern,
       placeholder,
@@ -283,5 +349,5 @@ class _DateRules {
       shortSeparator,
       namedOrder,
       zero;
-  final int lexicon, eras, yearOffset;
+  final int lexicon, eras, yearOffset, longFormat;
 }

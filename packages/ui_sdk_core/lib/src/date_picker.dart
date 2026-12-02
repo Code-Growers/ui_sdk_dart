@@ -152,6 +152,12 @@ class DatePickerController with ControllerNotifications {
   bool get isOpen => _open;
   int get fields => _texts.length;
   List<DateTime> get value => calendar.value;
+  String get defaultTriggerLabel =>
+      fields == 2 ? 'Choose dates' : 'Choose date';
+  String triggerAccessibleName(String label) => value.isEmpty
+      ? label
+      : '$label, ${value.map(textFormat.formatLong).join(' to ')}';
+
   String text(int index) => _texts[index];
   bool invalid(int index) => _errors[index];
   DateTime? _fieldDate(int index) {

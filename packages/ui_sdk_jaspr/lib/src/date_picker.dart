@@ -30,7 +30,7 @@ class SdkDatePicker extends StatefulComponent {
     this.monthSelectLabel,
     this.yearSelectLabel,
     this.presets = const [],
-    this.triggerLabel = 'Choose date',
+    String? triggerLabel,
     this.endLabel = 'End date',
     this.clearLabel = 'Clear',
     this.invalidMessage = 'Invalid date',
@@ -44,10 +44,12 @@ class SdkDatePicker extends StatefulComponent {
     this.arrowPadding = 6,
     this.finalFocusSelector,
     this.align = PopupAlign.start,
-  });
+  }) : _triggerLabel = triggerLabel;
   final String? container;
   final void Function(bool)? onOpenChangeComplete;
-  final String id, label, triggerLabel, endLabel, clearLabel, invalidMessage;
+  final String id, label, endLabel, clearLabel, invalidMessage;
+  final String? _triggerLabel;
+  String get triggerLabel => _triggerLabel ?? controller.defaultTriggerLabel;
   final List<DatePickerPreset> presets;
   final String? monthSelectLabel, yearSelectLabel;
   final PopupPresentation presentation;
@@ -280,6 +282,7 @@ class _PickerState extends State<SdkDatePicker> {
           disabled: c.calendar.disabled,
           attributes: {
             'aria-haspopup': 'dialog',
+            'aria-label': c.triggerAccessibleName(component.triggerLabel),
             'aria-expanded': '${c.isOpen}',
             'aria-controls': '$id-popup',
           },

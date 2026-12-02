@@ -18,7 +18,7 @@ class SdkDatePicker extends StatefulWidget {
     this.monthSelectLabel,
     this.yearSelectLabel,
     this.presets = const [],
-    this.triggerLabel = 'Choose date',
+    String? triggerLabel,
     this.endLabel = 'End date',
     this.clearLabel = 'Clear',
     this.invalidMessage = 'Invalid date',
@@ -33,9 +33,11 @@ class SdkDatePicker extends StatefulWidget {
     this.alignOffset = 0,
     this.collisionPadding = 4,
     this.align = PopupAlign.start,
-  });
-  final String label, triggerLabel, endLabel, clearLabel, invalidMessage;
+  }) : _triggerLabel = triggerLabel;
+  final String label, endLabel, clearLabel, invalidMessage;
   final FormFieldSetter<List<DateTime>>? onSaved;
+  final String? _triggerLabel;
+  String get triggerLabel => _triggerLabel ?? controller.defaultTriggerLabel;
   final List<DatePickerPreset> presets;
   final String? monthSelectLabel, yearSelectLabel;
   final PopupPresentation presentation;
@@ -365,7 +367,12 @@ class _PickerState extends State<SdkDatePicker> {
                         button: true,
                         expanded: c.isOpen,
                         activate: disabled ? null : toggle,
-                        child: Text(widget.triggerLabel),
+                        child: Text(
+                          widget.triggerLabel,
+                          semanticsLabel: c.triggerAccessibleName(
+                            widget.triggerLabel,
+                          ),
+                        ),
                       ),
                     ),
                     SdkActionControl(

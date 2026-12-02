@@ -277,15 +277,24 @@ class ObservationRegistry {
     int itemLimit = 20,
   }) => this.query(text: query, component: component, itemLimit: itemLimit);
 
-  /// Finds mounted controls and, within a control, searches the options it exposes.
+  /// Finds mounted controls and, within a control, pages through matching options.
+  /// A scoped query returns up to 50 items by default, after skipping [from] matches.
   List<AgentComponent> query({
     String text = '',
     String? component,
     String? within,
+    int? from,
     int? itemLimit,
   }) {
     if (itemLimit != null && itemLimit < 0)
       throw RangeError.value(itemLimit, 'itemLimit');
+    if (from != null && (within == null || within.trim().isEmpty || from < 0)) {
+      throw ArgumentError.value(
+        from,
+        'from',
+        'Requires a named control and a nonnegative offset.',
+      );
+    }
     final term = _foldAgentText(text);
     return List.unmodifiable([
       for (final control in controls)
@@ -300,7 +309,8 @@ class ObservationRegistry {
                   '${control._qualifiedControlLabel ?? ''} ${control.row ?? ''} ${control.component} ${control.ref}',
                 ).contains(term)))
           control._snapshot(
-            itemLimit: itemLimit,
+            itemLimit: itemLimit ?? (within == null ? null : 50),
+            from: from ?? 0,
             itemQuery: within == null ? '' : term,
             within: within != null,
           ),
@@ -498,21 +508,29 @@ class ObservedControl {
   AgentComponent _snapshot({
     int? itemLimit,
     String itemQuery = '',
+    int from = 0,
     bool within = false,
   }) {
     Iterable<AgentItem> availableItems() =>
         (within ? null : _renderedItems?.call()) ?? _items?.call() ?? const [];
-    final matching = secret
-        ? const <AgentItem>[]
-        : availableItems()
-              .where(
-                (item) =>
-                    itemQuery.isEmpty ||
-                    _foldAgentText(item.label).contains(itemQuery) ||
-                    _foldAgentText(item.value).contains(itemQuery),
-              )
-              .toList();
-    final limit = itemLimit ?? matching.length;
+    final page = <AgentItem>[];
+    var more = 0;
+    if (!secret) {
+      var skipped = 0;
+      for (final item in availableItems()) {
+        if (itemQuery.isNotEmpty &&
+            !_foldAgentText(item.label).contains(itemQuery) &&
+            !_foldAgentText(item.value).contains(itemQuery))
+          continue;
+        if (skipped < from) {
+          skipped++;
+        } else if (itemLimit == null || page.length < itemLimit) {
+          page.add(item);
+        } else {
+          more++;
+        }
+      }
+    }
     final state = secret
         ? const {'value': '[redacted]'}
         : _read?.call() ?? const <String, Object?>{};
@@ -532,8 +550,8 @@ class ObservedControl {
           : placeholder,
       sections: _sections,
       row: row,
-      items: matching.take(limit),
-      moreItems: matching.length > limit ? matching.length - limit : 0,
+      items: page,
+      moreItems: more,
     );
   }
 

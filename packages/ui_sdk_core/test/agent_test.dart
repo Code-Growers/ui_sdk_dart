@@ -371,6 +371,51 @@ void main() {
   );
 
   test(
+    'scoped queries page after filtering and count the remaining matches',
+    () {
+      final registry = ObservationRegistry();
+      final list = registry.attach(
+        'listbox',
+        label: 'Places',
+        items: () sync* {
+          for (var i = 0; i < 215; i++) {
+            yield AgentItem('v$i', i.isEven ? 'Café $i' : 'Bakery $i');
+          }
+        },
+      );
+      final first = registry.query(within: 'Places', text: 'cafe').single;
+      expect(first.items.length, 50);
+      expect(first.items.last.value, 'v98');
+      expect(first.moreItems, 58);
+      final second = registry
+          .query(within: list.ref, text: 'cafe', from: 50)
+          .single;
+      expect(second.items.first.value, 'v100');
+      expect(second.moreItems, 8);
+      final last = registry
+          .query(within: list.ref, text: 'cafe', from: 100)
+          .single;
+      expect(last.items.length, 8);
+      expect(last.moreItems, 0);
+      final pastEnd = registry
+          .query(within: list.ref, text: 'cafe', from: 110)
+          .single;
+      expect(pastEnd.items, isEmpty);
+      expect(pastEnd.moreItems, 0);
+      final count = registry
+          .query(within: 'Places', text: 'cafe', from: 50, itemLimit: 0)
+          .single;
+      expect(count.items, isEmpty);
+      expect(count.moreItems, 58);
+      expect(() => registry.query(from: 0), throwsArgumentError);
+      expect(
+        () => registry.query(within: 'Places', from: -1),
+        throwsArgumentError,
+      );
+    },
+  );
+
+  test(
     'snapshot limits options and queries live items without disclosing secret lists',
     () {
       final registry = ObservationRegistry();

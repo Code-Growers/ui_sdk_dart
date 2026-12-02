@@ -174,6 +174,9 @@ class _ChoicePopup extends State<ChoicePopup> {
 
   void complete(bool open) {
     final version = ++revision;
+    // The build already schedules placement. Only an opening-complete
+    // listener needs the end of the entrance animation.
+    if (open && component.onOpenChangeComplete == null) return;
     context.binding.addPostFrameCallback(() async {
       final el = node.currentNode;
       if (!mounted || revision != version || component.open != open) return;

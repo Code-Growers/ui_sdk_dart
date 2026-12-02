@@ -11,6 +11,58 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final initiallyOpen in [true, false]) {
+    testClient(
+      'opening a select positions its panel without probing animations (initially open: $initiallyOpen)',
+      (tester) async {
+        final reads = <String>[];
+        final type = globalContext.getProperty<JSObject>('Element'.toJS);
+        final prototype = type.getProperty<JSObject>('prototype'.toJS);
+        final key = 'getAnimations'.toJS;
+        final original = prototype.getProperty<JSFunction>(key);
+        prototype.setProperty(
+          key,
+          ((web.Element el) {
+            if (el.getAttribute('data-slot') == 'choice-popup')
+              reads.add(el.id);
+            return original.callAsFunction(el);
+          }).toJSCaptureThis,
+        );
+        addTearDown(() => prototype.setProperty(key, original));
+        final c = SelectController(const [
+          SelectOption('red', 'Red'),
+        ], initialOpen: initiallyOpen);
+        tester.pumpComponent(
+          SdkSelect(
+            id: 'first-paint',
+            label: 'Color',
+            placeholder: 'Choose',
+            controller: c,
+          ),
+        );
+        await pumpEventQueue();
+        final panel = web.document.querySelector(
+          '[data-slot=choice-popup]',
+        ) as web.HTMLElement;
+        if (!initiallyOpen) {
+          expect(panel.hidden, isTrue);
+          expect(panel.getClientRects().length, 0);
+          c.open();
+          await pumpEventQueue();
+        }
+        final trigger = web.document.getElementById('first-paint-trigger')!;
+        expect(panel.hidden, isFalse);
+        expect(panel.getBoundingClientRect().width, greaterThan(0));
+        expect(
+          panel.getBoundingClientRect().left,
+          closeTo(trigger.getBoundingClientRect().left, 1),
+        );
+        expect(panel.getAttribute('data-side'), isNotNull);
+        expect(reads, isEmpty);
+      },
+    );
+  }
+
   testClient(
     'command announces an empty search once with or without an authored empty message',
     (tester) async {

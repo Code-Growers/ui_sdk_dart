@@ -1,6 +1,8 @@
 import 'primitive.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -53,10 +55,14 @@ class _Carousel extends State<SdkCarousel> {
   Timer? settled;
   bool freeScroll = false;
   final observed = <web.HTMLElement>{};
+  final slideNodes = <int, web.HTMLElement>{};
   void measure() {
     final v = viewport;
-    if (!mounted || !c.variableSize || v == null || extent <= 0) return;
-    final elements = v.querySelectorAll('[data-slot=carousel-item]');
+    if (!mounted || v == null || c.disabled || resize == null) return;
+    final elements = v.querySelectorAll(
+      ':scope > div > [data-slot=carousel-item],'
+      ':scope > div > [data-slot=carousel-page] > [data-slot=carousel-item]',
+    );
     final current = {
       for (var i = 0; i < elements.length; i++)
         elements.item(i) as web.HTMLElement,
@@ -66,10 +72,29 @@ class _Carousel extends State<SdkCarousel> {
     observed
       ..clear()
       ..addAll(current);
+    if (v.getClientRects().length == 0) {
+      c.setSlidesWithoutLayout({});
+      return;
+    }
+    if (current.length != c.slideCount) return;
+    slideNodes.clear();
+    final omitted = <int>{};
+    final shown = <web.HTMLElement>[];
+    for (final (i, el) in current.indexed) {
+      slideNodes[i] = el;
+      if (!c.includesSlide(i)) continue;
+      if (el.getClientRects().length == 0) {
+        omitted.add(i);
+      } else {
+        shown.add(el);
+      }
+    }
+    c.setSlidesWithoutLayout(omitted);
+    if (!c.variableSize || extent <= 0) return;
     final origin = v.getBoundingClientRect();
     final scroll = c.vertical ? v.scrollTop : v.scrollLeft.abs();
     final measured = <CarouselSlideBox>[
-      for (final el in current)
+      for (final el in shown)
         (() {
           final r = el.getBoundingClientRect();
           return (
@@ -103,6 +128,7 @@ class _Carousel extends State<SdkCarousel> {
   }
 
   late int page;
+  late int visibleCount;
   void position([double? restored]) {
     final v = viewport;
     if (v == null || extent == 0 || c.disabled) return;
@@ -117,14 +143,16 @@ class _Carousel extends State<SdkCarousel> {
   void update() {
     if (!mounted) return;
     setState(() {});
-    if (page != c.page) {
+    final changedPage = page != c.page;
+    if (changedPage || visibleCount != c.visibleSlideCount) {
+      visibleCount = c.visibleSlideCount;
       page = c.page;
       settled?.cancel();
       if (kIsWeb && !freeScroll)
         context.binding.addPostFrameCallback(() {
           if (mounted) {
             position();
-            c.onPageChangeComplete?.call(page);
+            if (changedPage) c.onPageChangeComplete?.call(page);
           }
         });
     }
@@ -162,7 +190,9 @@ class _Carousel extends State<SdkCarousel> {
   void cleanup() {
     settled?.cancel();
     resize?.disconnect();
+    resize = null;
     observed.clear();
+    slideNodes.clear();
     intersection?.disconnect();
     if (kIsWeb) web.document.removeEventListener('visibilitychange', hidden);
   }
@@ -171,6 +201,7 @@ class _Carousel extends State<SdkCarousel> {
   void initState() {
     super.initState();
     page = c.page;
+    visibleCount = c.visibleSlideCount;
     c.addListener(update);
     if (kIsWeb) context.binding.addPostFrameCallback(setup);
   }
@@ -182,6 +213,7 @@ class _Carousel extends State<SdkCarousel> {
       cleanup();
       old.controller.removeListener(update);
       old.controller.detach();
+      old.controller.setSlidesWithoutLayout({});
       page = c.page;
       c.addListener(update);
       if (kIsWeb) context.binding.addPostFrameCallback(setup);
@@ -194,6 +226,7 @@ class _Carousel extends State<SdkCarousel> {
     cleanup();
     c.removeListener(update);
     c.detach();
+    c.setSlidesWithoutLayout({});
     super.dispose();
   }
 
@@ -246,9 +279,87 @@ class _Carousel extends State<SdkCarousel> {
     );
 
     final w = component;
-    if (kIsWeb && c.variableSize) context.binding.addPostFrameCallback(measure);
+    if (kIsWeb) context.binding.addPostFrameCallback(measure);
     if (c.disabled)
-      return div([for (var i = 0; i < c.slideCount; i++) w.slideBuilder(i)]);
+      return div([
+        for (var i = 0; i < c.slideCount; i++)
+          if (c.includesSlide(i)) w.slideBuilder(i),
+      ]);
+    final filtered = c.visibleSlideCount != c.slideCount;
+    final activeSlides = c.pageCount == 0
+        ? <int>{}
+        : c.slidesOnPage(c.page).toSet();
+    final snapStarts = c.layout?.map((p) => p.slides.first).toSet();
+    Component slide(int i) {
+      final ordinal = c.visibleIndexOf(i);
+      final visible = ordinal >= 0;
+      final active = visible && activeSlides.contains(i);
+      final el = slideNodes[i], css = el?.style;
+      // Jaspr reconciles the complete style and attribute lists on each build.
+      // Keep author visibility rules while updating the SDK's layout properties.
+      const layoutProperties = {
+        'flex',
+        'flex-grow',
+        'flex-shrink',
+        'flex-basis',
+        'order',
+        'min-width',
+        'min-height',
+        'scroll-snap-align',
+      };
+      final style = <String, String>{};
+      if (css != null) {
+        for (var n = 0; n < css.length; n++) {
+          final name = css.item(n);
+          if (!layoutProperties.contains(name)) {
+            final priority = css.getPropertyPriority(name);
+            style[name] =
+                '${css.getPropertyValue(name)}${priority.isEmpty ? "" : " !$priority"}';
+          }
+        }
+      }
+      if (c.variableSize) {
+        final size = w.slideExtent == null ? 'auto' : '${w.slideExtent!(i)}px';
+        style['flex'] = '0 0 $size';
+        style['scroll-snap-align'] =
+            visible && (snapStarts?.contains(i) ?? true)
+            ? c.align.name
+            : 'none';
+        if (visible) style['order'] = '${c.slideTrackIndex(i)}';
+      } else {
+        style['min-width'] = '0';
+        if (filtered && visible) {
+          final page = ordinal ~/ c.perPage, inPage = ordinal % c.perPage;
+          final count = math.min(
+            c.perPage,
+            c.visibleSlideCount - page * c.perPage,
+          );
+          style['min-height'] = '0';
+          style['flex'] = '0 0 ${100 / count}%';
+          style['scroll-snap-align'] = inPage == 0 ? 'start' : 'none';
+          style['order'] = '${c.trackIndex(page) * c.perPage + inPage}';
+        } else {
+          style['flex'] = '1';
+        }
+      }
+      return div(
+        classes: el?.getAttribute('class'),
+        styles: Styles(raw: style),
+        attributes: {
+          'role': 'group',
+          'aria-roledescription': 'slide',
+          'id': '${w.id}-slide-$i',
+          'data-slot': 'carousel-item',
+          if (!c.includesSlide(i)) 'data-carousel-excluded': '',
+          if (el?.getAttribute('hidden') case final value?) 'hidden': value,
+          if (visible) 'aria-label': '${ordinal + 1} of ${c.visibleSlideCount}',
+          if (active) 'data-active': '',
+          if (!c.variableSize && !active) 'inert': '',
+        },
+        [w.slideBuilder(i)],
+      );
+    }
+
     return div(
       id: w.id,
       attributes: {
@@ -306,26 +417,15 @@ class _Carousel extends State<SdkCarousel> {
               },
               [
                 if (c.variableSize)
-                  for (var i = 0; i < c.slideCount; i++)
-                    div(
-                      attributes: {
-                        'role': 'group',
-                        'aria-roledescription': 'slide',
-                        'id': '${w.id}-slide-$i',
-                        'aria-label': '${i + 1} / ${c.slideCount}',
-                        'data-slot': 'carousel-item',
-                        'style':
-                            'order:${c.slideTrackIndex(i)};flex:0 0 ${w.slideExtent == null ? "auto" : "${w.slideExtent!(i)}px"};scroll-snap-align:${(c.layout?.any((p) => p.slides.first == i) ?? true) ? c.align.name : "none"}',
-                      },
-                      [w.slideBuilder(i)],
-                    )
+                  for (var i = 0; i < c.slideCount; i++) slide(i)
                 else
-                  for (var p = 0; p < c.pageCount; p++)
+                  for (var p = 0; p < (c.slideCount / c.perPage).ceil(); p++)
                     div(
                       attributes: {
                         'data-slot': 'carousel-page',
-                        'style':
-                            'order:${kIsWeb ? c.trackIndex(p) : p};scroll-snap-align:start;flex:0 0 100%;min-width:0;display:flex;flex-direction:${c.vertical ? 'column' : 'row'}',
+                        'style': filtered
+                            ? 'display:contents'
+                            : 'order:${kIsWeb ? c.trackIndex(p) : p};scroll-snap-align:start;flex:0 0 100%;min-width:0;display:flex;flex-direction:${c.vertical ? 'column' : 'row'}',
                       },
                       [
                         for (
@@ -333,18 +433,7 @@ class _Carousel extends State<SdkCarousel> {
                           i < math.min((p + 1) * c.perPage, c.slideCount);
                           i++
                         )
-                          div(
-                            attributes: {
-                              'role': 'group',
-                              'aria-roledescription': 'slide',
-                              'id': '${w.id}-slide-$i',
-                              'aria-label': '${i + 1} / ${c.slideCount}',
-                              'data-slot': 'carousel-item',
-                              if (p != c.page) 'inert': '',
-                              'style': 'flex:1;min-width:0',
-                            },
-                            [w.slideBuilder(i)],
-                          ),
+                          slide(i),
                       ],
                     ),
               ],
@@ -391,9 +480,9 @@ class _Carousel extends State<SdkCarousel> {
                     if (to == null) return;
                     e.preventDefault();
                     c.go(to, reason: CarouselReason.keyboard);
-                    (web.document.getElementById('${w.id}-indicator-${c.page}')
-                            as web.HTMLElement?)
-                        ?.focus();
+                    (web.document.getElementById(
+                      '${w.id}-indicator-${c.page}',
+                    ) as web.HTMLElement?)?.focus();
                   },
                 },
                 onClick: () => c.go(i, reason: CarouselReason.indicator),
@@ -401,6 +490,15 @@ class _Carousel extends State<SdkCarousel> {
               ),
           ],
         ),
+        if (c.hasExcludedSlides)
+          Component.element(
+            tag: 'style',
+            children: [
+              Component.text(
+                '[data-slot="carousel-item"][data-carousel-excluded]{display:none!important}',
+              ),
+            ],
+          ),
       ],
     );
   }

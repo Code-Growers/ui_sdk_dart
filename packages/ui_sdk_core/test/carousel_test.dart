@@ -3,6 +3,39 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'visible slide indexes survive regrouping, rotation and count changes',
+    () {
+      final c = CarouselController(
+        slideCount: 6,
+        loop: true,
+        variableSize: true,
+      );
+      c.setVisibleSlides([0, 2, 3, 4, 5]);
+      c.setSlidesWithoutLayout({3});
+      final sizes = List.generate(4, (i) => (start: i * 100.0, size: 100.0));
+      c.measure(sizes, viewport: 100, maxScroll: 300);
+      expect(c.layout!.map((p) => p.slides.single), [0, 2, 4, 5]);
+      c.go(3);
+      for (var i = 0; i < c.visibleSlideCount; i++) {
+        expect(c.slideTrackIndex(c.slideAtTrackIndex(i)), i);
+      }
+      c.setSlidesWithoutLayout({});
+      c.measure(
+        [...sizes, (start: 400, size: 100)],
+        viewport: 100,
+        maxScroll: 400,
+      );
+      expect(c.slidesOnPage(c.page), [5]);
+      c.setCount(7);
+      expect(c.visibleSlideCount, 6);
+      expect(c.visibleIndexOf(1), -1);
+      c.setVisibleSlides([]);
+      expect(c.pageCount, 0);
+      expect(c.canStep(1), isFalse);
+    },
+  );
+
+  test(
     'a page or autoplay veto discards an immediate owner acknowledgement',
     () {
       late final CarouselController c;

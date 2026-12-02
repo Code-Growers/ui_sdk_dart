@@ -3,6 +3,45 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final measured in [false, true]) {
+    testWidgets(
+      'hidden slides keep source indexes as pages regroup (measured=$measured)',
+      (tester) async {
+        final c = CarouselController(
+          slideCount: 5,
+          variableSize: measured,
+          perPage: 2,
+        );
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            builder: (_, _) => Center(
+              child: SizedBox(
+                width: 240,
+                child: SdkCarousel(
+                  label: 'Slides',
+                  controller: c,
+                  slideExtent: (_) => 120,
+                  slideBuilder: (i) => Text('Slide $i'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        c.setVisibleSlides([0, 2, 3, 4]);
+        await tester.pumpAndSettle();
+        expect(c.pageCount, 2);
+        expect(c.slidesOnPage(0), [0, 2]);
+        expect(find.text('Slide 1'), findsNothing);
+        expect(find.bySemanticsLabel(RegExp(r'^2 of 4(?:\n|$)')), findsOneWidget);
+        c.go(1);
+        await tester.pumpAndSettle();
+        expect(c.slidesOnPage(c.page), [3, 4]);
+      },
+    );
+  }
+
   for (final free in [false, true])
     testWidgets(
       'measured track scroll wraps from variable first to last slide (free drag $free)',

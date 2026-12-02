@@ -149,7 +149,7 @@ class CarouselController with ControllerNotifications {
     required double viewport,
     required double maxScroll,
   }) {
-    if (slides.length != slideCount || viewport <= 0) return;
+    if (slides.length != visibleSlideCount || viewport <= 0) return;
     var next = carouselPages(
       slides,
       viewport: viewport,
@@ -185,6 +185,16 @@ class CarouselController with ControllerNotifications {
         }
       }
     }
+    if (_visible != null) {
+      next = List.unmodifiable(
+        next.map(
+          (p) => CarouselPage(
+            List.unmodifiable(p.slides.map(slideAtVisibleIndex)),
+            p.position,
+          ),
+        ),
+      );
+    }
     final old = _layout;
     if (old != null &&
         (track == null) == (previousLoop == null) &&
@@ -200,14 +210,17 @@ class CarouselController with ControllerNotifications {
         next.indexed.every(
           (e) =>
               (e.$2.position - old[e.$1].position).abs() < 0.01 &&
-              e.$2.slides.first == old[e.$1].slides.first &&
-              e.$2.slides.last == old[e.$1].slides.last,
+              e.$2.slides.length == old[e.$1].slides.length &&
+              e.$2.slides.indexed.every(
+                (slide) => old[e.$1].slides[slide.$1] == slide.$2,
+              ),
         ))
       return;
     _loopTrack = track;
-    final previousSlide = old != null && page < old.length
-        ? old[page].slides.first
-        : null;
+    final previousSlide =
+        _pendingSlide ??
+        (old != null && page < old.length ? old[page].slides.first : null);
+    _pendingSlide = null;
     _layout = next;
     final found = previousSlide == null
         ? -1
@@ -229,10 +242,16 @@ class CarouselController with ControllerNotifications {
     return track == null ? 0 : track.pages[track.firstFor(page)].slides.first;
   }
 
-  int slideAtTrackIndex(int index) =>
-      _loopTrack == null ? index : (index + _firstSlide) % slideCount;
-  int slideTrackIndex(int index) =>
-      _loopTrack == null ? index : (index - _firstSlide) % slideCount;
+  int slideAtTrackIndex(int index) => slideAtVisibleIndex(
+    _loopTrack == null ? index : (index + _firstSlide) % visibleSlideCount,
+  );
+  int slideTrackIndex(int index) {
+    final visible = visibleIndexOf(index);
+    return visible < 0 || _loopTrack == null
+        ? visible
+        : (visible - _firstSlide) % visibleSlideCount;
+  }
+
   bool get rotatesMeasuredTrack => _loopTrack != null;
 
   /// Preserve the position within the target slide when free scrolling rotates the track.
@@ -291,15 +310,87 @@ class CarouselController with ControllerNotifications {
   final void Function(ValueChange<bool, CarouselReason>)? onPlayingChange;
   int _count;
   int get slideCount => _count;
+  List<int>? _visible;
+  Map<int, int>? _ordinals;
+  int? _pendingSlide;
+  int get visibleSlideCount => _visible?.length ?? slideCount;
+  int slideAtVisibleIndex(int index) =>
+      _visible == null ? index : _visible![index];
+  int visibleIndexOf(int slide) => _ordinals == null
+      ? (slide >= 0 && slide < slideCount ? slide : -1)
+      : _ordinals![slide] ?? -1;
+
+  Set<int> _omitted = {}, _withoutLayout = {};
+  bool get hasExcludedSlides => _omitted.isNotEmpty;
+  bool includesSlide(int slide) => !_omitted.contains(slide);
+
+  /// Limits navigation to these source indexes. The original source indexes
+  /// continue to identify each slide in a builder and in page membership.
+  void setVisibleSlides(Iterable<int> indexes) {
+    final shown = indexes.toSet();
+    if (shown.any((i) => i < 0 || i >= slideCount)) {
+      throw ArgumentError.value(shown, 'indexes');
+    }
+    final omitted = {
+      for (var i = 0; i < slideCount; i++)
+        if (!shown.contains(i)) i,
+    };
+    if (omitted.length == _omitted.length && _omitted.containsAll(omitted))
+      return;
+    _omitted = omitted;
+    _updateVisibility();
+  }
+
+  /// Renderer measurement for slides with no layout box in a visible track.
+  void setSlidesWithoutLayout(Set<int> hidden) {
+    if (hidden.length == _withoutLayout.length &&
+        _withoutLayout.containsAll(hidden))
+      return;
+    _withoutLayout = Set.of(hidden);
+    _updateVisibility();
+  }
+
+  List<int> _visibleIndexes() => [
+    for (var i = 0; i < slideCount; i++)
+      if (includesSlide(i) && !_withoutLayout.contains(i)) i,
+  ];
+
+  void _updateVisibility() {
+    final visible = _visibleIndexes();
+    if (visible.length == visibleSlideCount &&
+        visible.indexed.every((e) => e.$2 == slideAtVisibleIndex(e.$1))) {
+      notifyListeners();
+      return;
+    }
+    final anchor = pageCount > 0 ? slidesOnPage(page).first : null;
+    _setVisible(visible);
+    _layout = null;
+    _loopTrack = null;
+    final ordinal = anchor == null ? -1 : visibleIndexOf(anchor);
+    _pendingSlide = variableSize && ordinal >= 0 ? anchor : null;
+    _page = ordinal >= 0
+        ? ordinal ~/ perPage
+        : page.clamp(0, math.max(0, pageCount - 1));
+    _restart();
+    notifyListeners();
+  }
+
+  void _setVisible(List<int> visible) {
+    _visible = visible.length == slideCount ? null : visible;
+    _ordinals = _visible == null
+        ? null
+        : {for (final (i, slide) in visible.indexed) slide: i};
+  }
+
   List<int> slidesOnPage(int index) => _layout != null
       ? _layout![index].slides
       : [
           for (
             var i = index * perPage;
-            i < math.min(_count, (index + 1) * perPage);
+            i < math.min(visibleSlideCount, (index + 1) * perPage);
             i++
           )
-            i,
+            slideAtVisibleIndex(i),
         ];
 
   int? indicatorTarget(int index, String key, {bool rtl = false}) {
@@ -316,7 +407,7 @@ class CarouselController with ControllerNotifications {
     return delta == 0 ? null : (index + delta) % pageCount;
   }
 
-  int get pageCount => _layout?.length ?? (_count / perPage).ceil();
+  int get pageCount => _layout?.length ?? (visibleSlideCount / perPage).ceil();
   late int _page;
   int get page => _page;
   bool _playing;
@@ -347,6 +438,10 @@ class CarouselController with ControllerNotifications {
     _layout = null;
     _loopTrack = null;
     _count = next;
+    _pendingSlide = null;
+    _omitted.removeWhere((i) => i >= next);
+    _withoutLayout.removeWhere((i) => i >= next);
+    if (_visible != null) _setVisible(_visibleIndexes());
     _page = _page.clamp(0, math.max(0, pageCount - 1));
     _restart();
     notifyListeners();
@@ -358,6 +453,7 @@ class CarouselController with ControllerNotifications {
   void syncPage(int next) {
     _pageRequest.sync(() {
       if (next == page || next < 0 || next >= pageCount) return;
+      _pendingSlide = null;
       _page = next;
       _restart();
       notifyListeners();

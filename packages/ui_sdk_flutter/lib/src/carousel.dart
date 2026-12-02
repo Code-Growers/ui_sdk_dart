@@ -1,8 +1,9 @@
 import 'primitive.dart';
-import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
 
 class SdkCarousel extends StatefulWidget {
@@ -47,7 +48,8 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       return;
     final geometry = <CarouselSlideBox>[];
     double start = 0;
-    for (var i = 0; i < c.slideCount; i++) {
+    for (var ordinal = 0; ordinal < c.visibleSlideCount; ordinal++) {
+      final i = c.slideAtVisibleIndex(ordinal);
       final size = slideKeys[i]?.currentContext?.size;
       if (size == null) return;
       final extent = c.vertical ? size.height : size.width;
@@ -115,7 +117,10 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
             direction: c.vertical ? Axis.vertical : Axis.horizontal,
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final i in List.generate(c.slideCount, c.slideAtTrackIndex))
+              for (final i in List.generate(
+                c.visibleSlideCount,
+                c.slideAtTrackIndex,
+              ))
                 SizeChangedLayoutNotifier(
                   key: ValueKey(i),
                   child: SizedBox(
@@ -123,7 +128,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                     width: c.vertical ? null : widget.slideExtent?.call(i),
                     height: c.vertical ? widget.slideExtent?.call(i) : null,
                     child: Semantics(
-                      label: '${i + 1} / ${c.slideCount}',
+                      container: true,
+                      label:
+                          '${c.visibleIndexOf(i) + 1} of ${c.visibleSlideCount}',
                       child: widget.slideBuilder(i),
                     ),
                   ),
@@ -136,6 +143,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   }
 
   late int lastPage;
+  late int visibleCount;
   void attach() {
     c.attach(
       reducedMotion: MediaQuery.maybeOf(context)?.disableAnimations ?? false,
@@ -147,6 +155,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     lastPage = c.page;
+    visibleCount = c.visibleSlideCount;
     WidgetsBinding.instance.addObserver(this);
     c.addListener(update);
   }
@@ -197,13 +206,15 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   void update() {
     if (!mounted) return;
     setState(() {});
-    if (lastPage != c.page) {
+    final changedPage = lastPage != c.page;
+    if (changedPage || visibleCount != c.visibleSlideCount) {
+      visibleCount = c.visibleSlideCount;
       lastPage = c.page;
       if (!freeScroll)
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             position();
-            c.onPageChangeComplete?.call(c.page);
+            if (changedPage) c.onPageChangeComplete?.call(c.page);
           }
         });
     }
@@ -274,7 +285,8 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     if (c.disabled)
       return Column(
         children: [
-          for (var i = 0; i < c.slideCount; i++) widget.slideBuilder(i),
+          for (var i = 0; i < c.visibleSlideCount; i++)
+            widget.slideBuilder(c.slideAtVisibleIndex(i)),
         ],
       );
     return Semantics(
@@ -364,18 +376,12 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                                   ? Axis.vertical
                                   : Axis.horizontal,
                               children: [
-                                for (
-                                  var i = p * c.perPage;
-                                  i <
-                                      math.min(
-                                        (p + 1) * c.perPage,
-                                        c.slideCount,
-                                      );
-                                  i++
-                                )
+                                for (final i in c.slidesOnPage(p))
                                   Expanded(
                                     child: Semantics(
-                                      label: '${i + 1} / ${c.slideCount}',
+                                      container: true,
+                                      label:
+                                          '${c.visibleIndexOf(i) + 1} of ${c.visibleSlideCount}',
                                       child: widget.slideBuilder(i),
                                     ),
                                   ),

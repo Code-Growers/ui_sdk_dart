@@ -7,6 +7,79 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final measured in [false, true]) {
+    testClient(
+      'hidden loop slides leave paging and keep their original nodes (measured=$measured)',
+      (tester) async {
+        final c = CarouselController(
+          slideCount: 5,
+          variableSize: measured,
+          loop: true,
+        );
+        tester.pumpComponent(
+          div(
+            attributes: {'style': 'width:120px'},
+            [
+              SdkCarousel(
+                id: 'hidden',
+                label: 'Slides',
+                controller: c,
+                slideExtent: (_) => 120,
+                slideBuilder: (i) => span([.text('Card $i')]),
+              ),
+            ],
+          ),
+        );
+        Future<void> settle() async =>
+            Future<void>.delayed(const Duration(milliseconds: 200));
+        await settle();
+        final viewport =
+            web.document.getElementById('hidden-viewport') as web.HTMLElement;
+        web.HTMLElement slide(int i) =>
+            web.document.getElementById('hidden-slide-$i') as web.HTMLElement;
+        final hidden = slide(1);
+        c.step(-1);
+        await settle();
+        expect(c.slidesOnPage(c.page), [4]);
+        hidden.setAttribute('hidden', '');
+        await settle();
+        expect(c.visibleSlideCount, 4);
+        expect(c.pageCount, 4);
+        expect(slide(2).getAttribute('aria-label'), '2 of 4');
+        expect(slide(4).getAttribute('aria-label'), '4 of 4');
+        expect(web.window.getComputedStyle(hidden).order, '0');
+        expect(hidden.hasAttribute('data-active'), isFalse);
+        c.go(0);
+        await settle();
+        c.step(1);
+        await settle();
+        expect(slide(2).hasAttribute('data-active'), isTrue);
+        expect(
+          slide(2).getBoundingClientRect().left,
+          closeTo(viewport.getBoundingClientRect().left, 1),
+        );
+        hidden.removeAttribute('hidden');
+        await settle();
+        expect(slide(1), hidden);
+        expect(c.slidesOnPage(c.page), [2]);
+        expect(slide(1).getAttribute('aria-label'), '2 of 5');
+        slide(3).style.display = 'none';
+        await settle();
+        expect(c.visibleSlideCount, 4);
+        expect(slide(3).style.display, 'none');
+        c.setVisibleSlides([0, 1, 3]);
+        await settle();
+        expect(c.visibleSlideCount, 2);
+        expect(slide(1), hidden);
+        c.setVisibleSlides([0, 1, 2, 3, 4]);
+        await settle();
+        expect(c.visibleSlideCount, 4);
+        expect(slide(3).style.display, 'none');
+        expect(slide(4).getAttribute('aria-label'), '4 of 4');
+      },
+    );
+  }
+
   for (final free in [false, true])
     testClient(
       'variable slide widths can wrap without duplicating any slide (free drag $free)',
@@ -32,9 +105,9 @@ void main() {
           ),
         );
         await Future<void>.delayed(const Duration(milliseconds: 180));
-        final v =
-            web.document.getElementById('variable-loop-viewport')
-                as web.HTMLElement;
+        final v = web.document.getElementById(
+          'variable-loop-viewport',
+        ) as web.HTMLElement;
         expect(c.rotatesMeasuredTrack, true);
         expect(v.scrollLeft, closeTo(c.offsetFor(120), 1));
         v.scrollLeft -= free ? 90 : 110;
@@ -118,8 +191,9 @@ void main() {
       expect(c.page, 1);
       expect(web.document.activeElement?.id, 'art-indicator-1');
       expect(
-        (web.document.getElementById('art-viewport') as web.HTMLElement)
-            .scrollLeft,
+        (web.document.getElementById(
+          'art-viewport',
+        ) as web.HTMLElement).scrollLeft,
         closeTo(210, 1),
       );
       (web.document.getElementById('wrap') as web.HTMLElement).style.width =

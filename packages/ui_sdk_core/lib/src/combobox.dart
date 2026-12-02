@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'agent_string_list.dart';
 import 'async_options.dart';
 import 'change_request.dart';
 import 'observation.dart';
@@ -541,13 +542,7 @@ class ComboboxController extends SuggestionsController {
 
   @override
   bool applyValue(Object? next) {
-    final values = next == null
-        ? const <String>[]
-        : next is String && !multiple
-        ? [next]
-        : next is List && next.every((v) => v is String)
-        ? next.cast<String>()
-        : null;
+    final values = next == null ? const <String>[] : agentStringList(next);
     if (values == null || !_validSize(values)) return false;
     bool applied() =>
         values.length == selected.length && values.every(selected.contains);

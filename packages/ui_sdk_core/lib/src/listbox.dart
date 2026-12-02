@@ -1,3 +1,4 @@
+import 'agent_string_list.dart';
 import 'change_request.dart';
 import 'controller.dart';
 import 'observation.dart';
@@ -123,6 +124,17 @@ class ListboxController with ControllerNotifications {
   }
 
   Map<String, AgentMethod> observationActions() => {
+    'setValue': (args) {
+      final keys = args.length == 1 ? agentStringList(args.single) : null;
+      if (keys == null ||
+          keys.toSet().length != keys.length ||
+          !keys.every(_enabled.contains) ||
+          !multiple && keys.length > 1)
+        return false;
+      bool applied() =>
+          keys.length == value.length && keys.every(value.contains);
+      return applied() || setValue(keys) && applied();
+    },
     'clear': (args) =>
         args.isEmpty && (value.isEmpty || setValue([]) && value.isEmpty),
     if (multiple)

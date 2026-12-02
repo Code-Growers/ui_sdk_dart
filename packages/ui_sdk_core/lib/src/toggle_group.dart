@@ -1,3 +1,4 @@
+import 'agent_string_list.dart';
 import 'change_request.dart';
 import 'observation.dart';
 import 'controller.dart';
@@ -124,11 +125,10 @@ class ToggleGroupController with ControllerNotifications {
       write: setAgentValue,
       locked: () => disabled || (inheritedDisabled?.call() ?? false),
       extraActions: () => {
-        'setValue': (args) =>
-            args.length == 1 &&
-            args.single is List &&
-            (args.single as List).every((item) => item is String) &&
-            setAgentValue((args.single as List).cast<String>()),
+        'setValue': (args) {
+          final keys = args.length == 1 ? agentStringList(args.single) : null;
+          return keys != null && setAgentValue(keys);
+        },
         'toggle': (args) {
           if (args.length != 1 || args.single is! String) return false;
           final key = args.single as String, next = !pressed(key);

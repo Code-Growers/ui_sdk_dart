@@ -29,7 +29,7 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | Upstream | Remaining verification or implementation |
 | --- | --- |
 | `1c5bbbf` | Agent Tree refuses single expand or collapse calls when the target already has the requested state. Audit the same result contract in other expansion primitives. |
-| `2c51e5d` | Tree selection, expansion and checks, and Command page paths accept a single string as one entry. Malformed input is refused before callbacks. Multi-choice value setters and schema-specific text parsers still need comparison. |
+| `2c51e5d` | Tree selection, expansion and checks, and Command page paths accept a single string as one entry. Malformed input is refused before callbacks. Chrome also covers single-string writes and atomic refusal for multi-select, Combobox, Listbox, Accordion, Checkbox Group and Toggle Group. Schema-specific text parsers still need comparison. |
 | `cc2582e` | Jaspr native controls, SDK buttons, radio, checkbox and toggle groups, and the built-in navigation and popup adapters use labelled sections and fieldset legends in qualified agent targets. Remaining observation adapters still need their DOM anchors. |
 | `433b764`, `8f985e9`, `c29512e`, `12af339` | Jaspr browser tests cover duplicate radio and checkbox group labels inside fieldsets, including private legend descendants. Verify names from label references for these groups and names for singleton trees, empty inputs and popup bodies. |
 | `9945702`, `0f7dffc`, `df2999f` | Check observation order after reordering components and parts, and prove that a shared popup is attributed to the row that opened it. |

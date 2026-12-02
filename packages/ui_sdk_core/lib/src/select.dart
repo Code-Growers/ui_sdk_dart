@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'agent_string_list.dart';
 import 'change_request.dart';
 import 'async_options.dart';
 import 'controller.dart';
@@ -490,13 +491,7 @@ class SelectController with ControllerNotifications {
     'setValue': (args) {
       if (args.length != 1) return false;
       final raw = args.single;
-      final values = raw == null
-          ? const <String>[]
-          : raw is String && !multiple
-          ? [raw]
-          : raw is List && raw.every((v) => v is String)
-          ? raw.cast<String>()
-          : null;
+      final values = raw == null ? const <String>[] : agentStringList(raw);
       if (values == null || values.toSet().length != values.length)
         return false;
       bool applied() =>

@@ -1,3 +1,4 @@
+import 'agent_string_list.dart';
 import 'change_request.dart';
 import 'observation.dart';
 import 'controller.dart';
@@ -63,6 +64,7 @@ class CheckController<T> with ControllerNotifications {
       locked: () => locked || rendererLocked(),
     );
   }
+
   final void Function(ValueChange<T, CheckReason>)? onChange;
   T _value, _initial;
   T get value => _value;
@@ -193,6 +195,18 @@ class CheckboxGroupController with ControllerNotifications {
       action: 'setValue',
       read: () => value,
       write: setValue,
+      normalizeValue: (input) {
+        final keys = agentStringList(input);
+        if (keys == null ||
+            keys.toSet().length != keys.length ||
+            keys.any((id) => !allValues.contains(id) && !checked(id)) ||
+            items.any(
+              (i) => i.disabled && keys.contains(i.value) != checked(i.value),
+            )) {
+          throw const FormatException('Invalid checkbox group selection.');
+        }
+        return _ordered(keys);
+      },
       locked: () =>
           disabled || readOnly || (inheritedDisabled?.call() ?? false),
       extraActions: () => {

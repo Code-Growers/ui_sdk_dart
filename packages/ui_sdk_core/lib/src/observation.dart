@@ -782,6 +782,9 @@ class ValueObservationBinding<T> {
       }
       // JSON arrays arrive with a dynamic element type. Validate all elements
       // before invoking a setter so malformed input cannot partially mutate it.
+      if (value is String && value is! T && _read() is List<String>) {
+        value = [value];
+      }
       if (value is List && value is! T) {
         final current = _read();
         if (current is List<String> && value.every((v) => v is String)) {

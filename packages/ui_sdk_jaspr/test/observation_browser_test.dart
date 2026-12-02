@@ -8,6 +8,94 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'multi-choice actions accept a single key and refuse malformed replacements',
+    (tester) async {
+      final registry = ObservationRegistry();
+      const options = [SelectOption('a', 'A'), SelectOption('b', 'B')];
+      final checks = CheckboxGroupController(const [
+        CheckboxChoice('a', 'A'),
+        CheckboxChoice('b', 'B'),
+        CheckboxChoice('locked', 'Locked', disabled: true),
+      ]);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: div([
+            SdkCheckboxGroup(id: 'checks', label: 'Checks', controller: checks),
+            SdkToggleGroup(
+              id: 'toggles',
+              label: 'Toggles',
+              controller: ToggleGroupController(const [
+                ToggleItem('a', 'A'),
+                ToggleItem('b', 'B'),
+              ], multiple: true),
+            ),
+            SdkSelect(
+              id: 'select',
+              label: 'Select items',
+              placeholder: 'Choose',
+              controller: SelectController(options, multiple: true),
+            ),
+            SdkCombobox(
+              id: 'combo',
+              label: 'Combo',
+              controller: ComboboxController(options, multiple: true),
+            ),
+            SdkListbox(
+              id: 'list',
+              label: 'List',
+              controller: ListboxController(options, multiple: true),
+            ),
+            SdkAccordion(
+              id: 'accordion',
+              observationLabel: 'Sections',
+              controller: AccordionController(['a', 'b'], multiple: true),
+              triggerBuilder: (key, _) => .text(key),
+              panelBuilder: (key) => .text(key),
+            ),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      Future<AgentStatus> write(String label, Object? value) async =>
+          (await registry.act([
+            AgentStep(label, 'setValue', [value]),
+          ])).status;
+      for (final label in [
+        'Checks',
+        'Toggles',
+        'Select items',
+        'Combo',
+        'List',
+        'Sections',
+      ]) {
+        expect(await write(label, 'a'), AgentStatus.completed, reason: label);
+        for (final invalid in [
+          true,
+          ['b', 1],
+          'unknown',
+        ]) {
+          expect(
+            await write(label, invalid),
+            AgentStatus.refused,
+            reason: label,
+          );
+        }
+        expect(registry.query(within: label).single.state['value'], [
+          'a',
+        ], reason: label);
+      }
+      expect(await write('List', ['b', 'a']), AgentStatus.completed);
+      expect(await write('Checks', ['b', 'a']), AgentStatus.completed);
+      expect(checks.value, ['a', 'b']);
+      expect(await write('Checks', 'locked'), AgentStatus.refused);
+      checks.sync(['locked']);
+      expect(await write('Checks', 'b'), AgentStatus.refused);
+      expect(checks.value, ['locked']);
+    },
+  );
+
   testClient('named sections distinguish duplicate native and SDK controls', (
     tester,
   ) async {

@@ -25,6 +25,7 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | `6c7715a` | Rating controller and agent writes validate the score against the star step. Close fractional values resolve to the rendered radio score. |
 | `1b9191a` | Navigation Menu agent queries list panel triggers, resolve their unique labels and refuse plain links or unknown panel values. |
 | `87353ee`, `795748d` | A pending current Tree item reveals its ancestors when its data arrives. Controlled expansion requests go through the owner. Dart represents branches with child data, including an empty child list for a lazy branch. |
+| `1991657` | Virtualizer batches measured extents and shifts offsets after the earliest changed row. The 100,000-row regression test verifies that measurements make zero additional estimate calls. |
 
 ## Applicable gaps
 
@@ -37,7 +38,6 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | `9945702`, `0f7dffc`, `df2999f` | Check observation order after reordering components and parts, and prove that a shared popup is attributed to the row that opened it. |
 | `0227ad1`, `708ac1d`, `add5b6a` | Verify first paint for previously hidden content, nesting of initially open overlays and measurement after Carousel resize. |
 | `51bada0`, `35162ea`, `021d538` | Verify date-segment selection contrast, single empty-results announcements and native reset with composed Jaspr form controls. |
-| `1991657` | Measure Dart virtualizer work after one row's dimensions change before deciding whether to carry over the update algorithm. |
 
 ## Upstream-specific changes
 

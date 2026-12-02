@@ -32,6 +32,7 @@ class Virtualizer with ControllerNotifications {
   final void Function()? onEnd;
   List<String> _keys = const [];
   List<String> get keys => _keys;
+  Map<String, int> _indexByKey = {};
   final _measured = <String, double>{};
   List<double> _starts = [0];
   double get size => _starts.last;
@@ -61,15 +62,16 @@ class Virtualizer with ControllerNotifications {
 
   void replaceKeys(Iterable<String> keys) {
     final next = List<String>.unmodifiable(keys);
-    final unique = next.toSet();
-    if (unique.length != next.length)
+    final indexes = {for (final (i, key) in next.indexed) key: i};
+    if (indexes.length != next.length)
       throw ArgumentError('Virtual row keys must be unique.');
     final starts = _layout(next);
     _keys = next;
+    _indexByKey = indexes;
     _starts = starts;
-    _keep.removeWhere((key) => !unique.contains(key));
-    _measured.removeWhere((key, _) => !unique.contains(key));
-    if (!unique.contains(_found)) _found = null;
+    _keep.removeWhere((key) => !indexes.containsKey(key));
+    _measured.removeWhere((key, _) => !indexes.containsKey(key));
+    if (!indexes.containsKey(_found)) _found = null;
     _update(layoutChanged: true);
   }
 
@@ -85,19 +87,28 @@ class Virtualizer with ControllerNotifications {
   }
 
   void measure(Map<String, double> sizes) {
-    final pending = <String, double>{};
+    final deltas = <int, double>{};
+    var first = _keys.length;
     for (final entry in sizes.entries) {
-      if (entry.value.isFinite &&
-          entry.value > 0 &&
-          _measured[entry.key] != entry.value)
-        pending[entry.key] = entry.value;
+      final index = _indexByKey[entry.key], size = entry.value;
+      if (index == null ||
+          !size.isFinite ||
+          size <= 0 ||
+          size == _measured[entry.key])
+        continue;
+      _measured[entry.key] = size;
+      final delta = size - (_starts[index + 1] - _starts[index]);
+      if (delta == 0) continue;
+      deltas[index] = delta;
+      first = math.min(first, index);
     }
-    if (pending.isEmpty) return;
-    final known = _keys.toSet();
-    pending.removeWhere((key, _) => !known.contains(key));
-    if (pending.isEmpty) return;
-    _measured.addAll(pending);
-    _starts = _layout(_keys);
+    if (deltas.isEmpty) return;
+    // Each changed extent shifts the starts after it, including the total.
+    var shift = 0.0;
+    for (var i = first; i < _keys.length; i++) {
+      shift += deltas[i] ?? 0;
+      _starts[i + 1] += shift;
+    }
     _update(layoutChanged: true);
   }
 
@@ -182,8 +193,8 @@ class Virtualizer with ControllerNotifications {
         indexes.add(i);
       }
       for (final key in {..._keep, ?_focused}) {
-        final i = _keys.indexOf(key);
-        if (i >= 0) indexes.add(i);
+        final i = _indexByKey[key];
+        if (i != null) indexes.add(i);
       }
       if (_viewport > 0 &&
           onEnd != null &&

@@ -1,0 +1,287 @@
+import 'package:intl/intl.dart';
+
+import 'calendar.dart' show isoDay, parseCivilDate;
+
+part 'date_locale_data.dart';
+
+/// The date grammar used by the picker text field. All dates are civil dates.
+class DateTextFormat {
+  factory DateTextFormat([String? locale]) {
+    final tag = (locale ?? Intl.getCurrentLocale()).toLowerCase().replaceAll(
+      '_',
+      '-',
+    );
+    final extension = tag.split('-u-');
+    var base = extension.first;
+    while (!_dateLocaleIndexes.containsKey(base) && base.contains('-')) {
+      base = base.substring(0, base.lastIndexOf('-'));
+    }
+    final calendars = _dateLocaleIndexes[base] ?? _dateLocaleIndexes['en']!;
+    final options = extension.length > 1
+        ? extension[1].split('-')
+        : const <String>[];
+    String? option(String key) {
+      final i = options.indexOf(key);
+      return i >= 0 && i + 1 < options.length ? options[i + 1] : null;
+    }
+
+    final calendar = switch (option('ca')) {
+      null => 0,
+      'japanese' => 2,
+      'buddhist' => 3,
+      'roc' => 4,
+      _ => 1,
+    };
+    final rules = _dateFormats[calendars[calendar]];
+    final zero = _dateZeroDigits[option('nu')] ?? rules.zero.runes.first;
+    return DateTextFormat._(
+      rules,
+      zero,
+      const {'tr', 'az'}.contains(base.split('-').first),
+    );
+  }
+
+  DateTextFormat._(this._rules, this._zero, this._turkic);
+  final bool _turkic;
+  final _DateRules _rules;
+  final int _zero;
+  String get placeholder => _rules.placeholder;
+  static final _lexicons = <int, _Lexicon>{};
+  _Lexicon get _lexicon => _lexicons.putIfAbsent(
+    _rules.lexicon,
+    () => _Lexicon(_dateLexicons[_rules.lexicon]),
+  );
+  List<_Era> get _eras => _dateEras[_rules.eras];
+
+  String _digits(String value) => String.fromCharCodes(
+    value.runes.map((r) {
+      if (r >= _zero && r < _zero + 10) return r - _zero + 48;
+      if (r >= 0xff10 && r <= 0xff19) return r - 0xff10 + 48;
+      return r;
+    }),
+  );
+
+  /// Numeric text for an editor. Form submission still uses the ISO civil date.
+  String format(DateTime date) {
+    final era = _eraAt(date);
+    if (era == null) return isoDay(date);
+    return _rules.pattern.replaceAllMapped(RegExp('[YMDG]'), (match) {
+      final field = match[0]!;
+      if (field == 'G') return era.label;
+      final n = switch (field) {
+        'Y' => date.year - era.offset,
+        'M' => date.month,
+        _ => date.day,
+      };
+      final text = n.toString().padLeft(field == 'Y' ? 1 : 2, '0');
+      return String.fromCharCodes(text.codeUnits.map((v) => _zero + v - 48));
+    });
+  }
+
+  _Era? _eraAt(DateTime date) {
+    final day = date.year * 10000 + date.month * 100 + date.day;
+    return _eras.reversed.where((era) => day >= era.start).firstOrNull;
+  }
+
+  DateTime? parse(String text, {DateTime? referenceDate}) {
+    var normalized = _digits(text.replaceAll(_directionMarks, '').trim());
+    if (_turkic)
+      normalized = normalized.replaceAll('I', 'ı').replaceAll('İ', 'i');
+    // Dart VM and browser Unicode case tables can differ for newer scripts.
+    final wordsBuffer = StringBuffer();
+    for (final rune in normalized.runes) {
+      final ch = String.fromCharCode(rune);
+      wordsBuffer.write(
+        ch.toLowerCase() == ch ? _dateLowerCase[rune] ?? ch : ch,
+      );
+    }
+    var words = wordsBuffer.toString().toLowerCase();
+    if (words.isEmpty) return null;
+    if (_rules.numericOrder != 'YDM' || _rules.separator != '-') {
+      final iso = parseCivilDate(words);
+      if (iso != null) return iso;
+    }
+    _Era? era;
+    for (final candidate in _eras) {
+      for (final alias
+          in candidate.names.split('|').where((s) => s.isNotEmpty)) {
+        for (final first
+            in candidate.firstYears.split('|').where((s) => s.isNotEmpty)) {
+          words = words.replaceAll(alias + first, '${alias}1');
+        }
+        final match = _wholeName(words, alias, beforeNumber: true);
+        if (match == null) continue;
+        words = words.replaceRange(match, match + alias.length, ' ');
+        era = candidate;
+        break;
+      }
+      if (era != null) break;
+    }
+
+    int? month;
+    final lexicon = _lexicon;
+    for (final entry in lexicon.compoundMonths) {
+      final at = _wholeName(words, entry.key);
+      if (at == null) continue;
+      month = entry.value;
+      words = words.replaceRange(at, at + entry.key.length, ' ');
+      break;
+    }
+    final numbers = <String>[];
+    for (final match in _tokens.allMatches(words)) {
+      final token = match[0]!;
+      if (_number.hasMatch(token)) {
+        numbers.add(token);
+      } else {
+        final named = lexicon.month(token);
+        if (month == null && named != null) {
+          month = named;
+        } else if (!lexicon.literals.contains(token)) {
+          return null;
+        }
+      }
+    }
+    final reference = referenceDate?.year ?? DateTime.now().year;
+    DateTime? dateOf(String order) {
+      final fields = Map.fromIterables(order.split(''), numbers);
+      final m = month ?? int.tryParse(fields['M']!);
+      final d = int.tryParse(fields['D'] ?? '');
+      if (d == null || m == null || m < 1 || m > 12 || d < 1 || d > 31)
+        return null;
+      final yearText = fields['Y'];
+      int y = reference;
+      if (yearText != null) {
+        final year = int.tryParse(yearText);
+        if (year == null) return null;
+        if (era != null) {
+          y = year + era.offset;
+        } else {
+          final offset = _rules.yearOffset;
+          final end = reference - offset + 20;
+          y = yearText.length > 2 ? year : end - (end - year) % 100;
+          y += offset;
+        }
+      } else if (era != null) {
+        return null;
+      }
+      if (y < 1 || y > 9999) return null;
+      final date = DateTime.utc(y, m, d);
+      if (date.day != d || era != null && _eraAt(date) != era) return null;
+      return date;
+    }
+
+    if (month != null) {
+      if (numbers.length == 1) return dateOf('D');
+      if (numbers.length != 2) return null;
+      return dateOf(_rules.namedOrder.replaceAll('M', '')) ??
+          dateOf(_rules.numericOrder.replaceAll('M', ''));
+    }
+    var order = _rules.numericOrder;
+    if (numbers.length == 1) {
+      final digits = numbers.single;
+      if (digits.length != 6 && digits.length != 8) return null;
+      numbers.clear();
+      var offset = 0;
+      for (final field in order.split('')) {
+        final end = offset + (field == 'Y' ? digits.length - 4 : 2);
+        numbers.add(digits.substring(offset, end));
+        offset = end;
+      }
+    } else {
+      if (numbers.length != 2 && numbers.length != 3) return null;
+      final separator = _separator.firstMatch(words)?.group(1)?.trim();
+      if (separator == _rules.shortSeparator && separator != _rules.separator) {
+        order = _rules.shortOrder;
+      }
+      if (numbers.length == 2) order = order.replaceAll('Y', '');
+    }
+    return dateOf(order);
+  }
+}
+
+/// Reads a date someone typed into a local date field.
+DateTime? parseDate(String text, {String? locale, DateTime? referenceDate}) =>
+    DateTextFormat(locale).parse(text, referenceDate: referenceDate);
+
+final _directionMarks = RegExp('[\u200e\u200f\u061c]');
+final _tokens = RegExp(r'\p{N}+|[\p{L}\p{M}]+', unicode: true);
+final _unicodeNumber = RegExp(r'\p{N}', unicode: true);
+final _letter = RegExp(r'[\p{L}\p{M}]', unicode: true);
+final _number = RegExp(r'^[0-9]+$');
+final _separator = RegExp(r'[0-9]([^0-9]+)[0-9]');
+
+int? _wholeName(String text, String name, {bool beforeNumber = false}) {
+  for (var at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
+    final end = at + name.length;
+    final after = end == text.length ? '' : text[end];
+    if ((at == 0 || !_letter.hasMatch(text[at - 1])) &&
+        !_letter.hasMatch(after) &&
+        (beforeNumber || !_unicodeNumber.hasMatch(after)))
+      return at;
+  }
+  return null;
+}
+
+class _Lexicon {
+  _Lexicon(List<String> data) : literals = data.last.split('|').toSet() {
+    for (var i = 0; i < 12; i++) {
+      for (final name in data[i].split('|').where((s) => s.isNotEmpty)) {
+        months[name] = i + 1;
+      }
+    }
+  }
+  final Set<String> literals;
+  final months = <String, int>{};
+  late final compoundMonths =
+      months.entries
+          .where((e) => RegExp(r'[^\p{L}\p{M}]', unicode: true).hasMatch(e.key))
+          .toList()
+        ..sort((a, b) => b.key.length.compareTo(a.key.length));
+
+  int? month(String token) {
+    final exact = months[token];
+    if (exact != null) return exact;
+    for (var i = 1; i < token.length - 2; i++) {
+      final value = months[token.substring(i)];
+      if (value != null && literals.contains(token.substring(0, i)))
+        return value;
+    }
+    if (token.length < 3) return null;
+    final matches = months.entries
+        .where((e) => e.key.startsWith(token))
+        .map((e) => e.value)
+        .toSet();
+    return matches.length == 1 ? matches.first : null;
+  }
+}
+
+class _Era {
+  const _Era(this.start, this.offset, this.label, this.names, this.firstYears);
+  final int start, offset;
+  final String label, names, firstYears;
+}
+
+class _DateRules {
+  const _DateRules(
+    this.pattern,
+    this.placeholder,
+    this.numericOrder,
+    this.separator,
+    this.shortOrder,
+    this.shortSeparator,
+    this.namedOrder,
+    this.zero,
+    this.lexicon,
+    this.eras,
+    this.yearOffset,
+  );
+  final String pattern,
+      placeholder,
+      numericOrder,
+      separator,
+      shortOrder,
+      shortSeparator,
+      namedOrder,
+      zero;
+  final int lexicon, eras, yearOffset;
+}

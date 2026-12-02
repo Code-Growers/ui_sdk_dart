@@ -69,8 +69,8 @@ void main() {
       expect(c.isOpen, isTrue);
       c.calendar.press(DateTime.utc(2024, 3, 2));
       expect(c.isOpen, isFalse);
-      expect(c.text(0), '2024-02-29');
-      expect(c.text(1), '2024-03-02');
+      expect(c.text(0), '02/29/2024');
+      expect(c.text(1), '03/02/2024');
       expect(reasons, [DatePickerReason.itemPress]);
     },
   );
@@ -84,6 +84,6 @@ void main() {
     expect(c.invalid(0), isTrue);
     c.edit(0, '2024-02-29');
     expect(c.commit(0), isFalse);
-    expect(c.text(0), '2024-01-01');
+    expect(c.text(0), '01/01/2024');
   });
 }

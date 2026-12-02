@@ -45,7 +45,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.value, [day]);
     expect(c.isOpen, false);
-    expect(c.text(0), '2026-04-16');
+    expect(c.text(0), '04/16/2026');
   });
   testWidgets(
     'Form validates uncommitted drafts and saves only valid civil dates',
@@ -54,6 +54,7 @@ void main() {
           c = DatePickerController(
             initial: [DateTime.utc(2026, 11, 1)],
             required: true,
+            locale: 'de',
           );
       List<DateTime>? saved;
       await tester.pumpWidget(
@@ -76,8 +77,8 @@ void main() {
       expect(key.currentState!.validate(), false);
       key.currentState!.reset();
       await tester.pump();
-      expect(c.text(0), '2026-11-01');
-      await tester.enterText(find.byType(EditableText), '2026-12-07');
+      expect(c.text(0), '01.11.2026');
+      await tester.enterText(find.byType(EditableText), '7. Dezember 2026');
       expect(key.currentState!.validate(), true);
       key.currentState!.save();
       expect(saved, [DateTime.utc(2026, 12, 7)]);
@@ -112,7 +113,7 @@ void main() {
     expect(picker.isOpen, isFalse);
     expect(
       tester.widget<EditableText>(find.byType(EditableText)).controller.text,
-      '2024-03-14',
+      '03/14/2024',
     );
   });
 }

@@ -1,5 +1,7 @@
 import 'change_request.dart';
 import 'calendar.dart';
+import 'date_text.dart';
+export 'date_text.dart' show DateTextFormat, parseDate;
 export 'calendar.dart' show parseCivilDate;
 import 'controller.dart';
 import 'observation.dart';
@@ -68,7 +70,8 @@ class DatePickerController with ControllerNotifications {
     this.closeOnSelect = true,
     this.onChange,
     this.onOpenChange,
-  }) : _controlsOpen = controlledOpen != null,
+  }) : textFormat = DateTextFormat(locale),
+       _controlsOpen = controlledOpen != null,
        _open = controlledOpen ?? initialOpen {
     calendar = CalendarController(
       today: today,
@@ -114,6 +117,7 @@ class DatePickerController with ControllerNotifications {
     _sync();
   }
   late final CalendarController calendar;
+  final DateTextFormat textFormat;
   late final List<DateTime> _initial;
   late final List<String> _texts;
   late final List<bool> _errors;
@@ -145,9 +149,20 @@ class DatePickerController with ControllerNotifications {
   List<DateTime> get value => calendar.value;
   String text(int index) => _texts[index];
   bool invalid(int index) => _errors[index];
+  String _committedText(int index) =>
+      index < value.length ? textFormat.format(value[index]) : '';
+
+  List<DateTime?> _draftDates() => [
+    for (var i = 0; i < fields; i++)
+      if (i < value.length && _texts[i] == _committedText(i))
+        value[i]
+      else
+        textFormat.parse(_texts[i], referenceDate: calendar.today),
+  ];
+
   void _sync() {
     for (var i = 0; i < fields; i++) {
-      _texts[i] = i < value.length ? isoDay(value[i]) : '';
+      _texts[i] = _committedText(i);
       _errors[i] = false;
     }
   }
@@ -210,7 +225,7 @@ class DatePickerController with ControllerNotifications {
   bool get validDraft {
     if (calendar.disabled || calendar.readOnly) return true;
     if (_texts.every((v) => v.trim().isEmpty)) return !required;
-    final days = _texts.map((v) => parseCivilDate(v.trim())).toList();
+    final days = _draftDates();
     return !days.contains(null) && _allowed(days.cast<DateTime>());
   }
 
@@ -300,7 +315,7 @@ class DatePickerController with ControllerNotifications {
       }
       return clear();
     }
-    final days = _texts.map((s) => parseCivilDate(s.trim())).toList();
+    final days = _draftDates();
     for (var i = 0; i < fields; i++)
       _errors[i] = days[i] == null && (_texts[i].isNotEmpty || i == index);
     if (days.contains(null)) {
@@ -338,9 +353,7 @@ class DatePickerController with ControllerNotifications {
         value.indexed.any((e) => e.$2 != _initial[e.$1]))
       return false;
     final dirty = _texts.asMap().entries.any(
-      (e) =>
-          _errors[e.key] ||
-          e.value != (e.key < value.length ? isoDay(value[e.key]) : ''),
+      (e) => _errors[e.key] || e.value != _committedText(e.key),
     );
     if (dirty) {
       _sync();

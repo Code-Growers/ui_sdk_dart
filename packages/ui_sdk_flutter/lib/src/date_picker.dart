@@ -159,6 +159,7 @@ class _PickerState extends State<SdkDatePicker> {
       Text(i == 0 ? widget.label : widget.endLabel),
       Semantics(
         label: i == 0 ? widget.label : widget.endLabel,
+        hint: c.textFormat.placeholder,
         enabled: !c.calendar.disabled,
         child: SizedBox(
           width: 160,

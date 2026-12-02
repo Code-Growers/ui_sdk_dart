@@ -33,34 +33,39 @@ void main() {
           .click();
       await pumpEventQueue();
       expect(web.document.querySelector('dialog:modal'), isNotNull);
-      final month =
-          web.document.querySelector('select[aria-label="Month"]')
-              as web.HTMLSelectElement;
+      final month = web.document.querySelector(
+        'select[aria-label="Month"]',
+      ) as web.HTMLSelectElement;
       expect(
-        (month.querySelector('option[value="1"]') as web.HTMLOptionElement)
-            .disabled,
+        (month.querySelector(
+          'option[value="1"]',
+        ) as web.HTMLOptionElement).disabled,
         true,
       );
       month.value = '5';
       month.dispatchEvent(web.Event('change', web.EventInit(bubbles: true)));
       await pumpEventQueue();
       expect(c.calendar.month, DateTime.utc(2026, 5));
-      (web.document.querySelector('#period-popup button')
-              as web.HTMLButtonElement)
-          .click();
+      (web.document.querySelector(
+        '#period-popup button',
+      ) as web.HTMLButtonElement).click();
       await pumpEventQueue();
       expect(c.value, [day]);
       expect(c.isOpen, false);
       expect(web.document.querySelector('dialog:modal'), isNull);
       expect(web.document.activeElement?.id, 'period-trigger');
-      expect(c.text(0), '2026-04-16');
+      expect(c.text(0), '04/16/2026');
     },
   );
   testClient(
     'external form validates current date drafts, commits on submit and resets stale drafts',
     (tester) async {
       final original = DateTime.utc(2026, 11, 1);
-      final c = DatePickerController(initial: [original], required: true);
+      final c = DatePickerController(
+        initial: [original],
+        required: true,
+        locale: 'ja-JP-u-ca-japanese',
+      );
       var submits = 0;
       tester.pumpComponent(
         div([
@@ -86,9 +91,9 @@ void main() {
       await pumpEventQueue();
       final formEl =
           web.document.getElementById('release-form') as web.HTMLFormElement;
-      final editor =
-          web.document.getElementById('release-field-0')
-              as web.HTMLInputElement;
+      final editor = web.document.getElementById(
+        'release-field-0',
+      ) as web.HTMLInputElement;
       void edit(String value) {
         editor.value = value;
         editor.dispatchEvent(web.Event('input', web.EventInit(bubbles: true)));
@@ -100,16 +105,18 @@ void main() {
       expect(submits, 0);
       formEl.reset();
       await pumpEventQueue();
-      expect(c.text(0), '2026-11-01');
-      expect(editor.value, '2026-11-01');
-      edit('2026-12-07');
+      expect(c.text(0), 'R8/11/01');
+      expect(editor.value, 'R8/11/01');
+      edit('令和8年12月7日');
       expect(formEl.checkValidity(), true);
       formEl.requestSubmit();
       expect(submits, 1);
       expect(c.value.single, DateTime.utc(2026, 12, 7));
+      expect(c.text(0), 'R8/12/07');
       expect(
-        (web.document.getElementById('release-value-0') as web.HTMLInputElement)
-            .value,
+        (web.document.getElementById(
+          'release-value-0',
+        ) as web.HTMLInputElement).value,
         '2026-12-07',
       );
     },

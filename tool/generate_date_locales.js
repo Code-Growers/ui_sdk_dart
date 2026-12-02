@@ -1,0 +1,254 @@
+// Generate with Mozilla's SpiderMonkey shell (Firefox 145.0 jsshell) and
+// Unicode CLDR 48.1.0 cldr-core/availableLocales.json. Run from the repo root:
+// js tool/generate_date_locales.js availableLocales.json > packages/ui_sdk_core/lib/src/date_locale_data.dart
+const { availableLocales } = JSON.parse(read(scriptArgs[0]));
+const locales = Intl.DateTimeFormat.supportedLocalesOf(availableLocales.full);
+const sample = new Date(Date.UTC(2026, 9, 16));
+const field = { year: "Y", month: "M", day: "D" };
+const calendars = ["gregory", "japanese", "buddhist", "roc"];
+const clean = (text) => text.replace(/[\u200e\u200f\u061c]/g, "");
+const lowerCase = new Map();
+const word = /[\p{L}\p{M}]+/gu;
+const literal = (s) => JSON.stringify(s).replaceAll("$", "\\$");
+
+function intern(table, value) {
+  const key = JSON.stringify(value);
+  if (!table.has(key)) table.set(key, table.size);
+  return table.get(key);
+}
+// ICU's Japanese era boundaries, including the transition day in a split year.
+function japaneseEras() {
+  const f = new Intl.DateTimeFormat("en-u-ca-japanese", {
+    era: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const eraAt = (ms) => f.formatToParts(ms).find((p) => p.type === "era").value;
+  const starts = [];
+  let previous = Date.UTC(1868, 0, 1);
+  for (let year = 1868; year <= 2100; year++) {
+    const until = Date.UTC(year, 11, 31);
+    if (eraAt(previous) !== eraAt(until)) {
+      let lo = previous / 86400000, hi = until / 86400000;
+      while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (eraAt(mid * 86400000) === eraAt(until)) hi = mid;
+        else lo = mid;
+      }
+      starts.push(new Date(hi * 86400000));
+    }
+    previous = until;
+  }
+  return starts;
+}
+const dayNumber = (d) =>
+  d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+const starts = {
+  japanese: japaneseEras(),
+  roc: [new Date("1912-01-01T00:00:00Z")],
+  buddhist: [new Date("0001-01-01T00:00:00Z")],
+  gregory: [new Date("0001-01-01T00:00:00Z")],
+};
+const lexicons = new Map(),
+  formats = new Map(),
+  eraSets = new Map(),
+  byLocale = new Map();
+function readFormat(tag, calendar) {
+  function name(text) {
+    for (const ch of text) {
+      const upper = ch.toUpperCase();
+      if (
+        Array.from(upper).length === 1 && upper.codePointAt(0) > 127 &&
+        upper !== upper.toLowerCase()
+      ) {
+        lowerCase.set(upper.codePointAt(0), upper.toLowerCase());
+      }
+    }
+    return clean(text).toLocaleLowerCase(tag).replace(/\.$/, "");
+  }
+  const format = (options) =>
+    new Intl.DateTimeFormat(tag, { timeZone: "UTC", calendar, ...options });
+  const numeric = format({ year: "numeric", month: "2-digit", day: "2-digit" });
+  const short = format({ dateStyle: "short" });
+  const long = format({ year: "numeric", month: "long", day: "numeric" });
+  const partsOf = (f) => f.formatToParts(sample);
+  const order = (f) => partsOf(f).map((p) => field[p.type] ?? "").join("");
+  const separator = (f) => {
+    const parts = partsOf(f);
+    return clean(
+      parts[parts.findIndex((p) => p.type in field) + 1]?.value ?? "",
+    ).trim();
+  };
+  const display = new Intl.DisplayNames(tag, { type: "dateTimeField" });
+  const placeholder = partsOf(numeric).map((p) => {
+    if (!(p.type in field)) return clean(p.value);
+    const first = display.of(p.type)[0].toLocaleUpperCase(tag);
+    const letter = first !== first.toLocaleLowerCase(tag)
+      ? first
+      : field[p.type];
+    return letter.repeat(p.type === "year" ? 4 : 2);
+  }).join("");
+  const monthForms = [short];
+  for (const month of ["long", "short"]) {
+    monthForms.push(format({ month }), format({ day: "numeric", month }));
+  }
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const date = new Date(Date.UTC(2026, i, 16));
+    const forms = monthForms.map((f) =>
+      name(f.formatToParts(date).find((p) => p.type === "month").value)
+    );
+    return [...new Set(forms.filter((s) => /\p{L}/u.test(s)))].sort().join("|");
+  });
+  const words = new Set();
+  for (const style of ["short", "medium", "long", "full"]) {
+    for (const p of partsOf(format({ dateStyle: style }))) {
+      if (p.type === "literal") {
+        for (const token of name(p.value).match(word) ?? []) {
+          words.add(token);
+        }
+      }
+    }
+  }
+  for (const width of ["long", "short"]) {
+    const f = format({ weekday: width });
+    for (let d = 1; d <= 7; d++) {
+      words.add(name(f.format(new Date(Date.UTC(2026, 9, d)))));
+    }
+  }
+  const zero = new Intl.NumberFormat(tag, { useGrouping: false }).format(0);
+  const decimal = (text) =>
+    Number(
+      Array.from(text, (digit) =>
+        String.fromCodePoint(digit.codePointAt(0) - zero.codePointAt(0) + 48))
+        .join(""),
+    );
+  const lexicon = intern(lexicons, [...months, [...words].sort().join("|")]);
+  const styles = [numeric, short, format({ dateStyle: "long" })];
+  const eras = starts[calendar].map((start) => {
+    const sample = new Date(
+      Date.UTC(
+        calendar === "japanese" ? start.getUTCFullYear() + 1 : 2026,
+        9,
+        16,
+      ),
+    );
+    const aliases = new Set(), first = new Set();
+    for (const f of styles) {
+      const parts = f.formatToParts(sample);
+      const era = parts.find((p) => p.type === "era");
+      if (era) aliases.add(name(era.value));
+      const firstYear = calendar === "japanese"
+        ? f.formatToParts(start).find((p) => p.type === "year")?.value
+        : undefined;
+      if (firstYear && /\p{L}/u.test(firstYear)) first.add(name(firstYear));
+    }
+    const parts = numeric.formatToParts(sample);
+    const year = decimal(parts.find((p) => p.type === "year").value);
+    const offset = sample.getUTCFullYear() - year;
+    const label = parts.find((p) => p.type === "era")?.value ?? "";
+    return [
+      dayNumber(start),
+      offset,
+      label,
+      [...aliases].join("|"),
+      [...first].join("|"),
+    ];
+  });
+  const eraIndex = intern(eraSets, eras);
+  const pattern = partsOf(numeric).map((p) =>
+    field[p.type] ?? (p.type === "era" ? "G" : clean(p.value))
+  ).join("");
+  return intern(formats, [
+    pattern,
+    placeholder,
+    order(numeric),
+    separator(numeric),
+    order(short),
+    separator(short),
+    order(long),
+    zero,
+    lexicon,
+    eraIndex,
+    calendar === "japanese" ? 0 : eras[0][1],
+  ]);
+}
+for (const tag of locales) {
+  const resolved = new Intl.DateTimeFormat(tag).resolvedOptions().calendar;
+  const all = calendars.map((calendar) => readFormat(tag, calendar));
+  byLocale.set(tag.toLowerCase(), [
+    all[calendars.indexOf(resolved)] ?? all[0],
+    ...all,
+  ]);
+}
+// CLDR names some locales by script (zh-Hant), while apps commonly supply
+// the equivalent region (zh-TW) or a fully specified locale (en-Latn-US).
+for (const tag of locales) {
+  const locale = new Intl.Locale(tag);
+  const indexes = byLocale.get(tag.toLowerCase());
+  for (
+    const alias of [locale.minimize().baseName, locale.maximize().baseName]
+  ) {
+    if (!byLocale.has(alias.toLowerCase())) {
+      byLocale.set(alias.toLowerCase(), indexes);
+    }
+  }
+}
+const value = (v) => typeof v === "string" ? literal(v) : v;
+const output = [
+  "// Generated by tool/generate_date_locales.js using Firefox 145.0 and CLDR 48.1.0.",
+  "part of 'date_text.dart';",
+  "",
+  "// Twelve sets of month aliases followed by date literals and weekday names.",
+  "const _dateLexicons = <List<String>>[",
+  ...[...lexicons.keys()].map((row) =>
+    "  [" + JSON.parse(row).map(literal).join(", ") + "],"
+  ),
+  "];",
+  "",
+  "const _dateEras = <List<_Era>>[",
+  ...[...eraSets.keys()].map((row) =>
+    "  [" + JSON.parse(row).map((e) =>
+      "_Era(" + e.map(value).join(", ") + ")"
+    ).join(", ") + "],"
+  ),
+  "];",
+  "",
+  "const _dateFormats = <_DateRules>[",
+  ...[...formats.keys()].map((row) =>
+    "  _DateRules(" + JSON.parse(row).map(value).join(", ") + "),"
+  ),
+  "];",
+  "",
+  "// Indexes for the default calendar, Gregorian, Japanese, Buddhist, and ROC.",
+  "const _dateLocaleIndexes = <String, List<int>>{",
+];
+for (const [tag, indexes] of byLocale) {
+  let parent = tag;
+  do {
+    parent = parent.slice(0, Math.max(0, parent.lastIndexOf("-")));
+  } while (parent && !byLocale.has(parent));
+  if (String(byLocale.get(parent)) !== String(indexes)) {
+    output.push("  " + literal(tag) + ": [" + indexes.join(", ") + "],");
+  }
+}
+output.push("};", "", "const _dateLowerCase = <int, String>{");
+for (const [upper, lower] of [...lowerCase].sort(([a], [b]) => a - b)) {
+  output.push("  " + upper + ": " + literal(lower) + ",");
+}
+output.push("};", "", "const _dateZeroDigits = <String, int>{");
+for (const system of Intl.supportedValuesOf("numberingSystem")) {
+  const digits = new Intl.NumberFormat("en", {
+    numberingSystem: system,
+    useGrouping: false,
+  });
+  const zero = digits.format(0).codePointAt(0);
+  if (
+    digits.format(9876543210) ===
+      Array.from({ length: 10 }, (_, i) => String.fromCodePoint(zero + 9 - i))
+        .join("")
+  ) {
+    output.push("  " + literal(system) + ": " + zero + ",");
+  }
+}
+output.push("};", "");
+print(output.join("\n").trimEnd());

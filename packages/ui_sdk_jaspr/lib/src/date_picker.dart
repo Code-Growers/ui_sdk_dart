@@ -193,7 +193,7 @@ class _PickerState extends State<SdkDatePicker> {
           value: c.text(i),
           disabled: c.calendar.disabled,
           attributes: {
-            'placeholder': 'YYYY-MM-DD',
+            'placeholder': c.textFormat.placeholder,
             if (c.calendar.readOnly) 'readonly': '',
             if (c.required) 'required': '',
             if (component.form case final form?) 'form': form,

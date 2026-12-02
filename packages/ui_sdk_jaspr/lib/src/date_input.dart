@@ -21,6 +21,8 @@ class SdkDateInput extends StatelessComponent {
   final String? name, form;
   final DateInputController controller;
   final String Function(DatePart)? partLabel;
+  String get slot => controller.timeOnly ? 'time-input' : 'date-input';
+
   Component segment(DatePart part, int index) {
     final c = controller;
     final (lo, hi) = c.bounds(part);
@@ -38,6 +40,8 @@ class SdkDateInput extends StatelessComponent {
       disabled: c.disabled,
       attributes: {
         'role': 'spinbutton',
+        'data-slot': '$slot-segment',
+        'data-type': part.name,
         if (form != null) 'form': form!,
         'aria-label': partLabel?.call(part) ?? part.name,
         'inputmode': part == DatePart.dayPeriod ? 'text' : 'numeric',
@@ -114,13 +118,17 @@ class SdkDateInput extends StatelessComponent {
     ),
     builder: () => div(
       id: id,
-      attributes: {'role': 'group', 'aria-label': label},
+      attributes: {'role': 'group', 'aria-label': label, 'data-slot': slot},
       [
         for (var i = 0; i < controller.parts.length; i++) ...[
           segment(controller.parts[i], i),
           if (i + 1 < controller.parts.length)
             span(
-              attributes: {'aria-hidden': 'true'},
+              attributes: {
+                'aria-hidden': 'true',
+                'data-slot': '$slot-segment',
+                'data-type': 'literal',
+              },
               [.text(controller.separatorAfter(i))],
             ),
         ],

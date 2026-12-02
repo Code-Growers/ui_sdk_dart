@@ -9,6 +9,47 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'focused date and time segments select their formatted text and expose the stylesheet hooks',
+    (tester) async {
+      tester.pumpComponent(
+        div([
+          SdkDateInput(
+            id: 'date',
+            label: 'Date',
+            controller: DateInputController(initial: '2024-02-29'),
+          ),
+          SdkTimeInput(
+            id: 'time',
+            label: 'Time',
+            controller: TimeInputController(initial: '13:45'),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      for (final (kind, part) in [('date', 'year'), ('time', 'minute')]) {
+        final group = web.document.querySelector('[data-slot=$kind-input]')!;
+        final field = group.querySelector(
+          'input[data-slot=$kind-input-segment][data-type=$part]',
+        ) as web.HTMLInputElement;
+        field.focus();
+        if (!web.document.hasFocus())
+          field.dispatchEvent(web.FocusEvent('focus'));
+        expect(web.document.activeElement, field);
+        expect(
+          (field.selectionStart, field.selectionEnd),
+          (0, field.value.length),
+        );
+        expect(
+          group
+              .querySelector('[data-type=literal]')
+              ?.getAttribute('aria-hidden'),
+          'true',
+        );
+      }
+    },
+  );
+
+  testClient(
     'external owner validates and resets the segmented 12-hour clock',
     (tester) async {
       final c = DateInputController(

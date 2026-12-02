@@ -37,6 +37,15 @@ nav[aria-label="Release pages"] button {padding:.4rem .65rem}
 #booking-calendar button {padding:.45rem .55rem}
 #booking-calendar [data-outside] {color:#62766e}
 #booking-calendar [data-selected],#booking-calendar [data-anchor] {background:#d2ebe2;border-radius:.25rem}
+input:is([data-slot=date-input-segment], [data-slot=time-input-segment]):focus {
+  background: var(--ui-primary, #006957);
+  color: var(--ui-primary-foreground, white);
+}
+input:is([data-slot=date-input-segment], [data-slot=time-input-segment]):focus::placeholder,
+input:is([data-slot=date-input-segment], [data-slot=time-input-segment]):focus::selection {
+  color: var(--ui-primary-foreground, white);
+  background: transparent;
+}
 [data-date-picker] {position:relative}
 [data-date-picker] [role=dialog] {position:absolute;top:100%;z-index:2;background:white;padding:.7rem;border:1px solid #849a92;border-radius:.4rem}
 [data-date-picker] table {width:100%;text-align:center}

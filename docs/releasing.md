@@ -1,6 +1,6 @@
 # Publish a preview
 
-Set the same preview version for all three packages and update the renderer dependencies to that core version. Each package has its own description, topics, licence, changelog and example. The package names must be available and the publisher must be signed in to pub.dev.
+When releasing all three packages together, set the same preview version and update the renderer dependencies to that Core version. A renderer-only fix can use a separate preview version and keep its existing hosted Core dependency. Each package has its own description, topics, licence, changelog and example. The package names must be available and the publisher must be signed in to pub.dev.
 
 ## Validate
 

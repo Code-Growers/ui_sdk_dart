@@ -1,3 +1,7 @@
+## 0.1.0-dev.5
+
+- Preserve agent attribution when an enabled trigger opens a dialog or popover.
+
 ## 0.1.0-dev.4
 
 - Respect live enabled triggers when agents open dialogs, drawers, popovers, and choice popups. Use the enabled detached trigger’s payload.

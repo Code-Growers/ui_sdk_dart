@@ -5,7 +5,7 @@ Agent-first UI for Jaspr. Expose semantic HTML controls and use app-defined path
 ## Install the preview
 
 ```sh
-dart pub add ui_sdk_jaspr:^0.1.0-dev.4
+dart pub add ui_sdk_jaspr:^0.1.0-dev.5
 ```
 
 ```dart

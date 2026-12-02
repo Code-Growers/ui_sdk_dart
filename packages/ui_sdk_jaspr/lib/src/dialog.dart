@@ -335,8 +335,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               final nodes = triggers();
               if (nodes.length == 0 && component.trigger == null)
                 return c.open(payload: component.payload) != null;
-              agentTrigger(nodes)
-                  ?.dispatchEvent(web.Event(agentOpenPopupEvent));
+              dispatchAgentPopupOpen(agentTrigger(nodes));
               return c.isOpen;
             },
     );
@@ -563,11 +562,9 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
             ),
         },
         events: {
-          agentOpenPopupEvent: (event) {
-            if (!w.disabled &&
-                canUsePopupTrigger(event.currentTarget as web.Element?))
-              w.controller.open(payload: w.payload);
-          },
+          agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {
+            if (!w.disabled) w.controller.open(payload: w.payload);
+          }),
         },
         onClick: () {
           if (!w.disabled)

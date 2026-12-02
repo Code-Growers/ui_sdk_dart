@@ -11,8 +11,13 @@ void main() {
     tester,
   ) async {
     final registry = ObservationRegistry();
-    final dialog = DialogController<String, String>();
-    final popover = PopoverController<String, String>();
+    final sources = <ChangeSource>[];
+    final dialog = DialogController<String, String>(
+      onOpenChange: (_) => sources.add(currentChangeSource),
+    );
+    final popover = PopoverController<String, String>(
+      onOpenChange: (_) => sources.add(currentChangeSource),
+    );
     final triggerless = DialogController<String, String>();
     tester.pumpComponent(
       SdkObservationScope(
@@ -102,6 +107,7 @@ void main() {
       AgentStatus.completed,
     );
     expect(triggerless.isOpen, true);
+    expect(sources, List.filled(4, ChangeSource.agent));
   });
 
   testClient('agent choice popups use the enabled control that opens them', (

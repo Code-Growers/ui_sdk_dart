@@ -585,7 +585,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       openFromTrigger: !kIsWeb
           ? null
           : () {
-              agentTrigger()?.dispatchEvent(web.Event(agentOpenPopupEvent));
+              dispatchAgentPopupOpen(agentTrigger());
               return c.isOpen;
             },
     );
@@ -613,12 +613,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
             ),
         },
         events: {
-          agentOpenPopupEvent: (event) {
-            if (!w.disabled &&
-                canUsePopupTrigger(event.currentTarget as web.Element?)) {
-              c.pressFrom('${w.id}-trigger', payload: w.payload);
-            }
-          },
+          agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {
+            if (!w.disabled) c.pressFrom('${w.id}-trigger', payload: w.payload);
+          }),
           'click': (_) {
             if (!w.disabled) {
               c.pressFrom('${w.id}-trigger', payload: w.payload);
@@ -874,12 +871,9 @@ class SdkPopoverTrigger<P, R> extends StatelessComponent {
         'data-popover-owner': popoverId,
       },
       events: {
-        agentOpenPopupEvent: (event) {
-          if (!disabled &&
-              canUsePopupTrigger(event.currentTarget as web.Element?)) {
-            controller.pressFrom(id, payload: payload);
-          }
-        },
+        agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {
+          if (!disabled) controller.pressFrom(id, payload: payload);
+        }),
         'click': (event) {
           if (disabled) {
             event.preventDefault();

@@ -1,3 +1,5 @@
+import 'package:ui_sdk_core/ui_sdk_core.dart'
+    show ChangeSource, withChangeSource;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -46,6 +48,28 @@ bool canUsePopupTrigger(web.Element? node) =>
     web.window.getComputedStyle(node).visibility == 'visible';
 
 const agentOpenPopupEvent = 'ui-sdk-agent-open-popup';
+
+web.Event? _agentPopupEvent;
+
+void dispatchAgentPopupOpen(web.Element? trigger) {
+  if (trigger == null) return;
+  final previous = _agentPopupEvent;
+  final event = web.Event(agentOpenPopupEvent);
+  _agentPopupEvent = event;
+  try {
+    trigger.dispatchEvent(event);
+  } finally {
+    _agentPopupEvent = previous;
+  }
+}
+
+void handleAgentPopupOpen(web.Event event, void Function() open) {
+  if (event != _agentPopupEvent ||
+      !canUsePopupTrigger(event.currentTarget as web.Element?))
+    return;
+  // DOM listeners run in the renderer's zone, so restore the agent source.
+  withChangeSource(ChangeSource.agent, open);
+}
 
 web.NodeList popupTriggers(String attribute, String owner) =>
     web.document.querySelectorAll('[$attribute="${web.CSS.escape(owner)}"]');

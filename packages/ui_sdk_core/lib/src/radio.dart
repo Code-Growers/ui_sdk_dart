@@ -16,6 +16,7 @@ class RadioController<T extends Object> with ControllerNotifications {
     this.deselectable = false,
     this.onChange,
     this.acceptsUnlistedValue,
+    this.parseRequestedValue,
   }) : items = List.unmodifiable(items),
        disabledItems = Set.unmodifiable(disabledItems),
        _initial = defaultValue ?? initial,
@@ -39,6 +40,16 @@ class RadioController<T extends Object> with ControllerNotifications {
   final bool disabled, readOnly, loop, deselectable, controlled;
   final void Function(ValueChange<T?, RadioReason>)? onChange;
   final bool Function(T)? acceptsUnlistedValue;
+  /// Converts a non-null requested value to its selectable value. A null
+  /// result refuses the request. Owner-supplied values still use [syncValue].
+  final T? Function(Object)? parseRequestedValue;
+
+  Object? normalizeObservationValue(Object? input) {
+    final parse = parseRequestedValue;
+    if (input == null || parse == null) return input;
+    // Keep an invalid input distinct from an explicit request to clear.
+    return parse(input) ?? (throw const FormatException('Unknown choice.'));
+  }
   T? _initial;
   bool _explicitDefault;
   T? get defaultValue => _initial;
@@ -62,6 +73,10 @@ class RadioController<T extends Object> with ControllerNotifications {
   bool setValue(T? next, {RadioReason reason = RadioReason.imperative}) {
     final restoring =
         reason == RadioReason.reset || reason == RadioReason.restore;
+    if (!restoring && next != null && parseRequestedValue != null) {
+      next = parseRequestedValue!(next);
+      if (next == null) return false;
+    }
     if (!restoring && (disabled || readOnly || disabledItems.contains(next)))
       return false;
     if (next != null &&

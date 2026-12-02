@@ -22,13 +22,14 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | `2291c8c` | Waterfall refuses agent selection of an unknown span ID and retains the current selection. |
 | `01f5485`, `919ea82` | Agent Token Input validates every segment before replacing content. Image Cropper requires finite numeric edges before it applies crop bounds. |
 | `21919d1` | Shortcut hints use Apple modifier order. This landed after dev.3. |
+| `6c7715a` | Rating controller and agent writes validate the score against the star step. Close fractional values resolve to the rendered radio score. |
 
 ## Applicable gaps
 
 | Upstream | Remaining verification or implementation |
 | --- | --- |
 | `1c5bbbf` | Agent Tree refuses single expand or collapse calls when the target already has the requested state. Audit the same result contract in other expansion primitives. |
-| `6c7715a`, `2c51e5d` | Compare Rating score membership and scalar-to-list coercion against each typed agent action. Include malformed values and verify no write happens on refusal. |
+| `2c51e5d` | Compare scalar-to-list coercion against each typed agent action. Include malformed values and verify no write happens on refusal. |
 | `cc2582e` | Jaspr native controls, SDK buttons, radio, checkbox and toggle groups, and the built-in navigation and popup adapters use labelled sections and fieldset legends in qualified agent targets. Remaining observation adapters still need their DOM anchors. |
 | `433b764`, `8f985e9`, `c29512e`, `12af339` | Jaspr browser tests cover duplicate radio and checkbox group labels inside fieldsets, including private legend descendants. Verify names from label references for these groups and names for singleton trees, empty inputs and popup bodies. |
 | `9945702`, `0f7dffc`, `df2999f` | Check observation order after reordering components and parts, and prove that a shared popup is attributed to the row that opened it. |

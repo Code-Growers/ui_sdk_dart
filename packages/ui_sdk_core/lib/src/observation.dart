@@ -773,7 +773,13 @@ class ValueObservationBinding<T> {
     _previous = read();
     bool set(Object? value) {
       if (_locked()) return false;
-      if (_normalizeValue case final normalize?) value = normalize(value);
+      if (_normalizeValue case final normalize?) {
+        try {
+          value = normalize(value);
+        } on FormatException {
+          return false;
+        }
+      }
       // JSON arrays arrive with a dynamic element type. Validate all elements
       // before invoking a setter so malformed input cannot partially mutate it.
       if (value is List && value is! T) {

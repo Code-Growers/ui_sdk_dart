@@ -9,6 +9,48 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('agent rating writes validate and submit the selected score', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    final rating = RatingController(step: 1 / 3);
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: form(id: 'rating-form', [
+          SdkRating.stars(
+            id: 'stars',
+            label: 'Score',
+            controller: rating,
+            name: 'score',
+            starBuilder: (_) => .text('★'),
+          ),
+        ]),
+      ),
+    );
+    await pumpEventQueue();
+    Future<AgentStatus> setScore(Object? value) async => (await registry.act([
+      AgentStep('Score', 'setValue', [value]),
+    ])).status;
+    expect(await setScore(2 / 3), AgentStatus.completed);
+    expect(await setScore(2 / 3), AgentStatus.completed);
+    for (final invalid in [
+      0.5,
+      '2',
+      true,
+      [1],
+    ]) {
+      expect(await setScore(invalid), AgentStatus.refused);
+    }
+    await pumpEventQueue();
+    final owner =
+        web.document.getElementById('rating-form') as web.HTMLFormElement;
+    expect((web.FormData(owner).get('score') as JSString).toDart, '0.6667');
+    expect(registry.snapshot().single.state, {'value': .6667});
+    expect(await setScore(2), AgentStatus.completed);
+    expect(await setScore(null), AgentStatus.completed);
+  });
+
   testClient('radio indicators retain their visual state through a CSS exit', (
     tester,
   ) async {

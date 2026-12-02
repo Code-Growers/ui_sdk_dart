@@ -66,6 +66,25 @@ void main() {
     expect(c.press('c'), isFalse);
     expect(c.value, 'a');
   });
+  test('rating writes require a selectable score and normalize thirds', () {
+    final changes = <double?>[];
+    final rating = RatingController(
+      initial: 3,
+      onChange: (event) => changes.add(event.value),
+    );
+    for (final invalid in [4.5, -1.0, 6.0, double.nan, double.infinity]) {
+      expect(rating.setValue(invalid), isFalse);
+      expect(rating.value, 3);
+    }
+    expect(changes, isEmpty);
+    final thirds = RatingController(step: 1 / 3);
+    expect(thirds.setValue(2 / 3), isTrue);
+    expect(thirds.value, .6667);
+    expect(thirds.setValue(.65), isFalse);
+    expect(thirds.setValue(null), isTrue);
+    expect(thirds.value, isNull);
+  });
+
   test(
     'fractional rating preview is transient and bounded arrows stay at the end',
     () {

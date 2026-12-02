@@ -170,6 +170,7 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
       action: 'setValue',
       read: () => m.value,
       write: m.setValue,
+      normalizeValue: m.normalizeObservationValue,
       locked: () => disabled || m.readOnly,
       label: widget.label,
     );

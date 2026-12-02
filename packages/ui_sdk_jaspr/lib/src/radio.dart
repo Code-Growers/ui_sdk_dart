@@ -216,6 +216,7 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
       action: 'setValue',
       read: () => m.value,
       write: m.setValue,
+      normalizeValue: m.normalizeObservationValue,
       locked: () => m.disabled || m.readOnly || fieldsetDisabled,
       label: component.label,
       resolveSections: () => nativeObservationSections(root.currentNode),

@@ -1,10 +1,12 @@
 import 'controller.dart';
 import 'radio.dart';
 
+int _partsPerStar(double step) => (1 / step).clamp(1, 10000).round();
+
 List<double> ratingItemValues(int index, {double step = 1}) {
   if (index < 1 || !step.isFinite || step <= 0)
     throw ArgumentError('Expected a positive star index and step.');
-  final parts = (1 / step).clamp(1, 10000).round();
+  final parts = _partsPerStar(step);
   return [
     for (var part = 1; part <= parts; part++)
       double.parse((index - 1 + part / parts).toStringAsFixed(4)),
@@ -50,6 +52,7 @@ class RatingController with ControllerNotifications {
       controlled: controlled,
       acceptsUnlistedValue: (value) =>
           value.isFinite && value >= 0 && value <= max,
+      parseRequestedValue: _requestedScore,
       deselectable: deselectable,
       loop: loop,
       onChange: onChange,
@@ -63,6 +66,17 @@ class RatingController with ControllerNotifications {
   double? _average, _highlight;
   double? get value => readOnly ? _average : radio.value;
   double? get highlighted => _highlight;
+  double? _requestedScore(Object input) {
+    if (input is! num || !input.isFinite || input < -1e-4 || input > max + 1e-4)
+      return null;
+    final parts = _partsPerStar(step);
+    final score = double.parse(
+      ((input * parts).round() / parts).toStringAsFixed(4),
+    );
+    return (score - input).abs() < 1e-4 && score >= 0 && score <= max
+        ? score
+        : null;
+  }
   double fill(int star) =>
       ((highlighted ?? value ?? 0) - (star - 1)).clamp(0, 1).toDouble();
   RatingItemState itemState(int index) => (

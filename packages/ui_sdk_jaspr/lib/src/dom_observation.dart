@@ -103,7 +103,10 @@ const _privateNameSource = '[data-agent-secret], [data-agent-hidden]';
 String _agentText(web.Element? source, {bool rendered = false}) {
   if (source == null || composedClosest(source, _privateNameSource) != null)
     return '';
-  if (source.querySelector(_privateNameSource) == null) {
+  final excluded = rendered
+      ? '$_privateNameSource, [aria-hidden=true]'
+      : _privateNameSource;
+  if (source.querySelector(excluded) == null) {
     return (rendered && source.isA<web.HTMLElement>()
             ? (source as web.HTMLElement).innerText
             : source.textContent ?? '')
@@ -113,7 +116,7 @@ String _agentText(web.Element? source, {bool rendered = false}) {
   void append(web.Node node) {
     if (node.isA<web.Element>()) {
       final element = node as web.Element;
-      if (element.matches(_privateNameSource)) return;
+      if (element.matches(excluded)) return;
       if (rendered &&
           (element.matches('[hidden], script, style, template') ||
               web.window.getComputedStyle(element).display == 'none'))

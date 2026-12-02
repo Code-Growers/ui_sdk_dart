@@ -1,5 +1,7 @@
 import 'choice_indicator.dart';
-import 'dom_observation.dart' show nativeObservationSections;
+import 'dom_observation.dart'
+    show nativeAccessibleName, nativeObservationSections;
+import 'dom_tree.dart' show composedClosest;
 import 'fieldset_state.dart';
 import 'primitive.dart';
 import 'dart:async';
@@ -270,6 +272,14 @@ class _CheckState<T> extends State<_Check<T>> {
       write: m.setChecked,
       locked: () => disabled || readOnly || m.locked,
       label: component.id,
+      resolveLabel: () {
+        final node = root.currentNode;
+        if (component.id != null || node == null) return component.id;
+        if (composedClosest(node, '[data-agent-secret], [data-agent-hidden]') !=
+            null) return null;
+        return nativeAccessibleName(node);
+      },
+      resolveSections: () => nativeObservationSections(root.currentNode),
     );
 
     final w = component,

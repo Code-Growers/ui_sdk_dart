@@ -117,6 +117,8 @@ void main() {
     required Component billing,
     required Component shipping,
     required Object value,
+    String label = 'Status',
+    String action = 'setValue',
   }) async {
     final registry = ObservationRegistry();
     Component area(String name, Component group) => fieldset([
@@ -134,15 +136,18 @@ void main() {
     );
     await pumpEventQueue();
     expect(
-      registry.snapshot(query: 'Status').map((entry) => entry.qualifiedLabel),
-      unorderedEquals(['Billing > Status', 'Shipping > Status']),
+      registry
+          .snapshot()
+          .where((entry) => entry.label == label)
+          .map((entry) => entry.qualifiedLabel),
+      unorderedEquals(['Billing > $label', 'Shipping > $label']),
     );
     expect(registry.snapshot(query: 'Private detail'), isEmpty);
     Future<AgentStatus> setStatus(String target) async => (await registry.act([
-      AgentStep(target, 'setValue', [value]),
+      AgentStep(target, action, [value]),
     ])).status;
-    expect(await setStatus('Status'), AgentStatus.ambiguous);
-    expect(await setStatus('Shipping > Status'), AgentStatus.completed);
+    expect(await setStatus(label), AgentStatus.ambiguous);
+    expect(await setStatus('Shipping > $label'), AgentStatus.completed);
     return registry;
   }
 
@@ -213,6 +218,65 @@ void main() {
     expect(billing.value, isEmpty);
     expect(shipping.value, ['ready', 'sent']);
   });
+
+  testClient('individual checkboxes use live names and qualified targets', (
+    tester,
+  ) async {
+    final billing = CheckboxController();
+    final shipping = CheckboxController();
+    SdkCheckbox check(CheckboxController controller) => SdkCheckbox(
+      controller: controller,
+      keepIndicatorMounted: true,
+      indicatorBuilder: (_) => .text('Decorative mark'),
+      child: .text('Notifications'),
+    );
+    final registry = await setShippingStatus(
+      tester,
+      billing: check(billing),
+      shipping: check(shipping),
+      label: 'Notifications',
+      action: 'setChecked',
+      value: CheckState.checked,
+    );
+    expect(billing.value, CheckState.unchecked);
+    expect(shipping.value, CheckState.checked);
+    expect(registry.snapshot(query: 'Decorative mark'), isEmpty);
+    final button =
+        web.document.querySelectorAll('button[role=checkbox]').item(1)
+            as web.Element;
+    button.setAttribute('aria-label', 'Delivery updates');
+    expect(
+      registry.snapshot(query: 'Delivery updates').single.qualifiedLabel,
+      'Shipping > Delivery updates',
+    );
+  });
+
+  testClient(
+    'individual switches use qualified names and retain explicit IDs',
+    (tester) async {
+      final billing = SwitchController();
+      final shipping = SwitchController();
+      final registry = await setShippingStatus(
+        tester,
+        billing: SdkSwitch(controller: billing, child: .text('Notifications')),
+        shipping: div([
+          SdkSwitch(controller: shipping, child: .text('Notifications')),
+          SdkSwitch(id: 'legacy-id', child: .text('Display text')),
+        ]),
+        label: 'Notifications',
+        action: 'setChecked',
+        value: true,
+      );
+      expect(billing.value, isFalse);
+      expect(shipping.value, isTrue);
+      expect(
+        (await registry.act([
+          AgentStep('legacy-id', 'setChecked', [true]),
+        ])).status,
+        AgentStatus.completed,
+      );
+    },
+  );
 
   testClient('qualified SDK actions reveal the right unmounted control', (
     tester,

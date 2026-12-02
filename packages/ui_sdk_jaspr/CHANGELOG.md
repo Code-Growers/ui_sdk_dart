@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Target individual checkboxes and switches by section and discover controls without IDs by their accessible names.
+
 - Qualify native controls, SDK buttons, radio, checkbox and toggle groups, and the navigation and popup controls with their labelled sections and fieldset legends.
 
 ## 0.1.0-dev.5

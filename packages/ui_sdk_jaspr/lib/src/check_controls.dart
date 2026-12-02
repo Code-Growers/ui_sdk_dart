@@ -272,7 +272,11 @@ class _CheckState<T> extends State<_Check<T>> {
   Component build(BuildContext context) {
     model.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      SdkObservationScope.of(
+        context,
+        placement: observation,
+        anchor: () => root.currentNode,
+      ),
       component: component.role,
       rendererLocked: () => disabled || readOnly,
       resolveSecret: () =>

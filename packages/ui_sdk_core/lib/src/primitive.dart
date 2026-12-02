@@ -210,6 +210,8 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
       resolvePosition: currentPosition,
       resolveSections: currentSections,
       resolveRow: currentRow,
+      resolveSecret: isInSecretScope,
+      hidden: isInHiddenScope,
       resolveLabel: () => label ?? resolveRenderedLabel?.call(),
       label: label,
       secret: secret,

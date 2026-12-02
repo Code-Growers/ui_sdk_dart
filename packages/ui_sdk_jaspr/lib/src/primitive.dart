@@ -5,11 +5,12 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 import 'dom_part.dart';
-import 'dom_tree.dart' show DomObservationPosition;
+import 'dom_tree.dart' show DomObservationPosition, composedClosest;
 import 'observation_names.dart'
     show
         nativeObservationRow,
         nativeObservationSections,
+        observationSecret,
         primitiveObservationName;
 
 class SdkObservationScope extends InheritedComponent {
@@ -39,6 +40,15 @@ class SdkObservationScope extends InheritedComponent {
 
       placement.surroundingSections = () => nativeObservationSections(root());
       placement.surroundingRow = () => nativeObservationRow(root());
+      placement.surroundingSecret = () {
+        final node = root();
+        return node != null && observationSecret(node);
+      };
+      placement.surroundingHidden = () {
+        final node = root();
+        return node != null &&
+            composedClosest(node, '[data-agent-hidden]') != null;
+      };
     }
     return context
         .dependOnInheritedComponentOfExactType<SdkObservationScope>()

@@ -157,6 +157,12 @@ mixin ObservationPlacement {
 
   String? Function()? surroundingRow;
   String? currentRow() => surroundingRow?.call();
+
+  bool Function()? surroundingSecret;
+  bool isInSecretScope() => surroundingSecret?.call() == true;
+
+  bool Function()? surroundingHidden;
+  bool isInHiddenScope() => surroundingHidden?.call() == true;
 }
 
 class ObservationRegistry {
@@ -864,7 +870,8 @@ class ButtonObservationBinding with ObservationPlacement {
       resolvePosition: currentPosition,
       resolveRow: () => (_resolveRow ?? currentRow)(),
       resolveSections: () => _resolveSections?.call() ?? currentSections(),
-      hidden: () => _hidden?.call() ?? false,
+      hidden: () => isInHiddenScope() || _hidden?.call() == true,
+      resolveSecret: isInSecretScope,
       offLimits: offLimits,
       confirm: confirm,
       read: () => _read(),
@@ -1013,7 +1020,8 @@ class ValueObservationBinding<T> with ObservationPlacement {
       resolvePlaceholder: () => _resolvePlaceholder?.call(),
       resolvePosition: currentPosition,
       resolveRow: () => (_resolveRow ?? currentRow)(),
-      resolveSecret: () => _resolveSecret?.call() == true,
+      resolveSecret: () => isInSecretScope() || _resolveSecret?.call() == true,
+      hidden: isInHiddenScope,
       canReplaceSecretSelection: canReplaceSecretSelection == null
           ? null
           : () => _canReplaceSecretSelection?.call() == true,

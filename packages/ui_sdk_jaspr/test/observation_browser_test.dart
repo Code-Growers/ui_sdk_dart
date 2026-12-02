@@ -9,6 +9,56 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'queries and pending actions follow privacy changes on the rendered ancestor',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final list = ListboxController(const [SelectOption('v', 'Member email')]);
+      final editor = InputController(initial: 'draft');
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: div(id: 'member', [
+            SdkListbox(id: 'members', label: 'Members', controller: list),
+            SdkInput(id: 'note', label: 'Note', controller: editor),
+            SdkPrimitive(
+              definition: togglePrimitive,
+              options: const ToggleOptions(),
+              observationLabel: 'Pin',
+              builder: (_) => button([.text('Pin')]),
+            ),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      final row = web.document.getElementById('member')!;
+      final refs = registry.snapshot().map((entry) => entry.ref).toList();
+      expect(registry.query(text: 'Member email').single.ref, refs.first);
+      final hidden = await registry.act(
+        [
+          AgentStep('Note', 'setValue', ['edited']),
+        ],
+        allow: (_, _) {
+          row.setAttribute('data-agent-hidden', '');
+          return true;
+        },
+      );
+      expect(hidden.status, AgentStatus.unavailable);
+      expect(editor.value, 'draft');
+      expect(registry.snapshot(), isEmpty);
+      row.removeAttribute('data-agent-hidden');
+      row.setAttribute('data-agent-secret', '');
+      expect(registry.query(text: 'Member email'), isEmpty);
+      for (final entry in registry.snapshot()) {
+        expect(entry.state, {'value': '[redacted]'});
+        expect(entry.items, isEmpty);
+      }
+      row.removeAttribute('data-agent-secret');
+      expect(registry.snapshot().map((entry) => entry.ref), refs);
+      expect(registry.query(text: 'Member email').single.ref, refs.first);
+    },
+  );
+
+  testClient(
     'row text names SDK editors and custom primitives without including their contents',
     (tester) async {
       final registry = ObservationRegistry();

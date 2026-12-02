@@ -59,3 +59,4 @@ The next comparison target is upstream main at `aba5a0ef85cc9eab6c55b237b4012e36
 | `4a222ce` | Scroll Area keeps a viewport with no overflow out of the tab order. An overflowing viewport supplies a stop while it has no focusable content. Chrome and Firefox cover resizing, adding and disabling controls, inert content, and an authored tab index. |
 | `b0c2c58` | `matchesSheet()` exposes the same media query that Jaspr and Flutter web popups use on open. The browser test changes the query result during an open Combobox and checks the next opening. |
 | `b751b37` | Jaspr OTP accepts field attributes on its native editor, including busy and invalid state, labels, descriptions, details and error references. |
+| `8982b2b` | The shared canvas viewport supports screen and canvas coordinates, clamped pointer-centered zoom, fitting a box and revealing it with padding on each side. Renderer gestures and browser find-in-page are pending. |

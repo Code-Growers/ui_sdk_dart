@@ -1,6 +1,44 @@
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+class _WidgetObservationPosition implements ObservationPosition {
+  _WidgetObservationPosition(this.path);
+  final List<Element> path;
+
+  static _WidgetObservationPosition? of(BuildContext context) {
+    if (!context.mounted || context is! Element) return null;
+    final ancestors = [context];
+    context.visitAncestorElements((element) {
+      ancestors.add(element);
+      return true;
+    });
+    return _WidgetObservationPosition(ancestors.reversed.toList());
+  }
+
+  @override
+  Element get tree => path.first;
+
+  @override
+  int compareTo(covariant _WidgetObservationPosition other) {
+    for (var i = 1; i < path.length && i < other.path.length; i++) {
+      final left = path[i], right = other.path[i];
+      if (left == right) continue;
+      final a = left.slot, b = right.slot;
+      if (a is IndexedSlot && b is IndexedSlot)
+        return a.index.compareTo(b.index);
+      // Widgets with named slots define their order by visiting their children.
+      var order = 0;
+      path[i - 1].visitChildElements((element) {
+        if (order != 0) return;
+        if (element == left) order = -1;
+        if (element == right) order = 1;
+      });
+      return order;
+    }
+    return path.length.compareTo(other.path.length);
+  }
+}
+
 class SdkObservationScope extends InheritedWidget {
   const SdkObservationScope({
     super.key,
@@ -15,6 +53,7 @@ class SdkObservationScope extends InheritedWidget {
     ObservationPlacement? placement,
   }) {
     if (placement != null) {
+      placement.resolvePosition = () => _WidgetObservationPosition.of(context);
       final row = SdkObservationRow.of(context);
       placement.surroundingRow = () => row == null || row.isEmpty ? null : row;
     }

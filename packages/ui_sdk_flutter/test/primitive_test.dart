@@ -16,6 +16,52 @@ class _Trigger extends StatelessWidget {
 
 void main() {
   testWidgets(
+    'snapshots follow keyed widgets as records move around a nested control',
+    (tester) async {
+      final registry = ObservationRegistry();
+      Widget button(String label) => SdkButton(
+        key: ValueKey(label),
+        observationLabel: label,
+        builder: (_) => Text(label),
+        action: () {},
+      );
+      final group = SdkPrimitive(
+        key: const ValueKey('group'),
+        definition: togglePrimitive,
+        options: const ToggleOptions(),
+        observationLabel: 'Record',
+        builder: (_) => button('Edit'),
+      );
+      Future<void> mount(bool reversed) => tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkObservationScope(
+            registry: registry,
+            child: Column(
+              children: [
+                if (!reversed) button('Notes'),
+                group,
+                if (reversed) button('Notes'),
+              ],
+            ),
+          ),
+        ),
+      );
+      await mount(false);
+      final original = registry.snapshot();
+      expect(original.map((entry) => entry.label), ['Notes', 'Record', 'Edit']);
+      await mount(true);
+      final moved = registry.query();
+      expect(moved.map((entry) => entry.label), ['Record', 'Edit', 'Notes']);
+      expect(moved.map((entry) => entry.ref), [
+        original[1].ref,
+        original[2].ref,
+        original[0].ref,
+      ]);
+    },
+  );
+
+  testWidgets(
     'separately composed slot props follow nearest groups and explicit overrides',
     (tester) async {
       final def = PrimitiveDefinition<int, int, int, int>(

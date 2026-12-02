@@ -70,7 +70,8 @@ class DatePickerController with ControllerNotifications {
     this.closeOnSelect = true,
     this.onChange,
     this.onOpenChange,
-  }) : textFormat = DateTextFormat(locale),
+  }) : _formatLocale = locale ?? 'en-US',
+       _textFormat = DateTextFormat(locale ?? 'en-US'),
        _controlsOpen = controlledOpen != null,
        _open = controlledOpen ?? initialOpen {
     calendar = CalendarController(
@@ -117,7 +118,9 @@ class DatePickerController with ControllerNotifications {
     _sync();
   }
   late final CalendarController calendar;
-  final DateTextFormat textFormat;
+  DateTextFormat _textFormat;
+  DateTextFormat get textFormat => _textFormat;
+  String _formatLocale;
   late final List<DateTime> _initial;
   late final List<String> _texts;
   late final List<bool> _errors;
@@ -168,6 +171,19 @@ class DatePickerController with ControllerNotifications {
   }
 
   void _calendarChanged() {
+    final language = calendar.effectiveLocale ?? 'en-US';
+    if (_formatLocale != language) {
+      final clean = [
+        for (var i = 0; i < fields; i++) _texts[i] == _committedText(i),
+      ];
+      _formatLocale = language;
+      _textFormat = DateTextFormat(language);
+      for (var i = 0; i < fields; i++) {
+        if (clean[i]) _texts[i] = _committedText(i);
+      }
+      notifyListeners();
+      return;
+    }
     final reason = _accepted;
     if (reason == null) return;
     _accepted = null;

@@ -92,19 +92,8 @@ class CalendarController with ControllerNotifications {
            : civilDate(today),
        min = min == null ? null : civilDate(min),
        max = max == null ? null : civilDate(max) {
-    if (locale != null) initializeDateFormatting();
-    final resolved = locale == null
-        ? null
-        : Intl.verifiedLocale(
-            locale,
-            DateFormat.localeExists,
-            onFailure: (_) => 'en',
-          );
-    this.weekStartsOn =
-        weekStartsOn ??
-        (resolved == null
-            ? 0
-            : (DateFormat.yMd(resolved).dateSymbols.FIRSTDAYOFWEEK + 1) % 7);
+    _configuredWeekStart = weekStartsOn;
+    _updateLocale();
     if (months < 1 ||
         this.min != null && this.max != null && this.min!.isAfter(this.max!) ||
         this.weekStartsOn < 0 ||
@@ -134,7 +123,34 @@ class CalendarController with ControllerNotifications {
   final CalendarPageBy pageBy;
   final DateTime today;
   final DateTime? min, max;
-  late final int weekStartsOn;
+  late final int? _configuredWeekStart;
+  String? _inheritedLocale;
+  String? get effectiveLocale => locale ?? _inheritedLocale;
+  late int _weekStartsOn;
+  int get weekStartsOn => _weekStartsOn;
+
+  /// Supplies the language around a mounted calendar or date picker.
+  void setInheritedLocale(String? language) {
+    if (locale != null || _inheritedLocale == language) return;
+    _inheritedLocale = language;
+    _updateLocale();
+    notifyListeners();
+  }
+
+  void _updateLocale() {
+    _labels = null;
+    final language = effectiveLocale;
+    _weekStartsOn =
+        _configuredWeekStart ??
+        (language == null
+            ? 0
+            : (DateFormat.yMd(
+                        _calendarLocale(language),
+                      ).dateSymbols.FIRSTDAYOFWEEK +
+                      1) %
+                  7);
+  }
+
   final int minDays;
   final int? maxDays;
   final bool disabled,
@@ -170,13 +186,14 @@ class CalendarController with ControllerNotifications {
       !date.isBefore(month) && date.isBefore(monthAt(months));
   bool showsCell(DateTime day, DateTime gridMonth) =>
       sameMonth(day, gridMonth) || showOutsideDays && !showsMonth(day);
-  late final labels =
-      locale == null &&
+  CalendarLabels? _labels;
+  CalendarLabels get labels => _labels ??=
+      effectiveLocale == null &&
           monthFormat == CalendarNameFormat.long &&
           weekdayFormat == CalendarNameFormat.short
       ? const CalendarLabels()
       : CalendarLabels.localized(
-          locale ?? 'en',
+          effectiveLocale ?? 'en',
           monthFormat: monthFormat,
           weekdayFormat: weekdayFormat,
         );
@@ -561,6 +578,20 @@ class CalendarController with ControllerNotifications {
   }
 }
 
+String _calendarLocale(String locale) {
+  initializeDateFormatting();
+  // Dart intl looks up Gregorian display symbols by base locale.
+  final base = locale
+      .replaceAll('_', '-')
+      .split(RegExp('-u-', caseSensitive: false))
+      .first;
+  return Intl.verifiedLocale(
+    base,
+    DateFormat.localeExists,
+    onFailure: (_) => 'en',
+  )!;
+}
+
 class CalendarLabels {
   const CalendarLabels({
     this.weekdays = const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
@@ -590,12 +621,7 @@ class CalendarLabels {
     String previous = 'Previous month',
     String next = 'Next month',
   }) {
-    initializeDateFormatting();
-    final resolved = Intl.verifiedLocale(
-      locale,
-      DateFormat.localeExists,
-      onFailure: (_) => 'en',
-    )!;
+    final resolved = _calendarLocale(locale);
     final symbols = DateFormat.yMd(resolved).dateSymbols;
     return CalendarLabels(
       locale: resolved,

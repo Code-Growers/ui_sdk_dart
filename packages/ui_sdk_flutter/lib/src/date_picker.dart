@@ -1,9 +1,11 @@
 import 'primitive.dart' show SdkObservationScope;
 import 'shortcuts.dart';
 import 'popup_layout.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'calendar.dart';
 import 'control.dart';
 
@@ -134,10 +136,21 @@ class _PickerState extends State<SdkDatePicker> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    c.calendar.setInheritedLocale(
+      Localizations.maybeLocaleOf(context)?.toLanguageTag(),
+    );
+  }
+
+  @override
   void didUpdateWidget(SdkDatePicker old) {
     super.didUpdateWidget(old);
     if (old.controller != c) {
       detach(old.controller);
+      c.calendar.setInheritedLocale(
+        Localizations.maybeLocaleOf(context)?.toLanguageTag(),
+      );
       attach();
     }
   }

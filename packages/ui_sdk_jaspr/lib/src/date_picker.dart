@@ -1,13 +1,17 @@
 import 'dom_observation.dart' show nativeObservationSections;
 import 'dialog_layer.dart';
-import 'dom_tree.dart' show canUsePopupTrigger;
+import 'dom_tree.dart' show canUsePopupTrigger, pageLocale;
+
 import 'dart:async';
+
 import 'choice_popup.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'calendar.dart';
 import 'controller_view.dart';
 
@@ -71,9 +75,8 @@ class _PickerState extends State<SdkDatePicker> {
   void validity() {
     if (!mounted || !kIsWeb) return;
     for (var i = 0; i < c.fields; i++) {
-      editor(
-        i,
-      )?.setCustomValidity(c.validDraft ? '' : component.invalidMessage);
+      editor(i)
+          ?.setCustomValidity(c.validDraft ? '' : component.invalidMessage);
       final hidden =
           web.document.getElementById('$id-value-$i') as web.HTMLInputElement?;
       if (hidden != null)
@@ -122,12 +125,20 @@ class _PickerState extends State<SdkDatePicker> {
     }
   }
 
+  void readPageLocale() {
+    final root = observationRoot.currentNode;
+    if (mounted && root != null && c.calendar.locale == null) {
+      c.calendar.setInheritedLocale(pageLocale(root));
+    }
+  }
+
   @override
   void didUpdateComponent(SdkDatePicker old) {
     super.didUpdateComponent(old);
     if (old.controller != c) {
       old.controller.removeListener(syncFocus);
       c.addListener(syncFocus);
+      if (kIsWeb) context.binding.addPostFrameCallback(readPageLocale);
       syncFocus();
     }
   }
@@ -160,6 +171,7 @@ class _PickerState extends State<SdkDatePicker> {
       web.document.addEventListener('focusin', outside, true.toJS);
       web.document.addEventListener('reset', reset, true.toJS);
       web.document.addEventListener('submit', submit, true.toJS);
+      context.binding.addPostFrameCallback(readPageLocale);
       context.binding.addPostFrameCallback(syncFocus);
     }
   }

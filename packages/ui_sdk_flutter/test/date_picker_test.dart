@@ -4,6 +4,49 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'inherited language updates the editor and keeps unfinished typing',
+    (tester) async {
+      final c = DatePickerController(initial: [DateTime.utc(2026, 12, 7)]);
+      late StateSetter update;
+      var language = 'de';
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff222222),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (context, _, __) => StatefulBuilder(
+              builder: (_, setState) {
+                update = setState;
+                return Localizations.override(
+                  context: context,
+                  locale: Locale(language),
+                  child: SdkDatePicker(label: 'Date', controller: c),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      String editor() => tester
+          .widget<EditableText>(find.byType(EditableText))
+          .controller
+          .text;
+      expect(editor(), '07.12.2026');
+      expect(c.calendar.weekStartsOn, 1);
+      update(() => language = 'en');
+      await tester.pumpAndSettle();
+      expect(editor(), '12/07/2026');
+      await tester.enterText(find.byType(EditableText), '15 mars');
+      update(() => language = 'fr');
+      await tester.pumpAndSettle();
+      expect(editor(), '15 mars');
+      expect(c.validDraft, true);
+      expect(c.commit(0), true);
+      expect(c.value.single.month, 3);
+      expect(c.value.single.day, 15);
+    },
+  );
   testWidgets('calendar month control and preset update the picker editor', (
     tester,
   ) async {

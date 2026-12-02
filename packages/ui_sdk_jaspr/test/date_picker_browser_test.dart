@@ -8,6 +8,44 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'picker inherits the nearest language for its editor and calendar',
+    (tester) async {
+      final day = DateTime.utc(2026, 12, 7);
+      final picker = DatePickerController(initial: [day]);
+      tester.pumpComponent(
+        div(
+          attributes: {'lang': 'en'},
+          [
+            div(
+              attributes: {'lang': 'de_DE.UTF-8'},
+              [
+                SdkDatePicker(
+                  id: 'language',
+                  label: 'Date',
+                  controller: picker,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final editor = web.document.getElementById(
+        'language-field-0',
+      ) as web.HTMLInputElement;
+      expect(editor.value, '07.12.2026');
+      expect(editor.placeholder, 'TT.MM.JJJJ');
+      (web.document.getElementById('language-trigger') as web.HTMLElement)
+          .click();
+      await pumpEventQueue();
+      expect(picker.calendar.weekStartsOn, 1);
+      expect(
+        web.document.querySelector('[role=grid]')!.getAttribute('aria-label'),
+        'Dezember 2026',
+      );
+    },
+  );
+  testClient(
     'period selectors respect bounds and presets commit back to the editor',
     (tester) async {
       final day = DateTime.utc(2026, 4, 16);

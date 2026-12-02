@@ -41,6 +41,27 @@ web.Element? _shadowHost(web.Node node) {
   return root.isA<web.ShadowRoot>() ? (root as web.ShadowRoot).host : null;
 }
 
+@JS('Intl.getCanonicalLocales')
+external JSArray<JSString> _canonicalLocales(String tag);
+
+String? pageLocale(web.Element root) {
+  String? normalize(String? tag) {
+    if (tag == null || tag.isEmpty) return null;
+    try {
+      final clean = tag.split(RegExp('[.@]')).first.replaceAll('_', '-');
+      return _canonicalLocales(clean).toDart.firstOrNull?.toDart;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  final navigator = web.window.navigator;
+  return normalize(composedClosest(root, '[lang]')?.getAttribute('lang')) ??
+      normalize(
+        navigator.languages.toDart.firstOrNull?.toDart ?? navigator.language,
+      );
+}
+
 bool canUsePopupTrigger(web.Element? node) =>
     node != null &&
     node.isConnected &&

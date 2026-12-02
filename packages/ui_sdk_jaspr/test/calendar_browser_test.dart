@@ -7,6 +7,54 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'script focus respects a veto and rapid keys keep the logical day across a month',
+    (tester) async {
+      final reasons = <CalendarNavigationReason>[];
+      final c = CalendarController(
+        today: DateTime.utc(2026, 10, 16),
+        onFocusedChange: (event) {
+          reasons.add(event.reason);
+          if (event.value.day == 30) event.cancel();
+        },
+      );
+      tester.pumpComponent(SdkCalendar(id: 'rapid', controller: c));
+      await pumpEventQueue();
+      web.HTMLElement cell(String date) =>
+          web.document.getElementById('rapid-$date') as web.HTMLElement;
+      web.HTMLElement focusCell(String date) {
+        final node = cell(date)..focus();
+        // Firefox's background test frame changes activeElement silently.
+        if (!web.document.hasFocus())
+          node.dispatchEvent(web.FocusEvent('focus'));
+        return node;
+      }
+
+      focusCell('2026-10-16');
+      focusCell('2026-10-30');
+      await pumpEventQueue();
+      expect(web.document.activeElement?.id, 'rapid-2026-10-16');
+      final last = focusCell('2026-10-31');
+      expect(c.focused, DateTime.utc(2026, 10, 31));
+      for (final key in ['ArrowRight', 'ArrowRight', 'Enter']) {
+        last.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+          ),
+        );
+      }
+      await pumpEventQueue();
+      expect(reasons, [
+        CalendarNavigationReason.focusIn,
+        CalendarNavigationReason.focusIn,
+        CalendarNavigationReason.listNavigation,
+        CalendarNavigationReason.listNavigation,
+      ]);
+      expect(c.value, [DateTime.utc(2026, 11, 2)]);
+      expect(web.document.activeElement?.id, 'rapid-2026-11-02');
+    },
+  );
   testClient('pressing dates beyond the bounds preserves keyboard focus', (
     tester,
   ) async {

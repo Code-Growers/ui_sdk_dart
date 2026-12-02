@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr/dom.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'controller_view.dart';
-import 'dom_tree.dart' show pageLocale;
+import 'dom_tree.dart' show composedClosest, elementInTree, pageLocale;
 
 class SdkCalendar extends StatefulComponent {
   const SdkCalendar({
@@ -33,6 +35,23 @@ class SdkCalendar extends StatefulComponent {
     final outside = !CalendarController.sameMonth(date, month);
     if (!c.showsCell(date, month)) return td([]);
     final selected = c.isSelected(date), range = c.shownRange;
+    var pointerFocus = false;
+    void restoreFrom(web.Event event) {
+      final root = (event.currentTarget as web.Element).closest(
+        '[data-calendar-grids]',
+      );
+      if (root == null) return;
+      scheduleMicrotask(() {
+        if (!root.isConnected) return;
+        final target =
+            elementInTree(root, dayId(c.focused)) as web.HTMLElement?;
+        if (target != null &&
+            composedClosest(target, '[inert], [hidden]') == null &&
+            target.getClientRects().length > 0)
+          target.focus();
+      });
+    }
+
     return td(
       attributes: {'aria-selected': '$selected'},
       [
@@ -56,13 +75,41 @@ class SdkCalendar extends StatefulComponent {
               if (c.anchor != null) 'data-preview': '',
             },
           },
-          onClick: () => c.press(date),
           events: {
-            if (!c.inBounds(date)) 'mousedown': (e) => e.preventDefault(),
+            'mousedown': (e) {
+              if (c.inBounds(date)) {
+                pointerFocus = true;
+              } else {
+                e.preventDefault();
+              }
+            },
+            'mouseup': (_) => pointerFocus = false,
+            'focus': (e) {
+              if (pointerFocus || outside || c.focused == date) return;
+              if (!c.inBounds(date) ||
+                  !c.focus(date, reason: CalendarNavigationReason.focusIn)) {
+                restoreFrom(e);
+              }
+            },
+            'click': (e) {
+              pointerFocus = false;
+              if (!c.inBounds(date)) return;
+              c.press(date);
+              restoreFrom(e);
+            },
             if (c.mode == CalendarMode.range)
               'pointerenter': (_) => c.previewRangeTo(date),
             'keydown': (e) {
               final event = e as web.KeyboardEvent;
+              if (event.defaultPrevented) return;
+              if ((event.key == 'Enter' || event.key == ' ') &&
+                  !event.altKey &&
+                  !event.ctrlKey &&
+                  !event.metaKey) {
+                event.preventDefault();
+                c.press(c.focused);
+                return;
+              }
               if (event.key == 'Escape' && c.cancelRange()) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -85,13 +132,8 @@ class SdkCalendar extends StatefulComponent {
                       .getComputedStyle(event.currentTarget as web.Element)
                       .direction ==
                   'rtl';
-              c.focus(date);
               c.move(key, rtl: rtl, shift: event.shiftKey);
-              context.binding.addPostFrameCallback(
-                () => (web.document.getElementById(
-                  dayId(c.focused),
-                ) as web.HTMLElement?)?.focus(),
-              );
+              restoreFrom(e);
             },
           },
           [

@@ -32,6 +32,7 @@ export 'src/async_options.dart' hide ExternalOptionState;
 export 'src/list_results_announcement.dart';
 export 'src/virtualizer.dart';
 export 'src/canvas_viewport.dart';
+export 'src/move.dart';
 export 'src/action.dart';
 export 'src/pagination.dart';
 export "src/calendar.dart";

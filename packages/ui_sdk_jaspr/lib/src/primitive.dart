@@ -4,9 +4,13 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
+import 'dom_part.dart';
 import 'dom_tree.dart' show DomObservationPosition;
 import 'observation_names.dart'
-    show nativeObservationRow, nativeObservationSections;
+    show
+        nativeObservationRow,
+        nativeObservationSections,
+        primitiveObservationName;
 
 class SdkObservationScope extends InheritedComponent {
   const SdkObservationScope({
@@ -77,7 +81,39 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       offLimits: component.offLimits,
       confirm: component.confirm,
     );
+    if (kIsWeb) instance.resolveRenderedLabel = renderedLabel;
     instance.context.addListener(refresh);
+  }
+
+  String? renderedLabel() {
+    final parts = <String, Set<web.HTMLElement>>{};
+    final root = (context as Element).slot.target?.renderObject.node;
+    var ownsRoot = false;
+    void collect(Element element) {
+      final child = element.component;
+      if (child is SdkPrimitive) return;
+      if (!ownsRoot && child is DomComponent) {
+        ownsRoot = element.slot.target?.renderObject.node == root;
+      }
+      final slot = switch (child) {
+        SdkPrimitivePart() => child.slot,
+        SdkDomPart() => child.slot,
+        _ => null,
+      };
+      if (slot != null) {
+        final node = element.slot.target?.renderObject.node;
+        if (node != null && node.isA<web.HTMLElement>()) {
+          (parts[slot] ??= {}).add(node as web.HTMLElement);
+        }
+      }
+      element.visitChildElements(collect);
+    }
+
+    context.visitChildElements(collect);
+    if (ownsRoot && root != null && root.isA<web.HTMLElement>()) {
+      parts.putIfAbsent('root', () => {root as web.HTMLElement});
+    }
+    return primitiveObservationName(parts);
   }
 
   ObservationRegistry? inheritedRegistry;

@@ -67,6 +67,66 @@ String? observationRootName(web.HTMLElement? root, String? fallback) {
   return name.isEmpty ? null : name;
 }
 
+/// Resolves names from a primitive's own parts without borrowing item or panel
+/// contents. A popup may fall back to the accessible name of its panel.
+String? primitiveObservationName(Map<String, Set<web.HTMLElement>> parts) {
+  final panels = parts['content'] ?? const <web.HTMLElement>{};
+  final items = parts['item'] ?? const <web.HTMLElement>{};
+  String? nameOf(web.HTMLElement? node, {bool allowText = false}) {
+    if (node == null || composedClosest(node, _privateNameSource) != null)
+      return null;
+    final value = allowText
+        ? nativeAccessibleName(node)
+        : _explicitAccessibleName(node);
+    return value.isEmpty ? null : value;
+  }
+
+  String? resolve({required bool shownOnly}) {
+    web.HTMLElement? own(String slot) => parts[slot]
+        ?.where(
+          (node) =>
+              (!shownOnly || composedClosest(node, '[hidden]') == null) &&
+              !panels.any((panel) => panel != node && panel.contains(node)) &&
+              !items.any((item) => item.contains(node)),
+        )
+        .singleOrNull;
+    String? named(String slot, {bool allowText = false}) =>
+        nameOf(own(slot), allowText: allowText);
+    final root = own('root');
+    final primary =
+        named('label', allowText: true) ??
+        named('group') ??
+        nameOf(root) ??
+        named('input', allowText: true) ??
+        named('title', allowText: true) ??
+        named('heading', allowText: true) ??
+        named('trigger', allowText: true);
+    if (primary != null) return primary;
+    if (root?.matches('button, [role=button]') == true) {
+      final name = nameOf(root, allowText: true);
+      if (name != null) return name;
+    }
+    const handled = {
+      'label',
+      'root',
+      'group',
+      'input',
+      'title',
+      'heading',
+      'trigger',
+      'item',
+      'content',
+    };
+    for (final slot in parts.keys.where((slot) => !handled.contains(slot))) {
+      final name = named(slot);
+      if (name != null) return name;
+    }
+    return parts.containsKey('trigger') ? named('content') : null;
+  }
+
+  return resolve(shownOnly: true) ?? resolve(shownOnly: false);
+}
+
 bool observationSecret(web.HTMLElement? node) => node == null
     ? kIsWeb
     : composedClosest(node, '[data-agent-secret]') != null;

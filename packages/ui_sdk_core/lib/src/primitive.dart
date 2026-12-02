@@ -179,6 +179,9 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
   late final A api;
   late final P parts;
   ObservationRegistry? _registry;
+  /// Supplies a live renderer name when the author did not give an observation label.
+  String? Function()? resolveRenderedLabel;
+
   String? _label, _confirmation;
   bool _secret = false, _offLimits = false;
   void setObserver(
@@ -207,6 +210,7 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
       resolvePosition: currentPosition,
       resolveSections: currentSections,
       resolveRow: currentRow,
+      resolveLabel: () => label ?? resolveRenderedLabel?.call(),
       label: label,
       secret: secret,
       offLimits: offLimits,

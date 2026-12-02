@@ -25,6 +25,146 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'only the primitive that renders a root inherits its accessible name',
+    (tester) async {
+      final registry = ObservationRegistry();
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkPrimitive(
+            definition: togglePrimitive,
+            options: const ToggleOptions(),
+            builder: (_) => SdkPrimitive(
+              definition: togglePrimitive,
+              options: const ToggleOptions(),
+              builder: (_) => const Component.element(
+                tag: 'div',
+                attributes: {'aria-label': 'Inner'},
+              ),
+            ),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(
+        registry.snapshot().map((entry) => entry.label),
+        unorderedEquals([null, 'Inner']),
+      );
+    },
+  );
+
+  testClient(
+    'a wizard keeps its navigation name when its active step changes',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final wizard =
+          PrimitiveDefinition<String, String, bool Function(String), int>(
+            name: 'wizard',
+            observedKey: 'value',
+            initial: (initial) => initial,
+            api: (context) =>
+                (step) => context.change(step, 'step'),
+            parts: (_, __) => 0,
+            agentActions: (_, change) => {
+              'setValue': (args) => change(args.single as String),
+            },
+          );
+      tester.pumpComponent(
+        SdkPrimitive(
+          definition: wizard,
+          options: 'source',
+          observer: registry,
+          builder: (instance) => Component.element(
+            tag: 'div',
+            children: [
+              SdkPrimitivePart(
+                slot: 'nav',
+                builder: (_) => const Component.element(
+                  tag: 'nav',
+                  attributes: {'aria-label': 'Connection setup'},
+                  children: [
+                    Component.element(
+                      tag: 'button',
+                      id: 'step-source',
+                      children: [Component.text('Source')],
+                    ),
+                    Component.element(
+                      tag: 'button',
+                      id: 'step-destination',
+                      children: [Component.text('Destination')],
+                    ),
+                  ],
+                ),
+              ),
+              for (final step in ['source', 'destination'])
+                SdkDomPart(
+                  slot: 'content',
+                  tag: 'section',
+                  attributes: {
+                    'aria-labelledby': 'step-$step',
+                    if (instance.context.state != step) 'hidden': '',
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      final ref = registry.query(within: 'Connection setup').single.ref;
+      final result = await registry.act([
+        AgentStep('Connection setup', 'setValue', ['destination']),
+      ]);
+      await pumpEventQueue();
+      expect(result.status, AgentStatus.completed);
+      expect(registry.query(within: 'Connection setup').single.ref, ref);
+      expect(registry.query(within: 'Destination'), isEmpty);
+      web.document
+          .querySelector('nav')!
+          .setAttribute('aria-label', 'Configure');
+      expect(registry.query(within: 'Configure').single.ref, ref);
+    },
+  );
+
+  testClient('a popup with an unnamed trigger can use its hidden panel name', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    tester.pumpComponent(
+      SdkPrimitive(
+        definition: togglePrimitive,
+        options: const ToggleOptions(),
+        observer: registry,
+        builder: (_) => const Component.element(
+          tag: 'div',
+          children: [
+            SdkDomPart(slot: 'trigger', tag: 'button'),
+            SdkDomPart(
+              slot: 'content',
+              tag: 'section',
+              id: 'panel',
+              attributes: {'hidden': '', 'aria-label': 'Details'},
+              children: [
+                SdkDomPart(
+                  slot: 'heading',
+                  tag: 'h2',
+                  attributes: {'aria-label': 'Inner heading'},
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    final ref = registry.query(within: 'Details').single.ref;
+    final panel = web.document.getElementById('panel')!;
+    panel.removeAttribute('hidden');
+    expect(registry.query(within: 'Details').single.ref, ref);
+    expect(registry.query(within: 'Inner heading'), isEmpty);
+    panel.setAttribute('data-agent-secret', '');
+    expect(registry.snapshot().single.label, isNull);
+  });
+  testClient(
     'separately composed slot props follow nearest groups and explicit overrides',
     (tester) async {
       final def = PrimitiveDefinition<int, int, int, int>(

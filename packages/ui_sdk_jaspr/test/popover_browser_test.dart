@@ -10,6 +10,59 @@ import 'package:universal_web/js_interop.dart';
 
 void main() {
   testClient(
+    'initially open nested popovers enter the top layer in parent-first order',
+    (tester) async {
+      const depth = 8;
+      final controllers = [
+        for (var i = 0; i < depth; i++)
+          PopoverController<void, void>(initialOpen: true),
+      ];
+      final opened = <String>[];
+      final heard = ((web.ToggleEvent event) {
+        final target = event.target as web.HTMLElement;
+        if (event.newState == 'open' && target.id.startsWith('level-'))
+          opened.add(target.id);
+      }).toJS;
+      web.document.addEventListener('beforetoggle', heard, true.toJS);
+      addTearDown(
+        () =>
+            web.document.removeEventListener('beforetoggle', heard, true.toJS),
+      );
+      Component nest(int i) => i == depth
+          ? .text('Leaf')
+          : SdkPopover<void, void>(
+              id: 'level-$i',
+              controller: controllers[i],
+              trigger: 'Open level $i',
+              label: 'Level $i',
+              initialFocus: PopoverFocus.none,
+              content: (_) => nest(i + 1),
+            );
+      tester.pumpComponent(nest(0));
+      await pumpEventQueue();
+      expect(opened, [for (var i = 0; i < depth; i++) 'level-$i']);
+      expect(
+        web.document
+            .querySelectorAll('[data-slot=popover-content]:popover-open')
+            .length,
+        depth,
+      );
+      web.document.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true),
+        ),
+      );
+      await pumpEventQueue();
+      expect(controllers.last.isOpen, false);
+      expect(
+        controllers.take(depth - 1).every((controller) => controller.isOpen),
+        true,
+      );
+    },
+  );
+
+  testClient(
     'CSS exit keeps its payload mounted until the modal animation completes',
     (tester) async {
       final c = PopoverController<String, void>();

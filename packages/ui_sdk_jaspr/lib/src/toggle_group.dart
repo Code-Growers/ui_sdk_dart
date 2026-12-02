@@ -1,5 +1,9 @@
 import 'dom_observation.dart'
-    show nativeObservationSections, observationSecret, observationItemDisabled;
+    show
+        observationRootName,
+        nativeObservationSections,
+        observationSecret,
+        observationItemDisabled;
 import 'fieldset_state.dart';
 import 'primitive.dart' show SdkObservationScope;
 
@@ -11,12 +15,14 @@ import 'package:universal_web/web.dart' as web;
 class SdkToggleGroup extends StatefulComponent {
   const SdkToggleGroup({
     super.key,
-    required this.label,
+    this.label = '',
+    this.labelledBy,
     required this.id,
     required this.controller,
     this.builder,
   });
   final String id, label;
+  final String? labelledBy;
   final ToggleGroupController controller;
   final Component Function(ToggleItem, bool)? builder;
   @override
@@ -71,6 +77,8 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
       observation,
       SdkObservationScope.of(context),
       label: component.label,
+      resolveLabel: () =>
+          observationRootName(root.currentNode, component.label),
       resolveSections: () => nativeObservationSections(root.currentNode),
       inheritedDisabled: () => fieldsetDisabled,
       resolveSecret: () => observationSecret(root.currentNode),
@@ -82,7 +90,8 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
       attributes: {
         'role': 'group',
         if (c.secret) 'data-agent-secret': '',
-        'aria-label': component.label,
+        if (component.label.isNotEmpty) 'aria-label': component.label,
+        if (component.labelledBy case final ids?) 'aria-labelledby': ids,
         'data-slot': 'toggle-group',
         'data-orientation': c.roving.vertical ? 'vertical' : 'horizontal',
         if (c.disabled || fieldsetDisabled) 'data-disabled': '',

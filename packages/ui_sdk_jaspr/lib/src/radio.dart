@@ -1,20 +1,25 @@
 import 'primitive.dart';
 import 'choice_indicator.dart';
-import 'dom_observation.dart' show nativeObservationSections;
+import 'dom_observation.dart'
+    show observationRootName, nativeObservationSections;
 import 'fieldset_state.dart';
+
 import 'package:jaspr/dom.dart' as dom show label;
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'dart:async';
+
 import 'package:universal_web/js_interop.dart';
 
 class SdkRadioGroup<T extends Object> extends StatefulComponent {
   const SdkRadioGroup({
     super.key,
     required this.id,
-    required this.label,
+    this.label = '',
+    this.labelledBy,
     required this.controller,
     required this.itemBuilder,
     this.observationComponent = 'radio',
@@ -32,6 +37,7 @@ class SdkRadioGroup<T extends Object> extends StatefulComponent {
     this.inputAttributes = const {},
   });
   final String id, label;
+  final String? labelledBy;
   final String observationComponent;
   final RadioController<T> controller;
   final Component Function(T value, bool checked) itemBuilder;
@@ -69,9 +75,9 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
 
   late final reset = ((web.Event event) {
     if (controller.items.isEmpty) return;
-    final first =
-        web.document.getElementById(itemId(controller.items.first))
-            as web.HTMLInputElement?;
+    final first = web.document.getElementById(
+      itemId(controller.items.first),
+    ) as web.HTMLInputElement?;
     if (first?.form != event.target) return;
     scheduleMicrotask(() {
       if (!mounted || event.defaultPrevented) return;
@@ -157,9 +163,9 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
                 scheduleMicrotask(() {
                   if (!mounted) return;
                   for (final v in controller.items) {
-                    final input =
-                        web.document.getElementById(itemId(v))
-                            as web.HTMLInputElement?;
+                    final input = web.document.getElementById(
+                      itemId(v),
+                    ) as web.HTMLInputElement?;
                     if (input != null) input.checked = controller.value == v;
                   }
                 });
@@ -219,6 +225,8 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
       normalizeValue: m.normalizeObservationValue,
       locked: () => m.disabled || m.readOnly || fieldsetDisabled,
       label: component.label,
+      resolveLabel: () =>
+          observationRootName(root.currentNode, component.label),
       resolveSections: () => nativeObservationSections(root.currentNode),
     );
     return div(
@@ -228,7 +236,8 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
         'role': 'radiogroup',
         if (component.observationComponent == 'radio')
           'data-slot': 'radio-group',
-        'aria-label': component.label,
+        if (component.label.isNotEmpty) 'aria-label': component.label,
+        if (component.labelledBy case final ids?) 'aria-labelledby': ids,
         if (component.vertical != null)
           'aria-orientation': component.vertical! ? 'vertical' : 'horizontal',
         if (component.vertical != null) 'data-slot': 'segmented-control-root',

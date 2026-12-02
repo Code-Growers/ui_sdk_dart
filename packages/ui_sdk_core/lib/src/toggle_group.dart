@@ -91,6 +91,7 @@ class ToggleGroupController with ControllerNotifications {
     ValueObservationBinding<List<String>> binding,
     ObservationRegistry? registry, {
     required String label,
+    String? Function()? resolveLabel,
     List<String> Function()? resolveSections,
     bool Function()? inheritedDisabled,
     bool Function()? resolveSecret,
@@ -124,6 +125,7 @@ class ToggleGroupController with ControllerNotifications {
       component: 'toggle-group',
       key: 'value',
       label: label,
+      resolveLabel: resolveLabel,
       resolveSections: resolveSections,
       resolveSecret: () => secret || resolveSecret?.call() == true,
       canReplaceSecretSelection: () => !items.any(lockedItem),

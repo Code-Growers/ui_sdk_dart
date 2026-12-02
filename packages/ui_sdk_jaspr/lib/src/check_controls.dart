@@ -2,6 +2,7 @@ import 'choice_indicator.dart';
 import 'dom_observation.dart'
     show
         nativeAccessibleName,
+        observationRootName,
         nativeObservationSections,
         observationSecret,
         observationItemDisabled;
@@ -355,13 +356,15 @@ class SdkCheckboxGroup extends StatefulComponent {
   const SdkCheckboxGroup({
     super.key,
     required this.id,
-    required this.label,
+    this.label = '',
+    this.labelledBy,
     required this.controller,
     this.name,
     this.form,
     this.parentLabel,
   });
   final String id, label;
+  final String? labelledBy;
   final String? name, form, parentLabel;
   final CheckboxGroupController controller;
   @override
@@ -435,6 +438,8 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
       observation,
       SdkObservationScope.of(context),
       label: component.label,
+      resolveLabel: () =>
+          observationRootName(root.currentNode, component.label),
       resolveSections: () => nativeObservationSections(root.currentNode),
       inheritedDisabled: () => fieldsetDisabled,
       resolveSecret: () => observationSecret(root.currentNode),
@@ -447,7 +452,8 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
       attributes: {
         'role': 'group',
         if (c.secret) 'data-agent-secret': '',
-        'aria-label': w.label,
+        if (w.label.isNotEmpty) 'aria-label': w.label,
+        if (w.labelledBy case final ids?) 'aria-labelledby': ids,
         'data-slot': 'checkbox-group',
         if (c.disabled || fieldsetDisabled) 'aria-disabled': 'true',
         if (c.readOnly) 'data-readonly': '',

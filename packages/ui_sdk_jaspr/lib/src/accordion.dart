@@ -1,10 +1,15 @@
-import 'dom_observation.dart' show nativeObservationSections;
+import 'dom_observation.dart'
+    show observationRootName, nativeObservationSections;
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'controller_view.dart';
 import 'fieldset_state.dart';
+
 import 'package:universal_web/web.dart' as web;
+
 import 'disclosure_panel.dart';
 
 class SdkAccordion extends StatefulComponent {
@@ -19,6 +24,7 @@ class SdkAccordion extends StatefulComponent {
     this.keepItemMounted,
     this.triggerDisabled,
     this.observationLabel,
+    this.labelledBy,
     this.hiddenUntilFound = false,
     this.findItemInPage,
     this.headingLevel = 3,
@@ -26,7 +32,7 @@ class SdkAccordion extends StatefulComponent {
   final String id;
   final bool Function(String)? findItemInPage;
   final AccordionController controller;
-  final String? observationLabel;
+  final String? observationLabel, labelledBy;
   final Component Function(String item, bool open) triggerBuilder;
   final Component Function(String item) panelBuilder;
   final bool keepMounted, hiddenUntilFound;
@@ -46,10 +52,8 @@ class _AccordionState extends State<SdkAccordion>
   void focusItem(String value) {
     if (kIsWeb)
       (web.document.getElementById(
-                '${component.id}-${Uri.encodeComponent(value)}-trigger',
-              )
-              as web.HTMLElement?)
-          ?.focus();
+        '${component.id}-${Uri.encodeComponent(value)}-trigger',
+      ) as web.HTMLElement?)?.focus();
   }
 
   @override
@@ -167,6 +171,9 @@ class _AccordionState extends State<SdkAccordion>
           controller.setValue(v),
       locked: () => controller.disabled || fieldsetDisabled,
       label: component.observationLabel,
+      resolveLabel: () =>
+          observationRootName(node.currentNode, null) ??
+          component.observationLabel,
       resolveSections: () => nativeObservationSections(node.currentNode),
     ),
     builder: () => div(
@@ -174,6 +181,7 @@ class _AccordionState extends State<SdkAccordion>
       id: component.id,
       attributes: {
         'data-slot': 'accordion-root',
+        if (component.labelledBy case final ids?) 'aria-labelledby': ids,
         if (fieldsetDisabled || controller.disabled) 'data-disabled': '',
       },
       [for (final v in controller.items) item(v)],

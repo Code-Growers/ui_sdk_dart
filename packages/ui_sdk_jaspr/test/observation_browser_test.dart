@@ -318,6 +318,97 @@ void main() {
     return registry;
   }
 
+  testClient(
+    'composites follow names on their own roots, including with one item',
+    (tester) async {
+      final registry = ObservationRegistry();
+      const ids = 'public-name protected-name';
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: div([
+            span(id: 'public-name', [.text('Original')]),
+            span(
+              id: 'protected-name',
+              attributes: {'data-agent-secret': ''},
+              [.text('Private detail')],
+            ),
+            SdkCheckboxGroup(
+              id: 'checks',
+              labelledBy: ids,
+              controller: CheckboxGroupController(const [
+                CheckboxChoice('x', 'Only checkbox'),
+              ]),
+            ),
+            SdkRadioGroup<String>(
+              id: 'radios',
+              label: 'Radio fallback',
+              labelledBy: ids,
+              controller: RadioController(['x']),
+              itemBuilder: (_, _) => .text('Only radio'),
+            ),
+            SdkToggleGroup(
+              id: 'toggles',
+              labelledBy: ids,
+              controller: ToggleGroupController(const [
+                ToggleItem('x', 'Only toggle'),
+              ]),
+            ),
+            SdkTree(
+              id: 'tree',
+              labelledBy: ids,
+              controller: TreeController([TreeItem('x', 'Only tree item')]),
+            ),
+            SdkAccordion(
+              id: 'accordion',
+              labelledBy: ids,
+              controller: AccordionController(['x']),
+              triggerBuilder: (_, _) => .text('Only section'),
+              panelBuilder: (_) => .text('Panel'),
+            ),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      expect(registry.query(within: 'Original'), hasLength(5));
+      expect(registry.query(text: 'Private detail'), isEmpty);
+      final heading = web.document.getElementById('public-name')!;
+      heading.textContent = 'Updated';
+      expect(registry.query(within: 'Original'), isEmpty);
+      expect(registry.query(within: 'Updated'), hasLength(5));
+      heading.setAttribute('data-agent-hidden', '');
+      expect(
+        registry.snapshot(component: 'radio').single.label,
+        'Radio fallback',
+      );
+      for (final kind in [
+        'checkbox-group',
+        'toggle-group',
+        'tree',
+        'accordion',
+      ]) {
+        expect(registry.snapshot(component: kind).single.label, isNull);
+      }
+      final tree = web.document.getElementById('tree')!;
+      tree.setAttribute('aria-label', 'Files');
+      expect(registry.query(within: 'Files').single.component, 'tree');
+      final result = await registry.act(
+        [
+          AgentStep('Files', 'setSelected', ['x']),
+        ],
+        allow: (_, _) async {
+          tree.setAttribute('aria-label', 'Renamed');
+          return true;
+        },
+      );
+      expect(result.status, AgentStatus.unavailable);
+      expect(
+        registry.query(within: 'Renamed').single.state['selected'],
+        isEmpty,
+      );
+    },
+  );
+
   testClient('fieldset legends qualify radio group actions', (tester) async {
     final billing = RadioController(['ready']);
     final shipping = RadioController(['ready']);

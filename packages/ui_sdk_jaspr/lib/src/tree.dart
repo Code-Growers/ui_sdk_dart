@@ -1,9 +1,12 @@
-import 'dom_observation.dart' show nativeObservationSections;
+import 'dom_observation.dart'
+    show observationRootName, nativeObservationSections;
 import 'virtual_list.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
+
 import 'controller_view.dart';
 
 class SdkTree extends StatefulComponent {
@@ -11,7 +14,8 @@ class SdkTree extends StatefulComponent {
     super.key,
     required this.controller,
     required this.id,
-    required this.label,
+    this.label = '',
+    this.labelledBy,
     this.rowBuilder,
     this.keepMounted = false,
     this.viewportExtent,
@@ -20,6 +24,7 @@ class SdkTree extends StatefulComponent {
   final double? viewportExtent;
   final TreeController controller;
   final String id, label;
+  final String? labelledBy;
   final bool keepMounted, hiddenUntilFound;
   final Component Function(TreeItem)? rowBuilder;
   @override
@@ -235,6 +240,8 @@ class _TreeState extends State<SdkTree> {
           c.setSelected(values),
       locked: () => c.disabled,
       label: component.label,
+      resolveLabel: () =>
+          observationRootName(observationRoot.currentNode, component.label),
       resolveSections: () =>
           nativeObservationSections(observationRoot.currentNode),
     ),
@@ -243,7 +250,8 @@ class _TreeState extends State<SdkTree> {
       id: component.id,
       attributes: {
         'role': 'tree',
-        'aria-label': component.label,
+        if (component.label.isNotEmpty) 'aria-label': component.label,
+        if (component.labelledBy case final ids?) 'aria-labelledby': ids,
         if (c.mode == TreeMode.multiple) 'aria-multiselectable': 'true',
       },
       [

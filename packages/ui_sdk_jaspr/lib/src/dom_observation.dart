@@ -153,6 +153,13 @@ String _explicitAccessibleName(web.Element node) {
   return '';
 }
 
+/// A composite's name comes from its root. Its options and panel content may
+/// have their own names, even when there is only one item.
+String? observationRootName(web.HTMLElement? root, String? fallback) {
+  final name = root == null ? fallback ?? '' : _explicitAccessibleName(root);
+  return name.isEmpty ? null : name;
+}
+
 bool observationSecret(web.HTMLElement? node) => node == null
     ? kIsWeb
     : composedClosest(node, '[data-agent-secret]') != null;

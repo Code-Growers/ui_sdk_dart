@@ -185,6 +185,7 @@ class CheckboxGroupController with ControllerNotifications {
     ValueObservationBinding<List<String>> binding,
     ObservationRegistry? registry, {
     required String label,
+    String? Function()? resolveLabel,
     List<String> Function()? resolveSections,
     bool Function()? inheritedDisabled,
     bool Function()? resolveSecret,
@@ -199,6 +200,7 @@ class CheckboxGroupController with ControllerNotifications {
       component: 'checkbox-group',
       key: 'value',
       label: label,
+      resolveLabel: resolveLabel,
       resolveSections: resolveSections,
       resolveSecret: isSecret,
       canReplaceSecretSelection: () => !items.any(lockedChoice),

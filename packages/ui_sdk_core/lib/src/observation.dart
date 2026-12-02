@@ -840,7 +840,10 @@ class ValueObservationBinding<T> {
     _entry = registry.attach(
       component,
       label: label,
-      resolveLabel: () => _resolveLabel?.call() ?? label,
+      resolveLabel: () {
+        final resolve = _resolveLabel;
+        return resolve == null ? label : resolve();
+      },
       resolveSections: () => _resolveSections?.call() ?? const [],
       resolveSecret: () => _resolveSecret?.call() == true,
       canReplaceSecretSelection: canReplaceSecretSelection == null

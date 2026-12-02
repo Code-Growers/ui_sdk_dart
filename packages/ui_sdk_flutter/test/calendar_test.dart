@@ -25,6 +25,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.weekStartsOn, 1);
     expect(find.text('Oktober 2026'), findsOneWidget);
+    expect(find.bySemanticsLabel('Montag'), findsOneWidget);
     expect(find.bySemanticsLabel('Freitag, 16. Oktober 2026'), findsOneWidget);
   });
   testWidgets(
@@ -88,7 +89,7 @@ void main() {
       ),
     );
     expect(find.byType(Table), findsNWidgets(2));
-    await tester.tap(find.text('31'));
+    await tester.tap(find.text('31.'));
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();

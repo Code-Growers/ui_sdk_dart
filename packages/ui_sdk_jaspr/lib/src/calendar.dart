@@ -116,7 +116,12 @@ class SdkCalendar extends StatefulComponent {
         thead([
           tr([
             for (var i = 0; i < 7; i++)
-              th([.text(labels.weekdays[(c.weekStartsOn + i) % 7])]),
+              th(
+                attributes: {
+                  'aria-label': labels.weekdayName((c.weekStartsOn + i) % 7),
+                },
+                [.text(labels.weekdays[(c.weekStartsOn + i) % 7])],
+              ),
           ]),
         ]),
         tbody([

@@ -119,10 +119,33 @@ function readLongFormat(format, calendar, zero, affixes) {
       longNames,
       values.every((v) => v === values[0]) ? [values[0]] : values,
     );
+  const weekdayNames = ["narrow", "short", "long"].map((weekday) => {
+    const formatter = format({ weekday });
+    return Array.from(
+      { length: 7 },
+      (_, i) => formatter.format(new Date(Date.UTC(2026, 0, 4 + i))),
+    );
+  });
+  const dayOnly = format({ day: "numeric" });
+  const dayPatterns = Array.from(
+    { length: 31 },
+    (_, i) =>
+      dayOnly.formatToParts(new Date(Date.UTC(2000, 0, i + 1)))
+        .map((p) =>
+          p.type === "day"
+            ? p.value.replace(
+              /\p{Nd}+/u,
+              (digits) => digits.startsWith(zero) ? "{dd}" : "{d}",
+            )
+            : p.value
+        ).join(""),
+  );
   return intern(
     longFormats,
     [
       ...[patterns, monthNames, weekdays, eraLabels, firstYears].map(compact),
+      ...weekdayNames.map((names) => intern(longNames, names)),
+      compact(dayPatterns),
       affixes,
       calendar === "japanese"
         ? null

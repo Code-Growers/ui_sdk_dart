@@ -1,6 +1,6 @@
 import 'package:intl/intl.dart';
 
-import 'calendar.dart' show isoDay, parseCivilDate;
+import 'calendar.dart' show CalendarNameFormat, isoDay, parseCivilDate;
 
 part 'date_locale_data.dart';
 
@@ -78,52 +78,71 @@ class DateTextFormat {
     });
   }
 
+  _LongDateRules get _longRules => _dateLongFormats[_rules.longFormat];
+  String _name(int group, int index) {
+    final names = _dateLongNames[group];
+    return names.length == 1 ? names.single : names[index];
+  }
+
+  String _localizedDigits(String value, int fromZero) => String.fromCharCodes(
+    value.runes.map(
+      (r) => r >= fromZero && r < fromZero + 10 ? r - fromZero + _zero : r,
+    ),
+  );
+
+  String _formatNumber(String ascii) {
+    final affix = _dateNumberAffixes[_longRules.affixes][_zero];
+    final digits = _localizedDigits(ascii, 48);
+    return affix == null ? digits : '${affix.$1}$digits${affix.$2}';
+  }
+
+  /// The seven weekday headings, beginning on Sunday.
+  List<String> weekdayNames(CalendarNameFormat width) =>
+      _dateLongNames[switch (width) {
+        CalendarNameFormat.narrow => _longRules.narrowWeekdays,
+        CalendarNameFormat.short => _longRules.shortWeekdays,
+        CalendarNameFormat.long => _longRules.longWeekdays,
+      }];
+
+  /// The standalone day label shown inside a calendar cell.
+  String formatDayNumber(int day) {
+    RangeError.checkValueInInterval(day, 1, 31, 'day');
+    return _name(_longRules.dayPatterns, day - 1).replaceAllMapped(
+      _longToken,
+      (match) => _formatNumber(day.toString().padLeft(match[1] == 'dd' ? 2 : 1, '0')),
+    );
+  }
+
   /// The full date used in calendar day and picker button accessible names.
   String formatLong(DateTime date) {
     final era = _eraAt(date);
     if (era == null) return isoDay(date);
-    final rules = _dateLongFormats[_rules.longFormat];
+    final rules = _longRules;
     final eraIndex = _eras.indexOf(era);
-    String name(int group, int index) {
-      final names = _dateLongNames[group];
-      return names.length == 1 ? names.single : names[index];
-    }
-
-    final baseZero = _rules.zero.runes.first;
-    String localize(String value, int fromZero) => String.fromCharCodes(
-      value.runes.map(
-        (r) => r >= fromZero && r < fromZero + 10 ? r - fromZero + _zero : r,
-      ),
-    );
-    final affix = _dateNumberAffixes[rules.affixes][_zero];
-    String number(String ascii) {
-      final digits = localize(ascii, 48);
-      return affix == null ? digits : '${affix.$1}$digits${affix.$2}';
-    }
-
     final year = date.year - (rules.yearOffset ?? (era.start ~/ 10000 - 1));
-    return name(rules.patterns, date.month - 1).replaceAllMapped(_longToken, (
+    return _name(rules.patterns, date.month - 1).replaceAllMapped(_longToken, (
       match,
     ) {
       switch (match[1]) {
         case 'd':
-          return number('${date.day}');
+          return _formatNumber('${date.day}');
         case 'dd':
-          return number(date.day.toString().padLeft(2, '0'));
+          return _formatNumber(date.day.toString().padLeft(2, '0'));
         case 'w':
-          return name(rules.weekdays, date.weekday - 1);
+          return _name(rules.weekdays, date.weekday - 1);
         case 'm':
-          return name(rules.months, date.month - 1);
+          return _name(rules.months, date.month - 1);
         case 'n':
-          return number('${date.month}');
+          return _formatNumber('${date.month}');
         case 'mm':
-          return number(date.month.toString().padLeft(2, '0'));
+          return _formatNumber(date.month.toString().padLeft(2, '0'));
         case 'g':
-          return name(rules.eras, eraIndex);
+          return _name(rules.eras, eraIndex);
         default:
-          final first = name(rules.firstYears, eraIndex);
-          if (year == 1 && first.isNotEmpty) return localize(first, baseZero);
-          return number('$year');
+          final first = _name(rules.firstYears, eraIndex);
+          if (year == 1 && first.isNotEmpty)
+            return _localizedDigits(first, _rules.zero.runes.first);
+          return _formatNumber('$year');
       }
     });
   }
@@ -319,11 +338,16 @@ class _LongDateRules {
     this.weekdays,
     this.eras,
     this.firstYears,
+    this.narrowWeekdays,
+    this.shortWeekdays,
+    this.longWeekdays,
+    this.dayPatterns,
     this.affixes,
     this.yearOffset,
   );
   final int? yearOffset;
   final int patterns, months, weekdays, eras, firstYears, affixes;
+  final int narrowWeekdays, shortWeekdays, longWeekdays, dayPatterns;
 }
 
 class _DateRules {

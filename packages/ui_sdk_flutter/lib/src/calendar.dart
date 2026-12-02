@@ -155,7 +155,12 @@ class _CalendarState extends State<SdkCalendar> {
           TableRow(
             children: [
               for (var i = 0; i < 7; i++)
-                Text(widget.labels.weekdays[(c.weekStartsOn + i) % 7]),
+                Text(
+                  widget.labels.weekdays[(c.weekStartsOn + i) % 7],
+                  semanticsLabel: widget.labels.weekdayName(
+                    (c.weekStartsOn + i) % 7,
+                  ),
+                ),
             ],
           ),
           for (var i = 0; i < dates.length; i += 7)

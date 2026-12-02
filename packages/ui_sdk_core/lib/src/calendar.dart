@@ -1,5 +1,6 @@
 import 'change_request.dart';
 import 'controller.dart';
+import 'date_text.dart';
 import 'observation.dart';
 import 'calendar_zone_native.dart'
     if (dart.library.js_interop) 'calendar_zone_web.dart';
@@ -208,16 +209,11 @@ class CalendarController with ControllerNotifications {
   bool showsCell(DateTime day, DateTime gridMonth) =>
       sameMonth(day, gridMonth) || showOutsideDays && !showsMonth(day);
   CalendarLabels? _labels;
-  CalendarLabels get labels => _labels ??=
-      effectiveLocale == null &&
-          monthFormat == CalendarNameFormat.long &&
-          weekdayFormat == CalendarNameFormat.short
-      ? const CalendarLabels()
-      : CalendarLabels.localized(
-          effectiveLocale ?? 'en',
-          monthFormat: monthFormat,
-          weekdayFormat: weekdayFormat,
-        );
+  CalendarLabels get labels => _labels ??= CalendarLabels.localized(
+    effectiveLocale ?? 'en-US',
+    monthFormat: monthFormat,
+    weekdayFormat: weekdayFormat,
+  );
 
   int choiceValue(CalendarChoice kind) =>
       kind == CalendarChoice.month ? month.month : month.year;
@@ -673,6 +669,7 @@ class CalendarLabels {
       'December',
     ],
     this.locale,
+    this.dateFormat,
     this.monthFormat = CalendarNameFormat.long,
     this.previous = 'Previous month',
     this.next = 'Next month',
@@ -685,15 +682,13 @@ class CalendarLabels {
     String next = 'Next month',
   }) {
     final resolved = _calendarLocale(locale);
+    final dateFormat = DateTextFormat(locale);
     final symbols = DateFormat.yMd(resolved).dateSymbols;
     return CalendarLabels(
       locale: resolved,
       monthFormat: monthFormat,
-      weekdays: switch (weekdayFormat) {
-        CalendarNameFormat.short => symbols.SHORTWEEKDAYS,
-        CalendarNameFormat.narrow => symbols.NARROWWEEKDAYS,
-        CalendarNameFormat.long => symbols.WEEKDAYS,
-      },
+      dateFormat: dateFormat,
+      weekdays: dateFormat.weekdayNames(weekdayFormat),
       months: switch (monthFormat) {
         CalendarNameFormat.short => symbols.SHORTMONTHS,
         CalendarNameFormat.narrow => symbols.NARROWMONTHS,
@@ -703,6 +698,9 @@ class CalendarLabels {
       next: next,
     );
   }
+  final DateTextFormat? dateFormat;
+  String weekdayName(int index) =>
+      (dateFormat?.weekdayNames(CalendarNameFormat.long) ?? weekdays)[index];
   final String? locale;
   final CalendarNameFormat monthFormat;
   String year(int y) =>
@@ -722,10 +720,14 @@ class CalendarLabels {
                   months[day.month - 1],
                 ),
         };
-  String dayNumber(DateTime day) => locale == null
-      ? '${day.day}'
-      : NumberFormat.decimalPattern(locale).format(day.day);
-  String day(DateTime day) => locale != null
-      ? DateFormat.yMMMMEEEEd(locale).format(day)
-      : '${weekdays[day.weekday % 7]}, ${months[day.month - 1]} ${day.day}, ${day.year}';
+  String dayNumber(DateTime day) =>
+      dateFormat?.formatDayNumber(day.day) ??
+      (locale == null
+          ? '${day.day}'
+          : NumberFormat.decimalPattern(locale).format(day.day));
+  String day(DateTime day) =>
+      dateFormat?.formatLong(day) ??
+      (locale != null
+          ? DateFormat.yMMMMEEEEd(locale).format(day)
+          : '${weekdays[day.weekday % 7]}, ${months[day.month - 1]} ${day.day}, ${day.year}');
 }

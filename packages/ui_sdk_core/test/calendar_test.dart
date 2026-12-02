@@ -3,6 +3,18 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 DateTime day(int month, int day) => DateTime.utc(2024, month, day);
 void main() {
+  test('day labels retain language, calendar era and digit overrides', () {
+    final date = DateTime.utc(2019, 5, 1);
+    final labels = CalendarController(locale: 'ja-JP-u-ca-japanese').labels;
+    expect(labels.day(date), '令和元年5月1日水曜日');
+    expect(labels.dayNumber(date), '1日');
+    expect(labels.weekdayName(3), '水曜日');
+    expect(
+      CalendarController(locale: 'de-u-nu-arab').labels.dayNumber(date),
+      '١',
+    );
+    expect(CalendarController().labels.day(date), 'Wednesday, May 1, 2019');
+  });
   test('vetoing echoed month and range changes preserves focus and anchor', () {
     late final CalendarController c;
     var veto = true;

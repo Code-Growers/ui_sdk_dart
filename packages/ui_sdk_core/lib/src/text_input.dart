@@ -122,7 +122,8 @@ enum TextareaSubmitShortcut {
 
 /// Connects a mounted text editor to its nearest observation scope.
 class InputObservationBinding {
-  bool Function()? _locked;
+  bool Function()? _locked, _resolveSecret;
+  String? Function()? _resolvePlaceholder;
   (ObservationRegistry?, InputController, String, String?, bool)? _identity;
   ObservedControl? _entry;
   void bind(
@@ -132,8 +133,12 @@ class InputObservationBinding {
     bool Function()? locked,
     String? label,
     bool secret = false,
+    bool Function()? resolveSecret,
+    String? Function()? resolvePlaceholder,
   }) {
     _locked = locked;
+    _resolveSecret = resolveSecret;
+    _resolvePlaceholder = resolvePlaceholder;
     final identity = (registry, controller, component, label, secret);
     if (identity == _identity) return;
     dispose();
@@ -143,6 +148,8 @@ class InputObservationBinding {
       component,
       label: label,
       secret: secret || controller is PasswordController,
+      resolveSecret: () => _resolveSecret?.call() == true,
+      resolvePlaceholder: () => _resolvePlaceholder?.call(),
       read: () => {'value': controller.value},
       actions: () => _locked?.call() == true
           ? const {}

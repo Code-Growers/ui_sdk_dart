@@ -41,7 +41,8 @@ class FieldControl {
   final String label;
   final bool disabled;
   final InputController controller;
-  SdkInput input({bool multiline = false}) => SdkInput(
+  SdkInput input({bool multiline = false, String? placeholder}) => SdkInput(
+    placeholder: placeholder,
     label: label,
     controller: controller,
     focusNode: focusNode,

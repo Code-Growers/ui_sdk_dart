@@ -5,6 +5,50 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'text and textarea placeholders follow edits, owner updates and privacy',
+    (tester) async {
+      final registry = ObservationRegistry(), controller = InputController();
+      Future<void> mount({
+        bool multiline = false,
+        bool secret = false,
+        String? hint,
+      }) => tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkObservationScope(
+            registry: registry,
+            child: Align(
+              child: SdkInput(
+                label: 'Notes',
+                controller: controller,
+                multiline: multiline,
+                secret: secret,
+                placeholder: hint,
+              ),
+            ),
+          ),
+        ),
+      );
+      for (final multiline in [false, true]) {
+        await mount(multiline: multiline, hint: 'Write here');
+        expect(find.text('Write here'), findsOneWidget);
+        expect(registry.snapshot().single.placeholder, 'Write here');
+        await tester.enterText(find.byType(EditableText), 'Draft');
+        await tester.pump();
+        expect(find.text('Write here'), findsNothing);
+        expect(registry.snapshot().single.placeholder, isNull);
+        controller.clear();
+        await tester.pump();
+        expect(find.text('Write here'), findsOneWidget);
+        await mount(multiline: multiline, secret: true, hint: 'Private prompt');
+        expect(find.text('Private prompt'), findsOneWidget);
+        expect(registry.snapshot().single.placeholder, isNull);
+        expect(registry.snapshot().single.actions, isEmpty);
+      }
+    },
+  );
+
+  testWidgets(
     'an input validates, saves, resets and inherits fieldset disabling',
     (tester) async {
       final c = InputController();

@@ -164,6 +164,14 @@ bool observationSecret(web.HTMLElement? node) => node == null
     ? kIsWeb
     : composedClosest(node, '[data-agent-secret]') != null;
 
+bool sensitiveObservationInput(web.HTMLElement? node) =>
+    observationSecret(node) ||
+    node != null &&
+        (node.getAttribute('type')?.toLowerCase() == 'password' ||
+            sensitiveAutofill(
+              (node.getAttribute('autocomplete') ?? '').split(RegExp(r'\s+')),
+            ));
+
 bool observationItemDisabled(web.HTMLElement? group, String id) {
   if (group == null) return kIsWeb;
   final node = elementInTree(group, id);
@@ -256,10 +264,14 @@ class _NativeControl {
       offLimits: metadata.offLimits,
       hidden: () => hidden || nativeAccessibleName(node).isEmpty,
       secret: metadata.secret,
+      resolveSecret: () => sensitiveObservationInput(node),
+      resolvePlaceholder: metadata.kind == _NativeKind.text
+          ? () => node.getAttribute('placeholder')
+          : null,
       confirm: metadata.confirm,
       read: () => {
         if (metadata.kind != _NativeKind.button)
-          key: _sensitive(node) ? '[redacted]' : read(),
+          key: sensitiveObservationInput(node) ? '[redacted]' : read(),
       },
       actions: () => available
           ? {
@@ -311,26 +323,13 @@ class _NativeControl {
     return (
       kind: kind,
       name: name,
-      secret: _sensitive(node),
+      secret: sensitiveObservationInput(node),
       offLimits: composedClosest(node, '[data-agent-hidden]') != null,
       confirm: composedClosest(
         node,
         '[data-agent-confirm]',
       )?.getAttribute('data-agent-confirm'),
     );
-  }
-
-  static bool _sensitive(web.HTMLElement node) {
-    final autocomplete =
-        node.getAttribute('autocomplete')?.split(RegExp(r'\s+')) ?? const [];
-    return composedClosest(node, '[data-agent-secret]') != null ||
-        node.getAttribute('type')?.toLowerCase() == 'password' ||
-        autocomplete.any(
-          (part) =>
-              part == 'one-time-code' ||
-              part.contains('password') ||
-              part.startsWith('cc-'),
-        );
   }
 
   String get key => switch (metadata.kind) {
@@ -356,7 +355,7 @@ class _NativeControl {
 
   bool get available =>
       !hidden &&
-      !_sensitive(node) &&
+      !sensitiveObservationInput(node) &&
       !node.matches(
         ':disabled, [aria-disabled=true], [readonly], [aria-readonly=true]',
       );
@@ -465,7 +464,7 @@ class _NativeControl {
   }
 
   late final changed = ((web.Event event) {
-    if (hidden || _sensitive(node) || matches(previous)) return;
+    if (hidden || sensitiveObservationInput(node) || matches(previous)) return;
     final current = read(), from = previous;
     previous = current;
     withChangeSource(

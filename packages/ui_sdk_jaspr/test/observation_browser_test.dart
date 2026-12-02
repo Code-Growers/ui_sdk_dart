@@ -8,6 +8,78 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'native and SDK text editors disclose empty placeholders and redact sensitive fields immediately',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final controller = InputController();
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkDomObservation(
+            id: 'native',
+            child: div([
+              input(
+                id: 'native-text',
+                attributes: {
+                  'aria-label': 'Native',
+                  'data-agent-native': '',
+                  'placeholder': 'Type a name',
+                },
+              ),
+              SdkInput(
+                id: 'sdk-text',
+                controller: controller,
+                label: 'SDK',
+                multiline: true,
+                placeholder: 'Type a note',
+              ),
+            ]),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      for (final (label, id, initial) in [
+        ('Native', 'native-text', 'Type a name'),
+        ('SDK', 'sdk-text', 'Type a note'),
+      ]) {
+        AgentComponent snapshot() => registry.query(within: label).single;
+        final node = web.document.getElementById(id)!;
+        expect(snapshot().placeholder, initial);
+        node.setAttribute('placeholder', 'Updated hint');
+        expect(snapshot().placeholder, 'Updated hint');
+        expect(
+          (await registry.act([
+            AgentStep(label, 'setValue', ['hello']),
+          ])).status,
+          AgentStatus.completed,
+        );
+        expect(snapshot().placeholder, isNull);
+        expect(
+          (await registry.act([
+            AgentStep(label, 'setValue', ['']),
+          ])).status,
+          AgentStatus.completed,
+        );
+        final displayed = node.getAttribute('placeholder');
+        expect(displayed, isNotEmpty);
+        node.setAttribute('autocomplete', 'one-time-code');
+        expect(snapshot().placeholder, isNull);
+        expect(snapshot().state, {'value': '[redacted]'});
+        expect(snapshot().actions, isEmpty);
+        node.removeAttribute('autocomplete');
+        expect(snapshot().placeholder, displayed);
+      }
+      final node = web.document.getElementById('sdk-text')!;
+      node.setAttribute('data-agent-secret', '');
+      final changes = <ObservedChange>[];
+      registry.observe(changes.add);
+      controller.setValue('typed');
+      expect(changes.single.value, '[redacted]');
+      expect(changes.single.previous, '[redacted]');
+    },
+  );
+
   testClient('empty suggestions expose the live editor placeholder', (
     tester,
   ) async {

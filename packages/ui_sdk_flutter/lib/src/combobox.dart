@@ -1,3 +1,4 @@
+import 'editor_placeholder.dart';
 import 'shortcuts.dart' show ShortcutLayer;
 import 'primitive.dart' show SdkObservationScope;
 import 'option_groups.dart';
@@ -208,32 +209,7 @@ class _ComboboxState extends State<SdkCombobox> {
       },
       onSubmitted: (_) => c.handleKey('Enter'),
     );
-    final placeholder = widget.placeholder;
-    if (placeholder == null || placeholder.isEmpty) return input;
-    return Semantics(
-      hint: field.text.isEmpty ? placeholder : null,
-      child: Stack(
-        alignment: AlignmentDirectional.centerStart,
-        children: [
-          if (field.text.isEmpty)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ExcludeSemantics(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      placeholder,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          input,
-        ],
-      ),
-    );
+    return EditorPlaceholder(placeholder: widget.placeholder, child: input);
   }
 
   Widget option(SelectOption o) {

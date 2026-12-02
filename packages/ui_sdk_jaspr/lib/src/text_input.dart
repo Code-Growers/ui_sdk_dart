@@ -1,8 +1,11 @@
+import 'dom_observation.dart' show sensitiveObservationInput;
 import 'input_source.dart';
 import 'input_event.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'controller_view.dart';
+
 import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -51,6 +54,7 @@ class SdkInput extends StatefulComponent {
 
 class _InputState extends State<SdkInput> {
   final source = InputSource();
+  final editorKey = GlobalNodeKey<web.HTMLElement>();
   final observation = InputObservationBinding();
   ObservationRegistry? registry;
   void observe() => observation.bind(
@@ -62,6 +66,10 @@ class _InputState extends State<SdkInput> {
         ? 'textarea'
         : 'input',
     label: component.label,
+    resolveSecret: () => sensitiveObservationInput(node),
+    resolvePlaceholder: () => kIsWeb
+        ? node?.getAttribute('placeholder')
+        : component.placeholder ?? component.attributes['placeholder'],
     locked: () =>
         component.disabled ||
         component.readOnly ||
@@ -78,7 +86,7 @@ class _InputState extends State<SdkInput> {
     observe();
   }
 
-  web.Element? get node => web.document.getElementById(component.id);
+  web.HTMLElement? get node => editorKey.currentNode;
   web.HTMLFormElement? get owner => component.multiline
       ? (node as web.HTMLTextAreaElement?)?.form
       : (node as web.HTMLInputElement?)?.form;
@@ -176,9 +184,8 @@ class _InputState extends State<SdkInput> {
               w.disabled ||
               (w.onSubmitted == null && owner == null))
             return;
-          final apple = RegExp(
-            'Mac|iPhone|iPad|iPod',
-          ).hasMatch(web.window.navigator.platform);
+          final apple = RegExp('Mac|iPhone|iPad|iPod')
+              .hasMatch(web.window.navigator.platform);
           if (!w.submitShortcut!.matches(
             shift: key.shiftKey,
             modifier: apple ? key.metaKey : key.ctrlKey,
@@ -213,6 +220,7 @@ class _InputState extends State<SdkInput> {
     };
     if (w.multiline)
       return textarea(
+        key: editorKey,
         id: w.id,
         name: w.name,
         attributes: attrs,
@@ -221,6 +229,7 @@ class _InputState extends State<SdkInput> {
         [.text(c.value)],
       );
     return input(
+      key: editorKey,
       id: w.id,
       name: w.name,
       type: w.type,

@@ -1,10 +1,15 @@
+import 'editor_placeholder.dart';
 import 'primitive.dart' show SdkObservationScope;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
+
 import 'field.dart' show SdkFieldSet;
+
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
 import 'controller_view.dart';
 
@@ -17,6 +22,7 @@ class SdkInput extends StatefulWidget {
     this.readOnly = false,
     this.secret = false,
     this.multiline = false,
+    this.placeholder,
     this.submitShortcut,
     this.obscure = false,
     this.focusNode,
@@ -29,6 +35,7 @@ class SdkInput extends StatefulWidget {
   });
   final TextareaSubmitShortcut? submitShortcut;
   final String label;
+  final String? placeholder;
   final InputController controller;
   final bool secret;
   final bool disabled, readOnly, multiline, obscure;
@@ -56,6 +63,7 @@ class _InputState extends State<SdkInput> {
         ? 'textarea'
         : 'input',
     label: widget.label,
+    resolvePlaceholder: () => widget.placeholder,
     locked: () => widget.disabled || widget.readOnly || inheritedDisabled,
     secret:
         widget.secret ||
@@ -120,36 +128,39 @@ class _InputState extends State<SdkInput> {
         excluding: disabled,
         child: IgnorePointer(
           ignoring: disabled,
-          child: EditableText(
-            controller: editor,
-            focusNode: widget.focusNode ?? ownFocus,
-            style: DefaultTextStyle.of(context).style,
-            cursorColor: const Color(0xff222222),
-            backgroundCursorColor: const Color(0xff888888),
-            readOnly: widget.readOnly || disabled,
-            obscureText: widget.obscure,
-            maxLines: widget.multiline ? null : 1,
-            autofillHints: widget.autofillHints,
-            keyboardType: widget.multiline
-                ? TextInputType.multiline
-                : TextInputType.text,
-            onSubmitted: widget.onSubmitted,
-            onChanged: (value) {
-              final source = currentChangeSource;
-              withChangeSource(
-                source == ChangeSource.programmatic
-                    ? ChangeSource.keyboard
-                    : source,
-                () => widget.controller.setValue(
-                  value,
-                  reason: InputReason.input,
-                  composing:
-                      editor.value.composing.isValid &&
-                      !editor.value.composing.isCollapsed,
-                ),
-              );
-              sync();
-            },
+          child: EditorPlaceholder(
+            placeholder: widget.placeholder,
+            child: EditableText(
+              controller: editor,
+              focusNode: widget.focusNode ?? ownFocus,
+              style: DefaultTextStyle.of(context).style,
+              cursorColor: const Color(0xff222222),
+              backgroundCursorColor: const Color(0xff888888),
+              readOnly: widget.readOnly || disabled,
+              obscureText: widget.obscure,
+              maxLines: widget.multiline ? null : 1,
+              autofillHints: widget.autofillHints,
+              keyboardType: widget.multiline
+                  ? TextInputType.multiline
+                  : TextInputType.text,
+              onSubmitted: widget.onSubmitted,
+              onChanged: (value) {
+                final source = currentChangeSource;
+                withChangeSource(
+                  source == ChangeSource.programmatic
+                      ? ChangeSource.keyboard
+                      : source,
+                  () => widget.controller.setValue(
+                    value,
+                    reason: InputReason.input,
+                    composing:
+                        editor.value.composing.isValid &&
+                        !editor.value.composing.isCollapsed,
+                  ),
+                );
+                sync();
+              },
+            ),
           ),
         ),
       ),

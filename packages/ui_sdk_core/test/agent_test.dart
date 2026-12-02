@@ -4,6 +4,128 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  for (final kind in ['checkbox', 'toggle', 'single toggle']) {
+    test(
+      'private $kind replacements preserve disabled choices and redact events',
+      () async {
+        final registry = ObservationRegistry();
+        final history = SdkHistory(registry);
+        addTearDown(history.dispose);
+        final binding = ValueObservationBinding<List<String>>();
+        addTearDown(binding.dispose);
+        late List<String> Function() read;
+        late void Function(List<String>) sync;
+        var secret = true;
+        var disabled = true;
+        if (kind == 'checkbox') {
+          final group = CheckboxGroupController(const [
+            CheckboxChoice('a', 'A'),
+            CheckboxChoice('b', 'B'),
+          ]);
+          group.bindObservation(
+            binding,
+            registry,
+            label: 'Choices',
+            resolveSecret: () => secret,
+            itemDisabled: (id) => disabled && id == 'a',
+          );
+          read = () => group.value;
+          sync = group.sync;
+        } else {
+          final group = ToggleGroupController(
+            const [ToggleItem('a', 'A'), ToggleItem('b', 'B')],
+            multiple: kind == 'toggle',
+            deselectable: kind != 'single toggle',
+          );
+          addTearDown(group.dispose);
+          group.bindObservation(
+            binding,
+            registry,
+            label: 'Choices',
+            resolveSecret: () => secret,
+            itemDisabled: (id) => disabled && id == 'a',
+          );
+          read = () => group.value;
+          sync = group.sync;
+        }
+        final entry = registry.snapshot().single;
+        expect(entry.state, {'value': '[redacted]'});
+        expect(entry.actions, ['setValue']);
+        expect(entry.items, isEmpty);
+        for (final held in [
+          <String>[],
+          ['a'],
+          ['b'],
+        ]) {
+          sync(held);
+          for (final requested in [
+            <String>[],
+            ['a'],
+            ['b'],
+          ]) {
+            final result = await registry.act([
+              AgentStep(entry.ref, 'setValue', [requested]),
+            ]);
+            expect(result.status, AgentStatus.refused);
+            expect(read(), held);
+          }
+        }
+        disabled = false;
+        sync([]);
+        if (kind == 'single toggle') {
+          expect(
+            (await registry.act([
+              AgentStep(entry.ref, 'setValue', [[]]),
+            ])).status,
+            AgentStatus.refused,
+          );
+        }
+        final replace = AgentStep(entry.ref, 'setValue', ['a']);
+        expect((await registry.act([replace])).status, AgentStatus.completed);
+        expect(read(), ['a']);
+        expect(history.entries, isNotEmpty);
+        expect(
+          history.entries.every(
+            (e) =>
+                e.redacted &&
+                e.previous == '[redacted]' &&
+                e.value == '[redacted]',
+          ),
+          isTrue,
+        );
+        expect(history.seek(0), isFalse);
+        secret = false;
+        final stage = await stageChanges(
+          registry,
+          [StagedChange(entry.ref, 'b')],
+          allow: (_, _) async {
+            secret = true;
+            return true;
+          },
+        );
+        expect(stage.applied, isEmpty);
+        expect(read(), ['a']);
+      },
+    );
+  }
+
+  test(
+    'committing a newly private control redacts the buffered previous value',
+    () {
+      final registry = ObservationRegistry();
+      final events = <ObservedChange>[];
+      registry.observe(events.add);
+      var secret = false;
+      final control = registry.attach('input', resolveSecret: () => secret);
+      control.change('value', 'old', 'intermediate', 'input', step: true);
+      secret = true;
+      control.commit('value', 'final', 'input');
+      expect(events.single.previous, '[redacted]');
+      expect(events.single.value, '[redacted]');
+      expect(events.single.redacted, isTrue);
+    },
+  );
+
   test(
     'agent toggle changes let every affected item veto the group update',
     () async {

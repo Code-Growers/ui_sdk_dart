@@ -1,10 +1,16 @@
 import 'choice_indicator.dart';
 import 'dom_observation.dart'
-    show nativeAccessibleName, nativeObservationSections;
+    show
+        nativeAccessibleName,
+        nativeObservationSections,
+        observationSecret,
+        observationItemDisabled;
 import 'dom_tree.dart' show composedClosest;
 import 'fieldset_state.dart';
 import 'primitive.dart';
+
 import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -27,12 +33,13 @@ abstract class _Check<T> extends StatefulComponent {
     this.form,
     this.formValue = 'on',
     this.controls,
+    this.secret = false,
   });
   final T? supplied, initial;
   final CheckController<T>? controller;
   final void Function(T)? onChanged;
   final bool? disabled;
-  final bool readOnly, required;
+  final bool readOnly, required, secret;
   final String? id, name, form, controls;
   final String formValue;
   final Component child;
@@ -64,6 +71,7 @@ class SdkCheckbox extends _Check<CheckState> {
     super.form,
     super.formValue,
     super.controls,
+    super.secret,
   }) : super(supplied: value, initial: defaultValue, controller: controller);
   final Component Function(CheckState)? indicatorBuilder;
   final bool keepIndicatorMounted;
@@ -266,13 +274,14 @@ class _CheckState<T> extends State<_Check<T>> {
       SdkObservationScope.of(context),
       component: component.role,
       rendererLocked: () => disabled || readOnly,
-      label: component.id,
+      resolveSecret: () =>
+          component.secret || observationSecret(root.currentNode),
       resolveLabel: () {
         final node = root.currentNode;
-        if (component.id != null || node == null) return component.id;
-        if (composedClosest(node, '[data-agent-secret], [data-agent-hidden]') !=
-            null) return null;
-        return nativeAccessibleName(node);
+        if (component.secret || observationSecret(node)) return null;
+        if (node == null) return component.id;
+        if (composedClosest(node, '[data-agent-hidden]') != null) return null;
+        return component.id ?? nativeAccessibleName(node);
       },
       resolveSections: () => nativeObservationSections(root.currentNode),
     );
@@ -292,6 +301,7 @@ class _CheckState<T> extends State<_Check<T>> {
         attributes: {
           'role': w.role,
           'data-slot': w.role,
+          if (w.secret) 'data-agent-secret': '',
           'aria-checked': mixed ? 'mixed' : on.toString(),
           if (readOnly) 'aria-readonly': 'true',
           if (required) 'aria-required': 'true',
@@ -322,8 +332,7 @@ class _CheckState<T> extends State<_Check<T>> {
           'tabindex': '-1',
           'aria-hidden': 'true',
           'data-slot': '${w.role}-input',
-          'style':
-              'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;clip-path:inset(50%)',
+          'style': 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;clip-path:inset(50%)',
           if (required) 'required': '',
           if (w.form != null) 'form': w.form!,
         },
@@ -428,6 +437,8 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
       label: component.label,
       resolveSections: () => nativeObservationSections(root.currentNode),
       inheritedDisabled: () => fieldsetDisabled,
+      resolveSecret: () => observationSecret(root.currentNode),
+      itemDisabled: (key) => observationItemDisabled(root.currentNode, id(key)),
     );
     final w = component;
     return div(
@@ -435,6 +446,7 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
       id: w.id,
       attributes: {
         'role': 'group',
+        if (c.secret) 'data-agent-secret': '',
         'aria-label': w.label,
         'data-slot': 'checkbox-group',
         if (c.disabled || fieldsetDisabled) 'aria-disabled': 'true',
@@ -449,6 +461,7 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
       [
         if (w.parentLabel case final parent?)
           SdkCheckbox(
+            secret: c.secret,
             id: '${w.id}-parent',
             value: c.parentState,
             disabled: c.disabled,
@@ -460,6 +473,7 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
           ),
         for (final i in c.items)
           SdkCheckbox(
+            secret: c.secret,
             id: id(i.value),
             value: c.checked(i.value)
                 ? CheckState.checked
@@ -481,8 +495,7 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
             'tabindex': '-1',
             'aria-hidden': 'true',
             'data-slot': 'checkbox-group-input',
-            'style':
-                'position:absolute;opacity:0;width:1px;height:1px;pointer-events:none',
+            'style': 'position:absolute;opacity:0;width:1px;height:1px;pointer-events:none',
             if (w.form != null) 'form': w.form!,
             if (c.required) 'required': '',
           },

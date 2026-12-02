@@ -1,6 +1,8 @@
-import 'dom_observation.dart' show nativeObservationSections;
+import 'dom_observation.dart'
+    show nativeObservationSections, observationSecret, observationItemDisabled;
 import 'fieldset_state.dart';
 import 'primitive.dart' show SdkObservationScope;
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -71,12 +73,15 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
       label: component.label,
       resolveSections: () => nativeObservationSections(root.currentNode),
       inheritedDisabled: () => fieldsetDisabled,
+      resolveSecret: () => observationSecret(root.currentNode),
+      itemDisabled: (key) => observationItemDisabled(root.currentNode, id(key)),
     );
     return div(
       key: root,
       id: component.id,
       attributes: {
         'role': 'group',
+        if (c.secret) 'data-agent-secret': '',
         'aria-label': component.label,
         'data-slot': 'toggle-group',
         'data-orientation': c.roving.vertical ? 'vertical' : 'horizontal',

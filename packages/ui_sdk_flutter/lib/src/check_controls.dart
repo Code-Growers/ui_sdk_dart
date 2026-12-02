@@ -1,7 +1,9 @@
 import 'field.dart' show SdkFieldSet;
 import 'primitive.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
 
 abstract class _Check<T> extends StatefulWidget {
@@ -17,12 +19,13 @@ abstract class _Check<T> extends StatefulWidget {
     this.required = false,
     this.requiredMessage = 'Select this option.',
     this.onSaved,
+    this.secret = false,
   });
   final T? supplied, initial;
   final CheckController<T>? controller;
   final ValueChanged<T>? onChanged;
   final bool? disabled;
-  final bool readOnly, required;
+  final bool readOnly, required, secret;
   final String requiredMessage;
   final FormFieldSetter<T>? onSaved;
   final Widget child;
@@ -51,6 +54,7 @@ class SdkCheckbox extends _Check<CheckState> {
     super.required,
     super.requiredMessage,
     super.onSaved,
+    super.secret,
   }) : super(supplied: value, initial: defaultValue, controller: controller);
   final Widget Function(CheckState)? indicatorBuilder;
   final bool keepIndicatorMounted;
@@ -187,7 +191,10 @@ class _CheckState<T> extends State<_Check<T>> {
       SdkObservationScope.of(context),
       component: widget.isSwitch ? 'switch' : 'checkbox',
       rendererLocked: () => disabled || readOnly,
-      label: widget.child is Text ? (widget.child as Text).data : null,
+      resolveSecret: () => widget.secret,
+      resolveLabel: () => !widget.secret && widget.child is Text
+          ? (widget.child as Text).data
+          : null,
     );
 
     final w = widget, checked = w.isChecked(model.value);
@@ -327,6 +334,7 @@ class _Group extends State<SdkCheckboxGroup> {
           children: [
             if (widget.parentLabel case final label?)
               SdkCheckbox(
+                secret: c.secret,
                 value: c.parentState,
                 disabled: c.disabled,
                 readOnly: c.readOnly,
@@ -335,6 +343,7 @@ class _Group extends State<SdkCheckboxGroup> {
               ),
             for (final i in c.items)
               SdkCheckbox(
+                secret: c.secret,
                 key: ValueKey(i.value),
                 value: c.checked(i.value)
                     ? CheckState.checked

@@ -8,6 +8,85 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final kind in ['checkbox', 'toggle', 'single toggle']) {
+    testClient(
+      'private $kind reads current DOM privacy and item availability',
+      (tester) async {
+        final registry = ObservationRegistry();
+        final checks = CheckboxGroupController(
+          const [CheckboxChoice('a', 'Alpha'), CheckboxChoice('b', 'Beta')],
+          initial: ['b'],
+        );
+        final toggles = ToggleGroupController(
+          const [ToggleItem('a', 'Alpha'), ToggleItem('b', 'Beta')],
+          multiple: kind == 'toggle',
+          deselectable: kind != 'single toggle',
+          initial: ['b'],
+        );
+        tester.pumpComponent(
+          SdkObservationScope(
+            registry: registry,
+            child: div(id: 'group-area', [
+              if (kind == 'checkbox')
+                SdkCheckboxGroup(
+                  id: 'choices',
+                  label: 'Choices',
+                  parentLabel: 'All',
+                  controller: checks,
+                )
+              else
+                SdkToggleGroup(
+                  id: 'choices',
+                  label: 'Choices',
+                  controller: toggles,
+                ),
+            ]),
+          ),
+        );
+        await pumpEventQueue();
+        final root = web.document.getElementById('group-area')!;
+        final item = web.document.getElementById('choices-a')!;
+        final ref = registry.query(within: 'Choices').single.ref;
+        final keep = AgentStep(ref, 'setValue', ['b']);
+        for (final attribute in ['aria-disabled', 'disabled']) {
+          final result = await registry.act(
+            [keep],
+            allow: (_, _) async {
+              root.setAttribute('data-agent-secret', '');
+              item.setAttribute(attribute, 'true');
+              return true;
+            },
+          );
+          expect(result.status, AgentStatus.refused);
+          final snapshots = registry.snapshot();
+          for (final entry in snapshots) {
+            expect(entry.state, {'value': '[redacted]'});
+            if (entry.ref != ref) {
+              expect(entry.label, isNull);
+              expect(entry.actions, isEmpty);
+            }
+          }
+          root.removeAttribute('data-agent-secret');
+          expect((await registry.act([keep])).status, AgentStatus.completed);
+          expect(
+            (await registry.act([
+              AgentStep(ref, 'setValue', ['a']),
+            ])).status,
+            AgentStatus.refused,
+          );
+          item.removeAttribute(attribute);
+        }
+        root.setAttribute('data-agent-secret', '');
+        expect(
+          (await registry.act([
+            AgentStep(ref, 'setValue', ['a']),
+          ])).status,
+          AgentStatus.completed,
+        );
+        expect(kind == 'checkbox' ? checks.value : toggles.value, ['a']);
+      },
+    );
+  }
   testClient(
     'multi-choice actions accept a single key and refuse malformed replacements',
     (tester) async {

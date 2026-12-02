@@ -37,6 +37,7 @@ class CheckController<T> with ControllerNotifications {
     required bool Function() rendererLocked,
     String? label,
     String? Function()? resolveLabel,
+    bool Function()? resolveSecret,
     List<String> Function()? resolveSections,
   }) {
     binding.bind(
@@ -47,6 +48,7 @@ class CheckController<T> with ControllerNotifications {
       action: 'setChecked',
       label: label,
       resolveLabel: resolveLabel,
+      resolveSecret: resolveSecret,
       resolveSections: resolveSections,
       read: () => _observedCheck(value),
       normalizeValue: value is CheckState ? _observedCheck : null,
@@ -146,6 +148,7 @@ class CheckboxGroupController with ControllerNotifications {
     Iterable<String> initial = const [],
     Iterable<String>? allValues,
     this.disabled = false,
+    this.secret = false,
     this.readOnly = false,
     this.required = false,
     this.controlled = false,
@@ -157,7 +160,7 @@ class CheckboxGroupController with ControllerNotifications {
   }
   final List<CheckboxChoice> items;
   final List<String> allValues;
-  final bool disabled, readOnly, required, controlled;
+  final bool disabled, readOnly, required, controlled, secret;
   final void Function(ValueChange<List<String>, CheckReason>)? onChange;
   late final List<String> _initial;
   late List<String> _value;
@@ -184,7 +187,12 @@ class CheckboxGroupController with ControllerNotifications {
     required String label,
     List<String> Function()? resolveSections,
     bool Function()? inheritedDisabled,
+    bool Function()? resolveSecret,
+    bool Function(String)? itemDisabled,
   }) {
+    bool isSecret() => secret || resolveSecret?.call() == true;
+    bool lockedChoice(CheckboxChoice i) =>
+        i.disabled || itemDisabled?.call(i.value) == true;
     binding.bind(
       registry,
       this,
@@ -192,6 +200,8 @@ class CheckboxGroupController with ControllerNotifications {
       key: 'value',
       label: label,
       resolveSections: resolveSections,
+      resolveSecret: isSecret,
+      canReplaceSecretSelection: () => !items.any(lockedChoice),
       action: 'setValue',
       read: () => value,
       write: setValue,
@@ -199,9 +209,12 @@ class CheckboxGroupController with ControllerNotifications {
         final keys = agentStringList(input);
         if (keys == null ||
             keys.toSet().length != keys.length ||
-            keys.any((id) => !allValues.contains(id) && !checked(id)) ||
+            keys.any(
+              (id) => !allValues.contains(id) && (isSecret() || !checked(id)),
+            ) ||
             items.any(
-              (i) => i.disabled && keys.contains(i.value) != checked(i.value),
+              (i) =>
+                  lockedChoice(i) && keys.contains(i.value) != checked(i.value),
             )) {
           throw const FormatException('Invalid checkbox group selection.');
         }
@@ -213,9 +226,9 @@ class CheckboxGroupController with ControllerNotifications {
         'setAll': (args) =>
             args.length == 1 &&
             args.single is bool &&
-            setAll(args.single as bool) &&
+            setAll(args.single as bool, itemDisabled: itemDisabled) &&
             allValues
-                .where((id) => !_locked(id))
+                .where((id) => !_locked(id) && itemDisabled?.call(id) != true)
                 .every((id) => checked(id) == args.single),
       },
     );
@@ -257,11 +270,16 @@ class CheckboxGroupController with ControllerNotifications {
         checked(id) ? value.where((v) => v != id) : [...value, id],
         reason: CheckReason.press,
       );
-  bool setAll(bool checked, {CheckReason reason = CheckReason.imperative}) {
+  bool setAll(
+    bool checked, {
+    CheckReason reason = CheckReason.imperative,
+    bool Function(String)? itemDisabled,
+  }) {
+    bool locked(String id) => _locked(id) || itemDisabled?.call(id) == true;
     return setValue(
       checked
-          ? [...value, ...allValues.where((id) => !_locked(id))]
-          : value.where(_locked),
+          ? [...value, ...allValues.where((id) => !locked(id))]
+          : value.where(locked),
       reason: reason,
     );
   }

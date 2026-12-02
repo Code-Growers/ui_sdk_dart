@@ -153,6 +153,18 @@ String _explicitAccessibleName(web.Element node) {
   return '';
 }
 
+bool observationSecret(web.HTMLElement? node) => node == null
+    ? kIsWeb
+    : composedClosest(node, '[data-agent-secret]') != null;
+
+bool observationItemDisabled(web.HTMLElement? group, String id) {
+  if (group == null) return kIsWeb;
+  final node = elementInTree(group, id);
+  return node != null &&
+      (node.matches(':disabled') ||
+          composedClosest(node, '[aria-disabled=true], [inert]') != null);
+}
+
 List<String> nativeObservationSections(web.HTMLElement? node) {
   if (node == null || composedClosest(node, _privateNameSource) != null)
     return const [];

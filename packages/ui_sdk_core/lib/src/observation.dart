@@ -174,6 +174,8 @@ class ObservationRegistry {
     String? Function()? resolveLabel,
     List<String> Function()? resolveSections,
     bool secret = false,
+    bool Function()? resolveSecret,
+    bool Function()? canReplaceSecretSelection,
     bool offLimits = false,
     bool Function()? hidden,
     String? confirm,
@@ -191,6 +193,8 @@ class ObservationRegistry {
       resolveLabel,
       resolveSections,
       secret || component == 'password-input' || component == 'otp-input',
+      resolveSecret,
+      canReplaceSecretSelection,
       restore,
       offLimits,
       hidden,
@@ -353,7 +357,9 @@ class ObservedControl {
     this._label,
     this._resolveLabel,
     this._resolveSections,
-    this.secret,
+    this._secret,
+    this._resolveSecret,
+    this._canReplaceSecretSelection,
     this._restore,
     this.offLimits,
     this._hidden,
@@ -381,15 +387,28 @@ class ObservedControl {
     return resolveLabel == null ? _label : resolveLabel();
   }
 
-  final bool secret, offLimits;
+  final bool _secret, offLimits;
+  final bool Function()? _resolveSecret, _canReplaceSecretSelection;
+  bool get secret => _secret || _resolveSecret?.call() == true;
   final bool Function()? _hidden;
   bool get hidden => offLimits || _hidden?.call() == true;
   final String? confirm;
   final Map<String, Object?> Function()? _read;
   final Map<String, AgentMethod> Function()? _actions;
   final Iterable<AgentItem> Function()? _items;
-  Map<String, AgentMethod> get _methods =>
-      secret || hidden ? const {} : _actions?.call() ?? const {};
+  Map<String, AgentMethod> get _methods {
+    if (hidden) return const {};
+    if (!secret) return _actions?.call() ?? const {};
+    final guard = _canReplaceSecretSelection;
+    if (guard == null ||
+        (component != 'checkbox-group' && component != 'toggle-group')) {
+      return const {};
+    }
+    final replace = _actions?.call()['setValue'];
+    if (replace == null) return const {};
+    return {'setValue': (args) => guard() ? replace(args) : false};
+  }
+
   AgentComponent _snapshot({int? itemLimit, String itemQuery = ''}) {
     final matching = secret
         ? const <AgentItem>[]
@@ -479,8 +498,8 @@ class ObservedControl {
     component: component,
     label: label,
     key: key,
-    previous: previous,
-    value: value,
+    previous: secret ? '[redacted]' : previous,
+    value: secret ? '[redacted]' : value,
     reason: reason,
     source: currentChangeSource,
     redacted: secret,
@@ -512,6 +531,7 @@ class SdkHistory with ControllerNotifications {
         if (coalesce &&
             previous != null &&
             !previous.reverted &&
+            previous.redacted == event.redacted &&
             previous.ref == event.ref &&
             previous.key == event.key &&
             previous.source == event.source &&
@@ -725,6 +745,7 @@ class ValueObservationBinding<T> {
     String,
     String?,
     String?,
+    bool,
   )?
   _identity;
   ObservedControl? _entry;
@@ -736,6 +757,7 @@ class ValueObservationBinding<T> {
   List<String> Function()? _resolveSections;
   late bool Function(T) _write;
   late bool Function() _locked;
+  bool Function()? _resolveSecret, _canReplaceSecretSelection;
   late T _previous;
 
   void bind(
@@ -747,6 +769,8 @@ class ValueObservationBinding<T> {
     required T Function() read,
     required bool Function(T) write,
     required bool Function() locked,
+    bool Function()? resolveSecret,
+    bool Function()? canReplaceSecretSelection,
     Object? Function(Object?)? normalizeValue,
     String? label,
     String? Function()? resolveLabel,
@@ -762,11 +786,21 @@ class ValueObservationBinding<T> {
     _normalizeValue = normalizeValue;
     _write = write;
     _locked = locked;
+    _resolveSecret = resolveSecret;
+    _canReplaceSecretSelection = canReplaceSecretSelection;
     if (registry == null) {
       dispose();
       return;
     }
-    final identity = (registry, controller, component, key, label, action);
+    final identity = (
+      registry,
+      controller,
+      component,
+      key,
+      label,
+      action,
+      canReplaceSecretSelection != null,
+    );
     if (identity == _identity) return;
     dispose();
     _identity = identity;
@@ -808,6 +842,10 @@ class ValueObservationBinding<T> {
       label: label,
       resolveLabel: () => _resolveLabel?.call() ?? label,
       resolveSections: () => _resolveSections?.call() ?? const [],
+      resolveSecret: () => _resolveSecret?.call() == true,
+      canReplaceSecretSelection: canReplaceSecretSelection == null
+          ? null
+          : () => _canReplaceSecretSelection?.call() == true,
       read: () => {key: _read()},
       items: () => _items?.call() ?? const [],
       actions: () => _locked()
@@ -914,6 +952,7 @@ Future<StagedChanges> stageChanges(
       step,
       allow: allow,
       before: (current) {
+        if (current.secret) return false;
         final state = current._read?.call();
         if (state == null || !state.containsKey(key)) return false;
         previous = state[key];
@@ -921,7 +960,9 @@ Future<StagedChanges> stageChanges(
       },
     );
     if (status != AgentStatus.completed) continue;
-    final state = control._mounted ? control._read?.call() : null;
+    final state = control._mounted && !control.secret
+        ? control._read?.call()
+        : null;
     if (state == null || !state.containsKey(key)) continue;
     applied.add(AppliedStageChange._(control.ref, key, previous, state[key]));
   }
@@ -931,6 +972,7 @@ Future<StagedChanges> stageChanges(
           AgentStep(change.ref, _setter(key), [change.previous]),
           allow: allow,
           before: (control) {
+            if (control.secret) return false;
             final state = control._read?.call();
             return state != null &&
                 state.containsKey(key) &&

@@ -26,6 +26,7 @@ class ToggleGroupController with ControllerNotifications {
     this.multiple = false,
     this.deselectable = true,
     this.disabled = false,
+    this.secret = false,
     this.controlled = false,
     bool vertical = false,
     bool loop = true,
@@ -44,7 +45,7 @@ class ToggleGroupController with ControllerNotifications {
     roving.addListener(notifyListeners);
   }
   final List<ToggleItem> items;
-  final bool multiple, deselectable, disabled, controlled;
+  final bool multiple, deselectable, disabled, controlled, secret;
   late final ToolbarController roving;
   final void Function(ValueChange<List<String>, ToggleGroupReason>)? onChange;
   late List<String> _value;
@@ -92,7 +93,11 @@ class ToggleGroupController with ControllerNotifications {
     required String label,
     List<String> Function()? resolveSections,
     bool Function()? inheritedDisabled,
+    bool Function()? resolveSecret,
+    bool Function(String)? itemDisabled,
   }) {
+    bool lockedItem(ToggleItem i) =>
+        i.disabled || itemDisabled?.call(i.value) == true;
     bool setAgentValue(List<String> next) {
       final ids = next.toSet();
       if (ids.length != next.length ||
@@ -101,7 +106,7 @@ class ToggleGroupController with ControllerNotifications {
           !ids.every((id) => items.any((item) => item.value == id)) ||
           items.any(
             (item) =>
-                item.disabled &&
+                lockedItem(item) &&
                 ids.contains(item.value) != pressed(item.value),
           )) {
         return false;
@@ -120,6 +125,8 @@ class ToggleGroupController with ControllerNotifications {
       key: 'value',
       label: label,
       resolveSections: resolveSections,
+      resolveSecret: () => secret || resolveSecret?.call() == true,
+      canReplaceSecretSelection: () => !items.any(lockedItem),
       action: 'setValue',
       read: () => value,
       write: setAgentValue,

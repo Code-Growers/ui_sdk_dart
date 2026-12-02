@@ -3,6 +3,49 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'private checkbox groups redact child labels, actions and history',
+    (tester) async {
+      final group = CheckboxGroupController(const [
+        CheckboxChoice('a', 'Alpha'),
+        CheckboxChoice('b', 'Beta'),
+      ], secret: true);
+      final registry = ObservationRegistry();
+      final history = SdkHistory(registry);
+      addTearDown(history.dispose);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkObservationScope(
+            registry: registry,
+            child: SdkCheckboxGroup(
+              controller: group,
+              label: 'Choices',
+              parentLabel: 'All',
+            ),
+          ),
+        ),
+      );
+      expect(
+        (await registry.act([
+          AgentStep('Choices', 'setValue', ['a']),
+        ])).status,
+        AgentStatus.completed,
+      );
+      await tester.pump();
+      expect(group.value, ['a']);
+      final children = registry.snapshot(component: 'checkbox');
+      expect(children, hasLength(3));
+      for (final entry in children) {
+        expect(entry.state, {'value': '[redacted]'});
+        expect(entry.actions, isEmpty);
+        expect(entry.label, isNull);
+      }
+      expect(history.entries, isNotEmpty);
+      expect(history.entries.every((entry) => entry.redacted), isTrue);
+    },
+  );
+
   testWidgets('checkbox agent writes use the web checked states', (
     tester,
   ) async {

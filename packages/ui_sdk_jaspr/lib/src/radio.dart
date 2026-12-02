@@ -59,6 +59,8 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
   final root = GlobalNodeKey<web.HTMLElement>();
   @override
   web.HTMLElement? get fieldsetControl => root.currentNode;
+  @override
+  bool get useLegendName => component.labelledBy == null;
 
   final observation = ValueObservationBinding<T?>();
 
@@ -232,6 +234,7 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
     return div(
       key: root,
       id: component.id,
+      events: {'focusin': (_) => refreshLegendName()},
       attributes: {
         'role': 'radiogroup',
         if (component.observationComponent == 'radio')

@@ -409,6 +409,64 @@ void main() {
     },
   );
 
+  testClient(
+    'unnamed groups inherit their nearest legends and yield to authored names',
+    (tester) async {
+      final registry = ObservationRegistry();
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: fieldset([
+            legend([.text('Outer')]),
+            fieldset([
+              legend([.text('Options')]),
+              span(
+                id: 'extra',
+                attributes: {'data-slot': 'field-legend'},
+                [.text('today')],
+              ),
+              SdkRadioGroup<String>(
+                id: 'radios',
+                controller: RadioController(['x']),
+                itemBuilder: (_, _) => .text('Alpha'),
+              ),
+              SdkCheckboxGroup(
+                id: 'checks',
+                controller: CheckboxGroupController(const [
+                  CheckboxChoice('x', 'Alpha'),
+                ]),
+              ),
+              fieldset([
+                legend([.text('Nested')]),
+              ]),
+            ]),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      final radio = web.document.getElementById('radios')!;
+      final checks = web.document.getElementById('checks')!;
+      final ids = radio.getAttribute('aria-labelledby')!.split(' ');
+      expect(checks.getAttribute('aria-labelledby'), ids.join(' '));
+      expect(ids, hasLength(2));
+      expect(web.document.getElementById(ids.first)!.textContent, 'Options');
+      expect(ids.last, 'extra');
+      expect(registry.query(within: 'Options today'), hasLength(2));
+      radio.setAttribute('aria-label', 'Own name');
+      (radio.querySelector('input') as web.HTMLElement).focus();
+      await pumpEventQueue();
+      expect(radio.hasAttribute('aria-labelledby'), isFalse);
+      expect(registry.query(within: 'Own name').single.component, 'radio');
+      checks.setAttribute('aria-labelledby', 'extra');
+      (checks.querySelector('button') as web.HTMLElement).focus();
+      expect(checks.getAttribute('aria-labelledby'), 'extra');
+      expect(
+        registry.query(within: 'today').single.component,
+        'checkbox-group',
+      );
+    },
+  );
+
   testClient('fieldset legends qualify radio group actions', (tester) async {
     final billing = RadioController(['ready']);
     final shipping = RadioController(['ready']);

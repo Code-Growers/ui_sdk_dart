@@ -376,6 +376,8 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
   final root = GlobalNodeKey<web.HTMLElement>();
   @override
   web.HTMLElement? get fieldsetControl => root.currentNode;
+  @override
+  bool get useLegendName => component.labelledBy == null;
   final observation = ValueObservationBinding<List<String>>();
   CheckboxGroupController get c => component.controller;
   final proxy = GlobalNodeKey<web.HTMLInputElement>();
@@ -460,6 +462,7 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
         if (c.required) 'data-required': '',
       },
       events: {
+        'focusin': (_) => refreshLegendName(),
         'click': (e) {
           if (e.target == e.currentTarget) focus();
         },

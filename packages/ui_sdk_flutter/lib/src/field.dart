@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'text_input.dart';
 
 class SdkLabel extends StatelessWidget {
@@ -206,11 +207,12 @@ class SdkFieldGroup extends StatelessWidget {
 }
 
 class _FieldSetScope extends InheritedWidget {
-  const _FieldSetScope(this.disabled, {required super.child});
+  const _FieldSetScope(this.disabled, this.name, {required super.child});
+  final String name;
   final bool disabled;
   @override
   bool updateShouldNotify(_FieldSetScope oldWidget) =>
-      disabled != oldWidget.disabled;
+      disabled != oldWidget.disabled || name != oldWidget.name;
 }
 
 class SdkFieldSet extends StatelessWidget {
@@ -228,18 +230,22 @@ class SdkFieldSet extends StatelessWidget {
   final String? description;
   final List<Widget> children;
   final bool disabled;
+  static String? legendOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_FieldSetScope>()?.name;
   static bool disabledOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_FieldSetScope>()?.disabled ??
       false;
   @override
   Widget build(BuildContext context) {
     final inactive = disabled || disabledOf(context);
+    final name = [legend, ...legends.map((e) => e.text)].join(' ');
     return _FieldSetScope(
       inactive,
+      name,
       child: Semantics(
         container: true,
         explicitChildNodes: true,
-        label: [legend, ...legends.map((e) => e.text)].join(" "),
+        label: name,
         hint: [
           if (description != null) description!,
           ...descriptions.map((e) => e.text),

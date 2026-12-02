@@ -3,6 +3,60 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('radio and checkbox groups use the nearest field set legend', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    final radio = RadioController(['x']);
+    final checks = CheckboxGroupController(const [
+      CheckboxChoice('x', 'Alpha'),
+    ]);
+    Future<void> mount(String name) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: SdkObservationScope(
+          registry: registry,
+          child: SdkFieldSet(
+            legend: 'Outer',
+            children: [
+              SdkFieldSet(
+                legend: name,
+                legends: const [FieldText('today', 'today')],
+                children: [
+                  SdkRadioGroup<String>(
+                    controller: radio,
+                    itemBuilder: (_, _, _) => const Text('Alpha'),
+                  ),
+                  SdkCheckboxGroup(controller: checks),
+                  SdkRadioGroup<String>(
+                    label: 'Own name',
+                    controller: RadioController(['y']),
+                    itemBuilder: (_, _, _) => const Text('Beta'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await mount('Options');
+    final refs = registry
+        .query(within: 'Options today')
+        .map((e) => e.ref)
+        .toList();
+    expect(refs, hasLength(2));
+    expect(registry.query(within: 'Own name').single.component, 'radio');
+    await mount('Sizes');
+    expect(registry.query(within: 'Options today'), isEmpty);
+    expect(registry.query(within: 'Sizes today').map((e) => e.ref), refs);
+    final semantics = tester.widgetList<Semantics>(find.byType(Semantics));
+    expect(
+      semantics.where((s) => s.properties.label == 'Sizes today'),
+      hasLength(3),
+    );
+  });
+
   testWidgets(
     'form validation reveals an error, editing clears it, reset restores text',
     (tester) async {

@@ -250,7 +250,7 @@ class _CheckState<T> extends State<_Check<T>> {
 class SdkCheckboxGroup extends StatefulWidget {
   const SdkCheckboxGroup({
     super.key,
-    required this.label,
+    this.label = '',
     this.onSaved,
     required this.controller,
     this.parentLabel,
@@ -299,10 +299,14 @@ class _Group extends State<SdkCheckboxGroup> {
   @override
   Widget build(BuildContext context) {
     final disabled = c.disabled || SdkFieldSet.disabledOf(context);
+    final label = widget.label.isEmpty
+        ? SdkFieldSet.legendOf(context)
+        : widget.label;
     c.bindObservation(
       observation,
       SdkObservationScope.of(context),
       label: widget.label,
+      resolveLabel: () => label,
       inheritedDisabled: () => disabled,
     );
     return FormField<List<String>>(
@@ -327,7 +331,7 @@ class _Group extends State<SdkCheckboxGroup> {
       builder: (state) => Semantics(
         container: true,
         explicitChildNodes: true,
-        label: widget.label,
+        label: label,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

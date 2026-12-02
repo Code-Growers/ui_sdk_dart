@@ -1,14 +1,16 @@
 import 'primitive.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'controller_view.dart';
 import 'field.dart' show SdkFieldSet;
 
 class SdkRadioGroup<T extends Object> extends StatefulWidget {
   const SdkRadioGroup({
     super.key,
-    required this.label,
+    this.label = '',
     required this.controller,
     required this.itemBuilder,
     this.observationComponent = 'radio',
@@ -162,6 +164,9 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
   Widget build(BuildContext context) {
     final m = widget.controller;
     final disabled = m.disabled || SdkFieldSet.disabledOf(context);
+    final label = widget.label.isEmpty
+        ? SdkFieldSet.legendOf(context)
+        : widget.label;
     observation.bind(
       SdkObservationScope.of(context),
       m,
@@ -173,6 +178,7 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
       normalizeValue: m.normalizeObservationValue,
       locked: () => disabled || m.readOnly,
       label: widget.label,
+      resolveLabel: () => label,
     );
 
     final c = widget.controller;
@@ -201,7 +207,7 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
             builder: () => Semantics(
               container: true,
               explicitChildNodes: true,
-              label: widget.label,
+              label: label,
               child: Wrap(
                 direction: widget.vertical ? Axis.vertical : Axis.horizontal,
                 children:

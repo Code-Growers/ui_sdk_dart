@@ -48,3 +48,11 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | `fbf3903`, `6965fac` | Svelte part state and Vue menu indicators. |
 | `aa3aa41`, `a131f02`, `b74a47e` | Upstream Web Component parser properties, part ownership and removed-node attributes. |
 | `c6f7103`, `9e68edf`, `4f5659e`, `c448165`, `e93ba31` | JavaScript package versions, publishing workflow and documentation analytics. |
+
+## Changes after the reviewed range
+
+The next comparison target is upstream main at `aba5a0ef85cc9eab6c55b237b4012e36c406a380` (December 2, 2026). The entries below cover individual changes in that range. [Upstream comparison](https://github.com/vercel-labs/ui/compare/941398eca5e21ec443cfa6083d3e0c106e4ebc1b...aba5a0ef85cc9eab6c55b237b4012e36c406a380)
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `dc96653` | Shortcut alternatives share one handler. ARIA lists every combination and the hint displays the first. In a text editor, the default accepts a command modifier, and explicit `allowInInput` enables or suppresses all alternatives. |

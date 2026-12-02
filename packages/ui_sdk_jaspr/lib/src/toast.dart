@@ -102,7 +102,7 @@ class _Region extends State<SdkToastRegion> {
         keys == null ||
         e.repeat ||
         region.visible.isEmpty ||
-        !matchesShortcut(shortcutPress(e), keys, apple: appleShortcuts))
+        !matchesToastShortcut(shortcutPress(e), keys, apple: appleShortcuts))
       return;
     e.preventDefault();
     if (root?.contains(web.document.activeElement) == true) {

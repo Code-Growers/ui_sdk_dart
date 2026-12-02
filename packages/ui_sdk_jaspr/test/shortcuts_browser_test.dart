@@ -8,6 +8,61 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('shortcut alternatives respect editor policy for each key', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    final registry = SdkShortcutRegistry()
+      ..register(ShortcutBinding('/ ctrl+f', () => calls.add('find')))
+      ..register(
+        ShortcutBinding('ctrl+z', () => calls.add('undo'), allowInInput: false),
+      )
+      ..register(
+        ShortcutBinding('j', () => calls.add('next'), allowInInput: true),
+      );
+    tester.pumpComponent(
+      SdkShortcutHost(
+        registry: registry,
+        child: div([
+          input(id: 'text'),
+          input(id: 'check', type: InputType.checkbox),
+          div(id: 'editor-host', []),
+        ]),
+      ),
+    );
+    await pumpEventQueue();
+    bool press(web.Element target, String key, {bool ctrl = false}) {
+      final event = web.KeyboardEvent(
+        'keydown',
+        web.KeyboardEventInit(
+          key: key,
+          ctrlKey: ctrl,
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        ),
+      );
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    final text = web.document.getElementById('text')!;
+    final shadow = web.document
+        .getElementById('editor-host')!
+        .attachShadow(web.ShadowRootInit(mode: 'open'));
+    final nested = web.document.createElement('input');
+    shadow.appendChild(nested);
+    for (final editor in [text, nested]) {
+      expect(press(editor, '/'), isFalse);
+      expect(press(editor, 'f', ctrl: true), isTrue);
+      expect(press(editor, 'z', ctrl: true), isFalse);
+      expect(press(editor, 'j'), isTrue);
+    }
+    expect(press(web.document.body!, 'z', ctrl: true), isTrue);
+    expect(press(web.document.getElementById('check')!, '/'), isTrue);
+    expect(calls, ['find', 'next', 'find', 'next', 'undo', 'find']);
+  });
+
   testClient(
     'a native modal pauses page shortcuts while its mounted bindings stay active',
     (tester) async {

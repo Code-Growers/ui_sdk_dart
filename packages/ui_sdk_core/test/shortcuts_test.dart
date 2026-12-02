@@ -2,6 +2,48 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'alternative shortcuts publish all keys and display the first chord',
+    () {
+      const redo = ' mod+shift+z\n mod+y ';
+      expect(ariaKeyshortcuts(redo, apple: false), 'Control+Shift+Z Control+Y');
+      expect(formatShortcut(redo, apple: true), '\u2066⇧⌘Z\u2069');
+      expect(formatShortcut('   ', apple: true), '');
+      expect(
+        matchesShortcut(
+          const ShortcutPress('y', control: true),
+          redo,
+          apple: false,
+        ),
+        isTrue,
+      );
+      expect(
+        matchesShortcut(
+          const ShortcutPress('z', control: true),
+          redo,
+          apple: false,
+        ),
+        isFalse,
+      );
+      expect(
+        matchesToastShortcut(
+          const ShortcutPress('F6', inInput: true),
+          'F6',
+          apple: false,
+        ),
+        isTrue,
+      );
+      expect(
+        matchesToastShortcut(
+          const ShortcutPress('j', inInput: true),
+          'j ctrl+j',
+          apple: false,
+        ),
+        isFalse,
+      );
+    },
+  );
+
   test('closed menu shortcuts honor vetoes and skip disabled subtrees', () {
     final registry = SdkShortcutRegistry();
     var veto = true;

@@ -1,6 +1,12 @@
 import 'dart:async';
 import 'controller.dart';
 import 'observation.dart';
+import 'shortcuts.dart';
+
+bool matchesToastShortcut(ShortcutPress press, String keys, {required bool apple}) {
+  final functionKey = RegExp(r'^F\d+$', caseSensitive: false).hasMatch(keys);
+  return (functionKey || press.allowedInInput()) && matchesShortcut(press, keys, apple: apple);
+}
 
 enum ToastType { normal, success, error, info, warning, loading }
 

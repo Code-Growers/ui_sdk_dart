@@ -59,14 +59,11 @@ bool get appleShortcuts =>
     kIsWeb &&
     RegExp("Mac|iPod|iPad|iPhone").hasMatch(web.window.navigator.platform);
 ShortcutPress shortcutPress(web.KeyboardEvent event) {
-  final target = event.target;
+  final target = event.composedPath().toDart.firstOrNull ?? event.target;
   final editor =
       target != null &&
-      target.isA<web.Element>() &&
-      (target as web.Element).closest(
-            'input,textarea,select,[contenteditable]:not([contenteditable="false"])',
-          ) !=
-          null;
+      target.isA<web.HTMLElement>() &&
+      _typingTarget(target as web.HTMLElement);
   return ShortcutPress(
     event.key,
     code: event.code,
@@ -78,4 +75,20 @@ ShortcutPress shortcutPress(web.KeyboardEvent event) {
     inInput: editor,
     composing: event.isComposing,
   );
+}
+
+bool _typingTarget(web.HTMLElement el) {
+  if (el.isContentEditable || el.matches('textarea,select')) return true;
+  if (!el.isA<web.HTMLInputElement>()) return false;
+  return !const {
+    'button',
+    'checkbox',
+    'radio',
+    'submit',
+    'reset',
+    'range',
+    'color',
+    'file',
+    'image',
+  }.contains((el as web.HTMLInputElement).type);
 }

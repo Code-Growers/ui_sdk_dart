@@ -29,7 +29,13 @@ const _names = {
   'pageup': 'PageUp',
   'pagedown': 'PageDown',
 };
-String ariaKeyshortcuts(String shortcut, {required bool apple}) => shortcut
+Iterable<String> _alternatives(String keys) =>
+    keys.split(RegExp(r'\s+')).where((key) => key.isNotEmpty);
+
+String ariaKeyshortcuts(String shortcut, {required bool apple}) =>
+    _alternatives(shortcut).map((keys) => _ariaKeys(keys, apple)).join(' ');
+
+String _ariaKeys(String shortcut, bool apple) => shortcut
     .split('+')
     .map((part) {
       final key = part.trim();
@@ -41,7 +47,8 @@ String ariaKeyshortcuts(String shortcut, {required bool apple}) => shortcut
     .join('+');
 
 String formatShortcut(String shortcut, {required bool apple}) {
-  if (shortcut.isEmpty) return '';
+  final first = _alternatives(shortcut).firstOrNull;
+  if (first == null) return '';
   const glyphs = {
     'Meta': '⌘',
     'Control': '⌃',
@@ -71,7 +78,7 @@ String formatShortcut(String shortcut, {required bool apple}) {
     'ArrowLeft': 'Left',
     'ArrowRight': 'Right',
   };
-  final parts = ariaKeyshortcuts(shortcut, apple: apple).split('+');
+  final parts = _ariaKeys(first, apple).split('+');
   if (apple) {
     const modifiers = ['Control', 'Alt', 'Shift', 'Meta'];
     parts.replaceRange(0, parts.length, [
@@ -101,6 +108,9 @@ class ShortcutPress {
   });
   final String key, code;
   final bool control, meta, alt, shift, repeat, composing, inInput;
+
+  bool allowedInInput([bool? allow]) =>
+      !inInput || (allow ?? (control || meta || alt));
 }
 
 bool matchesShortcut(
@@ -108,9 +118,14 @@ bool matchesShortcut(
   String shortcut, {
   required bool apple,
 }) {
-  final parts = ariaKeyshortcuts(shortcut, apple: apple).split('+');
+  return !press.composing &&
+      _alternatives(shortcut).any((keys) => _matchesKeys(press, keys, apple));
+}
+
+bool _matchesKeys(ShortcutPress press, String keys, bool apple) {
+  final parts = _ariaKeys(keys, apple).split('+');
   final key = parts.last;
-  if (key.isEmpty || press.composing) return false;
+  if (key.isEmpty) return false;
   final typed = press.key.toUpperCase();
   final digit = RegExp(r'^[0-9]$');
   final latin = RegExp(r'^[A-Z0-9]$');
@@ -139,14 +154,17 @@ class ShortcutBinding {
     this.handler, {
     this.scope,
     this.description,
-    this.allowInInput = false,
+    this.allowInInput,
     this.repeat = false,
     this.when,
   });
   final String keys;
   final void Function() handler;
   final String? scope, description;
-  final bool allowInInput, repeat;
+
+  /// With no override, only Control, Meta or Alt shortcuts run in an editor.
+  final bool? allowInInput;
+  final bool repeat;
   final bool Function()? when;
 }
 
@@ -154,6 +172,25 @@ class SdkShortcutRegistry {
   final _bindings = <ShortcutBinding>[];
   final _scopes = <String>{};
   void Function() register(ShortcutBinding binding) {
+    assert(() {
+      if (binding.when != null) return true;
+      Set<String> normalized(String keys) => {
+        for (final one in _alternatives(keys))
+          (_ariaKeys(one, true).split('+')..sort()).join('+'),
+      };
+      final keys = normalized(binding.keys);
+      if (_bindings.any(
+        (older) =>
+            older.scope == binding.scope &&
+            older.when == null &&
+            normalized(older.keys).any(keys.contains),
+      )) {
+        print(
+          'Shortcut "${binding.keys}" overlaps another binding in the same scope. The newest binding wins.',
+        );
+      }
+      return true;
+    }());
     _bindings.add(binding);
     return () => _bindings.remove(binding);
   }
@@ -174,14 +211,9 @@ class SdkShortcutRegistry {
   bool dispatch(ShortcutPress press, {required bool apple}) {
     if (press.composing) return false;
     for (final binding in active.toList().reversed) {
-      if (press.repeat && !binding.repeat ||
-          press.inInput &&
-              !binding.allowInInput &&
-              !press.meta &&
-              !press.control &&
-              !press.alt)
-        continue;
+      if (!press.allowedInInput(binding.allowInInput)) continue;
       if (matchesShortcut(press, binding.keys, apple: apple)) {
+        if (press.repeat && !binding.repeat) return false;
         binding.handler();
         return true;
       }

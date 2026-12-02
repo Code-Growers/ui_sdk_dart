@@ -130,7 +130,7 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
     if (e is! KeyDownEvent ||
         keys == null ||
         region.visible.isEmpty ||
-        !matchesShortcut(shortcutPress(e), keys, apple: appleShortcuts))
+        !matchesToastShortcut(shortcutPress(e), keys, apple: appleShortcuts))
       return false;
     if (scope.hasFocus) {
       restore();

@@ -8,6 +8,70 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'typing the start and clicking the end submits a single ISO range',
+    (tester) async {
+      final day = DateTime.utc(2026, 10, 1);
+      final picker = DatePickerController(
+        today: day,
+        range: true,
+        locale: 'de',
+      );
+      tester.pumpComponent(
+        SdkDatePicker(
+          id: 'stay',
+          label: 'Arrival',
+          controller: picker,
+          name: 'checkin',
+          endName: 'checkout',
+        ),
+      );
+      await pumpEventQueue();
+      final start =
+          web.document.getElementById('stay-field-0') as web.HTMLInputElement;
+      start.focus();
+      start.value = '20. Oktober';
+      start.dispatchEvent(web.Event('input', web.EventInit(bubbles: true)));
+      start.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Enter', bubbles: true),
+        ),
+      );
+      (web.document.getElementById('stay-trigger') as web.HTMLElement).click();
+      await pumpEventQueue();
+      expect(picker.value, isEmpty);
+      expect(
+        web.document
+            .getElementById('stay-calendar-2026-10-20')!
+            .hasAttribute('data-anchor'),
+        true,
+      );
+      (web.document.getElementById(
+        'stay-calendar-2026-10-23',
+      ) as web.HTMLElement).click();
+      await pumpEventQueue();
+      expect(picker.isOpen, false);
+      expect(
+        (web.document.getElementById(
+          'stay-field-1',
+        ) as web.HTMLInputElement).value,
+        '23.10.2026',
+      );
+      expect(
+        (web.document.querySelector(
+          '[name=checkin]',
+        ) as web.HTMLInputElement).value,
+        '2026-10-20',
+      );
+      expect(
+        (web.document.querySelector(
+          '[name=checkout]',
+        ) as web.HTMLInputElement).value,
+        '2026-10-23',
+      );
+    },
+  );
+  testClient(
     'picker inherits the nearest language for its editor and calendar',
     (tester) async {
       final day = DateTime.utc(2026, 12, 7);

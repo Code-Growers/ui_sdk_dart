@@ -127,6 +127,7 @@ class DatePickerController with ControllerNotifications {
   late final List<DateTime> _initial;
   late List<DateTime> _lastValue;
   bool _awaitingValue = false;
+  DateTime? _lastAnchor;
   late final List<String> _texts;
   late final List<bool> _errors;
   final bool required, closeOnSelect;
@@ -153,13 +154,20 @@ class DatePickerController with ControllerNotifications {
   List<DateTime> get value => calendar.value;
   String text(int index) => _texts[index];
   bool invalid(int index) => _errors[index];
-  String _committedText(int index) =>
-      index < value.length ? textFormat.format(value[index]) : '';
+  DateTime? _fieldDate(int index) {
+    if (calendar.anchor case final anchor?) return index == 0 ? anchor : null;
+    return index < value.length ? value[index] : null;
+  }
+
+  String _committedText(int index) => switch (_fieldDate(index)) {
+    final day? => textFormat.format(day),
+    null => '',
+  };
 
   List<DateTime?> _draftDates() => [
     for (var i = 0; i < fields; i++)
-      if (i < value.length && _texts[i] == _committedText(i))
-        value[i]
+      if (_texts[i] == _committedText(i))
+        _fieldDate(i)
       else
         textFormat.parse(_texts[i], referenceDate: calendar.today),
   ];
@@ -187,7 +195,8 @@ class DatePickerController with ControllerNotifications {
     }
     final reason = _accepted;
     final wroteValue = !identical(value, _lastValue);
-    if (reason == null && !wroteValue) return;
+    if (reason == null && !wroteValue && _lastAnchor == calendar.anchor) return;
+    _lastAnchor = calendar.anchor;
     _lastValue = value;
     _accepted = null;
     _sync();
@@ -359,11 +368,27 @@ class DatePickerController with ControllerNotifications {
       return clear();
     }
     final days = _draftDates();
-    for (var i = 0; i < fields; i++)
-      _errors[i] = days[i] == null && (_texts[i].isNotEmpty || i == index);
-    if (days.contains(null)) {
+    final edited = days[index];
+    if (edited == null && _texts[index].trim().isNotEmpty ||
+        edited != null && !calendar.isAvailable(edited)) {
+      _errors[index] = true;
       notifyListeners();
       return false;
+    }
+    if (fields == 2 && days.contains(null)) {
+      final drafts = List.of(_texts), errors = List.of(_errors);
+      if (value.isNotEmpty &&
+          !setValue([], reason: DatePickerReason.inputCommit))
+        return false;
+      calendar.setRangeAnchor(days.first);
+      for (var i = 0; i < fields; i++) {
+        final day = days[i];
+        _texts[i] = day == null ? drafts[i] : textFormat.format(day);
+        _errors[i] = i != index && errors[i];
+      }
+      if (edited != null) calendar.focus(edited);
+      notifyListeners();
+      return false; // No complete selection yet.
     }
     final next = days.cast<DateTime>();
     if (!_allowed(next)) {

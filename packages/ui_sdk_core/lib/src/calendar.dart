@@ -370,9 +370,11 @@ class CalendarController with ControllerNotifications {
   bool isSelected(DateTime d) => mode == CalendarMode.range && value.length == 2
       ? !d.isBefore(value.first) && !d.isAfter(value.last)
       : value.contains(d);
+  bool isAvailable(DateTime day) =>
+      !disabled && day == _bound(day) && unavailable?.call(day) != true;
+
   bool isPickable(DateTime day) {
-    if (disabled || day != _bound(day) || unavailable?.call(day) == true)
-      return false;
+    if (!isAvailable(day)) return false;
     final anchor = _anchor;
     if (anchor == null) return true;
     final start = anchor.isBefore(day) ? anchor : day;
@@ -528,13 +530,23 @@ class CalendarController with ControllerNotifications {
     return !event.cancelled;
   }
 
-  bool cancelRange() {
-    if (_anchor == null || !_allowsAnchor(null, CalendarAnchorReason.escapeKey))
+  bool setRangeAnchor(
+    DateTime? date, {
+    CalendarAnchorReason reason = CalendarAnchorReason.imperative,
+  }) {
+    final day = date == null ? null : civilDate(date);
+    if (mode != CalendarMode.range ||
+        day == _anchor ||
+        day != null && (readOnly || !isAvailable(day)) ||
+        !_allowsAnchor(day, reason))
       return false;
-    _anchor = null;
+    _anchor = day;
     notifyListeners();
     return true;
   }
+
+  bool cancelRange() =>
+      setRangeAnchor(null, reason: CalendarAnchorReason.escapeKey);
 
   bool setValue(
     Iterable<DateTime> raw, {
@@ -583,10 +595,7 @@ class CalendarController with ControllerNotifications {
       return false;
     if (readOnly || !isPickable(day)) return false;
     if (mode == CalendarMode.range && anchor == null) {
-      if (!_allowsAnchor(day, CalendarAnchorReason.itemPress)) return false;
-      _anchor = day;
-      notifyListeners();
-      return true;
+      return setRangeAnchor(day, reason: CalendarAnchorReason.itemPress);
     }
     final next = switch (mode) {
       CalendarMode.single =>

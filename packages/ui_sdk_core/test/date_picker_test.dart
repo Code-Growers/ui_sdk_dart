@@ -2,6 +2,46 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'a typed range start can finish in the calendar and a picked start in the editor',
+    () {
+      final start = DateTime.utc(2026, 10, 20),
+          end = DateTime.utc(2026, 10, 23);
+      final events = <List<DateTime>>[];
+      final picker = DatePickerController(
+        range: true,
+        today: start,
+        minDays: 2,
+        onChange: (event) => events.add(event.value),
+      );
+      picker.edit(0, 'Oct 20');
+      picker.commit(0);
+      expect(picker.calendar.anchor, start);
+      expect(picker.text(0), '10/20/2026');
+      expect(picker.invalid(0), false);
+      expect(events, isEmpty);
+      picker.calendar.press(end);
+      expect(picker.value, [start, end]);
+      expect(events, [
+        [start, end],
+      ]);
+      picker.clear();
+      picker.calendar.press(start);
+      expect(picker.text(0), '10/20/2026');
+      expect(picker.text(1), '');
+      picker.edit(1, 'Oct 23');
+      picker.commit(1);
+      expect(picker.value, [start, end]);
+      expect(picker.calendar.anchor, isNull);
+      picker.edit(1, '');
+      picker.commit(1);
+      expect(picker.value, isEmpty);
+      expect(picker.calendar.anchor, start);
+      expect(picker.text(0), '10/20/2026');
+      expect(picker.invalid(1), false);
+    },
+  );
+
   test('a controlled date reveals the accepted value on owner writeback', () {
     final old = DateTime.utc(2026, 11, 14),
         requested = DateTime.utc(2026, 12, 25);

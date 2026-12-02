@@ -1,8 +1,20 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dialog.dart';
+import 'matches_sheet_stub.dart'
+    if (dart.library.js_interop) 'matches_sheet_web.dart' as browser;
 
-enum PopupPresentation { popover, sheet, auto }
+/// Whether an automatic popup would open as a sheet in the current browser.
+/// Returns false on the server and when media queries are unavailable.
+bool matchesSheet() => browser.matchesSheet();
+
+enum PopupPresentation {
+  popover,
+  sheet,
+  auto;
+
+  bool get resolvesToSheet => this == sheet || this == auto && matchesSheet();
+}
 
 /// Controls which interaction can reach the background of an open popup.
 enum PopupModality { nonmodal, pointer, modal }

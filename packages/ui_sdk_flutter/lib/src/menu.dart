@@ -1,5 +1,5 @@
 import 'controller_view.dart';
-import 'popup_layout.dart' show popupArrowOffset;
+import 'popup_layout.dart' show popupArrowOffset, popupPresentsAsSheet;
 import 'control.dart';
 import 'shortcuts.dart' show ShortcutLayer;
 import 'primitive.dart';
@@ -84,7 +84,7 @@ class _Menu extends State<SdkMenu> {
       setState(() {});
   }
 
-  bool wasOpen = false;
+  bool wasOpen = false, sheet = false;
   int revision = 0;
   void update() {
     if (!mounted) return;
@@ -96,6 +96,9 @@ class _Menu extends State<SdkMenu> {
       });
     }
     if (c.open && !anchor.isOpen) {
+      sheet =
+          !widget.contextTrigger &&
+          popupPresentsAsSheet(context, widget.presentation);
       anchor.open();
       popupFocus.requestFocus();
     }
@@ -205,17 +208,6 @@ class _Menu extends State<SdkMenu> {
         hide();
       },
       overlayBuilder: (context, info) {
-        final sheet =
-            !widget.contextTrigger &&
-            presentsAsSheet(
-              widget.presentation,
-              width: MediaQuery.sizeOf(context).width,
-              coarsePointer: [
-                TargetPlatform.android,
-                TargetPlatform.iOS,
-                TargetPlatform.fuchsia,
-              ].contains(defaultTargetPlatform),
-            );
         final modal =
             widget.modality == MenuModality.modal ||
             widget.modality == null && sheet;

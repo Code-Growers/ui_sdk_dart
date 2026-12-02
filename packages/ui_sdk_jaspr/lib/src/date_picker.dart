@@ -65,11 +65,7 @@ class _PickerState extends State<SdkDatePicker> {
   DatePickerController get c => component.controller;
   String get id => component.id;
   bool wasOpen = false;
-  bool get sheet => presentsAsSheet(
-    component.presentation,
-    width: kIsWeb ? web.window.innerWidth.toDouble() : 0,
-    coarsePointer: kIsWeb && web.window.matchMedia('(pointer: coarse)').matches,
-  );
+  late bool sheet = component.presentation.resolvesToSheet;
   web.HTMLInputElement? editor(int i) =>
       web.document.getElementById('$id-field-$i') as web.HTMLInputElement?;
   void validity() {
@@ -102,6 +98,7 @@ class _PickerState extends State<SdkDatePicker> {
     if (wasOpen == c.isOpen) return;
     wasOpen = c.isOpen;
     if (wasOpen) {
+      sheet = component.presentation.resolvesToSheet;
       focus('calendar-${isoDay(c.calendar.focused)}');
     } else if (c.lastOpenReason != DatePopupReason.outsidePress &&
         c.lastOpenReason != DatePopupReason.focusOut) {

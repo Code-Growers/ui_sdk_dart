@@ -2,6 +2,12 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('automatic presentation falls back to popover on the server', () {
+    expect(matchesSheet(), isFalse);
+    expect(PopupPresentation.auto.resolvesToSheet, isFalse);
+    expect(PopupPresentation.sheet.resolvesToSheet, isTrue);
+  }, testOn: 'vm');
+
   test(
     'controlled popup retains its detached anchor until the owner closes it',
     () async {

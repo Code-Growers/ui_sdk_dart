@@ -5,8 +5,6 @@ import 'primitive.dart' show SdkObservationScope;
 import 'popup_layout.dart';
 import 'shortcuts.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
 import 'dart:ui' show SemanticsRole;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -194,11 +192,6 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
   bool triggerFocused = false, sheet = false;
   double dragOffset = 0;
   bool get modal => widget.modalOverride ?? sheet;
-  bool get coarse => [
-    TargetPlatform.iOS,
-    TargetPlatform.android,
-    TargetPlatform.fuchsia,
-  ].contains(defaultTargetPlatform);
 
   void update() {
     if (c.isOpen) lastPayload = c.payload;
@@ -207,11 +200,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     if (shown != c.isOpen) {
       shown = c.isOpen;
       if (shown) {
-        sheet = presentsAsSheet(
-          widget.presentation,
-          width: MediaQuery.sizeOf(context).width,
-          coarsePointer: coarse,
-        );
+        sheet = popupPresentsAsSheet(context, widget.presentation);
         dragOffset = 0;
         portal.show();
         animate(true);

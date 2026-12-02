@@ -123,12 +123,7 @@ class _SelectState extends State<SdkSelect> {
   }
 
   void resolvePresentation() {
-    sheet = presentsAsSheet(
-      component.presentation,
-      width: kIsWeb ? web.window.innerWidth.toDouble() : 0,
-      coarsePointer:
-          kIsWeb && web.window.matchMedia('(pointer: coarse)').matches,
-    );
+    sheet = component.presentation.resolvesToSheet;
   }
 
   void refresh() {

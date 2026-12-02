@@ -1,5 +1,21 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+bool popupPresentsAsSheet(BuildContext context, PopupPresentation presentation) {
+  if (kIsWeb || presentation != PopupPresentation.auto) {
+    return presentation.resolvesToSheet;
+  }
+  return presentsAsSheet(
+    presentation,
+    width: context.getInheritedWidgetOfExactType<MediaQuery>()!.data.size.width,
+    coarsePointer: const {
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.fuchsia,
+    }.contains(defaultTargetPlatform),
+  );
+}
 
 class PopupLayoutDelegate extends SingleChildLayoutDelegate {
   const PopupLayoutDelegate(

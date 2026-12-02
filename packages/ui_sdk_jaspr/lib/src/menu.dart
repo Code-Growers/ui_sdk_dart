@@ -201,14 +201,10 @@ class _Menu extends State<SdkMenu> {
     }),
   );
   double? touchY;
-  bool get sheet =>
-      kIsWeb &&
-      !component.contextTrigger &&
-      presentsAsSheet(
-        component.presentation,
-        width: web.window.innerWidth.toDouble(),
-        coarsePointer: web.window.matchMedia('(pointer: coarse)').matches,
-      );
+  bool sheet = false;
+  void resolvePresentation() {
+    sheet = !component.contextTrigger && component.presentation.resolvesToSheet;
+  }
   MenuModality get modality =>
       component.modality ?? (sheet ? MenuModality.modal : MenuModality.pointer);
   String get layerId => '${component.id}-layer';
@@ -295,6 +291,7 @@ class _Menu extends State<SdkMenu> {
   }
 
   void update() {
+    if (!wasOpen && c.open) resolvePresentation();
     final restore = wasOpen && !c.open && returnFocus;
     final opener = activeId;
     if (!c.open) _clearAnchors();
@@ -326,6 +323,7 @@ class _Menu extends State<SdkMenu> {
   void initState() {
     super.initState();
     wasOpen = c.open;
+    if (wasOpen) resolvePresentation();
     c.addListener(update);
     if (kIsWeb) {
       web.document.addEventListener('pointerdown', outside, true.toJS);
@@ -343,6 +341,7 @@ class _Menu extends State<SdkMenu> {
       old.controller.removeListener(update);
       c.addListener(update);
       wasOpen = c.open;
+      if (wasOpen) resolvePresentation();
     }
   }
 

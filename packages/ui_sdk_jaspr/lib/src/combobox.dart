@@ -83,15 +83,9 @@ class SdkCombobox extends StatelessComponent {
     }
 
     bool restoringFocus = false;
-    bool asSheet() => presentsAsSheet(
-      presentation,
-      width: kIsWeb ? web.window.innerWidth.toDouble() : 0,
-      coarsePointer:
-          kIsWeb && web.window.matchMedia('(pointer: coarse)').matches,
-    );
-    bool isModal() =>
-        modality == PopupModality.modal || (modality == null && asSheet());
-    Component editor(bool mirror) => input(
+    bool isModal(bool sheet) =>
+        modality == PopupModality.modal || (modality == null && sheet);
+    Component editor(bool mirror, bool sheet) => input(
       id: mirror ? '$id-sheet-input' : '$id-input',
       type: InputType.text,
       name: !mirror && c is AutocompleteController ? name : null,
@@ -127,12 +121,12 @@ class SdkCombobox extends StatelessComponent {
           },
         'click': (_) => c.show(),
         'blur': (_) {
-          if (!isModal()) c.dismiss();
+          if (!isModal(sheet)) c.dismiss();
         },
         'keydown': (e) {
           final k = e as web.KeyboardEvent;
           if (k.isComposing || k.ctrlKey || k.metaKey) return;
-          if (k.key == 'Tab' && c.isOpen && isModal()) return;
+          if (k.key == 'Tab' && c.isOpen && isModal(sheet)) return;
           if (handle(() => c.handleKey(k.key, alt: k.altKey))) {
             k.preventDefault();
             k.stopPropagation();
@@ -171,7 +165,8 @@ class SdkCombobox extends StatelessComponent {
         controller: c,
         required: required,
         requiredMessage: requiredMessage,
-        child: div(
+        presentation: presentation,
+        builder: (sheet) => div(
           id: id,
           attributes: {'data-suggestions': ''},
           [
@@ -186,13 +181,13 @@ class SdkCombobox extends StatelessComponent {
                     [.text(o.label)],
                   ),
               ]),
-            editor(false),
+            editor(false, sheet),
             ChoicePopup(
               onOpenChangeComplete: onOpenChangeComplete,
               container: container,
               anchorId: '$id-input',
               ownerId: id,
-              sheet: asSheet(),
+              sheet: sheet,
               modality: modality,
               keepMounted: keepMounted,
               label: label,
@@ -222,7 +217,7 @@ class SdkCombobox extends StatelessComponent {
               arrowPadding: arrowPadding,
               children: [
                 if (header case final head?) head,
-                if (isModal() && c.isOpen) editor(true),
+                if (isModal(sheet) && c.isOpen) editor(true, sheet),
                 div(
                   id: '$id-list',
                   attributes: {
@@ -346,17 +341,38 @@ class _SuggestionForm extends StatefulComponent {
     required this.controller,
     required this.required,
     required this.requiredMessage,
-    required this.child,
+    required this.builder,
+    required this.presentation,
   });
   final String id, requiredMessage;
   final bool required;
   final SuggestionsController controller;
-  final Component child;
+  final Component Function(bool sheet) builder;
+  final PopupPresentation presentation;
   @override
   State<_SuggestionForm> createState() => _SuggestionFormState();
 }
 
 class _SuggestionFormState extends State<_SuggestionForm> {
+  bool wasOpen = false;
+  late bool sheet = component.presentation == PopupPresentation.sheet;
+  void syncPresentation() {
+    final open = component.controller.isOpen;
+    if (open && !wasOpen) sheet = component.presentation.resolvesToSheet;
+    wasOpen = open;
+  }
+
+  @override
+  void didUpdateComponent(_SuggestionForm old) {
+    super.didUpdateComponent(old);
+    if (old.controller != component.controller) {
+      old.controller.removeListener(syncPresentation);
+      component.controller.addListener(syncPresentation);
+      wasOpen = false;
+      syncPresentation();
+    }
+  }
+
   web.HTMLInputElement? get input =>
       web.document.getElementById('${component.id}-input')
           as web.HTMLInputElement?;
@@ -383,11 +399,14 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   @override
   void initState() {
     super.initState();
+    component.controller.addListener(syncPresentation);
+    syncPresentation();
     if (kIsWeb) web.document.addEventListener('reset', reset, true.toJS);
   }
 
   @override
   void dispose() {
+    component.controller.removeListener(syncPresentation);
     if (kIsWeb) web.document.removeEventListener('reset', reset, true.toJS);
     super.dispose();
   }
@@ -395,6 +414,6 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   @override
   Component build(BuildContext context) {
     if (kIsWeb) context.binding.addPostFrameCallback(validity);
-    return component.child;
+    return component.builder(sheet);
   }
 }

@@ -1,10 +1,9 @@
+import 'popup_layout.dart' show popupPresentsAsSheet;
 import 'persistent_overlay.dart';
 import 'field.dart' show SdkFieldSet;
 import 'primitive.dart' show SdkObservationScope;
 import 'dart:async';
 import 'shortcuts.dart';
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
 import 'dart:ui' show SemanticsRole;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -255,15 +254,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     }
     final panel = createPanel(c.sessionNumber);
     completedOpen = null;
-    sheet = presentsAsSheet(
-      widget.presentation,
-      width: MediaQuery.sizeOf(context).width,
-      coarsePointer: [
-        TargetPlatform.android,
-        TargetPlatform.iOS,
-        TargetPlatform.fuchsia,
-      ].contains(defaultTargetPlatform),
-    );
+    sheet = popupPresentsAsSheet(context, widget.presentation);
     if (!widget.modal && !c.alert) {
       opener = FocusManager.instance.primaryFocus;
       final entry = nonmodal = OverlayEntry(

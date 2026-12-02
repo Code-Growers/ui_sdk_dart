@@ -1,6 +1,4 @@
 import 'primitive.dart' show SdkObservationScope;
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform;
 import 'shortcuts.dart';
 import 'popup_layout.dart';
 import 'package:flutter/services.dart';
@@ -102,6 +100,7 @@ class _PickerState extends State<SdkDatePicker> {
 
   void syncOverlay() {
     if (c.isOpen && !portal.isShowing) {
+      sheetActive = popupPresentsAsSheet(context, widget.presentation);
       portal.show();
       completeDisclosure(true);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -225,16 +224,7 @@ class _PickerState extends State<SdkDatePicker> {
               controller: portal,
               overlayChildBuilder: (context, info) {
                 final height = MediaQuery.sizeOf(context).height;
-                final sheet = presentsAsSheet(
-                  widget.presentation,
-                  width: MediaQuery.sizeOf(context).width,
-                  coarsePointer: const {
-                    TargetPlatform.android,
-                    TargetPlatform.iOS,
-                    TargetPlatform.fuchsia,
-                  }.contains(defaultTargetPlatform),
-                );
-                sheetActive = sheet;
+                final sheet = sheetActive;
                 final panel = PopupSurfaceLayout(
                   arrow: sheet ? null : widget.arrow,
                   arrowPadding: widget.arrowPadding,

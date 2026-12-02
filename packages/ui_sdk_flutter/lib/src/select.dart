@@ -4,8 +4,6 @@ import 'option_groups.dart';
 import 'dart:ui' show PointerDeviceKind;
 import 'popup_layout.dart';
 import 'shortcuts.dart';
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
 import 'primitive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -183,15 +181,7 @@ class _SelectState extends State<SdkSelect> {
     }
     if (c.isOpen != overlay.isShowing) {
       if (c.isOpen) {
-        sheet = presentsAsSheet(
-          widget.presentation,
-          width: MediaQuery.sizeOf(context).width,
-          coarsePointer: const {
-            TargetPlatform.android,
-            TargetPlatform.iOS,
-            TargetPlatform.fuchsia,
-          }.contains(defaultTargetPlatform),
-        );
+        sheet = popupPresentsAsSheet(context, widget.presentation);
         overlay.show();
         completeDisclosure(true);
         if (realListFocus)

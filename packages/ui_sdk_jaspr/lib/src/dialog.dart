@@ -159,11 +159,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       c.close(reason: PopupReason.outsidePress);
   }).toJS;
   void presentation() {
-    sheet = presentsAsSheet(
-      component.presentation,
-      width: web.window.innerWidth.toDouble(),
-      coarsePointer: web.window.matchMedia('(pointer: coarse)').matches,
-    );
+    sheet = component.presentation.resolvesToSheet;
   }
 
   Iterable<web.Element> _matches(String selector) sync* {

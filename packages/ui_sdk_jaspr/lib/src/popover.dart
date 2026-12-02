@@ -198,12 +198,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   double? dragStart;
   double dragOffset = 0;
   void resolvePresentation() {
-    sheet = presentsAsSheet(
-      component.presentation,
-      width: kIsWeb ? web.window.innerWidth.toDouble() : 0,
-      coarsePointer:
-          kIsWeb && web.window.matchMedia('(pointer: coarse)').matches,
-    );
+    sheet = component.presentation.resolvesToSheet;
   }
 
   web.ResizeObserver? resize;

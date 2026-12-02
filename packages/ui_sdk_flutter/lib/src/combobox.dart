@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, TargetPlatform;
 import 'shortcuts.dart' show ShortcutLayer;
 import 'primitive.dart' show SdkObservationScope;
 import 'option_groups.dart';
@@ -144,15 +142,7 @@ class _ComboboxState extends State<SdkCombobox> {
       );
     if (c.isOpen != portal.isShowing) {
       if (c.isOpen) {
-        sheet = presentsAsSheet(
-          widget.presentation,
-          width: MediaQuery.sizeOf(context).width,
-          coarsePointer: const {
-            TargetPlatform.android,
-            TargetPlatform.iOS,
-            TargetPlatform.fuchsia,
-          }.contains(defaultTargetPlatform),
-        );
+        sheet = popupPresentsAsSheet(context, widget.presentation);
         portal.show();
         completeDisclosure(true);
         if (modal)

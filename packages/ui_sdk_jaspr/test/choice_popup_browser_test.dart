@@ -1,6 +1,8 @@
 @TestOn('browser')
 library;
 
+import 'dart:js_interop_unsafe';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
@@ -9,6 +11,56 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('auto presentation samples the sheet query on each open', (
+    tester,
+  ) async {
+    final key = 'matchMedia'.toJS;
+    final original = globalContext.getProperty<JSFunction>(key);
+    addTearDown(() => globalContext.setProperty(key, original));
+    globalContext.setProperty(key, null);
+    expect(matchesSheet(), isFalse);
+    expect(PopupPresentation.sheet.resolvesToSheet, isTrue);
+
+    var smallTouchScreen = true;
+    globalContext.setProperty(
+      key,
+      ((JSString query) {
+        final media = query.toDart == '(max-width: 640px) and (pointer: coarse)'
+            ? (smallTouchScreen ? 'all' : 'not all').toJS
+            : query;
+        return original.callAsFunction(globalContext, media);
+      }).toJS,
+    );
+    expect(matchesSheet(), isTrue);
+    final controller = ComboboxController(const [SelectOption('a', 'Alpha')]);
+    tester.pumpComponent(
+      SdkCombobox(
+        id: 'responsive',
+        label: 'Letters',
+        presentation: PopupPresentation.auto,
+        controller: controller,
+      ),
+    );
+    await pumpEventQueue();
+    String? presentation() => web.document
+        .querySelector('[data-anchor-owner="responsive-input"][data-open]')
+        ?.getAttribute('data-presentation');
+
+    controller.show();
+    await pumpEventQueue();
+    expect(presentation(), 'sheet');
+    smallTouchScreen = false;
+    expect(matchesSheet(), isFalse);
+    controller.edit('a');
+    await pumpEventQueue();
+    expect(presentation(), 'sheet');
+    controller.dismiss();
+    await pumpEventQueue();
+    controller.show();
+    await pumpEventQueue();
+    expect(presentation(), 'popover');
+  });
+
   testClient('anchored modal positions below its trigger and holds focus', (
     tester,
   ) async {

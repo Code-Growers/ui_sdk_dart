@@ -95,6 +95,7 @@ class AgentComponent {
     Map<String, Object?> state,
     Iterable<String> actions,
     this.confirm, {
+    this.placeholder,
     Iterable<AgentItem> items = const [],
     this.moreItems = 0,
     Iterable<String> sections = const [],
@@ -103,7 +104,7 @@ class AgentComponent {
        state = Map.unmodifiable(state),
        actions = List.unmodifiable(actions);
   final String ref, component;
-  final String? label, confirm;
+  final String? label, confirm, placeholder;
   final Map<String, Object?> state;
   final List<String> actions, sections;
 
@@ -172,6 +173,7 @@ class ObservationRegistry {
     String component, {
     String? label,
     String? Function()? resolveLabel,
+    String? Function()? resolvePlaceholder,
     List<String> Function()? resolveSections,
     bool secret = false,
     bool Function()? resolveSecret,
@@ -191,6 +193,7 @@ class ObservationRegistry {
       component,
       label,
       resolveLabel,
+      resolvePlaceholder,
       resolveSections,
       secret || component == 'password-input' || component == 'otp-input',
       resolveSecret,
@@ -356,6 +359,7 @@ class ObservedControl {
     this.component,
     this._label,
     this._resolveLabel,
+    this._resolvePlaceholder,
     this._resolveSections,
     this._secret,
     this._resolveSecret,
@@ -371,7 +375,7 @@ class ObservedControl {
   final ObservationRegistry _registry;
   final String ref, component;
   final String? _label;
-  final String? Function()? _resolveLabel;
+  final String? Function()? _resolveLabel, _resolvePlaceholder;
   final List<String> Function()? _resolveSections;
   List<String> get _sections => _resolveSections?.call() ?? const [];
   String? get _qualifiedControlLabel => _qualifiedLabel(label, _sections);
@@ -421,13 +425,23 @@ class ObservedControl {
               )
               .toList();
     final limit = itemLimit ?? matching.length;
+    final state = secret
+        ? const {'value': '[redacted]'}
+        : _read?.call() ?? const <String, Object?>{};
+    final value = state['value'];
+    final placeholder = !secret && (value == null || value == '')
+        ? _resolvePlaceholder?.call()
+        : null;
     return AgentComponent(
       ref,
       component,
       label,
-      secret ? const {'value': '[redacted]'} : _read?.call() ?? const {},
+      state,
       _methods.keys,
       confirm,
+      placeholder: placeholder == null || placeholder.isEmpty
+          ? null
+          : placeholder,
       sections: _sections,
       items: matching.take(limit),
       moreItems: matching.length > limit ? matching.length - limit : 0,
@@ -753,7 +767,7 @@ class ValueObservationBinding<T> {
   late T Function() _read;
   Object? Function(Object?)? _normalizeValue;
   Iterable<AgentItem> Function()? _items;
-  String? Function()? _resolveLabel;
+  String? Function()? _resolveLabel, _resolvePlaceholder;
   List<String> Function()? _resolveSections;
   late bool Function(T) _write;
   late bool Function() _locked;
@@ -774,6 +788,7 @@ class ValueObservationBinding<T> {
     Object? Function(Object?)? normalizeValue,
     String? label,
     String? Function()? resolveLabel,
+    String? Function()? resolvePlaceholder,
     List<String> Function()? resolveSections,
     Map<String, AgentMethod> Function()? extraActions,
     Iterable<AgentItem> Function()? items,
@@ -781,6 +796,7 @@ class ValueObservationBinding<T> {
     _extraActions = extraActions;
     _items = items;
     _resolveLabel = resolveLabel;
+    _resolvePlaceholder = resolvePlaceholder;
     _resolveSections = resolveSections;
     _read = read;
     _normalizeValue = normalizeValue;
@@ -845,6 +861,7 @@ class ValueObservationBinding<T> {
         return resolve == null ? label : resolve();
       },
       resolveSections: () => _resolveSections?.call() ?? const [],
+      resolvePlaceholder: () => _resolvePlaceholder?.call(),
       resolveSecret: () => _resolveSecret?.call() == true,
       canReplaceSecretSelection: canReplaceSecretSelection == null
           ? null

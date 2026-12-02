@@ -8,6 +8,63 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('empty suggestions expose the live editor placeholder', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    const options = [SelectOption('one', 'First')];
+    final combo = ComboboxController(options);
+    final auto = AutocompleteController(options);
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: div([
+          SdkCombobox(
+            id: 'combo',
+            label: 'Choices',
+            name: 'choice',
+            placeholder: 'Pick one',
+            controller: combo,
+          ),
+          SdkAutocomplete(
+            id: 'auto',
+            label: 'Search',
+            placeholder: 'Type a letter',
+            controller: auto,
+          ),
+        ]),
+      ),
+    );
+    await pumpEventQueue();
+    AgentComponent snapshot(String label) =>
+        registry.query(within: label).single;
+    expect(snapshot('Choices').placeholder, 'Pick one');
+    expect(snapshot('Search').placeholder, 'Type a letter');
+    final root = web.document.getElementById('combo')!;
+    final proxy = web.document.createElement('input')
+      ..setAttribute('type', 'hidden')
+      ..setAttribute('placeholder', 'Internal form field');
+    root.prepend(proxy);
+    final editor = web.document.getElementById('combo-input')!;
+    editor.setAttribute('placeholder', 'Choose a framework');
+    expect(snapshot('Choices').placeholder, 'Choose a framework');
+    expect(
+      (await registry.act([
+        AgentStep('Choices', 'setValue', ['one']),
+      ])).status,
+      AgentStatus.completed,
+    );
+    expect(snapshot('Choices').placeholder, isNull);
+    combo.clear();
+    root.setAttribute('data-agent-secret', '');
+    expect(snapshot('Choices').placeholder, isNull);
+    expect(snapshot('Choices').state, {'value': '[redacted]'});
+    root.removeAttribute('data-agent-secret');
+    editor.removeAttribute('placeholder');
+    expect(snapshot('Choices').placeholder, isNull);
+    auto.edit('f');
+    expect(snapshot('Search').placeholder, isNull);
+  });
   for (final kind in ['checkbox', 'toggle', 'single toggle']) {
     testClient(
       'private $kind reads current DOM privacy and item availability',

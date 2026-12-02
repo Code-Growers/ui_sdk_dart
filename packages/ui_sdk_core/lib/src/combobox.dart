@@ -328,6 +328,8 @@ abstract class SuggestionsController with ControllerNotifications {
     ValueObservationBinding<Object?> binding,
     ObservationRegistry? registry, {
     required String label,
+    String? Function()? resolvePlaceholder,
+    bool Function()? resolveSecret,
     List<String> Function()? resolveSections,
     bool Function()? unavailable,
   }) {
@@ -346,6 +348,8 @@ abstract class SuggestionsController with ControllerNotifications {
       }.values,
       action: 'setValue',
       label: label,
+      resolvePlaceholder: resolvePlaceholder,
+      resolveSecret: resolveSecret,
       resolveSections: resolveSections,
       read: () => formValue,
       locked: () => disabled || readOnly || unavailable?.call() == true,

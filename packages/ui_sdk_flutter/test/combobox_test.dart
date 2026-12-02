@@ -16,6 +16,7 @@ void main() {
           openOnFocus: true,
           autoHighlight: true,
         );
+        final registry = ObservationRegistry();
         await tester.pumpWidget(
           WidgetsApp(
             color: const Color(0xff222222),
@@ -24,11 +25,15 @@ void main() {
                 alignment: Alignment.topLeft,
                 child: SizedBox(
                   width: 240,
-                  child: SdkAutocomplete(
-                    label: 'Search',
-                    controller: c,
-                    presentation: presentation,
-                    modality: PopupModality.modal,
+                  child: SdkObservationScope(
+                    registry: registry,
+                    child: SdkAutocomplete(
+                      placeholder: 'Type a letter',
+                      label: 'Search',
+                      controller: c,
+                      presentation: presentation,
+                      modality: PopupModality.modal,
+                    ),
                   ),
                 ),
               ),
@@ -36,6 +41,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(find.text('Type a letter'), findsOneWidget);
+        expect(registry.snapshot().single.placeholder, 'Type a letter');
         final original = tester
             .widget<EditableText>(find.byType(EditableText))
             .focusNode;
@@ -43,12 +50,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ModalBarrier), findsWidgets);
         expect(find.byType(EditableText), findsNWidgets(2));
+        expect(find.text('Type a letter'), findsNWidgets(2));
         final sheet = find.byWidgetPredicate(
           (w) => w is EditableText && w.focusNode != original,
         );
         expect(tester.widget<EditableText>(sheet).focusNode.hasFocus, true);
         await tester.enterText(sheet, 'Br');
         await tester.pumpAndSettle();
+        expect(find.text('Type a letter'), findsNothing);
+        expect(registry.snapshot().single.placeholder, isNull);
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
         expect(c.isOpen, false);

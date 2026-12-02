@@ -2,9 +2,11 @@ import 'shortcuts.dart' show ShortcutLayer;
 import 'primitive.dart' show SdkObservationScope;
 import 'option_groups.dart';
 import 'popup_layout.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
 import 'list_results_status.dart';
 
@@ -12,6 +14,7 @@ class SdkCombobox extends StatefulWidget {
   const SdkCombobox({
     super.key,
     required this.label,
+    this.placeholder,
     this.side = PopupSide.bottom,
     this.gap = 4,
     this.alignOffset = 0,
@@ -40,6 +43,7 @@ class SdkCombobox extends StatefulWidget {
   final Widget? arrow, header, empty;
   final PopupAlign align;
   final String label;
+  final String? placeholder;
   final SuggestionsController controller;
   final Widget Function(SelectOption option, bool selected, bool highlighted)?
   optionBuilder;
@@ -191,18 +195,47 @@ class _ComboboxState extends State<SdkCombobox> {
         : KeyEventResult.ignored;
   }
 
-  Widget editor(FocusNode node) => EditableText(
-    controller: field,
-    focusNode: node,
-    style: DefaultTextStyle.of(context).style,
-    cursorColor: const Color(0xff222222),
-    backgroundCursorColor: const Color(0xff888888),
-    readOnly: c.readOnly || c.disabled,
-    onChanged: (s) {
-      if (!c.edit(s, composing: wasComposing)) sync();
-    },
-    onSubmitted: (_) => c.handleKey('Enter'),
-  );
+  Widget editor(FocusNode node) {
+    final input = EditableText(
+      controller: field,
+      focusNode: node,
+      style: DefaultTextStyle.of(context).style,
+      cursorColor: const Color(0xff222222),
+      backgroundCursorColor: const Color(0xff888888),
+      readOnly: c.readOnly || c.disabled,
+      onChanged: (s) {
+        if (!c.edit(s, composing: wasComposing)) sync();
+      },
+      onSubmitted: (_) => c.handleKey('Enter'),
+    );
+    final placeholder = widget.placeholder;
+    if (placeholder == null || placeholder.isEmpty) return input;
+    return Semantics(
+      hint: field.text.isEmpty ? placeholder : null,
+      child: Stack(
+        alignment: AlignmentDirectional.centerStart,
+        children: [
+          if (field.text.isEmpty)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      placeholder,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          input,
+        ],
+      ),
+    );
+  }
+
   Widget option(SelectOption o) {
     final active = c.active == o.value,
         selected = c.selected.contains(o.value),
@@ -235,6 +268,7 @@ class _ComboboxState extends State<SdkCombobox> {
       observation,
       SdkObservationScope.of(context),
       label: widget.label,
+      resolvePlaceholder: () => widget.placeholder,
     );
     return FormField<Object?>(
       key: formField,
@@ -418,6 +452,7 @@ class SdkAutocomplete extends SdkCombobox {
   const SdkAutocomplete({
     super.key,
     required super.label,
+    super.placeholder,
     super.side,
     super.gap,
     super.alignOffset,

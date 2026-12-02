@@ -7,6 +7,56 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'popover targets follow the live panel label and a unique trigger',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final popup = PopoverController<void, void>();
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: div([
+            SdkPopover(
+              id: 'group-panel',
+              label: 'Summary',
+              trigger: 'See details',
+              controller: popup,
+              content: (_) => button([.text('Dismiss')]),
+            ),
+            SdkPopoverTrigger(
+              id: 'more',
+              popoverId: 'group-panel',
+              controller: popup,
+              child: .text('More'),
+            ),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      AgentComponent snapshot() =>
+          registry.snapshot(component: 'popover').single;
+      final ref = snapshot().ref;
+      final panel = web.document.getElementById('group-panel')!;
+      expect(snapshot().label, 'Summary');
+      panel.setAttribute('aria-label', 'Release details');
+      expect(
+        (await registry.act([
+          AgentStep('Release details', 'setOpen', [true]),
+        ])).status,
+        AgentStatus.completed,
+      );
+      await pumpEventQueue();
+      expect(popup.isOpen, isTrue);
+      panel.removeAttribute('aria-label');
+      expect(snapshot().label, isNull);
+      web.document
+          .getElementById('more')!
+          .removeAttribute('data-popover-owner');
+      expect(snapshot().label, 'See details');
+      expect(snapshot().ref, ref);
+    },
+  );
+
   testClient('a portalled dialog keeps the section of its owner', (
     tester,
   ) async {

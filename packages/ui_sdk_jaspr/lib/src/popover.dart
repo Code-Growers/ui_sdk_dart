@@ -1,5 +1,7 @@
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
+import 'observation_names.dart'
+    show observationRootName, primitiveObservationName;
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
 import 'dom_tree.dart';
@@ -168,6 +170,7 @@ final _openPopovers = <Object>[];
 
 class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   final observationRoot = GlobalNodeKey<web.HTMLElement>();
+  final observationTitle = GlobalNodeKey<web.HTMLElement>();
   final modalLayer = DialogLayer();
   final scrollLock = DocumentScrollLock();
   final observation = ValueObservationBinding<bool>();
@@ -575,19 +578,42 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           : availablePopupTrigger(popupTriggers('data-popover-owner', w.id));
     }
 
+    List<web.HTMLElement> mountedTriggers() {
+      final nodes = popupTriggers('data-popover-owner', w.id);
+      return [
+        for (var index = 0; index < nodes.length; index++)
+          nodes.item(index) as web.HTMLElement,
+      ];
+    }
+
     c.bindObservation(
       observation,
       SdkObservationScope.of(context, placement: observation),
       label: component.label,
+      resolveLabel: !kIsWeb || w._isTooltip
+          ? null
+          : () {
+              final root = observationRoot.currentNode;
+              if (root == null) return w.label;
+              final content = panel;
+              if (w.label.isNotEmpty && w.title == null) {
+                final label = observationRootName(content, null);
+                if (label != null) return label;
+              }
+              final title = observationTitle.currentNode;
+              final buttons = mountedTriggers().toSet();
+              return primitiveObservationName({
+                'root': {root},
+                if (content != null) 'content': {content},
+                if (title != null) 'title': {title},
+                if (buttons.isNotEmpty) 'trigger': buttons,
+              });
+            },
       resolveRow: () {
         if (!kIsWeb) return null;
-        final nodes = popupTriggers('data-popover-owner', w.id);
         return popupObservationRow(
           observationRoot.currentNode,
-          [
-            for (var index = 0; index < nodes.length; index++)
-              nodes.item(index) as web.Element,
-          ],
+          mountedTriggers(),
           active: c.isOpen && c.activeTrigger != null ? trigger : null,
           contents: [?panel],
         );
@@ -800,6 +826,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
               ),
             if (w.title case final title?)
               h2(
+                key: observationTitle,
                 id: '${w.id}-title',
                 attributes: {'data-slot': 'popover-title'},
                 [.text(title)],

@@ -63,6 +63,8 @@ String _explicitAccessibleName(web.Element node) {
 /// A composite's name comes from its root. Its options and panel content may
 /// have their own names, even when there is only one item.
 String? observationRootName(web.HTMLElement? root, String? fallback) {
+  if (root != null && composedClosest(root, _privateNameSource) != null)
+    return null;
   final name = root == null ? fallback ?? '' : _explicitAccessibleName(root);
   return name.isEmpty ? null : name;
 }

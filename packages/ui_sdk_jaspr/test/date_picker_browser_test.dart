@@ -51,6 +51,24 @@ void main() {
       await pumpEventQueue();
       expect(picker.isOpen, true);
       expect(web.document.activeElement?.id, 'language-calendar-2026-12-07');
+      void pressDay(String key) {
+        web.document.activeElement!.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+          ),
+        );
+      }
+
+      pressDay('PageUp');
+      await pumpEventQueue();
+      expect(web.document.activeElement?.id, 'language-calendar-2026-11-07');
+      pressDay('Escape');
+      await pumpEventQueue();
+      (web.document.getElementById('language-trigger') as web.HTMLElement)
+          .click();
+      await pumpEventQueue();
+      expect(web.document.activeElement?.id, 'language-calendar-2026-12-07');
       expect(picker.calendar.weekStartsOn, 1);
       expect(
         web.document.querySelector('[role=grid]')!.getAttribute('aria-label'),

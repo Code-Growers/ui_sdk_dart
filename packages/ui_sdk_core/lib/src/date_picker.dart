@@ -113,10 +113,13 @@ class DatePickerController with ControllerNotifications {
       },
     )..addListener(_calendarChanged);
     _initial = calendar.value;
+    _initialMonth = calendar.month;
     _texts = List.filled(range ? 2 : 1, '');
     _errors = List.filled(_texts.length, false);
     _sync();
+    if (_open) _prepareCalendar();
   }
+  late final DateTime _initialMonth;
   late final CalendarController calendar;
   DateTextFormat _textFormat;
   DateTextFormat get textFormat => _textFormat;
@@ -231,9 +234,23 @@ class DatePickerController with ControllerNotifications {
     );
   }
 
+  void _prepareCalendar() {
+    final selected = value.firstOrNull;
+    if (selected == null) {
+      calendar.setMonth(_initialMonth);
+    } else if (!calendar.showsMonth(selected)) {
+      calendar.focus(selected);
+    }
+    calendar.focus(calendar.preferredDay);
+  }
+
   void _applyOpen(bool open) {
     _open = open;
-    if (!open) calendar.cancelRange();
+    if (open) {
+      _prepareCalendar();
+    } else {
+      calendar.cancelRange();
+    }
     notifyListeners();
   }
 

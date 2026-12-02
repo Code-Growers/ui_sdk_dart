@@ -25,6 +25,14 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
       await tester.pumpAndSettle();
       expect(c.isOpen, true);
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+      await tester.pumpAndSettle();
+      expect(c.calendar.focused, DateTime.utc(2026, 11, 7));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose date'));
+      await tester.pumpAndSettle();
+      expect(c.calendar.focused, DateTime.utc(2026, 12, 7));
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
       expect(c.calendar.focused, DateTime.utc(2026, 12, 8));

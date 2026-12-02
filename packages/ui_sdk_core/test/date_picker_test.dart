@@ -2,6 +2,39 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'reopening returns to the selection, today or the first available default-month day',
+    () {
+      final today = DateTime.utc(2026, 1, 10),
+          selected = DateTime.utc(2025, 10, 5);
+      for (final (picker, expected) in [
+        (DatePickerController(today: today), today),
+        (DatePickerController(today: today, initial: [selected]), selected),
+        (
+          DatePickerController(
+            today: today,
+            initialMonth: DateTime.utc(2025, 10),
+            unavailable: (day) => day.day <= 2,
+          ),
+          DateTime.utc(2025, 10, 3),
+        ),
+      ]) {
+        picker.setOpen(true);
+        expect(picker.calendar.focused, expected);
+        picker.calendar.move(CalendarKey.pageUp);
+        picker.calendar.move(CalendarKey.left);
+        expect(picker.calendar.focused, isNot(expected));
+        picker.setOpen(false, reason: DatePopupReason.escapeKey);
+        picker.setOpen(true);
+        expect(picker.calendar.focused, expected);
+        expect(
+          picker.calendar.month,
+          DateTime.utc(expected.year, expected.month),
+        );
+      }
+    },
+  );
+
   test('owner updates made by an open callback respect a later veto', () {
     bool veto = true;
     late final DatePickerController picker;

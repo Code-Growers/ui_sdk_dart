@@ -184,6 +184,23 @@ class CalendarController with ControllerNotifications {
   DateTime monthAt(int index) => DateTime.utc(month.year, month.month + index);
   bool showsMonth(DateTime date) =>
       !date.isBefore(month) && date.isBefore(monthAt(months));
+
+  /// The day that receives initial focus in the displayed months.
+  DateTime get preferredDay {
+    for (final day in [...value, today]) {
+      if (showsMonth(day) && isPickable(day)) return day;
+    }
+    final first = _bound(month), end = monthAt(months);
+    for (
+      var day = first;
+      day.isBefore(end);
+      day = day.add(const Duration(days: 1))
+    ) {
+      if (isPickable(day)) return day;
+    }
+    return first;
+  }
+
   bool showsCell(DateTime day, DateTime gridMonth) =>
       sameMonth(day, gridMonth) || showOutsideDays && !showsMonth(day);
   CalendarLabels? _labels;

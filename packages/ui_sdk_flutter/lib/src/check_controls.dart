@@ -106,7 +106,7 @@ class SdkSwitch extends _Check<bool> {
 }
 
 class _CheckState<T> extends State<_Check<T>> {
-  final observation = ValueObservationBinding<T>();
+  final observation = ValueObservationBinding<Object?>();
 
   late CheckController<T> model;
   final focus = FocusNode();
@@ -182,16 +182,11 @@ class _CheckState<T> extends State<_Check<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final m = model;
-    observation.bind(
+    model.bindObservation(
+      observation,
       SdkObservationScope.of(context),
-      m,
       component: widget.isSwitch ? 'switch' : 'checkbox',
-      key: 'checked',
-      action: 'setChecked',
-      read: () => m.value,
-      write: m.setChecked,
-      locked: () => disabled || readOnly || m.locked,
+      rendererLocked: () => disabled || readOnly,
       label: widget.child is Text ? (widget.child as Text).data : null,
     );
 

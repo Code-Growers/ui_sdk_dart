@@ -5,6 +5,13 @@ import 'toggle.dart';
 
 enum CheckReason { press, reset, restore, imperative }
 
+Object? _observedCheck(Object? value) => switch (value) {
+  CheckState.checked => true,
+  CheckState.unchecked => false,
+  CheckState.mixed => 'indeterminate',
+  _ => value,
+};
+
 class CheckController<T> with ControllerNotifications {
   CheckController({
     required T initial,
@@ -21,6 +28,41 @@ class CheckController<T> with ControllerNotifications {
   bool disabled, readOnly;
   bool _formDisabled = false;
   bool get locked => disabled || _formDisabled || readOnly;
+
+  void bindObservation(
+    ValueObservationBinding<Object?> binding,
+    ObservationRegistry? registry, {
+    required String component,
+    required bool Function() rendererLocked,
+    String? label,
+    String? Function()? resolveLabel,
+    List<String> Function()? resolveSections,
+  }) {
+    binding.bind(
+      registry,
+      this,
+      component: component,
+      key: 'checked',
+      action: 'setChecked',
+      label: label,
+      resolveLabel: resolveLabel,
+      resolveSections: resolveSections,
+      read: () => _observedCheck(value),
+      normalizeValue: value is CheckState ? _observedCheck : null,
+      write: (input) {
+        final next = value is CheckState
+            ? switch (input) {
+                true => CheckState.checked,
+                false => CheckState.unchecked,
+                'indeterminate' => CheckState.mixed,
+                _ => null,
+              }
+            : input;
+        return next is T && setChecked(next);
+      },
+      locked: () => locked || rendererLocked(),
+    );
+  }
   final void Function(ValueChange<T, CheckReason>)? onChange;
   T _value, _initial;
   T get value => _value;

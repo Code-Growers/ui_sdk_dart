@@ -730,6 +730,7 @@ class ValueObservationBinding<T> {
   ObservedControl? _entry;
   Map<String, AgentMethod> Function()? _extraActions;
   late T Function() _read;
+  Object? Function(Object?)? _normalizeValue;
   Iterable<AgentItem> Function()? _items;
   String? Function()? _resolveLabel;
   List<String> Function()? _resolveSections;
@@ -746,6 +747,7 @@ class ValueObservationBinding<T> {
     required T Function() read,
     required bool Function(T) write,
     required bool Function() locked,
+    Object? Function(Object?)? normalizeValue,
     String? label,
     String? Function()? resolveLabel,
     List<String> Function()? resolveSections,
@@ -757,6 +759,7 @@ class ValueObservationBinding<T> {
     _resolveLabel = resolveLabel;
     _resolveSections = resolveSections;
     _read = read;
+    _normalizeValue = normalizeValue;
     _write = write;
     _locked = locked;
     if (registry == null) {
@@ -770,6 +773,7 @@ class ValueObservationBinding<T> {
     _previous = read();
     bool set(Object? value) {
       if (_locked()) return false;
+      if (_normalizeValue case final normalize?) value = normalize(value);
       // JSON arrays arrive with a dynamic element type. Validate all elements
       // before invoking a setter so malformed input cannot partially mutate it.
       if (value is List && value is! T) {

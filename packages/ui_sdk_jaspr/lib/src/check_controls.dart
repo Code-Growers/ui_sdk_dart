@@ -121,7 +121,7 @@ class SdkSwitch extends _Check<bool> {
 }
 
 class _CheckState<T> extends State<_Check<T>> {
-  final observation = ValueObservationBinding<T>();
+  final observation = ValueObservationBinding<Object?>();
 
   late CheckController<T> model;
   final root = GlobalNodeKey<web.HTMLButtonElement>(),
@@ -261,16 +261,11 @@ class _CheckState<T> extends State<_Check<T>> {
 
   @override
   Component build(BuildContext context) {
-    final m = model;
-    observation.bind(
+    model.bindObservation(
+      observation,
       SdkObservationScope.of(context),
-      m,
       component: component.role,
-      key: 'checked',
-      action: 'setChecked',
-      read: () => m.value,
-      write: m.setChecked,
-      locked: () => disabled || readOnly || m.locked,
+      rendererLocked: () => disabled || readOnly,
       label: component.id,
       resolveLabel: () {
         final node = root.currentNode;

@@ -236,7 +236,7 @@ void main() {
       shipping: check(shipping),
       label: 'Notifications',
       action: 'setChecked',
-      value: CheckState.checked,
+      value: true,
     );
     expect(billing.value, CheckState.unchecked);
     expect(shipping.value, CheckState.checked);

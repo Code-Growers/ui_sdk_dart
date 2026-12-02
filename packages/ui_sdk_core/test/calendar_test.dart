@@ -3,6 +3,40 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 DateTime day(int month, int day) => DateTime.utc(2024, month, day);
 void main() {
+  test(
+    'week starts follow the region, likely script region and explicit overrides',
+    () {
+      for (final (tag, start) in [
+        ('en-MV', 5),
+        ('en-AF', 6),
+        ('pt-PT', 0),
+        ('pt-CH', 1),
+        ('zh-Hant', 0),
+        ('zh-Hans', 1),
+        ('en-US-u-nu-arab-fw-thu', 4),
+        ('en-GB-u-fw-sun', 0),
+        ('he', 0),
+        ('tl', 0),
+        ('bad tag', 1),
+      ]) {
+        expect(firstDayOfWeek(tag), start, reason: tag);
+      }
+      final c = CalendarController(
+        locale: 'en-US-u-fw-thu',
+        today: DateTime.utc(2026, 10, 16),
+      );
+      expect(c.grid.first.weekday, DateTime.thursday);
+      c.move(CalendarKey.home);
+      expect(c.focused, DateTime.utc(2026, 10, 15));
+      expect(
+        CalendarController(
+          locale: 'en-US-u-fw-thu',
+          weekStartsOn: 3,
+        ).weekStartsOn,
+        3,
+      );
+    },
+  );
   test('day labels retain language, calendar era and digit overrides', () {
     final date = DateTime.utc(2019, 5, 1);
     final labels = CalendarController(locale: 'ja-JP-u-ca-japanese').labels;

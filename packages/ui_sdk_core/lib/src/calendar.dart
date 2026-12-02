@@ -1,6 +1,7 @@
 import 'change_request.dart';
 import 'controller.dart';
 import 'date_text.dart';
+export 'date_text.dart' show firstDayOfWeek;
 import 'observation.dart';
 import 'calendar_zone_native.dart'
     if (dart.library.js_interop) 'calendar_zone_web.dart';
@@ -144,16 +145,8 @@ class CalendarController with ControllerNotifications {
 
   void _updateLocale() {
     _labels = null;
-    final language = effectiveLocale;
     _weekStartsOn =
-        _configuredWeekStart ??
-        (language == null
-            ? 0
-            : (DateFormat.yMd(
-                        _calendarLocale(language),
-                      ).dateSymbols.FIRSTDAYOFWEEK +
-                      1) %
-                  7);
+        _configuredWeekStart ?? firstDayOfWeek(effectiveLocale ?? 'en-US');
   }
 
   final int minDays;

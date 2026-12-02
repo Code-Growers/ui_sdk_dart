@@ -5052,3 +5052,216 @@ const _dateZeroDigits = <String, int>{
   "wara": 71904,
   "wcho": 123632,
 };
+
+const _regionWeekStarts = <String, int>{
+  "AF": 6,
+  "AG": 0,
+  "AS": 0,
+  "BD": 0,
+  "BH": 6,
+  "BR": 0,
+  "BS": 0,
+  "BT": 0,
+  "BW": 0,
+  "BZ": 0,
+  "CA": 0,
+  "CO": 0,
+  "DJ": 6,
+  "DM": 0,
+  "DO": 0,
+  "DZ": 6,
+  "EG": 6,
+  "ET": 0,
+  "GT": 0,
+  "GU": 0,
+  "HK": 0,
+  "HN": 0,
+  "ID": 0,
+  "IL": 0,
+  "IN": 0,
+  "IQ": 6,
+  "IR": 6,
+  "IS": 0,
+  "JM": 0,
+  "JO": 6,
+  "JP": 0,
+  "KE": 0,
+  "KH": 0,
+  "KR": 0,
+  "KW": 6,
+  "LA": 0,
+  "LY": 6,
+  "MH": 0,
+  "MM": 0,
+  "MO": 0,
+  "MT": 0,
+  "MV": 5,
+  "MX": 0,
+  "MZ": 0,
+  "NI": 0,
+  "NP": 0,
+  "OM": 6,
+  "PA": 0,
+  "PE": 0,
+  "PH": 0,
+  "PK": 0,
+  "PR": 0,
+  "PT": 0,
+  "PY": 0,
+  "QA": 6,
+  "SA": 0,
+  "SD": 6,
+  "SG": 0,
+  "SV": 0,
+  "SY": 6,
+  "TH": 0,
+  "TT": 0,
+  "TW": 0,
+  "UM": 0,
+  "US": 0,
+  "VE": 0,
+  "VI": 0,
+  "WS": 0,
+  "YE": 0,
+  "ZA": 0,
+  "ZW": 0,
+};
+
+final _localeWeekStarts = <String, int>{
+  for (final tag in (
+    "aa aaf aan aap aaq aax aaz abc abd abe abl abp abs abx abz aca ace acq acr acs acv acw adi adl "
+    "adn adr adw aeq af afs afz aga agf agi agj agk agn agr agt agu agv agy agz ahg ahh ahk aho ahr "
+    "aht aig aij aim ain aio aip air ait aiw ajz akb akc akg akl akz ale alj alk all alo alp alq alw "
+    "am ama amc ame amf ami amk amq amr ams amu amv ana anb and anl anm ano anp anq anr ans anu aoc "
+    "aol aos aot aoz apf apg aph api apj apk apl apm apn apt apu apv apw apx apy aqm aqn aqt aqz arh "
+    "ari arj ark arl arp arr ars aru arx as asb asc ase ash asi asl asn asr asu asy asz atc atd atj "
+    "atk atl atm atp atq atr ats att atw atx atz auq auu auw avo avs avv awa awe awh awn awr aws awt "
+    "awu awv awy axg ayc ayh ayn ayo ays ayt ayz azd azg azm azn azt azz bac bae bah baj bal ban bao "
+    "bap bay bbc bcd bcq bcr bdb bdc bdl bdv bdw bdx bdz bea bed bee bei bep beu bew bfb bfe bfg bfq "
+    "bft bfu bfw bfx bfy bfz bgb bgc bgd bgg bgi bgn bgp bgq bgr bgs bgv bgw bgy bgz bha bhb bhc bhd "
+    "bhe bhh bhi bhj bho bhp bhq bht bhu bhv bhw bhz bik biu biy bjf bji bjj bjn bjx bkd bkk bkl bkn "
+    "bkq bkr bks bku bkz bla blc bld blf blj blk bln bls blw blx blz bmj bmr bn bna bnc bnd bne bnf "
+    "bnj bnn bno bnq bns bnu bnv boa bob bor bpg bpo bpp bpq bpr bps bpv bpx bpy bpz bqb bqq bqr bra "
+    "brb brd brh brl bro brp brs brv brw brx bsa bsk bsm bsn bst bsu bsw btd bti btj btm btn bto bts "
+    "btv btw btx bty btz bue bug bup bve bvk bvt bvu bvv bvy bvz bwe bwg bwi bwo bwp bya byd byh byl "
+    "byw bzb bzi bzj bzk bzl bzn bzp bzq bzu caa cab cac cad caf cag cah cak caq car cay cbb cbc cbd "
+    "cbg cbk cbl cbn cbr cbs cbt cbu cbv cbw cby ccc ccd cce cco ccp ccr cde cdf cdh cdi cdj cdm cdz "
+    "cea ceb ceg cek cey cfm cgc cgk ch chb chd chf chh chj chl chn cho chp chq chr cht chw chx chy "
+    "chz cia cic cih cin cip ciw ciy cja cjh cjo ckn cku ckv ckz clc cle clh clj clk clm clo clt clu "
+    "cly cmi cml cmr cmt cna cnb cnh cni cnk cnl cns cnt cnw cob coc cod coe cog coh coj cok col com "
+    "coo coq cot cox coz cpa cpb cpc cps cpu cpy cr cra crd crf crg crj crk crl crm crn cro crv crx "
+    "crz csa csh csj csm cso css cst csv csw csy csz cta ctc ctd cte ctg cth ctl ctm ctn cto ctp cts "
+    "ctt ctu cty ctz cub cuc cuh cui cuj cuk cul cuo cup cut cux cuy cvg cvn cwb cya cyo czn czt dak "
+    "dal dao daq dav daw daz dbe dbf dbn dcc dcr ddw deh dei del dem den der des dgc dgr dhi dhn dho "
+    "dhw dig dih dij dis diy djo dka dkk dln dmk dml dmr dms dmu dmx dmy dna dni dnk dnt dnu dnv dnw "
+    "dny doi dok dov dox drc dre drn drq drs dru dry dsh dsn dso dtd dty dub due dug duh dul dun duo "
+    "dup duq dus duv duw duy dwk dwr dwz dyg dz dzl ebc ebk ebu eip ekg ekl eko eky elo emb emg emm "
+    "emp ems emu emw en enb end enl eno enr enx era ert erw esg esi ess esu esy etz eud eya eyo fau "
+    "fbl fif fil fla flh fly fmu fng fos frc frd fun gac gad gae gak gaq gas gau gax gay gbi gbj gbk "
+    "gbl gbm gct gdb gdg gdl gdq gdx gef geh gei ges gez ggg ghe ghk ghr ght gic gig git gjk gju gku "
+    "gmv gn gnb gnk gob goe gof goj gok gon gop goq gor gqn gra grs grt gru gta gu gub guc guh guk "
+    "gul gum gun guo guq guu guz gva gvc gvj gvo gvp gvr gwc gwd gwf gwi gwj gyl gym gyo gzn haa had "
+    "hae hai haj hak-Hant hap har has haw hax hbo hch hdy he heg hei hi hib hid hii hik hil hio hir hix "
+    "hji hkh hlb hlt hmr hmu hnd hne hnh hnj hnn hno hoc hoi hoj hop hov hoy hpo hra hrk hru hrx hti "
+    "hto htu hub huc hud hue hug huk hup hur hus hut huu huv huw hux huy hve hvn hvv hwc ibg ibl ibu "
+    "icr id ida idb ifa ifb ifk ifu ify ihb ihp ik ikt ila ilk ilo ilp ilu iml imr in inb ing inj "
+    "inn inp int ior iow iqu ire irh irn iru irx iry is isc isd ism itb itd iti itt itv itx ity itz "
+    "iu ivb ivv iw iwk iwo ixc ixl ja jaa jac jal jam jaq jau jax jbe jbj jbr jbt jda jdg jeb jee "
+    "jei jel jic jje jka jkm jmd jml jmn jmx jna jnd jnj jnl jns jog jpr jqr jrb jru jua jul jun jup "
+    "jur juy jv jvd jw jye kac kak kam kaq kav kaw kax kay kbb kbc kbg kbh kbi kbr kbu kbv kcd kck "
+    "kdn kdq kdt kdw kdy kee kei kek kev kex key kfa kfb kfc kfd kfe kff kfg kfh kfi kfk kfp kfq kfr "
+    "kfs kfu kfv kfw kfx kfy kgb kge kgj kgk kgp kgq kgr kgv kgw kgx kgy kha khc khd khe khf khh khn "
+    "khp khr kht khw ki kic kif kig kio kip kiq kix kiy kja kjb kjc kje kjg kjk kjl kjo kjp kjq kjr "
+    "kjt kju kjz kkb kkf kkg kkh kkl kkt kkv kkx kkz kla klb kle klg kli kll kln klr kls klw kly klz "
+    "km kmd kmj kmk kml kmm kmq kmt kmv kn knb knd kne knj knl knm knn knt knx ko kod kog kok koy "
+    "kpc kpd kpi kpj kpn kpq kps kpu kqe kqq kqu kqv kqy kqz kra krb kre krj krr kru krv krz ks ksc "
+    "ksk ksn ksu ksw ksx ksz ktb kte kti ktn ktq kts ktt ktw ktx kuc kuf kui kuk kuq kut kuu kuv kvb "
+    "kvd kvh kvl kvn kvo kvp kvq kvr kvt kvv kvw kvx kvy kvz kwa kwe kwh kwi kwk kwr kwt kxc kxf kxk "
+    "kxm kxo kxp kxq kxv kyb kyd kyh kyj kyk kyl kyn kyo kyr kyt kyu kyv kyw kyz kzb kzd kzf kzl kzm "
+    "kzp kzu kzv kzw kzx kzz laa lac lad lae lah lau law lax lbf lbj lbl lbm lbn lbo lbr lbw lbx lcc "
+    "lcd lce lcf lcl lcq lcs len lep lev lew lex ley lgi lgn lhh lhm lif lil lio liq liw lix lje lji "
+    "ljl ljp lkb lkd lkh lko lks lkt llb llg llm llq lmf lmh lmj lmk lmn lmq lmr lmw lmy lnd lo loa "
+    "loc loe lou lox loy lpe lpn lri lrk lrm lrn lrt lsd lsi lss lti ltn lto lts ltu lui luk luo lur "
+    "lus lut luu luy lvi lvu lwe lwg lwl lwt lya lzn maa mab mad mag mai maj mak mam maq mas mat mau "
+    "mav max maz mba mbb mbc mbd mbf mbi mbj mbl mbn mbp mbr mbs mbt mby mbz mca mcb mcd mce mcf mcg "
+    "mch mcl mco mdh mdr mdv mdx mdy mdz meh mej mer mez mfa mfb mfp mfx mfy mgf mgh mgk mgp mh mhc "
+    "mhm mhp mhq mhs mht mhu mhw mhx mhy mhz mia mib mic mie mig mih mii mik mil mim min mio mip miq "
+    "mir mit miu mix miy miz mjc mjd mjl mjq mjr mjt mju mjv mjw mjx mjy mjz mkb mke mki mkm mkn mks "
+    "mkx mky ml mlf mli mlk mlz mmb mmc mmh mmn mmv mnb mnd mni mnr mnu mnw mnx mny mnz mod moe mog "
+    "moh mok mom mop moq mot mov moy mpd mpe mpm mpq mpu mpw mpy mpz mqa mqc mqf mqg mqh mqi mqj mqk "
+    "mqn mqo mqp mqr mqs mqx mqy mr mra mrc mrd mrf mrg mrh mro mrr mrw mrx mry mrz msb msf msg msk "
+    "msl msm mso msp mss mt mta mtd mtg mth mtj mtn mto mtr mts mtu mtw mtx mui muk mus mut muu muv "
+    "muz mvd mve mvg mvp mvr mvs mvx mvy mvz mwl mwq mwr mws mwt mwv mww mxa mxb mxc mxd mxj mxn mxp "
+    "mxq mxs mxt mxv mxy mxz my myf myh myl mym myp myr myu myy mza mzi mzl mzo mzq mzr naa nab nae "
+    "nag nan-Hant nao naz nbc nbe nbi nbn nbq nbt nbu ncb ncd ncg nch nci ncj ncl ncq nct ncx ncz nd ndc "
+    "ndx ne nea nec neh neq ner new nez nfa ngh ngl ngt ngu nhc nhd nhe nhg nhi nhk nhm nhn nhp nhq "
+    "nhr nht nhv nhw nhx nhy nhz nia nij nil niq nir nit njb njh njm njn njo njs njz nkb nkd nkf nkh "
+    "nki nkj nks nlc nle nlk nlm nlq nlv nlx nma nme nmf nmh nmm nmn nmo nmq nmu nng nni nnj nnl nnp "
+    "nnt noa nod noe noi noj nok not npb npg nph npl npo nps npu npy nqm nqq nqy nr nre nri nsa nsb "
+    "nsk nsm nso nsq nst nsu nsy nsz ntp ntx nuc nuk nun nuz nv nwc nwx nxe nxg nxl nxx nyd nyf nyl "
+    "nyu nyw nzm obi obk obo obr oca ocu odk oia oj ojb ojc ojs ojw oka oki okm oko okz ola ole om "
+    "oma omc omg omp omr omt omu omx one oni ono onp onx ood oon oor opk opt opy or orc ore ort oru "
+    "orw orz osa osi otd ote oti otl otm otn otq ots ott otu otw otx oty otz oyd oym pa pab pad paf "
+    "pag pah pak pam pao par pas pav paw pax pay paz pbb pbe pbf pbg pbh pbm pbs pbv pca pcb pce pcf "
+    "pcg pch pci pcj pck pdc pdn pdo pdt pdu pea peb pee peg pei pel peq pev pey pgd pgg pgu phd phk "
+    "phl phm pho phr pht phu phw pi pia pib pid pig pij pim pio pir pka pkb pkh pko pkr pku plc ple "
+    "plh plk pll pln plo pls plu plv plw pmf pmh pmo pmq pmw pmx pmy pmz pnc pni pno pnp pns poc poe "
+    "pog poh poi pok pom poo poq pos pot pow ppi ppk ppl ppm pps pqm prf prh prk prq prr prt pru prx "
+    "psa pse psn pst psu pt pta pth ptn pto ptt ptu pua pub puc pud puf pui puj pum pur put puy pwm "
+    "pwn pwo pwr pww pxm pyn pyu pyx pyy pzh pzn qu qua qub quc quf qui quk qum qun qup qur quv qux "
+    "quy qva qvc qve qvh qvl qvm qvn qvo qvp qvs qvw qwa qwc qwh qws qwt qxa qxc qxh qxn qxo qxp qxt "
+    "qxu qxw qyp raa rab rac raf rag rah raj ram ran rav raw raz rbb rbk rbl reb rei rej rel rem ret "
+    "rgr rgu rhg ria ril rir riu rjg rji rjs rka rkb rki rkt rma rmh rmm rmz rng rnl rnn rob rol ror "
+    "row rtc rth rtw rwr ryu sa sab sac sae saj sao saq sas sat sau saw saz sbg sbl sbn sbr sbt sbu "
+    "sbx scf scg sch sck scl scp scs sct scu sd sda sdq sdr sdu sec see seh sei sek ser set seu sez "
+    "sfe sgb sgc sgd sge sgj sgm sgp sgt sgu sgw shb shd she shg shh shn shp shs sht sid sii sik sip "
+    "sis sja sjb sjl sjm sjp sjw ska skb skd skf skh ski skj skn sko skr skv skx skz slc slg slh slj "
+    "slm sln slp slu sly slz sm smk sml smp smr smt smu smw sn sni snl snn sno snu soa sob soi sou "
+    "spb spc spi spn spo spq spr spt spv sqq sqt squ srb sre srg sri srl srs srt sru srv srw srx ss "
+    "ssb sse ssf ssn ssq sss st stb ste sto stp str stv su suc suq sut suv suy suz sve swo swr sws "
+    "swt swu swv swx sxb sxn sxr sya syb syl syo syw szb szn szp szw szy ta taa tac tad tae taf taj "
+    "tao tar tau tav tay tba tbk tbl tbn tbp tbu tbw tby tca tcb tce tcf tcg tcm tcn tco tcp tcq tcu "
+    "tcw tcx tcy tcz tdb tdc tdg tdh tdi tdj tdn tds tdy te tec tee ten tep ter tes tev tew tfn tfo "
+    "tfr tft tg-Arab tga tge tgf tgh tgj tgn tgt tgv tgx th the thf thh thi thk thl thm thp thq thr ths "
+    "tht ti tij til tip tis tit tiu tix tiy tjg tjl tka tkb tke tkf tkt tku tkx tl tla tlb tlc tld "
+    "tlg tli tlk tln tlp tlq tlt tlu tlv tme tmf tmg tmj tml tmn tmr tmu tmz tn tnb tnc tnd tni tnm "
+    "tnq tnt tnv tnw toc toh toj tol tom too top tos tow toy tpc tpe tpf tpg tpj tpk tpl tpn tpp tpr "
+    "tpt tpu tpx tpy tqb tqn tqt tqw trc tre trf trg tro trp trq trr trs trt trv trw try trz ts tsb "
+    "tsc tsg tsi tsj tsu tsz ttc tth tti ttk ttm ttn tto ttp tts tty ttz tub tud tue tuf tuj tun tuo "
+    "tus tuu tuv tux tuy tve tvm tvn tvo tvs tvt tvw tvx twa twb twe twf twg twl twm two twr twt twu "
+    "twx twy txe txi txm txn txo txq txs txt txu tyn tyu tzh tzj tzn tzo uam ubl udg udj ues ugo uhn "
+    "uka uki ukk ulf ulm ulu ulw uma umn umo ums und unk unm unr unx unz uon ur ura urb urk urn urp "
+    "uru ury urz ush usi usp ute vaa vah vap var vas vav vay vbb vbk ve veo vgr vjk vkk vkl vkm vko "
+    "vkp vkt vmc vmd vme vmj vmk vmm vmp vmq vmr vms vmw vmx vmy vmz vto waa wac wad waf wah wai wal "
+    "wam war was wau waw wba wbb wbe wbl wbq wbr wbw wca wdt weo wet weu wew wfg wgo wha whk whu wic "
+    "win wir wiy wkd wle wli wlo wlw wmd wme wmm wms wmw wne wng wnk wno wnw wod woi woo wor wow wpc "
+    "wrp wru wrx wsa wsg wsu wti wtm wtw wul wuy wyn wyr xai xaj xak xam xan xat xau xav xaw xay xbr "
+    "xbw xch xdy xeg xem xer xet xh xhe xhm xii xin xir xis xiy xka xkd xke xkf xkl xkn xkq xkr xks "
+    "xkv xkw xkz xmc xmm xmo xmt xmx xmz xna xnb xnn xnq xnr xnt xod xok xoo xor xpk xpn xpo xpq xra "
+    "xre xri xsa xsb xse xsq xsr xsu xsy xta xtb xtd xte xti xtj xtl xtm xtn xtp xts xtt xtu xtw xty "
+    "xub xuj xwa xwr xxk xxr xxt xyl xzp yaa yab yac yad yae yak yan yao yaq yar yau yaw ybh ybi ybn "
+    "ycn ycr ydg yea yet yeu yey yhd yim yir yka yki yli yme ymk ymn ynu yog yoi yok yoy yrl yro yrs "
+    "yua yuc yud yue yuf yui yum yup yur yva yvt ywn zaa zab zac zad zae zaf zam zao zap zaq zar zas "
+    "zat zau zav zaw zax zay zbt zca zh-Bopo zh-Hanb zh-Hant zka zkd zkp zoc zoh zom zoo zoq zor zos zpa zpb zpc "
+    "zpd zpe zpf zpg zph zpi zpj zpk zpl zpm zpn zpo zpp zpq zpr zps zpt zpu zpv zpw zpx zpy zpz zrg "
+    "zrs zsr zte ztg ztl ztm ztn ztp ztq zts ztt ztu ztx zty zu zun zwa zyp"
+  ).split(' ')) tag: 0,
+  for (final tag in (
+    "aao abv acm acx acz adf ae aec aee afb aii aiq akk amw apc apd ar arc arq arz ask atn auj avd "
+    "avl ayl ayp az-Arab azb bdi bej bhm bjm bqi brk bsh ckb cop daj dec def dgl dil egy esh fa fay faz "
+    "fia fvr gbz gha glh glk gwt gza gzi hac haz hbn hoh hrz hss isk jat jbn jle jum kab kcp kcy kec "
+    "keg kfm kgo kho kib kko klj kmz kqd ktl ku-Arab lhs liu lki lmd lrc lrl lro lsa luv luz mhj mid mls "
+    "mnj mor myz mzn nli ntz nyi nyq oar obm otr pal pbt peo phv prc prd ps psh psi qxq rdb rmt sdb "
+    "sdf sdg sdh sgr sgy shj shm shv shw shy siy siz smy sqo srz sts syn syr tag taz tbi teq tey thv "
+    "tic tjo tks tov tra trm udu uga und-Arab und-Armi und-Avst und-Copt und-Egyp und-Elym und-Hatr und-Mand und-Merc und-Mero und-Nbat und-Palm und-Phli und-Prti und-Syrc und-Ugar "
+    "und-Xpeo und-Xsux uz-Arab uzs vaf vmh wbk wsv xkc xkj xkp xly xmr xnz xom xpr xtc xtq xvi zag zmo zum"
+  ).split(' ')) tag: 6,
+  for (final tag in (
+    "dv und-Diak und-Thaa"
+  ).split(' ')) tag: 5,
+  for (final tag in (
+    "en-Shaw pal-Phlp und-Adlm und-Aghb und-Armn und-Bamu und-Bass und-Brai und-Cari und-Cham und-Chrs und-Cpmn und-Cprt und-Cyrl und-Dupl und-Elba und-Gara und-Geor und-Glag und-Goth und-Grek und-Hani und-Hans und-Hluw "
+    "und-Hung und-Ital und-Kits und-Lina und-Linb und-Lisu und-Lyci und-Lydi und-Mani und-Marc und-Medf und-Mend und-Mong und-Nkoo und-Ogam und-Orkh und-Osma und-Ougr und-Perm und-Phag und-Phlp und-Phnx und-Plrd und-Runr "
+    "und-Shaw und-Sinh und-Sogd und-Sogo und-Soyo und-Tale und-Talu und-Tang und-Tavt und-Tfng und-Tibt und-Todr und-Vaii und-Vith und-Yezi und-Yiii und-Zanb yue-Hans"
+  ).split(' ')) tag: 1,
+};

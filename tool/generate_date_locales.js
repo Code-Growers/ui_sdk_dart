@@ -1,7 +1,8 @@
 // Generate with Mozilla's SpiderMonkey shell (Firefox 145.0 jsshell) and
-// Unicode CLDR 48.1.0 cldr-core/availableLocales.json. Run from the repo root:
-// js tool/generate_date_locales.js availableLocales.json > packages/ui_sdk_core/lib/src/date_locale_data.dart
-const { availableLocales } = JSON.parse(read(scriptArgs[0]));
+// an unpacked Unicode cldr-core 48.1.0 package. Run from the repo root:
+// js tool/generate_date_locales.js path/to/cldr-core > packages/ui_sdk_core/lib/src/date_locale_data.dart
+const cldr = (name) => JSON.parse(read(scriptArgs[0] + "/" + name + ".json"));
+const { availableLocales } = cldr("availableLocales");
 const locales = Intl.DateTimeFormat.supportedLocalesOf(availableLocales.full);
 const sample = new Date(Date.UTC(2026, 9, 16));
 const field = { year: "Y", month: "M", day: "D" };
@@ -395,6 +396,38 @@ for (const system of Intl.supportedValuesOf("numberingSystem")) {
   ) {
     output.push("  " + literal(system) + ": " + zero + ",");
   }
+}
+const { firstDay } = cldr("supplemental/weekData").supplemental.weekData;
+const days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const regionDay = (region) => days.indexOf(firstDay[region] ?? firstDay["001"]);
+output.push("};", "", "const _regionWeekStarts = <String, int>{");
+for (const region of Object.keys(firstDay)) {
+  if (/^[A-Z]{2}$/.test(region) && regionDay(region) !== 1) {
+    output.push("  " + literal(region) + ": " + regionDay(region) + ",");
+  }
+}
+output.push("};", "", "final _localeWeekStarts = <String, int>{");
+const byDay = new Map();
+const likely = cldr("supplemental/likelySubtags").supplemental.likelySubtags;
+for (const key of Object.keys(likely)) {
+  const locale = new Intl.Locale(key);
+  if (locale.region) continue;
+  const day = regionDay(locale.maximize().region);
+  const fallback = locale.script
+    ? regionDay(new Intl.Locale(locale.language ?? "und").maximize().region)
+    : 1;
+  if (day !== fallback) {
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push(key);
+  }
+}
+for (const [day, tags] of byDay) {
+  output.push("  for (final tag in (");
+  for (let i = 0; i < tags.length; i += 24) {
+    const end = i + 24 < tags.length ? " " : "";
+    output.push("    " + literal(tags.slice(i, i + 24).join(" ") + end));
+  }
+  output.push("  ).split(' ')) tag: " + day + ",");
 }
 output.push("};", "");
 print(output.join("\n").trimEnd());

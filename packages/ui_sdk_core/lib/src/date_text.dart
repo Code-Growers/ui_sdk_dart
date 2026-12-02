@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:intl/locale.dart' as intl;
 
 import 'calendar.dart' show CalendarNameFormat, isoDay, parseCivilDate;
 
@@ -109,7 +110,8 @@ class DateTextFormat {
     RangeError.checkValueInInterval(day, 1, 31, 'day');
     return _name(_longRules.dayPatterns, day - 1).replaceAllMapped(
       _longToken,
-      (match) => _formatNumber(day.toString().padLeft(match[1] == 'dd' ? 2 : 1, '0')),
+      (match) =>
+          _formatNumber(day.toString().padLeft(match[1] == 'dd' ? 2 : 1, '0')),
     );
   }
 
@@ -266,6 +268,26 @@ class DateTextFormat {
     }
     return dateOf(order);
   }
+}
+
+const _weekdayCodes = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+final _firstDayExtension = RegExp(r'-u(?:-[a-z0-9]{2,8})*?-fw-([a-z]{3})\b');
+
+/// The locale's first weekday, counting Sunday as zero. A Unicode fw
+/// extension overrides the region's CLDR settings.
+int firstDayOfWeek([String? locale]) {
+  final tag = intl.Locale.tryParse(
+    (locale ?? Intl.getCurrentLocale()).replaceAll('_', '-'),
+  );
+  if (tag == null) return 1;
+  final override = _firstDayExtension.firstMatch(tag.toLanguageTag())?.group(1);
+  if (override != null && _weekdayCodes.contains(override))
+    return _weekdayCodes.indexOf(override);
+  final region = tag.countryCode;
+  if (region != null) return _regionWeekStarts[region] ?? 1;
+  return _localeWeekStarts['${tag.languageCode}-${tag.scriptCode}'] ??
+      _localeWeekStarts[tag.languageCode] ??
+      1;
 }
 
 /// Reads a date someone typed into a local date field.

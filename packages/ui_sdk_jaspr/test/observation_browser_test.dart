@@ -705,7 +705,8 @@ void main() {
     'date picker restores ranges and one-time codes stay redacted throughout history',
     (tester) async {
       final registry = ObservationRegistry(), history = SdkHistory(registry);
-      final otp = OtpController(), picker = DatePickerController(range: true);
+      final otp = OtpController();
+      final picker = DatePickerController(range: true, locale: 'de');
       tester.pumpComponent(
         SdkObservationScope(
           registry: registry,
@@ -732,7 +733,11 @@ void main() {
         ]),
       ]);
       expect(result.status, AgentStatus.completed);
-      expect(picker.text(1), '2026-05-11');
+      expect(picker.text(1), '11.05.2026');
+      expect(registry.snapshot(query: 'Period').single.state['value'], [
+        '2026-05-08',
+        '2026-05-11',
+      ]);
       expect(history.seek(1), true);
       expect(picker.value, isEmpty);
       expect(history.seek(0), false);

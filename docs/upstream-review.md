@@ -23,6 +23,7 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | `01f5485`, `919ea82` | Agent Token Input validates every segment before replacing content. Image Cropper requires finite numeric edges before it applies crop bounds. |
 | `21919d1` | Shortcut hints use Apple modifier order. This landed after dev.3. |
 | `6c7715a` | Rating controller and agent writes validate the score against the star step. Close fractional values resolve to the rendered radio score. |
+| `1b9191a` | Navigation Menu agent queries list panel triggers, resolve their unique labels and refuse plain links or unknown panel values. |
 
 ## Applicable gaps
 
@@ -34,7 +35,6 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | `433b764`, `8f985e9`, `c29512e`, `12af339` | Jaspr browser tests cover duplicate radio and checkbox group labels inside fieldsets, including private legend descendants. Verify names from label references for these groups and names for singleton trees, empty inputs and popup bodies. |
 | `9945702`, `0f7dffc`, `df2999f` | Check observation order after reordering components and parts, and prove that a shared popup is attributed to the row that opened it. |
 | `87353ee`, `795748d` | Check ancestor expansion when the current Tree item arrives late. Dart trees consume data and explicit branch flags, so composed React part registration has no direct Dart API. |
-| `1b9191a` | Verify Navigation Menu values for ordinary links with no corresponding panel. |
 | `0227ad1`, `708ac1d`, `add5b6a` | Verify first paint for previously hidden content, nesting of initially open overlays and measurement after Carousel resize. |
 | `51bada0`, `35162ea`, `021d538` | Verify date-segment selection contrast, single empty-results announcements and native reset with composed Jaspr form controls. |
 | `1991657` | Measure Dart virtualizer work after one row's dimensions change before deciding whether to carry over the update algorithm. |

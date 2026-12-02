@@ -230,10 +230,19 @@ class NavigationMenuController with ControllerNotifications {
       this,
       component: 'navigation-menu',
       key: 'value',
+      items: () => [
+        for (final item in items)
+          if (item.href == null)
+            AgentItem(item.id, item.label, disabled: item.disabled),
+      ],
       read: () => value,
       label: label,
       resolveSections: resolveSections,
       action: 'setValue',
+      normalizeValue: (input) {
+        if (input is! String || item(input) != null) return input;
+        return items.where((i) => i.href == null && i.label == input).singleOrNull?.id ?? input;
+      },
       write: setValue,
       locked: () => false,
       extraActions: () => {

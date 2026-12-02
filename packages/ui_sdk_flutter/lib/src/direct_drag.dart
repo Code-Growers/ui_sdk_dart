@@ -1,0 +1,102 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+/// Participates in Flutter's gesture arena as soon as the controller considers
+/// the press a drag. A child tap can still win on an ordinary release.
+class DirectDragSurface extends StatelessWidget {
+  const DirectDragSurface({
+    super.key,
+    required this.start,
+    required this.move,
+    required this.end,
+    required this.child,
+  });
+  final bool Function(PointerDownEvent) start;
+  final bool Function(PointerMoveEvent) move;
+  final void Function(bool cancelled) end;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RawGestureDetector(
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true,
+    gestures: {
+      _DirectDrag: GestureRecognizerFactoryWithHandlers<_DirectDrag>(
+        _DirectDrag.new,
+        (recognizer) => recognizer
+          ..start = start
+          ..move = move
+          ..end = end,
+      ),
+    },
+    child: child,
+  );
+}
+
+class _DirectDrag extends OneSequenceGestureRecognizer {
+  _DirectDrag()
+    : super(allowedButtonsFilter: (buttons) => buttons == kPrimaryButton);
+  late bool Function(PointerDownEvent) start;
+  late bool Function(PointerMoveEvent) move;
+  late void Function(bool cancelled) end;
+  int? _pointer;
+  bool _dragged = false;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    if (_pointer != null || !start(event)) return;
+    _pointer = event.pointer;
+    _dragged = false;
+    HardwareKeyboard.instance.addHandler(_key);
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleNonAllowedPointer(PointerDownEvent event) {}
+
+  bool _key(KeyEvent event) {
+    if (event.logicalKey != LogicalKeyboardKey.escape || event is KeyUpEvent)
+      return false;
+    _finish(cancelled: true);
+    return true;
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event.pointer != _pointer) return;
+    if (event is PointerMoveEvent && move(event) && !_dragged) {
+      _dragged = true;
+      resolve(GestureDisposition.accepted);
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _finish(cancelled: event is PointerCancelEvent);
+    }
+  }
+
+  void _finish({required bool cancelled}) {
+    final pointer = _pointer;
+    if (pointer == null) return;
+    _pointer = null;
+    HardwareKeyboard.instance.removeHandler(_key);
+    stopTrackingPointer(pointer);
+    resolve(
+      _dragged ? GestureDisposition.accepted : GestureDisposition.rejected,
+    );
+    end(cancelled);
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    if (pointer == _pointer) _finish(cancelled: true);
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {}
+  @override
+  String get debugDescription => 'direct drag';
+  @override
+  void dispose() {
+    _finish(cancelled: true);
+    super.dispose();
+  }
+}

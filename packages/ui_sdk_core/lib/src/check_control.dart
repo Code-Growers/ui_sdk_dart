@@ -138,6 +138,7 @@ class CheckboxGroupController with ControllerNotifications {
     ValueObservationBinding<List<String>> binding,
     ObservationRegistry? registry, {
     required String label,
+    List<String> Function()? resolveSections,
     bool Function()? inheritedDisabled,
   }) {
     binding.bind(
@@ -146,6 +147,7 @@ class CheckboxGroupController with ControllerNotifications {
       component: 'checkbox-group',
       key: 'value',
       label: label,
+      resolveSections: resolveSections,
       action: 'setValue',
       read: () => value,
       write: setValue,

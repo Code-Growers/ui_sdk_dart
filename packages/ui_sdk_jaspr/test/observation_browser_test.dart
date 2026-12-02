@@ -112,6 +112,81 @@ void main() {
     expect(pressed, ['payment', 'draft', 'draft']);
   });
 
+  Future<void> setShippingStatus(
+    ClientTester tester, {
+    required Component billing,
+    required Component shipping,
+    required Object value,
+  }) async {
+    final registry = ObservationRegistry();
+    Component area(String name, Component group) => fieldset([
+      legend([
+        .text(name),
+        span(attributes: {'data-agent-secret': ''}, [.text('Private detail')]),
+      ]),
+      group,
+    ]);
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: div([area('Billing', billing), area('Shipping', shipping)]),
+      ),
+    );
+    await pumpEventQueue();
+    expect(
+      registry.snapshot(query: 'Status').map((entry) => entry.qualifiedLabel),
+      unorderedEquals(['Billing > Status', 'Shipping > Status']),
+    );
+    expect(registry.snapshot(query: 'Private detail'), isEmpty);
+    Future<AgentStatus> setStatus(String target) async => (await registry.act([
+      AgentStep(target, 'setValue', [value]),
+    ])).status;
+    expect(await setStatus('Status'), AgentStatus.ambiguous);
+    expect(await setStatus('Shipping > Status'), AgentStatus.completed);
+  }
+
+  testClient('fieldset legends qualify radio group actions', (tester) async {
+    final billing = RadioController(['ready']);
+    final shipping = RadioController(['ready']);
+    Component group(String id, RadioController<String> controller) =>
+        SdkRadioGroup<String>(
+          id: id,
+          label: 'Status',
+          controller: controller,
+          itemBuilder: (value, _) => .text(value),
+        );
+    await setShippingStatus(
+      tester,
+      billing: group('billing-radio', billing),
+      shipping: group('shipping-radio', shipping),
+      value: 'ready',
+    );
+    expect(billing.value, isNull);
+    expect(shipping.value, 'ready');
+  });
+
+  testClient('fieldset legends qualify checkbox group actions', (tester) async {
+    const choices = [CheckboxChoice('ready', 'Ready')];
+    final billing = CheckboxGroupController(choices);
+    final shipping = CheckboxGroupController(choices);
+    await setShippingStatus(
+      tester,
+      billing: SdkCheckboxGroup(
+        id: 'billing-checks',
+        label: 'Status',
+        controller: billing,
+      ),
+      shipping: SdkCheckboxGroup(
+        id: 'shipping-checks',
+        label: 'Status',
+        controller: shipping,
+      ),
+      value: ['ready'],
+    );
+    expect(billing.value, isEmpty);
+    expect(shipping.value, ['ready']);
+  });
+
   testClient('qualified SDK actions reveal the right unmounted control', (
     tester,
   ) async {

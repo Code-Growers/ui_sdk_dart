@@ -1,5 +1,6 @@
 import 'primitive.dart';
 import 'choice_indicator.dart';
+import 'dom_observation.dart' show nativeObservationSections;
 import 'fieldset_state.dart';
 import 'package:jaspr/dom.dart' as dom show label;
 import 'package:jaspr/dom.dart';
@@ -49,9 +50,9 @@ class SdkRadioGroup<T extends Object> extends StatefulComponent {
 
 class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
     with FieldsetState<SdkRadioGroup<T>> {
+  final root = GlobalNodeKey<web.HTMLElement>();
   @override
-  web.HTMLElement? get fieldsetControl =>
-      web.document.getElementById(component.id) as web.HTMLElement?;
+  web.HTMLElement? get fieldsetControl => root.currentNode;
 
   final observation = ValueObservationBinding<T?>();
 
@@ -217,8 +218,10 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
       write: m.setValue,
       locked: () => m.disabled || m.readOnly || fieldsetDisabled,
       label: component.label,
+      resolveSections: () => nativeObservationSections(root.currentNode),
     );
     return div(
+      key: root,
       id: component.id,
       attributes: {
         'role': 'radiogroup',

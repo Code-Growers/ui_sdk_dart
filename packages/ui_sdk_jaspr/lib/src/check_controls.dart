@@ -1,4 +1,5 @@
 import 'choice_indicator.dart';
+import 'dom_observation.dart' show nativeObservationSections;
 import 'fieldset_state.dart';
 import 'primitive.dart';
 import 'dart:async';
@@ -355,9 +356,9 @@ class SdkCheckboxGroup extends StatefulComponent {
 
 class _CheckboxGroup extends State<SdkCheckboxGroup>
     with FieldsetState<SdkCheckboxGroup> {
+  final root = GlobalNodeKey<web.HTMLElement>();
   @override
-  web.HTMLElement? get fieldsetControl =>
-      web.document.getElementById(component.id) as web.HTMLElement?;
+  web.HTMLElement? get fieldsetControl => root.currentNode;
   final observation = ValueObservationBinding<List<String>>();
   CheckboxGroupController get c => component.controller;
   final proxy = GlobalNodeKey<web.HTMLInputElement>();
@@ -420,10 +421,12 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
       observation,
       SdkObservationScope.of(context),
       label: component.label,
+      resolveSections: () => nativeObservationSections(root.currentNode),
       inheritedDisabled: () => fieldsetDisabled,
     );
     final w = component;
     return div(
+      key: root,
       id: w.id,
       attributes: {
         'role': 'group',

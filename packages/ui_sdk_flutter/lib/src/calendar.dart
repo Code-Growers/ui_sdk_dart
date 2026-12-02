@@ -1,7 +1,9 @@
 import 'select.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
 import 'controller_view.dart';
 
@@ -12,11 +14,12 @@ class SdkCalendar extends StatefulWidget {
     CalendarLabels? labels,
     this.dayBuilder,
     this.observe = true,
+    this.autofocus = false,
     this.label,
     this.monthSelectLabel,
     this.yearSelectLabel,
   }) : _labels = labels;
-  final bool observe;
+  final bool observe, autofocus;
   final String? label;
   final String? monthSelectLabel, yearSelectLabel;
   final CalendarController controller;
@@ -30,6 +33,12 @@ class SdkCalendar extends StatefulWidget {
 class _CalendarState extends State<SdkCalendar> {
   final nodes = <DateTime, FocusNode>{};
   CalendarController get c => widget.controller;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autofocus) restoreDayFocus();
+  }
+
   @override
   void dispose() {
     for (final node in nodes.values) {

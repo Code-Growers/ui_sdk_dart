@@ -35,9 +35,22 @@ void main() {
       ) as web.HTMLInputElement;
       expect(editor.value, '07.12.2026');
       expect(editor.placeholder, 'TT.MM.JJJJ');
-      (web.document.getElementById('language-trigger') as web.HTMLElement)
-          .click();
+      editor.focus();
+      editor.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: 'ArrowDown',
+            altKey: true,
+            bubbles: true,
+            cancelable: true,
+          ),
+        ),
+      );
+
       await pumpEventQueue();
+      expect(picker.isOpen, true);
+      expect(web.document.activeElement?.id, 'language-calendar-2026-12-07');
       expect(picker.calendar.weekStartsOn, 1);
       expect(
         web.document.querySelector('[role=grid]')!.getAttribute('aria-label'),

@@ -219,6 +219,12 @@ class _PickerState extends State<SdkDatePicker> {
               if (key.key == 'Enter') {
                 key.preventDefault();
                 c.commit(i);
+              } else if (key.key == 'ArrowDown' &&
+                  key.altKey &&
+                  !c.isOpen &&
+                  !c.calendar.disabled) {
+                key.preventDefault();
+                withChangeSource(ChangeSource.keyboard, () => c.setOpen(true));
               }
             },
           },

@@ -105,9 +105,6 @@ class _PickerState extends State<SdkDatePicker> {
       sheetActive = popupPresentsAsSheet(context, widget.presentation);
       portal.show();
       completeDisclosure(true);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && c.isOpen) popup.requestFocus();
-      });
     } else if (!c.isOpen && portal.isShowing) {
       portal.hide();
       completeDisclosure(false);
@@ -176,16 +173,28 @@ class _PickerState extends State<SdkDatePicker> {
         enabled: !c.calendar.disabled,
         child: SizedBox(
           width: 160,
-          child: EditableText(
-            controller: editors[i],
-            focusNode: nodes[i],
-            style: DefaultTextStyle.of(context).style,
-            cursorColor: const Color(0xff222222),
-            backgroundCursorColor: const Color(0xff888888),
-            readOnly: c.calendar.readOnly || c.calendar.disabled,
-            keyboardType: TextInputType.datetime,
-            onChanged: (s) => c.edit(i, s),
-            onSubmitted: (_) => c.commit(i),
+          child: CallbackShortcuts(
+            bindings: {
+              if (!c.isOpen && !c.calendar.disabled)
+                const SingleActivator(
+                  LogicalKeyboardKey.arrowDown,
+                  alt: true,
+                ): () => withChangeSource(
+                  ChangeSource.keyboard,
+                  () => c.setOpen(true),
+                ),
+            },
+            child: EditableText(
+              controller: editors[i],
+              focusNode: nodes[i],
+              style: DefaultTextStyle.of(context).style,
+              cursorColor: const Color(0xff222222),
+              backgroundCursorColor: const Color(0xff888888),
+              readOnly: c.calendar.readOnly || c.calendar.disabled,
+              keyboardType: TextInputType.datetime,
+              onChanged: (s) => c.edit(i, s),
+              onSubmitted: (_) => c.commit(i),
+            ),
           ),
         ),
       ),
@@ -311,6 +320,7 @@ class _PickerState extends State<SdkDatePicker> {
                               PopupTapScope(
                                 group: this,
                                 child: SdkCalendar(
+                                  autofocus: true,
                                   observe: false,
                                   controller: c.calendar,
                                   labels: widget.labels,

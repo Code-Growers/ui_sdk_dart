@@ -5,6 +5,36 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'Alt+Down in a date field focuses the calendar day for keyboard selection',
+    (tester) async {
+      final c = DatePickerController(initial: [DateTime.utc(2026, 12, 7)]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff222222),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: SdkDatePicker(label: 'Release', controller: c),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(EditableText));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(c.isOpen, true);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(c.calendar.focused, DateTime.utc(2026, 12, 8));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(c.value, [DateTime.utc(2026, 12, 8)]);
+      expect(c.isOpen, false);
+    },
+  );
+  testWidgets(
     'inherited language updates the editor and keeps unfinished typing',
     (tester) async {
       final c = DatePickerController(initial: [DateTime.utc(2026, 12, 7)]);

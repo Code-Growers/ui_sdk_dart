@@ -80,6 +80,7 @@ Both renderers expose an overlay host for imperative notifications, queued confi
 
 | Family | Verified behavior | Open parity work |
 | --- | --- | --- |
+| Canvas viewport | Shared coordinate conversion, bounded zoom, fit and reveal with per-side padding. Jaspr and Flutter surfaces support pan, pinch, wheel and keyboard input. Chrome and Firefox verify offscreen scroll targets in LTR and RTL. Flutter tests cover child activation and focus reveal. | Physical trackpad and screen reader verification |
 | Combobox and Autocomplete | Controlled disclosure and text, grouped recent options, ranked fuzzy or custom filtering, bounded navigation, IME-aware asynchronous results, multi-value caps, custom typed values, modal sheet and anchored editing, configurable outside press behavior, external HTML forms, portal targets, transition completion and Flutter validation, save and reset | Native IME verification |
 | Segmented Control | Single selection, both arrow axes, disabled items, web form reset and submission, measured web indicator direction and animated Flutter indicator geometry | Indicator geometry under rotated ancestors and controlled form restoration |
 | OTP Input | A single editor, Unicode NFKC and mixed-script decimal paste, selected-slot replacement, invalid input rejection, completion callbacks, web form reset and submission | Native clipboard and undo attribution, installed password-manager extension verification |

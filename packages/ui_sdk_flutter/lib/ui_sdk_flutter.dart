@@ -1,3 +1,4 @@
+export 'src/canvas_viewport.dart';
 export 'src/overlay_host.dart';
 import 'src/disclosure_panel.dart';
 import 'src/primitive.dart';

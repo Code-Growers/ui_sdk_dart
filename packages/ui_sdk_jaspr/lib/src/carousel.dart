@@ -129,10 +129,13 @@ class _Carousel extends State<SdkCarousel> {
 
   late int page;
   late int visibleCount;
+  double? positionedExtent;
   void position([double? restored]) {
     final v = viewport;
-    if (v == null || extent == 0 || c.disabled) return;
-    final offset = restored ?? (c.rotatesTrack ? extent : c.offsetFor(extent));
+    final size = extent;
+    if (v == null || size == 0 || c.disabled) return;
+    positionedExtent = size;
+    final offset = restored ?? (c.rotatesTrack ? size : c.offsetFor(size));
     if (c.vertical) {
       v.scrollTop = offset;
     } else {
@@ -191,6 +194,7 @@ class _Carousel extends State<SdkCarousel> {
     settled?.cancel();
     resize?.disconnect();
     resize = null;
+    positionedExtent = null;
     observed.clear();
     slideNodes.clear();
     intersection?.disconnect();
@@ -235,6 +239,13 @@ class _Carousel extends State<SdkCarousel> {
     settled?.cancel();
     settled = Timer(const Duration(milliseconds: 100), () {
       if (!mounted || extent == 0 || viewport == null) return;
+      // A resize can scroll the track before its observer has positioned the
+      // current page at the new size. That scroll is not a drag to a new page.
+      if (extent != positionedExtent) {
+        measure();
+        position();
+        return;
+      }
       final offset = c.vertical
           ? viewport!.scrollTop
           : viewport!.scrollLeft.abs();

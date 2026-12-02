@@ -1,12 +1,72 @@
 @TestOn('browser')
 library;
 
+import 'dart:js_interop_unsafe';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
+import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'a resize scroll arriving before its observer keeps the current loop slide',
+    (tester) async {
+      // Defer observation so the scroll settlement sees the new viewport first.
+      final observer = globalContext.getProperty<JSObject>(
+        'ResizeObserver'.toJS,
+      );
+      final prototype = observer.getProperty<JSObject>('prototype'.toJS);
+      final key = 'observe'.toJS,
+          original = prototype.getProperty<JSFunction>('observe'.toJS);
+      prototype.setProperty(key, ((JSAny? _) {}).toJS);
+      addTearDown(() => prototype.setProperty(key, original));
+      final changes = <int>[];
+      final c = CarouselController(
+        slideCount: 4,
+        loop: true,
+        onPageChange: (event) => changes.add(event.value),
+      );
+      tester.pumpComponent(
+        div(
+          id: 'resize-wrap',
+          attributes: {'style': 'width:360px'},
+          [
+            SdkCarousel(
+              id: 'resize-loop',
+              label: 'Slides',
+              controller: c,
+              slideBuilder: (i) => span([.text('Card $i')]),
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      c.step(1);
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      final viewport = web.document.getElementById(
+        'resize-loop-viewport',
+      ) as web.HTMLElement;
+      final slide = web.document.getElementById('resize-loop-slide-1')!;
+      expect(viewport.scrollLeft, closeTo(360, 1));
+      viewport.style.scrollSnapType = 'none';
+      (web.document.getElementById(
+        'resize-wrap',
+      ) as web.HTMLElement).style.width = '180px';
+      viewport.scrollLeft = 360;
+      viewport.dispatchEvent(web.Event('scroll'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(c.page, 1);
+      expect(changes, [1]);
+      expect(viewport.scrollLeft, closeTo(180, 1));
+      expect(
+        slide.getBoundingClientRect().left,
+        closeTo(viewport.getBoundingClientRect().left, 1),
+      );
+    },
+  );
+
   for (final measured in [false, true]) {
     testClient(
       'hidden loop slides leave paging and keep their original nodes (measured=$measured)',

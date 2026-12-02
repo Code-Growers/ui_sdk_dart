@@ -82,11 +82,14 @@ String? primitiveObservationName(Map<String, Set<web.HTMLElement>> parts) {
   }
 
   String? resolve({required bool shownOnly}) {
-    web.HTMLElement? own(String slot) => parts[slot]
+    web.HTMLElement? own(String slot, {bool inPanel = false}) => parts[slot]
         ?.where(
           (node) =>
               (!shownOnly || composedClosest(node, '[hidden]') == null) &&
-              !panels.any((panel) => panel != node && panel.contains(node)) &&
+              (inPanel ||
+                  !panels.any(
+                    (panel) => panel != node && panel.contains(node),
+                  )) &&
               !items.any((item) => item.contains(node)),
         )
         .singleOrNull;
@@ -98,8 +101,8 @@ String? primitiveObservationName(Map<String, Set<web.HTMLElement>> parts) {
         named('group') ??
         nameOf(root) ??
         named('input', allowText: true) ??
-        named('title', allowText: true) ??
-        named('heading', allowText: true) ??
+        nameOf(own('title', inPanel: true), allowText: true) ??
+        nameOf(own('heading', inPanel: true), allowText: true) ??
         named('trigger', allowText: true);
     if (primary != null) return primary;
     if (root?.matches('button, [role=button]') == true) {

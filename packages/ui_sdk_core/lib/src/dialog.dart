@@ -48,6 +48,7 @@ class DialogController<P, R> with ControllerNotifications {
     ValueObservationBinding<bool> binding,
     ObservationRegistry? registry, {
     required String label,
+    String? Function()? resolveLabel,
     List<String> Function()? resolveSections,
     String? Function()? resolveRow,
     P? payload,
@@ -59,6 +60,7 @@ class DialogController<P, R> with ControllerNotifications {
       this,
       component: observationComponent,
       label: label,
+      resolveLabel: resolveLabel,
       resolveSections: resolveSections,
       resolveRow: resolveRow,
       key: 'open',

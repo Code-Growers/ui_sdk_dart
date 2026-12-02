@@ -11,6 +11,50 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('dialog actions follow the live title, trigger and panel name', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    final controller = DialogController<void, void>();
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: SdkDialog(
+          id: 'named-panel',
+          controller: controller,
+          modal: false,
+          title: 'Release notes',
+          trigger: 'Show changes',
+          dialogAttributes: const {'aria-label': 'Changelog'},
+          content: (_) => button([.text('Do something else')]),
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    AgentComponent snapshot() => registry.snapshot(component: 'dialog').single;
+    final ref = snapshot().ref;
+    final title = web.document.getElementById('named-panel-title')!;
+    final trigger = web.document.getElementById('named-panel-trigger')!;
+    expect(snapshot().label, 'Release notes');
+    title.textContent = 'Changes in December';
+    expect(
+      (await registry.act([
+        AgentStep('Changes in December', 'setOpen', [true]),
+      ])).status,
+      AgentStatus.completed,
+    );
+    await pumpEventQueue();
+    expect(controller.isOpen, isTrue);
+    title.setAttribute('data-agent-secret', '');
+    expect(snapshot().label, 'Show changes');
+    trigger.setAttribute('data-agent-hidden', '');
+    expect(snapshot().label, 'Changelog');
+    final panel = web.document.getElementById('named-panel')!;
+    panel.removeAttribute('aria-label');
+    expect(snapshot().label, isNull);
+    expect(snapshot().ref, ref);
+  });
+
   testClient('a shared dialog belongs to the row that opened it', (
     tester,
   ) async {

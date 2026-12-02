@@ -1,5 +1,6 @@
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
+import 'observation_names.dart' show primitiveObservationName;
 import 'portal.dart';
 import 'dialog_layer.dart';
 import 'dom_tree.dart';
@@ -80,6 +81,7 @@ class _ParentDialog extends InheritedComponent {
 
 class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   final observationRoot = GlobalNodeKey<web.HTMLElement>();
+  final observationTitle = GlobalNodeKey<web.HTMLElement>();
   final layer = DialogLayer();
   final scrollLock = DocumentScrollLock();
   final observation = ValueObservationBinding<bool>();
@@ -317,18 +319,34 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           : availablePopupTrigger(nodes);
     }
 
+    Iterable<web.HTMLButtonElement> mountedTriggers() => c.mountedTriggers
+        .whereType<GlobalNodeKey<web.HTMLButtonElement>>()
+        .map((key) => key.currentNode)
+        .nonNulls;
     c.bindObservation(
       observation,
       SdkObservationScope.of(context, placement: observation),
       label: component.title,
+      resolveLabel: !kIsWeb
+          ? null
+          : () {
+              final root = observationRoot.currentNode;
+              if (root == null) return component.title;
+              final panel = element;
+              final title = observationTitle.currentNode;
+              final buttons = mountedTriggers().toSet();
+              return primitiveObservationName({
+                'root': {root},
+                if (panel != null) 'content': {panel},
+                if (title != null) 'title': {title},
+                if (buttons.isNotEmpty) 'trigger': buttons,
+              });
+            },
       resolveRow: () => !kIsWeb
           ? null
           : popupObservationRow(
               observationRoot.currentNode,
-              c.mountedTriggers
-                  .whereType<GlobalNodeKey<web.HTMLButtonElement>>()
-                  .map((key) => key.currentNode)
-                  .nonNulls,
+              mountedTriggers(),
               active: (c.openingTrigger is GlobalNodeKey<web.HTMLButtonElement>)
                   ? (c.openingTrigger as GlobalNodeKey<web.HTMLButtonElement>)
                         .currentNode
@@ -385,7 +403,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           },
           [],
         ),
-      h2(id: '$id-title', [.text(component.title)]),
+      h2(key: observationTitle, id: '$id-title', [.text(component.title)]),
       if (component.description case final description?)
         p(id: '$id-description', [.text(description)]),
       if (c.isOpen || component.keepMounted || exiting)

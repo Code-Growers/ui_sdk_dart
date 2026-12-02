@@ -145,9 +145,9 @@ void main() {
               attributes: {'hidden': '', 'aria-label': 'Details'},
               children: [
                 SdkDomPart(
-                  slot: 'heading',
-                  tag: 'h2',
-                  attributes: {'aria-label': 'Inner heading'},
+                  slot: 'close',
+                  tag: 'button',
+                  attributes: {'aria-label': 'Dismiss'},
                 ),
               ],
             ),
@@ -160,7 +160,7 @@ void main() {
     final panel = web.document.getElementById('panel')!;
     panel.removeAttribute('hidden');
     expect(registry.query(within: 'Details').single.ref, ref);
-    expect(registry.query(within: 'Inner heading'), isEmpty);
+    expect(registry.query(within: 'Dismiss'), isEmpty);
     panel.setAttribute('data-agent-secret', '');
     expect(registry.snapshot().single.label, isNull);
   });

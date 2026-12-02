@@ -7,6 +7,65 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final rtl in [false, true]) {
+    testClient(
+      'native scroll reveals a canvas item and resets the pane (rtl=$rtl)',
+      (tester) async {
+        final reasons = <ViewportReason>[];
+        final c = CanvasViewportController(
+          onChange: (event) => reasons.add(event.reason),
+        );
+        final style =
+            web.document.createElement('style') as web.HTMLStyleElement;
+        style.textContent = '#find-canvas { width:240px; height:120px; }';
+        web.document.head!.appendChild(style);
+        addTearDown(() => style.remove());
+        tester.pumpComponent(
+          div(
+            attributes: {'dir': rtl ? 'rtl' : 'ltr'},
+            [
+              SdkCanvasViewport(
+                id: 'find-canvas',
+                label: 'Diagram',
+                findable: true,
+                controller: c,
+                child: button(
+                  id: 'target',
+                  attributes: {
+                    'style':
+                        'position:absolute;inset-inline-start:800px;top:500px',
+                  },
+                  [.text('Distant node')],
+                ),
+              ),
+            ],
+          ),
+        );
+        await pumpEventQueue();
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        final pane =
+            web.document.getElementById('find-canvas') as web.HTMLElement;
+        final target = web.document.getElementById('target') as web.HTMLElement;
+        final restX = pane.scrollLeft, restY = pane.scrollTop;
+        expect(restX, rtl ? lessThan(0) : greaterThan(0));
+        expect(restY, greaterThan(0));
+        target.scrollIntoView(
+          web.ScrollIntoViewOptions(block: 'center', inline: 'center'),
+        );
+        for (var i = 0; reasons.isEmpty && i < 50; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+        }
+        expect(reasons, contains(ViewportReason.findInPage));
+        expect(pane.scrollLeft, restX);
+        expect(pane.scrollTop, restY);
+        final box = pane.getBoundingClientRect(),
+            shown = target.getBoundingClientRect();
+        expect(shown.top, inInclusiveRange(box.top, box.bottom - shown.height));
+        expect(shown.left, inInclusiveRange(box.left, box.right - shown.width));
+      },
+    );
+  }
+
   testClient(
     'Space and middle-button panning preserve control activation and consume drag clicks',
     (tester) async {

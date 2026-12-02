@@ -17,10 +17,14 @@ class SdkCanvasViewport extends StatefulComponent {
     required this.controller,
     required this.child,
     this.zoomMessage,
+    this.findable = false,
   });
   final String id, label;
   final CanvasViewportController controller;
   final Component child;
+
+  /// Converts native focus, fragment and find-in-page scrolls into canvas pans.
+  final bool findable;
   final String Function(double zoom)? zoomMessage;
 
   @override
@@ -38,8 +42,73 @@ class _CanvasState extends State<SdkCanvasViewport> {
   web.HTMLElement? attached;
   Timer? clickTimeout;
 
+  static const _rest = 100000.0;
+  double restX = 0, restY = 0;
+  bool focusing = false;
+  int? focusFrame, settleFrame;
+  web.ResizeObserver? resize;
+
+  void settle() {
+    final el = attached;
+    if (el == null || !mounted || !component.findable) return;
+    el.scrollLeft = el.matches(':dir(rtl)') ? -_rest : _rest;
+    el.scrollTop = _rest;
+    restX = el.scrollLeft;
+    restY = el.scrollTop;
+    paint();
+  }
+
+  void syncFindable() {
+    final el = attached;
+    if (!mounted || el == null) return;
+    resize?.disconnect();
+    if (component.findable) {
+      settle();
+      (resize ??= web.ResizeObserver((() => settle()).toJS)).observe(el);
+    } else {
+      el.scrollLeft = restX = 0;
+      el.scrollTop = restY = 0;
+      paint();
+    }
+  }
+
+  void nativeFocus() {
+    focusing = true;
+    if (focusFrame case final id?) web.window.cancelAnimationFrame(id);
+    focusFrame = web.window.requestAnimationFrame(
+      ((num _) {
+        focusing = false;
+        focusFrame = null;
+      }).toJS,
+    );
+  }
+
+  void nativeScroll() {
+    final el = attached;
+    if (el == null || !component.findable) return;
+    if (el.scrollLeft == 0 && el.scrollTop == 0) {
+      settle();
+      return;
+    }
+    final dx = el.scrollLeft - restX, dy = el.scrollTop - restY;
+    if (dx == 0 && dy == 0) return;
+    settle();
+    c.panBy(
+      -dx,
+      -dy,
+      reason: focusing ? ViewportReason.focusIn : ViewportReason.findInPage,
+    );
+    if (settleFrame case final id?) web.window.cancelAnimationFrame(id);
+    settleFrame = web.window.requestAnimationFrame(
+      ((num _) {
+        settleFrame = null;
+        settle();
+      }).toJS,
+    );
+  }
+
   String get transform =>
-      'translate(${c.view.x}px,${c.view.y}px) scale(${c.view.zoom})';
+      'translate(${c.view.x + restX}px,${c.view.y + restY}px) scale(${c.view.zoom})';
   void paint() {
     final style = world.currentNode?.style;
     style?.transform = transform;
@@ -193,7 +262,7 @@ class _CanvasState extends State<SdkCanvasViewport> {
     attached?.addEventListener('pointerdown', down, true.toJS);
     web.document.addEventListener('keyup', keyUp);
     web.window.addEventListener('blur', blur);
-    paint();
+    syncFindable();
   }
 
   @override
@@ -208,6 +277,9 @@ class _CanvasState extends State<SdkCanvasViewport> {
   @override
   void didUpdateComponent(SdkCanvasViewport old) {
     super.didUpdateComponent(old);
+    if (kIsWeb && old.findable != component.findable) {
+      context.binding.addPostFrameCallback(syncFindable);
+    }
     if (kIsWeb && old.controller != c) {
       old.controller.removeListener(paint);
       unbind?.call();
@@ -226,6 +298,9 @@ class _CanvasState extends State<SdkCanvasViewport> {
       web.document.removeEventListener('keyup', keyUp);
       web.window.removeEventListener('blur', blur);
       clearClickGuard();
+      resize?.disconnect();
+      if (focusFrame case final id?) web.window.cancelAnimationFrame(id);
+      if (settleFrame case final id?) web.window.cancelAnimationFrame(id);
     }
     super.dispose();
   }
@@ -239,9 +314,13 @@ class _CanvasState extends State<SdkCanvasViewport> {
       'tabindex': '0',
       'role': 'region',
       'aria-label': component.label,
-      'style': 'position:relative;overflow:hidden;touch-action:none',
+      'style':
+          'position:relative;touch-action:none;'
+          '${component.findable ? "overflow:scroll;scrollbar-width:none;overflow-anchor:none" : "overflow:hidden"}',
     },
     events: {
+      if (component.findable) 'focusin': (_) => nativeFocus(),
+      if (component.findable) 'scroll': (_) => nativeScroll(),
       'keydown': (e) => keyDown(e as web.KeyboardEvent),
       'pointermove': (event) {
         final e = event as web.PointerEvent;
@@ -261,6 +340,16 @@ class _CanvasState extends State<SdkCanvasViewport> {
         },
         [component.child],
       ),
+      if (component.findable)
+        div(
+          attributes: {
+            'aria-hidden': 'true',
+            'style':
+                'position:absolute;inset-inline-start:${2 * _rest}px;inset-block-start:${2 * _rest}px;'
+                'width:1px;height:1px;visibility:hidden;pointer-events:none',
+          },
+          [],
+        ),
       span(
         key: status,
         attributes: {

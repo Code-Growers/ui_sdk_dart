@@ -28,6 +28,7 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | `1c5bbbf` | Tree, Waterfall and Resizable accept an expand or collapse that already has the requested state. Agent calls refuse malformed targets, expansion of leaves, collapse of a fixed panel and unknown panel IDs or indices. Repeated actions skip change callbacks. |
 | `1991657` | Virtualizer batches measured extents and shifts offsets after the earliest changed row. The 100,000-row regression test verifies that measurements make zero additional estimate calls. |
 | `35162ea` | Searchable Select, Combobox, Autocomplete and Command use the visible empty message as the live region for a search with no matches. With no empty part, the result count announces the empty search. |
+| `021d538` | Chrome and Firefox verify that a Jaspr text editor and a checkbox proxy bound inside an inert template reset exactly once after a live form adopts them. A canceled or unrelated reset preserves their values, and unmounting removes the listeners. |
 
 ## Applicable gaps
 
@@ -38,7 +39,7 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | `433b764`, `8f985e9`, `c29512e`, `12af339` | Jaspr browser tests cover duplicate radio and checkbox group labels inside fieldsets, including private legend descendants. Radio, checkbox and toggle groups resolve names from live label references. Single-item trees and accordions take their root name, and protected references are excluded. Unnamed radio and checkbox groups inherit the nearest field set’s legends. Jaspr preserves authored labels and references, and Flutter updates the group semantics and observation name when a legend changes. Combobox and Autocomplete snapshots expose the empty field’s editor placeholder and omit it when a value is committed. Flutter also renders the placeholder in the inline and modal editors. SDK text inputs, textareas and marked native text fields also expose their empty-field hint. Browser tests change the placeholder and privacy attributes on mounted editors. Popup body naming still needs comparison. |
 | `9945702`, `0f7dffc`, `df2999f` | Jaspr snapshots and queries follow live document order, including nested components, marked native controls and controls moved into nested shadow hosts. Ordering of individual items inside components and row ownership for other shared popups still need verification. Dialogs, popovers and menus resolve the current list or table row from the opening trigger, including when two rows supply the same payload. Flutter exposes record labels through `SdkObservationRow`. Jaspr native controls and SDK buttons, and Flutter SDK buttons, accept a target combining the control label and row text. Matching respects word boundaries and folds accents and German sharp S. A row-targeted action rechecks the owner after approval. |
 | `0227ad1`, `708ac1d`, `add5b6a` | Verify first paint for previously hidden content, nesting of initially open overlays and measurement after Carousel resize. |
-| `51bada0`, `021d538` | Verify date-segment selection contrast and native reset with composed Jaspr form controls. |
+| `51bada0` | Verify date-segment selection contrast. |
 
 ## Upstream-specific changes
 

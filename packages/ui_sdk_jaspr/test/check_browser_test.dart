@@ -2,12 +2,108 @@
 library;
 
 import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart' show StatefulBuilder;
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'controls bound in a template follow the form that adopts their nodes',
+    (tester) async {
+      final text = InputController(initial: 'draft'),
+          check = CheckboxController();
+      var resets = 0, mounted = false;
+      late void Function(bool) display;
+      tester.pumpComponent(
+        div([
+          form(id: 'adopting-form', []),
+          form(id: 'unrelated-form', []),
+          div(id: 'template-mount', [
+            StatefulBuilder(
+              builder: (_, setState) {
+                display = (value) => setState(() => mounted = value);
+                return div([
+                  if (mounted) ...[
+                    SdkInput(
+                      id: 'draft-title',
+                      controller: text,
+                      name: 'title',
+                      onReset: () => resets++,
+                    ),
+                    SdkCheckbox(
+                      id: 'adopted-check',
+                      controller: check,
+                      name: 'approved',
+                      child: .text('Approved'),
+                    ),
+                  ],
+                ]);
+              },
+            ),
+          ]),
+        ]),
+      );
+      await pumpEventQueue();
+      final slot = web.document.getElementById('template-mount')!,
+          parent = slot.parentNode!;
+      final template =
+          web.document.createElement('template') as web.HTMLTemplateElement;
+      final owner =
+          web.document.getElementById('adopting-form') as web.HTMLFormElement;
+      final unrelated =
+          web.document.getElementById('unrelated-form') as web.HTMLFormElement;
+      template.content.appendChild(slot);
+      try {
+        display(true);
+        await pumpEventQueue();
+        final field =
+            slot.querySelector('[name=title]') as web.HTMLInputElement;
+        final proxy =
+            slot.querySelector('[name=approved]') as web.HTMLInputElement;
+        expect(field.ownerDocument, template.content.ownerDocument);
+        expect(field.ownerDocument, isNot(web.document));
+        owner.appendChild(slot);
+        expect(field.form, owner);
+        expect(proxy.form, owner);
+        text.setValue('edited');
+        check.setChecked(CheckState.checked);
+        unrelated.reset();
+        await pumpEventQueue();
+        expect(
+          (text.value, check.value, resets),
+          ('edited', CheckState.checked, 0),
+        );
+        final cancel = ((web.Event event) => event.preventDefault()).toJS;
+        owner.addEventListener('reset', cancel);
+        owner.reset();
+        await pumpEventQueue();
+        owner.removeEventListener('reset', cancel);
+        expect((field.value, proxy.checked, resets), ('edited', true, 0));
+        owner.reset();
+        await pumpEventQueue();
+        expect(
+          (text.value, check.value, resets),
+          ('draft', CheckState.unchecked, 1),
+        );
+        expect((field.value, proxy.checked), ('draft', false));
+        display(false);
+        await pumpEventQueue();
+        text.setValue('unmounted');
+        check.setChecked(CheckState.checked);
+        owner.reset();
+        await pumpEventQueue();
+        expect(
+          (text.value, check.value, resets),
+          ('unmounted', CheckState.checked, 1),
+        );
+      } finally {
+        parent.appendChild(slot);
+      }
+    },
+  );
+
   testClient(
     'checkbox indicator and switch thumb expose their live visual states',
     (tester) async {

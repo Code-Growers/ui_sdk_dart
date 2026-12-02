@@ -435,11 +435,7 @@ class TreeController with ControllerNotifications {
         (open ? 'expand' : 'collapse'): (args) {
           if (args.length != 1 || args.single is! String) return false;
           final v = _agentItemKey(args.single as String);
-          if (v == null ||
-              !item(v).branch ||
-              isDisabled(v) ||
-              isExpanded(v) == open)
-            return false;
+          if (v == null || isDisabled(v)) return false;
           return apply(
             open ? {...expanded, v} : expanded.where((id) => id != v),
           );

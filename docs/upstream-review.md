@@ -25,13 +25,13 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | `6c7715a` | Rating controller and agent writes validate the score against the star step. Close fractional values resolve to the rendered radio score. |
 | `1b9191a` | Navigation Menu agent queries list panel triggers, resolve their unique labels and refuse plain links or unknown panel values. |
 | `87353ee`, `795748d` | A pending current Tree item reveals its ancestors when its data arrives. Controlled expansion requests go through the owner. Dart represents branches with child data, including an empty child list for a lazy branch. |
+| `1c5bbbf` | Tree, Waterfall and Resizable accept an expand or collapse that already has the requested state. Agent calls refuse malformed targets, expansion of leaves, collapse of a fixed panel and unknown panel IDs or indices. Repeated actions skip change callbacks. |
 | `1991657` | Virtualizer batches measured extents and shifts offsets after the earliest changed row. The 100,000-row regression test verifies that measurements make zero additional estimate calls. |
 
 ## Applicable gaps
 
 | Upstream | Remaining verification or implementation |
 | --- | --- |
-| `1c5bbbf` | Agent Tree refuses single expand or collapse calls when the target already has the requested state. Audit the same result contract in other expansion primitives. |
 | `2c51e5d` | Tree selection, expansion and checks, and Command page paths accept a single string as one entry. Malformed input is refused before callbacks. Chrome also covers single-string writes and atomic refusal for multi-select, Combobox, Listbox, Accordion, Checkbox Group and Toggle Group. Schema-specific text parsers still need comparison. |
 | `cc2582e` | Jaspr native controls, SDK buttons, radio, checkbox and toggle groups, and the built-in navigation and popup adapters use labelled sections and fieldset legends in qualified agent targets. Remaining observation adapters still need their DOM anchors. |
 | `433b764`, `8f985e9`, `c29512e`, `12af339` | Jaspr browser tests cover duplicate radio and checkbox group labels inside fieldsets, including private legend descendants. Radio, checkbox and toggle groups resolve names from live label references. Single-item trees and accordions take their root name, and protected references are excluded. Unnamed radio and checkbox groups inherit the nearest field set’s legends. Jaspr preserves authored labels and references, and Flutter updates the group semantics and observation name when a legend changes. Combobox and Autocomplete snapshots expose the empty field’s editor placeholder and omit it when a value is committed. Flutter also renders the placeholder in the inline and modal editors. SDK text inputs, textareas and marked native text fields also expose their empty-field hint. Browser tests change the placeholder and privacy attributes on mounted editors. Popup body naming still needs comparison. |

@@ -474,6 +474,17 @@ class ResizableController with ControllerNotifications {
     ObservationRegistry? registry, {
     String? label,
   }) {
+    bool setCollapsed(List<Object?> args, bool collapsed) {
+      if (args.length != 1) return false;
+      final panel = _index(args.single);
+      if (panel < 0) return false;
+      if (isCollapsed(panel) == collapsed) return true;
+      final changed = collapsed
+          ? _collapse(panel, barriers: true)
+          : _expand(panel, barriers: true);
+      return changed && isCollapsed(panel) == collapsed;
+    }
+
     binding.bind(
       registry,
       this,
@@ -494,14 +505,8 @@ class ResizableController with ControllerNotifications {
           final next = raw.cast<num>().map((n) => n.toDouble()).toList();
           return _setAgentLayout(next);
         },
-        'collapse': (args) =>
-            args.length == 1 &&
-            args.first != null &&
-            _collapse(args.first!, barriers: true),
-        'expand': (args) =>
-            args.length == 1 &&
-            args.first != null &&
-            _expand(args.first!, barriers: true),
+        'collapse': (args) => setCollapsed(args, true),
+        'expand': (args) => setCollapsed(args, false),
       },
     );
   }

@@ -112,7 +112,7 @@ void main() {
         AgentStatus.completed,
       );
       expect(controller.expanded, contains('folder'));
-      expect(await act('expand', ['Project']), AgentStatus.refused);
+      expect(await act('expand', ['Project']), AgentStatus.completed);
       expect(
         await act('setChecked', [
           ['Read me'],
@@ -134,7 +134,7 @@ void main() {
       );
       expect(controller.checkState('readme'), CheckState.checked);
       expect(await act('collapse', ['Project']), AgentStatus.completed);
-      expect(await act('collapse', ['Project']), AgentStatus.refused);
+      expect(await act('collapse', ['Project']), AgentStatus.completed);
       expect(
         await act('setChecked', [
           ['readme'],

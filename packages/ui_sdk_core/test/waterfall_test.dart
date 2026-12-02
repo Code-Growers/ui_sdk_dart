@@ -20,6 +20,31 @@ void main() {
       expect(c.placement(root).size, 0);
     },
   );
+  test(
+    'agent expansion resolves a visible label and accepts the current branch state',
+    () async {
+      var changes = 0;
+      final controller = WaterfallController([
+        root,
+      ], onExpand: (_) => changes++);
+      final registry = ObservationRegistry();
+      final binding = ValueObservationBinding<String?>();
+      controller.bindObservation(binding, registry, label: 'Trace');
+      addTearDown(binding.dispose);
+      Future<AgentStatus> act(String action, Object item) async =>
+          (await registry.act([
+            AgentStep('Trace', action, [item]),
+          ])).status;
+      expect(await act('collapse', 'Root'), AgentStatus.completed);
+      expect(await act('expand', 'Root'), AgentStatus.completed);
+      expect(await act('expand', 'Root'), AgentStatus.completed);
+      expect(await act('expand', 'Child'), AgentStatus.refused);
+      expect(await act('collapse', ['root']), AgentStatus.refused);
+      expect(controller.expanded, ['root']);
+      expect(changes, 1);
+    },
+  );
+
   test('the agent cannot change selection to an unknown span', () async {
     final controller = WaterfallController([root, other], selected: 'other');
     final registry = ObservationRegistry();

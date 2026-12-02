@@ -98,6 +98,38 @@ void main() {
       expect(locked.layout, [45, 25, 30]);
     },
   );
+  test(
+    'agent panel actions verify the target and skip repeated state changes',
+    () async {
+      var changes = 0;
+      final controller = ResizableController(panes, onChange: (_) => changes++);
+      final registry = ObservationRegistry();
+      final binding = ValueObservationBinding<List<double>>();
+      controller.bindObservation(binding, registry, label: 'Panes');
+      addTearDown(binding.dispose);
+      Future<AgentStatus> act(String action, Object item) async =>
+          (await registry.act([
+            AgentStep('Panes', action, [item]),
+          ])).status;
+      for (final target in [
+        -1,
+        5,
+        'missing',
+        [0],
+        1.5,
+      ]) {
+        expect(await act('expand', target), AgentStatus.refused);
+        expect(await act('collapse', target), AgentStatus.refused);
+      }
+      expect(await act('collapse', 1), AgentStatus.refused);
+      expect(await act('expand', 0), AgentStatus.completed);
+      expect(await act('collapse', 'a'), AgentStatus.completed);
+      expect(await act('collapse', 0), AgentStatus.completed);
+      expect(await act('expand', 'a'), AgentStatus.completed);
+      expect(changes, 2);
+    },
+  );
+
   test('agent layouts and panel actions respect disabled handles', () async {
     final controller = ResizableController(
       panes,

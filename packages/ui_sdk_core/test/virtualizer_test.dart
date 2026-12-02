@@ -2,6 +2,21 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('only changes above the viewport adjust its scroll position', () {
+    final c = Virtualizer(
+      keys: List.generate(20, (i) => 'row-$i'),
+      estimate: (_) => 20,
+      scrollMargin: 10,
+    );
+    c.setViewport(offset: 110, extent: 40);
+    c.measure({'row-5': 22, 'row-1': 40, 'row-6': 32, 'row-3': 14.5});
+    expect(c.offset, 124.5);
+    expect(c.scrollRequest, 1);
+    expect(c.offsetFor(5, align: VirtualAlign.start), c.offset);
+    c.measure({'row-1': 40, 'row-8': 30});
+    expect(c.scrollRequest, 1);
+  });
+
   test('batched measurements shift only later rows without re-estimating', () {
     var estimates = 0;
     final c = Virtualizer(

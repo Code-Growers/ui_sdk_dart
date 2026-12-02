@@ -7,6 +7,41 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('a row resizing above the viewport keeps the last page in place', (
+    tester,
+  ) async {
+    final v = Virtualizer(
+      keys: List.generate(30, (i) => 'row-$i'),
+      estimate: (_) => 20,
+    )..keep(['row-0']);
+    tester.pumpComponent(
+      SdkVirtualList(
+        id: 'list',
+        label: 'Rows',
+        controller: v,
+        extent: 100,
+        itemBuilder: (r) =>
+            div(id: r.key, attributes: {'style': 'height:20px'}, []),
+      ),
+    );
+    await pumpEventQueue();
+    v.scrollToIndex(29, align: VirtualAlign.end);
+    await pumpEventQueue();
+    final list = web.document.getElementById('list') as web.HTMLElement;
+    final last = web.document.getElementById('row-29')!;
+    final top = last.getBoundingClientRect().top;
+    final style = web.document.createElement('style') as web.HTMLStyleElement;
+    style.textContent = '#list #row-0 { height: 50.5px !important; }';
+    web.document.head!.appendChild(style);
+    addTearDown(() => style.remove());
+    for (var i = 0; i < 50 && list.scrollTop < 530; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 16));
+    }
+    expect(list.scrollTop, closeTo(530.5, 1));
+    expect(last.getBoundingClientRect().top, closeTo(top, 1));
+    expect(v.size, 630.5);
+  });
+
   testClient(
     'virtual rows reveal an offscreen find result and retain focused rows',
     (tester) async {

@@ -52,10 +52,24 @@ class _VirtualListState extends State<SdkVirtualList> {
       request = c.scrollRequest;
       final el = kIsWeb ? node.currentNode : null;
       if (el != null) {
-        if (component.horizontal) {
-          el.scrollLeft = rtl ? -c.offset : c.offset;
-        } else {
-          el.scrollTop = c.offset;
+        final target = c.offset, version = request, controller = c;
+        final horizontal = component.horizontal;
+        final position = horizontal && rtl ? -target : target;
+        void apply() {
+          if (horizontal) {
+            el.scrollLeft = position;
+          } else {
+            el.scrollTop = position;
+          }
+        }
+
+        apply();
+        // A growing list can extend past the old scroll limit until it renders.
+        if (((horizontal ? el.scrollLeft : el.scrollTop) - position).abs() >=
+            1) {
+          context.binding.addPostFrameCallback(() {
+            if (mounted && c == controller && request == version) apply();
+          });
         }
       }
     }
@@ -88,10 +102,10 @@ class _VirtualListState extends State<SdkVirtualList> {
             continue;
           }
           final key = row.getAttribute('data-virtual-key');
-          if (key != null && observed.contains(row))
-            measured[key] =
-                (component.horizontal ? row.offsetWidth : row.offsetHeight)
-                    .toDouble();
+          if (key != null && observed.contains(row)) {
+            final rect = row.getBoundingClientRect();
+            measured[key] = component.horizontal ? rect.width : rect.height;
+          }
         }
         c.measure(measured);
       }).toJS,
@@ -151,7 +165,8 @@ class _VirtualListState extends State<SdkVirtualList> {
       attributes: {
         'role': w.role,
         'aria-label': w.label,
-        'style': 'position:relative;overflow:auto;$axis:${w.extent}px',
+        'style':
+            'position:relative;overflow:auto;overflow-anchor:none;$axis:${w.extent}px',
       },
       events: {
         'focusin': (e) => c.focusKey(

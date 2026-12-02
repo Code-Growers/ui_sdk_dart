@@ -89,6 +89,7 @@ class Virtualizer with ControllerNotifications {
   void measure(Map<String, double> sizes) {
     final deltas = <int, double>{};
     var first = _keys.length;
+    var anchorShift = 0.0;
     for (final entry in sizes.entries) {
       final index = _indexByKey[entry.key], size = entry.value;
       if (index == null ||
@@ -99,6 +100,9 @@ class Virtualizer with ControllerNotifications {
       _measured[entry.key] = size;
       final delta = size - (_starts[index + 1] - _starts[index]);
       if (delta == 0) continue;
+      if (_viewport > 0 && _starts[index] + scrollMargin < _offset) {
+        anchorShift += delta;
+      }
       deltas[index] = delta;
       first = math.min(first, index);
     }
@@ -108,6 +112,15 @@ class Virtualizer with ControllerNotifications {
     for (var i = first; i < _keys.length; i++) {
       shift += deltas[i] ?? 0;
       _starts[i + 1] += shift;
+    }
+    if (anchorShift != 0) {
+      final adjusted = (_offset + anchorShift)
+          .clamp(0, math.max(0.0, size + scrollMargin - _viewport))
+          .toDouble();
+      if (_offset != adjusted) {
+        _offset = adjusted;
+        _scrollRequest++;
+      }
     }
     _update(layoutChanged: true);
   }

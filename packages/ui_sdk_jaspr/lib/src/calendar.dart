@@ -2,6 +2,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:jaspr/dom.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'controller_view.dart';
 
 class SdkCalendar extends StatelessComponent {
@@ -29,7 +30,7 @@ class SdkCalendar extends StatelessComponent {
     final c = controller;
     final outside = !CalendarController.sameMonth(date, month);
     if (!c.showsCell(date, month)) return td([]);
-    final selected = c.isSelected(date);
+    final selected = c.isSelected(date), range = c.shownRange;
     return td(
       attributes: {'aria-selected': '$selected'},
       [
@@ -45,9 +46,18 @@ class SdkCalendar extends StatelessComponent {
             if (outside) 'data-outside': '',
             if (date == c.anchor) 'data-anchor': '',
             if (selected) 'data-selected': '',
+            if (selected && range != null) ...{
+              if (date == range.start) 'data-range-start': '',
+              if (date == range.end) 'data-range-end': '',
+              if (date != range.start && date != range.end)
+                'data-range-middle': '',
+              if (c.anchor != null) 'data-preview': '',
+            },
           },
           onClick: () => c.press(date),
           events: {
+            if (c.mode == CalendarMode.range)
+              'pointerenter': (_) => c.previewRangeTo(date),
             'keydown': (e) {
               final event = e as web.KeyboardEvent;
               if (event.key == 'Escape' && c.cancelRange()) {
@@ -75,10 +85,9 @@ class SdkCalendar extends StatelessComponent {
               c.focus(date);
               c.move(key, rtl: rtl, shift: event.shiftKey);
               context.binding.addPostFrameCallback(
-                () =>
-                    (web.document.getElementById(dayId(c.focused))
-                            as web.HTMLElement?)
-                        ?.focus(),
+                () => (web.document.getElementById(
+                  dayId(c.focused),
+                ) as web.HTMLElement?)?.focus(),
               );
             },
           },

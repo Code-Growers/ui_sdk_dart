@@ -181,7 +181,7 @@ class CalendarController with ControllerNotifications {
     return first;
   }
 
-  DateTime? _anchor;
+  DateTime? _anchor, _previewEnd;
   DateTime? get anchor => _anchor;
   DateTime get focused => _focused;
   DateTime get month => _month;
@@ -367,9 +367,36 @@ class CalendarController with ControllerNotifications {
     );
   }
 
-  bool isSelected(DateTime d) => mode == CalendarMode.range && value.length == 2
-      ? !d.isBefore(value.first) && !d.isAfter(value.last)
-      : value.contains(d);
+  /// The range drawn in the grid, including a valid uncommitted preview.
+  ({DateTime start, DateTime end})? get shownRange {
+    if (mode != CalendarMode.range) return null;
+    final start = anchor;
+    if (start == null)
+      return value.length == 2 ? (start: value.first, end: value.last) : null;
+    final end = _previewEnd ?? start;
+    return end.isBefore(start)
+        ? (start: end, end: start)
+        : (start: start, end: end);
+  }
+
+  bool isSelected(DateTime day) => switch (shownRange) {
+    final range? => !day.isBefore(range.start) && !day.isAfter(range.end),
+    null => value.contains(day),
+  };
+
+  bool _updatePreview(DateTime date) {
+    if (anchor == null) return false;
+    final day = civilDate(date);
+    final next = day != anchor && isPickable(day) ? day : null;
+    if (next == _previewEnd) return false;
+    _previewEnd = next;
+    return true;
+  }
+
+  void previewRangeTo(DateTime day) {
+    if (_updatePreview(day)) notifyListeners();
+  }
+
   bool isAvailable(DateTime day) =>
       !disabled && day == _bound(day) && unavailable?.call(day) != true;
 
@@ -444,6 +471,8 @@ class CalendarController with ControllerNotifications {
           (next.year - previous.year) * 12 + next.month - previous.month;
       _focused = _bound(shiftCalendarMonth(previousFocus, shift));
     }
+    if (reason == CalendarNavigationReason.listNavigation)
+      _updatePreview(focused);
     notifyListeners();
     return true;
   }
@@ -463,6 +492,7 @@ class CalendarController with ControllerNotifications {
       first = _boundMonth(DateTime.utc(next.year, next.month - months + 1));
     if (!_requestMonth(first, reason)) return false;
     _focused = next;
+    if (reason == CalendarNavigationReason.listNavigation) _updatePreview(next);
     notifyListeners();
     return true;
   }
@@ -541,6 +571,7 @@ class CalendarController with ControllerNotifications {
         !_allowsAnchor(day, reason))
       return false;
     _anchor = day;
+    _previewEnd = null;
     notifyListeners();
     return true;
   }
@@ -571,6 +602,7 @@ class CalendarController with ControllerNotifications {
       () {
         if (!controlled) _value = next;
         _anchor = null;
+        _previewEnd = null;
       },
       unchanged: _anchor == null && sameCalendarSelection(value, next),
     );
@@ -583,6 +615,7 @@ class CalendarController with ControllerNotifications {
     _valueRequest.sync(() {
       _value = next;
       _anchor = null;
+      _previewEnd = null;
       notifyListeners();
     });
   }

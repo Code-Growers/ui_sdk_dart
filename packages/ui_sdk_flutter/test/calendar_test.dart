@@ -1,9 +1,56 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'hover and keys preview a valid range without publishing a value',
+    (tester) async {
+      DateTime day(int d) => DateTime.utc(2026, 10, d);
+      final c = CalendarController(
+        today: day(20),
+        mode: CalendarMode.range,
+        showOutsideDays: false,
+        maxDays: 5,
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: SdkCalendar(
+              controller: c,
+              dayBuilder: (day, selected, focused) =>
+                  Text('${day.day}${selected ? "*" : ""}'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('20'));
+      await tester.pump();
+      expect(find.text('20*'), findsOneWidget);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await mouse.moveTo(tester.getCenter(find.text('17')));
+      await tester.pump();
+      expect(find.text('18*'), findsOneWidget);
+      expect(c.shownRange, (start: day(17), end: day(20)));
+      expect(c.value, isEmpty);
+      await mouse.moveTo(tester.getCenter(find.text('10')));
+      await tester.pump();
+      expect(find.text('18*'), findsNothing);
+      expect(c.shownRange, (start: day(20), end: day(20)));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(find.text('21*'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(c.value, [day(20), day(21)]);
+      await mouse.removePointer();
+    },
+  );
   testWidgets('two localized grids preserve keyboard selection across months', (
     tester,
   ) async {

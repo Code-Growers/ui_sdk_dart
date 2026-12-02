@@ -63,7 +63,7 @@ class _CalendarState extends State<SdkCalendar> {
       restoreDayFocus();
     }
 
-    return Semantics(
+    final cell = Semantics(
       button: true,
       selected: selected,
       enabled: enabled,
@@ -118,6 +118,9 @@ class _CalendarState extends State<SdkCalendar> {
         ),
       ),
     );
+    return c.mode == CalendarMode.range
+        ? MouseRegion(onEnter: (_) => c.previewRangeTo(day), child: cell)
+        : cell;
   }
 
   Widget grid(int index) {

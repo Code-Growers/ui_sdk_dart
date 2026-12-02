@@ -46,9 +46,21 @@ void main() {
             .hasAttribute('data-anchor'),
         true,
       );
-      (web.document.getElementById(
+      final endDay = web.document.getElementById(
         'stay-calendar-2026-10-23',
-      ) as web.HTMLElement).click();
+      ) as web.HTMLElement;
+      endDay.dispatchEvent(web.Event('pointerenter'));
+      await pumpEventQueue();
+      expect(endDay.hasAttribute('data-range-end'), true);
+      expect(endDay.hasAttribute('data-preview'), true);
+      expect(
+        web.document
+            .getElementById('stay-calendar-2026-10-21')!
+            .hasAttribute('data-range-middle'),
+        true,
+      );
+      expect(picker.value, isEmpty);
+      endDay.click();
       await pumpEventQueue();
       expect(picker.isOpen, false);
       expect(

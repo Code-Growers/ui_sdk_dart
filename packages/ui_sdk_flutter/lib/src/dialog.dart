@@ -445,7 +445,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: widget.title,
       resolveRow: () => SdkObservationRow.popupName(
         context,

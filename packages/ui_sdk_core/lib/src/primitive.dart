@@ -206,6 +206,7 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
       definition.name,
       resolvePosition: currentPosition,
       resolveSections: currentSections,
+      resolveRow: currentRow,
       label: label,
       secret: secret,
       offLimits: offLimits,

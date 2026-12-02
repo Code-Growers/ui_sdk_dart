@@ -74,7 +74,7 @@ class _InputState extends State<SdkInput> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     inheritedDisabled = SdkFieldSet.disabledOf(context);
-    registry = SdkObservationScope.of(context);
+    registry = SdkObservationScope.of(context, placement: observation);
     observe();
   }
 

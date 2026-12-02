@@ -245,7 +245,7 @@ class _Navigation extends State<SdkNavigationMenu> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: widget.label,
     );
     final shared = widget.sharedViewport;

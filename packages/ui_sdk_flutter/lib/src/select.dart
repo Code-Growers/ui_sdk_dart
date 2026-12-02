@@ -363,7 +363,7 @@ class _SelectState extends State<SdkSelect> {
   Widget build(BuildContext context) {
     final m = widget.controller;
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       m,
       items: () => m.formOptions.map(
         (option) =>

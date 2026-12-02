@@ -5,7 +5,8 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 import 'dom_tree.dart' show DomObservationPosition;
-import 'observation_names.dart' show nativeObservationSections;
+import 'observation_names.dart'
+    show nativeObservationRow, nativeObservationSections;
 
 class SdkObservationScope extends InheritedComponent {
   const SdkObservationScope({
@@ -25,12 +26,15 @@ class SdkObservationScope extends InheritedComponent {
       web.Node? node() =>
           anchor == null ? context.slot.target?.renderObject.node : anchor();
       placement.resolvePosition = () => DomObservationPosition.of(node());
-      placement.surroundingSections = () {
-        final root = node();
-        return nativeObservationSections(
-          root != null && root.isA<web.Element>() ? root as web.Element : null,
-        );
-      };
+      web.HTMLElement? root() {
+        final element = node();
+        return element != null && element.isA<web.HTMLElement>()
+            ? element as web.HTMLElement
+            : null;
+      }
+
+      placement.surroundingSections = () => nativeObservationSections(root());
+      placement.surroundingRow = () => nativeObservationRow(root());
     }
     return context
         .dependOnInheritedComponentOfExactType<SdkObservationScope>()

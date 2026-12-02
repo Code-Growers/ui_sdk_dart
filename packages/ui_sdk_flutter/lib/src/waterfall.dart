@@ -224,7 +224,7 @@ class _WaterfallState extends State<SdkWaterfall> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: widget.label,
     );
     final visible = c.rows;

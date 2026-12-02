@@ -398,7 +398,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: widget.label,
       payload: widget.payload,
       resolveRow: () {

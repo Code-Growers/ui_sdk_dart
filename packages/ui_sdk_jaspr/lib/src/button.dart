@@ -1,6 +1,6 @@
 import 'button_element.dart';
 import 'dom_observation.dart'
-    show nativeAccessibleName, nativeObservationSections, nativeObservationRow;
+    show nativeAccessibleName, nativeObservationSections;
 import 'dom_tree.dart' show composedClosest;
 import 'primitive.dart' show SdkObservationScope;
 
@@ -81,7 +81,6 @@ class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
       registry,
       label: component.observationLabel,
       resolveLabel: () => accessibleLabel(element.node.currentNode),
-      resolveRow: () => nativeObservationRow(element.node.currentNode),
       resolveSections: () =>
           nativeObservationSections(element.node.currentNode),
       hidden: () {

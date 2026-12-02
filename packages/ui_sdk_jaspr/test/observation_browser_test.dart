@@ -9,6 +9,52 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'row text names SDK editors and custom primitives without including their contents',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final title = InputController(initial: 'draft');
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: ul([
+            li([
+              .text('Pat'),
+              label(htmlFor: 'row-title', [.text('Title')]),
+              SdkInput(id: 'row-title', controller: title, label: 'Title'),
+            ]),
+            li([
+              .text('Kim'),
+              SdkPrimitive(
+                definition: togglePrimitive,
+                options: const ToggleOptions(),
+                observationLabel: 'Pin',
+                builder: (_) => button([.text('Own button text')]),
+              ),
+            ]),
+            li([
+              .text('Jay'),
+              SdkDateInput(
+                id: 'deadline',
+                label: 'Due',
+                controller: DateInputController(),
+              ),
+            ]),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      expect(registry.query(within: 'Title Pat').single.row, 'Pat');
+      expect(registry.query(within: 'Pin Kim').single.row, 'Kim');
+      expect(registry.query(within: 'Due Jay').single.row, 'Jay');
+      final edited = await registry.act([
+        AgentStep('Title Pat', 'setValue', ['edited']),
+      ]);
+      expect(edited.status, AgentStatus.completed);
+      expect(title.value, 'edited');
+    },
+  );
+
+  testClient(
     'rendered roots qualify text fields, controller views and custom primitives in repeated sections',
     (tester) async {
       final registry = ObservationRegistry();

@@ -208,7 +208,7 @@ class _Menu extends State<SdkMenu> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: widget.label,
       resolveRow: () {
         final active = c.activeTrigger;

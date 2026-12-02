@@ -165,7 +165,7 @@ class _ListboxState extends State<SdkListbox> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       c,
       items: () => c.options.map(
         (option) =>

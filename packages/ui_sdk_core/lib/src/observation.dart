@@ -154,6 +154,9 @@ mixin ObservationPlacement {
 
   List<String> Function()? surroundingSections;
   List<String> currentSections() => surroundingSections?.call() ?? const [];
+
+  String? Function()? surroundingRow;
+  String? currentRow() => surroundingRow?.call();
 }
 
 class ObservationRegistry {
@@ -797,7 +800,7 @@ class ButtonObservationBinding with ObservationPlacement {
         return resolveLabel == null ? label : resolveLabel();
       },
       resolvePosition: currentPosition,
-      resolveRow: () => _resolveRow?.call(),
+      resolveRow: () => (_resolveRow ?? currentRow)(),
       resolveSections: () => _resolveSections?.call() ?? currentSections(),
       hidden: () => _hidden?.call() ?? false,
       offLimits: offLimits,
@@ -944,7 +947,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
       resolveSections: () => _resolveSections?.call() ?? currentSections(),
       resolvePlaceholder: () => _resolvePlaceholder?.call(),
       resolvePosition: currentPosition,
-      resolveRow: () => _resolveRow?.call(),
+      resolveRow: () => (_resolveRow ?? currentRow)(),
       resolveSecret: () => _resolveSecret?.call() == true,
       canReplaceSecretSelection: canReplaceSecretSelection == null
           ? null

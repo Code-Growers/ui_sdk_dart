@@ -270,7 +270,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final m = widget.controller;
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       m,
       component: 'carousel',
       extraActions: m.observationActions,

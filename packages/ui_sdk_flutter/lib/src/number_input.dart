@@ -162,7 +162,7 @@ class _NumberState extends State<SdkNumberInput> {
   Widget build(BuildContext context) {
     final m = widget.controller;
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       m,
       component: 'number-input',
       extraActions: m.observationActions,

@@ -148,6 +148,7 @@ class InputObservationBinding with ObservationPlacement {
       component,
       resolvePosition: currentPosition,
       resolveSections: currentSections,
+      resolveRow: currentRow,
       label: label,
       secret: secret || controller is PasswordController,
       resolveSecret: () => _resolveSecret?.call() == true,

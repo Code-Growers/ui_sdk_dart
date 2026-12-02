@@ -155,7 +155,7 @@ class _ResizableState extends State<SdkResizable> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: widget.label,
     );
     return LayoutBuilder(

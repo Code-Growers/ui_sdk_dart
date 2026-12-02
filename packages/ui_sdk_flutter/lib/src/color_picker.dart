@@ -126,7 +126,7 @@ class _Picker extends State<SdkColorPicker> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: widget.label,
     );
     return Semantics(

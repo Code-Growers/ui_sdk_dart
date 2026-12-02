@@ -123,7 +123,7 @@ class _OtpState extends State<SdkOtpInput> {
   @override
   Widget build(BuildContext context) {
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       c,
       component: 'otp-input',
       key: 'value',

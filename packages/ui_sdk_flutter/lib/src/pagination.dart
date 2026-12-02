@@ -98,7 +98,7 @@ class _PaginationState extends State<SdkPagination> {
   Widget build(BuildContext context) {
     final m = widget.controller;
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       m,
       component: 'pagination',
       extraActions: m.observationActions,

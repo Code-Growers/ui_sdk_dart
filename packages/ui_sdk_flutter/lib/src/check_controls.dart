@@ -188,7 +188,7 @@ class _CheckState<T> extends State<_Check<T>> {
   Widget build(BuildContext context) {
     model.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       component: widget.isSwitch ? 'switch' : 'checkbox',
       rendererLocked: () => disabled || readOnly,
       resolveSecret: () => widget.secret,
@@ -304,7 +304,7 @@ class _Group extends State<SdkCheckboxGroup> {
         : widget.label;
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: widget.label,
       resolveLabel: () => label,
       inheritedDisabled: () => disabled,

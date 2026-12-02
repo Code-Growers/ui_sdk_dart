@@ -168,7 +168,7 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
         ? SdkFieldSet.legendOf(context)
         : widget.label;
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       m,
       component: widget.observationComponent,
       key: 'value',

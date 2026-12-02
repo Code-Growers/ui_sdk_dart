@@ -48,7 +48,7 @@ class _ControllerViewState<T> extends State<ControllerView<T>> {
     if (bind != null) {
       bind(
         observation ??= ValueObservationBinding<T>(),
-        SdkObservationScope.of(context),
+        SdkObservationScope.of(context, placement: observation),
       );
     } else {
       observation?.dispose();

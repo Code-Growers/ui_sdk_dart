@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'control.dart';
-import 'primitive.dart' show SdkObservationScope, SdkObservationRow;
+import 'primitive.dart' show SdkObservationScope;
 import 'field.dart' show SdkFieldSet;
 
 enum SdkButtonType { button, submit, reset }
@@ -79,11 +79,9 @@ class _ButtonState extends State<SdkButton> {
         !disabled &&
         !action.running &&
         (widget.action != null || widget.type != SdkButtonType.button);
-    final row = SdkObservationRow.of(context);
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: widget.observationLabel,
-      resolveRow: () => row == null || row.isEmpty ? null : row,
       available: canPress,
       press: () async {
         if (!canPress()) return false;

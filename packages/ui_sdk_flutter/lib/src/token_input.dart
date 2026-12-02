@@ -236,7 +236,7 @@ class _Editor extends State<SdkTokenInput> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: widget.label,
       locked: () => disabled || widget.readOnly,
     );

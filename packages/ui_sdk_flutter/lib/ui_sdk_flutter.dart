@@ -235,7 +235,7 @@ class _TabsState extends State<SdkTabs> {
   Widget build(BuildContext context) {
     final tabs = widget.controller;
     observation.bind(
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       tabs,
       component: 'tabs',
       key: 'value',

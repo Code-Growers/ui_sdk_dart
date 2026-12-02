@@ -10,9 +10,18 @@ class SdkObservationScope extends InheritedWidget {
   final ObservationRegistry registry;
   @override
   bool updateShouldNotify(SdkObservationScope old) => old.registry != registry;
-  static ObservationRegistry? of(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<SdkObservationScope>()
-      ?.registry;
+  static ObservationRegistry? of(
+    BuildContext context, {
+    ObservationPlacement? placement,
+  }) {
+    if (placement != null) {
+      final row = SdkObservationRow.of(context);
+      placement.surroundingRow = () => row == null || row.isEmpty ? null : row;
+    }
+    return context
+        .dependOnInheritedWidgetOfExactType<SdkObservationScope>()
+        ?.registry;
+  }
 }
 
 /// Supplies the record name for observed controls in a list or table row.
@@ -101,7 +110,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    inheritedRegistry = SdkObservationScope.of(context);
+    inheritedRegistry = SdkObservationScope.of(context, placement: instance);
     bindObserver();
   }
 
@@ -123,6 +132,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     if (old.definition != widget.definition) {
       detach();
       attach();
+      inheritedRegistry = SdkObservationScope.of(context, placement: instance);
       bindObserver();
     } else {
       bindObserver();

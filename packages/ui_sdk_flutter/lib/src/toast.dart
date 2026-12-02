@@ -291,7 +291,7 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     region.bindObservation(
       observation,
-      SdkObservationScope.of(context),
+      SdkObservationScope.of(context, placement: observation),
       label: widget.label,
     );
     final items = region.items, ids = items.map((r) => r.toast.id).toSet();

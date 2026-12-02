@@ -7,6 +7,56 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('editors and custom primitives follow their record label', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    final pat = InputController(initial: 'draft');
+    final kim = InputController(initial: 'unchanged');
+    Future<void> mount(String first) => tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, __) => SdkObservationScope(
+          registry: registry,
+          child: Column(
+            children: [
+              SdkObservationRow(
+                label: first,
+                child: SdkInput(label: 'Title', controller: pat),
+              ),
+              SdkObservationRow(
+                label: 'Kim',
+                child: Column(
+                  children: [
+                    SdkInput(label: 'Title', controller: kim),
+                    SdkPrimitive(
+                      definition: togglePrimitive,
+                      options: const ToggleOptions(),
+                      observationLabel: 'Pin',
+                      builder: (_) => const SizedBox(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await mount('Pat');
+    final ref = registry.query(within: 'Title Pat').single.ref;
+    expect(registry.query(within: 'Pin Kim').single.row, 'Kim');
+    final result = await registry.act([
+      AgentStep('Title Pat', 'setValue', ['edited']),
+    ]);
+    expect(result.status, AgentStatus.completed);
+    expect(pat.value, 'edited');
+    expect(kim.value, 'unchanged');
+    await mount('Jay');
+    expect(registry.query(within: 'Title Pat'), isEmpty);
+    expect(registry.query(within: 'Title Jay').single.ref, ref);
+  });
+
   testWidgets(
     'row-qualified buttons follow changes to the surrounding record',
     (tester) async {

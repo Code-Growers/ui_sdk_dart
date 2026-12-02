@@ -120,6 +120,12 @@ String? _qualifiedLabel(String? label, List<String> sections) =>
     ? label
     : [...sections, label].join(' > ');
 
+final _wordSeparators = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+String _foldAgentText(String text) =>
+    foldText(text.replaceAll('ß', 'ss').replaceAll('ẞ', 'ss'));
+String _agentWords(String folded) =>
+    ' $folded '.replaceAll(_wordSeparators, ' ');
+
 enum AgentStatus {
   completed,
   unavailable,
@@ -228,7 +234,7 @@ class ObservationRegistry {
   }) {
     if (itemLimit != null && itemLimit < 0)
       throw RangeError.value(itemLimit, 'itemLimit');
-    final term = foldText(text);
+    final term = _foldAgentText(text);
     return List.unmodifiable([
       for (final control in controls)
         if (!control.hidden &&
@@ -238,7 +244,7 @@ class ObservationRegistry {
                 control._matchesLabel(within)) &&
             (within != null ||
                 term.isEmpty ||
-                foldText(
+                _foldAgentText(
                   '${control._qualifiedControlLabel ?? ''} ${control.row ?? ''} ${control.component} ${control.ref}',
                 ).contains(term)))
           control._snapshot(
@@ -391,9 +397,18 @@ class ObservedControl {
 
   bool _matchesLabel(String target) {
     final name = label;
-    return name == target ||
-        (target.isNotEmpty && row == target) ||
-        target.contains(' > ') && _qualifiedLabel(name, _sections) == target;
+    if (name == target) return true;
+    final needle = _foldAgentText(target);
+    if (target.contains(' > ')) {
+      final qualified = _qualifiedLabel(name, _sections);
+      return qualified != null && _foldAgentText(qualified) == needle;
+    }
+    if (name != null && _foldAgentText(name) == needle) return true;
+    final record = row;
+    if (record == null) return false;
+    final words = _agentWords(needle);
+    return words.trim().isNotEmpty &&
+        _agentWords(_foldAgentText('${name ?? ''} $record')).contains(words);
   }
 
   String? get label {
@@ -430,8 +445,8 @@ class ObservedControl {
               .where(
                 (item) =>
                     itemQuery.isEmpty ||
-                    foldText(item.label).contains(itemQuery) ||
-                    foldText(item.value).contains(itemQuery),
+                    _foldAgentText(item.label).contains(itemQuery) ||
+                    _foldAgentText(item.value).contains(itemQuery),
               )
               .toList();
     final limit = itemLimit ?? matching.length;
@@ -692,7 +707,7 @@ class ButtonObservationBinding {
   late bool Function() _available;
   late FutureOr<bool> Function() _press;
   late Map<String, Object?> Function() _read;
-  String? Function()? _resolveLabel;
+  String? Function()? _resolveLabel, _resolveRow;
   List<String> Function()? _resolveSections;
   bool Function()? _hidden;
 
@@ -700,6 +715,7 @@ class ButtonObservationBinding {
     ObservationRegistry? registry, {
     required String? label,
     String? Function()? resolveLabel,
+    String? Function()? resolveRow,
     List<String> Function()? resolveSections,
     bool Function()? hidden,
     required bool Function() available,
@@ -712,6 +728,7 @@ class ButtonObservationBinding {
     _press = press;
     _read = read;
     _resolveLabel = resolveLabel;
+    _resolveRow = resolveRow;
     _resolveSections = resolveSections;
     _hidden = hidden;
     if (registry == null ||
@@ -730,6 +747,7 @@ class ButtonObservationBinding {
         final resolveLabel = _resolveLabel;
         return resolveLabel == null ? label : resolveLabel();
       },
+      resolveRow: () => _resolveRow?.call(),
       resolveSections: () => _resolveSections?.call() ?? const [],
       hidden: () => _hidden?.call() ?? false,
       offLimits: offLimits,

@@ -9,6 +9,68 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'row text distinguishes native and SDK buttons with the same label',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final pressed = <String>[];
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkDomObservation(
+            id: 'row-controls',
+            child: ul([
+              li([
+                span(id: 'street-name', [.text('Straße')]),
+                span(attributes: {'data-agent-secret': ''}, [.text('private')]),
+                SdkButton(
+                  builder: (_) => .text('Édit'),
+                  action: () => pressed.add('sdk'),
+                ),
+              ]),
+              li([
+                .text('Straßenbahn'),
+                button(
+                  attributes: {'data-agent-native': ''},
+                  onClick: () => pressed.add('native'),
+                  [.text('Édit')],
+                ),
+              ]),
+              li([
+                .text('Ada'),
+                label(htmlFor: 'row-notes', [.text('Notes')]),
+                input(id: 'row-notes', attributes: {'data-agent-native': ''}),
+              ]),
+            ]),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      Future<AgentStatus> press(String target) async =>
+          (await registry.act([AgentStep(target, 'press')])).status;
+      expect(
+        registry.query(within: 'edit').map((entry) => entry.row),
+        unorderedEquals(['Straße', 'Straßenbahn']),
+      );
+      expect(registry.query(within: 'Notes Ada').single.row, 'Ada');
+      expect(await press('Edit'), AgentStatus.ambiguous);
+      expect(await press('Edit Strass'), AgentStatus.unavailable);
+      expect(await press('EDIT STRASSE'), AgentStatus.completed);
+      expect(await press('Edit Straßenbahn'), AgentStatus.completed);
+      expect(pressed, ['sdk', 'native']);
+      final renamed = await registry.act(
+        [AgentStep('Edit Straße', 'press')],
+        allow: (_, _) async {
+          web.document.getElementById('street-name')!.textContent = 'Gasse';
+          return true;
+        },
+      );
+      expect(renamed.status, AgentStatus.unavailable);
+      expect(pressed, ['sdk', 'native']);
+      expect(await press('Edit Gasse'), AgentStatus.completed);
+    },
+  );
+
+  testClient(
     'native and SDK text editors disclose empty placeholders and redact sensitive fields immediately',
     (tester) async {
       final registry = ObservationRegistry();

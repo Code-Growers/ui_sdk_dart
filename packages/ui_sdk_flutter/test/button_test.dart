@@ -1,11 +1,53 @@
 import 'dart:async';
 import 'dart:ui' show PointerDeviceKind, SemanticsAction;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'row-qualified buttons follow changes to the surrounding record',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final pressed = <int>[];
+      Future<void> mount(String first) => tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkObservationScope(
+            registry: registry,
+            child: Column(
+              children: [
+                for (final (index, label) in [first, 'Straßenbahn'].indexed)
+                  SdkObservationRow(
+                    label: label,
+                    child: SdkButton(
+                      observationLabel: 'Édit',
+                      builder: (_) => const Text('Édit'),
+                      action: () => pressed.add(index),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      Future<AgentStatus> press(String target) async =>
+          (await registry.act([AgentStep(target, 'press')])).status;
+      await mount('Straße');
+      final ref = registry.query(within: 'Edit Strasse').single.ref;
+      expect(await press('Edit'), AgentStatus.ambiguous);
+      expect(await press('Edit Strass'), AgentStatus.unavailable);
+      expect(await press('Edit Strasse'), AgentStatus.completed);
+      expect(await press('Edit Straßenbahn'), AgentStatus.completed);
+      await mount('Gasse');
+      expect(await press('Edit Strasse'), AgentStatus.unavailable);
+      expect(registry.query(within: 'Edit Gasse').single.ref, ref);
+      expect(pressed, [0, 1]);
+    },
+  );
+
   testWidgets(
     'a scoped agent awaits button actions and cannot press a pending button',
     (tester) async {

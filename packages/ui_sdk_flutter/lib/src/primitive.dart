@@ -24,6 +24,9 @@ class SdkObservationRow extends InheritedWidget {
   });
   final String label;
 
+  static String? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SdkObservationRow>()?.label;
+
   /// Uses the opening anchor when available, otherwise all anchors must share
   /// a row. A popup with no anchors takes the row surrounding its root.
   static String? popupName(

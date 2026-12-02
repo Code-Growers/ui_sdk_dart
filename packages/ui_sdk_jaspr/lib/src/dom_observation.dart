@@ -217,6 +217,9 @@ web.NodeList? _labels(web.Element node) => switch (node.tagName) {
   _ => null,
 };
 
+String? nativeObservationRow(web.HTMLElement? node) =>
+    node == null ? null : popupObservationRow(node, [node]);
+
 /// Reads the surrounding record while excluding the popup, its triggers and
 /// their form labels. Multiple triggers must agree on one row, unless a
 /// particular trigger owns the current opening.
@@ -326,6 +329,7 @@ class _NativeControl {
       },
       label: metadata.name,
       resolveLabel: () => nativeAccessibleName(node),
+      resolveRow: () => nativeObservationRow(node),
       resolveSections: () => nativeObservationSections(node),
       offLimits: metadata.offLimits,
       hidden: () => hidden || nativeAccessibleName(node).isEmpty,

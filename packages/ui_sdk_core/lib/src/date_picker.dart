@@ -112,7 +112,7 @@ class DatePickerController with ControllerNotifications {
         _accepted = reason;
       },
     )..addListener(_calendarChanged);
-    _initial = calendar.value;
+    _lastValue = _initial = calendar.value;
     _initialMonth = calendar.month;
     _texts = List.filled(range ? 2 : 1, '');
     _errors = List.filled(_texts.length, false);
@@ -125,6 +125,8 @@ class DatePickerController with ControllerNotifications {
   DateTextFormat get textFormat => _textFormat;
   String _formatLocale;
   late final List<DateTime> _initial;
+  late List<DateTime> _lastValue;
+  bool _awaitingValue = false;
   late final List<String> _texts;
   late final List<bool> _errors;
   final bool required, closeOnSelect;
@@ -144,11 +146,7 @@ class DatePickerController with ControllerNotifications {
       });
   }
 
-  void syncValue(Iterable<DateTime> next) {
-    calendar.syncValue(next);
-    _sync();
-    notifyListeners();
-  }
+  void syncValue(Iterable<DateTime> next) => calendar.syncValue(next);
 
   bool get isOpen => _open;
   int get fields => _texts.length;
@@ -188,9 +186,15 @@ class DatePickerController with ControllerNotifications {
       return;
     }
     final reason = _accepted;
-    if (reason == null) return;
+    final wroteValue = !identical(value, _lastValue);
+    if (reason == null && !wroteValue) return;
+    _lastValue = value;
     _accepted = null;
     _sync();
+    if (wroteValue && _awaitingValue) {
+      _awaitingValue = false;
+      if (value.isNotEmpty) calendar.focus(value.first);
+    }
     if (closeOnSelect &&
         (reason == DatePickerReason.itemPress ||
             reason == DatePickerReason.presetPress)) {
@@ -321,13 +325,19 @@ class DatePickerController with ControllerNotifications {
   }) {
     final next = dates.map(civilDate).toList()..sort();
     if (calendar.disabled || calendar.readOnly || !_allowed(next)) return false;
+    final previousReason = _reason, before = value;
     _reason = reason;
     try {
       final changed = calendar.setValue(next);
-      if (changed && next.isNotEmpty) calendar.focus(next.first);
+      if (!identical(before, value) || sameCalendarSelection(next, value)) {
+        _awaitingValue = false;
+        if (value.isNotEmpty) calendar.focus(value.first);
+      } else if (changed && calendar.controlled) {
+        _awaitingValue = true;
+      }
       return changed;
     } finally {
-      _reason = DatePickerReason.imperative;
+      _reason = previousReason;
     }
   }
 

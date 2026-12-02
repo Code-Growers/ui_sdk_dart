@@ -2,6 +2,70 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('a controlled date reveals the accepted value on owner writeback', () {
+    final old = DateTime.utc(2026, 11, 14),
+        requested = DateTime.utc(2026, 12, 25);
+    for (final held in [old, requested, DateTime.utc(2027, 3, 1)]) {
+      late final DatePickerController picker;
+      picker = DatePickerController(
+        initial: [old],
+        controlled: true,
+        onChange: (_) => picker.setValue([old]),
+      );
+      expect(picker.setValue([requested]), true);
+      expect(picker.calendar.focused, old);
+      picker.syncValue([held]);
+      expect(picker.value, [held]);
+      expect(picker.calendar.focused, held);
+      expect(picker.calendar.month, DateTime.utc(held.year, held.month));
+      expect(picker.text(0), picker.textFormat.format(held));
+    }
+  });
+
+  test('a value callback may echo, replace or put back the requested date', () {
+    final old = DateTime.utc(2026, 11, 14),
+        requested = DateTime.utc(2026, 12, 25);
+    for (final held in [old, requested, DateTime.utc(2027, 1, 5)]) {
+      late final DatePickerController picker;
+      final notified = <DateTime>[];
+      picker = DatePickerController(
+        initial: [old],
+        onChange: (event) {
+          notified.add(event.value.single);
+          if (event.value.single == requested) picker.setValue([held]);
+        },
+      );
+      picker.setValue([requested]);
+      expect(picker.value, [held]);
+      expect(picker.calendar.focused, held);
+      expect(picker.calendar.month, DateTime.utc(held.year, held.month));
+      expect(notified, [requested, if (held != old && held != requested) held]);
+    }
+  });
+
+  test('synchronous owner writes wait for the value callback veto', () {
+    final old = DateTime.utc(2026, 11, 14),
+        replacement = DateTime.utc(2027, 1, 5);
+    var veto = true;
+    late final DatePickerController picker;
+    picker = DatePickerController(
+      initial: [old],
+      controlled: true,
+      onChange: (event) {
+        picker.syncValue([replacement]);
+        if (veto) event.cancel();
+      },
+    );
+    final request = [DateTime.utc(2026, 12, 25)];
+    expect(picker.setValue(request), false);
+    expect(picker.value, [old]);
+    expect(picker.calendar.focused, old);
+    veto = false;
+    expect(picker.setValue(request), true);
+    expect(picker.value, [replacement]);
+    expect(picker.calendar.focused, replacement);
+  });
+
   test(
     'reopening returns to the selection, today or the first available default-month day',
     () {

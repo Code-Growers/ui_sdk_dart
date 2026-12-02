@@ -52,6 +52,10 @@ DateTime? parseCivilDate(String text) {
   return d != null && d.year > 0 && isoDay(d) == text ? d : null;
 }
 
+bool sameCalendarSelection(List<DateTime> left, List<DateTime> right) =>
+    left.length == right.length &&
+    left.indexed.every((entry) => entry.$2 == right[entry.$1]);
+
 DateTime shiftCalendarMonth(DateTime value, int delta) {
   final last = DateTime.utc(value.year, value.month + delta + 1, 0);
   return DateTime.utc(last.year, last.month, value.day.clamp(1, last.day));
@@ -397,7 +401,9 @@ class CalendarController with ControllerNotifications {
   }
 
   final _monthRequest = ChangeRequest();
-  final _valueRequest = ChangeRequest();
+  final _valueRequest = SupersedingChangeRequest<List<DateTime>>(
+    sameCalendarSelection,
+  );
 
   bool _requestMonth(DateTime next, CalendarNavigationReason reason) {
     if (month == next) return true;
@@ -535,11 +541,8 @@ class CalendarController with ControllerNotifications {
     CalendarReason reason = CalendarReason.imperative,
   }) {
     final next = _normalize(raw);
-    final same =
-        next.length == value.length &&
-        Iterable<int>.generate(next.length).every((i) => next[i] == value[i]);
-    if (same && _anchor == null) return false;
     final accepted = _valueRequest.run(
+      next,
       () {
         if (_anchor != null &&
             !_allowsAnchor(
@@ -557,6 +560,7 @@ class CalendarController with ControllerNotifications {
         if (!controlled) _value = next;
         _anchor = null;
       },
+      unchanged: _anchor == null && sameCalendarSelection(value, next),
     );
     if (accepted) notifyListeners();
     return accepted;

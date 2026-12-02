@@ -589,7 +589,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
               nodes.item(index) as web.Element,
           ],
           active: c.isOpen && c.activeTrigger != null ? trigger : null,
-          content: panel,
+          contents: [?panel],
         );
       },
       resolveSections: () =>

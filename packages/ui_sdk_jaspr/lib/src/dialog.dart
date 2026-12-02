@@ -333,7 +333,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                   ? (c.openingTrigger as GlobalNodeKey<web.HTMLButtonElement>)
                         .currentNode
                   : null,
-              content: element,
+              contents: [?element],
             ),
       resolveSections: () =>
           nativeObservationSections(observationRoot.currentNode),

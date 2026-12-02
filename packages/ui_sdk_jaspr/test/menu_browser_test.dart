@@ -9,6 +9,72 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'row-targeted menu actions follow the active trigger across records',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final selected = <String>[];
+      final c = SdkMenuController(const [
+        MenuEntry('save', 'Save'),
+      ], onAction: selected.add);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: ul([
+            li([
+              .text('Ada'),
+              SdkMenu(
+                id: 'row-menu',
+                label: 'Actions',
+                payload: 1,
+                controller: c,
+              ),
+            ]),
+            li([
+              .text('Bea'),
+              SdkMenuTrigger(
+                id: 'other-record',
+                menuId: 'row-menu',
+                controller: c,
+                payload: 1,
+                child: .text('Actions'),
+              ),
+            ]),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      String? row() => registry.query(component: 'menu').single.row;
+      expect(row(), isNull);
+      void click(String id) =>
+          (web.document.getElementById(id) as web.HTMLElement).click();
+      click('row-menu-trigger');
+      await pumpEventQueue();
+      expect(row(), 'Ada');
+      final stale = await registry.act(
+        [
+          AgentStep('Actions Ada', 'press', ['Save']),
+        ],
+        allow: (_, _) async {
+          click('other-record');
+          await pumpEventQueue();
+          return true;
+        },
+      );
+      expect(stale.status, AgentStatus.unavailable);
+      expect(selected, isEmpty);
+      expect(row(), 'Bea');
+      expect(
+        (await registry.act([
+          AgentStep('Actions Bea', 'press', ['Save']),
+        ])).status,
+        AgentStatus.completed,
+      );
+      expect(selected, ['save']);
+      expect(row(), isNull);
+    },
+  );
+
   testClient('panel labels override the opener and follow live edits', (
     tester,
   ) async {

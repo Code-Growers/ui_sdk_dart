@@ -227,7 +227,7 @@ String? popupObservationRow(
   web.HTMLElement? root,
   Iterable<web.Element> triggers, {
   web.Element? active,
-  web.Element? content,
+  Iterable<web.Element> contents = const [],
 }) {
   if (root == null || !root.isConnected) return null;
   final parts = triggers.where((node) => node.isConnected).toList();
@@ -246,7 +246,7 @@ String? popupObservationRow(
       row.querySelector(':scope > :not(th):not([role=columnheader])') == null &&
           row.childElementCount > 0)
     return null;
-  final own = <web.Element>{root, ...parts, ?content};
+  final own = <web.Element>{root, ...parts, ...contents};
   if (own.any((part) => part.contains(row))) return null;
   for (final part in parts) {
     final labels = _labels(part);

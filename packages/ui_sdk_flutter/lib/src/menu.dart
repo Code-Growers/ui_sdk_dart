@@ -210,6 +210,25 @@ class _Menu extends State<SdkMenu> {
       observation,
       SdkObservationScope.of(context),
       label: widget.label,
+      resolveRow: () {
+        final active = c.activeTrigger;
+        return SdkObservationRow.popupName(
+          context,
+          triggers: [
+            context,
+            for (final anchor
+                in c.mountedTriggerAnchors().whereType<_MenuTriggerState>())
+              if (anchor.mounted) anchor.context,
+          ],
+          active: !c.open
+              ? null
+              : active == this
+              ? context
+              : active is _MenuTriggerState && active.mounted
+              ? active.context
+              : null,
+        );
+      },
       primaryTrigger: () {
         if (!mounted || widget.disabled || !trigger.canRequestFocus)
           return null;
@@ -656,7 +675,7 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
   @override
   void initState() {
     super.initState();
-    unregister = widget.controller.registerAgentTrigger(resolve);
+    unregister = widget.controller.registerAgentTrigger(resolve, anchor: this);
   }
 
   @override
@@ -664,7 +683,7 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller == widget.controller) return;
     unregister?.call();
-    unregister = widget.controller.registerAgentTrigger(resolve);
+    unregister = widget.controller.registerAgentTrigger(resolve, anchor: this);
   }
 
   @override

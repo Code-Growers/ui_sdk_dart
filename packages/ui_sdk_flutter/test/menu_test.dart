@@ -172,6 +172,7 @@ void main() {
     'a detached anchor opens the menu at its own position with its payload',
     (tester) async {
       Object? chosen;
+      final registry = ObservationRegistry();
       late final SdkMenuController c;
       c = SdkMenuController(
         [const MenuEntry('save', 'Save')],
@@ -183,27 +184,44 @@ void main() {
         WidgetsApp(
           color: const Color(0xffffffff),
           onGenerateRoute: (_) => PageRouteBuilder<void>(
-            pageBuilder: (_, __, ___) => Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SdkMenu(label: 'First', payload: 'first', controller: c),
-                  const SizedBox(width: 80),
-                  SdkMenuTrigger(
-                    controller: c,
-                    payload: 'other',
-                    child: const Text('Other'),
-                  ),
-                ],
+            pageBuilder: (_, __, ___) => SdkObservationScope(
+              registry: registry,
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SdkObservationRow(
+                      label: 'Ada',
+                      child: SdkMenu(
+                        label: 'First',
+                        payload: 'first',
+                        controller: c,
+                      ),
+                    ),
+                    const SizedBox(width: 80),
+                    SdkObservationRow(
+                      label: 'Bea',
+                      child: SdkMenuTrigger(
+                        controller: c,
+                        payload: 'other',
+                        child: const Text('Other'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       );
+      String? row() => registry.query(component: 'menu').single.row;
+      expect(row(), isNull);
       await tester.tap(find.text('First'));
       await tester.pumpAndSettle();
+      expect(row(), 'Ada');
       await tester.tap(find.text('Other'));
       await tester.pumpAndSettle();
+      expect(row(), 'Bea');
       expect(c.payload, 'other');
       expect(
         tester.getTopLeft(find.text('Save')).dx,
@@ -212,6 +230,7 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(chosen, 'other');
+      expect(row(), isNull);
     },
   );
 

@@ -1,4 +1,5 @@
-import 'dom_observation.dart' show nativeObservationSections;
+import 'dom_observation.dart'
+    show nativeObservationSections, popupObservationRow;
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
 import 'portal.dart';
@@ -409,6 +410,25 @@ class _Menu extends State<SdkMenu> {
       observation,
       SdkObservationScope.of(context),
       label: component.label,
+      resolveRow: () {
+        if (!kIsWeb) return null;
+        final triggers = [
+          ?web.document.getElementById(triggerId),
+          ...c
+              .mountedTriggerAnchors(owner: component.id)
+              .whereType<GlobalNodeKey<web.HTMLElement>>()
+              .map((key) => key.currentNode)
+              .nonNulls,
+        ];
+        return popupObservationRow(
+          observationRoot.currentNode,
+          triggers,
+          active: c.open && c.activeTrigger is String
+              ? triggers.where((node) => node.id == c.activeTrigger).firstOrNull
+              : null,
+          contents: panels,
+        );
+      },
       resolveSections: () =>
           nativeObservationSections(observationRoot.currentNode),
       primaryTrigger: agentTrigger,
@@ -789,6 +809,7 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
     unregister = component.controller.registerAgentTrigger(
       resolve,
       owner: component.menuId,
+      anchor: node,
     );
   }
 
@@ -802,6 +823,7 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
     unregister = component.controller.registerAgentTrigger(
       resolve,
       owner: component.menuId,
+      anchor: node,
     );
   }
 

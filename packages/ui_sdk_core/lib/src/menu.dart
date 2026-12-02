@@ -89,14 +89,24 @@ class SdkMenuController with ControllerNotifications {
   Object? get payload => _payload;
   final void Function(ValueChange<Object?, MenuReason>)? onPayloadChange;
 
-  final _agentTriggers = <(String?, MenuAgentTrigger? Function())>[];
+  final _agentTriggers =
+      <
+        ({String? owner, MenuAgentTrigger? Function() resolve, Object? anchor})
+      >[];
+
+  /// Mounted detached anchors, including disabled triggers that still occupy a row.
+  Iterable<Object> mountedTriggerAnchors({String? owner}) => _agentTriggers
+      .where((entry) => entry.owner == owner)
+      .map((entry) => entry.anchor)
+      .nonNulls;
 
   /// Registers a mounted detached trigger for agent-initiated opening.
   void Function() registerAgentTrigger(
     MenuAgentTrigger? Function() resolve, {
     String? owner,
+    Object? anchor,
   }) {
-    final entry = (owner, resolve);
+    final entry = (owner: owner, resolve: resolve, anchor: anchor);
     _agentTriggers.add(entry);
     return () => _agentTriggers.remove(entry);
   }
@@ -319,6 +329,7 @@ class SdkMenuController with ControllerNotifications {
     ValueObservationBinding<bool> binding,
     ObservationRegistry? registry, {
     required String label,
+    String? Function()? resolveRow,
     List<String> Function()? resolveSections,
     MenuAgentTrigger? Function()? primaryTrigger,
     String? triggerOwner,
@@ -329,8 +340,8 @@ class SdkMenuController with ControllerNotifications {
       final trigger =
           primaryTrigger() ??
           _agentTriggers
-              .where((entry) => entry.$1 == triggerOwner)
-              .map((entry) => entry.$2())
+              .where((entry) => entry.owner == triggerOwner)
+              .map((entry) => entry.resolve())
               .nonNulls
               .firstOrNull;
       if (trigger == null) return false;
@@ -347,6 +358,7 @@ class SdkMenuController with ControllerNotifications {
       write: setAgentOpen,
       locked: () => false,
       label: label,
+      resolveRow: resolveRow,
       resolveSections: resolveSections,
       items: () => items
           .where((entry) => entry.kind != MenuEntryKind.separator)

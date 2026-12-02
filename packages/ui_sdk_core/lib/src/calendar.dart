@@ -681,17 +681,12 @@ class CalendarLabels {
   }) {
     final resolved = _calendarLocale(locale);
     final dateFormat = DateTextFormat(locale);
-    final symbols = DateFormat.yMd(resolved).dateSymbols;
     return CalendarLabels(
       locale: resolved,
       monthFormat: monthFormat,
       dateFormat: dateFormat,
       weekdays: dateFormat.weekdayNames(weekdayFormat),
-      months: switch (monthFormat) {
-        CalendarNameFormat.short => symbols.SHORTMONTHS,
-        CalendarNameFormat.narrow => symbols.NARROWMONTHS,
-        CalendarNameFormat.long => symbols.MONTHS,
-      },
+      months: dateFormat.monthNames(monthFormat),
       previous: previous,
       next: next,
     );
@@ -701,8 +696,12 @@ class CalendarLabels {
       (dateFormat?.weekdayNames(CalendarNameFormat.long) ?? weekdays)[index];
   final String? locale;
   final CalendarNameFormat monthFormat;
-  String year(int y) =>
-      locale == null ? '$y' : DateFormat.y(locale).format(DateTime.utc(y));
+  String year(int y) {
+    final format = dateFormat;
+    if (format != null && y >= 1 && y <= 9999) return format.formatYear(y);
+    return locale == null ? '$y' : DateFormat.y(locale).format(DateTime.utc(y));
+  }
+
   final List<String> weekdays, months;
   final String previous, next;
   String month(DateTime day) => locale == null

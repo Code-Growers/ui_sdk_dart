@@ -6,6 +6,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('a Japanese era option changes the displayed civil year', (
+    tester,
+  ) async {
+    final c = CalendarController(
+      locale: 'ja-JP-u-ca-japanese',
+      today: DateTime.utc(2019, 5, 1),
+      min: DateTime.utc(2019),
+      max: DateTime.utc(2020, 12, 31),
+    );
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff222222),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => Center(
+            child: SdkCalendar(controller: c, yearSelectLabel: 'Year'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('平成31年'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('令和2年'));
+    await tester.pumpAndSettle();
+    expect(c.month, DateTime.utc(2020, 5));
+    expect(find.text('令和2年'), findsOneWidget);
+  });
   testWidgets(
     'rapid navigation commits the logical day before the next layout',
     (tester) async {

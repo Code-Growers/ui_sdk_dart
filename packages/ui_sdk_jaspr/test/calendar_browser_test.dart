@@ -7,6 +7,27 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('the era year selector submits the corresponding civil year', (
+    tester,
+  ) async {
+    final c = CalendarController(
+      locale: 'ja-JP-u-ca-japanese',
+      today: DateTime.utc(2019, 5, 1),
+    );
+    tester.pumpComponent(
+      SdkCalendar(id: 'era', controller: c, yearSelectLabel: 'Year'),
+    );
+    await pumpEventQueue();
+    final selector =
+        web.document.querySelector('#era select') as web.HTMLSelectElement;
+    expect(selector.selectedOptions.item(0)!.textContent, '平成31年');
+    expect(selector.querySelector('option[value="2020"]')!.textContent, '令和2年');
+    selector.value = '2020';
+    selector.dispatchEvent(web.Event('change', web.EventInit(bubbles: true)));
+    await pumpEventQueue();
+    expect(c.month, DateTime.utc(2020, 5));
+    expect(selector.value, '2020');
+  });
   testClient(
     'script focus respects a veto and rapid keys keep the logical day across a month',
     (tester) async {

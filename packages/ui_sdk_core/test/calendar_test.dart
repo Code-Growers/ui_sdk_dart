@@ -3,6 +3,31 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 DateTime day(int month, int day) => DateTime.utc(2024, month, day);
 void main() {
+  test('period choices use standalone months and the era on January 1', () {
+    final ru = CalendarController(locale: 'ru');
+    expect(ru.choices(CalendarChoice.month).first.label, 'январь');
+    final ja = CalendarController(
+      locale: 'ja-JP-u-ca-japanese',
+      today: DateTime.utc(2019, 5, 1),
+    );
+    expect(
+      ja
+          .choices(CalendarChoice.year)
+          .firstWhere((o) => o.value == '2019')
+          .label,
+      '平成31年',
+    );
+    expect(
+      ja
+          .choices(CalendarChoice.year)
+          .firstWhere((o) => o.value == '2020')
+          .label,
+      '令和2年',
+    );
+    expect(DateTextFormat('zh-TW-u-ca-roc').formatYear(1911), '民國前1年');
+    expect(DateTextFormat('ja-JP-u-ca-japanese').formatYear(1868), '慶応4年');
+    expect(DateTextFormat('th-TH').formatYear(9999), 'พ.ศ. 10542');
+  });
   test(
     'week starts follow the region, likely script region and explicit overrides',
     () {

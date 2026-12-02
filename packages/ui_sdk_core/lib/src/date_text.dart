@@ -105,6 +105,52 @@ class DateTextFormat {
         CalendarNameFormat.long => _longRules.longWeekdays,
       }];
 
+  /// Standalone month names used by the month selector, starting in January.
+  List<String> monthNames(CalendarNameFormat width) {
+    final names =
+        _dateLongNames[switch (width) {
+          CalendarNameFormat.narrow => _longRules.narrowMonths,
+          CalendarNameFormat.short => _longRules.shortMonths,
+          CalendarNameFormat.long => _longRules.longMonths,
+        }];
+    return List.unmodifiable([
+      for (final (index, label) in names.indexed)
+        label.replaceAllMapped(
+          _longToken,
+          (match) => _formatNumber(
+            (index + 1).toString().padLeft(match[1] == 'mm' ? 2 : 1, '0'),
+          ),
+        ),
+    ]);
+  }
+
+  /// A year selector names the era and year in effect on January 1.
+  String formatYear(int year) {
+    RangeError.checkValueInInterval(year, 1, 9999, 'year');
+    final format = _dateYearFormats[_longRules.years];
+    final bands = _dateYearBands[format.bands];
+    // Find the last band whose first year is at or before this year.
+    var lo = 0, hi = bands.length;
+    while (lo + 1 < hi) {
+      final mid = (lo + hi) ~/ 2;
+      if (bands[mid].start <= year) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    final band = bands[lo];
+    final value = band.first + (year - band.start) * band.step;
+    String label(int table) {
+      final ids = _dateYearIndexes[table];
+      return _dateYearStrings[ids.length == 1 ? ids.single : ids[lo]];
+    }
+
+    return label(format.patterns)
+        .replaceFirst('{g}', label(format.eras))
+        .replaceFirst('{y}', _formatNumber('$value'));
+  }
+
   /// The standalone day label shown inside a calendar cell.
   String formatDayNumber(int day) {
     RangeError.checkValueInInterval(day, 1, 31, 'day');
@@ -353,6 +399,16 @@ class _Era {
   final String label, names, firstYears;
 }
 
+class _YearFormat {
+  const _YearFormat(this.bands, this.patterns, this.eras);
+  final int bands, patterns, eras;
+}
+
+class _YearBand {
+  const _YearBand(this.start, this.first, this.step);
+  final int start, first, step;
+}
+
 class _LongDateRules {
   const _LongDateRules(
     this.patterns,
@@ -364,9 +420,14 @@ class _LongDateRules {
     this.shortWeekdays,
     this.longWeekdays,
     this.dayPatterns,
+    this.narrowMonths,
+    this.shortMonths,
+    this.longMonths,
+    this.years,
     this.affixes,
     this.yearOffset,
   );
+  final int narrowMonths, shortMonths, longMonths, years;
   final int? yearOffset;
   final int patterns, months, weekdays, eras, firstYears, affixes;
   final int narrowWeekdays, shortWeekdays, longWeekdays, dayPatterns;

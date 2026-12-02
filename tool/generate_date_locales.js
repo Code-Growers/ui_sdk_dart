@@ -55,6 +55,86 @@ const lexicons = new Map(),
   formats = new Map(),
   eraSets = new Map(),
   byLocale = new Map();
+const yearStrings = new Map(),
+  yearIndexes = new Map(),
+  yearBands = new Map(),
+  yearFormats = new Map();
+const years = Array.from(
+  { length: 2051 },
+  (_, index) => new Date(0).setUTCFullYear(index + 1, 0, 1),
+);
+function readYears(format, calendar, zero) {
+  const formatter = format({ year: "numeric" });
+  const rows = [];
+  // Japanese eras can start in any year. The other calendars only change
+  // era at the ROC epoch; the year then progresses linearly to 9999.
+  const indexes = calendar === "japanese"
+    ? years.keys()
+    : [0, 1, 1909, 1910, 1911, 1912, 2025, 2050];
+  for (const index of indexes) {
+    const year = index + 1;
+    let value = 0, era = "";
+    const pattern = formatter.formatToParts(years[index]).map((part) => {
+      if (part.type === "era") {
+        era = part.value;
+        return "{g}";
+      }
+      if (part.type !== "year") return part.value;
+      return part.value.replace(/\p{Nd}+/u, (digits) => {
+        value = Number(
+          Array.from(
+            digits,
+            (digit) => digit.codePointAt(0) - zero.codePointAt(0),
+          ).join(""),
+        );
+        return "{y}";
+      });
+    }).join("");
+    const name = intern(yearStrings, pattern),
+      caption = intern(yearStrings, era);
+    const last = rows.at(-1);
+    if (last && name === last[3] && caption === last[4]) {
+      const elapsed = year - last[0];
+      if (last[2] == null) last[2] = (value - last[1]) / elapsed;
+      if (value === last[1] + elapsed * last[2]) continue;
+    }
+    rows.push([year, value, null, name, caption]);
+  }
+  for (const row of rows) row[2] ??= 0;
+  const indexesOf = (column) => {
+    const ids = rows.map((row) => row[column]);
+    return intern(
+      yearIndexes,
+      ids.every((id) => id === ids[0]) ? [ids[0]] : ids,
+    );
+  };
+  return intern(yearFormats, [
+    intern(yearBands, rows.map((row) => row.slice(0, 3))),
+    indexesOf(3),
+    indexesOf(4),
+  ]);
+}
+function readMonthChoices(format, zero) {
+  return ["narrow", "short", "long"].map((month) => {
+    const formatter = format({ month });
+    const alternate = format({
+      month,
+      numberingSystem: zero === "0" ? "arab" : "latn",
+    });
+    const names = Array.from({ length: 12 }, (_, i) => {
+      const date = Date.UTC(2026, i, 1);
+      const other = alternate.formatToParts(date).find((p) =>
+        p.type === "month"
+      ).value;
+      return formatter.formatToParts(date).map((p) =>
+        p.type === "month" && /^\p{Nd}+$/u.test(p.value) && p.value !== other
+          ? (p.value.startsWith(zero) ? "{mm}" : "{m}")
+          : p.value
+      ).join("");
+    });
+    return intern(longNames, names);
+  });
+}
 // Keep month and weekday names in their grammatical context. Some locales
 // also change the literal before a month (for example Catalan "d’abril").
 function readLongFormat(format, calendar, zero, affixes) {
@@ -147,6 +227,8 @@ function readLongFormat(format, calendar, zero, affixes) {
       ...[patterns, monthNames, weekdays, eraLabels, firstYears].map(compact),
       ...weekdayNames.map((names) => intern(longNames, names)),
       compact(dayPatterns),
+      ...readMonthChoices(format, zero),
+      readYears(format, calendar, zero),
       affixes,
       calendar === "japanese"
         ? null
@@ -345,6 +427,30 @@ const output = [
     "  {" + JSON.parse(row).map(([zero, before, after]) =>
       zero + ": (" + literal(before) + ", " + literal(after) + ")"
     ).join(", ") + "},"
+  ),
+  "];",
+  "",
+  "const _dateYearStrings = <String>[",
+  ...[...yearStrings.keys()].map((row) =>
+    "  " + literal(JSON.parse(row)) + ","
+  ),
+  "];",
+  "",
+  "const _dateYearBands = <List<_YearBand>>[",
+  ...[...yearBands.keys()].map((row) =>
+    "  [" + JSON.parse(row).map((b) =>
+      "_YearBand(" + b.join(", ") + ")"
+    ).join(", ") + "],"
+  ),
+  "];",
+  "",
+  "const _dateYearIndexes = <List<int>>[",
+  ...[...yearIndexes.keys()].map((row) => "  " + row + ","),
+  "];",
+  "",
+  "const _dateYearFormats = <_YearFormat>[",
+  ...[...yearFormats.keys()].map((row) =>
+    "  _YearFormat(" + JSON.parse(row).join(", ") + "),"
   ),
   "];",
   "",

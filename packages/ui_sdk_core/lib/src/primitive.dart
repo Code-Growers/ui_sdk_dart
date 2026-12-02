@@ -212,8 +212,7 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
       items: () =>
           definition.agentItems?.call(context.options, api) ?? const [],
       read: () => {definition.observedKey!: context.state},
-      actions: () =>
-          definition.agentActions?.call(context.options, api) ?? const {},
+      actions: _agentActions,
       restore: (key, expected, value) {
         if (key != definition.observedKey ||
             value is! S ||
@@ -224,6 +223,29 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
                 context.state == value;
       },
     );
+  }
+
+  Map<String, AgentMethod> _agentActions() {
+    final actions =
+        definition.agentActions?.call(context.options, api) ??
+        const <String, AgentMethod>{};
+    final key = definition.observedKey;
+    if (context.state is! List || key == null || key.isEmpty) return actions;
+    final setter = 'set${key[0].toUpperCase()}${key.substring(1)}';
+    final method = actions[setter];
+    if (method == null) return actions;
+    final option = definition.schema?.options[key];
+    if (key == 'value' && option == null) return actions;
+    final field = option ?? const SchemaField('list');
+    return {
+      ...actions,
+      setter: (args) {
+        if (args.isEmpty) return false;
+        final list = field.listArgument(args.first);
+        if (list == null) return false;
+        return method([list, ...args.skip(1)]);
+      },
+    };
   }
 
   void updateOptions(O next) {

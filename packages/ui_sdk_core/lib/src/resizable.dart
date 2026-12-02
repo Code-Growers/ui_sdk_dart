@@ -499,13 +499,8 @@ class ResizableController with ControllerNotifications {
       extraActions: () => {
         'setLayout': (args) {
           if (args.length != 1) return false;
-          final value = args.single;
-          final raw = value is String
-              ? primitiveSchemas['resizable']!.readAttributes({
-                  'layout': value,
-                })['layout']
-              : value;
-          if (raw is! List ||
+          final raw = primitiveSchemas['resizable']!.options['layout']!.listArgument(args.single);
+          if (raw == null ||
               raw.length != panels.length ||
               raw.any((n) => n is! num || !n.isFinite || n < 0))
             return false;

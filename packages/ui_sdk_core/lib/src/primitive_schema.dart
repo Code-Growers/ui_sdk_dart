@@ -45,12 +45,43 @@ class PrimitiveSchema {
 final _absent = Object();
 
 class SchemaField {
-  const SchemaField(this.kind, {this.from, this.required = false});
+  const SchemaField(this.kind, {this.from, this.required = false})
+    : _listParser = null;
+
+  /// Uses the same text syntax for a list-valued attribute and its agent setter.
+  /// Return null or throw FormatException for invalid text.
+  const SchemaField.parsedList(
+    List<Object?>? Function(String) parse, {
+    this.from,
+    this.required = false,
+  }) : kind = 'list',
+       _listParser = parse;
+
+  final List<Object?>? Function(String)? _listParser;
   final String kind;
   final String? from;
   final bool required;
 
+  /// A scalar string names one item unless the option declares a text parser.
+  List<Object?>? listArgument(Object? input) {
+    if (input is List<Object?>) return input;
+    if (input is! String) return null;
+    if (_listParser == null &&
+        !const {'numberList', 'snapList', 'tokens'}.contains(kind))
+      return [input];
+    final result = _parse('', input);
+    return result is List<Object?> ? result : null;
+  }
+
   Object? _parse(String name, String text) {
+    if (_listParser case final parse?) {
+      try {
+        return parse(text) ?? _absent;
+      } on FormatException {
+        return _absent;
+      }
+    }
+
     num? number(String s) {
       final v = num.tryParse(s.trim());
       return v == null || v.isNaN ? null : v;

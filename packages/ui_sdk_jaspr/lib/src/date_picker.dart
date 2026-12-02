@@ -1,3 +1,4 @@
+import 'dom_observation.dart' show nativeObservationSections;
 import 'dialog_layer.dart';
 import 'dom_tree.dart' show canUsePopupTrigger;
 import 'dart:async';
@@ -60,6 +61,7 @@ class SdkDatePicker extends StatefulComponent {
 }
 
 class _PickerState extends State<SdkDatePicker> {
+  final observationRoot = GlobalNodeKey<web.HTMLElement>();
   DatePickerController get c => component.controller;
   String get id => component.id;
   bool wasOpen = false;
@@ -232,12 +234,15 @@ class _PickerState extends State<SdkDatePicker> {
       binding,
       registry,
       label: component.label,
+      resolveSections: () =>
+          nativeObservationSections(observationRoot.currentNode),
       disabled: () => kIsWeb && editor(0)?.matches(':disabled') == true,
       openingUnavailable: () =>
           kIsWeb &&
           !canUsePopupTrigger(web.document.getElementById('$id-trigger')),
     ),
     builder: () => div(
+      key: observationRoot,
       id: id,
       attributes: {'data-date-picker': ''},
       events: {

@@ -7,6 +7,65 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('a portalled dialog keeps the section of its owner', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    final drafts = DialogController<String, String>();
+    final account = DialogController<String, String>();
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: div([
+          div(id: 'section-overlays', []),
+          section(
+            attributes: {'aria-label': 'Drafts'},
+            [
+              SdkDialog(
+                id: 'draft-dialog',
+                title: 'Details',
+                trigger: 'Open details',
+                controller: drafts,
+                container: '#section-overlays',
+                content: (_) => .text('Draft details'),
+              ),
+            ],
+          ),
+          section(
+            attributes: {'aria-label': 'Account'},
+            [
+              SdkDialog(
+                id: 'account-dialog',
+                title: 'Details',
+                trigger: 'Open details',
+                controller: account,
+                container: '#section-overlays',
+                content: (_) => .text('Account details'),
+              ),
+            ],
+          ),
+        ]),
+      ),
+    );
+    await pumpEventQueue();
+    final open = await registry.act([
+      AgentStep('Account > Details', 'setOpen', [true]),
+    ]);
+    expect(open.status, AgentStatus.completed);
+    expect(account.isOpen, isTrue);
+    expect(drafts.isOpen, isFalse);
+    await pumpEventQueue();
+    expect(
+      web.document.querySelector('#section-overlays #account-dialog'),
+      isNotNull,
+    );
+    final close = await registry.act([
+      AgentStep('Account > Details', 'setOpen', [false]),
+    ]);
+    expect(close.status, AgentStatus.completed);
+    expect(account.isOpen, isFalse);
+  });
+
   testClient('agent opener checks all attached dialog and popover triggers', (
     tester,
   ) async {

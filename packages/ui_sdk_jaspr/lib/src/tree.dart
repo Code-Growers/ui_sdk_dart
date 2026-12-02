@@ -1,3 +1,4 @@
+import 'dom_observation.dart' show nativeObservationSections;
 import 'virtual_list.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -26,6 +27,7 @@ class SdkTree extends StatefulComponent {
 }
 
 class _TreeState extends State<SdkTree> {
+  final observationRoot = GlobalNodeKey<web.HTMLElement>();
   TreeWindow? window;
   final clock = Stopwatch()..start();
   TreeController get c => component.controller;
@@ -233,8 +235,11 @@ class _TreeState extends State<SdkTree> {
           c.setSelected(values),
       locked: () => c.disabled,
       label: component.label,
+      resolveSections: () =>
+          nativeObservationSections(observationRoot.currentNode),
     ),
     builder: () => div(
+      key: observationRoot,
       id: component.id,
       attributes: {
         'role': 'tree',

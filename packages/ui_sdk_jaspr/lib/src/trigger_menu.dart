@@ -1,3 +1,4 @@
+import 'dom_observation.dart' show nativeObservationSections;
 import 'popup_geometry.dart';
 import 'portal.dart';
 import 'disclosure_panel.dart';
@@ -70,6 +71,7 @@ class SdkTriggerMenu extends StatefulComponent {
       binding,
       registry,
       label: label,
+      resolveSections: () => nativeObservationSections(root.currentNode),
       editorLocked: () =>
           kIsWeb &&
           editorNode()?.matches(

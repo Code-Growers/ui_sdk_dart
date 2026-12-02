@@ -327,6 +327,7 @@ abstract class SuggestionsController with ControllerNotifications {
     ValueObservationBinding<Object?> binding,
     ObservationRegistry? registry, {
     required String label,
+    List<String> Function()? resolveSections,
     bool Function()? unavailable,
   }) {
     binding.bind(
@@ -344,6 +345,7 @@ abstract class SuggestionsController with ControllerNotifications {
       }.values,
       action: 'setValue',
       label: label,
+      resolveSections: resolveSections,
       read: () => formValue,
       locked: () => disabled || readOnly || unavailable?.call() == true,
       write: applyValue,

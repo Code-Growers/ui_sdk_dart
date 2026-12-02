@@ -220,6 +220,7 @@ class DatePickerController with ControllerNotifications {
     ValueObservationBinding<List<String>> binding,
     ObservationRegistry? registry, {
     required String label,
+    List<String> Function()? resolveSections,
     bool Function()? disabled,
     bool Function()? openingUnavailable,
   }) {
@@ -230,6 +231,7 @@ class DatePickerController with ControllerNotifications {
       key: 'value',
       action: 'setValue',
       label: label,
+      resolveSections: resolveSections,
       read: () => value.map(isoDay).toList(),
       locked: () =>
           calendar.disabled || calendar.readOnly || disabled?.call() == true,

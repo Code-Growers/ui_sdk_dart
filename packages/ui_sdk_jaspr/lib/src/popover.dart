@@ -1,3 +1,4 @@
+import 'dom_observation.dart' show nativeObservationSections;
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
 import 'dom_tree.dart';
@@ -162,6 +163,7 @@ class SdkHoverCard<P> extends SdkPopover<P, String> {
 final _openPopovers = <Object>[];
 
 class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
+  final observationRoot = GlobalNodeKey<web.HTMLElement>();
   final modalLayer = DialogLayer();
   final scrollLock = DocumentScrollLock();
   final observation = ValueObservationBinding<bool>();
@@ -579,6 +581,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       observation,
       SdkObservationScope.of(context),
       label: component.label,
+      resolveSections: () =>
+          nativeObservationSections(observationRoot.currentNode),
       payload: component.payload,
       disabled: () =>
           !c.isOpen && (kIsWeb ? agentTrigger() == null : w.disabled),
@@ -589,7 +593,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
               return c.isOpen;
             },
     );
-    return div([
+    return div(key: observationRoot, [
       Component.element(
         tag: w._href == null ? 'button' : 'a',
         id: '${w.id}-trigger',

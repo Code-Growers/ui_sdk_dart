@@ -1,6 +1,7 @@
 export 'src/overlay_host.dart';
 export 'src/portal.dart';
 import 'src/disclosure_panel.dart';
+import 'src/dom_observation.dart' show nativeObservationSections;
 import 'src/primitive.dart';
 export 'src/virtual_list.dart';
 export 'src/matched_text.dart';
@@ -92,6 +93,7 @@ class SdkTabs extends StatefulComponent {
 
 class _TabsState extends State<SdkTabs> {
   final observation = ValueObservationBinding<String?>();
+  final observationRoot = GlobalNodeKey<web.HTMLElement>();
   void refresh() => setState(() {});
 
   String id(String part, String value) =>
@@ -131,6 +133,8 @@ class _TabsState extends State<SdkTabs> {
       write: tabs.select,
       locked: () => false,
       label: component.label,
+      resolveSections: () =>
+          nativeObservationSections(observationRoot.currentNode),
     );
     final icons = {
       for (final value in tabs.values)
@@ -140,7 +144,7 @@ class _TabsState extends State<SdkTabs> {
         component.keepPanelMounted?.call(value) ?? component.keepMounted;
     bool revealOnFind(String value) =>
         component.revealPanelOnFind?.call(value) ?? component.hiddenUntilFound;
-    return div(id: component.id, [
+    return div(key: observationRoot, id: component.id, [
       if (component.mirrorTabIcon != null && icons.isNotEmpty)
         Component.element(
           tag: 'style',

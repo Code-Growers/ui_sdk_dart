@@ -1,3 +1,4 @@
+import 'dom_observation.dart' show nativeObservationSections;
 import 'disclosure_panel.dart';
 import 'portal.dart';
 import 'popup_geometry.dart';
@@ -44,6 +45,7 @@ class SdkNavigationMenu extends StatefulComponent {
 }
 
 class _Navigation extends State<SdkNavigationMenu> {
+  final observationRoot = GlobalNodeKey<web.HTMLElement>();
   NavigationMenuController get c => component.controller;
   final observation = ValueObservationBinding<String?>();
   int request = 0;
@@ -371,9 +373,12 @@ class _Navigation extends State<SdkNavigationMenu> {
       observation,
       SdkObservationScope.of(context),
       label: component.label,
+      resolveSections: () =>
+          nativeObservationSections(observationRoot.currentNode),
     );
     if (kIsWeb) context.binding.addPostFrameCallback(measureViewport);
     return nav(
+      key: observationRoot,
       id: component.id,
       attributes: {
         'aria-label': component.label,

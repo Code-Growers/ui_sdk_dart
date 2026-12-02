@@ -223,6 +223,7 @@ class NavigationMenuController with ControllerNotifications {
     ValueObservationBinding<String?> binding,
     ObservationRegistry? registry, {
     required String label,
+    List<String> Function()? resolveSections,
   }) {
     binding.bind(
       registry,
@@ -231,6 +232,7 @@ class NavigationMenuController with ControllerNotifications {
       key: 'value',
       read: () => value,
       label: label,
+      resolveSections: resolveSections,
       action: 'setValue',
       write: setValue,
       locked: () => false,

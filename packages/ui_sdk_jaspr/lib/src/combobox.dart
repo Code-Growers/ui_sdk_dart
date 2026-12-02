@@ -1,3 +1,4 @@
+import 'dom_observation.dart' show nativeObservationSections;
 import 'dart:async';
 import 'package:universal_web/js_interop.dart';
 import 'option_groups.dart';
@@ -155,6 +156,11 @@ class SdkCombobox extends StatelessComponent {
         binding,
         registry,
         label: label,
+        resolveSections: () => nativeObservationSections(
+          kIsWeb
+              ? web.document.getElementById('$id-input') as web.HTMLElement?
+              : null,
+        ),
         unavailable: () =>
             kIsWeb &&
             !canUsePopupTrigger(web.document.getElementById('$id-input')),

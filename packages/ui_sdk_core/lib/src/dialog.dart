@@ -48,6 +48,7 @@ class DialogController<P, R> with ControllerNotifications {
     ValueObservationBinding<bool> binding,
     ObservationRegistry? registry, {
     required String label,
+    List<String> Function()? resolveSections,
     P? payload,
     required bool Function() disabled,
     bool Function()? openFromTrigger,
@@ -57,6 +58,7 @@ class DialogController<P, R> with ControllerNotifications {
       this,
       component: observationComponent,
       label: label,
+      resolveSections: resolveSections,
       key: 'open',
       action: 'setOpen',
       read: () => isOpen,

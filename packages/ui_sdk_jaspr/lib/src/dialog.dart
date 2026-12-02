@@ -1,3 +1,4 @@
+import 'dom_observation.dart' show nativeObservationSections;
 import 'portal.dart';
 import 'dialog_layer.dart';
 import 'dom_tree.dart';
@@ -77,6 +78,7 @@ class _ParentDialog extends InheritedComponent {
 }
 
 class _DialogState<P, R> extends State<SdkDialog<P, R>> {
+  final observationRoot = GlobalNodeKey<web.HTMLElement>();
   final layer = DialogLayer();
   final scrollLock = DocumentScrollLock();
   final observation = ValueObservationBinding<bool>();
@@ -322,6 +324,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       observation,
       SdkObservationScope.of(context),
       label: component.title,
+      resolveSections: () =>
+          nativeObservationSections(observationRoot.currentNode),
       payload: component.payload,
       disabled: () {
         if (!kIsWeb || c.isOpen) return false;
@@ -400,7 +404,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           [.text(component.pendingAnnouncement)],
         ),
     ];
-    return div([
+    return div(key: observationRoot, [
       if (component.trigger case final label?)
         SdkDialogTrigger(
           id: '$id-trigger',

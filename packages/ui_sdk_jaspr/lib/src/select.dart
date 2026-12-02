@@ -1,3 +1,4 @@
+import 'dom_observation.dart' show nativeObservationSections;
 import 'dialog_layer.dart';
 import 'dom_tree.dart' show canUsePopupTrigger;
 import 'input_event.dart';
@@ -82,6 +83,7 @@ class SdkSelect extends StatefulComponent {
 }
 
 class _SelectState extends State<SdkSelect> {
+  final observationRoot = GlobalNodeKey<web.HTMLElement>();
   final observation = ValueObservationBinding<List<String>>();
 
   bool wasOpen = false;
@@ -447,6 +449,8 @@ class _SelectState extends State<SdkSelect> {
                 web.document.getElementById('${component.id}-trigger'),
               ),
       label: component.label,
+      resolveSections: () =>
+          nativeObservationSections(observationRoot.currentNode),
     );
 
     final c = component.controller;
@@ -459,6 +463,7 @@ class _SelectState extends State<SdkSelect> {
     );
     final hasValue = c.selectedValues.isNotEmpty;
     return div(
+      key: observationRoot,
       id: id,
       attributes: {'data-sdk-select': ''},
       [

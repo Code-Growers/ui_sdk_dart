@@ -2,6 +2,7 @@
 library;
 
 import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart' show Component;
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
@@ -109,6 +110,78 @@ void main() {
     expect(pressed, ['payment', 'draft']);
     expect(await press('Archived > Delete'), AgentStatus.completed);
     expect(pressed, ['payment', 'draft', 'draft']);
+  });
+
+  testClient('qualified SDK actions reveal the right unmounted control', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    final draftSettings = AccordionController(['filters']);
+    final accountSettings = AccordionController(['filters']);
+    final draftStatus = SelectController(const [
+      SelectOption('ready', 'Ready'),
+    ]);
+    final accountStatus = SelectController(const [
+      SelectOption('ready', 'Ready'),
+    ]);
+
+    Component settings(
+      String id,
+      String region,
+      AccordionController accordion,
+      SelectController status,
+    ) => section(
+      attributes: {'aria-label': region},
+      [
+        SdkAccordion(
+          id: '$id-settings',
+          observationLabel: 'Settings',
+          controller: accordion,
+          triggerBuilder: (_, _) => .text('Filters'),
+          panelBuilder: (_) => SdkSelect(
+            id: '$id-status',
+            label: 'Status',
+            placeholder: 'Choose status',
+            controller: status,
+          ),
+        ),
+      ],
+    );
+
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: div([
+          settings('drafts', 'Drafts', draftSettings, draftStatus),
+          settings('account', 'Account', accountSettings, accountStatus),
+        ]),
+      ),
+    );
+    await pumpEventQueue();
+    final unregister = registry.registerRevealPath(
+      AgentRevealPath('Account > Filters > Status', [
+        AgentStep('Account > Settings', 'open', ['filters']),
+      ], settled: pumpEventQueue),
+    );
+    addTearDown(unregister);
+    expect(registry.revealTargets(), ['Account > Filters > Status']);
+    expect(registry.snapshot(query: 'Status'), isEmpty);
+    final ambiguous = await registry.act([
+      AgentStep('Settings', 'open', ['filters']),
+    ]);
+    expect(ambiguous.status, AgentStatus.ambiguous);
+
+    final result = await registry.act([
+      AgentStep('Account > Filters > Status', 'setValue', ['ready']),
+    ]);
+    expect(result.status, AgentStatus.completed);
+    expect(accountSettings.isOpen('filters'), isTrue);
+    expect(accountStatus.selected, 'ready');
+    expect(draftSettings.isOpen('filters'), isFalse);
+    expect(draftStatus.selected, isNull);
+    expect(registry.revealTargets(), isEmpty);
+    final target = registry.snapshot(query: 'Status').single;
+    expect(target.qualifiedLabel, 'Account > Filters > Status');
   });
 
   testClient(

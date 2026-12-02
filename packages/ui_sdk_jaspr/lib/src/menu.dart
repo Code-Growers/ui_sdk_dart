@@ -1,3 +1,4 @@
+import 'dom_observation.dart' show nativeObservationSections;
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
 import 'portal.dart';
@@ -64,6 +65,7 @@ class SdkMenu extends StatefulComponent {
 }
 
 class _Menu extends State<SdkMenu> {
+  final observationRoot = GlobalNodeKey<web.HTMLElement>();
   final observation = ValueObservationBinding<bool>();
 
   SdkMenuController get c => component.controller;
@@ -403,11 +405,14 @@ class _Menu extends State<SdkMenu> {
       observation,
       SdkObservationScope.of(context),
       label: component.label,
+      resolveSections: () =>
+          nativeObservationSections(observationRoot.currentNode),
       primaryTrigger: agentTrigger,
       triggerOwner: component.id,
     );
     if (c.open) visiblePanels = contents();
     return div(
+      key: observationRoot,
       id: component.id,
       attributes: {
         'data-slot': 'menu-root',

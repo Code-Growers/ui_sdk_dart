@@ -731,6 +731,7 @@ class ValueObservationBinding<T> {
   Map<String, AgentMethod> Function()? _extraActions;
   late T Function() _read;
   Iterable<AgentItem> Function()? _items;
+  List<String> Function()? _resolveSections;
   late bool Function(T) _write;
   late bool Function() _locked;
   late T _previous;
@@ -745,11 +746,13 @@ class ValueObservationBinding<T> {
     required bool Function(T) write,
     required bool Function() locked,
     String? label,
+    List<String> Function()? resolveSections,
     Map<String, AgentMethod> Function()? extraActions,
     Iterable<AgentItem> Function()? items,
   }) {
     _extraActions = extraActions;
     _items = items;
+    _resolveSections = resolveSections;
     _read = read;
     _write = write;
     _locked = locked;
@@ -787,6 +790,7 @@ class ValueObservationBinding<T> {
     _entry = registry.attach(
       component,
       label: label,
+      resolveSections: () => _resolveSections?.call() ?? const [],
       read: () => {key: _read()},
       items: () => _items?.call() ?? const [],
       actions: () => _locked()

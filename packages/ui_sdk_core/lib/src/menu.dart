@@ -319,6 +319,7 @@ class SdkMenuController with ControllerNotifications {
     ValueObservationBinding<bool> binding,
     ObservationRegistry? registry, {
     required String label,
+    List<String> Function()? resolveSections,
     MenuAgentTrigger? Function()? primaryTrigger,
     String? triggerOwner,
   }) {
@@ -346,6 +347,7 @@ class SdkMenuController with ControllerNotifications {
       write: setAgentOpen,
       locked: () => false,
       label: label,
+      resolveSections: resolveSections,
       items: () => items
           .where((entry) => entry.kind != MenuEntryKind.separator)
           .map(

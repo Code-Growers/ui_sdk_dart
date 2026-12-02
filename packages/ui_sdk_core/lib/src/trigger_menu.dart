@@ -684,6 +684,7 @@ class TriggerMenuController with ControllerNotifications {
     ValueObservationBinding<bool> binding,
     ObservationRegistry? registry, {
     required String label,
+    List<String> Function()? resolveSections,
     bool Function()? editorLocked,
   }) {
     binding.bind(
@@ -693,6 +694,7 @@ class TriggerMenuController with ControllerNotifications {
       key: 'open',
       action: 'setOpen',
       label: label,
+      resolveSections: resolveSections,
       read: () => open,
       write: setOpen,
       locked: () =>

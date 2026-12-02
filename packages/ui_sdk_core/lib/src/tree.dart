@@ -1,3 +1,4 @@
+import 'agent_string_list.dart';
 import 'text_match.dart';
 import 'virtualizer.dart';
 import 'dart:async';
@@ -393,10 +394,10 @@ class TreeController with ControllerNotifications {
   }
 
   List<String>? _agentItemKeys(Object? input) {
-    if (input is! List) return null;
+    final values = agentStringList(input);
+    if (values == null) return null;
     final keys = <String>[];
-    for (final value in input) {
-      if (value is! String) return null;
+    for (final value in values) {
       final key = _agentItemKey(value);
       if (key == null) return null;
       keys.add(key);
@@ -458,13 +459,8 @@ class TreeController with ControllerNotifications {
         final raw = args.single;
         final ids = raw == null
             ? <String>[]
-            : raw is String && mode == TreeMode.single
-            ? [raw]
-            : raw is List && raw.every((v) => v is String)
-            ? raw.cast<String>()
-            : null;
+            : _agentItemKeys(raw);
         if (ids == null ||
-            !ids.every(containsItem) ||
             ids.toSet().length != ids.length ||
             {...ids, ...selected}.any(
               (v) => isDisabled(v) && ids.contains(v) != selected.contains(v),

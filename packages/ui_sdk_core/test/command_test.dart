@@ -5,6 +5,40 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'agent setPages accepts one page and refuses malformed paths atomically',
+    () async {
+      final changes = <List<String>>[];
+      final command = CommandController(const [
+        CommandItem('edit', 'Edit', children: [CommandItem('cut', 'Cut')]),
+      ], onPagesChange: (event) => changes.add(event.value));
+      final registry = ObservationRegistry();
+      command.bindObservation(
+        ValueObservationBinding<String?>(),
+        registry,
+        label: 'Tools',
+      );
+      Future<AgentStatus> setPages(Object? input) async => (await registry.act([
+        AgentStep('Tools', 'setPages', [input]),
+      ])).status;
+      expect(await setPages('edit'), AgentStatus.completed);
+      for (final invalid in [
+        true,
+        3,
+        {'value': 'edit'},
+        ['edit', 3],
+        ['edit', 'unknown'],
+      ]) {
+        expect(await setPages(invalid), AgentStatus.refused);
+      }
+      expect(command.pages, ['edit']);
+      expect(changes, [
+        ['edit'],
+      ]);
+      expect(await setPages([]), AgentStatus.completed);
+    },
+  );
+
+  test(
     'app-owned pagination coalesces requests and retries a failed cursor',
     () async {
       final c = CommandController(const [CommandItem('first', 'First')]);

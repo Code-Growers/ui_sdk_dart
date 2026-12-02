@@ -1,3 +1,4 @@
+import 'agent_string_list.dart';
 import 'async_options.dart';
 import 'text_match.dart';
 import 'shortcuts.dart';
@@ -349,11 +350,10 @@ class CommandController with ControllerNotifications {
                       reason: CommandReason.imperative,
                     ) &&
                     query == args.single),
-        'setPages': (args) =>
-            args.length == 1 &&
-            args.single is List &&
-            (args.single as List).every((key) => key is String) &&
-            setPages((args.single as List).cast<String>()),
+        'setPages': (args) {
+          final pages = args.length == 1 ? agentStringList(args.single) : null;
+          return pages != null && setPages(pages);
+        },
       },
     );
   }

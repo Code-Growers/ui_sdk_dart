@@ -3,6 +3,46 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'agent Tree list actions take one key and validate before writing',
+    () async {
+      final changes = <String>[];
+      final tree = TreeController(
+        [
+          TreeItem('docs', 'Docs', children: [TreeItem('readme', 'Read me')]),
+        ],
+        mode: TreeMode.multiple,
+        checkable: true,
+        onExpand: (_) => changes.add('expand'),
+        onSelect: (_) => changes.add('select'),
+        onCheck: (_) => changes.add('check'),
+      );
+      final registry = ObservationRegistry();
+      registry.attach('tree', label: 'Files', actions: tree.observationActions);
+      Future<AgentStatus> write(String action, Object? input) async =>
+          (await registry.act([
+            AgentStep('Files', action, [input]),
+          ])).status;
+      expect(await write('setExpanded', 'Docs'), AgentStatus.completed);
+      expect(await write('setValue', 'Read me'), AgentStatus.completed);
+      expect(await write('setChecked', 'readme'), AgentStatus.completed);
+      for (final action in ['setExpanded', 'setValue', 'setChecked']) {
+        for (final invalid in [
+          true,
+          3,
+          {'value': 'docs'},
+          ['docs', false],
+        ]) {
+          expect(await write(action, invalid), AgentStatus.refused);
+        }
+      }
+      expect(changes, ['expand', 'select', 'check']);
+      expect(tree.expanded, ['docs']);
+      expect(tree.selected, ['readme']);
+      expect(tree.checkState('readme'), CheckState.checked);
+    },
+  );
+
+  test(
     'agent Tree writes resolve unique visible labels before changing state',
     () async {
       final controller = TreeController([

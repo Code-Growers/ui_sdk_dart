@@ -15,6 +15,7 @@ class SdkMenu extends StatefulWidget {
   const SdkMenu({
     super.key,
     required this.label,
+    this.contentLabel,
     required this.controller,
     this.payload,
     this.backLabel = 'Back',
@@ -42,6 +43,9 @@ class SdkMenu extends StatefulWidget {
   });
   final ValueChanged<bool>? onOpenChangeComplete;
   final Object? payload;
+
+  /// Accessible name for the menu panel, with depth zero for the root.
+  final String? Function(int depth)? contentLabel;
   final String label, backLabel, pendingAnnouncement;
   final SdkMenuController controller;
   final FocusNode? triggerFocus;
@@ -73,6 +77,29 @@ class _Menu extends State<SdkMenu> {
   double dragDistance = 0;
   final panelKeys = <int, GlobalKey>{};
   final entryKeys = <String, GlobalKey>{};
+  String panelLabel(int depth) {
+    final name = widget.contentLabel?.call(depth);
+    if (name != null) return name;
+    if (depth > 0) {
+      return c
+          .itemsAt(depth - 1)
+          .firstWhere((item) => item.id == c.path[depth - 1])
+          .label;
+    }
+    final opener = c.activeTrigger;
+    if (opener is _MenuTriggerState && opener.mounted) {
+      final trigger = opener.widget;
+      if (trigger.label case final label?) return label;
+      if (trigger.child case final Text text) {
+        return text.semanticsLabel ??
+            text.data ??
+            text.textSpan?.toPlainText() ??
+            widget.label;
+      }
+    }
+    return widget.label;
+  }
+
   void openContext([Offset? local]) {
     contextPoint = local;
     if (!c.triggerFrom(
@@ -292,15 +319,8 @@ class _Menu extends State<SdkMenu> {
                             child: SingleChildScrollView(
                               child: Semantics(
                                 role: SemanticsRole.menu,
-                                label: depth == 0
-                                    ? widget.label
-                                    : c
-                                          .itemsAt(depth - 1)
-                                          .firstWhere(
-                                            (item) =>
-                                                item.id == c.path[depth - 1],
-                                          )
-                                          .label,
+                                container: true,
+                                label: panelLabel(depth),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -610,11 +630,15 @@ class SdkMenuTrigger extends StatefulWidget {
     required this.controller,
     required this.child,
     this.payload,
+    this.label,
     this.disabled = false,
   });
   final SdkMenuController controller;
   final Widget child;
   final Object? payload;
+
+  /// Accessible name of a custom trigger and the panel it opens.
+  final String? label;
   final bool disabled;
   @override
   State<SdkMenuTrigger> createState() => _MenuTriggerState();
@@ -677,12 +701,15 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
           },
           child: SdkActionControl(
             focusNode: focus,
+            label: widget.label,
             button: true,
             expanded: c.open && c.activeTrigger == this,
             activate: widget.disabled
                 ? null
                 : () => c.triggerFrom(this, payload: widget.payload),
-            child: widget.child,
+            child: widget.label == null
+                ? widget.child
+                : ExcludeSemantics(child: widget.child),
           ),
         ),
       ),

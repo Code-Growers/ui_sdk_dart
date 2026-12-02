@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -14,6 +16,7 @@ void main() {
       c = SdkMenuController(const [
         MenuEntry('save', 'Save'),
       ], onAction: (_) => chosen = c.payload);
+      String? panelName;
       var enableDetached = false;
       late StateSetter update;
       await tester.pumpWidget(
@@ -29,7 +32,12 @@ void main() {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SdkMenu(label: 'Tools', disabled: true, controller: c),
+                        SdkMenu(
+                          label: 'Tools',
+                          disabled: true,
+                          controller: c,
+                          contentLabel: (_) => panelName,
+                        ),
                         const SizedBox(width: 80),
                         SdkMenuTrigger(
                           controller: c,
@@ -62,6 +70,17 @@ void main() {
         tester.getTopLeft(find.text('Save')).dx,
         closeTo(tester.getTopLeft(find.text('Detached')).dx, 8),
       );
+      final panel = find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.role == SemanticsRole.menu,
+      );
+      String? name() => tester.widget<Semantics>(panel).properties.label;
+      expect(name(), 'Detached');
+      update(() => panelName = 'Row actions');
+      await tester.pumpAndSettle();
+      expect(name(), 'Row actions');
+      update(() => panelName = null);
+      await tester.pumpAndSettle();
+      expect(name(), 'Detached');
       expect((await registry.act([press])).status, AgentStatus.completed);
       expect(chosen, 'detached');
     },

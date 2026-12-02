@@ -20,6 +20,7 @@ class SdkMenu extends StatefulComponent {
     required this.id,
     this.container,
     required this.label,
+    this.contentLabel,
     required this.controller,
     this.payload,
     this.backLabel = 'Back',
@@ -45,6 +46,9 @@ class SdkMenu extends StatefulComponent {
   final void Function(bool open)? onOpenChangeComplete;
   final String? container;
   final Object? payload;
+
+  /// Accessible name for the menu panel, with depth zero for the root.
+  final String? Function(int depth)? contentLabel;
   final String id, label, backLabel, pendingAnnouncement;
   final int triggerTabIndex;
   final bool verticalBar, contextTrigger;
@@ -205,6 +209,7 @@ class _Menu extends State<SdkMenu> {
   void resolvePresentation() {
     sheet = !component.contextTrigger && component.presentation.resolvesToSheet;
   }
+
   MenuModality get modality =>
       component.modality ?? (sheet ? MenuModality.modal : MenuModality.pointer);
   String get layerId => '${component.id}-layer';
@@ -521,131 +526,21 @@ class _Menu extends State<SdkMenu> {
 
   List<Component> contents() => [
     for (var depth = sheet ? c.path.length : 0; depth <= c.path.length; depth++)
-      div(
-        id: popupId(depth),
-        attributes: {
-          'role': 'menu',
-          'aria-label': depth == 0
-              ? component.label
-              : c
-                    .itemsAt(depth - 1)
-                    .firstWhere((item) => item.id == c.path[depth - 1])
-                    .label,
-          'style': sheet
-              ? 'position:fixed;bottom:0;left:0;right:0;max-height:100dvh;overflow:auto'
-              : 'position:fixed;max-height:calc(100dvh - 8px);overflow:auto;pointer-events:auto',
-          'data-presentation': sheet ? 'sheet' : 'popover',
-          'tabindex': '-1',
-          'data-slot': 'menu-content',
-          'data-menu-owner': component.id,
-          'data-open': '',
-        },
-        events: {
-          if (component.container != null)
-            'focusout': (event) {
-              final next = (event as web.FocusEvent).relatedTarget;
-              if (c.open &&
-                  next != null &&
-                  !belongs(next) &&
-                  !DialogLayer.isPersistent(next) &&
-                  web.document
-                          .getElementById(component.id)
-                          ?.contains(next as web.Node) !=
-                      true)
-                dismiss(MenuReason.focusOut);
-            },
-          'keydown': key,
-          'pointerleave': (_) => c.cancelHover(),
-          if (sheet)
-            'touchstart': (event) {
-              final e = event as web.TouchEvent;
-              touchY = e.touches.item(0)?.clientY.toDouble();
-            },
-          if (sheet)
-            'touchend': (event) {
-              final e = event as web.TouchEvent;
-              final start = touchY, end = e.changedTouches.item(0)?.clientY;
-              touchY = null;
-              if (start != null &&
-                  end != null &&
-                  dismissSheetDrag(
-                    end - start,
-                    (e.currentTarget as web.Element)
-                        .getBoundingClientRect()
-                        .height,
-                  ))
-                c.setOpen(false, reason: MenuReason.swipe);
-            },
-        },
-        [
-          if (component.arrowBuilder?.call(depth) case final arrow? when !sheet)
-            span(
-              attributes: {
-                'data-slot': 'menu-arrow',
-                'aria-hidden': 'true',
-                'style': 'position:absolute;pointer-events:none',
-              },
-              [arrow],
-            ),
-          if (sheet && c.path.isNotEmpty)
-            button(
-              type: ButtonType.button,
-              attributes: {'role': 'menuitem', 'tabindex': '-1'},
-              onClick: c.back,
-              [.text(component.backLabel)],
-            ),
-          for (final e in c.itemsAt(depth))
-            if (e.kind == MenuEntryKind.separator)
-              div(attributes: {'role': 'separator'}, [])
-            else
-              div(
-                id: entryId(e.id),
-                attributes: {
-                  'data-slot': 'menu-item',
-                  if (component.itemBuilder != null) 'aria-label': e.label,
-                  'role': switch (e.kind) {
-                    MenuEntryKind.radio => 'menuitemradio',
-                    MenuEntryKind.checkbox => 'menuitemcheckbox',
-                    _ => 'menuitem',
-                  },
-                  'tabindex': '-1',
-                  'aria-disabled': (e.disabled || c.pending(e.id)).toString(),
-                  if (e.kind == MenuEntryKind.checkbox ||
-                      e.kind == MenuEntryKind.radio)
-                    'aria-checked': c.checked(e).toString(),
-                  if (e.kind == MenuEntryKind.submenu) 'aria-haspopup': 'menu',
-                  if (e.kind == MenuEntryKind.submenu)
-                    'aria-expanded': c.path.contains(e.id).toString(),
-                  if (c.path.contains(e.id))
-                    'aria-controls': popupId(depth + 1),
-                  if (c.active == e.id || c.path.contains(e.id))
-                    'data-highlighted': '',
-                  if (c.pending(e.id)) ...{
-                    'aria-busy': 'true',
-                    'data-pending': '',
-                  },
-                  if (e.destructive) 'data-destructive': '',
-                  if (c.error(e.id) != null) 'data-error': '',
-                },
-                events: {
-                  'pointerenter': (_) {
-                    if (!c.path.contains(e.id) && c.address(depth, e.id))
-                      c.hover(e.id);
-                  },
-                  'click': (_) {
-                    if (c.address(depth, e.id)) c.choose(e.id);
-                  },
-                },
-                [
-                  component.itemBuilder?.call(
-                        e,
-                        c.active == e.id,
-                        c.checked(e),
-                      ) ??
-                      Component.text(e.label),
-                ],
-              ),
-        ],
+      _MenuPanelName(
+        key: ValueKey(popupId(depth)),
+        label: component.contentLabel?.call(depth),
+        trigger: depth == 0
+            ? (component.contextTrigger && activeId == triggerId
+                  ? null
+                  : activeId)
+            : (sheet ? null : entryId(c.path[depth - 1])),
+        fallback: depth == 0
+            ? component.label
+            : c
+                  .itemsAt(depth - 1)
+                  .firstWhere((item) => item.id == c.path[depth - 1])
+                  .label,
+        builder: (node, name) => panel(depth, node, name),
       ),
     if (c.open)
       span(
@@ -656,6 +551,208 @@ class _Menu extends State<SdkMenu> {
         [.text(c.announcePending ? component.pendingAnnouncement : '')],
       ),
   ];
+
+  Component panel(
+    int depth,
+    GlobalNodeKey<web.HTMLElement> node,
+    Map<String, String> name,
+  ) => div(
+    key: node,
+    id: popupId(depth),
+    attributes: {
+      'role': 'menu',
+      ...name,
+      'style': sheet
+          ? 'position:fixed;bottom:0;left:0;right:0;max-height:100dvh;overflow:auto'
+          : 'position:fixed;max-height:calc(100dvh - 8px);overflow:auto;pointer-events:auto',
+      'data-presentation': sheet ? 'sheet' : 'popover',
+      'tabindex': '-1',
+      'data-slot': 'menu-content',
+      'data-menu-owner': component.id,
+      'data-open': '',
+    },
+    events: {
+      if (component.container != null)
+        'focusout': (event) {
+          final next = (event as web.FocusEvent).relatedTarget;
+          if (c.open &&
+              next != null &&
+              !belongs(next) &&
+              !DialogLayer.isPersistent(next) &&
+              web.document
+                      .getElementById(component.id)
+                      ?.contains(next as web.Node) !=
+                  true)
+            dismiss(MenuReason.focusOut);
+        },
+      'keydown': key,
+      'pointerleave': (_) => c.cancelHover(),
+      if (sheet)
+        'touchstart': (event) {
+          final e = event as web.TouchEvent;
+          touchY = e.touches.item(0)?.clientY.toDouble();
+        },
+      if (sheet)
+        'touchend': (event) {
+          final e = event as web.TouchEvent;
+          final start = touchY, end = e.changedTouches.item(0)?.clientY;
+          touchY = null;
+          if (start != null &&
+              end != null &&
+              dismissSheetDrag(
+                end - start,
+                (e.currentTarget as web.Element).getBoundingClientRect().height,
+              ))
+            c.setOpen(false, reason: MenuReason.swipe);
+        },
+    },
+    [
+      if (component.arrowBuilder?.call(depth) case final arrow? when !sheet)
+        span(
+          attributes: {
+            'data-slot': 'menu-arrow',
+            'aria-hidden': 'true',
+            'style': 'position:absolute;pointer-events:none',
+          },
+          [arrow],
+        ),
+      if (sheet && c.path.isNotEmpty)
+        button(
+          type: ButtonType.button,
+          attributes: {'role': 'menuitem', 'tabindex': '-1'},
+          onClick: c.back,
+          [.text(component.backLabel)],
+        ),
+      for (final e in c.itemsAt(depth))
+        if (e.kind == MenuEntryKind.separator)
+          div(attributes: {'role': 'separator'}, [])
+        else
+          div(
+            id: entryId(e.id),
+            attributes: {
+              'data-slot': 'menu-item',
+              if (component.itemBuilder != null) 'aria-label': e.label,
+              'role': switch (e.kind) {
+                MenuEntryKind.radio => 'menuitemradio',
+                MenuEntryKind.checkbox => 'menuitemcheckbox',
+                _ => 'menuitem',
+              },
+              'tabindex': '-1',
+              'aria-disabled': (e.disabled || c.pending(e.id)).toString(),
+              if (e.kind == MenuEntryKind.checkbox ||
+                  e.kind == MenuEntryKind.radio)
+                'aria-checked': c.checked(e).toString(),
+              if (e.kind == MenuEntryKind.submenu) 'aria-haspopup': 'menu',
+              if (e.kind == MenuEntryKind.submenu)
+                'aria-expanded': c.path.contains(e.id).toString(),
+              if (c.path.contains(e.id)) 'aria-controls': popupId(depth + 1),
+              if (c.active == e.id || c.path.contains(e.id))
+                'data-highlighted': '',
+              if (c.pending(e.id)) ...{'aria-busy': 'true', 'data-pending': ''},
+              if (e.destructive) 'data-destructive': '',
+              if (c.error(e.id) != null) 'data-error': '',
+            },
+            events: {
+              'pointerenter': (_) {
+                if (!c.path.contains(e.id) && c.address(depth, e.id))
+                  c.hover(e.id);
+              },
+              'click': (_) {
+                if (c.address(depth, e.id)) c.choose(e.id);
+              },
+            },
+            [
+              component.itemBuilder?.call(e, c.active == e.id, c.checked(e)) ??
+                  Component.text(e.label),
+            ],
+          ),
+    ],
+  );
+}
+
+// Keep the panel's name in sync when an author edits its DOM while open.
+class _MenuPanelName extends StatefulComponent {
+  const _MenuPanelName({
+    super.key,
+    required this.label,
+    required this.trigger,
+    required this.fallback,
+    required this.builder,
+  });
+  final String? label, trigger;
+  final String fallback;
+  final Component Function(GlobalNodeKey<web.HTMLElement>, Map<String, String>)
+  builder;
+
+  @override
+  State<_MenuPanelName> createState() => _MenuPanelNameState();
+}
+
+class _MenuPanelNameState extends State<_MenuPanelName> {
+  final node = GlobalNodeKey<web.HTMLElement>();
+  web.MutationObserver? observer;
+  String? externalLabel, renderedLabel;
+
+  void readLabel() {
+    final el = node.currentNode;
+    if (el == null) return;
+    final live = el.getAttribute('aria-label');
+    if (live != renderedLabel) externalLabel = live;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb)
+      context.binding.addPostFrameCallback(() {
+        final el = node.currentNode;
+        if (!mounted || el == null) return;
+        observer =
+            web.MutationObserver(
+              (() {
+                if (!mounted || el.getAttribute('aria-label') == renderedLabel)
+                  return;
+                readLabel();
+                renderedLabel = resolvedLabel;
+                if (renderedLabel case final name?) {
+                  el.removeAttribute('aria-labelledby');
+                  if (el.getAttribute('aria-label') != name)
+                    el.setAttribute('aria-label', name);
+                } else if (component.trigger case final id?) {
+                  el.setAttribute('aria-labelledby', id);
+                }
+              }).toJS,
+            )..observe(
+              el,
+              web.MutationObserverInit(
+                attributeFilter: ['aria-label'.toJS].toJS,
+              ),
+            );
+      });
+  }
+
+  @override
+  void dispose() {
+    observer?.disconnect();
+    super.dispose();
+  }
+
+  String? get resolvedLabel =>
+      component.label ??
+      externalLabel ??
+      (component.trigger == null ? component.fallback : null);
+
+  @override
+  Component build(BuildContext context) {
+    if (kIsWeb) readLabel();
+    renderedLabel = resolvedLabel;
+    return component.builder(node, {
+      if (renderedLabel case final name?)
+        'aria-label': name
+      else if (component.trigger case final id?)
+        'aria-labelledby': id,
+    });
+  }
 }
 
 class SdkMenuTrigger extends StatefulComponent {

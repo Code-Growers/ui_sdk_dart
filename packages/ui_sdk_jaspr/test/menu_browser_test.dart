@@ -9,6 +9,44 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('panel labels override the opener and follow live edits', (
+    tester,
+  ) async {
+    final c = SdkMenuController(const [
+      MenuEntry(
+        'edit',
+        'Edit',
+        kind: MenuEntryKind.submenu,
+        children: [MenuEntry('copy', 'Copy')],
+      ),
+    ]);
+    tester.pumpComponent(
+      SdkMenu(
+        id: 'names',
+        label: 'More',
+        controller: c,
+        contentLabel: (depth) => depth == 1 ? 'Edit actions' : null,
+      ),
+    );
+    await pumpEventQueue();
+    (web.document.getElementById('names-trigger') as web.HTMLElement).click();
+    await pumpEventQueue();
+    final root = web.document.getElementById('names-popup')!;
+    expect(root.getAttribute('aria-labelledby'), 'names-trigger');
+    root.setAttribute('aria-label', 'Row actions');
+    await pumpEventQueue();
+    expect(root.hasAttribute('aria-labelledby'), isFalse);
+    c.enter('edit');
+    await pumpEventQueue();
+    final submenu = web.document.getElementById('names-popup-1')!;
+    expect(submenu.getAttribute('aria-label'), 'Edit actions');
+    expect(submenu.hasAttribute('aria-labelledby'), isFalse);
+    expect(root.getAttribute('aria-label'), 'Row actions');
+    root.removeAttribute('aria-label');
+    await pumpEventQueue();
+    expect(root.getAttribute('aria-labelledby'), 'names-trigger');
+  });
+
   testClient(
     'agent opening respects disabled fieldsets and uses the enabled detached trigger',
     (tester) async {
@@ -64,6 +102,12 @@ void main() {
       expect((await registry.act([open])).status, AgentStatus.completed);
       await pumpEventQueue();
       expect(c.activeTrigger, 'agent-detached');
+      expect(
+        web.document
+            .getElementById('agent-tools-popup')!
+            .getAttribute('aria-labelledby'),
+        'agent-detached',
+      );
       final anchor = web.document
           .getElementById('agent-detached')!
           .getBoundingClientRect();
@@ -302,6 +346,10 @@ void main() {
       await pumpEventQueue();
       expect(layer.querySelectorAll('[role=menu]').length, 1);
       expect(layer.textContent, contains('Back'));
+      expect(
+        layer.querySelector('[role=menu]')!.getAttribute('aria-label'),
+        'More',
+      );
       layer.dispatchEvent(web.Event('cancel'));
       await pumpEventQueue();
       expect(c.path, isEmpty);

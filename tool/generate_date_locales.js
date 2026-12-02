@@ -135,6 +135,123 @@ function readMonthChoices(format, zero) {
     return intern(longNames, names);
   });
 }
+const headingFormats = new Map(), headingGroups = new Map();
+const utcMonth = (year, month) =>
+  new Date(0).setUTCFullYear(year, month - 1, 1);
+// Month headings refer to the first of each month. Keep one shared set of
+// era boundaries across all languages, including the historical Japanese eras.
+function monthEras(calendar) {
+  const format = new Intl.DateTimeFormat("en", {
+    timeZone: "UTC",
+    calendar,
+    year: "numeric",
+    era: "long",
+  });
+  const eras = [];
+  for (let year = 1; year <= 2026; year++) {
+    for (let month = 1; month <= 12; month++) {
+      const ms = utcMonth(year, month);
+      const parts = format.formatToParts(ms);
+      const name = parts.find((p) => p.type === "era").value;
+      if (eras.at(-1)?.name === name) continue;
+      const number = Number(parts.find((p) => p.type === "year").value);
+      const step = calendar === "roc" && year < 1912 ? -1 : 1;
+      eras.push({
+        name,
+        ms,
+        start: year * 100 + month,
+        offset: number - year * step,
+        step,
+      });
+    }
+  }
+  return eras;
+}
+const headingEras = calendars.map(monthEras);
+function readHeadings(format, calendar, zero) {
+  const eraSet = calendars.indexOf(calendar), eras = headingEras[eraSet];
+  const widths = ["narrow", "short", "long"].map((month) => {
+    const options = { year: "numeric", month };
+    const f = format(options),
+      alternate = format({
+        ...options,
+        numberingSystem: zero === "0" ? "arab" : "latn",
+      });
+    const names = [];
+    const patterns = Array.from({ length: 12 }, (_, i) => {
+      const date = utcMonth(2026, i + 1);
+      const other = alternate.formatToParts(date).find((p) =>
+        p.type === "month"
+      ).value;
+      return f.formatToParts(date).map((p) => {
+        if (
+          p.type === "month" && /^\p{Nd}+$/u.test(p.value) && p.value !== other
+        ) {
+          names.push("");
+          return p.value.startsWith(zero) ? "{mm}" : "{m}";
+        }
+        if (p.type === "month") {
+          names.push(p.value);
+          return "{n}";
+        }
+        if (p.type === "year") return "{y}";
+        if (p.type === "era") return "{g}";
+        return p.value;
+      }).join("");
+    });
+    const captions = eras.map((era) =>
+      intern(
+        yearStrings,
+        f.formatToParts(era.ms).find((p) => p.type === "era")?.value ?? "",
+      )
+    );
+    // Some Japanese year formats render the first year as 元.
+    const first = f.formatToParts(utcMonth(2019, 6)).find((p) =>
+      p.type === "year"
+    ).value;
+    const firstYear = calendar === "japanese" && !/\p{Nd}/u.test(first)
+      ? first
+      : "";
+    const year = f.formatToParts(sample).find((p) => p.type === "year").value;
+    const civilYear = year === Array.from("2026", (digit) =>
+      String.fromCodePoint(zero.codePointAt(0) + Number(digit))).join("");
+    const yearPart = (ms) =>
+      f.formatToParts(ms).find((p) =>
+        p.type === "year"
+      ).value;
+    const negative = calendar === "japanese"
+      ? yearPart(utcMonth(640, 6)).replace(/\p{Nd}+/u, "{v}")
+      : "-{v}";
+    // A skeleton can request the week-based year. On January 1 it can
+    // still be the prior year, depending on the weekday.
+    let priorJanuary = 0;
+    for (let y = 2010; y <= 2020; y++) {
+      const ms = utcMonth(y, 1);
+      if (civilYear && yearPart(ms) !== yearPart(utcMonth(y, 7))) {
+        priorJanuary |= 1 << (new Date(ms).getUTCDay());
+      }
+    }
+    const compact = (table, values) =>
+      intern(
+        table,
+        values.every((v) =>
+            v === values[0]
+          )
+          ? [values[0]]
+          : values,
+      );
+    return intern(headingFormats, [
+      compact(longNames, patterns),
+      compact(longNames, names),
+      compact(yearIndexes, captions),
+      firstYear,
+      civilYear,
+      negative,
+      priorJanuary,
+    ]);
+  });
+  return intern(headingGroups, [eraSet, ...widths]);
+}
 // Keep month and weekday names in their grammatical context. Some locales
 // also change the literal before a month (for example Catalan "d’abril").
 function readLongFormat(format, calendar, zero, affixes) {
@@ -229,6 +346,7 @@ function readLongFormat(format, calendar, zero, affixes) {
       compact(dayPatterns),
       ...readMonthChoices(format, zero),
       readYears(format, calendar, zero),
+      readHeadings(format, calendar, zero),
       affixes,
       calendar === "japanese"
         ? null
@@ -452,6 +570,24 @@ const output = [
   ...[...yearFormats.keys()].map((row) =>
     "  _YearFormat(" + JSON.parse(row).join(", ") + "),"
   ),
+  "];",
+  "",
+  "const _headingEras = <List<_MonthEra>>[",
+  ...headingEras.map((eras) =>
+    "  [" + eras.map((e) =>
+      "_MonthEra(" + [e.start, e.offset, e.step].join(", ") + ")"
+    ).join(", ") + "],"
+  ),
+  "];",
+  "",
+  "const _headingFormats = <_HeadingFormat>[",
+  ...[...headingFormats.keys()].map((row) =>
+    "  _HeadingFormat(" + JSON.parse(row).map(value).join(", ") + "),"
+  ),
+  "];",
+  "",
+  "const _headingGroups = <List<int>>[",
+  ...[...headingGroups.keys()].map((row) => "  " + row + ","),
   "];",
   "",
   "const _dateLongNames = <List<String>>[",

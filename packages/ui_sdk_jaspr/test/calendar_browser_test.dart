@@ -7,6 +7,25 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'a narrow month heading leaves a full accessible name on the grid',
+    (tester) async {
+      final c = CalendarController(
+        locale: 'en',
+        monthFormat: CalendarNameFormat.narrow,
+        today: DateTime.utc(2026, 10, 1),
+      );
+      tester.pumpComponent(SdkCalendar(id: 'narrow', controller: c));
+      await pumpEventQueue();
+      expect(
+        web.document.getElementById('narrow-heading')!.textContent,
+        'O 2026',
+      );
+      final grid = web.document.querySelector('#narrow [role=grid]')!;
+      expect(grid.getAttribute('aria-label'), 'October 2026');
+      expect(grid.hasAttribute('aria-labelledby'), false);
+    },
+  );
   testClient('the era year selector submits the corresponding civil year', (
     tester,
   ) async {

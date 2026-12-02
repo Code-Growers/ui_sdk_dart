@@ -150,8 +150,7 @@ class SdkCalendar extends StatefulComponent {
     return table(
       attributes: {
         'role': 'grid',
-        'aria-label': labels.month(month),
-        if (c.months == 1) 'aria-labelledby': '$id-heading',
+        'aria-label': labels.gridMonth(month),
         if (c.mode != CalendarMode.single) 'aria-multiselectable': 'true',
         if (c.readOnly) 'aria-readonly': 'true',
       },

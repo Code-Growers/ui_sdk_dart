@@ -151,6 +151,48 @@ class DateTextFormat {
         .replaceFirst('{y}', _formatNumber('$value'));
   }
 
+  /// The heading for a calendar month, using the era on its first day.
+  String formatMonth(DateTime month, CalendarNameFormat width) {
+    final group = _headingGroups[_longRules.headings];
+    final format = _headingFormats[group[width.index + 1]];
+    final eras = _headingEras[group.first];
+    final key = month.year * 100 + month.month;
+    final index = eras.lastIndexWhere((era) => era.start <= key);
+    if (index < 0) return isoDay(month);
+    final era = eras[index];
+    final previousYear =
+        month.month == 1 &&
+        (format.priorJanuary & (1 << (DateTime.utc(month.year).weekday % 7))) !=
+            0;
+    final year = format.civilYear
+        ? month.year - (previousYear ? 1 : 0)
+        : month.year * era.step + era.offset;
+    return _name(format.patterns, month.month - 1).replaceAllMapped(
+      _longToken,
+      (match) {
+        switch (match[1]) {
+          case 'g':
+            final captions = _dateYearIndexes[format.captions];
+            return _dateYearStrings[captions.length == 1
+                ? captions.single
+                : captions[index]];
+          case 'n':
+            return _name(format.names, month.month - 1);
+          case 'y':
+            return year.abs() == 1 && format.firstYear.isNotEmpty
+                ? format.firstYear
+                : year < 0
+                ? format.negative.replaceFirst('{v}', _formatNumber('${-year}'))
+                : _formatNumber('$year');
+          default:
+            return _formatNumber(
+              month.month.toString().padLeft(match[1] == 'mm' ? 2 : 1, '0'),
+            );
+        }
+      },
+    );
+  }
+
   /// The standalone day label shown inside a calendar cell.
   String formatDayNumber(int day) {
     RangeError.checkValueInInterval(day, 1, 31, 'day');
@@ -399,6 +441,27 @@ class _Era {
   final String label, names, firstYears;
 }
 
+class _MonthEra {
+  const _MonthEra(this.start, this.offset, this.step);
+  final int start, offset, step;
+}
+
+class _HeadingFormat {
+  const _HeadingFormat(
+    this.patterns,
+    this.names,
+    this.captions,
+    this.firstYear,
+    this.civilYear,
+    this.negative,
+    this.priorJanuary,
+  );
+  final String negative;
+  final int patterns, names, captions, priorJanuary;
+  final String firstYear;
+  final bool civilYear;
+}
+
 class _YearFormat {
   const _YearFormat(this.bands, this.patterns, this.eras);
   final int bands, patterns, eras;
@@ -424,10 +487,11 @@ class _LongDateRules {
     this.shortMonths,
     this.longMonths,
     this.years,
+    this.headings,
     this.affixes,
     this.yearOffset,
   );
-  final int narrowMonths, shortMonths, longMonths, years;
+  final int narrowMonths, shortMonths, longMonths, years, headings;
   final int? yearOffset;
   final int patterns, months, weekdays, eras, firstYears, affixes;
   final int narrowWeekdays, shortWeekdays, longWeekdays, dayPatterns;

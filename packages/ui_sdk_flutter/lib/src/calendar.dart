@@ -156,7 +156,7 @@ class _CalendarState extends State<SdkCalendar> {
     final month = c.monthAt(index), dates = c.gridAt(index);
     return Semantics(
       container: true,
-      label: c.months > 1 ? widget.labels.month(month) : null,
+      label: widget.labels.gridMonth(month),
       child: Table(
         children: [
           TableRow(

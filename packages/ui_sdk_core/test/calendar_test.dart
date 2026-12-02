@@ -3,6 +3,26 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 DateTime day(int month, int day) => DateTime.utc(2024, month, day);
 void main() {
+  test(
+    'month headings name the era on the first day and grids use full month names',
+    () {
+      final japanese = CalendarLabels.localized('ja-JP-u-ca-japanese');
+      expect(japanese.month(DateTime.utc(2019, 4)), '平成31年4月');
+      expect(japanese.month(DateTime.utc(2019, 5)), '令和元年5月');
+      expect(
+        CalendarLabels.localized(
+          'zh-TW-u-ca-roc',
+        ).month(DateTime.utc(1911, 11)),
+        '民國前1年11月',
+      );
+      final narrow = CalendarLabels.localized(
+        'en',
+        monthFormat: CalendarNameFormat.narrow,
+      );
+      expect(narrow.month(DateTime.utc(2026, 10)), 'O 2026');
+      expect(narrow.gridMonth(DateTime.utc(2026, 10)), 'October 2026');
+    },
+  );
   test('period choices use standalone months and the era on January 1', () {
     final ru = CalendarController(locale: 'ru');
     expect(ru.choices(CalendarChoice.month).first.label, 'январь');

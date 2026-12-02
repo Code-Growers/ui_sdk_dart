@@ -26,12 +26,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('令和元年5月'), findsOneWidget);
     await tester.tap(find.text('平成31年'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('令和2年'));
     await tester.pumpAndSettle();
     expect(c.month, DateTime.utc(2020, 5));
     expect(find.text('令和2年'), findsOneWidget);
+    expect(find.text('令和2年5月'), findsOneWidget);
   });
   testWidgets(
     'rapid navigation commits the logical day before the next layout',

@@ -704,19 +704,23 @@ class CalendarLabels {
 
   final List<String> weekdays, months;
   final String previous, next;
-  String month(DateTime day) => locale == null
-      ? '${months[day.month - 1]} ${day.year}'
-      : switch (monthFormat) {
-          CalendarNameFormat.long => DateFormat.yMMMM(locale).format(day),
-          CalendarNameFormat.short => DateFormat.yMMM(locale).format(day),
-          CalendarNameFormat.narrow =>
-            DateFormat.yMMMM(locale)
-                .format(day)
-                .replaceFirst(
-                  DateFormat.MMMM(locale).format(day),
-                  months[day.month - 1],
-                ),
-        };
+  String gridMonth(DateTime day) =>
+      dateFormat?.formatMonth(day, CalendarNameFormat.long) ?? month(day);
+  String month(DateTime day) =>
+      dateFormat?.formatMonth(day, monthFormat) ??
+      (locale == null
+          ? '${months[day.month - 1]} ${day.year}'
+          : switch (monthFormat) {
+              CalendarNameFormat.long => DateFormat.yMMMM(locale).format(day),
+              CalendarNameFormat.short => DateFormat.yMMM(locale).format(day),
+              CalendarNameFormat.narrow =>
+                DateFormat.yMMMM(locale)
+                    .format(day)
+                    .replaceFirst(
+                      DateFormat.MMMM(locale).format(day),
+                      months[day.month - 1],
+                    ),
+            });
   String dayNumber(DateTime day) =>
       dateFormat?.formatDayNumber(day.day) ??
       (locale == null

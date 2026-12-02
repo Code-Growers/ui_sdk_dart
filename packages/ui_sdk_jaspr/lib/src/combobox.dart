@@ -3,6 +3,7 @@ import 'package:universal_web/js_interop.dart';
 import 'option_groups.dart';
 import 'input_event.dart';
 import 'choice_popup.dart';
+import 'dom_tree.dart' show canUsePopupTrigger;
 import 'list_results_status.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -156,8 +157,7 @@ class SdkCombobox extends StatelessComponent {
         label: label,
         unavailable: () =>
             kIsWeb &&
-            web.document.getElementById('$id-input')?.matches(':disabled') ==
-                true,
+            !canUsePopupTrigger(web.document.getElementById('$id-input')),
       ),
       controller: c,
       builder: () => _SuggestionForm(

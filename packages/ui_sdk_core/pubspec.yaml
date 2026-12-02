@@ -1,5 +1,5 @@
 name: ui_sdk_core
-version: 0.1.0-dev.3
+version: 0.1.0-dev.4
 description: Shared Dart controllers and a registry for agent discovery, app-defined navigation, and typed UI actions.
 repository: https://github.com/Code-Growers/ui_sdk_dart/tree/main/packages/ui_sdk_core
 issue_tracker: https://github.com/Code-Growers/ui_sdk_dart/issues

@@ -17,6 +17,7 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | `1c51135`, `60c2384` | Agent steps support expectations, and a refused mutation reports a refused step. |
 | `a3bc191` | Jaspr reads the DOM's native labels collection on supported native control elements. |
 | `c6d8fea`, `437655d` | The built-in Jaspr Command renders the search input with its referenced list. Select renders its filtered data set. Independently authored slots are outside this coverage. |
+| `b2711e7` | Jaspr Menu, Dialog, Drawer, Popover, Hover Card, Tooltip, Select, and Date Picker check their live opening controls. Combobox and Autocomplete open from their enabled text input. |
 | `7aefd18` | Agent layout writes and panel collapse or expansion respect locked Resizable handles. This landed after dev.3. |
 | `2291c8c` | Waterfall refuses agent selection of an unknown span ID and retains the current selection. |
 | `01f5485`, `919ea82` | Agent Token Input validates every segment before replacing content. Image Cropper requires finite numeric edges before it applies crop bounds. |
@@ -26,7 +27,6 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 
 | Upstream | Remaining verification or implementation |
 | --- | --- |
-| `b2711e7` | Dev.3 covers Jaspr Menu. Check disabled trigger sets and input-only Combobox opening across the other popup families. |
 | `1c5bbbf` | Agent Tree refuses single expand or collapse calls when the target already has the requested state. Audit the same result contract in other expansion primitives. |
 | `6c7715a`, `2c51e5d` | Compare Rating score membership and scalar-to-list coercion against each typed agent action. Include malformed values and verify no write happens on refusal. |
 | `cc2582e`, `433b764`, `8f985e9`, `c29512e`, `12af339` | Verify observation names for labelled sections and fieldsets, singleton trees, empty inputs and popup bodies. Include private descendants and references in the naming tests. |

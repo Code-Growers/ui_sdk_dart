@@ -24,8 +24,8 @@ and test that the agent can open the panel and find the control.
 The Dart skills CLI looks for skills in direct dependencies. Add `ui_sdk_core` as a direct dev dependency if your app only depends on a renderer. Use the Flutter command in Flutter projects.
 
 ```sh
-dart pub add --dev ui_sdk_core:^0.1.0-dev.3
-flutter pub add --dev ui_sdk_core:^0.1.0-dev.3
+dart pub add --dev ui_sdk_core:^0.1.0-dev.4
+flutter pub add --dev ui_sdk_core:^0.1.0-dev.4
 ```
 
 Install the bundled skill for Codex. Substitute the name of your agent when needed.

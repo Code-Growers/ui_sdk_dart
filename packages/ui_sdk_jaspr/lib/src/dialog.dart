@@ -1,5 +1,6 @@
 import 'portal.dart';
 import 'dialog_layer.dart';
+import 'dom_tree.dart';
 import 'document_scroll_lock.dart';
 import 'primitive.dart' show SdkObservationScope;
 
@@ -308,19 +309,37 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   @override
   Component build(BuildContext context) {
+    final id = component.id;
+    web.NodeList triggers() => popupTriggers('data-dialog-trigger', id);
+    web.Element? agentTrigger(web.NodeList nodes) {
+      final primary = web.document.getElementById('$id-trigger');
+      return component.trigger != null && canUsePopupTrigger(primary)
+          ? primary
+          : availablePopupTrigger(nodes);
+    }
+
     c.bindObservation(
       observation,
       SdkObservationScope.of(context),
       label: component.title,
       payload: component.payload,
-      disabled: () =>
-          kIsWeb &&
-          web.document
-                  .getElementById('${component.id}-trigger')
-                  ?.matches(':disabled, [aria-disabled=true]') ==
-              true,
+      disabled: () {
+        if (!kIsWeb || c.isOpen) return false;
+        final nodes = triggers();
+        return (component.trigger != null || nodes.length > 0) &&
+            agentTrigger(nodes) == null;
+      },
+      openFromTrigger: !kIsWeb
+          ? null
+          : () {
+              final nodes = triggers();
+              if (nodes.length == 0 && component.trigger == null)
+                return c.open(payload: component.payload) != null;
+              agentTrigger(nodes)
+                  ?.dispatchEvent(web.Event(agentOpenPopupEvent));
+              return c.isOpen;
+            },
     );
-    final id = component.id;
     final parts = <Component>[
       if (sheet)
         div(
@@ -535,12 +554,20 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
           'aria-haspopup': 'dialog',
           'aria-expanded': '${w.controller.isOpen}',
           'aria-controls': w.dialogId,
+          'data-dialog-trigger': w.dialogId,
           if (w.disabled) 'aria-disabled': 'true',
           if (w.shortcut != null)
             'aria-keyshortcuts': ariaKeyshortcuts(
               w.shortcut!,
               apple: appleShortcuts,
             ),
+        },
+        events: {
+          agentOpenPopupEvent: (event) {
+            if (!w.disabled &&
+                canUsePopupTrigger(event.currentTarget as web.Element?))
+              w.controller.open(payload: w.payload);
+          },
         },
         onClick: () {
           if (!w.disabled)

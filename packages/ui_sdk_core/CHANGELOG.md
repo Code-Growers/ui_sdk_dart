@@ -1,8 +1,9 @@
-## Unreleased
+## 0.1.0-dev.4
 
 - Keep agent resize operations from moving disabled handles.
 - Refuse single Tree expand or collapse actions when the branch already has the requested state.
 - Display Apple keyboard shortcut modifiers in platform order.
+- Allow popup adapters to resolve live agent openers and keep Date Picker editing separate from opening its popup.
 
 ## 0.1.0-dev.3
 

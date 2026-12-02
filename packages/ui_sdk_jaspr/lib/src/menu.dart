@@ -4,7 +4,7 @@ import 'portal.dart';
 import 'disclosure_panel.dart' show waitForElementMotion;
 import 'document_scroll_lock.dart';
 import 'controller_view.dart';
-import 'dom_tree.dart' show composedClosest;
+import 'dom_tree.dart' show canUsePopupTrigger;
 import 'primitive.dart';
 
 import 'package:jaspr/dom.dart';
@@ -78,7 +78,7 @@ class _Menu extends State<SdkMenu> {
           component.id;
   String get triggerId => '${component.id}-trigger';
   MenuAgentTrigger? agentTrigger() {
-    if (!kIsWeb || !_canUseMenuTrigger(web.document.getElementById(triggerId)))
+    if (!kIsWeb || !canUsePopupTrigger(web.document.getElementById(triggerId)))
       return null;
     point = null;
     return (key: triggerId, payload: component.payload);
@@ -654,14 +654,6 @@ class _Menu extends State<SdkMenu> {
   ];
 }
 
-bool _canUseMenuTrigger(web.Element? node) =>
-    node != null &&
-    node.isConnected &&
-    !node.matches(':disabled') &&
-    composedClosest(node, '[aria-disabled=true], [inert], [hidden]') == null &&
-    node.getClientRects().length != 0 &&
-    web.window.getComputedStyle(node).visibility == 'visible';
-
 class SdkMenuTrigger extends StatefulComponent {
   const SdkMenuTrigger({
     super.key,
@@ -686,7 +678,7 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
   void Function()? unregister;
 
   MenuAgentTrigger? resolve() =>
-      kIsWeb && !component.disabled && _canUseMenuTrigger(node.currentNode)
+      kIsWeb && !component.disabled && canUsePopupTrigger(node.currentNode)
       ? (key: component.id, payload: component.payload)
       : null;
 

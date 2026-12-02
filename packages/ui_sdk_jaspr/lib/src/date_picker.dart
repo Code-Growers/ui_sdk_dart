@@ -1,4 +1,5 @@
 import 'dialog_layer.dart';
+import 'dom_tree.dart' show canUsePopupTrigger;
 import 'dart:async';
 import 'choice_popup.dart';
 import 'package:jaspr/dom.dart';
@@ -232,6 +233,9 @@ class _PickerState extends State<SdkDatePicker> {
       registry,
       label: component.label,
       disabled: () => kIsWeb && editor(0)?.matches(':disabled') == true,
+      openingUnavailable: () =>
+          kIsWeb &&
+          !canUsePopupTrigger(web.document.getElementById('$id-trigger')),
     ),
     builder: () => div(
       id: id,

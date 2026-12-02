@@ -1,0 +1,163 @@
+@TestOn('browser')
+library;
+
+import 'package:jaspr/dom.dart';
+import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/web.dart' as web;
+
+void main() {
+  testClient('agent opener checks all attached dialog and popover triggers', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    final dialog = DialogController<String, String>();
+    final popover = PopoverController<String, String>();
+    final triggerless = DialogController<String, String>();
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: div([
+          fieldset(disabled: true, [
+            SdkDialog(
+              id: 'agent-dialog',
+              title: 'Details',
+              trigger: 'Open details',
+              controller: dialog,
+              content: (_) => .text('Details'),
+            ),
+          ]),
+          SdkPopover(
+            id: 'tips:report',
+            label: 'Report',
+            trigger: 'Open report',
+            disabled: true,
+            focusableWhenDisabled: true,
+            controller: popover,
+            content: (_) => .text('Report'),
+          ),
+          fieldset(id: 'detached-popup-triggers', disabled: true, [
+            SdkDialogTrigger(
+              id: 'detached-dialog',
+              dialogId: 'agent-dialog',
+              label: 'More details',
+              payload: 'detached',
+              controller: dialog,
+            ),
+            SdkPopoverTrigger(
+              id: 'detached-popover',
+              popoverId: 'tips:report',
+              payload: 'detached',
+              controller: popover,
+              child: .text('More about the report'),
+            ),
+          ]),
+          SdkDialog(
+            id: 'agent-triggerless',
+            title: 'Triggerless',
+            controller: triggerless,
+            content: (_) => .text('Triggerless'),
+          ),
+        ]),
+      ),
+    );
+    await pumpEventQueue();
+    final triggerGroup = web.document.getElementById(
+      'detached-popup-triggers',
+    ) as web.HTMLFieldSetElement;
+    for (final (label, controller) in [
+      ('Details', dialog),
+      ('Report', popover),
+    ]) {
+      final open = AgentStep(label, 'setOpen', [true]);
+      final close = AgentStep(label, 'setOpen', [false]);
+      expect((await registry.act([open])).status, AgentStatus.unavailable);
+      expect(controller.isOpen, false);
+      triggerGroup.disabled = false;
+      expect(
+        (await registry.act(
+          [open],
+          allow: (_, _) async {
+            triggerGroup.disabled = true;
+            return true;
+          },
+        )).status,
+        AgentStatus.unavailable,
+      );
+      expect(controller.isOpen, false);
+      triggerGroup.disabled = false;
+      expect((await registry.act([open])).status, AgentStatus.completed);
+      expect(controller.isOpen, true);
+      expect(controller.payload, 'detached');
+      await pumpEventQueue();
+      triggerGroup.disabled = true;
+      expect((await registry.act([close])).status, AgentStatus.completed);
+      expect(controller.isOpen, false);
+      await pumpEventQueue();
+    }
+    expect(
+      (await registry.act([
+        AgentStep('Triggerless', 'setOpen', [true]),
+      ])).status,
+      AgentStatus.completed,
+    );
+    expect(triggerless.isOpen, true);
+  });
+
+  testClient('agent choice popups use the enabled control that opens them', (
+    tester,
+  ) async {
+    const options = [SelectOption('draft', 'Draft')];
+    final registry = ObservationRegistry();
+    final select = SelectController(options);
+    final combo = ComboboxController(options);
+    final date = DatePickerController();
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: div([
+          fieldset(id: 'choice-fieldset', disabled: true, [
+            SdkSelect(
+              id: 'agent-select',
+              label: 'Status',
+              placeholder: 'Choose status',
+              controller: select,
+            ),
+            SdkCombobox(id: 'agent-combo', label: 'Choice', controller: combo),
+          ]),
+          SdkDatePicker(id: 'agent-date', label: 'Date', controller: date),
+        ]),
+      ),
+    );
+    await pumpEventQueue();
+    Future<AgentStatus> open(String label) async => (await registry.act([
+      AgentStep(label, 'setOpen', [true]),
+    ])).status;
+    expect(await open('Status'), AgentStatus.unavailable);
+    expect(await open('Choice'), AgentStatus.unavailable);
+    expect(select.isOpen, false);
+    expect(combo.isOpen, false);
+
+    final triggerGroup = web.document.getElementById(
+      'choice-fieldset',
+    ) as web.HTMLFieldSetElement;
+    triggerGroup.disabled = false;
+    expect(await open('Choice'), AgentStatus.completed);
+    expect(combo.isOpen, true);
+    combo.dismiss(imperative: true);
+    expect(await open('Status'), AgentStatus.completed);
+    expect(select.isOpen, true);
+    select.dismiss();
+    await pumpEventQueue();
+
+    final dateTrigger = web.document.getElementById(
+      'agent-date-trigger',
+    ) as web.HTMLButtonElement;
+    dateTrigger.disabled = true;
+    expect(await open('Date'), AgentStatus.refused);
+    expect(date.isOpen, false);
+    dateTrigger.disabled = false;
+    expect(await open('Date'), AgentStatus.completed);
+    expect(date.isOpen, true);
+  });
+}

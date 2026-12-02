@@ -221,6 +221,7 @@ class DatePickerController with ControllerNotifications {
     ObservationRegistry? registry, {
     required String label,
     bool Function()? disabled,
+    bool Function()? openingUnavailable,
   }) {
     binding.bind(
       registry,
@@ -245,7 +246,9 @@ class DatePickerController with ControllerNotifications {
             args.length == 1 &&
             args.single is bool &&
             (isOpen == args.single ||
-                setOpen(args.single as bool) && isOpen == args.single),
+                (args.single == false || openingUnavailable?.call() != true) &&
+                    setOpen(args.single as bool) &&
+                    isOpen == args.single),
         'clear': (args) =>
             args.isEmpty && (value.isEmpty || clear() && value.isEmpty),
       },

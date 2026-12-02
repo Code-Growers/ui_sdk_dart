@@ -1,5 +1,6 @@
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
+import 'dom_tree.dart';
 import 'portal.dart';
 import 'document_scroll_lock.dart';
 import 'primitive.dart' show SdkObservationScope;
@@ -567,20 +568,27 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
 
   @override
   Component build(BuildContext context) {
+    final w = component;
+    web.Element? agentTrigger() {
+      final primary = web.document.getElementById('${w.id}-trigger');
+      return canUsePopupTrigger(primary)
+          ? primary
+          : availablePopupTrigger(popupTriggers('data-popover-owner', w.id));
+    }
     c.bindObservation(
       observation,
       SdkObservationScope.of(context),
       label: component.label,
       payload: component.payload,
       disabled: () =>
-          component.disabled ||
-          kIsWeb &&
-              (web.document
-                      .getElementById('${component.id}-trigger')
-                      ?.matches(':disabled') ??
-                  false),
+          !c.isOpen && (kIsWeb ? agentTrigger() == null : w.disabled),
+      openFromTrigger: !kIsWeb
+          ? null
+          : () {
+              agentTrigger()?.dispatchEvent(web.Event(agentOpenPopupEvent));
+              return c.isOpen;
+            },
     );
-    final w = component;
     return div([
       Component.element(
         tag: w._href == null ? 'button' : 'a',
@@ -605,6 +613,12 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
             ),
         },
         events: {
+          agentOpenPopupEvent: (event) {
+            if (!w.disabled &&
+                canUsePopupTrigger(event.currentTarget as web.Element?)) {
+              c.pressFrom('${w.id}-trigger', payload: w.payload);
+            }
+          },
           'click': (_) {
             if (!w.disabled) {
               c.pressFrom('${w.id}-trigger', payload: w.payload);
@@ -860,6 +874,12 @@ class SdkPopoverTrigger<P, R> extends StatelessComponent {
         'data-popover-owner': popoverId,
       },
       events: {
+        agentOpenPopupEvent: (event) {
+          if (!disabled &&
+              canUsePopupTrigger(event.currentTarget as web.Element?)) {
+            controller.pressFrom(id, payload: payload);
+          }
+        },
         'click': (event) {
           if (disabled) {
             event.preventDefault();

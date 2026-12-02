@@ -1,5 +1,5 @@
 name: ui_sdk_jaspr
-version: 0.1.0-dev.3
+version: 0.1.0-dev.4
 description: Agent-first UI for Jaspr. Expose semantic controls, app-defined navigation, and typed actions to agents.
 repository: https://github.com/Code-Growers/ui_sdk_dart/tree/main/packages/ui_sdk_jaspr
 issue_tracker: https://github.com/Code-Growers/ui_sdk_dart/issues
@@ -13,7 +13,7 @@ topics:
 environment:
   sdk: ^3.13.0
 dependencies:
-  ui_sdk_core: ^0.1.0-dev.3
+  ui_sdk_core: ^0.1.0-dev.4
   jaspr: ^0.24.0-beta.1
   universal_web: ^1.1.1
 dev_dependencies:

@@ -1,3 +1,7 @@
+## 0.1.0-dev.4
+
+- Use the shared Core fixes for locked resize handles, Tree expansion results, and Apple shortcut formatting.
+
 ## 0.1.0-dev.3
 
 - Guard agent Menu activation and preserve an enabled detached trigger’s anchor and payload.

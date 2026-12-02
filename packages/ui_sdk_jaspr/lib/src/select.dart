@@ -1,4 +1,5 @@
 import 'dialog_layer.dart';
+import 'dom_tree.dart' show canUsePopupTrigger;
 import 'input_event.dart';
 import 'list_results_status.dart';
 import 'option_groups.dart';
@@ -437,7 +438,14 @@ class _SelectState extends State<SdkSelect> {
       action: 'setValue',
       read: () => m.selectedValues,
       write: m.setValues,
-      locked: () => m.disabled || m.readOnly,
+      locked: () =>
+          m.disabled ||
+          m.readOnly ||
+          kIsWeb &&
+              !m.isOpen &&
+              !canUsePopupTrigger(
+                web.document.getElementById('${component.id}-trigger'),
+              ),
       label: component.label,
     );
 

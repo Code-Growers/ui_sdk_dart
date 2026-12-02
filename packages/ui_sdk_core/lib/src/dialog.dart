@@ -50,6 +50,7 @@ class DialogController<P, R> with ControllerNotifications {
     required String label,
     P? payload,
     required bool Function() disabled,
+    bool Function()? openFromTrigger,
   }) {
     binding.bind(
       registry,
@@ -60,7 +61,10 @@ class DialogController<P, R> with ControllerNotifications {
       action: 'setOpen',
       read: () => isOpen,
       locked: disabled,
-      write: (next) => next ? open(payload: payload) != null : close(),
+      write: (next) {
+        if (!next) return close();
+        return openFromTrigger?.call() ?? (open(payload: payload) != null);
+      },
       extraActions: observationActions,
     );
   }

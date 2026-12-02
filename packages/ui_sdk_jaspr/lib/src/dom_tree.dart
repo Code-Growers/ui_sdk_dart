@@ -36,3 +36,24 @@ web.Element? _shadowHost(web.Node node) {
   final root = node.getRootNode();
   return root.isA<web.ShadowRoot>() ? (root as web.ShadowRoot).host : null;
 }
+
+bool canUsePopupTrigger(web.Element? node) =>
+    node != null &&
+    node.isConnected &&
+    !node.matches(':disabled') &&
+    composedClosest(node, '[aria-disabled=true], [inert], [hidden]') == null &&
+    node.getClientRects().length != 0 &&
+    web.window.getComputedStyle(node).visibility == 'visible';
+
+const agentOpenPopupEvent = 'ui-sdk-agent-open-popup';
+
+web.NodeList popupTriggers(String attribute, String owner) =>
+    web.document.querySelectorAll('[$attribute="${web.CSS.escape(owner)}"]');
+
+web.Element? availablePopupTrigger(web.NodeList triggers) {
+  for (var index = 0; index < triggers.length; index++) {
+    final trigger = triggers.item(index) as web.Element;
+    if (canUsePopupTrigger(trigger)) return trigger;
+  }
+  return null;
+}

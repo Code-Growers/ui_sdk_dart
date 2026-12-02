@@ -168,6 +168,113 @@ function monthEras(calendar) {
   return eras;
 }
 const headingEras = calendars.map(monthEras);
+const intervalMatrices = new Map(), intervals = new Map();
+// Most interval parts are constant or depend on only one endpoint's month.
+function intervalMatrix(cells) {
+  function collect(indexOf, size) {
+    const ids = Array(size).fill(-1);
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i] === undefined) continue;
+      const j = indexOf(i);
+      if (ids[j] !== -1 && ids[j] !== cells[i]) return null;
+      ids[j] = cells[i];
+    }
+    return ids;
+  }
+  const axes = [[1, () => 0], [12, (i) => Math.floor(i / 12)], [
+    12,
+    (i) => i % 12,
+  ], [144, (i) => i]];
+  for (const [axis, [size, index]] of axes.entries()) {
+    const ids = collect(index, size);
+    if (ids) return intern(intervalMatrices, [axis, intern(yearIndexes, ids)]);
+  }
+}
+function intervalCaptions(f, eras, kind) {
+  const values = eras.map((era, i) => {
+    const year = Math.floor(era.start / 100), month = era.start % 100;
+    let a = era.ms, b, side = "startRange";
+    if (kind === "era") {
+      if (i === eras.length - 1) {
+        b = a;
+        a = eras[0].ms;
+        side = "endRange";
+      } else {
+        b = eras.at(-1).ms;
+      }
+    } else if (kind === "year") {
+      b = utcMonth(year + 1, 1);
+    } else {
+      if (month === 12) a = utcMonth(year + 1, 1);
+      const start = new Date(a);
+      b = utcMonth(start.getUTCFullYear(), start.getUTCMonth() + 2);
+    }
+    const label = f.formatRangeToParts(a, b).find((p) =>
+      p.type === "era" &&
+      (p.source === side || p.source === "shared")
+    )?.value ?? "";
+    return intern(yearStrings, label);
+  });
+  return intern(
+    yearIndexes,
+    values.every((id) => id === values[0]) ? [values[0]] : values,
+  );
+}
+function readInterval(f, alternate, leftYear, rightYear, zero, captions) {
+  const pattern = [], left = [], right = [];
+  const digits = (y) =>
+    Array.from(
+      String(y),
+      (d) => String.fromCodePoint(zero.codePointAt(0) + Number(d)),
+    ).join("");
+  const civilYears = [digits(leftYear), digits(rightYear)];
+  for (let a = 1; a <= 12; a++) {
+    for (let b = 1; b <= 12; b++) {
+      if (leftYear === rightYear && a >= b) continue;
+      const i = (a - 1) * 12 + b - 1;
+      const start = utcMonth(leftYear, a), end = utcMonth(rightYear, b);
+      let alternative;
+      const text = f.formatRangeToParts(start, end).map((p) => {
+        const last = p.source === "endRange";
+        const field = last ? "b" : "a";
+        if (p.type === "month") {
+          let name = p.value;
+          if (/^\p{Nd}+$/u.test(name)) {
+            alternative ??= alternate.formatRangeToParts(start, end);
+            const other = alternative.find((o) =>
+              o.type === p.type && o.source === p.source
+            );
+            if (other && other.value !== name) {
+              name = name.startsWith(zero) ? "{mm}" : "{m}";
+            }
+          }
+          (last ? right : left)[i] = intern(yearStrings, name);
+          return "{" + field + "m}";
+        }
+        if (p.type === "year") {
+          // A fallback interval can mark an endpoint-specific year as shared.
+          if (leftYear !== rightYear && p.value === civilYears[1]) {
+            return "{bv}";
+          }
+          return "{" + field +
+            (p.value === civilYears[last ? 1 : 0] ? "v}" : "y}");
+        }
+        if (p.type === "era") return "{" + field + "g}";
+        if (p.type !== "literal" && p.type !== "dayPeriod") {
+          throw new Error("Unexpected interval part " + p.type);
+        }
+        return p.value.replace(/[\u2009\u202f]/g, " ");
+      }).join("");
+      pattern[i] = intern(yearStrings, text);
+    }
+  }
+  return intern(intervals, [
+    intervalMatrix(pattern),
+    intervalMatrix(left),
+    intervalMatrix(right),
+    captions,
+  ]);
+}
 function readHeadings(format, calendar, zero) {
   const eraSet = calendars.indexOf(calendar), eras = headingEras[eraSet];
   const widths = ["narrow", "short", "long"].map((month) => {
@@ -219,9 +326,13 @@ function readHeadings(format, calendar, zero) {
       f.formatToParts(ms).find((p) =>
         p.type === "year"
       ).value;
-    const negative = calendar === "japanese"
-      ? yearPart(utcMonth(640, 6)).replace(/\p{Nd}+/u, "{v}")
-      : "-{v}";
+    const negativePart = calendar === "japanese"
+      ? yearPart(utcMonth(640, 6))
+      : "";
+    const negative =
+      negativePart.replace(/\p{Nd}+/u, "{v}") === "{v}" || !negativePart
+        ? "-{v}"
+        : negativePart.replace(/\p{Nd}+/u, "{v}");
     // A skeleton can request the week-based year. On January 1 it can
     // still be the prior year, depending on the weekday.
     let priorJanuary = 0;
@@ -240,6 +351,32 @@ function readHeadings(format, calendar, zero) {
           ? [values[0]]
           : values,
       );
+    const sameYear = readInterval(
+      f,
+      alternate,
+      2026,
+      2026,
+      zero,
+      intervalCaptions(f, eras, "month"),
+    );
+    const acrossYear = readInterval(
+      f,
+      alternate,
+      2026,
+      2027,
+      zero,
+      intervalCaptions(f, eras, "year"),
+    );
+    const acrossEra = calendar === "japanese" || calendar === "roc"
+      ? readInterval(
+        f,
+        alternate,
+        1909,
+        2026,
+        zero,
+        intervalCaptions(f, eras, "era"),
+      )
+      : acrossYear;
     return intern(headingFormats, [
       compact(longNames, patterns),
       compact(longNames, names),
@@ -248,6 +385,9 @@ function readHeadings(format, calendar, zero) {
       civilYear,
       negative,
       priorJanuary,
+      sameYear,
+      acrossYear,
+      acrossEra,
     ]);
   });
   return intern(headingGroups, [eraSet, ...widths]);
@@ -569,6 +709,18 @@ const output = [
   "const _dateYearFormats = <_YearFormat>[",
   ...[...yearFormats.keys()].map((row) =>
     "  _YearFormat(" + JSON.parse(row).join(", ") + "),"
+  ),
+  "];",
+  "",
+  "const _intervalMatrices = <_MonthMatrix>[",
+  ...[...intervalMatrices.keys()].map((row) =>
+    "  _MonthMatrix(" + JSON.parse(row).join(", ") + "),"
+  ),
+  "];",
+  "",
+  "const _intervals = <_MonthInterval>[",
+  ...[...intervals.keys()].map((row) =>
+    "  _MonthInterval(" + JSON.parse(row).join(", ") + "),"
   ),
   "];",
   "",

@@ -151,46 +151,110 @@ class DateTextFormat {
         .replaceFirst('{y}', _formatNumber('$value'));
   }
 
-  /// The heading for a calendar month, using the era on its first day.
-  String formatMonth(DateTime month, CalendarNameFormat width) {
+  _HeadingMonth? _headingMonth(
+    DateTime date,
+    CalendarNameFormat width, {
+    bool interval = false,
+  }) {
     final group = _headingGroups[_longRules.headings];
     final format = _headingFormats[group[width.index + 1]];
     final eras = _headingEras[group.first];
-    final key = month.year * 100 + month.month;
+    final key = date.year * 100 + date.month;
     final index = eras.lastIndexWhere((era) => era.start <= key);
-    if (index < 0) return isoDay(month);
+    if (index < 0) return null;
     final era = eras[index];
     final previousYear =
-        month.month == 1 &&
-        (format.priorJanuary & (1 << (DateTime.utc(month.year).weekday % 7))) !=
+        !interval &&
+        date.month == 1 &&
+        (format.priorJanuary & (1 << (DateTime.utc(date.year).weekday % 7))) !=
             0;
-    final year = format.civilYear
-        ? month.year - (previousYear ? 1 : 0)
-        : month.year * era.step + era.offset;
+    final year = !interval && format.civilYear
+        ? date.year - (previousYear ? 1 : 0)
+        : date.year * era.step + era.offset;
+    final captions = _dateYearIndexes[format.captions];
+    final caption =
+        _dateYearStrings[captions.length == 1
+            ? captions.single
+            : captions[index]];
+    final yearText = year.abs() == 1 && format.firstYear.isNotEmpty
+        ? format.firstYear
+        : year < 0
+        ? format.negative.replaceFirst('{v}', _formatNumber('${-year}'))
+        : _formatNumber('$year');
+    return _HeadingMonth(format, date.month, index, caption, yearText);
+  }
+
+  /// The heading for a calendar month, using the era on its first day.
+  String formatMonth(DateTime month, CalendarNameFormat width) {
+    final heading = _headingMonth(month, width);
+    if (heading == null) return isoDay(month);
+    final format = heading.format;
     return _name(format.patterns, month.month - 1).replaceAllMapped(
       _longToken,
       (match) {
         switch (match[1]) {
           case 'g':
-            final captions = _dateYearIndexes[format.captions];
-            return _dateYearStrings[captions.length == 1
-                ? captions.single
-                : captions[index]];
+            return heading.eraLabel;
+          case 'y':
+            return heading.yearLabel;
           case 'n':
             return _name(format.names, month.month - 1);
-          case 'y':
-            return year.abs() == 1 && format.firstYear.isNotEmpty
-                ? format.firstYear
-                : year < 0
-                ? format.negative.replaceFirst('{v}', _formatNumber('${-year}'))
-                : _formatNumber('$year');
           default:
-            return _formatNumber(
-              month.month.toString().padLeft(match[1] == 'mm' ? 2 : 1, '0'),
-            );
+            return _monthNumber(month.month, match[1]!);
         }
       },
     );
+  }
+
+  String _monthNumber(int month, String field) =>
+      _formatNumber(month.toString().padLeft(field == 'mm' ? 2 : 1, '0'));
+
+  /// The localized interval heading for the displayed months, in date order.
+  String formatMonthRange(
+    DateTime start,
+    DateTime end,
+    CalendarNameFormat width,
+  ) {
+    final startKey = start.year * 100 + start.month,
+        endKey = end.year * 100 + end.month;
+    if (startKey > endKey) throw RangeError('End month precedes start month');
+    if (startKey == endKey) return formatMonth(start, width);
+    final a = _headingMonth(start, width, interval: true),
+        b = _headingMonth(end, width, interval: true);
+    if (a == null || b == null)
+      return '${formatMonth(start, width)} – ${formatMonth(end, width)}';
+    final format = a.format;
+    final interval =
+        _intervals[a.era != b.era
+            ? format.acrossEra
+            : start.year == end.year
+            ? format.sameYear
+            : format.acrossYear];
+    String part(int matrix) => _intervalMatrices[matrix].at(a.month, b.month);
+    return part(interval.pattern)
+        .replaceAllMapped(_intervalToken, (match) {
+          final last = match[1] == 'b';
+          final month = last ? b : a;
+          switch (match[2]) {
+            case 'g':
+              final captions = _dateYearIndexes[interval.captions];
+              return _dateYearStrings[captions.length == 1
+                  ? captions.single
+                  : captions[month.era]];
+            case 'v':
+              return _formatNumber('${last ? end.year : start.year}');
+            case 'y':
+              return month.yearLabel;
+            default:
+              final name = part(
+                last ? interval.lastMonth : interval.firstMonth,
+              );
+              if (name == '{m}' || name == '{mm}')
+                return _monthNumber(month.month, name == '{mm}' ? 'mm' : 'm');
+              return name;
+          }
+        })
+        .replaceAll(_thinSpaces, ' ');
   }
 
   /// The standalone day label shown inside a calendar cell.
@@ -382,6 +446,8 @@ int firstDayOfWeek([String? locale]) {
 DateTime? parseDate(String text, {String? locale, DateTime? referenceDate}) =>
     DateTextFormat(locale).parse(text, referenceDate: referenceDate);
 
+final _intervalToken = RegExp(r'\{([ab])([mygv])\}');
+final _thinSpaces = RegExp('[\u2009\u202f]');
 final _longToken = RegExp(r'\{(d|dd|m|mm|n|w|y|g)\}');
 final _directionMarks = RegExp('[\u200e\u200f\u061c]');
 final _tokens = RegExp(r'\p{N}+|[\p{L}\p{M}]+', unicode: true);
@@ -441,6 +507,43 @@ class _Era {
   final String label, names, firstYears;
 }
 
+class _HeadingMonth {
+  const _HeadingMonth(
+    this.format,
+    this.month,
+    this.era,
+    this.eraLabel,
+    this.yearLabel,
+  );
+  final _HeadingFormat format;
+  final int month, era;
+  final String eraLabel, yearLabel;
+}
+
+class _MonthMatrix {
+  const _MonthMatrix(this.axis, this.indexes);
+  final int axis, indexes;
+  String at(int first, int last) {
+    final index = switch (axis) {
+      0 => 0,
+      1 => first - 1,
+      2 => last - 1,
+      _ => (first - 1) * 12 + last - 1,
+    };
+    return _dateYearStrings[_dateYearIndexes[indexes][index]];
+  }
+}
+
+class _MonthInterval {
+  const _MonthInterval(
+    this.pattern,
+    this.firstMonth,
+    this.lastMonth,
+    this.captions,
+  );
+  final int pattern, firstMonth, lastMonth, captions;
+}
+
 class _MonthEra {
   const _MonthEra(this.start, this.offset, this.step);
   final int start, offset, step;
@@ -455,7 +558,11 @@ class _HeadingFormat {
     this.civilYear,
     this.negative,
     this.priorJanuary,
+    this.sameYear,
+    this.acrossYear,
+    this.acrossEra,
   );
+  final int sameYear, acrossYear, acrossEra;
   final String negative;
   final int patterns, names, captions, priorJanuary;
   final String firstYear;

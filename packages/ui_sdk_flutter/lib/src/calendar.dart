@@ -216,9 +216,7 @@ class _CalendarState extends State<SdkCalendar> {
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  c.months == 1
-                      ? widget.labels.month(c.month)
-                      : '${widget.labels.month(c.month)} – ${widget.labels.month(c.monthAt(c.months - 1))}',
+                  widget.labels.heading(c.month, c.monthAt(c.months - 1)),
                 ),
               ),
               SdkActionControl(

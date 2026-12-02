@@ -6,6 +6,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('a two-month heading updates when paging across a year', (
+    tester,
+  ) async {
+    final c = CalendarController(
+      locale: 'de',
+      months: 2,
+      today: DateTime.utc(2026, 11),
+    );
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(child: SdkCalendar(controller: c)),
+      ),
+    );
+    expect(find.text('November–Dezember 2026'), findsOneWidget);
+    await tester.tap(find.text('Next month'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dezember 2026 – Januar 2027'), findsOneWidget);
+  });
   testWidgets('a Japanese era option changes the displayed civil year', (
     tester,
   ) async {

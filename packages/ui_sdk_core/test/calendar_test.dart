@@ -4,6 +4,35 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 DateTime day(int month, int day) => DateTime.utc(2024, month, day);
 void main() {
   test(
+    'interval headings share fields and preserve distinct era and year names',
+    () {
+      String heading(String locale, int year, int month, int length) =>
+          CalendarLabels.localized(locale).heading(
+            DateTime.utc(year, month),
+            DateTime.utc(year, month + length - 1),
+          );
+      expect(heading('en', 2026, 10, 3), 'October – December 2026');
+      expect(heading('de', 2026, 12, 2), 'Dezember 2026 – Januar 2027');
+      expect(heading('fi', 2019, 4, 2), 'huhti–toukokuu 2019');
+      expect(heading('ja-JP-u-ca-japanese', 2019, 4, 2), '平成31年4月～令和元年5月');
+      expect(heading('ja-JP-u-ca-japanese', 2019, 5, 2), '令和元年5月～6月');
+      expect(heading('zh-TW-u-ca-roc', 2026, 12, 2), '民國 115年12月至116年1月');
+      expect(
+        DateTextFormat('ak-u-ca-japanese').formatMonthRange(
+          DateTime.utc(2026, 2),
+          DateTime.utc(2027, 11),
+          CalendarNameFormat.short,
+        ),
+        'Ɔgyefoɔ 8– Obubuo 2027 Reiwa',
+      );
+      const custom = CalendarLabels();
+      expect(
+        custom.heading(DateTime.utc(2026, 12), DateTime.utc(2027)),
+        'December 2026 – January 2027',
+      );
+    },
+  );
+  test(
     'month headings name the era on the first day and grids use full month names',
     () {
       final japanese = CalendarLabels.localized('ja-JP-u-ca-japanese');

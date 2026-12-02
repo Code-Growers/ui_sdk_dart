@@ -8,6 +8,37 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'range heading crosses a Japanese era and each month keeps its own grid name',
+    (tester) async {
+      final c = CalendarController(
+        locale: 'ja-JP-u-ca-japanese',
+        months: 2,
+        today: DateTime.utc(2019, 4, 1),
+      );
+      tester.pumpComponent(SdkCalendar(id: 'range', controller: c));
+      await pumpEventQueue();
+      expect(
+        web.document.getElementById('range-heading')!.textContent,
+        '平成31年4月～令和元年5月',
+      );
+      final grids = web.document.querySelectorAll('#range [role=grid]');
+      expect(
+        (grids.item(0) as web.Element).getAttribute('aria-label'),
+        '平成31年4月',
+      );
+      expect(
+        (grids.item(1) as web.Element).getAttribute('aria-label'),
+        '令和元年5月',
+      );
+      c.page(1);
+      await pumpEventQueue();
+      expect(
+        web.document.getElementById('range-heading')!.textContent,
+        '令和元年5月～6月',
+      );
+    },
+  );
+  testClient(
     'a narrow month heading leaves a full accessible name on the grid',
     (tester) async {
       final c = CalendarController(

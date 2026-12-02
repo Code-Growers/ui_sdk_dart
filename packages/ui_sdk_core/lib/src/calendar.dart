@@ -704,6 +704,12 @@ class CalendarLabels {
 
   final List<String> weekdays, months;
   final String previous, next;
+  String heading(DateTime start, DateTime end) {
+    if (CalendarController.sameMonth(start, end)) return month(start);
+    return dateFormat?.formatMonthRange(start, end, monthFormat) ??
+        '${month(start)} – ${month(end)}';
+  }
+
   String gridMonth(DateTime day) =>
       dateFormat?.formatMonth(day, CalendarNameFormat.long) ?? month(day);
   String month(DateTime day) =>

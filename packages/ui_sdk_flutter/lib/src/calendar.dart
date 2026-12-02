@@ -81,8 +81,8 @@ class _CalendarState extends State<SdkCalendar> {
     final focusable = !c.disabled && c.inBounds(day);
     final selected = c.isSelected(day), enabled = c.isPickable(day);
     void press() {
-      node.requestFocus();
       c.press(day);
+      if (c.focused == day) node.requestFocus();
       restoreDayFocus();
     }
 
@@ -97,14 +97,21 @@ class _CalendarState extends State<SdkCalendar> {
         focusNode: node,
         canRequestFocus: focusable,
         skipTraversal: c.focused != day,
-        onFocusChange: (_) {
-          if (mounted) setState(() {});
+        onFocusChange: (focused) {
+          if (!mounted) return;
+          if (focused &&
+              c.focused != day &&
+              !c.focus(day, reason: CalendarNavigationReason.focusIn)) {
+            restoreDayFocus();
+          }
+          setState(() {});
         },
         onKeyEvent: (_, event) {
           if (event is KeyUpEvent) return KeyEventResult.ignored;
           final k = event.logicalKey;
           if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space) {
-            press();
+            c.press(c.focused);
+            restoreDayFocus();
             return KeyEventResult.handled;
           }
           if (k == LogicalKeyboardKey.escape && c.cancelRange())
@@ -120,7 +127,6 @@ class _CalendarState extends State<SdkCalendar> {
             LogicalKeyboardKey.pageDown: CalendarKey.pageDown,
           }[k];
           if (move == null) return KeyEventResult.ignored;
-          c.focus(day);
           c.move(
             move,
             rtl: Directionality.of(context) == TextDirection.rtl,

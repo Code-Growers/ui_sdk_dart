@@ -7,6 +7,28 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'rapid navigation commits the logical day before the next layout',
+    (tester) async {
+      final c = CalendarController(
+        today: DateTime.utc(2026, 10, 31),
+        showOutsideDays: false,
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(child: SdkCalendar(controller: c, autofocus: true)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(c.value, [DateTime.utc(2026, 11, 2)]);
+      expect(c.focused, c.value.single);
+    },
+  );
+  testWidgets(
     'a tap on an out-of-bounds date leaves arrow navigation on the active day',
     (tester) async {
       final c = CalendarController(

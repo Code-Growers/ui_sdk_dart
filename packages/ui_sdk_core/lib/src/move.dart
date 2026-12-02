@@ -6,6 +6,19 @@ typedef SnapGuide = ({double x1, double y1, double x2, double y2});
 
 enum MoveReason { drag, moveKey, imperative }
 
+class MoveResult {
+  MoveResult(Iterable<String> keys, this.at) : keys = List.unmodifiable(keys);
+  final List<String> keys;
+  final CanvasPoint at;
+
+  String describe(String label) {
+    String number(double n) =>
+        n == n.truncateToDouble() ? n.toInt().toString() : n.toString();
+    final subject = keys.length == 1 ? label : '${keys.length} items';
+    return '$subject moved to ${number(at.x)}, ${number(at.y)}.';
+  }
+}
+
 class DragModifiers {
   const DragModifiers({
     this.alt = false,
@@ -70,8 +83,15 @@ class MoveController with ControllerNotifications {
   final _request = ChangeRequest();
   Map<String, CanvasPoint> _positions;
   Map<String, CanvasPoint> get positions => _positions;
+  MoveResult? _lastMove;
+  MoveResult? get lastMove => _lastMove;
   MoveDraft? _draft;
   MoveDraft? get draft => _draft;
+  MoveDraft? draftFor(String key) {
+    final current = _draft;
+    return current != null && current.keys.contains(key) ? current : null;
+  }
+
   String? _pressed;
   CanvasPoint? _origin;
 
@@ -96,12 +116,13 @@ class MoveController with ControllerNotifications {
     MoveReason reason = MoveReason.imperative,
   }) {
     if (!dx.isFinite || !dy.isFinite) return false;
+    final moved = keys.toSet();
     final next = Map.of(_positions);
     final grid = reason == MoveReason.imperative ? 1.0 : step;
     // At halfway values the web grid rounds toward positive infinity.
     double rounded(double value) => (value / grid + .5).floor() * grid;
     var changed = false;
-    for (final key in keys) {
+    for (final key in moved) {
       final at = _positions[key] ?? (x: 0.0, y: 0.0);
       var x = rounded(at.x + dx), y = rounded(at.y + dy);
       final limit = bounds?.call(key);
@@ -123,10 +144,9 @@ class MoveController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (!controlled) {
-          _positions = change.value;
-          notifyListeners();
-        }
+        if (!controlled) _positions = change.value;
+        _lastMove = MoveResult(moved, change.value[moved.first]!);
+        notifyListeners();
       },
     );
   }

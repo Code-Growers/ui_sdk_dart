@@ -1,4 +1,5 @@
-import 'dart:async';
+import 'drag_session.dart';
+
 import 'dart:math' as math;
 
 import 'package:jaspr/dom.dart';
@@ -40,7 +41,7 @@ class _CanvasState extends State<SdkCanvasViewport> {
   void Function()? unbind;
   bool spaceHeld = false;
   web.HTMLElement? attached;
-  Timer? clickTimeout;
+  final clickGuard = DragClickGuard();
 
   static const _rest = 100000.0;
   double restX = 0, restY = 0;
@@ -220,29 +221,11 @@ class _CanvasState extends State<SdkCanvasViewport> {
     gesture.down(e.pointerId, point(e));
   }).toJS;
 
-  late final swallow = ((web.Event e) {
-    e.preventDefault();
-    e.stopPropagation();
-    clearClickGuard();
-  }).toJS;
-  late final nextPress = ((web.Event _) => clearClickGuard()).toJS;
-  void clearClickGuard() {
-    clickTimeout?.cancel();
-    clickTimeout = null;
-    web.document.removeEventListener('click', swallow, true.toJS);
-    web.document.removeEventListener('auxclick', swallow, true.toJS);
-    web.document.removeEventListener('pointerdown', nextPress, true.toJS);
-  }
-
   void release(web.PointerEvent e) {
     final dragged = gesture.up(e.pointerId);
     markPanning();
     if (!dragged || e.type == 'pointercancel') return;
-    clearClickGuard();
-    web.document.addEventListener('click', swallow, true.toJS);
-    web.document.addEventListener('auxclick', swallow, true.toJS);
-    web.document.addEventListener('pointerdown', nextPress, true.toJS);
-    clickTimeout = Timer(Duration.zero, clearClickGuard);
+    clickGuard.arm();
   }
 
   void bindController() {
@@ -297,7 +280,7 @@ class _CanvasState extends State<SdkCanvasViewport> {
       attached?.removeEventListener('pointerdown', down, true.toJS);
       web.document.removeEventListener('keyup', keyUp);
       web.window.removeEventListener('blur', blur);
-      clearClickGuard();
+      clickGuard.clear();
       resize?.disconnect();
       if (focusFrame case final id?) web.window.cancelAnimationFrame(id);
       if (settleFrame case final id?) web.window.cancelAnimationFrame(id);

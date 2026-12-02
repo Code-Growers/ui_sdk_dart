@@ -2,11 +2,47 @@
 library;
 
 import 'dart:async';
+
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('a current page reveals its ancestors when tree data arrives', (
+    tester,
+  ) async {
+    final controller = TreeController([], current: 'page');
+    tester.pumpComponent(
+      SdkTree(id: 'docs', label: 'Docs', controller: controller),
+    );
+    await pumpEventQueue();
+    final items = [
+      TreeItem(
+        'root',
+        'Root',
+        children: [
+          TreeItem('folder', 'Folder', children: [TreeItem('page', 'Page')]),
+        ],
+      ),
+    ];
+    controller.replaceItems(items);
+    await pumpEventQueue();
+    for (final id in ['docs-root', 'docs-folder']) {
+      expect(
+        web.document.getElementById(id)?.getAttribute('aria-expanded'),
+        'true',
+      );
+    }
+    expect(
+      web.document.getElementById('docs-page')?.getAttribute('aria-current'),
+      'page',
+    );
+    controller.toggleBranch('folder');
+    controller.replaceItems(items);
+    await pumpEventQueue();
+    expect(controller.isExpanded('folder'), isFalse);
+  });
+
   testClient('virtual rows retain hierarchy and End focuses the last leaf', (
     tester,
   ) async {

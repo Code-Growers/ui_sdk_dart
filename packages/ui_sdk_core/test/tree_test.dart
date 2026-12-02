@@ -3,6 +3,42 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'late current follows the latest request and respects expansion ownership',
+    () {
+      final requests = <List<String>>[];
+      final items = [
+        TreeItem('first', 'First', children: [TreeItem('a', 'A')]),
+        TreeItem('second', 'Second', children: [TreeItem('b', 'B')]),
+      ];
+      final tree = TreeController(
+        [],
+        current: 'a',
+        controlledExpansion: true,
+        onExpand: (event) => requests.add(event.value),
+      );
+      tree.setCurrent('b');
+      tree.replaceItems(items);
+      expect(requests, [
+        ['second'],
+      ]);
+      expect(tree.expanded, isEmpty);
+      tree.syncExpanded(requests.single);
+      expect(tree.visible, contains('b'));
+      tree.replaceItems([]);
+      tree.setCurrent(null);
+      tree.replaceItems(items);
+      expect(tree.expanded, isEmpty);
+      expect(requests, hasLength(1));
+      final controlled = TreeController(
+        items,
+        current: 'a',
+        controlledExpansion: true,
+      );
+      expect(controlled.expanded, isEmpty);
+    },
+  );
+
+  test(
     'agent Tree list actions take one key and validate before writing',
     () async {
       final changes = <String>[];

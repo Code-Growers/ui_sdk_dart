@@ -110,13 +110,14 @@ class TreeController with ControllerNotifications {
     _expanded = _ordered(expanded).where((v) => _items[v]!.branch).toSet();
     _checks = _expandChecks(_ordered(checked));
     _refreshChecks();
-    if (current != null) {
-      if (!_items.containsKey(current)) throw ArgumentError.value(current);
+    if (current == '') throw ArgumentError.value(current, 'current');
+    if (!controlledExpansion && current != null && _items.containsKey(current)) {
       _expanded.addAll(_ancestors(current));
     }
     _current = current;
-    _active =
-        current ?? _selected.where((v) => visible.contains(v)).firstOrNull;
+    _active = _items.containsKey(current)
+        ? current
+        : _selected.where((v) => visible.contains(v)).firstOrNull;
     _repairFocus();
   }
   List<TreeItem> _roots;
@@ -143,6 +144,9 @@ class TreeController with ControllerNotifications {
   void replaceItems(Iterable<TreeItem> items) {
     final next = List<TreeItem>.unmodifiable(items);
     final index = _index(next);
+    final current = _current;
+    final currentArrived = current != null &&
+        !_items.containsKey(current) && index.items.containsKey(current);
     final ancestors = _active == null
         ? const <String>[]
         : _ancestors(_active!).toList();
@@ -168,12 +172,12 @@ class TreeController with ControllerNotifications {
     _expanded = _ordered(_expanded.where((key) => _items[key]?.branch == true));
     _checks = _expandChecks(_ordered(_checks.where(_items.containsKey)));
     _refreshChecks();
-    if (!_items.containsKey(_current)) _current = null;
     if (!_items.containsKey(_active))
       _active = ancestors.where(_items.containsKey).firstOrNull;
     if (!_items.containsKey(_anchor)) _anchor = null;
     _rangeBase = null;
     _repairFocus();
+    if (currentArrived) setExpanded({..._expanded, ..._ancestors(current)});
     notifyListeners();
   }
 
@@ -506,10 +510,9 @@ class TreeController with ControllerNotifications {
   }
 
   void setCurrent(String? value) {
-    if (value != null && !_items.containsKey(value))
-      throw ArgumentError.value(value);
+    if (value == '') throw ArgumentError.value(value, 'current');
     _current = value;
-    if (value != null) {
+    if (value != null && _items.containsKey(value)) {
       setExpanded({..._expanded, ..._ancestors(value)});
       _active = value;
     }

@@ -241,6 +241,7 @@ class ObservationRegistry {
     Map<String, Object?> Function()? read,
     Map<String, AgentMethod> Function()? actions,
     Iterable<AgentItem> Function()? items,
+    Iterable<AgentItem>? Function()? renderedItems,
     bool Function(String key, Object? expected, Object? value)? restore,
   }) {
     final ref = 'c${++_sequence}';
@@ -264,6 +265,7 @@ class ObservationRegistry {
       read,
       actions,
       items,
+      renderedItems,
     );
     _entries[ref] = control;
     return control;
@@ -300,6 +302,7 @@ class ObservationRegistry {
           control._snapshot(
             itemLimit: itemLimit,
             itemQuery: within == null ? '' : term,
+            within: within != null,
           ),
     ]);
   }
@@ -432,6 +435,7 @@ class ObservedControl {
     this._read,
     this._actions,
     this._items,
+    this._renderedItems,
   );
   final ObservationRegistry _registry;
   final String ref, component;
@@ -477,6 +481,7 @@ class ObservedControl {
   final Map<String, Object?> Function()? _read;
   final Map<String, AgentMethod> Function()? _actions;
   final Iterable<AgentItem> Function()? _items;
+  final Iterable<AgentItem>? Function()? _renderedItems;
   Map<String, AgentMethod> get _methods {
     if (hidden) return const {};
     if (!secret) return _actions?.call() ?? const {};
@@ -490,10 +495,16 @@ class ObservedControl {
     return {'setValue': (args) => guard() ? replace(args) : false};
   }
 
-  AgentComponent _snapshot({int? itemLimit, String itemQuery = ''}) {
+  AgentComponent _snapshot({
+    int? itemLimit,
+    String itemQuery = '',
+    bool within = false,
+  }) {
+    Iterable<AgentItem> availableItems() =>
+        (within ? null : _renderedItems?.call()) ?? _items?.call() ?? const [];
     final matching = secret
         ? const <AgentItem>[]
-        : (_items?.call() ?? const <AgentItem>[])
+        : availableItems()
               .where(
                 (item) =>
                     itemQuery.isEmpty ||
@@ -849,6 +860,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
   late T Function() _read;
   Object? Function(Object?)? _normalizeValue;
   Iterable<AgentItem> Function()? _items;
+  Iterable<AgentItem>? Function()? _renderedItems;
   String? Function()? _resolveLabel, _resolvePlaceholder, _resolveRow;
   List<String> Function()? _resolveSections;
   late bool Function(T) _write;
@@ -875,7 +887,9 @@ class ValueObservationBinding<T> with ObservationPlacement {
     List<String> Function()? resolveSections,
     Map<String, AgentMethod> Function()? extraActions,
     Iterable<AgentItem> Function()? items,
+    Iterable<AgentItem>? Function()? renderedItems,
   }) {
+    _renderedItems = renderedItems;
     _extraActions = extraActions;
     _items = items;
     _resolveLabel = resolveLabel;
@@ -954,6 +968,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
           : () => _canReplaceSecretSelection?.call() == true,
       read: () => {key: _read()},
       items: () => _items?.call() ?? const [],
+      renderedItems: () => _renderedItems?.call(),
       actions: () => _locked()
           ? {}
           : {

@@ -34,6 +34,7 @@ class SdkListbox extends StatefulComponent {
 
 class _ListboxState extends State<SdkListbox> {
   final observation = ValueObservationBinding<List<String>>();
+  final list = GlobalNodeKey<web.HTMLElement>();
   final proxy = GlobalNodeKey<web.HTMLInputElement>();
   late final reset = ((web.Event e) {
     if (e.target == proxy.currentNode?.form)
@@ -59,16 +60,42 @@ class _ListboxState extends State<SdkListbox> {
   final clock = Stopwatch()..start();
   String optionId(String value) =>
       '${component.id}-${Uri.encodeComponent(value)}';
+  AgentItem agentItem(SelectOption option) =>
+      AgentItem(option.value, option.label, disabled: option.disabled);
+
+  Iterable<AgentItem>? renderedItems() {
+    final root = kIsWeb ? list.currentNode : null;
+    if (root == null) return null;
+    final byId = {
+      for (final option in component.controller.options)
+        optionId(option.value): option,
+    };
+    final items = <AgentItem>[];
+    final nodes = root.querySelectorAll('[role=option]');
+    for (var i = 0; i < nodes.length; i++) {
+      final node = nodes.item(i) as web.HTMLElement;
+      if (node.closest('[role=listbox]') != root ||
+          node.closest(
+                '[hidden], [aria-hidden=true], [inert], [data-agent-hidden], [data-agent-secret]',
+              ) !=
+              null ||
+          node.getClientRects().length == 0 ||
+          web.window.getComputedStyle(node).visibility != 'visible')
+        continue;
+      final option = byId.remove(node.id);
+      if (option != null) items.add(agentItem(option));
+    }
+    return items;
+  }
+
   @override
   Component build(BuildContext context) {
     final c = component.controller;
     observation.bind(
       SdkObservationScope.of(context, placement: observation),
       c,
-      items: () => c.options.map(
-        (option) =>
-            AgentItem(option.value, option.label, disabled: option.disabled),
-      ),
+      items: () => c.options.map(agentItem),
+      renderedItems: renderedItems,
       component: 'listbox',
       extraActions: c.observationActions,
       key: 'value',
@@ -90,6 +117,7 @@ class _ListboxState extends State<SdkListbox> {
           });
         return div([
           div(
+            key: list,
             id: component.id,
             attributes: {
               'role': 'listbox',

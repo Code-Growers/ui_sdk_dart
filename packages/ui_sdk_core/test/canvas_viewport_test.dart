@@ -2,6 +2,26 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('pinch follows the fingers and lifting one continues the pan', () {
+    final c = CanvasViewportController()
+      ..bindSurface(() => (left: 20, top: 10, right: 420, bottom: 310));
+    final g = CanvasViewportGesture(c);
+    g.down(1, (x: 100, y: 80));
+    g.down(2, (x: 200, y: 80));
+    final center = c.toCanvas((x: 150, y: 80));
+    g.move(2, (x: 300, y: 80));
+    expect(c.view.zoom, 2);
+    expect(c.toScreen(center), (x: 200, y: 80));
+    expect(g.up(2), isFalse);
+    g.move(1, (x: 104, y: 81));
+    expect(c.toScreen(center), (x: 204, y: 81));
+    expect(g.up(1), isTrue);
+    g.down(3, (x: 20, y: 20));
+    g.move(3, (x: 21, y: 20));
+    expect(g.up(3), isFalse);
+    expect(g.active, isFalse);
+  });
+
   test('zoom keeps the pointer over its canvas point as the surface moves', () {
     var left = 20.0;
     final c = CanvasViewportController()

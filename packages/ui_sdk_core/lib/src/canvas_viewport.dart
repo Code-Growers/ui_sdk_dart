@@ -234,3 +234,86 @@ class CanvasViewportController with ControllerNotifications {
     );
   }
 }
+
+/// Tracks a surface drag or pinch in screen coordinates. Lifting one finger
+/// starts a new drag from the remaining finger and the current viewport.
+class CanvasViewportGesture {
+  CanvasViewportGesture(this.controller);
+  final CanvasViewportController controller;
+  final _pointers = <int, CanvasPoint>{};
+  late CanvasView _startView;
+  late CanvasPoint _startCenter, _anchor;
+  double _startDistance = 0;
+  bool _dragged = false;
+  bool get dragging => _dragged;
+  bool get active => _pointers.isNotEmpty;
+
+  CanvasPoint get _center {
+    var x = 0.0, y = 0.0;
+    for (final point in _pointers.values) {
+      x += point.x;
+      y += point.y;
+    }
+    return (x: x / _pointers.length, y: y / _pointers.length);
+  }
+
+  double get _distance {
+    if (_pointers.length < 2) return 0;
+    final a = _pointers.values.first, b = _pointers.values.elementAt(1);
+    final dx = b.x - a.x, dy = b.y - a.y;
+    return math.sqrt(dx * dx + dy * dy);
+  }
+
+  void _start() {
+    _startCenter = _center;
+    _startDistance = _distance;
+    _startView = controller.view;
+    _anchor = controller.toCanvas(_startCenter);
+  }
+
+  void down(int id, CanvasPoint point) {
+    _pointers[id] = point;
+    _start();
+  }
+
+  bool move(int id, CanvasPoint point) {
+    if (!_pointers.containsKey(id)) return false;
+    _pointers[id] = point;
+    final center = _center;
+    final dx = center.x - _startCenter.x, dy = center.y - _startCenter.y;
+    _dragged |= _pointers.length > 1 || dx.abs() >= 3 || dy.abs() >= 3;
+    if (_pointers.length > 1 && _startDistance > 0) {
+      final zoom = (_startView.zoom * _distance / _startDistance)
+          .clamp(controller.minZoom, controller.maxZoom)
+          .toDouble();
+      final box = controller._bounds;
+      return controller.setViewport((
+        x: center.x - box.left - _anchor.x * zoom,
+        y: center.y - box.top - _anchor.y * zoom,
+        zoom: zoom,
+      ), reason: ViewportReason.pinch);
+    }
+    return controller.setViewport((
+      x: _startView.x + dx,
+      y: _startView.y + dy,
+      zoom: _startView.zoom,
+    ), reason: ViewportReason.drag);
+  }
+
+  /// Returns true if this release completes a drag and its click should be consumed.
+  bool up(int id) {
+    if (_pointers.remove(id) == null) return false;
+    if (active) {
+      _start();
+      return false;
+    }
+    final dragged = _dragged;
+    _dragged = false;
+    return dragged;
+  }
+
+  void cancel() {
+    _pointers.clear();
+    _dragged = false;
+  }
+}

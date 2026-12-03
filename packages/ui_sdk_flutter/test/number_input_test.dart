@@ -7,6 +7,52 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('form reset saves the value accepted by the controlled owner', (
+    tester,
+  ) async {
+    final form = GlobalKey<FormState>();
+    late final NumberInputController amount;
+    var accept = false;
+    amount = NumberInputController(
+      initial: 7,
+      defaultValue: 2.5,
+      controlled: true,
+      onChange: (event) {
+        if (accept) amount.syncValue(event.value);
+      },
+    );
+    double? saved;
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff333333),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => Center(
+            child: Form(
+              key: form,
+              child: SdkNumberInput(
+                controller: amount,
+                label: 'Amount',
+                onSaved: (v) => saved = v,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final approved in [false, true]) {
+      accept = approved;
+      form.currentState!.reset();
+      await tester.pump();
+      form.currentState!.save();
+      expect(saved, approved ? 2.5 : 7);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        approved ? '2.5' : '7',
+      );
+    }
+  });
+
   testWidgets(
     'the editor accepts localized IME digits and rejects grouping inside a fraction',
     (tester) async {

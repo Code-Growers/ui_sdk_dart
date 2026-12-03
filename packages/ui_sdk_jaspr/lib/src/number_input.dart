@@ -91,10 +91,19 @@ class _NumberState extends State<SdkNumberInput> {
   }
 
   late final reset = ((web.Event e) {
-    if (e.target == el?.form)
-      scheduleMicrotask(() {
-        if (mounted && !e.defaultPrevented) c.reset();
-      });
+    final input = el, owner = c;
+    if (input == null || e.target != input.form) return;
+    // The browser restores its default text after the reset event completes.
+    Timer.run(() {
+      if (!mounted ||
+          e.defaultPrevented ||
+          owner != c ||
+          el != input ||
+          e.target != input.form)
+        return;
+      owner.reset();
+      input.value = owner.text;
+    });
   }).toJS;
   @override
   void initState() {

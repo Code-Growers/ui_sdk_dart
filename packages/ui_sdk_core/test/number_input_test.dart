@@ -4,6 +4,48 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'reset restores the exact default and distinguishes empty from omitted',
+    () {
+      final standalone = NumberInputController(defaultValue: 1.25, step: 1);
+      expect(standalone.value, 1.25);
+      standalone.stepBy(1);
+      standalone.reset();
+      expect(standalone.value, 1.25);
+      final reasons = <NumberInputReason>[];
+      final owned = NumberInputController(
+        initial: 4,
+        controlled: true,
+        onChange: (event) => reasons.add(event.reason),
+      );
+      owned.syncValue(2);
+      owned.type('02.0');
+      expect(owned.reset(), false);
+      expect(owned.text, '02.0');
+      expect(reasons, isEmpty);
+
+      var veto = true;
+      late final NumberInputController empty;
+      empty = NumberInputController(
+        initial: 4,
+        defaultValue: null,
+        controlled: true,
+        onChange: (event) {
+          reasons.add(event.reason);
+          empty.syncValue(event.value);
+          if (veto) event.cancel();
+        },
+      );
+      expect(empty.reset(), false);
+      expect(empty.value, 4);
+      veto = false;
+      expect(empty.reset(), true);
+      expect(empty.value, isNull);
+      expect(empty.text, '');
+      expect(reasons, [NumberInputReason.reset, NumberInputReason.reset]);
+    },
+  );
+
+  test(
     'a change callback may replace a clamped edit and the commit reports its final value',
     () {
       late NumberInputController c;

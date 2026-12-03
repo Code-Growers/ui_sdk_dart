@@ -28,6 +28,8 @@ enum NumberStep { normal, large, small }
 class NumberInputController with ControllerNotifications {
   NumberInputController({
     double? initial,
+    // NaN is outside the value domain, leaving null available for an empty default.
+    double? defaultValue = double.nan,
     this.min = double.negativeInfinity,
     this.max = double.infinity,
     double? step,
@@ -42,6 +44,7 @@ class NumberInputController with ControllerNotifications {
     this.onChange,
     this.onCommit,
   }) : _explicitFormat = format != null,
+       _hasDefault = defaultValue?.isNaN != true,
        format = format ?? NumberFormat.decimalPattern(locale) {
     final percent = this.format.multiplier == 100;
     this.step =
@@ -61,14 +64,15 @@ class NumberInputController with ControllerNotifications {
           this.largeStep,
           this.smallStep,
         ].any((s) => !s.isFinite || s <= 0) ||
-        initial != null && !initial.isFinite)
+        initial != null && !initial.isFinite ||
+        defaultValue?.isInfinite == true)
       throw ArgumentError('Invalid numeric range, value or step.');
     if (!_explicitFormat) {
       showStepPrecision(this.format, this.step);
       showStepPrecision(this.format, this.smallStep);
     }
-    _initial = initial == null ? null : _snap(initial, this.step);
-    _value = _initial;
+    _initial = _hasDefault ? defaultValue : initial;
+    _value = initial ?? (controlled ? null : _initial);
     _text = display(value);
   }
   final double min, max;
@@ -88,6 +92,7 @@ class NumberInputController with ControllerNotifications {
   final bool wheel, disabled, readOnly, controlled;
   final void Function(ValueChange<double?, NumberInputReason>)? onChange;
   final void Function(double?, NumberInputReason)? onCommit;
+  final bool _hasDefault;
   late final double? _initial;
   double? _value, _start;
   String _text = '';
@@ -224,8 +229,17 @@ class NumberInputController with ControllerNotifications {
   }
 
   bool reset() {
+    if (controlled && !_hasDefault) return false;
+    _edited = false;
     _pending = null;
-    return setValue(_initial, reason: NumberInputReason.reset);
+    final changed = _change(
+      _initial,
+      NumberInputReason.reset,
+      interaction: false,
+    );
+    _text = display(value);
+    notifyListeners();
+    return changed;
   }
 
   void type(String next) {

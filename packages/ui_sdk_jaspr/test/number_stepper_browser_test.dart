@@ -10,6 +10,73 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'external form reset keeps an owned draft and requests an explicit default',
+    (tester) async {
+      final reasons = <NumberInputReason>[];
+      late final NumberInputController owned;
+      owned = NumberInputController(
+        initial: 3,
+        controlled: true,
+        onChange: (event) => reasons.add(event.reason),
+      );
+      late final NumberInputController amount;
+      var accept = false;
+      amount = NumberInputController(
+        initial: 7,
+        defaultValue: 1.5,
+        controlled: true,
+        onChange: (event) {
+          reasons.add(event.reason);
+          if (accept) amount.syncValue(event.value);
+        },
+      );
+      tester.pumpComponent(
+        div([
+          form(id: 'order', []),
+          SdkNumberInput(
+            id: 'qty',
+            label: 'Quantity',
+            controller: owned,
+            name: 'qty',
+            form: 'order',
+          ),
+          SdkNumberInput(
+            id: 'amount',
+            label: 'Amount',
+            controller: amount,
+            name: 'amount',
+            form: 'order',
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final owner =
+          web.document.getElementById('order')! as web.HTMLFormElement;
+      final editor =
+          web.document.getElementById('qty')! as web.HTMLInputElement;
+      owned.syncValue(5);
+      editor.value = '05.';
+      editor.dispatchEvent(web.InputEvent('input'));
+      owner.reset();
+      await pumpEventQueue();
+      expect(editor.value, '05.');
+      expect(web.FormData(owner).get('qty')?.dartify(), '5');
+      expect(web.FormData(owner).get('amount')?.dartify(), '7');
+      final cancel = ((web.Event event) => event.preventDefault()).toJS;
+      owner.addEventListener('reset', cancel);
+      accept = true;
+      owner.reset();
+      await pumpEventQueue();
+      expect(amount.value, 7);
+      owner.removeEventListener('reset', cancel);
+      owner.reset();
+      await pumpEventQueue();
+      expect(web.FormData(owner).get('amount')?.dartify(), '1.5');
+      expect(reasons, [NumberInputReason.reset, NumberInputReason.reset]);
+    },
+  );
+
+  testClient(
     'an unnamed number field bubbles its changes without submitting a value',
     (tester) async {
       tester.pumpComponent(

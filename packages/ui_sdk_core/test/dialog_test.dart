@@ -92,7 +92,8 @@ void main() {
         controlledOpen: false,
         onPayloadChange: (change) {
           payloads.add(change.value);
-          if (change.value == 'refused') change.cancel();
+          if (change.value == 'refused' || vetoOpen && change.value == 'first')
+            change.cancel();
         },
         onOpenChange: (change) {
           if (change.value) {
@@ -127,7 +128,15 @@ void main() {
       expect(c.payload, isNull);
       c.unmount();
       await clear;
-      expect(payloads, ['first', 'another', 'next', 'final', 'refused', null]);
+      expect(payloads, [
+        'first',
+        'another',
+        'first',
+        'next',
+        'final',
+        'refused',
+        null,
+      ]);
       expect(seen, ['first', 'another', 'next', 'final', 'first', null]);
     },
   );

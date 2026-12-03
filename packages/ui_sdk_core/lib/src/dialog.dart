@@ -178,6 +178,12 @@ class DialogController<P, R> with ControllerNotifications {
       if (onOpenChange case final callback?) {
         withChangeSource(change.source, () => callback(change));
       }
+      if (value &&
+          change.cancelled &&
+          revision == _unmountRevision &&
+          _payload != previous) {
+        onPayloadChange?.call(ValueChange(previous, reason));
+      }
       accepted = !change.cancelled && revision == _unmountRevision;
       return accepted;
     } finally {

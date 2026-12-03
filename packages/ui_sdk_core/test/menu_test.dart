@@ -5,6 +5,40 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'a canceled opening reports the restored menu payload with its original reason',
+    () {
+      var veto = false;
+      final heard = <(Object?, MenuReason)>[];
+      final c = SdkMenuController(
+        const [],
+        onPayloadChange: (event) {
+          heard.add((event.value, event.reason));
+          if (veto && event.value == 'old') event.cancel();
+        },
+        onOpenChange: (event) {
+          if (veto) event.cancel();
+        },
+      );
+      c.triggerFrom('first', payload: 'old');
+      c.close();
+      veto = true;
+      c.triggerFrom('second', payload: 'new');
+      expect(c.open, isFalse);
+      expect(c.payload, 'old');
+      expect(heard, [
+        ('old', MenuReason.trigger),
+        ('new', MenuReason.trigger),
+        ('old', MenuReason.trigger),
+      ]);
+      veto = false;
+      c.triggerFrom('first', payload: 'old');
+      expect(c.open, isTrue);
+      expect(heard.length, 3);
+      c.dispose();
+    },
+  );
+
+  test(
     'cancelled menu requests leave focus, payload and other openings alone',
     () async {
       final requests = <bool>[];

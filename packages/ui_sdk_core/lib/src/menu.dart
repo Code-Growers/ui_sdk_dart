@@ -602,6 +602,14 @@ class SdkMenuController with ControllerNotifications {
           if (onOpenChange case final callback?) {
             withChangeSource(change.source, () => callback(change));
           }
+          if (value && change.cancelled && !_disposed) {
+            _activeTrigger = previous.trigger;
+            if (_payload != previous.payload) {
+              onPayloadChange?.call(
+                ValueChange(previous.payload, payloadReason),
+              );
+            }
+          }
           return !change.cancelled;
         },
         () {

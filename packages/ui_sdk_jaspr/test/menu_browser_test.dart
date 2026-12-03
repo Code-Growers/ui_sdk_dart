@@ -1212,7 +1212,14 @@ void main() {
       Object? chosen;
       late final SdkMenuController c;
       c = SdkMenuController(
-        [const MenuEntry('save', 'Save')],
+        const [
+          MenuEntry(
+            'files',
+            'File commands',
+            kind: MenuEntryKind.submenu,
+            children: [MenuEntry('save', 'Save')],
+          ),
+        ],
         onAction: (_) {
           chosen = c.payload;
         },
@@ -1234,10 +1241,14 @@ void main() {
           web.document.getElementById(id) as web.HTMLElement;
       el('tools-trigger').click();
       await pumpEventQueue();
+      el('tools-entry-files').click();
+      await pumpEventQueue();
       el('other').focus();
       el('other').click();
       await pumpEventQueue();
       expect(c.payload, 'other');
+      expect(c.path, ['files']);
+      expect(web.document.activeElement, el('tools-entry-save'));
       expect(el('tools-trigger').getAttribute('aria-expanded'), 'false');
       expect(el('other').getAttribute('aria-expanded'), 'true');
       el('tools-entry-save').click();

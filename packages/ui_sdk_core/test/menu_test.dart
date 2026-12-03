@@ -5,6 +5,47 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'another trigger adopts the open menu without restarting its current action or submenu',
+    () async {
+      final done = Completer<void>();
+      final openChanges = <bool>[], payloads = <Object?>[];
+      final c = SdkMenuController(
+        [
+          MenuEntry(
+            'sub',
+            'Options',
+            kind: MenuEntryKind.submenu,
+            children: [
+              MenuEntry('first', 'First'),
+              MenuEntry('run', 'Run', onSelect: (_) => done.future),
+            ],
+          ),
+        ],
+        onOpenChange: (e) => openChanges.add(e.value),
+        onPayloadChange: (e) {
+          payloads.add(e.value);
+          if (e.value == 'veto') e.cancel();
+        },
+      );
+      c.triggerFrom('a', payload: 'Ada');
+      c.enter('sub');
+      c.highlight('run');
+      final running = c.choose();
+      c.triggerFrom('b', payload: 'veto');
+      expect((c.activeTrigger, c.payload, c.active), ('b', 'Ada', 'run'));
+      expect(c.path, ['sub']);
+      expect(c.pending('run'), isTrue);
+      expect(openChanges, [true]);
+      done.complete();
+      await running;
+      expect(openChanges, [true, false]);
+      c.triggerFrom('a', payload: 'Ada');
+      expect(payloads, ['Ada', 'veto']);
+      c.dispose();
+    },
+  );
+
+  test(
     'only a held opening press can activate a leaf in the same menu session',
     () {
       final calls = <String>[], reasons = <MenuReason>[];

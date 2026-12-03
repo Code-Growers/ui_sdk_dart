@@ -226,17 +226,17 @@ class SdkMenuController with ControllerNotifications {
     bool focusPopup = false,
     MenuReason reason = MenuReason.trigger,
   }) {
+    _triggerRevision++;
     final same = _activeTrigger == trigger;
     if (open && same && toggle) return setOpen(false, reason: reason);
     if (open && same) return false;
     final previous = _activeTrigger, oldPayload = _payload;
+    _activeTrigger = trigger;
     if (payload != oldPayload) {
       final change = ValueChange(payload, reason);
       onPayloadChange?.call(change);
-      if (change.cancelled) return false;
+      if (!change.cancelled) _payload = payload;
     }
-    _activeTrigger = trigger;
-    _payload = payload;
     if (!open) {
       if (setOpen(true, reason: reason, last: last, focusPopup: focusPopup))
         return true;
@@ -244,22 +244,10 @@ class SdkMenuController with ControllerNotifications {
       _payload = oldPayload;
       return false;
     }
-    if (keepHovered &&
-        _openingFocus == _MenuOpeningFocus.hover &&
-        previous == null) {
+    if (keepHovered && _openingFocus == _MenuOpeningFocus.hover) {
       _openingFocus = _MenuOpeningFocus.popup;
-      _active = null;
-      notifyListeners();
-    } else {
-      _applyOpen(
-        true,
-        focusPopup
-            ? _MenuOpeningFocus.popup
-            : last
-            ? _MenuOpeningFocus.last
-            : _MenuOpeningFocus.first,
-      );
     }
+    notifyListeners();
     return true;
   }
 
@@ -278,7 +266,7 @@ class SdkMenuController with ControllerNotifications {
       setOpen(false, reason: MenuReason.trigger);
       return null;
     }
-    final session = _session + 1;
+    final revision = _triggerRevision + 1;
     final accepted = triggerFrom(
       trigger,
       payload: payload,
@@ -286,7 +274,7 @@ class SdkMenuController with ControllerNotifications {
       focusPopup: true,
     );
     return opening && accepted
-        ? MenuTriggerPress._(this, trigger, session, time, point, source)
+        ? MenuTriggerPress._(this, trigger, revision, time, point, source)
         : null;
   });
 
@@ -328,7 +316,7 @@ class SdkMenuController with ControllerNotifications {
   final _announcements = PendingAnnouncements();
   bool get announcePending => _announcements.active;
   bool get open => _open;
-  int _session = 0;
+  int _session = 0, _triggerRevision = 0;
   String? _active;
   String? get active => _active;
   List<String> get path => List.unmodifiable(_path);
@@ -464,7 +452,7 @@ class SdkMenuController with ControllerNotifications {
     _clearAnnouncements();
     _session++;
     _open = value;
-    if (!value) _payload = null;
+    if (!value) _triggerRevision++;
     _path.clear();
     _typeahead.reset();
     _active = !value
@@ -809,6 +797,7 @@ class SdkMenuController with ControllerNotifications {
     _clearAnnouncements();
     _timer?.cancel();
     _session++;
+    _triggerRevision++;
   }
 }
 
@@ -817,14 +806,14 @@ class MenuTriggerPress {
   MenuTriggerPress._(
     this._menu,
     this._trigger,
-    this._session,
+    this._revision,
     this._startTime,
     this._start,
     this._source,
   );
   final SdkMenuController _menu;
   final Object _trigger;
-  final int _session;
+  final int _revision;
   final Duration _startTime;
   final PointerPosition _start;
   final ChangeSource _source;
@@ -841,7 +830,7 @@ class MenuTriggerPress {
     _released = true;
     if (!_menu.open ||
         _menu.activeTrigger != _trigger ||
-        _menu._session != _session ||
+        _menu._triggerRevision != _revision ||
         time - _startTime < const Duration(milliseconds: 200))
       return;
     final dx = point.x - _start.x, dy = point.y - _start.y;

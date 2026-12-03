@@ -913,7 +913,14 @@ void main() {
       final registry = ObservationRegistry();
       late final SdkMenuController c;
       c = SdkMenuController(
-        [const MenuEntry('save', 'Save')],
+        const [
+          MenuEntry(
+            'files',
+            'File commands',
+            kind: MenuEntryKind.submenu,
+            children: [MenuEntry('save', 'Save')],
+          ),
+        ],
         onAction: (_) {
           chosen = c.payload;
         },
@@ -957,12 +964,16 @@ void main() {
       await tester.tap(find.text('First'));
       await tester.pumpAndSettle();
       expect(row(), 'Ada');
+      await tester.tap(find.text('File commands'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Other'));
       await tester.pumpAndSettle();
       expect(row(), 'Bea');
+      expect(c.path, ['files']);
+      expect(c.active, 'save');
       expect(c.payload, 'other');
       expect(
-        tester.getTopLeft(find.text('Save')).dx,
+        tester.getTopLeft(find.text('File commands')).dx,
         closeTo(tester.getTopLeft(find.text('Other')).dx, 8),
       );
       await tester.tap(find.text('Save'));

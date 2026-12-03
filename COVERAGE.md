@@ -94,6 +94,7 @@ Both renderers expose an overlay host for imperative notifications, queued confi
 
 | Family | Verified behavior | Open parity work |
 | --- | --- | --- |
+| Drag preview | A Jaspr preview follows the pointer above clipped content, keeps the original grab offset, and preserves focus, radio groups, disclosures and form values. | Flutter verification |
 | Drag auto-scroll | Both renderers scroll nested containers under the pointer independently on each axis, then the browser page or Flutter primary scroll view. A held drag continues past an edge, accounts for sticky insets and can look through its preview. Callbacks report the distance each container has scrolled since the drag began. Flutter also verifies reversed scroll direction and resetting distances between drags. | Physical device drag verification |
 | Canvas viewport | Shared coordinate conversion, bounded zoom, fit and reveal with per-side padding. Jaspr and Flutter surfaces support pan, pinch, wheel and keyboard input. Chrome and Firefox verify offscreen scroll targets in LTR and RTL. Flutter tests cover child activation and focus reveal. | Physical trackpad and screen reader verification |
 | Move and resize | Grouped move previews, snap guides, grid commits, edge and corner resizing with bounds or aspect limits, and drawing from empty space. Home and End take an edge to its size limits. Page Up and Page Down resize by the configured large step. Jaspr and Flutter tests exercise pointer release, Escape, nested handles and keyboard changes. | Physical assistive technology verification |

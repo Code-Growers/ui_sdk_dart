@@ -1,3 +1,4 @@
+export 'src/drag_preview.dart';
 export 'src/auto_scroll.dart';
 export 'src/announce.dart';
 export 'src/resize.dart';

@@ -44,7 +44,7 @@ class SdkCombobox extends StatelessComponent {
     this.align = PopupAlign.start,
     this.arrow,
     this.arrowPadding = 6,
-    this.keepMounted = true,
+    this.keepMounted = false,
     this.header,
     this.empty,
     this.optionBuilder,

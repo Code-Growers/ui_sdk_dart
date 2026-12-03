@@ -27,7 +27,7 @@ class ChoicePopup extends StatefulComponent {
     required this.loadMore,
     this.sheet = false,
     this.modality,
-    this.keepMounted = true,
+    this.keepMounted = false,
     this.label,
     this.onDismiss,
     this.onOpenChangeComplete,

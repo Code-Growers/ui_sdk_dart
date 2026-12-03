@@ -31,7 +31,7 @@ class SdkSelect extends StatefulComponent {
     this.align = PopupAlign.start,
     this.arrow,
     this.arrowPadding = 6,
-    this.keepMounted = true,
+    this.keepMounted = false,
     this.alignItemWithTrigger = false,
     this.header,
     this.empty,

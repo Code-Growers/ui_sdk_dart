@@ -454,15 +454,17 @@ void main() {
           ),
         );
         await pumpEventQueue();
-        final panel = web.document.querySelector(
-          '[data-slot=choice-popup]',
-        ) as web.HTMLElement;
         if (!initiallyOpen) {
-          expect(panel.hidden, isTrue);
-          expect(panel.getClientRects().length, 0);
+          expect(
+            web.document.querySelector('[data-slot=choice-popup]'),
+            isNull,
+          );
           c.open();
           await pumpEventQueue();
         }
+        final panel = web.document.querySelector(
+          '[data-slot=choice-popup]',
+        ) as web.HTMLElement;
         final trigger = web.document.getElementById('first-paint-trigger')!;
         expect(panel.hidden, isFalse);
         expect(panel.getBoundingClientRect().width, greaterThan(0));
@@ -716,6 +718,7 @@ void main() {
     tester.pumpComponent(
       SdkSelect(
         id: 'announcing-select',
+        keepMounted: true,
         label: 'Letters',
         placeholder: 'Choose',
         controller: c,
@@ -857,6 +860,7 @@ void main() {
       tester.pumpComponent(
         SdkSelect(
           id: 'drag-select',
+          keepMounted: true,
           label: 'Letter',
           placeholder: 'Pick',
           controller: c,
@@ -983,13 +987,14 @@ void main() {
         ),
       );
       await pumpEventQueue();
-      final host =
-          web.document.getElementById('alignment-select-host')
-              as web.HTMLElement;
-      final trigger =
-          web.document.getElementById('alignment-select-trigger')
-              as web.HTMLElement;
-      final item = web.document.getElementById('alignment-select-option-b')!;
+      final host = web.document.getElementById(
+        'alignment-select-host',
+      ) as web.HTMLElement;
+      final trigger = web.document.getElementById(
+        'alignment-select-trigger',
+      ) as web.HTMLElement;
+      web.Element item() =>
+          web.document.getElementById('alignment-select-option-b')!;
       double center(web.Element e) {
         final rect = e.getBoundingClientRect();
         return rect.top + rect.height / 2;
@@ -997,7 +1002,7 @@ void main() {
 
       c.open();
       await pumpEventQueue();
-      expect(center(item), closeTo(center(trigger), 1));
+      expect(center(item()), closeTo(center(trigger), 1));
       c.dismiss();
       await pumpEventQueue();
       trigger.dispatchEvent(
@@ -1007,17 +1012,23 @@ void main() {
         ),
       );
       await pumpEventQueue();
-      expect(center(item), greaterThan(trigger.getBoundingClientRect().bottom));
+      expect(
+        center(item()),
+        greaterThan(trigger.getBoundingClientRect().bottom),
+      );
       c.dismiss();
       host.style.top = '0px';
       c.open();
       await pumpEventQueue();
-      expect(center(item), greaterThan(trigger.getBoundingClientRect().bottom));
+      expect(
+        center(item()),
+        greaterThan(trigger.getBoundingClientRect().bottom),
+      );
     },
   );
 
   testClient(
-    'the choice panel exposes custom content and unmounts when requested',
+    'the choice panel exposes custom content and unmounts by default',
     (tester) async {
       final c = SelectController(const [SelectOption('a', 'Alpha')]);
       tester.pumpComponent(
@@ -1026,7 +1037,6 @@ void main() {
           label: 'Letter',
           placeholder: 'Pick',
           controller: c,
-          keepMounted: false,
           header: span([.text('Header')]),
           empty: span(id: 'choice-empty', [.text('No choices')]),
           arrow: .text('^'),
@@ -1097,7 +1107,7 @@ void main() {
       a.finish();
     }
     await pumpEventQueue();
-    expect(popup.hasAttribute('hidden'), true);
+    expect(popup.isConnected, isFalse);
     expect(completed, [true, false]);
   });
 

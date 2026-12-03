@@ -315,7 +315,12 @@ void main() {
       final input =
           web.document.getElementById('city-input') as web.HTMLInputElement;
       input.focus();
+      // Headless Firefox updates activeElement in a background test frame
+      // without delivering the focus event.
+      if (!web.document.hasFocus())
+        input.dispatchEvent(web.FocusEvent('focus'));
       await pumpEventQueue();
+      expect(c.isOpen, isTrue);
       (web.document.getElementById('city-option-par') as web.HTMLElement)
           .click();
       await pumpEventQueue();
@@ -344,7 +349,7 @@ void main() {
       await pumpEventQueue();
       final input =
           web.document.getElementById('combo-input') as web.HTMLInputElement;
-      final list = web.document.getElementById('combo-list')!;
+      expect(web.document.getElementById('combo-list'), isNull);
       input.value = '東';
       input.dispatchEvent(
         web.InputEvent('input', web.InputEventInit(isComposing: true)),
@@ -354,6 +359,7 @@ void main() {
       input.dispatchEvent(web.Event('compositionend'));
       await pumpEventQueue();
       expect(queries, ['東']);
+      final list = web.document.getElementById('combo-list')!;
       expect(list.getAttribute('aria-busy'), 'true');
       result.complete(OptionsPage([const SelectOption('tokyo', '東京')]));
       await pumpEventQueue();

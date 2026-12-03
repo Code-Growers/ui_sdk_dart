@@ -45,6 +45,7 @@ class SdkDatePicker extends StatefulComponent {
     this.arrow,
     this.arrowPadding = 6,
     this.returnFocus = true,
+    this.keepMounted = false,
     this.finalFocusSelector,
     this.finalFocusTarget,
     this.align = PopupAlign.start,
@@ -62,6 +63,9 @@ class SdkDatePicker extends StatefulComponent {
   final Component? arrow;
   /// Whether the SDK restores focus after dismissal.
   final bool returnFocus;
+
+  /// Keep the calendar mounted and hidden between openings.
+  final bool keepMounted;
   final String? finalFocusSelector;
   final PopupFocusTarget? finalFocusTarget;
   final web.HTMLElement? Function()? anchorElement;
@@ -345,6 +349,7 @@ class _PickerState extends State<SdkDatePicker> {
           [.text(component.clearLabel)],
         ),
         ChoicePopup(
+          keepMounted: component.keepMounted,
           returnPath: returnPath,
           onOpenChangeComplete: component.onOpenChangeComplete,
           container: component.container,

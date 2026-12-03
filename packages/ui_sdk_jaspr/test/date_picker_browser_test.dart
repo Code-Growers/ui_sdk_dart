@@ -9,6 +9,36 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final retain in [false, true]) {
+    testClient('date picker calendar lifetime follows keepMounted=$retain', (
+      tester,
+    ) async {
+      final owner = DatePickerController();
+      tester.pumpComponent(
+        retain
+            ? SdkDatePicker(
+                id: 'day',
+                label: 'Day',
+                controller: owner,
+                keepMounted: true,
+              )
+            : SdkDatePicker(id: 'day', label: 'Day', controller: owner),
+      );
+      await pumpEventQueue();
+      web.Element? calendar() => web.document.getElementById('day-calendar');
+      expect(calendar() != null, retain);
+      owner.setOpen(true);
+      await pumpEventQueue();
+      final first = calendar()!;
+      owner.setOpen(false);
+      await pumpEventQueue();
+      expect(first.isConnected, retain);
+      if (retain) expect(first.closest('[hidden]'), isNotNull);
+      owner.setOpen(true);
+      await pumpEventQueue();
+      expect(calendar() == first, retain);
+    });
+  }
   testClient('owner close preserves focus outside the date picker', (
     tester,
   ) async {
@@ -56,6 +86,7 @@ void main() {
             label: 'Date',
             controller: picker,
             presentation: PopupPresentation.sheet,
+            keepMounted: true,
             onOpenChangeComplete: completed.add,
           ),
           SdkPopover<void, void>(

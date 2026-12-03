@@ -1,3 +1,5 @@
+import 'change_source.dart';
+
 const _names = {
   'cmd': 'Meta',
   'command': 'Meta',
@@ -212,6 +214,7 @@ class SdkShortcutRegistry {
     ShortcutPress press, {
     required bool apple,
     bool Function()? available,
+    ChangeSource source = ChangeSource.keyboard,
   }) {
     if (press.composing) return false;
     for (final binding in _bindings.toList().reversed) {
@@ -221,7 +224,12 @@ class SdkShortcutRegistry {
           (binding.when?.call() ?? true)) {
         if (press.repeat && !binding.repeat || available?.call() == false)
           return false;
-        binding.handler();
+        withChangeSource(
+          currentChangeSource == ChangeSource.agent
+              ? ChangeSource.agent
+              : source,
+          binding.handler,
+        );
         return true;
       }
     }

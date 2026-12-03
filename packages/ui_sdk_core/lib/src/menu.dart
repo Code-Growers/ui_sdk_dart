@@ -881,10 +881,7 @@ class SdkMenuController with ControllerNotifications {
             registry.register(
               ShortcutBinding(
                 keys,
-                () => withChangeSource(
-                  ChangeSource.keyboard,
-                  () => unawaited(_activate(item, MenuReason.shortcut)),
-                ),
+                () => unawaited(_activate(item, MenuReason.shortcut)),
                 description: item.label,
                 scope: scope,
                 when: () => (open || itemShortcuts) && !pending(item.id),
@@ -906,7 +903,7 @@ class SdkMenuController with ControllerNotifications {
           registry.register(
             ShortcutBinding(
               trigger.keys,
-              () => withChangeSource(ChangeSource.keyboard, () {
+              () {
                 if (open) {
                   setOpen(false, reason: MenuReason.shortcut);
                 } else {
@@ -917,7 +914,7 @@ class SdkMenuController with ControllerNotifications {
                     reason: MenuReason.shortcut,
                   );
                 }
-              }),
+              },
               scope: scope,
               when: trigger.available,
             ),

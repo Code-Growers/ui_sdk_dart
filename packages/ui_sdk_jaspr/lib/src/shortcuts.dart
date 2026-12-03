@@ -5,6 +5,7 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 import 'dom_tree.dart';
+import 'input_source.dart';
 
 class SdkShortcutHost extends StatefulComponent {
   const SdkShortcutHost({
@@ -32,6 +33,7 @@ class _ShortcutHost extends State<SdkShortcutHost> {
       if (host.component.registry.dispatch(
         press,
         apple: appleShortcuts,
+        source: InputSource.ofEvent(event),
         available: host.available,
       )) {
         event.preventDefault();

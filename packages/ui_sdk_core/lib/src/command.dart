@@ -522,11 +522,7 @@ class CommandController with ControllerNotifications {
             registry.register(
               ShortcutBinding(
                 keys,
-                () => withChangeSource(
-                  ChangeSource.keyboard,
-                  () =>
-                      unawaited(_runAction(item.value, CommandReason.shortcut)),
-                ),
+                () => unawaited(_runAction(item.value, CommandReason.shortcut)),
                 scope: scope,
                 description: item.label,
                 when: () => !item.disabled && !pending(item.value),

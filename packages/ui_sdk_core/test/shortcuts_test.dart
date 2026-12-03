@@ -2,6 +2,27 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('shortcut handlers retain their source across async actions', () async {
+    const press = ShortcutPress('r');
+    final registry = SdkShortcutRegistry();
+    final actions = <Future<ChangeSource>>[];
+    registry.register(
+      ShortcutBinding('r', () {
+        actions.add(Future.microtask(() => currentChangeSource));
+      }),
+    );
+    registry.dispatch(press, apple: false);
+    registry.dispatch(press, apple: false, source: ChangeSource.programmatic);
+    withChangeSource(
+      ChangeSource.agent,
+      () => registry.dispatch(press, apple: false),
+    );
+    expect(await Future.wait(actions), [
+      ChangeSource.keyboard,
+      ChangeSource.programmatic,
+      ChangeSource.agent,
+    ]);
+  });
   test(
     'alternative shortcuts publish all keys and display the first chord',
     () {

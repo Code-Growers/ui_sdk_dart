@@ -639,10 +639,10 @@ void main() {
   testClient(
     'trigger shortcuts toggle from the named opener and track rebinding',
     (tester) async {
-      final events = <MenuReason>[];
+      final events = <(MenuReason, ChangeSource)>[];
       final c = SdkMenuController(const [
         MenuEntry('one', 'One'),
-      ], onOpenChange: (event) => events.add(event.reason));
+      ], onOpenChange: (event) => events.add((event.reason, event.source)));
       var shortcut = 'ctrl+d', disabled = false, root = true;
       late StateSetter update;
       tester.pumpComponent(
@@ -714,7 +714,10 @@ void main() {
       });
       await pumpEventQueue();
       expect(await press('m'), isFalse);
-      expect(events, List.filled(4, MenuReason.shortcut));
+      expect(
+        events,
+        List.filled(4, (MenuReason.shortcut, ChangeSource.programmatic)),
+      );
     },
   );
 

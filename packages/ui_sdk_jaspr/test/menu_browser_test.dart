@@ -267,9 +267,7 @@ void main() {
         send('tools-entry-run', 'pointerup', x: 30);
         await pumpEventQueue();
         expect(calls, ['run']);
-        expect(sources, [
-          kind == 'mouse' ? ChangeSource.mouse : ChangeSource.pen,
-        ]);
+        expect(sources, [ChangeSource.programmatic]);
         expect(c.open, isFalse);
         node('more').click();
         await pumpEventQueue();

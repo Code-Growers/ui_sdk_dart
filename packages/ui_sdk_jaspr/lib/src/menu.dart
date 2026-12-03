@@ -1,4 +1,4 @@
-import 'button_element.dart' show buttonActivationSource;
+import 'input_source.dart';
 import 'choice_indicator.dart';
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
@@ -151,8 +151,8 @@ class _MenuTriggerPressBinding {
       final consumed = _suppressClick && mouse.detail != 0;
       _suppressClick = false;
       if (!consumed)
-        withChangeSource(
-          buttonActivationSource(event),
+        InputSource.run(
+          event,
           () => c.triggerFrom(
             triggerId,
             payload: payload,
@@ -170,9 +170,7 @@ class _MenuTriggerPressBinding {
       final press = c.pressTrigger(
         triggerId,
         payload: payload,
-        source: down.pointerType == 'pen'
-            ? ChangeSource.pen
-            : ChangeSource.mouse,
+        source: InputSource.ofEvent(down),
         time: Duration(microseconds: (down.timeStamp * 1000).round()),
         point: popupPointerPosition(down),
       );
@@ -233,6 +231,7 @@ class _MenuTriggerPressBinding {
 }
 
 class _Menu extends State<SdkMenu> {
+  final input = InputSource();
   final triggerPress = _MenuTriggerPressBinding();
   late MenuPointer pointer;
   late void Function() detachView;
@@ -398,10 +397,7 @@ class _Menu extends State<SdkMenu> {
         e.preventDefault();
         e.stopPropagation();
       }
-      withChangeSource(
-        buttonActivationSource(e),
-        () => dismiss(MenuReason.outside),
-      );
+      InputSource.run(e, () => dismiss(MenuReason.outside));
     }
   }).toJS;
   AnchorBox? point;
@@ -504,8 +500,12 @@ class _Menu extends State<SdkMenu> {
   }
 
   late final scroll = ((web.Event _) => position()).toJS;
-  late final blur = ((web.Event _) {
-    if (c.open) c.setOpen(false, reason: MenuReason.windowBlur);
+  late final blur = ((web.Event event) {
+    if (c.open)
+      InputSource.run(
+        event,
+        () => c.setOpen(false, reason: MenuReason.windowBlur),
+      );
   }).toJS;
   late final resize = ((web.Event _) {
     if (c.open) {
@@ -602,6 +602,7 @@ class _Menu extends State<SdkMenu> {
     if (wasOpen || component.keepMounted) resolvePresentation();
     c.addListener(update);
     if (kIsWeb) {
+      input.attach();
       bindTriggerKey();
       unregisterShortcuts = c.registerShortcuts(shortcuts, owner: component.id);
       web.document.addEventListener('pointerdown', outside, true.toJS);
@@ -656,6 +657,7 @@ class _Menu extends State<SdkMenu> {
     c.removeListener(update);
     c.cancelHover();
     if (kIsWeb) {
+      input.dispose();
       web.document.removeEventListener('pointerdown', outside, true.toJS);
       web.document.removeEventListener('scroll', scroll, true.toJS);
       web.window.removeEventListener('resize', resize);
@@ -748,7 +750,7 @@ class _Menu extends State<SdkMenu> {
               !belongs(next) &&
               !DialogLayer.isPersistent(next) &&
               !(event.currentTarget as web.Element).contains(next as web.Node))
-            dismiss(MenuReason.focusOut);
+            InputSource.run(event, () => dismiss(MenuReason.focusOut));
         },
       },
       [
@@ -785,7 +787,10 @@ class _Menu extends State<SdkMenu> {
             if (!component.disabled && component.contextTrigger)
               'contextmenu': (event) {
                 event.preventDefault();
-                openContext(event as web.MouseEvent);
+                InputSource.run(
+                  event,
+                  () => openContext(event as web.MouseEvent),
+                );
               },
             'keydown': (event) {
               if (component.disabled) return;
@@ -796,7 +801,7 @@ class _Menu extends State<SdkMenu> {
                       e.key == 'Enter' ||
                       e.key == ' ')) {
                 e.preventDefault();
-                openContext();
+                InputSource.run(e, () => openContext());
                 return;
               }
               if (component.verticalBar
@@ -804,12 +809,15 @@ class _Menu extends State<SdkMenu> {
                   : ['ArrowDown', 'ArrowUp'].contains(e.key)) {
                 e.preventDefault();
                 e.stopPropagation();
-                c.triggerFrom(
-                  triggerId,
-                  payload: component.payload,
-                  toggle: false,
-                  reason: MenuReason.trigger,
-                  last: e.key == 'ArrowUp',
+                InputSource.run(
+                  e,
+                  () => c.triggerFrom(
+                    triggerId,
+                    payload: component.payload,
+                    toggle: false,
+                    reason: MenuReason.trigger,
+                    last: e.key == 'ArrowUp',
+                  ),
                 );
               }
             },
@@ -841,15 +849,15 @@ class _Menu extends State<SdkMenu> {
                     'cancel': (e) {
                       e.preventDefault();
                       if (!c.back())
-                        withChangeSource(
-                          ChangeSource.keyboard,
+                        InputSource.run(
+                          e,
                           () => c.setOpen(false, reason: MenuReason.escape),
                         );
                     },
                     'pointerdown': (e) {
                       if (e.target == e.currentTarget)
-                        withChangeSource(
-                          buttonActivationSource(e),
+                        InputSource.run(
+                          e,
                           () => c.setOpen(false, reason: MenuReason.outside),
                         );
                     },
@@ -923,13 +931,16 @@ class _Menu extends State<SdkMenu> {
     },
     events: {
       if (c.open)
-        'submit': (event) => submitPopupForm<String>(event, (value) {
-          if (depth == 0) {
-            c.close(value: value, reason: MenuReason.closePress);
-          } else if (depth <= c.path.length) {
-            c.address(depth - 1, c.path[depth - 1], focusOnly: true);
-          }
-        }),
+        'submit': (event) => InputSource.run(
+          event,
+          () => submitPopupForm<String>(event, (value) {
+            if (depth == 0) {
+              c.close(value: value, reason: MenuReason.closePress);
+            } else if (depth <= c.path.length) {
+              c.address(depth - 1, c.path[depth - 1], focusOnly: true);
+            }
+          }),
+        ),
       if (component.container != null)
         'focusout': (event) {
           final next = (event as web.FocusEvent).relatedTarget;
@@ -941,10 +952,9 @@ class _Menu extends State<SdkMenu> {
                       .getElementById(component.id)
                       ?.contains(next as web.Node) !=
                   true)
-            dismiss(MenuReason.focusOut);
+            InputSource.run(event, () => dismiss(MenuReason.focusOut));
         },
-      'keydown': (event) =>
-          withChangeSource(ChangeSource.keyboard, () => key(event)),
+      'keydown': (event) => InputSource.run(event, () => key(event)),
       'pointerenter': (event) {
         if ((event as web.PointerEvent).pointerType != 'touch')
           pointer.enterPanel(depth);
@@ -970,8 +980,8 @@ class _Menu extends State<SdkMenu> {
                 end - start,
                 (e.currentTarget as web.Element).getBoundingClientRect().height,
               ))
-            withChangeSource(
-              ChangeSource.touch,
+            InputSource.run(
+              event,
               () => c.setOpen(false, reason: MenuReason.swipe),
             );
         },
@@ -1084,7 +1094,7 @@ class _Menu extends State<SdkMenu> {
           if (e.pointerType != 'touch')
             pointer.leave(depth, id, popupPointerPosition(e));
         },
-        'click': (event) => withChangeSource(buttonActivationSource(event), () {
+        'click': (event) => InputSource.run(event, () {
           if (!isPopupFormSubmitter(event) && c.address(depth, e.id))
             c.choose(e.id);
         }),
@@ -1313,11 +1323,14 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
             final key = e as web.KeyboardEvent;
             if (key.key != 'ArrowDown' && key.key != 'ArrowUp') return;
             key.preventDefault();
-            w.controller.triggerFrom(
-              w.id,
-              payload: w.payload,
-              last: key.key == 'ArrowUp',
-              toggle: false,
+            InputSource.run(
+              e,
+              () => w.controller.triggerFrom(
+                w.id,
+                payload: w.payload,
+                last: key.key == 'ArrowUp',
+                toggle: false,
+              ),
             );
           },
         },

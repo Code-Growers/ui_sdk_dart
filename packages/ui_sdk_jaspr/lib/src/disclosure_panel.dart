@@ -90,6 +90,31 @@ class _PanelState extends State<DisclosurePanel> {
   ({String height, String width})? exitSize;
   ({int height, int width})? previousContent;
 
+  bool ownerInert = false, exitInert = true;
+  void Function()? stopWatchingInert;
+
+  void watchExitInert(web.HTMLElement panel) {
+    void noteOwnerWrite() {
+      exitInert = panel.hasAttribute('inert');
+      ownerInert = exitInert && !component.attributes.containsKey('inert');
+    }
+
+    final observer = web.MutationObserver(noteOwnerWrite.toJS)
+      ..observe(
+        panel,
+        web.MutationObserverInit(
+          attributes: true,
+          attributeFilter: ['inert'.toJS].toJS,
+        ),
+      );
+    stopWatchingInert = () {
+      // Include a write from the same task as the animation completion.
+      if (observer.takeRecords().toDart.isNotEmpty) noteOwnerWrite();
+      observer.disconnect();
+      stopWatchingInert = null;
+    };
+  }
+
   void writeSize(web.HTMLElement panel, String height, String width) {
     panel.style.setProperty('--${component.slot}-height', height);
     panel.style.setProperty('--${component.slot}-width', width);
@@ -99,6 +124,7 @@ class _PanelState extends State<DisclosurePanel> {
   void didUpdateComponent(DisclosurePanel old) {
     super.didUpdateComponent(old);
     if (old.open == component.open || !kIsWeb) return;
+    stopWatchingInert?.call();
     final panel = node.currentNode;
     exitSize = null;
     previousContent = null;
@@ -107,6 +133,9 @@ class _PanelState extends State<DisclosurePanel> {
           panel.contains(panel.ownerDocument?.activeElement)) {
         component.focusTrigger?.call();
       }
+      ownerInert =
+          !old.attributes.containsKey('inert') && panel.hasAttribute('inert');
+      exitInert = true;
       final style = web.window.getComputedStyle(panel);
       exitSize = (height: style.height, width: style.width);
       previousContent = (height: panel.scrollHeight, width: panel.scrollWidth);
@@ -132,9 +161,11 @@ class _PanelState extends State<DisclosurePanel> {
         );
         writeSize(panel, exitSize!.height, exitSize!.width);
       }
+      if (!component.open) watchExitInert(panel);
       await waitForElementMotion(panel);
     }
     if (!mounted || current != revision) return;
+    stopWatchingInert?.call();
     setState(() => changing = false);
     component.onComplete?.call(component.open);
   }
@@ -184,6 +215,7 @@ class _PanelState extends State<DisclosurePanel> {
 
   @override
   void dispose() {
+    stopWatchingInert?.call();
     observer?.disconnect();
     hiddenObserver?.disconnect();
     super.dispose();
@@ -207,7 +239,9 @@ class _PanelState extends State<DisclosurePanel> {
         'data-slot': w.slot,
         if (w.open) 'data-open': '' else 'data-closed': '',
         if (changing && !w.open) 'data-ending-style': '',
-        if (changing && !w.open) 'inert': '',
+        if (changing && !w.open && exitInert ||
+            ownerInert && node.currentNode?.hasAttribute('inert') == true)
+          'inert': '',
         if (!w.open && !changing)
           'hidden': w.hiddenUntilFound ? 'until-found' : '',
       },

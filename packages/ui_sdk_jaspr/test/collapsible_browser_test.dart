@@ -9,6 +9,45 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'closing releases only the inert attribute supplied by the panel',
+    (tester) async {
+      final collapse = CollapsibleController();
+      final css = web.HTMLStyleElement()
+        ..textContent = """
+      @keyframes inert-exit { from {opacity:1} to {opacity:0} }
+      #inert-panel[data-ending-style] { animation:inert-exit 10s linear }
+    """;
+      web.document.head!.append(css);
+      addTearDown(() => css.remove());
+      tester.pumpComponent(
+        SdkCollapsible(
+          id: 'inert-panel',
+          controller: collapse,
+          defaultOpen: true,
+          keepMounted: true,
+          trigger: .text('Details'),
+          content: .text('Body'),
+        ),
+      );
+      await pumpEventQueue();
+      final panel = web.document.getElementById('inert-panel')!;
+      for (final ownerWrites in [false, true]) {
+        collapse.close();
+        await pumpEventQueue();
+        expect(panel.hasAttribute('inert'), true);
+        if (ownerWrites) panel.setAttribute('inert', '');
+        panel.getAnimations().toDart.single.finish();
+        await pumpEventQueue();
+        expect(panel.hasAttribute('hidden'), true);
+        expect(panel.hasAttribute('inert'), ownerWrites);
+        collapse.open();
+        await pumpEventQueue();
+        expect(panel.hasAttribute('inert'), ownerWrites);
+      }
+    },
+  );
+
   for (final paused in [false, true]) {
     testClient(
       'a child exit holds its panel until completion or its deadline (paused=$paused)',

@@ -1,3 +1,4 @@
+import 'number_precision.dart';
 import 'package:intl/intl.dart';
 import 'change_request.dart';
 import 'controller.dart';
@@ -119,14 +120,7 @@ class SliderController with ControllerNotifications {
 
   String formatValue(double value, {String? locale}) {
     final format = NumberFormat.decimalPattern(locale == '' ? null : locale);
-    final stepText = step.toString().split('e');
-    final decimal = stepText.first.split('.');
-    final digits =
-        (decimal.length == 1
-            ? 0
-            : decimal.last.replaceFirst(RegExp(r'0+$'), '').length) -
-        (stepText.length == 1 ? 0 : int.parse(stepText.last));
-    format.maximumFractionDigits = digits.clamp(0, 20);
+    showStepPrecision(format, step);
     return format.format(value);
   }
 

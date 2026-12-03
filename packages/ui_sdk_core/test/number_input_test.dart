@@ -4,6 +4,29 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'default number and slider readouts show fine steps and preserve incoming fractions',
+    () {
+      expect(decimalsOf(1e-7), 7);
+      expect(decimalsOf(2.5e-7), 8);
+      expect(decimalsOf(5.0), 0);
+      final input = NumberInputController(initial: 0, step: 0.0001);
+      input.stepBy(1, size: NumberStep.small);
+      expect(input.text, '0.00001');
+      final slider = SliderController(min: 0, max: 10, step: 1);
+      expect(slider.formatValue(1.25, locale: 'de'), '1,25');
+      final precise = SliderController(min: 0, max: 1, step: 1e-7);
+      expect(precise.formatValue(5e-7, locale: 'en'), '0.0000005');
+      final ownFormat = NumberFormat('0.0', 'en');
+      final configured = NumberInputController(
+        initial: 1.234,
+        step: 0.001,
+        format: ownFormat,
+      );
+      expect(configured.text, '1.2');
+      expect(ownFormat.maximumFractionDigits, 1);
+    },
+  );
+  test(
     'localized edits round-trip signs, affixes, digits and fractional separators',
     () {
       expect(parseNumber('－１，２３４．５', locale: 'ja'), -1234.5);

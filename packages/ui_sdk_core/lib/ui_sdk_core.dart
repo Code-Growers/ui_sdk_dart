@@ -56,6 +56,7 @@ export "src/waterfall.dart";
 export "src/otp_input.dart";
 export "src/number_input.dart";
 export "src/number_parse.dart";
+export "src/number_precision.dart" show decimalsOf;
 export "src/text_input.dart";
 export "src/file_input.dart";
 export "src/dialog.dart";

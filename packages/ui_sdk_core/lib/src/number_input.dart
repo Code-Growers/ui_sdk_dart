@@ -4,6 +4,7 @@ import 'change_request.dart';
 import 'controller.dart';
 import 'observation.dart';
 import 'number_parse.dart';
+import 'number_precision.dart';
 
 enum NumberInputReason {
   inputChange,
@@ -60,6 +61,10 @@ class NumberInputController with ControllerNotifications {
         ].any((s) => !s.isFinite || s <= 0) ||
         initial != null && !initial.isFinite)
       throw ArgumentError('Invalid numeric range, value or step.');
+    if (!_explicitFormat) {
+      showStepPrecision(this.format, this.step);
+      showStepPrecision(this.format, this.smallStep);
+    }
     _initial = initial == null ? null : _snap(initial, this.step);
     _value = _initial;
     _text = display(value);

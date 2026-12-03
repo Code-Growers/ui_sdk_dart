@@ -1,11 +1,83 @@
 @TestOn('browser')
 library;
 
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_jaspr/src/controller_view.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'independent toolbar members follow the mounted DOM and leave on teardown',
+    (tester) async {
+      final toolbar = ToolbarController([]);
+      final view = InputController();
+      const first = ToolbarItem.button('a', 'First');
+      const field = ToolbarItem.input('b', 'Filter', initial: 'edit');
+      const blocked = ToolbarItem.button(
+        'x',
+        'Locked',
+        disabled: true,
+        focusableWhenDisabled: false,
+      );
+      final link = ToolbarItem.link('c', 'More', href: '#more');
+      Component layout() => div([
+        const SdkToolbarMember(item: first),
+        if (view.value != 'removed')
+          span([const SdkToolbarMember(item: field)]),
+        const SdkToolbarMember(item: blocked),
+        if (view.value.isNotEmpty) span([SdkToolbarMember(item: link)]),
+      ]);
+      tester.pumpComponent(
+        SdkToolbar(
+          id: 'composed',
+          label: 'Tools',
+          controller: toolbar,
+          child: ControllerView(controller: view, builder: layout),
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement el(String value) =>
+          web.document.getElementById('composed-$value') as web.HTMLElement;
+      void arrow(String value) => el(value).dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'ArrowRight', bubbles: true),
+        ),
+      );
+      expect(toolbar.items.map((v) => v.value), ['a', 'b', 'x']);
+      expect(el('a').tabIndex, 0);
+      view.setValue('added');
+      await pumpEventQueue();
+      expect(toolbar.items.last.value, 'c');
+      el('a').parentElement!.insertBefore(el('c').parentElement!, el('a'));
+      await pumpEventQueue();
+      expect(toolbar.items.first.value, 'c');
+      expect(el('c').tabIndex, 0);
+      el('c').focus();
+      arrow('c');
+      expect(web.document.activeElement, el('a'));
+      arrow('a');
+      expect(web.document.activeElement, el('b'));
+      arrow('b');
+      expect(web.document.activeElement, el('c'));
+      await pumpEventQueue();
+      el('c').parentElement!.setAttribute('hidden', '');
+      await pumpEventQueue();
+      expect(toolbar.items.map((item) => item.value), ['a', 'b', 'x']);
+      expect(toolbar.active, 'a');
+      expect(el('a').tabIndex, 0);
+      view.setValue('removed');
+      await pumpEventQueue();
+      expect(toolbar.items.any((v) => v.value == 'b'), isFalse);
+      tester.pumpComponent(div([]));
+      await pumpEventQueue();
+      expect(toolbar.items, isEmpty);
+    },
+  );
+
   testClient(
     'replacing toolbar items keeps the mounted editor and one tab stop',
     (tester) async {

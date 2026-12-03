@@ -1,4 +1,7 @@
 import 'fieldset_state.dart';
+import 'dom_tree.dart' show elementInTree;
+
+import 'package:universal_web/js_interop.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -11,7 +14,11 @@ class SdkToolbar extends StatefulComponent {
     required this.label,
     required this.controller,
     this.itemBuilder,
+    this.child,
   });
+
+  /// Compose independently mounted [SdkToolbarMember]s in a custom layout.
+  final Component? child;
   final String id, label;
   final ToolbarController controller;
   final Component Function(ToolbarItem)? itemBuilder;
@@ -25,12 +32,78 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
   web.HTMLElement? get fieldsetControl => root.currentNode;
   ToolbarController get c => component.controller;
   int request = 0;
+  ToolbarComposition? composition;
+  bool scanPending = false;
+  String? initialStop;
+
+  web.MutationObserver? observer;
+  void scheduleScan() {
+    if (scanPending || component.child == null || !kIsWeb) return;
+    scanPending = true;
+    context.binding.addPostFrameCallback(() {
+      scanPending = false;
+      if (!mounted || component.child == null) return;
+      final element = root.currentNode;
+      if (element == null) return;
+      observer ??= web.MutationObserver((() => syncMembers()).toJS)
+        ..observe(
+          element,
+          web.MutationObserverInit(
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: [
+              'hidden',
+              'inert',
+              'aria-hidden',
+              'style',
+              'class',
+            ].map((name) => name.toJS).toList().toJS,
+          ),
+        );
+      syncMembers();
+    });
+  }
+
+  void syncMembers() {
+    if (!mounted || component.child == null) return;
+    final element = root.currentNode;
+    if (element == null) return;
+    final declared = <String, ToolbarItem>{};
+    void visit(Element child) {
+      final part = child.component;
+      if (part is SdkToolbar) return;
+      if (part is SdkToolbarMember) {
+        declared[id(part.item.value)] = part.item;
+        return;
+      }
+      child.visitChildElements(visit);
+    }
+
+    context.visitChildElements(visit);
+    final nodes = element.querySelectorAll('[data-toolbar-member]');
+    final members = <ToolbarItem>[];
+    for (var i = 0; i < nodes.length; i++) {
+      final node = nodes.item(i) as web.HTMLElement;
+      if (node.closest('[role=toolbar]') != element ||
+          node.closest('[hidden],[inert],[aria-hidden=true]') != null ||
+          node.getClientRects().length == 0 ||
+          web.window.getComputedStyle(node).visibility != 'visible')
+        continue;
+      final item = declared[node.id];
+      if (item != null) members.add(item);
+    }
+    (composition ??= ToolbarComposition(c)).sync(members);
+  }
+
   String id(String value) => '${component.id}-${Uri.encodeComponent(value)}';
   void refresh() {
     if (kIsWeb && request != c.focusRequest) {
       request = c.focusRequest;
-      final target =
-          web.document.getElementById(id(c.active!)) as web.HTMLElement?;
+      final toolbar = root.currentNode;
+      final target = toolbar != null && c.ownsFocusRequest(composition)
+          ? elementInTree(toolbar, id(c.active!)) as web.HTMLElement?
+          : null;
       target?.focus();
       if (target != null &&
           target.tagName == 'TEXTAREA' &&
@@ -58,8 +131,13 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
   @override
   void didUpdateComponent(SdkToolbar old) {
     super.didUpdateComponent(old);
-    if (old.controller != c) {
+    if (old.controller != c ||
+        (old.child == null) != (component.child == null)) {
+      observer?.disconnect();
+      observer = null;
       old.controller.removeListener(refresh);
+      composition?.dispose();
+      composition = null;
       request = c.focusRequest;
       c.addListener(refresh);
     }
@@ -68,11 +146,13 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
   @override
   void dispose() {
     c.removeListener(refresh);
+    observer?.disconnect();
+    composition?.dispose();
     super.dispose();
   }
 
   String get orientation => c.vertical ? 'vertical' : 'horizontal';
-  Component part(ToolbarPart part, bool inherited) {
+  Component part(ToolbarPart part, bool inherited, {bool member = false}) {
     if (part is ToolbarSeparator)
       return div(
         attributes: {
@@ -97,21 +177,33 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
       );
     final item = part as ToolbarItem,
         value = item.value,
-        disabled = fieldsetDisabled || c.isDisabled(value);
+        disabled =
+            fieldsetDisabled ||
+            inherited ||
+            item.disabled ||
+            c.isDisabled(value);
+    String fieldText() => c.fieldText(value) ?? item.initial;
+    if (member && composition == null && !disabled) initialStop ??= value;
+    final stop = member ? composition?.tabStop ?? initialStop : c.active;
     final attrs = {
-      'tabindex': !fieldsetDisabled && c.active == value ? '0' : '-1',
+      'tabindex': !fieldsetDisabled && stop == value ? '0' : '-1',
       'data-slot': 'toolbar-${item.kind.name}',
+      if (member) 'data-toolbar-member': '',
       if (disabled) 'aria-disabled': 'true',
       'aria-label': item.label,
       if (item.pressed case final pressed?)
         'aria-pressed': pressed().toString(),
     };
     final events = <String, EventCallback>{
-      'focus': (_) => c.didFocus(value),
+      'focus': (_) {
+        if (member) syncMembers();
+        c.didFocus(value, layout: composition);
+      },
       'keydown': (event) {
         final e = event as web.KeyboardEvent,
             el = e.currentTarget as web.HTMLElement;
         if (e.defaultPrevented || e.isComposing) return;
+        if (member) syncMembers();
         ToolbarSelection? selection;
         if (item.kind == ToolbarKind.input) {
           if (item.multiline) {
@@ -133,6 +225,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
         if (c.key(
           value,
           e.key,
+          layout: composition,
           rtl: web.window.getComputedStyle(el).direction == 'rtl',
           modified: e.shiftKey || e.altKey || e.ctrlKey || e.metaKey,
           selection: selection,
@@ -150,7 +243,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
       return textarea(
         key: ValueKey(value),
         id: id(value),
-        disabled: fieldsetDisabled || !c.focusable(value),
+        disabled: fieldsetDisabled || disabled && !item.focusableWhenDisabled,
         attributes: {...attrs, if (disabled) 'readonly': ''},
         events: {
           ...events,
@@ -159,15 +252,15 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
             (e.currentTarget as web.HTMLTextAreaElement).value,
           ),
         },
-        [.text(c.text(value))],
+        [.text(fieldText())],
       );
     if (item.kind == ToolbarKind.input)
       return input(
         key: ValueKey(value),
         id: id(value),
         type: InputType.text,
-        value: c.text(value),
-        disabled: fieldsetDisabled || !c.focusable(value),
+        value: fieldText(),
+        disabled: fieldsetDisabled || disabled && !item.focusableWhenDisabled,
         attributes: {...attrs, if (disabled) 'readonly': ''},
         events: {
           ...events,
@@ -194,7 +287,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
       key: ValueKey(value),
       id: id(value),
       type: ButtonType.button,
-      disabled: fieldsetDisabled || !c.focusable(value),
+      disabled: fieldsetDisabled || disabled && !item.focusableWhenDisabled,
       attributes: attrs,
       events: events,
       [content],
@@ -202,16 +295,50 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
   }
 
   @override
-  Component build(BuildContext context) => div(
-    key: root,
-    id: component.id,
-    attributes: {
-      'role': 'toolbar',
-      'aria-label': component.label,
-      'aria-orientation': orientation,
-      'data-slot': 'toolbar-root',
-      if (fieldsetDisabled || c.disabled) 'aria-disabled': 'true',
-    },
-    [for (final p in c.parts) part(p, c.disabled)],
-  );
+  Component build(BuildContext context) {
+    initialStop = null;
+    scheduleScan();
+    final tree = div(
+      key: root,
+      id: component.id,
+      attributes: {
+        'role': 'toolbar',
+        'aria-label': component.label,
+        'aria-orientation': orientation,
+        'data-slot': 'toolbar-root',
+        if (fieldsetDisabled || c.disabled) 'aria-disabled': 'true',
+      },
+      [
+        if (component.child case final child?)
+          child
+        else
+          for (final p in c.parts) part(p, c.disabled),
+      ],
+    );
+    return component.child == null
+        ? tree
+        : _ToolbarScope(host: this, child: tree);
+  }
+}
+
+class _ToolbarScope extends InheritedComponent {
+  const _ToolbarScope({required this.host, required super.child});
+  final _ToolbarState host;
+  @override
+  bool updateShouldNotify(_ToolbarScope old) => true;
+}
+
+/// A toolbar control mounted by a descendant of a composed [SdkToolbar].
+class SdkToolbarMember extends StatelessComponent {
+  const SdkToolbarMember({super.key, required this.item});
+  final ToolbarItem item;
+  @override
+  Component build(BuildContext context) {
+    final scope = context
+        .dependOnInheritedComponentOfExactType<_ToolbarScope>();
+    if (scope == null)
+      throw StateError('SdkToolbarMember requires a composed SdkToolbar.');
+    scope.host.scheduleScan();
+    return scope.host.part(item, scope.host.c.disabled, member: true);
+  }
 }

@@ -3,6 +3,53 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'rebuilt toolbar members accept fresh callbacks without a render loop',
+    () {
+      final toolbar = ToolbarController([]), calls = <int>[];
+      final layout = ToolbarComposition(toolbar);
+      int renders = 0;
+      void listener() => renders++;
+      toolbar.addListener(listener);
+      for (final n in [1, 2]) {
+        layout.sync([
+          ToolbarItem.button('a', 'Action', onActivate: () => calls.add(n)),
+        ]);
+        toolbar.activate('a');
+      }
+      expect(renders, 1);
+      expect(calls, [1, 2]);
+      layout.dispose();
+      toolbar.removeListener(listener);
+    },
+  );
+
+  test(
+    'composed views of a controller keep their own order and release membership separately',
+    () {
+      const a = ToolbarItem.button('a', 'A'),
+          b = ToolbarItem.button('b', 'B'),
+          c = ToolbarItem.button('c', 'C');
+      final toolbar = ToolbarController([]);
+      final first = ToolbarComposition(toolbar),
+          second = ToolbarComposition(toolbar);
+      first.sync([a, b]);
+      second.sync([c, b]);
+      expect(first.tabStop, 'a');
+      expect(second.tabStop, 'c');
+      expect(toolbar.key('c', 'ArrowRight', layout: second), isTrue);
+      expect(toolbar.active, 'b');
+      expect(toolbar.key('b', 'ArrowRight', layout: first), isTrue);
+      expect(toolbar.active, 'a');
+      expect(() => first.sync([a, a]), throwsArgumentError);
+      expect(first.order, ['a', 'b']);
+      first.dispose();
+      expect(toolbar.items.map((item) => item.value), ['c', 'b']);
+      second.dispose();
+      expect(toolbar.items, isEmpty);
+    },
+  );
+
+  test(
     'toolbar replacement preserves surviving focus and edits and releases old sources',
     () {
       final old = ToggleGroupController(const [ToggleItem('old', 'Old')]);

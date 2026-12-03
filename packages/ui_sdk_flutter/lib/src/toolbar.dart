@@ -8,8 +8,12 @@ class SdkToolbar extends StatefulWidget {
     required this.label,
     required this.controller,
     this.itemBuilder,
+    this.child,
     this.onNavigate,
   });
+
+  /// Compose independently mounted [SdkToolbarMember]s in a custom layout.
+  final Widget? child;
   final String label;
   final ToolbarController controller;
   final Widget Function(ToolbarItem, bool focused)? itemBuilder;
@@ -23,6 +27,34 @@ class _ToolbarState extends State<SdkToolbar> {
   final nodes = <String, FocusNode>{},
       editors = <String, TextEditingController>{};
   int request = 0;
+  ToolbarComposition? composition;
+  bool scanPending = false;
+
+  void scheduleScan() {
+    if (scanPending || widget.child == null) return;
+    scanPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      scanPending = false;
+      if (!mounted || widget.child == null) return;
+      final members = <ToolbarItem>[];
+      void visit(Element element) {
+        final part = element.widget;
+        if (part is SdkToolbar || part is Offstage && part.offstage) return;
+        if (part is SdkToolbarMember) {
+          members.add(part.item);
+          return;
+        }
+        element.visitChildElements(visit);
+      }
+
+      context.visitChildElements(visit);
+      (composition ??= ToolbarComposition(c)).sync(members);
+      // A keyed subtree can move without rebuilding its members. Check after
+      // the next scheduled frame, without requesting a frame while idle.
+      scheduleScan();
+    });
+  }
+
   void attach() {
     request = c.focusRequest;
     syncItems();
@@ -39,7 +71,7 @@ class _ToolbarState extends State<SdkToolbar> {
         () => FocusNode(debugLabel: item.label),
       );
       node.canRequestFocus = c.focusable(id);
-      node.skipTraversal = c.active != id;
+      node.skipTraversal = (composition?.tabStop ?? c.active) != id;
       if (item.kind == ToolbarKind.input) {
         inputs.add(id);
         final editor = editors.putIfAbsent(
@@ -61,7 +93,9 @@ class _ToolbarState extends State<SdkToolbar> {
     syncItems();
     if (request != c.focusRequest) {
       request = c.focusRequest;
-      nodes[c.active]?.requestFocus();
+      if (c.ownsFocusRequest(composition)) {
+        nodes[c.active]?.requestFocus();
+      }
       final editor = editors[c.active];
       if (editor != null && c.caretAtEnd != null)
         editor.selection = TextSelection.collapsed(
@@ -80,8 +114,10 @@ class _ToolbarState extends State<SdkToolbar> {
   @override
   void didUpdateWidget(SdkToolbar old) {
     super.didUpdateWidget(old);
-    if (old.controller != c) {
+    if (old.controller != c || (old.child == null) != (widget.child == null)) {
       old.controller.removeListener(refresh);
+      composition?.dispose();
+      composition = null;
       attach();
     }
   }
@@ -89,6 +125,7 @@ class _ToolbarState extends State<SdkToolbar> {
   @override
   void dispose() {
     c.removeListener(refresh);
+    composition?.dispose();
     for (final n in nodes.values) n.dispose();
     for (final e in editors.values) e.dispose();
     super.dispose();
@@ -121,6 +158,7 @@ class _ToolbarState extends State<SdkToolbar> {
     return c.key(
           v,
           name,
+          layout: composition,
           rtl: Directionality.of(context) == TextDirection.rtl,
           modified:
               kb.isAltPressed ||
@@ -158,13 +196,21 @@ class _ToolbarState extends State<SdkToolbar> {
       );
     final item = p as ToolbarItem,
         id = item.value,
-        node = nodes[id]!,
-        enabled = !c.isDisabled(id);
+        node = nodes.putIfAbsent(id, () => FocusNode(debugLabel: item.label)),
+        enabled = !c.disabled && !item.disabled && !c.isDisabled(id);
+    if (item.kind == ToolbarKind.input) {
+      node.canRequestFocus = enabled || item.focusableWhenDisabled;
+      node.skipTraversal = (composition?.tabStop ?? c.active) != id;
+      editors.putIfAbsent(
+        id,
+        () => TextEditingController(text: c.fieldText(id) ?? item.initial),
+      );
+    }
     if (item.kind == ToolbarKind.input)
       return Focus(
         canRequestFocus: false,
         onFocusChange: (focused) {
-          if (focused) c.didFocus(id);
+          if (focused) c.didFocus(id, layout: composition);
         },
         onKeyEvent: (_, e) => key(item, e),
         child: Semantics(
@@ -193,9 +239,9 @@ class _ToolbarState extends State<SdkToolbar> {
     return Focus(
       focusNode: node,
       canRequestFocus: c.focusable(id),
-      skipTraversal: c.active != id,
+      skipTraversal: (composition?.tabStop ?? c.active) != id,
       onFocusChange: (focused) {
-        if (focused) c.didFocus(id);
+        if (focused) c.didFocus(id, layout: composition);
         if (mounted) setState(() {});
       },
       onKeyEvent: (_, e) => key(item, e),
@@ -231,10 +277,36 @@ class _ToolbarState extends State<SdkToolbar> {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    label: widget.label,
-    explicitChildNodes: true,
-    child: layout(c.parts.map(part).toList()),
-  );
+  Widget build(BuildContext context) {
+    scheduleScan();
+    return Semantics(
+      container: true,
+      label: widget.label,
+      explicitChildNodes: true,
+      child: widget.child == null
+          ? layout(c.parts.map(part).toList())
+          : _ToolbarScope(host: this, child: widget.child!),
+    );
+  }
+}
+
+class _ToolbarScope extends InheritedWidget {
+  const _ToolbarScope({required this.host, required super.child});
+  final _ToolbarState host;
+  @override
+  bool updateShouldNotify(_ToolbarScope old) => true;
+}
+
+/// A toolbar control mounted by a descendant of a composed [SdkToolbar].
+class SdkToolbarMember extends StatelessWidget {
+  const SdkToolbarMember({super.key, required this.item});
+  final ToolbarItem item;
+  @override
+  Widget build(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<_ToolbarScope>();
+    if (scope == null)
+      throw StateError('SdkToolbarMember requires a composed SdkToolbar.');
+    scope.host.scheduleScan();
+    return scope.host.part(item);
+  }
 }

@@ -5,6 +5,80 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'independent toolbar members follow mounted order across keyed moves',
+    (tester) async {
+      final toolbar = ToolbarController([]);
+      final order = ValueNotifier<List<String>>(['a', 'b', 'x']);
+      final model = {
+        'a': const ToolbarItem.button('a', 'First'),
+        'b': const ToolbarItem.input('b', 'Filter', initial: 'edit'),
+        'c': const ToolbarItem.link('c', 'More', href: '#more'),
+        'x': const ToolbarItem.button(
+          'x',
+          'Locked',
+          disabled: true,
+          focusableWhenDisabled: false,
+        ),
+      };
+      final children = {
+        for (final entry in model.entries)
+          entry.key: Padding(
+            key: ValueKey(entry.key),
+            padding: EdgeInsets.zero,
+            child: SdkToolbarMember(item: entry.value),
+          ),
+      };
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkToolbar(
+                label: 'Tools',
+                controller: toolbar,
+                child: ValueListenableBuilder<List<String>>(
+                  valueListenable: order,
+                  builder: (_, values, _) =>
+                      Wrap(children: [for (final v in values) children[v]!]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(toolbar.items.map((v) => v.value), ['a', 'b', 'x']);
+      order.value = ['c', 'a', 'b', 'x'];
+      await tester.pumpAndSettle();
+      expect(toolbar.active, 'c');
+      toolbar.focus('c');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(toolbar.active, 'a');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      final editor = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editor.focusNode.hasPrimaryFocus, isTrue);
+      expect(editor.controller.selection.extentOffset, 4);
+      order.value = ['b', 'x', 'a', 'c'];
+      await tester.pumpAndSettle();
+      expect(toolbar.items.map((v) => v.value), ['b', 'x', 'a', 'c']);
+      expect(editor.focusNode.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(toolbar.active, 'a');
+      order.value = ['b'];
+      await tester.pumpAndSettle();
+      expect(toolbar.active, 'b');
+      expect(editor.focusNode.skipTraversal, isFalse);
+      await tester.pumpWidget(const SizedBox());
+      expect(toolbar.items, isEmpty);
+      order.dispose();
+    },
+  );
+
+  testWidgets(
     'replacing toolbar items retains the editor and releases removed focus nodes',
     (tester) async {
       const field = ToolbarItem.input('f', 'Filter');

@@ -75,17 +75,13 @@ class _PortalState extends State<SdkPortal> {
   web.HTMLElement? focusedChild() {
     final active = web.document.activeElement;
     final element = contentKey.currentContext;
-    if (active == null ||
-        !active.isA<web.HTMLElement>() ||
-        element is! RenderObjectElement)
+    if (active == null || !active.isA<web.HTMLElement>() || element is! Element)
       return null;
-    final fragment = element.renderObject as DomRenderFragment;
-    final last = fragment.lastChildNode;
-    for (
-      var node = fragment.firstChildNode;
-      node != null;
-      node = node.nextSibling
-    ) {
+    final root = element.slot.target?.renderObject;
+    if (root is! DomRenderObject) return null;
+    final first = root is DomRenderFragment ? root.firstChildNode : root.node;
+    final last = root is DomRenderFragment ? root.lastChildNode : root.node;
+    for (var node = first; node != null; node = node.nextSibling) {
       if (node.contains(active)) return active as web.HTMLElement;
       if (node == last) break;
     }
@@ -109,7 +105,9 @@ class _PortalState extends State<SdkPortal> {
         }
       });
     }
-    final content = Component.fragment([component.child], key: contentKey);
+    // Keep the subtree identity across moves. An extra DOM fragment would
+    // wrap children that themselves switch between a fragment and an element.
+    final content = Builder(key: contentKey, builder: (_) => component.child);
     if (target case final destination?) {
       // Keep the remote render root in its own slot. Local siblings retain a
       // conventional DOM insertion point even though the panel is elsewhere.

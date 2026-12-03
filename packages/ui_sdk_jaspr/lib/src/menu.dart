@@ -9,6 +9,7 @@ import 'shortcuts.dart'
     show SdkShortcutHost, appleShortcuts, shortcutAnchorActive;
 import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 import 'document_scroll_lock.dart';
+import 'viewport.dart' show PopupKeyboardViewport;
 import 'controller_view.dart';
 import 'dom_tree.dart'
     show
@@ -320,6 +321,7 @@ class _Menu extends State<SdkMenu> {
   bool get groupHasOpenMenu =>
       modalGroup?.querySelector('[data-slot=menu-root][data-open]') != null;
   final scrollLock = DocumentScrollLock();
+  late final keyboard = PopupKeyboardViewport(() => setState(() {}));
   final rootPanelKey = GlobalKey();
   List<Component> visiblePanels = const [];
   bool exiting = false;
@@ -667,6 +669,7 @@ class _Menu extends State<SdkMenu> {
 
   @override
   void dispose() {
+    keyboard.dispose();
     detachView();
     triggerPress.dispose();
     pointer.dispose();
@@ -728,6 +731,8 @@ class _Menu extends State<SdkMenu> {
 
   @override
   Component build(BuildContext context) {
+    if (kIsWeb)
+      keyboard.update(sheet && (c.open || exiting || component.keepMounted));
     c.bindObservation(
       observation,
       SdkObservationScope.of(context, placement: observation),
@@ -936,8 +941,9 @@ class _Menu extends State<SdkMenu> {
     attributes: {
       'role': 'menu',
       ...name,
+      if (keyboard.covered) 'data-keyboard': '',
       'style': sheet
-          ? 'position:fixed;bottom:0;left:0;right:0;max-height:100dvh;overflow:auto'
+          ? '${keyboard.css}position:fixed;bottom:var(--keyboard-inset,0px);left:0;right:0;max-height:var(--visual-viewport-height,100dvh);overflow:auto'
           : 'position:fixed;max-height:calc(100dvh - 8px);overflow:auto;pointer-events:auto',
       'data-presentation': sheet ? 'sheet' : 'popover',
       'tabindex': '-1',

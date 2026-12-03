@@ -4,6 +4,7 @@ import 'dialog_layer.dart';
 import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 import 'portal.dart';
 import 'document_scroll_lock.dart';
+import 'viewport.dart' show PopupKeyboardViewport;
 
 import 'dart:async';
 
@@ -135,6 +136,7 @@ class _ChoicePopup extends State<ChoicePopup> {
   }
 
   final scrollLock = DocumentScrollLock();
+  late final keyboard = PopupKeyboardViewport(() => setState(() {}));
   final modalLayer = DialogLayer();
   web.EventTarget? consumedOutsidePress;
   late final outsideClick = ((web.MouseEvent event) {
@@ -309,6 +311,7 @@ class _ChoicePopup extends State<ChoicePopup> {
 
   @override
   void dispose() {
+    keyboard.dispose();
     scrollLock.release();
     if (kIsWeb) {
       modalLayer.release();
@@ -321,6 +324,10 @@ class _ChoicePopup extends State<ChoicePopup> {
 
   @override
   Component build(BuildContext context) {
+    if (kIsWeb)
+      keyboard.update(
+        component.sheet && (component.open || exiting || component.keepMounted),
+      );
     if (kIsWeb) context.binding.addPostFrameCallback(sync);
     if (!component.open && !exiting && !component.keepMounted)
       return Component.fragment([]);
@@ -350,8 +357,9 @@ class _ChoicePopup extends State<ChoicePopup> {
           if (component.open) 'data-open': '' else 'data-closed': '',
           if (exiting) 'inert': '',
           if (!component.open && !exiting) 'hidden': '',
+          if (keyboard.covered) 'data-keyboard': '',
           'style': component.sheet
-              ? 'position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:100%;max-height:85dvh;box-sizing:border-box;overflow:auto'
+              ? '${keyboard.css}position:fixed;inset:auto 0 var(--keyboard-inset,0px);margin:0;width:100%;max-width:100%;max-height:min(85dvh,var(--visual-viewport-height,100dvh));box-sizing:border-box;overflow:auto'
               : 'position:fixed;z-index:1;inset:auto;margin:0;max-width:calc(100vw - 8px);max-height:50dvh;overflow:auto;box-sizing:border-box',
         },
         events: {

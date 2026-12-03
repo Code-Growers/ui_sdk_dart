@@ -1,0 +1,146 @@
+@TestOn('browser')
+library;
+
+import 'dart:js_interop';
+
+import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
+import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/web.dart' as web;
+
+@JS('Object.defineProperty')
+external JSObject _define(JSObject obj, JSString key, JSObject descriptor);
+@JS('Reflect.deleteProperty')
+external bool _remove(JSObject obj, JSString key);
+
+void main() {
+  for (final family in [
+    'dialog',
+    'popover',
+    'menu',
+    'select',
+    'pointer drawer',
+    'scroll drawer',
+  ]) {
+    testClient(
+      'the $family sheet follows the visible bottom through keyboard resize and pan',
+      (tester) async {
+        final visual = web.window.visualViewport!,
+            height = web.window.innerHeight;
+        void measure(int covered, int offset, {double scale = 1}) {
+          for (final entry in {
+            'height': height - covered,
+            'offsetTop': offset,
+            'scale': scale,
+          }.entries) {
+            _define(
+              visual,
+              entry.key.toJS,
+              {'configurable': true, 'value': entry.value}.jsify()! as JSObject,
+            );
+          }
+          visual.dispatchEvent(web.Event('resize'));
+        }
+
+        addTearDown(() {
+          for (final key in ['height', 'offsetTop', 'scale']) {
+            _remove(visual, key.toJS);
+          }
+          visual.dispatchEvent(web.Event('resize'));
+        });
+        measure(0, 0);
+        final dialog = DialogController<void, void>();
+        final popover = PopoverController<void, void>();
+        final menu = SdkMenuController(const [MenuEntry('one', 'One')]);
+        final select = SelectController(const [SelectOption('one', 'One')]);
+        final drawer = DrawerController<void, void>(
+          points: const [DrawerSnap.fraction(.5)],
+        );
+        const sheet = PopupPresentation.sheet;
+        final Component popup;
+        final String selector;
+        final void Function() open;
+        switch (family) {
+          case 'dialog':
+            popup = SdkDialog<void, void>(
+              id: 'panel',
+              title: 'Dialog',
+              controller: dialog,
+              presentation: sheet,
+              content: (_) => input(),
+            );
+            selector = '#panel';
+            open = () => dialog.open();
+          case 'popover':
+            popup = SdkPopover<void, void>(
+              id: 'panel',
+              label: 'Popover',
+              trigger: 'Open',
+              controller: popover,
+              presentation: sheet,
+              content: (_) => input(),
+            );
+            selector = '#panel';
+            open = () => popover.open();
+          case 'menu':
+            popup = SdkMenu(
+              id: 'menu',
+              label: 'Menu',
+              controller: menu,
+              presentation: sheet,
+            );
+            selector = '[data-slot=menu-content]';
+            open = () => menu.setOpen(true);
+          case 'select':
+            popup = SdkSelect(
+              id: 'select',
+              label: 'Select',
+              placeholder: 'Pick',
+              controller: select,
+              presentation: sheet,
+            );
+            selector = '[data-slot=choice-popup]';
+            open = () => select.open();
+          default:
+            popup = SdkDrawer<void, void>(
+              id: 'panel',
+              title: 'Drawer',
+              trigger: 'Open',
+              controller: drawer,
+              driver: family == 'pointer drawer'
+                  ? DrawerDriver.pointer
+                  : DrawerDriver.scrollSnap,
+              content: (_) => input(),
+            );
+            selector = '#panel';
+            open = () => drawer.open();
+        }
+        tester.pumpComponent(popup);
+        await pumpEventQueue();
+        open();
+        await pumpEventQueue();
+        final panel = web.document.querySelector(selector) as web.HTMLElement;
+        final original = panel.getBoundingClientRect().bottom;
+        expect(panel.style.getPropertyValue('--keyboard-inset'), '0px');
+        measure(120, 15);
+        await pumpEventQueue();
+        expect(panel.style.getPropertyValue('--keyboard-inset'), '105px');
+        expect(panel.hasAttribute('data-keyboard'), isTrue);
+        expect(
+          panel.getBoundingClientRect().bottom,
+          closeTo(original - 105, 1),
+        );
+        if (family.endsWith('drawer'))
+          expect(drawer.extent, closeTo((height - 105) / 2, 1));
+        measure(120, 55);
+        await pumpEventQueue();
+        expect(panel.getBoundingClientRect().bottom, closeTo(original - 65, 1));
+        measure(120, 0, scale: 2);
+        await pumpEventQueue();
+        expect(panel.hasAttribute('data-keyboard'), isFalse);
+        expect(panel.getBoundingClientRect().bottom, closeTo(original, 1));
+      },
+    );
+  }
+}

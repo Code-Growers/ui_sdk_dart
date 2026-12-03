@@ -1,3 +1,5 @@
+import 'viewport.dart' show PopupKeyboardViewport;
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -63,6 +65,7 @@ class SdkDrawer<P, R> extends StatefulComponent {
 class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
   DrawerController<P, R> get c => component.controller;
   final tint = _ThemeColor();
+  late final keyboard = PopupKeyboardViewport(measure);
   late final edgeTouch = ((web.TouchEvent e) {
     if (!c.isOpen || !component.preventEdgeSwipe || !e.cancelable) return;
     final touch = e.touches.item(0);
@@ -142,8 +145,11 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
   late final resize = ((web.Event _) => measure()).toJS;
   void measure() {
     if (!mounted) return;
-    final screen = (c.vertical ? web.window.innerHeight : web.window.innerWidth)
-        .toDouble();
+    final screen =
+        (c.vertical
+                ? web.window.innerHeight - keyboard.inset
+                : web.window.innerWidth)
+            .toDouble();
     final font = web.window
         .getComputedStyle(web.document.documentElement!)
         .fontSize;
@@ -213,6 +219,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
 
   @override
   void dispose() {
+    keyboard.dispose();
     tint.release();
     if (kIsWeb) web.document.removeEventListener('touchstart', edgeTouch);
     observer?.disconnect();
@@ -223,7 +230,13 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
 
   @override
   Component build(BuildContext context) {
-    if (kIsWeb) context.binding.addPostFrameCallback(measureBody);
+    if (kIsWeb) {
+      keyboard.update(c.isOpen || component.keepMounted);
+      context.binding.addPostFrameCallback(() {
+        measure();
+        measureBody();
+      });
+    }
     final edge = switch (c.side) {
       DrawerSide.start => 'inset-inline-start',
       DrawerSide.end => 'inset-inline-end',
@@ -231,6 +244,9 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
     };
     final dimension = c.vertical ? 'height' : 'width',
         cross = c.vertical ? 'width' : 'height';
+    final edgeInset = c.side == DrawerSide.bottom
+        ? 'var(--keyboard-inset,0px)'
+        : '0';
     final motion = c.motion;
     final transition =
         motion != null &&
@@ -272,8 +288,8 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
         'data-side': c.side.name,
         if (c.dragging) 'data-dragging': '',
         'style': scrollSnap
-            ? 'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;background:transparent;margin:0;padding:0;border:0;pointer-events:none'
-            : '${transition}position:fixed;margin:0;inset:auto;$edge:0;${c.vertical ? 'inset-inline-start' : 'top'}:0;box-sizing:border-box;$dimension:${c.extent}px;$cross:100%;max-width:100%;max-height:100%;overflow:auto',
+            ? 'position:fixed;inset:0 0 var(--keyboard-inset,0px);width:100%;height:auto;max-width:none;max-height:none;overflow:hidden;background:transparent;margin:0;padding:0;border:0;pointer-events:none'
+            : '${transition}position:fixed;margin:0;inset:auto;$edge:$edgeInset;${c.vertical ? 'inset-inline-start' : 'top'}:0;box-sizing:border-box;$dimension:${c.extent}px;$cross:100%;max-width:100%;max-height:calc(100% - var(--keyboard-inset,0px));overflow:auto',
       },
       content: (p) => div(
         events: {

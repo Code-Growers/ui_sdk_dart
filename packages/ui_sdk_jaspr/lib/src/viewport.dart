@@ -145,6 +145,45 @@ class _KeyboardViewport {
   }
 }
 
+/// Measurements rendered on open popup panels. Updating the attributes in
+/// Jaspr's build keeps the variables alongside the caller's inline styles.
+class PopupKeyboardViewport {
+  PopupKeyboardViewport(this.changed);
+  final void Function() changed;
+  void Function()? _stop;
+  ({int inset, int height})? _size;
+
+  int get inset => _size?.inset ?? 0;
+  bool get covered => inset > 0;
+  String get css => switch (_size) {
+    final s? =>
+      '--keyboard-inset:${s.inset}px;--visual-viewport-height:${s.height}px;',
+    null => '',
+  };
+
+  void update(bool active) {
+    if (!active) {
+      dispose();
+      return;
+    }
+    final view = web.window;
+    if (_stop != null || view.visualViewport == null) return;
+    _stop = _KeyboardViewport.follow(view, (size, _, event) {
+      final next = (inset: _inset(view, size, 0), height: size.height.round());
+      if (next == _size) return;
+      _size = next;
+      // The first measurement is synchronous within the current build.
+      if (event.isNotEmpty) changed();
+    });
+  }
+
+  void dispose() {
+    _stop?.call();
+    _stop = null;
+    _size = null;
+  }
+}
+
 /// Follow the visual viewport on [element]. Writes CSS viewport variables and
 /// calls [onChange] initially and whenever the measured state changes.
 /// Call the returned function to release the binding.

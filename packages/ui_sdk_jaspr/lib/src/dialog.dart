@@ -7,6 +7,7 @@ import 'dialog_layer.dart';
 import 'dialog_focus.dart';
 import 'dom_tree.dart';
 import 'document_scroll_lock.dart';
+import 'viewport.dart' show PopupKeyboardViewport;
 import 'primitive.dart' show SdkObservationScope;
 
 import 'dart:async';
@@ -92,6 +93,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   final layer = DialogLayer();
   final input = InputSource();
   final scrollLock = DocumentScrollLock();
+  late final keyboard = PopupKeyboardViewport(() => setState(() {}));
   final observation = ValueObservationBinding<bool>();
 
   DialogController<P, R> get c => component.controller;
@@ -350,6 +352,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   @override
   void dispose() {
+    keyboard.dispose();
     if (kIsWeb) input.dispose();
     if (kIsWeb) layer.release();
     scrollLock.release();
@@ -377,6 +380,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   @override
   Component build(BuildContext context) {
+    if (kIsWeb) keyboard.update(c.isOpen || exiting || component.keepMounted);
     c.syncTriggerPresentation(
       modal: component.modal,
       exiting: exiting,
@@ -530,10 +534,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             'data-presentation': sheet ? 'sheet' : 'dialog',
             if (c.nested) 'data-nested': '',
             if (depth > 0) 'data-nested-open': '',
+            if (keyboard.covered) 'data-keyboard': '',
             'style': [
               if (component.dialogAttributes['style'] case final style?) style,
-              if (sheet) 'position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:100%;box-sizing:border-box',
+              if (sheet) 'position:fixed;inset:auto 0 var(--keyboard-inset,0px);margin:0;width:100%;max-width:100%;max-height:var(--visual-viewport-height,100dvh);box-sizing:border-box',
               '--dialog-stack:$depth',
+              if (keyboard.css.isNotEmpty) keyboard.css,
             ].join(';'),
 
             // Preserve the browser-owned attribute when Jaspr patches a resized modal.

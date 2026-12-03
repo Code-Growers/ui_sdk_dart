@@ -10,6 +10,7 @@ import 'dialog_layer.dart';
 import 'dom_tree.dart';
 import 'portal.dart';
 import 'document_scroll_lock.dart';
+import 'viewport.dart' show PopupKeyboardViewport;
 import 'primitive.dart' show SdkObservationScope;
 import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 
@@ -178,6 +179,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   final observationTitle = GlobalNodeKey<web.HTMLElement>();
   final modalLayer = DialogLayer();
   final scrollLock = DocumentScrollLock();
+  late final keyboard = PopupKeyboardViewport(() => setState(() {}));
   final observation = ValueObservationBinding<bool>();
 
   PopoverController<P, R> get c => component.controller;
@@ -595,6 +597,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
 
   @override
   void dispose() {
+    keyboard.dispose();
     anchorWatch.clear();
     scrollLock.release();
     if (kIsWeb) modalLayer.release();
@@ -620,6 +623,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
 
   @override
   Component build(BuildContext context) {
+    if (kIsWeb)
+      keyboard.update(sheet && (c.isOpen || exiting || component.keepMounted));
     final w = component;
     web.Element? agentTrigger() {
       final primary = web.document.getElementById('${w.id}-trigger');
@@ -796,8 +801,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                 ? 'hover-card-content'
                 : 'popover-content',
             'data-presentation': sheet ? 'sheet' : 'popover',
+            if (keyboard.covered) 'data-keyboard': '',
             'style': sheet
-                ? 'position:fixed;inset:auto 0 0;margin:0;width:100%;box-sizing:border-box;max-height:100dvh;max-width:none;overflow:auto'
+                ? '${keyboard.css}position:fixed;inset:auto 0 var(--keyboard-inset,0px);margin:0;width:100%;box-sizing:border-box;max-height:var(--visual-viewport-height,100dvh);max-width:none;overflow:auto'
                 : 'position:fixed;inset:auto;margin:0',
           },
           events: {

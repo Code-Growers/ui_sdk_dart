@@ -9,6 +9,9 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+@JS('Reflect.has')
+external bool _hasProperty(JSObject target, String property);
+
 class SdkCarousel extends StatefulComponent {
   const SdkCarousel({
     super.key,
@@ -53,6 +56,15 @@ class _Carousel extends State<SdkCarousel> {
     web.document.hidden,
   )).toJS;
   Timer? settled;
+  bool supportsScrollEnd = false,
+      touching = false,
+      scrolled = false,
+      restMissed = false;
+  void cancelSettlement() {
+    settled?.cancel();
+    scrolled = restMissed = false;
+  }
+
   bool freeScroll = false;
   final observed = <web.HTMLElement>{};
   final slideNodes = <int, web.HTMLElement>{};
@@ -150,7 +162,7 @@ class _Carousel extends State<SdkCarousel> {
     if (changedPage || visibleCount != c.visibleSlideCount) {
       visibleCount = c.visibleSlideCount;
       page = c.page;
-      settled?.cancel();
+      cancelSettlement();
       if (kIsWeb && !freeScroll)
         context.binding.addPostFrameCallback(() {
           if (mounted) {
@@ -170,6 +182,7 @@ class _Carousel extends State<SdkCarousel> {
     );
     final v = viewport;
     if (v == null) return;
+    supportsScrollEnd = _hasProperty(v, 'onscrollend');
     resize = web.ResizeObserver(
       (() {
         if (mounted) {
@@ -191,7 +204,8 @@ class _Carousel extends State<SdkCarousel> {
   }
 
   void cleanup() {
-    settled?.cancel();
+    cancelSettlement();
+    touching = false;
     resize?.disconnect();
     resize = null;
     positionedExtent = null;
@@ -236,41 +250,66 @@ class _Carousel extends State<SdkCarousel> {
 
   void scroll() {
     if (!c.drag || c.disabled) return;
-    settled?.cancel();
-    settled = Timer(const Duration(milliseconds: 100), () {
-      if (!mounted || extent == 0 || viewport == null) return;
-      // A resize can scroll the track before its observer has positioned the
-      // current page at the new size. That scroll is not a drag to a new page.
-      if (extent != positionedExtent) {
-        measure();
+    scrolled = true;
+    if (!supportsScrollEnd) {
+      settled?.cancel();
+      settled = Timer(const Duration(milliseconds: 120), onRest);
+    }
+  }
+
+  void touchStart() {
+    if (!c.drag || c.disabled) return;
+    touching = true;
+    restMissed = false;
+    c.pause(CarouselPause.drag, true);
+  }
+
+  void touchEnd(web.TouchEvent event) {
+    if (!touching || event.touches.length != 0) return;
+    touching = false;
+    c.pause(CarouselPause.drag, false);
+    if (restMissed) onRest();
+  }
+
+  void onRest() {
+    if (!scrolled) return;
+    if (touching) {
+      restMissed = true;
+      return;
+    }
+    cancelSettlement();
+    if (!mounted || extent == 0 || viewport == null) return;
+    // A resize can scroll the track before its observer has positioned the
+    // current page at the new size. That scroll is not a drag to a new page.
+    if (extent != positionedExtent) {
+      measure();
+      position();
+      return;
+    }
+    final offset = c.vertical
+        ? viewport!.scrollTop
+        : viewport!.scrollLeft.abs();
+    final target = c.pageAfterScroll(offset, extent);
+    if (target != c.page) {
+      final rotated = c.offsetAfterRotation(target, offset);
+      freeScroll = c.dragFree;
+      try {
+        c.go(target, reason: CarouselReason.drag);
+      } finally {
+        freeScroll = false;
+      }
+      if (!c.dragFree || target != c.page) {
         position();
-        return;
-      }
-      final offset = c.vertical
-          ? viewport!.scrollTop
-          : viewport!.scrollLeft.abs();
-      final target = c.pageAfterScroll(offset, extent);
-      if (target != c.page) {
-        final rotated = c.offsetAfterRotation(target, offset);
-        freeScroll = c.dragFree;
-        try {
-          c.go(target, reason: CarouselReason.drag);
-        } finally {
-          freeScroll = false;
-        }
-        if (!c.dragFree || target != c.page) {
-          position();
-        } else if (c.rotatesMeasuredTrack) {
-          context.binding.addPostFrameCallback(() {
-            if (!mounted || c.page != target) return;
-            position(rotated);
-            c.onPageChangeComplete?.call(target);
-          });
-        } else {
+      } else if (c.rotatesMeasuredTrack) {
+        context.binding.addPostFrameCallback(() {
+          if (!mounted || c.page != target) return;
+          position(rotated);
           c.onPageChangeComplete?.call(target);
-        }
+        });
+      } else {
+        c.onPageChangeComplete?.call(target);
       }
-    });
+    }
   }
 
   @override
@@ -413,6 +452,12 @@ class _Carousel extends State<SdkCarousel> {
           },
           events: {
             'scroll': (_) => scroll(),
+            'scrollend': (_) {
+              if (supportsScrollEnd) onRest();
+            },
+            'touchstart': (_) => touchStart(),
+            'touchend': (e) => touchEnd(e as web.TouchEvent),
+            'touchcancel': (e) => touchEnd(e as web.TouchEvent),
             'keydown': (event) {
               final e = event as web.KeyboardEvent;
               if (e.target == e.currentTarget && c.key(e.key, rtl: rtl))

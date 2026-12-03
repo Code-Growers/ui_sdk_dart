@@ -10,6 +10,69 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final native in [true, false]) {
+    testClient(
+      'carousel waits for finger release and reports one settled page (native scrollend=$native)',
+      (tester) async {
+        if (!native) {
+          final reflect = globalContext.getProperty<JSObject>('Reflect'.toJS);
+          final has = reflect.getProperty<JSFunction>('has'.toJS);
+          addTearDown(() => reflect.setProperty('has'.toJS, has));
+          reflect.setProperty(
+            'has'.toJS,
+            ((JSObject object, JSAny key) {
+              if (key.isA<JSString>() &&
+                  (key as JSString).toDart == 'onscrollend')
+                return false.toJS;
+              return has.callAsFunction(reflect, object, key) as JSBoolean;
+            }).toJS,
+          );
+        }
+        final completed = <int>[];
+        final c = CarouselController(
+          slideCount: 4,
+          onPageChangeComplete: completed.add,
+        );
+        tester.pumpComponent(
+          div(
+            attributes: {'style': 'width:200px'},
+            [
+              SdkCarousel(
+                id: 'rest',
+                label: 'Slides',
+                controller: c,
+                slideBuilder: (i) => .text('Slide $i'),
+              ),
+            ],
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        final view =
+            web.document.getElementById('rest-viewport') as web.HTMLElement;
+        view.dispatchEvent(web.Event('touchstart'));
+        view.scrollLeft = view.clientWidth.toDouble();
+        view.dispatchEvent(web.Event('scroll'));
+        if (native) view.dispatchEvent(web.Event('scrollend'));
+        await Future<void>.delayed(const Duration(milliseconds: 180));
+        expect(c.page, 0);
+        expect(completed, isEmpty);
+        final partial = web.Event('touchend');
+        partial.setProperty('touches'.toJS, [JSObject()].toJS);
+        view.dispatchEvent(partial);
+        expect(c.page, 0);
+        final end = web.Event(native ? 'touchend' : 'touchcancel');
+        end.setProperty('touches'.toJS, <JSObject>[].toJS);
+        view.dispatchEvent(end);
+        await pumpEventQueue();
+        expect(c.page, 1);
+        expect(completed, [1]);
+        view.dispatchEvent(web.Event('scrollend'));
+        await pumpEventQueue();
+        expect(completed, [1]);
+      },
+    );
+  }
+
   testClient(
     'a resize scroll arriving before its observer keeps the current loop slide',
     (tester) async {
@@ -56,6 +119,7 @@ void main() {
       ) as web.HTMLElement).style.width = '180px';
       viewport.scrollLeft = 360;
       viewport.dispatchEvent(web.Event('scroll'));
+      viewport.dispatchEvent(web.Event('scrollend'));
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(c.page, 1);
       expect(changes, [1]);

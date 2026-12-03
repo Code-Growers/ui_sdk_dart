@@ -202,6 +202,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   int? focusOrder;
   bool tabbing = false;
   PopupFocusOrigin? focusOrigin;
+  var returnPath = PopupReturnPath();
   Object? openingOwner;
 
   Future<void> completed(bool open, int version, Future<void>? motion) async {
@@ -346,6 +347,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     focusTrap.update(c.isOpen && (modal || component.trapFocus) ? el : null);
     if (el == null) return;
     scrollLock.update(modal && (c.isOpen || exiting), modal: el);
+    if (c.isOpen) returnPath.remember(trigger);
     if (c.isOpen && !shown) {
       shown = true;
       _openPopovers.add(this);
@@ -396,7 +398,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         el.hidePopover();
       }
       final version = revision, owner = c;
-      final anchor = observedAnchor ?? trigger, origin = focusOrigin;
+      final path = returnPath, origin = focusOrigin;
+      final anchor = path.anchor ?? observedAnchor ?? trigger;
       focusOrigin = null;
       PopupFocusOrder.restore(context, focusOrder, () {
         if (!mounted || owner != c || revision != version || c.isOpen) return;
@@ -412,6 +415,11 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           chosen: target,
           origin: origin,
           trigger: anchor,
+          path: path,
+          panel: el,
+          fallback: web.document.getElementById(
+            '${component.id}-trigger',
+          ) as web.HTMLElement?,
         );
         returnFocus();
         // Native dialog focus restoration may run after close().
@@ -460,6 +468,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       if (desiredOpen) {
         if (kIsWeb) {
           PopupFocusOrder.opened();
+          returnPath = PopupReturnPath();
           openingOwner = c.activeTrigger;
           final reason = c.openingReason;
           focusOrigin =
@@ -644,6 +653,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         observedAnchor ?? trigger,
         component.finalFocusSelector,
         origin: focusOrigin,
+        path: returnPath,
       );
     }
     focusTrap.update(null);

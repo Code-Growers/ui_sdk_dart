@@ -60,6 +60,8 @@ See the [upstream review](docs/upstream-review.md) for changes after the catalog
 
 The [upstream catalogue](UPSTREAM.md) lists each exported primitive, its options, slots and slot properties. Regenerate it with `bun tool/upstream_catalogue.mjs /path/to/pinned/upstream > UPSTREAM.md`.
 
+When a Jaspr dialog, popover, menu, select or date picker closes after its trigger becomes disabled, focus moves to a nearby control. Dialogs and popovers also remember the position of a detached trigger whose row was removed.
+
 ## Primitive authoring
 
 Agent actions on a closed Menu resolve a live trigger before opening or invoking an item. If the primary trigger is disabled, an enabled detached trigger supplies the anchor and payload. Tree expansion and checking actions accept exact keys and unique visible item labels. Searchable Select tracks the first enabled async result until the user moves the highlight. Select, Combobox and Autocomplete search option keywords and rank scored groups by their strongest match while preserving keyboard order. Multiple Combobox values, chips and form fields follow selection order, including after an option refresh. Autocomplete can select the suggested suffix after an insertion at the end of the editor. Right Arrow or End accepts the completion, and Escape restores the typed prefix.

@@ -1,3 +1,4 @@
+import 'popup_return_focus.dart';
 import 'input_source.dart';
 import 'choice_indicator.dart';
 import 'dom_observation.dart'
@@ -16,6 +17,7 @@ import 'dom_tree.dart'
     show
         canUsePopupTrigger,
         composedClosest,
+        deepFocusedElement,
         isPopupFormSubmitter,
         submitPopupForm;
 import 'primitive.dart';
@@ -301,18 +303,22 @@ class _Menu extends State<SdkMenu> {
     return panel?.getAttribute('data-menu-owner') == component.id;
   }
 
-  web.HTMLElement? finalFocus(String fallback) {
+  var returnPath = PopupReturnPath();
+  void restoreMenuFocus(String id) {
     final selector = component.finalFocusSelector;
-    final configured = selector == null
+    final chosen = selector == null
         ? null
-        : web.document.querySelector(selector);
-    if (configured != null) return configured as web.HTMLElement;
-    final before = beforeOpen;
-    final previous = before != web.document.body && canUsePopupTrigger(before)
-        ? before
-        : null;
-    final trigger = web.document.getElementById(fallback) as web.HTMLElement?;
-    return openedWithoutTrigger ? previous ?? trigger : trigger ?? previous;
+        : web.document.querySelector(selector) as web.HTMLElement?;
+    final before = beforeOpen != web.document.body ? beforeOpen : null;
+    final trigger =
+        returnPath.anchor ??
+        web.document.getElementById(id) as web.HTMLElement?;
+    PopupFocusOrigin.restore(
+      chosen: chosen,
+      trigger: openedWithoutTrigger ? before ?? trigger : trigger,
+      alternate: openedWithoutTrigger ? trigger : before,
+      path: returnPath,
+    );
   }
 
   final modalLayer = DialogLayer();
@@ -355,6 +361,9 @@ class _Menu extends State<SdkMenu> {
       }
       context.binding.addPostFrameCallback(() async {
         if (!mounted || revision != version || !c.open) return;
+        returnPath.remember(
+          web.document.getElementById(activeId) as web.HTMLElement?,
+        );
         position();
         await Future.wait(panels.map(waitForElementMotion));
         if (mounted && revision == version && c.open)
@@ -385,7 +394,7 @@ class _Menu extends State<SdkMenu> {
               !groupHasOpenMenu &&
               (!preserveMovedFocus || canRestoreFocus(restoreId));
           layer!.close();
-          if (restore) finalFocus(restoreId)?.focus();
+          if (restore) restoreMenuFocus(restoreId);
         }
         setState(() {
           exiting = false;
@@ -398,7 +407,7 @@ class _Menu extends State<SdkMenu> {
                 revision == version &&
                 !c.open &&
                 !groupHasOpenMenu) {
-              finalFocus(restoreId)?.focus();
+              restoreMenuFocus(restoreId);
             }
           });
         }
@@ -565,8 +574,16 @@ class _Menu extends State<SdkMenu> {
     focusRevision = request;
     if (!wasOpen && c.open) {
       resolvePresentation();
-      if (kIsWeb) beforeOpen = web.document.activeElement as web.HTMLElement?;
+      if (kIsWeb) {
+        beforeOpen =
+            deepFocusedElement(web.document.activeElement) as web.HTMLElement?;
+        returnPath = PopupReturnPath();
+      }
     }
+    if (kIsWeb && c.open)
+      returnPath.remember(
+        web.document.getElementById(activeId) as web.HTMLElement?,
+      );
     if (c.open) openedWithoutTrigger = c.activeTrigger == null;
     final address = c.open
         ? (
@@ -612,10 +629,11 @@ class _Menu extends State<SdkMenu> {
             ? opener
             : null;
         if (id != null && (c.open || !groupHasOpenMenu)) {
-          final node = c.open
-              ? web.document.getElementById(id) as web.HTMLElement?
-              : finalFocus(id);
-          node?.focus();
+          if (c.open) {
+            (web.document.getElementById(id) as web.HTMLElement?)?.focus();
+          } else {
+            restoreMenuFocus(id);
+          }
         }
       });
   }

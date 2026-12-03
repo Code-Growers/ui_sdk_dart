@@ -112,6 +112,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       web.document.getElementById(component.id) as web.HTMLDialogElement?;
   web.HTMLElement? opener;
   PopupFocusOrigin? focusOrigin;
+  var returnPath = PopupReturnPath();
   bool wasOpen = false, backdropDown = false, exiting = false;
   int transition = 0;
   int? focusOrder;
@@ -313,6 +314,15 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       final opening = !el.open;
       if (opening)
         opener = owningButton ?? web.document.activeElement as web.HTMLElement?;
+      final primary = web.document.getElementById(
+        '${component.id}-trigger',
+      ) as web.HTMLElement?;
+      returnPath.remember(
+        owningButton ??
+            (returnPath.anchor == null
+                ? primary ?? focusOrigin?.element
+                : null),
+      );
       if (component.modal || c.alert) {
         layer.show(el, [
           for (final selector in component.persistentElements)
@@ -336,12 +346,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       layer.release();
       if (!el.open) return;
       el.close();
-      final target = opener?.isConnected == true && opener != web.document.body
-          ? opener
-          : web.document.getElementById('${component.id}-trigger')
-                as web.HTMLElement?;
+      final target = opener != web.document.body ? opener : null;
+      final primary = web.document.getElementById(
+        '${component.id}-trigger',
+      ) as web.HTMLElement?;
       final revision = transition;
-      final owner = c, origin = focusOrigin;
+      final owner = c, origin = focusOrigin, path = returnPath;
       focusOrigin = null;
       PopupFocusOrder.restore(context, focusOrder, () {
         if (!mounted || owner != c || revision != transition || c.isOpen)
@@ -358,7 +368,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           PopupFocusOrigin.restore(
             chosen: chosen,
             origin: origin,
-            trigger: target,
+            trigger: target ?? path.anchor,
+            path: path,
+            panel: el,
+            fallback: primary,
           );
       });
       opener = null;
@@ -371,6 +384,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   };
 
   void prepareOpening() {
+    returnPath = PopupReturnPath();
     final reason = c.openingReason;
     focusOrigin =
         reason == PopupReason.imperative || reason == PopupReason.shortcut
@@ -464,6 +478,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         opener,
         component.finalFocusSelector,
         origin: focusOrigin,
+        path: returnPath,
       );
     }
     focusTrap.update(null);

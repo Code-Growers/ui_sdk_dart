@@ -17,6 +17,7 @@ class PopupFocusOrder {
     web.HTMLElement? opener,
     String? selector, {
     PopupFocusOrigin? origin,
+    PopupReturnPath? path,
   }) {
     final doc = panel?.ownerDocument ?? web.document;
     final active = doc.activeElement;
@@ -30,7 +31,14 @@ class PopupFocusOrder {
       final chosen = selector == null
           ? null
           : doc.querySelector(selector) as web.HTMLElement?;
-      PopupFocusOrigin.restore(chosen: chosen, origin: origin, trigger: opener);
+      PopupFocusOrigin.restore(
+        chosen: chosen,
+        origin: origin,
+        trigger: opener,
+        path: path,
+        panel: panel,
+        strict: true,
+      );
     });
   }
 

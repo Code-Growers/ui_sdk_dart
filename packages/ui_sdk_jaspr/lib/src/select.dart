@@ -1,3 +1,4 @@
+import 'popup_return_focus.dart';
 import 'part_styles.dart';
 import 'dom_observation.dart' show nativeObservationSections;
 import 'dialog_layer.dart';
@@ -87,6 +88,15 @@ class _SelectState extends State<SdkSelect> {
   final observationRoot = GlobalNodeKey<web.HTMLElement>();
   final observation = ValueObservationBinding<List<String>>();
 
+  var returnPath = PopupReturnPath();
+  void restoreTrigger() => PopupFocusOrigin.restore(
+    trigger: trigger,
+    path: returnPath,
+    panel: web.document
+        .getElementById('${component.id}-list')
+        ?.closest('[data-slot=choice-popup]'),
+  );
+
   bool wasOpen = false;
   (double, double)? lastHoverPosition;
   bool sheet = false;
@@ -130,7 +140,10 @@ class _SelectState extends State<SdkSelect> {
 
   void refresh() {
     final open = component.controller.isOpen;
-    if (open && !wasOpen) resolvePresentation();
+    if (open && !wasOpen) {
+      resolvePresentation();
+      if (kIsWeb) returnPath = PopupReturnPath()..remember(trigger);
+    }
     if (!open && wasOpen) openedByTouch = false;
     if (kIsWeb && realListFocus) {
       if (open && (!wasOpen || focusedOption != component.controller.active)) {
@@ -145,7 +158,7 @@ class _SelectState extends State<SdkSelect> {
                 !component.controller.isOpen &&
                 (web.document.activeElement == web.document.body ||
                     web.document.activeElement == active))
-              trigger?.focus();
+              restoreTrigger();
           });
       }
     }
@@ -155,19 +168,27 @@ class _SelectState extends State<SdkSelect> {
       if (open || doc.activeElement?.id == '$id-search') {
         context.binding.addPostFrameCallback(() {
           if (!mounted || component.controller.isOpen != open) return;
-          (doc.getElementById(open ? '$id-search' : '$id-trigger')
-                  as web.HTMLElement?)
-              ?.focus();
+          if (open) {
+            (doc.getElementById('$id-search') as web.HTMLElement?)?.focus();
+          } else {
+            restoreTrigger();
+          }
         });
       }
     }
-    if (kIsWeb && modal && wasOpen && !open) {
+    if (kIsWeb &&
+        wasOpen &&
+        !open &&
+        (modal || trigger == null || trigger!.matches(':disabled'))) {
+      // Firefox may keep a disabled virtual-focus trigger active until render.
       context.binding.addPostFrameCallback(
         () => scheduleMicrotask(() {
-          if (mounted && !component.controller.isOpen)
-            (web.document.getElementById('${component.id}-trigger')
-                    as web.HTMLElement?)
-                ?.focus();
+          final active = web.document.activeElement;
+          if (mounted &&
+              !component.controller.isOpen &&
+              (modal || active == trigger || active == web.document.body)) {
+            restoreTrigger();
+          }
         }),
       );
     }
@@ -331,7 +352,9 @@ class _SelectState extends State<SdkSelect> {
     }
     if (kIsWeb) {
       context.binding.addPostFrameCallback(() {
-        if (mounted) ensureHiddenPartsStyle(observationRoot.currentNode);
+        if (!mounted) return;
+        ensureHiddenPartsStyle(observationRoot.currentNode);
+        if (component.controller.isOpen) returnPath.remember(trigger);
       });
       web.document.addEventListener('reset', reset, true.toJS);
       web.document.addEventListener('focus', focusChanged, true.toJS);

@@ -1,3 +1,4 @@
+import 'popup_return_focus.dart';
 import 'dom_observation.dart' show nativeObservationSections;
 import 'dialog_layer.dart';
 import 'dom_tree.dart' show canUsePopupTrigger, pageLocale;
@@ -71,6 +72,10 @@ class _PickerState extends State<SdkDatePicker> {
   DatePickerController get c => component.controller;
   String get id => component.id;
   bool wasOpen = false;
+  web.HTMLElement? get trigger =>
+      web.document.getElementById('$id-trigger') as web.HTMLElement?;
+  var returnPath = PopupReturnPath();
+
   late bool sheet = component.presentation.resolvesToSheet;
   web.HTMLInputElement? editor(int i) =>
       web.document.getElementById('$id-field-$i') as web.HTMLInputElement?;
@@ -103,6 +108,7 @@ class _PickerState extends State<SdkDatePicker> {
     if (wasOpen == c.isOpen) return;
     wasOpen = c.isOpen;
     if (wasOpen) {
+      if (kIsWeb) returnPath = PopupReturnPath()..remember(trigger);
       sheet = component.presentation.resolvesToSheet;
       focus('calendar-${isoDay(c.calendar.focused)}');
     } else if (c.lastOpenReason != DatePopupReason.outsidePress &&
@@ -114,17 +120,18 @@ class _PickerState extends State<SdkDatePicker> {
   void restoreFocus() {
     if (!kIsWeb) return;
 
-    if (component.finalFocusSelector case final selector?) {
-      context.binding.addPostFrameCallback(() {
-        if (!mounted || c.isOpen) return;
-        final target = web.document.querySelector(selector) as web.HTMLElement?;
-        (target ??
-                web.document.getElementById('$id-trigger') as web.HTMLElement?)
-            ?.focus();
-      });
-    } else {
-      focus('trigger');
-    }
+    context.binding.addPostFrameCallback(() {
+      if (!mounted || c.isOpen) return;
+      final selector = component.finalFocusSelector;
+      PopupFocusOrigin.restore(
+        chosen: selector == null
+            ? null
+            : web.document.querySelector(selector) as web.HTMLElement?,
+        trigger: trigger,
+        path: returnPath,
+        panel: web.document.getElementById('$id-popup'),
+      );
+    });
   }
 
   void readPageLocale() {
@@ -270,7 +277,6 @@ class _PickerState extends State<SdkDatePicker> {
               c.setOpen(false, reason: DatePopupReason.escapeKey)) {
             key.preventDefault();
             key.stopPropagation();
-            focus('trigger');
           }
         },
       },

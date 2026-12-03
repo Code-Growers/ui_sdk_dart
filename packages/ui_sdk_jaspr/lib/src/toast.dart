@@ -1,8 +1,10 @@
 import 'dart:async';
+
 import 'dialog_layer.dart';
 import 'primitive.dart' show SdkObservationScope;
-import 'disclosure_panel.dart' show waitForElementMotion;
+import 'disclosure_panel.dart' show waitForExitMotion;
 import 'shortcuts.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -207,7 +209,7 @@ class _Region extends State<SdkToastRegion> {
         if (!identical(exiting[t.id]?.entry, t)) {
           final token = Object();
           exiting[t.id] = (entry: t, token: token);
-          waitForElementMotion(el).then((_) {
+          (waitForExitMotion(el) ?? Future<void>.value()).then((_) {
             if (mounted && identical(exiting[t.id]?.token, token))
               region.finishExit(t);
           });

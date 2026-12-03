@@ -632,6 +632,63 @@ void main() {
       await pumpEventQueue();
     },
   );
+  for (final scriptExit in [false, true]) {
+    testClient(
+      'old child motion does not hold a dialog exit (script exit=$scriptExit)',
+      (tester) async {
+        final c = DialogController<void, void>();
+        final completions = <bool>[];
+        tester.pumpComponent(
+          SdkDialog(
+            id: 'exit-dialog',
+            title: 'Details',
+            controller: c,
+            onOpenChangeComplete: completions.add,
+            content: (_) => span(id: 'progress', [.text('Working')]),
+          ),
+        );
+        c.open();
+        await pumpEventQueue();
+        final dialog =
+            web.document.getElementById('exit-dialog') as web.HTMLDialogElement;
+        final child = web.document.getElementById('progress')!;
+        final frames =
+            [
+                  {'opacity': 0.1},
+                  {'opacity': 1},
+                ].jsify()
+                as JSObject;
+        final progress = child.animate(frames, 30000.toJS);
+        final now =
+            (web.document.timeline.currentTime as JSNumber).toDartDouble;
+        progress.startTime = (now - 1000).toJS;
+        web.Animation? settling;
+        final closed = Completer<void>();
+        web.window.requestAnimationFrame(
+          ((num _) {
+            if (scriptExit) {
+              settling = dialog.animate(frames, 15000.toJS);
+              settling!.startTime = web.document.timeline.currentTime;
+            }
+            c.close();
+            closed.complete();
+          }).toJS,
+        );
+        await closed.future;
+        await pumpEventQueue();
+        if (settling case final leaving?) {
+          expect(dialog.open, isTrue);
+          expect(completions, [true]);
+          leaving.finish();
+          await pumpEventQueue();
+        }
+        expect(dialog.open, isFalse);
+        expect(completions, [true, false]);
+        expect(progress.playState, isNot('finished'));
+        progress.cancel();
+      },
+    );
+  }
   for (final child in [false, true]) {
     testClient(
       'CSS exit keeps its payload mounted until the modal animation completes (child=$child)',

@@ -7,14 +7,33 @@ import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+bool _startedBeforeThisFrame(web.Animation animation) {
+  final start = animation.startTime;
+  if (animation.pending || start == null || !start.isA<JSNumber>())
+    return false;
+  final clock = animation.timeline?.currentTime;
+  if (clock == null || !clock.isA<JSNumber>()) return true;
+  if ((start as JSNumber).toDartDouble >= (clock as JSNumber).toDartDouble)
+    return false;
+  // Firefox rounds startTime and the timeline separately. Its first sample
+  // can still be at zero even when those two readings differ slightly.
+  final local = animation.effect?.getComputedTiming().localTime;
+  return !(animation.playbackRate > 0 &&
+      local != null &&
+      local.isA<JSNumber>() &&
+      (local as JSNumber).toDartDouble == 0);
+}
+
 Iterable<({web.Animation animation, double remainingMs})> _timedMotion(
   web.HTMLElement element, {
   bool subtree = true,
+  bool Function(web.Animation)? ignore,
 }) sync* {
   final animations = element.getAnimations(
     web.GetAnimationsOptions(subtree: subtree),
   );
   for (final animation in animations.toDart) {
+    if (ignore?.call(animation) == true) continue;
     final timing = animation.effect?.getComputedTiming();
     final endTime = timing?.endTime;
     // Scroll timelines use percentages. Infinite effects have no exit deadline.
@@ -34,11 +53,25 @@ Iterable<({web.Animation animation, double remainingMs})> _timedMotion(
   }
 }
 
-bool hasElementMotion(web.HTMLElement element) =>
-    _timedMotion(element).isNotEmpty;
+Future<void> waitForElementMotion(web.HTMLElement element) =>
+    _waitForMotion(_timedMotion(element).toList());
 
-Future<void> waitForElementMotion(web.HTMLElement element) async {
-  final running = _timedMotion(element).toList();
+/// An exit waits for effects started this frame, including a script-driven
+/// sheet release. Older animations on the element or its children can continue.
+Future<void>? waitForExitMotion(
+  web.HTMLElement element, {
+  Set<web.Animation>? previous,
+}) {
+  final running = _timedMotion(
+    element,
+    ignore: previous?.contains ?? _startedBeforeThisFrame,
+  ).toList();
+  return running.isEmpty ? null : _waitForMotion(running);
+}
+
+Future<void> _waitForMotion(
+  List<({web.Animation animation, double remainingMs})> running,
+) async {
   if (running.isEmpty) return;
   var longest = 0.0;
   for (final motion in running) {
@@ -213,7 +246,15 @@ class _PanelState extends State<DisclosurePanel> {
     final panel = node.currentNode;
     motionSize = null;
     previousContent = null;
+    Set<web.Animation>? previousAnimations;
     if (!component.open && panel != null) {
+      // The exit styles are rendered after this update. A reversing CSS
+      // transition may already be playing by the time settle reads it.
+      previousAnimations = panel
+          .getAnimations(web.GetAnimationsOptions(subtree: true))
+          .toDart
+          .where(_startedBeforeThisFrame)
+          .toSet();
       if (panel.matches(':focus-within') ||
           panel.contains(panel.ownerDocument?.activeElement)) {
         component.focusTrigger?.call();
@@ -227,10 +268,15 @@ class _PanelState extends State<DisclosurePanel> {
     }
     changing = true;
     final current = ++revision;
-    context.binding.addPostFrameCallback(() => settle(current));
+    context.binding.addPostFrameCallback(
+      () => settle(current, previousAnimations),
+    );
   }
 
-  Future<void> settle(int current) async {
+  Future<void> settle(
+    int current,
+    Set<web.Animation>? previousAnimations,
+  ) async {
     if (!mounted || current != revision) return;
     final panel = node.currentNode;
     if (panel != null) {
@@ -261,7 +307,9 @@ class _PanelState extends State<DisclosurePanel> {
           await painted;
           if (!mounted || current != revision) return;
         }
-        await waitForElementMotion(panel);
+        await (component.open
+            ? waitForElementMotion(panel)
+            : waitForExitMotion(panel, previous: previousAnimations));
       }
     }
     if (!mounted || current != revision) return;

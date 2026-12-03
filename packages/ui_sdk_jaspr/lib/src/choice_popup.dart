@@ -1,7 +1,7 @@
 import 'part_styles.dart';
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
-import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
+import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 import 'portal.dart';
 import 'document_scroll_lock.dart';
 
@@ -175,7 +175,7 @@ class _ChoicePopup extends State<ChoicePopup> {
   int revision = 0;
   List<Component>? closingChildren;
 
-  void complete(bool open) {
+  void complete(bool open, {Future<void>? exitMotion}) {
     final version = ++revision;
     // The build already schedules placement. Only an opening-complete
     // listener needs the end of the entrance animation.
@@ -184,7 +184,10 @@ class _ChoicePopup extends State<ChoicePopup> {
       final el = node.currentNode;
       if (!mounted || revision != version || component.open != open) return;
       if (open) sync();
-      if (el != null) await waitForElementMotion(el);
+      if (el != null)
+        await (open
+            ? waitForElementMotion(el)
+            : exitMotion ?? waitForExitMotion(el));
       if (!mounted || revision != version || component.open != open) return;
       if (exiting) {
         setState(() {
@@ -224,13 +227,15 @@ class _ChoicePopup extends State<ChoicePopup> {
     closingChildren = null;
     alignedCenter = null;
     final el = node.currentNode;
+    Future<void>? exitMotion;
     if (!component.open && old.modal == component.modal && el != null) {
       el.removeAttribute('data-open');
       el.setAttribute('data-closed', '');
-      exiting = !component.keepMounted || hasElementMotion(el);
+      exitMotion = waitForExitMotion(el);
+      exiting = !component.keepMounted || exitMotion != null;
       if (exiting) closingChildren = old.children;
     }
-    complete(component.open);
+    complete(component.open, exitMotion: exitMotion);
   }
 
   double? swipeStart;

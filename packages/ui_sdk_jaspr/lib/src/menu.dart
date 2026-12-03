@@ -7,7 +7,7 @@ import 'dialog_layer.dart';
 import 'portal.dart';
 import 'shortcuts.dart'
     show SdkShortcutHost, appleShortcuts, shortcutAnchorActive;
-import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
+import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 import 'document_scroll_lock.dart';
 import 'controller_view.dart';
 import 'dom_tree.dart'
@@ -358,8 +358,9 @@ class _Menu extends State<SdkMenu> {
         panel.setAttribute('data-closed', '');
         panel.setAttribute('inert', '');
       }
-      exiting = closing.any(hasElementMotion);
-      Future.wait(closing.map(waitForElementMotion)).then((_) {
+      final motions = closing.map(waitForExitMotion).nonNulls.toList();
+      exiting = motions.isNotEmpty;
+      Future.wait(motions).then((_) {
         if (!mounted || revision != version || c.open) return;
         scrollLock.release();
         modalLayer.release();

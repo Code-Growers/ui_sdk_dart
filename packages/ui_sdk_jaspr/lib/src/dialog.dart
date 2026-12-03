@@ -11,7 +11,7 @@ import 'primitive.dart' show SdkObservationScope;
 import 'dart:async';
 
 import 'controller_view.dart';
-import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
+import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 import 'shortcuts.dart';
 
 import 'package:universal_web/js_interop.dart';
@@ -106,10 +106,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   void closing(int revision) {
     final el = element;
+    Future<void>? motion;
     if (el != null) {
       el.removeAttribute('data-open');
       el.setAttribute('data-closed', '');
-      exiting = hasElementMotion(el);
+      motion = waitForExitMotion(el);
+      exiting = motion != null;
     }
     void finish() {
       if (!mounted || transition != revision || c.isOpen) return;
@@ -119,9 +121,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       component.onOpenChangeComplete?.call(false);
     }
 
-    if (exiting && el != null) {
+    if (motion != null && el != null) {
       el.setAttribute('inert', '');
-      waitForElementMotion(el).then((_) => finish());
+      motion.then((_) => finish());
     } else {
       finish();
     }

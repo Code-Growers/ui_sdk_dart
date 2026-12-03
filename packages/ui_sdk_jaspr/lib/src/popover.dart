@@ -9,7 +9,7 @@ import 'dom_tree.dart';
 import 'portal.dart';
 import 'document_scroll_lock.dart';
 import 'primitive.dart' show SdkObservationScope;
-import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
+import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 
 import 'package:jaspr/dom.dart';
 
@@ -189,8 +189,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   bool shown = false, restore = false, exiting = false, desiredOpen = false;
   int revision = 0;
 
-  Future<void> completed(bool open, int version, web.HTMLElement el) async {
-    await waitForElementMotion(el);
+  Future<void> completed(bool open, int version, Future<void>? motion) async {
+    await motion;
     if (!mounted || version != revision || c.isOpen != open) return;
     if (!open) {
       exiting = false;
@@ -434,7 +434,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           context.binding.addPostFrameCallback(() {
             if (!mounted || revision != version) return;
             apply();
-            if (panel case final el?) completed(true, version, el);
+            if (panel case final el?)
+              completed(true, version, waitForElementMotion(el));
           });
       } else {
         dragStart = null;
@@ -444,10 +445,11 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           restore = modal || el.contains(web.document.activeElement);
           el.removeAttribute('data-open');
           el.setAttribute('data-closed', '');
-          exiting = hasElementMotion(el);
+          final motion = waitForExitMotion(el);
+          exiting = motion != null;
           if (exiting) el.setAttribute('inert', '');
           if (!exiting) apply();
-          completed(false, version, el);
+          completed(false, version, motion);
         }
       }
     }

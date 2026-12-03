@@ -74,6 +74,7 @@ enum MenuReason {
   item,
   shortcut,
   escape,
+  back,
   outside,
   focusOut,
   windowBlur,
@@ -555,6 +556,7 @@ class SdkMenuController with ControllerNotifications {
         !dismissible &&
         const {
           MenuReason.escape,
+          MenuReason.back,
           MenuReason.outside,
           MenuReason.focusOut,
           MenuReason.windowBlur,

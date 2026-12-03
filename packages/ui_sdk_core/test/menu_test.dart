@@ -767,6 +767,27 @@ void main() {
     },
   );
 
+  test(
+    'a host back request closes the whole menu and reports its reason',
+    () async {
+      final c = SdkMenuController(const [
+        MenuEntry(
+          'sub',
+          'Options',
+          kind: MenuEntryKind.submenu,
+          children: [MenuEntry('run', 'Run')],
+        ),
+      ]);
+      final result = c.show();
+      c.enter('sub');
+      expect(c.close(reason: MenuReason.back), isTrue);
+      expect((await result).reason, MenuReason.back);
+      expect(c.open, isFalse);
+      expect(c.path, isEmpty);
+      c.dispose();
+    },
+  );
+
   test('controlled menu requests, dismissal refusal and item vetoes', () async {
     var actions = 0;
     final refused = <MenuReason>[], requests = <bool>[];
@@ -789,7 +810,8 @@ void main() {
     expect(c.setOpen(false, reason: MenuReason.escape), false);
     expect(c.setOpen(false, reason: MenuReason.focusOut), isFalse);
     expect(c.setOpen(false, reason: MenuReason.windowBlur), isFalse);
-    expect(refused, [MenuReason.escape]);
+    expect(c.close(reason: MenuReason.back), isFalse);
+    expect(refused, [MenuReason.escape, MenuReason.back]);
     await c.choose();
     expect(actions, 0);
     await c.choose('run');

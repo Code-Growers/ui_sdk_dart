@@ -2,8 +2,11 @@ import 'dom_observation.dart' show nativeObservationSections;
 import 'disclosure_panel.dart';
 import 'portal.dart';
 import 'popup_geometry.dart';
+import 'popup_focus.dart';
+import 'dom_tree.dart' show composedClosest;
 import 'primitive.dart' show SdkObservationScope;
 import 'selection_indicator.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -82,33 +85,10 @@ class _Navigation extends State<SdkNavigationMenu> {
       c.setValue(null, reason: NavigationReason.outside);
   }).toJS;
 
-  static const tabbable =
-      'a[href],button,input:not([type=hidden]),select,textarea,[tabindex],[contenteditable=true]';
-
-  List<web.HTMLElement> tabStops(web.NodeList elements) {
-    final nodes = <web.HTMLElement>[];
-    for (var i = 0; i < elements.length; i++) {
-      final el = elements.item(i) as web.HTMLElement;
-      if (el.tabIndex >= 0 &&
-          !el.matches(':disabled') &&
-          el.closest('[inert], [hidden]') == null &&
-          el.getClientRects().length != 0 &&
-          web.window.getComputedStyle(el).visibility == 'visible')
-        nodes.add(el);
-    }
-    final ordered = nodes.indexed.toList();
-    int priority(web.HTMLElement node) =>
-        node.tabIndex == 0 ? 0x7fffffff : node.tabIndex;
-    ordered.sort((a, b) {
-      final index = priority(a.$2).compareTo(priority(b.$2));
-      return index == 0 ? a.$1.compareTo(b.$1) : index;
-    });
-    return [for (final (_, node) in ordered) node];
-  }
-
   late final tab = ((web.KeyboardEvent event) {
     if (event.key != 'Tab' ||
         event.defaultPrevented ||
+        event.isComposing ||
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
@@ -118,12 +98,13 @@ class _Navigation extends State<SdkNavigationMenu> {
     if (value == null || shown == null || shown.hasAttribute('hidden')) return;
     final trigger = web.document.getElementById(id(value)) as web.HTMLElement?;
     if (trigger == null) return;
-    final inside = tabStops(shown.querySelectorAll(tabbable));
+    final doc = shown.ownerDocument!;
+    final active = focusedPopupElement(doc);
+    final inside = popupTabStops(shown, active: active);
     if (inside.isEmpty) return;
-    final active = web.document.activeElement;
-    final outside = tabStops(
-      web.document.querySelectorAll(tabbable),
-    ).where((el) => !shown.contains(el)).toList();
+    final scope =
+        composedClosest(trigger, ':modal') as web.HTMLElement? ?? doc.body!;
+    final outside = popupTabStops(scope, active: active, skip: shown);
     final at = outside.indexOf(trigger);
     final after = at >= 0 && at + 1 < outside.length ? outside[at + 1] : null;
     final next = event.shiftKey
@@ -275,9 +256,9 @@ class _Navigation extends State<SdkNavigationMenu> {
   );
   void measureViewport() {
     if (!mounted) return;
-    final viewport =
-        web.document.getElementById('${component.id}-viewport')
-            as web.HTMLElement?;
+    final viewport = web.document.getElementById(
+      '${component.id}-viewport',
+    ) as web.HTMLElement?;
     final visible = panel, item = c.value;
     if (visible == null || item == null) {
       resize?.disconnect();

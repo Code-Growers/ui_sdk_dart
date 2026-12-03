@@ -59,6 +59,7 @@ void main() {
               'keydown',
               web.KeyboardEventInit(
                 key: 'Tab',
+                composed: true,
                 shiftKey: reverse,
                 bubbles: true,
                 cancelable: true,
@@ -75,6 +76,16 @@ void main() {
       expect(web.document.activeElement, next);
       expect(tab(next, reverse: true), false);
       expect(web.document.activeElement, last);
+      final host = web.HTMLDivElement();
+      element('ported-nav-a-panel').appendChild(host);
+      final shadow = host.attachShadow(web.ShadowRootInit(mode: 'open'));
+      final action = web.HTMLButtonElement()..textContent = 'Panel action';
+      shadow.appendChild(action);
+      next.focus();
+      expect(tab(next, reverse: true), false);
+      expect(shadow.activeElement, action);
+      expect(tab(action), false);
+      expect(web.document.activeElement, next);
       first.dispatchEvent(
         web.PointerEvent('pointerdown', web.PointerEventInit(bubbles: true)),
       );

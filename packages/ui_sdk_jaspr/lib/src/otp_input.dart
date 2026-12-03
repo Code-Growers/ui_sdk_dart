@@ -154,6 +154,28 @@ class _OtpState extends State<SdkOtpInput> {
     }
   }
 
+  String pointerType = '';
+
+  void pressSlot(web.MouseEvent event, {bool mouseDown = false}) {
+    final input = el;
+    if (input == null || input.matches(':disabled')) return;
+    for (var i = 0; i < c.length; i++) {
+      final slot = input.ownerDocument?.getElementById(
+        '${component.id}-slot-$i',
+      );
+      final rect = slot?.getBoundingClientRect();
+      if (rect == null ||
+          event.clientX < rect.left ||
+          event.clientX >= rect.right ||
+          event.clientY < rect.top ||
+          event.clientY >= rect.bottom)
+        continue;
+      if (mouseDown) event.preventDefault();
+      c.pressSlot(i);
+      return;
+    }
+  }
+
   late final reset = ((web.Event event) {
     if (event.target != el?.form) return;
     scheduleMicrotask(() {
@@ -344,24 +366,15 @@ class _OtpState extends State<SdkOtpInput> {
                 insert(text, OtpReason.input);
               }
             },
-            'pointerdown': (event) {
-              final e = event as web.PointerEvent;
-              if (e.pointerType != 'mouse' || e.button != 0 || c.disabled)
-                return;
-              for (var i = 0; i < c.length; i++) {
-                final rect = web.document
-                    .getElementById('${w.id}-slot-$i')
-                    ?.getBoundingClientRect();
-                if (rect != null &&
-                    e.clientX >= rect.left &&
-                    e.clientX <= rect.right &&
-                    e.clientY >= rect.top &&
-                    e.clientY <= rect.bottom) {
-                  e.preventDefault();
-                  c.pressSlot(i);
-                  break;
-                }
-              }
+            'pointerdown': (event) =>
+                pointerType = (event as web.PointerEvent).pointerType,
+            'mousedown': (event) {
+              final e = event as web.MouseEvent;
+              if (pointerType == 'mouse' && e.button == 0)
+                pressSlot(e, mouseDown: true);
+            },
+            'click': (event) {
+              if (pointerType != 'mouse') pressSlot(event as web.MouseEvent);
             },
             'keydown': (event) {
               final e = event as web.KeyboardEvent;

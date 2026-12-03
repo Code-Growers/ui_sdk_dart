@@ -4,6 +4,7 @@ library;
 import 'dart:js_interop_unsafe';
 
 import 'package:universal_web/js_interop.dart';
+import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
@@ -17,6 +18,78 @@ void main() {
     );
     event.setProperty('clipboardData'.toJS, data);
     input.dispatchEvent(event);
+  }
+
+  for (final pointer in ['touch', 'pen', 'mouse']) {
+    testClient(
+      'a $pointer press selects the displayed RTL code slot for replacement',
+      (tester) async {
+        final c = OtpController(initial: '1234', length: 4);
+        tester.pumpComponent(
+          div(
+            attributes: {'dir': 'rtl'},
+            [
+              SdkOtpInput(
+                id: 'slots',
+                label: 'Code',
+                controller: c,
+                slotBuilder: (index, slot) => span(
+                  attributes: {
+                    'style':
+                        'display:inline-block;width:${24 + index * 3}px;height:32px',
+                  },
+                  [.text(slot.character ?? '')],
+                ),
+              ),
+            ],
+          ),
+        );
+        await pumpEventQueue();
+        final input =
+            web.document.getElementById('slots') as web.HTMLInputElement;
+        input.focus();
+        if (!web.document.hasFocus())
+          input.dispatchEvent(web.FocusEvent('focus'));
+        final r = web.document
+            .getElementById('slots-slot-1')!
+            .getBoundingClientRect();
+        final x = (r.left + r.width / 2).round(),
+            y = (r.top + r.height / 2).round();
+        final down = web.PointerEvent(
+          'pointerdown',
+          web.PointerEventInit(
+            pointerType: pointer,
+            clientX: x,
+            clientY: y,
+            bubbles: true,
+            cancelable: true,
+          ),
+        );
+        input.dispatchEvent(down);
+        expect(down.defaultPrevented, false);
+        final mouse = web.MouseEvent(
+          'mousedown',
+          web.MouseEventInit(
+            clientX: x,
+            clientY: y,
+            bubbles: true,
+            cancelable: true,
+          ),
+        );
+        input.dispatchEvent(mouse);
+        expect(mouse.defaultPrevented, pointer == 'mouse');
+        if (pointer != 'mouse') expect(c.selection.start, 3);
+        input.dispatchEvent(
+          web.MouseEvent(
+            'click',
+            web.MouseEventInit(clientX: x, clientY: y, bubbles: true),
+          ),
+        );
+        expect((input.selectionStart, input.selectionEnd), (1, 2));
+        paste(input, '9');
+        expect(c.value, '1934');
+      },
+    );
   }
 
   testClient(

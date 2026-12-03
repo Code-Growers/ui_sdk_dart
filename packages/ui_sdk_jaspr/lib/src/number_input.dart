@@ -1,5 +1,9 @@
 import 'primitive.dart';
+import 'input_source.dart';
+import 'repeat_press.dart';
+
 import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -37,15 +41,15 @@ class _NumberState extends State<SdkNumberInput> {
   web.HTMLInputElement? get el =>
       web.document.getElementById(component.id) as web.HTMLInputElement?;
   int request = 0;
-  Timer? repeat, wheel;
-  int? pointer;
+  Timer? wheel;
+  final stepper = RepeatButtonPointer();
   bool composing = false;
   void refresh() {
     if (kIsWeb) {
       if (component.name != null) {
-        final hidden =
-            web.document.getElementById('${component.id}-form-value')
-                as web.HTMLInputElement?;
+        final hidden = web.document.getElementById(
+          '${component.id}-form-value',
+        ) as web.HTMLInputElement?;
         if (hidden != null && hidden.value != c.formValue)
           hidden.value = c.formValue;
       }
@@ -77,9 +81,8 @@ class _NumberState extends State<SdkNumberInput> {
   void didUpdateComponent(SdkNumberInput old) {
     super.didUpdateComponent(old);
     if (old.controller != c) {
-      repeat?.cancel();
+      if (kIsWeb) stepper.dispose();
       wheel?.cancel();
-      pointer = null;
       old.controller.removeListener(refresh);
       request = c.focusRequest;
       c.addListener(refresh);
@@ -89,19 +92,11 @@ class _NumberState extends State<SdkNumberInput> {
   @override
   void dispose() {
     observation.dispose();
-    repeat?.cancel();
+    if (kIsWeb) stepper.dispose();
     wheel?.cancel();
     c.removeListener(refresh);
     if (kIsWeb) web.document.removeEventListener('reset', reset, true.toJS);
     super.dispose();
-  }
-
-  void end(web.Event event) {
-    final e = event as web.PointerEvent;
-    if (pointer != e.pointerId) return;
-    pointer = null;
-    repeat?.cancel();
-    c.endInteraction();
   }
 
   Component stepButton(int direction) {
@@ -109,49 +104,43 @@ class _NumberState extends State<SdkNumberInput> {
         reason = direction > 0
             ? NumberInputReason.incrementPress
             : NumberInputReason.decrementPress;
-    void step(bool large) => c.stepBy(
-      direction,
-      size: large ? NumberStep.large : NumberStep.normal,
-      reason: reason,
-    );
+    final owner = c;
+    bool step(web.MouseEvent e) =>
+        owner.stepBy(
+          direction,
+          size: e.shiftKey ? NumberStep.large : NumberStep.normal,
+          reason: reason,
+        ) &&
+        owner.canStep(direction);
     return button(
       type: ButtonType.button,
       disabled: !c.canStep(direction),
       attributes: {
         'aria-label': direction > 0 ? w.incrementLabel : w.decrementLabel,
+        'style': '--hold-delay:400ms;-webkit-touch-callout:none',
         'data-slot': direction > 0
             ? 'number-input-increment'
             : 'number-input-decrement',
       },
       events: {
         'pointerdown': (event) {
-          final e = event as web.PointerEvent;
-          if (e.button != 0 || pointer != null || !c.canStep(direction)) return;
-          e.preventDefault();
-          pointer = e.pointerId;
-          (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
-          if (e.pointerType == 'mouse') el?.focus();
-          step(e.shiftKey);
-          repeat = Timer(const Duration(milliseconds: 400), () {
-            if (!mounted || pointer == null) return;
-            step(e.shiftKey);
-            repeat = Timer.periodic(const Duration(milliseconds: 70), (timer) {
-              if (c.canStep(direction)) {
-                step(e.shiftKey);
-              } else {
-                timer.cancel();
-              }
-            });
-          });
+          final button = event.currentTarget as web.HTMLElement;
+          stepper.start(
+            event as web.PointerEvent,
+            disabled: () =>
+                button.matches(':disabled') || !owner.canStep(direction),
+            step: step,
+            end: () => owner.endInteraction(only: reason),
+            mouseFocus: () => el?.focus(web.FocusOptions(preventScroll: true)),
+          );
         },
-        'pointerup': end,
-        'pointercancel': end,
-        'lostpointercapture': end,
         'click': (event) {
           final e = event as web.MouseEvent;
-          if (e.detail == 0) {
-            step(e.shiftKey);
-            c.endInteraction();
+          if (e.detail == 0 && !e.defaultPrevented) {
+            InputSource.run(e, () {
+              step(e);
+              owner.endInteraction(only: reason);
+            });
           }
         },
       },

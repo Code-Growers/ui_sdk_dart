@@ -5,6 +5,80 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a custom focusable toolbar button keeps one action and participates in traversal',
+    (tester) async {
+      final toolbar = ToolbarController([]);
+      var calls = 0;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => SdkToolbar(
+              label: 'Tools',
+              controller: toolbar,
+              child: Row(
+                children: [
+                  SdkToolbarMember(
+                    item: ToolbarItem.button(
+                      'a',
+                      'Custom',
+                      onActivate: () => calls++,
+                    ),
+                    actionBuilder: (node, activate) => FocusableActionDetector(
+                      key: const ValueKey('custom-button'),
+                      focusNode: node,
+                      actions: {
+                        ActivateIntent: CallbackAction<ActivateIntent>(
+                          onInvoke: (_) {
+                            activate?.call();
+                            return null;
+                          },
+                        ),
+                      },
+                      child: GestureDetector(
+                        onTap: activate,
+                        child: const Text('Run'),
+                      ),
+                    ),
+                  ),
+                  const SdkToolbarMember(
+                    item: ToolbarItem.link(
+                      'x',
+                      'Locked',
+                      href: '#x',
+                      disabled: true,
+                      focusableWhenDisabled: false,
+                    ),
+                  ),
+                  const SdkToolbarMember(item: ToolbarItem.button('b', 'Next')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      toolbar.focus('a');
+      await tester.pump();
+      final button = tester.widget<FocusableActionDetector>(
+        find.byKey(const ValueKey('custom-button')),
+      );
+      expect(button.focusNode!.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(calls, 1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(toolbar.active, 'b');
+      expect(button.focusNode!.skipTraversal, isTrue);
+      await tester.tap(find.text('Run'));
+      await tester.pump();
+      expect(calls, 2);
+      expect(toolbar.active, 'a');
+    },
+  );
+
+  testWidgets(
     'independent toolbar members follow mounted order across keyed moves',
     (tester) async {
       final toolbar = ToolbarController([]);

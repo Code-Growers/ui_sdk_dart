@@ -1,9 +1,28 @@
 import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
+
+/// Supplies native button keyboard activation to a custom focusable element.
+void activateCustomButtonKey(
+  web.KeyboardEvent event,
+  web.HTMLElement node,
+  bool down,
+) {
+  if (event.target != node || (event.key != 'Enter' && event.key != ' '))
+    return;
+  event.preventDefault();
+  if ((event.key == 'Enter' && down && !event.repeat) ||
+      (event.key == ' ' && !down)) {
+    withChangeSource(
+      event.isTrusted ? ChangeSource.keyboard : currentChangeSource,
+      () => node.click(),
+    );
+  }
+}
 
 class ButtonElementBinding {
   final node = GlobalNodeKey<web.HTMLElement>();
@@ -34,15 +53,8 @@ class ButtonElementBinding {
         (event.key != 'Enter' && event.key != ' '))
       return;
     keyboardClick = event.isTrusted;
-    if (custom) {
-      event.preventDefault();
-      if ((event.key == 'Enter' && down && !event.repeat) ||
-          (event.key == ' ' && !down)) {
-        withChangeSource(
-          event.isTrusted ? ChangeSource.keyboard : currentChangeSource,
-          () => node.currentNode?.click(),
-        );
-      }
+    if (node.currentNode case final element? when custom) {
+      activateCustomButtonKey(event, element, down);
     }
     if (!down) scheduleMicrotask(() => keyboardClick = false);
   }

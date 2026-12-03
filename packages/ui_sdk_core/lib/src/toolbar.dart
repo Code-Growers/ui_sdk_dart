@@ -40,12 +40,12 @@ class ToolbarItem extends ToolbarPart {
     this.label, {
     required String this.href,
     this.onActivate,
+    this.disabled = false,
+    this.focusableWhenDisabled = true,
   }) : multiline = false,
        pressed = null,
        changes = null,
        kind = ToolbarKind.link,
-       disabled = false,
-       focusableWhenDisabled = true,
        initial = '',
        onInput = null;
   const ToolbarItem.input(

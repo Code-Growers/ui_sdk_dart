@@ -136,10 +136,15 @@ class _ToolbarState extends State<SdkToolbar> {
       widget.onNavigate?.call(item.href!);
   }
 
-  KeyEventResult key(ToolbarItem item, KeyEvent e) {
+  KeyEventResult key(
+    ToolbarItem item,
+    KeyEvent e, {
+    bool handleActivation = true,
+  }) {
     if (e is KeyUpEvent) return KeyEventResult.ignored;
     final kb = HardwareKeyboard.instance, k = e.logicalKey, v = item.value;
-    if (item.kind != ToolbarKind.input &&
+    if (handleActivation &&
+        item.kind != ToolbarKind.input &&
         (k == LogicalKeyboardKey.enter ||
             item.kind == ToolbarKind.button && k == LogicalKeyboardKey.space)) {
       if (e is KeyDownEvent) activateItem(item);
@@ -178,7 +183,7 @@ class _ToolbarState extends State<SdkToolbar> {
     crossAxisAlignment: WrapCrossAlignment.center,
     children: children,
   );
-  Widget part(ToolbarPart p) {
+  Widget part(ToolbarPart p, {ToolbarActionBuilder? actionBuilder}) {
     if (p is ToolbarSeparator)
       return ExcludeSemantics(
         child: SizedBox(
@@ -236,6 +241,21 @@ class _ToolbarState extends State<SdkToolbar> {
       activateItem(item);
     }
 
+    if (actionBuilder != null) {
+      final stop = (composition?.tabStop ?? c.active) == id;
+      node.canRequestFocus = enabled || item.focusableWhenDisabled;
+      node.skipTraversal = !stop;
+      return Focus(
+        canRequestFocus: false,
+        descendantsAreTraversable: stop,
+        descendantsAreFocusable: enabled || item.focusableWhenDisabled,
+        onFocusChange: (focused) {
+          if (focused) c.didFocus(id, layout: composition);
+        },
+        onKeyEvent: (_, event) => key(item, event, handleActivation: false),
+        child: actionBuilder(node, enabled ? press : null),
+      );
+    }
     return Focus(
       focusNode: node,
       canRequestFocus: c.focusable(id),
@@ -297,9 +317,16 @@ class _ToolbarScope extends InheritedWidget {
   bool updateShouldNotify(_ToolbarScope old) => true;
 }
 
+/// Builds a focusable button or link using the toolbar's node and activation.
+typedef ToolbarActionBuilder = Widget Function(
+  FocusNode node,
+  VoidCallback? onActivate,
+);
+
 /// A toolbar control mounted by a descendant of a composed [SdkToolbar].
 class SdkToolbarMember extends StatelessWidget {
-  const SdkToolbarMember({super.key, required this.item});
+  const SdkToolbarMember({super.key, required this.item, this.actionBuilder});
+  final ToolbarActionBuilder? actionBuilder;
   final ToolbarItem item;
   @override
   Widget build(BuildContext context) {
@@ -307,6 +334,6 @@ class SdkToolbarMember extends StatelessWidget {
     if (scope == null)
       throw StateError('SdkToolbarMember requires a composed SdkToolbar.');
     scope.host.scheduleScan();
-    return scope.host.part(item);
+    return scope.host.part(item, actionBuilder: actionBuilder);
   }
 }

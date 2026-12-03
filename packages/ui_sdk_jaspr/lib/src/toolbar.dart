@@ -1,4 +1,5 @@
 import 'fieldset_state.dart';
+import 'button_element.dart' show activateCustomButtonKey;
 import 'dom_tree.dart' show elementInTree;
 
 import 'package:universal_web/js_interop.dart';
@@ -152,7 +153,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
   }
 
   String get orientation => c.vertical ? 'vertical' : 'horizontal';
-  Component part(ToolbarPart part, bool inherited, {bool member = false}) {
+  Component part(ToolbarPart part, bool inherited, {SdkToolbarMember? member}) {
     if (part is ToolbarSeparator)
       return div(
         attributes: {
@@ -183,12 +184,25 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
             item.disabled ||
             c.isDisabled(value);
     String fieldText() => c.fieldText(value) ?? item.initial;
-    if (member && composition == null && !disabled) initialStop ??= value;
-    final stop = member ? composition?.tabStop ?? initialStop : c.active;
+    if (member != null && composition == null && !disabled)
+      initialStop ??= value;
+    final stop = member != null
+        ? composition?.tabStop ?? initialStop
+        : c.active;
+    final tag = item.kind == ToolbarKind.link
+        ? 'a'
+        : member?.buttonTag ?? 'button';
+    final customButton =
+        item.kind == ToolbarKind.button &&
+        tag != 'button' &&
+        !(tag == 'a' && member?.attributes.containsKey('href') == true);
     final attrs = {
+      ...?member?.attributes,
       'tabindex': !fieldsetDisabled && stop == value ? '0' : '-1',
       'data-slot': 'toolbar-${item.kind.name}',
-      if (member) 'data-toolbar-member': '',
+      if (member != null) 'data-toolbar-member': '',
+      'data-orientation': orientation,
+      if (disabled) 'data-disabled': '',
       if (disabled) 'aria-disabled': 'true',
       'aria-label': item.label,
       if (item.pressed case final pressed?)
@@ -196,14 +210,18 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
     };
     final events = <String, EventCallback>{
       'focus': (_) {
-        if (member) syncMembers();
+        if (member != null) syncMembers();
         c.didFocus(value, layout: composition);
       },
       'keydown': (event) {
         final e = event as web.KeyboardEvent,
             el = e.currentTarget as web.HTMLElement;
         if (e.defaultPrevented || e.isComposing) return;
-        if (member) syncMembers();
+        if (member != null) syncMembers();
+        if (customButton && (e.key == 'Enter' || e.key == ' ')) {
+          activateCustomButtonKey(e, el, true);
+          return;
+        }
         ToolbarSelection? selection;
         if (item.kind == ToolbarKind.input) {
           if (item.multiline) {
@@ -234,9 +252,25 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
           e.stopPropagation();
         }
       },
+      if (customButton)
+        'keyup': (event) {
+          final e = event as web.KeyboardEvent;
+          if (!e.defaultPrevented && !e.isComposing) {
+            activateCustomButtonKey(
+              e,
+              e.currentTarget as web.HTMLElement,
+              false,
+            );
+          }
+        },
       if (item.kind != ToolbarKind.input)
         'click': (event) {
-          if (disabled || !c.activate(value)) event.preventDefault();
+          if (disabled) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          } else if (!event.defaultPrevented && !c.activate(value)) {
+            event.preventDefault();
+          }
         },
     };
     if (item.multiline)
@@ -269,28 +303,25 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
         },
       );
     final content =
-        component.itemBuilder?.call(item) ?? Component.text(item.label);
-    if (item.kind == ToolbarKind.link)
-      return Component.element(
-        key: ValueKey(value),
-        tag: 'a',
-        id: id(value),
-        attributes: {
-          ...attrs,
-          'role': 'link',
-          if (!disabled) 'href': item.href!,
-        },
-        events: events,
-        children: [content],
-      );
-    return button(
+        member?.child ??
+        component.itemBuilder?.call(item) ??
+        Component.text(item.label);
+    return Component.element(
       key: ValueKey(value),
+      tag: tag,
       id: id(value),
-      type: ButtonType.button,
-      disabled: fieldsetDisabled || disabled && !item.focusableWhenDisabled,
-      attributes: attrs,
+      attributes: {
+        ...attrs,
+        if (tag == 'button') 'type': 'button',
+        if (tag == 'button' &&
+            (fieldsetDisabled || disabled && !item.focusableWhenDisabled))
+          'disabled': '',
+        if (customButton) 'role': 'button',
+        if (item.kind == ToolbarKind.link) 'role': 'link',
+        if (item.kind == ToolbarKind.link && !disabled) 'href': item.href!,
+      },
       events: events,
-      [content],
+      children: [content],
     );
   }
 
@@ -330,7 +361,18 @@ class _ToolbarScope extends InheritedComponent {
 
 /// A toolbar control mounted by a descendant of a composed [SdkToolbar].
 class SdkToolbarMember extends StatelessComponent {
-  const SdkToolbarMember({super.key, required this.item});
+  const SdkToolbarMember({
+    super.key,
+    required this.item,
+    this.buttonTag = 'button',
+    this.attributes = const {},
+    this.child,
+  });
+
+  /// Root element for a button. An anchor with an href keeps native link behavior.
+  final String buttonTag;
+  final Map<String, String> attributes;
+  final Component? child;
   final ToolbarItem item;
   @override
   Component build(BuildContext context) {
@@ -339,6 +381,6 @@ class SdkToolbarMember extends StatelessComponent {
     if (scope == null)
       throw StateError('SdkToolbarMember requires a composed SdkToolbar.');
     scope.host.scheduleScan();
-    return scope.host.part(item, scope.host.c.disabled, member: true);
+    return scope.host.part(item, scope.host.c.disabled, member: this);
   }
 }

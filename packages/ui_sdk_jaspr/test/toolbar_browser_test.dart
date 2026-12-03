@@ -10,6 +10,97 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'custom toolbar buttons rove and activate once and disabled anchors retain link semantics',
+    (tester) async {
+      final toolbar = ToolbarController([]);
+      final calls = <String>[];
+      tester.pumpComponent(
+        SdkToolbar(
+          id: 'custom',
+          label: 'Tools',
+          controller: toolbar,
+          child: div([
+            SdkToolbarMember(
+              item: ToolbarItem.button(
+                'span',
+                'Span tool',
+                onActivate: () => calls.add('span'),
+              ),
+              buttonTag: 'span',
+              attributes: {'class': 'tool'},
+              child: Component.text('Run'),
+            ),
+            SdkToolbarMember(
+              item: ToolbarItem.button(
+                'link',
+                'Old docs',
+                disabled: true,
+                onActivate: () => calls.add('old'),
+              ),
+              buttonTag: 'a',
+              attributes: {'href': '#old'},
+            ),
+            const SdkToolbarMember(
+              item: ToolbarItem.link(
+                'retired',
+                'Retired',
+                href: '#retired',
+                disabled: true,
+                focusableWhenDisabled: false,
+              ),
+            ),
+            const SdkToolbarMember(item: ToolbarItem.button('next', 'Next')),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement el(String id) =>
+          web.document.getElementById('custom-$id') as web.HTMLElement;
+      void key(
+        web.HTMLElement node,
+        String type,
+        String value, {
+        bool repeat = false,
+      }) => node.dispatchEvent(
+        web.KeyboardEvent(
+          type,
+          web.KeyboardEventInit(
+            key: value,
+            bubbles: true,
+            cancelable: true,
+            repeat: repeat,
+          ),
+        ),
+      );
+      final run = el('span'), link = el('link');
+      expect(run.tagName, 'SPAN');
+      expect(run.getAttribute('role'), 'button');
+      expect(run.tabIndex, 0);
+      run.focus();
+      key(run, 'keydown', 'Enter');
+      key(run, 'keydown', 'Enter', repeat: true);
+      key(run, 'keyup', 'Enter');
+      key(run, 'keydown', ' ');
+      expect(calls, ['span']);
+      key(run, 'keyup', ' ');
+      expect(calls, ['span', 'span']);
+      key(run, 'keydown', 'ArrowRight');
+      expect(web.document.activeElement, link);
+      expect(link.getAttribute('role'), isNull);
+      expect(link.getAttribute('aria-disabled'), 'true');
+      final click = web.MouseEvent(
+        'click',
+        web.MouseEventInit(bubbles: true, cancelable: true),
+      );
+      link.dispatchEvent(click);
+      expect(click.defaultPrevented, isTrue);
+      expect(calls, ['span', 'span']);
+      key(link, 'keydown', 'ArrowRight');
+      expect(web.document.activeElement, el('next'));
+    },
+  );
+
+  testClient(
     'independent toolbar members follow the mounted DOM and leave on teardown',
     (tester) async {
       final toolbar = ToolbarController([]);

@@ -897,12 +897,13 @@ class ComboboxController extends SuggestionsController {
   final _creation = ButtonAction();
   final _pendingAnnouncements = PendingAnnouncements();
   bool _disposed = false;
+  bool get hasCreate => onCreate != null || createLabel != null;
   bool get createPending => _creation.pending;
   Object? get createError => _creation.error;
   bool get announceCreatePending => _pendingAnnouncements.active;
 
   ComboboxCreateOption? get createOption {
-    if ((onCreate == null && createLabel == null) ||
+    if (!hasCreate ||
         disabled ||
         readOnly ||
         _composingFrom != null ||
@@ -1215,7 +1216,7 @@ class ComboboxController extends SuggestionsController {
     if (key == 'Enter' &&
         (isOpen ||
             multiple &&
-                (allowCustomValue || onCreate != null || createLabel != null) &&
+                (allowCustomValue || hasCreate) &&
                 query.trim().isNotEmpty)) {
       final highlighted = active;
       if (isOpen && highlighted != null) {
@@ -1230,7 +1231,7 @@ class ComboboxController extends SuggestionsController {
                 .firstOrNull;
       if (exact != null) {
         choose(exact.value);
-      } else if (onCreate != null || createLabel != null) {
+      } else if (hasCreate) {
         create();
       } else if (_custom()) {
         if (multiple) {

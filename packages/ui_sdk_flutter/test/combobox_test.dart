@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/services.dart';
@@ -6,6 +7,57 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('a pending create row remains disabled and announces its work', (
+    tester,
+  ) async {
+    final save = Completer<void>();
+    final calls = <String>[];
+    final c = ComboboxController(
+      const [],
+      multiple: true,
+      onCreate: (text) {
+        calls.add(text);
+        return save.future;
+      },
+    );
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff333333),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => Align(
+            child: SdkCombobox(
+              label: 'Tags',
+              controller: c,
+              pendingAnnouncement: 'Saving tag',
+              optionBuilder: (o, _, _) => Text(
+                o is ComboboxCreateOption && o.pending
+                    ? 'Saving ${o.query}'
+                    : o.label,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final field = find.byType(EditableText);
+    await tester.enterText(field, 'abc');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create “abc”'));
+    await tester.pump();
+    expect(find.text('Saving abc'), findsOneWidget);
+    await tester.tap(find.text('Saving abc'));
+    expect(calls, ['abc']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.semantics.byLabel('Saving tag'), findsOne);
+    await tester.enterText(field, 'abcd');
+    save.complete();
+    await tester.pumpAndSettle();
+    expect(c.query, 'abcd');
+    expect(find.text('Create “abcd”'), findsOneWidget);
+    expect(find.semantics.byLabel('Saving tag'), findsNothing);
+    c.dispose();
+  });
+
   for (final rtl in [true, false]) {
     testWidgets(
       'one-line chips follow layout, semantics and keyboard focus (rtl=$rtl)',

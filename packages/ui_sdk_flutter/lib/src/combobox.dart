@@ -54,6 +54,7 @@ class SdkCombobox extends StatefulWidget {
     this.onSaved,
     this.announcement,
     this.removalAnnouncement,
+    this.pendingAnnouncement = 'Loading',
   }) : assert(chipEditorMinWidth >= 0 && chipEditorMinWidth < double.infinity);
   final PopupPresentation presentation;
   final bool keepMounted;
@@ -85,6 +86,7 @@ class SdkCombobox extends StatefulWidget {
 
   /// Formats feedback when a selected chip is removed. Return null to silence it.
   final String? Function(String label)? removalAnnouncement;
+  final String pendingAnnouncement;
   @override
   State<SdkCombobox> createState() => _ComboboxState();
 }
@@ -616,6 +618,16 @@ class _ComboboxState extends State<SdkCombobox> {
                               _ => '${c.visible.length} results',
                             }),
                           ),
+                          if (c case final ComboboxController box
+                              when box.hasCreate)
+                            Semantics(
+                              container: true,
+                              liveRegion: true,
+                              label: box.announceCreatePending
+                                  ? widget.pendingAnnouncement
+                                  : null,
+                              child: const SizedBox(width: 1, height: 1),
+                            ),
                           ListResultsStatus(
                             c.isOpen && c.status != AsyncOptionsStatus.error
                                 ? (

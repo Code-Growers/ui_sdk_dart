@@ -353,17 +353,19 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       resize!.observe(el);
       observedAnchor = trigger;
       position();
-      final initialSelector = component.initialFocusSelector;
-      final initial = initialSelector == null
-          ? null
-          : el.querySelector(initialSelector) as web.HTMLElement?;
-      if (initial != null) {
-        initial.focus();
-      } else if (component.initialFocus != PopoverFocus.none)
-        (component.initialFocus == PopoverFocus.auto
-                ? stops.firstOrNull ?? el
-                : el)
-            .focus();
+      final selector = component.initialFocusSelector;
+      final focus = c.resolveInitialFocus(
+        component.initialFocus,
+        hasTarget: selector != null,
+      );
+      if (focus == PopoverFocus.auto) {
+        final target = selector == null
+            ? stops.firstOrNull
+            : el.querySelector(selector) as web.HTMLElement?;
+        (target ?? el).focus();
+      } else if (focus == PopoverFocus.content) {
+        el.focus();
+      }
     } else if (!c.isOpen && shown && !exiting) {
       stopBridge();
       shown = false;

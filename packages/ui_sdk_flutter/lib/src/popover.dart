@@ -228,13 +228,23 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
         dragOffset = 0;
         portal.show();
         animate(true);
+        final controller = c, session = c.sessionNumber;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !shown) return;
-          if (widget.initialFocusNode case final initial?) {
-            initial.requestFocus();
-          } else if (widget.initialFocus != PopoverFocus.none) {
-            content.requestFocus();
-            if (widget.initialFocus == PopoverFocus.auto) content.nextFocus();
+          if (!mounted ||
+              !shown ||
+              c != controller ||
+              c.sessionNumber != session)
+            return;
+          final target = widget.initialFocusNode;
+          final focus = c.resolveInitialFocus(
+            widget.initialFocus,
+            hasTarget: target != null,
+          );
+          if (focus == PopoverFocus.auto && target != null) {
+            target.requestFocus();
+          } else if (focus != PopoverFocus.none) {
+            content.requestScopeFocus();
+            if (focus == PopoverFocus.auto) content.nextFocus();
           }
         });
       } else {

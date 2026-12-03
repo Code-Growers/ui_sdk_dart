@@ -11,6 +11,60 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final chosen in [false, true]) {
+    testClient(
+      'popover focus follows the opener and honors an explicit touch target (chosen=$chosen)',
+      (tester) async {
+        final c = PopoverController<void, void>(initialOpen: true);
+        tester.pumpComponent(
+          div([
+            button(id: 'before', [.text('Before')]),
+            SdkPopover(
+              id: 'preview',
+              label: 'Preview',
+              trigger: 'Open',
+              controller: c,
+              initialFocusSelector: chosen ? '#entry' : null,
+              content: (_) => input(id: 'entry'),
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        String? focused() => web.document.activeElement?.id;
+        expect(focused(), isNot('entry'));
+        c.close();
+        await pumpEventQueue();
+        final before = web.document.getElementById('before') as web.HTMLElement;
+        before.focus();
+        c.open(reason: PopupReason.triggerHover);
+        await pumpEventQueue();
+        expect(focused(), 'before');
+        c.close();
+        await pumpEventQueue();
+        web.HTMLElement trigger() =>
+            web.document.getElementById('preview-trigger') as web.HTMLElement;
+        withChangeSource(ChangeSource.touch, () => trigger().click());
+        await pumpEventQueue();
+        expect(
+          focused(),
+          chosen ? 'entry' : 'preview',
+          reason: 'touch, explicit target $chosen, open ${c.isOpen}',
+        );
+        c.close();
+        await pumpEventQueue();
+        withChangeSource(ChangeSource.keyboard, () => trigger().click());
+        await pumpEventQueue();
+        expect(
+          focused(),
+          'entry',
+          reason: 'keyboard, explicit target $chosen, open ${c.isOpen}',
+        );
+        c.close();
+        await pumpEventQueue();
+      },
+    );
+  }
+
   for (final parentIsDialog in [true, false]) {
     for (final childIsMenu in [false, true]) {
       final outer = parentIsDialog ? 'dialog' : 'popover';

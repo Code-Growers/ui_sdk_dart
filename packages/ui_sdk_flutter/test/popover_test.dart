@@ -4,6 +4,56 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'a touch focuses the popup, hover leaves focus in place, and keyboard opens the editor',
+    (tester) async {
+      final c = PopoverController<void, void>();
+      final editor = FocusNode(), before = FocusNode();
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Focus(focusNode: before, child: const Text('Before')),
+                  SdkPopover(
+                    controller: c,
+                    trigger: 'Open',
+                    label: 'Preview',
+                    content: (_) =>
+                        Focus(focusNode: editor, child: const Text('Editor')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      before.requestFocus();
+      await tester.pump();
+      c.open(reason: PopupReason.triggerHover);
+      await tester.pumpAndSettle();
+      expect(before.hasPrimaryFocus, isTrue);
+      c.close();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final popupScope = FocusScope.of(tester.element(find.text('Editor')));
+      expect(popupScope.hasPrimaryFocus, isTrue);
+      c.close();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(editor.hasPrimaryFocus, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      editor.dispose();
+      before.dispose();
+    },
+  );
+
   testWidgets('popover completion runs after entrance and exit transition', (
     tester,
   ) async {

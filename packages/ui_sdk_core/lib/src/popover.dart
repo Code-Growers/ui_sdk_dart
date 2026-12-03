@@ -2,6 +2,7 @@ import 'dart:async';
 import 'action.dart' show PopupOpenSignal;
 import 'dart:math' as math;
 import 'dialog.dart';
+import 'change_source.dart';
 export 'dialog.dart' show AnchorBox;
 import 'matches_sheet_stub.dart'
     if (dart.library.js_interop) 'matches_sheet_web.dart'
@@ -262,9 +263,25 @@ class PopoverController<P, R> extends DialogController<P, R> {
   final bool openOnHover;
   final Duration delay, closeDelay;
   Timer? _timer;
-  PopupReason? _openingReason;
-  PopupReason? get openingReason => isOpen ? _openingReason : null;
+  ({PopupReason reason, ChangeSource source})? _opener;
+  PopupReason? get openingReason => isOpen ? _opener?.reason : null;
   bool get openedByHover => openingReason == PopupReason.triggerHover;
+
+  /// Focus for a newly shown popover, including a delayed controlled opening.
+  PopoverFocus resolveInitialFocus(
+    PopoverFocus setting, {
+    bool hasTarget = false,
+  }) {
+    if (sessionNumber == 0 || openedByHover) return PopoverFocus.none;
+    if (hasTarget) return PopoverFocus.auto;
+    if (setting == PopoverFocus.auto &&
+        _opener?.reason == PopupReason.triggerPress &&
+        _opener?.source == ChangeSource.touch) {
+      return PopoverFocus.content;
+    }
+    return setting;
+  }
+
   void cancelHover() {
     _timer?.cancel();
     _timer = null;
@@ -302,7 +319,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
   }
 
   bool _takeOver(Object trigger, P? payload, PopupReason reason) {
-    _openingReason = reason;
+    _opener = (reason: reason, source: currentChangeSource);
     _activeTrigger = trigger;
     return updatePayload(payload, reason, trigger: trigger);
   }
@@ -346,7 +363,10 @@ class PopoverController<P, R> extends DialogController<P, R> {
     cancelHover();
     if (isOpen) {
       if (openedByHover) {
-        _openingReason = PopupReason.triggerPress;
+        _opener = (
+          reason: PopupReason.triggerPress,
+          source: currentChangeSource,
+        );
         return;
       }
       close(reason: PopupReason.triggerPress);
@@ -364,8 +384,9 @@ class PopoverController<P, R> extends DialogController<P, R> {
   }) {
     if (signal?.cancelled == true) return PopupResult.cancelledOpening<R>();
     cancelHover();
-    final previous = _openingReason;
-    if (!isOpen || openedByHover) _openingReason = reason;
+    final previous = _opener;
+    if (!isOpen || openedByHover)
+      _opener = (reason: reason, source: currentChangeSource);
     final result = super.open(
       payload: payload,
       anchor: anchor,
@@ -374,9 +395,9 @@ class PopoverController<P, R> extends DialogController<P, R> {
     );
     if (!isOpen) {
       if (!hasPendingOpen) {
-        _openingReason = null;
+        _opener = null;
       } else if (result == null) {
-        _openingReason = previous;
+        _opener = previous;
       }
     }
     return result;
@@ -387,7 +408,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
     cancelHover();
     final done = super.close(value: value, reason: reason);
     if (done && !isOpen) {
-      _openingReason = null;
+      _opener = null;
       _activeTrigger = null;
     }
     return done;
@@ -397,7 +418,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
   void syncOpen(bool value) {
     super.syncOpen(value);
     if (!value && !isOpen && !hasPendingOpen) {
-      _openingReason = null;
+      _opener = null;
       _activeTrigger = null;
     }
   }
@@ -405,7 +426,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
   @override
   void unmount() {
     cancelHover();
-    _openingReason = null;
+    _opener = null;
     super.unmount();
     _activeTrigger = null;
   }

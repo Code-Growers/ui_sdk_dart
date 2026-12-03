@@ -6,6 +6,33 @@ void main() {
   const nextBounds = (x: 140.0, y: 180.0, width: 30.0, height: 15.0);
 
   test(
+    'controlled sessions use the accepted opener to choose initial focus',
+    () {
+      var veto = false;
+      final c = PopoverController<void, void>(
+        controlledOpen: false,
+        onOpenChange: (event) {
+          if (veto) event.cancel();
+        },
+      );
+      withChangeSource(ChangeSource.touch, () => c.pressFrom('trigger'));
+      veto = true;
+      expect(c.open(reason: PopupReason.triggerHover), isNull);
+      c.syncOpen(true);
+      expect(c.resolveInitialFocus(PopoverFocus.auto), PopoverFocus.content);
+      expect(
+        c.resolveInitialFocus(PopoverFocus.auto, hasTarget: true),
+        PopoverFocus.auto,
+      );
+      expect(c.resolveInitialFocus(PopoverFocus.none), PopoverFocus.none);
+      c.syncOpen(false);
+      c.syncOpen(true);
+      expect(c.resolveInitialFocus(PopoverFocus.auto), PopoverFocus.auto);
+      c.unmount();
+    },
+  );
+
+  test(
     'virtual anchors follow accepted payload changes and trigger handoff',
     () {
       final c = TooltipController<String>(

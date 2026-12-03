@@ -118,6 +118,13 @@ void main() {
         expect(panel.matches(openSelector), isTrue);
         expect(web.document.activeElement?.id, 'inside');
         expect(completed, [true, false, true, true]);
+        sync(false);
+        sync(true);
+        await pumpEventQueue();
+        expect(panel.matches(openSelector), isTrue);
+        expect(panel.hasAttribute('inert'), isFalse);
+        expect(web.document.activeElement?.id, 'inside');
+        expect(completed, [true, false, true, true, true]);
       },
     );
   }

@@ -1,4 +1,5 @@
 import 'disclosure_panel.dart';
+import 'fieldset_state.dart';
 import 'dom_tree.dart' show activeElementInTree, elementInTree, hasTreeFocus;
 import 'dom_observation.dart'
     show observationRootName, nativeObservationSections;
@@ -42,8 +43,10 @@ class SdkTree extends StatefulComponent {
   State<SdkTree> createState() => _TreeState();
 }
 
-class _TreeState extends State<SdkTree> {
+class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
   final observationRoot = GlobalNodeKey<web.HTMLElement>();
+  @override
+  web.HTMLElement? get fieldsetControl => observationRoot.currentNode;
   TreeWindow? window;
   final clock = Stopwatch()..start();
   TreeController get c => component.controller;
@@ -107,6 +110,7 @@ class _TreeState extends State<SdkTree> {
   Component row(TreeItem node, int depth, int pos, int count) {
     final v = node.value;
     final status = c.checkState(v);
+    final disabled = fieldsetDisabled || c.isDisabled(v);
     final checkAttribute = switch (status) {
       CheckState.checked => 'data-checked',
       CheckState.mixed => 'data-indeterminate',
@@ -118,7 +122,7 @@ class _TreeState extends State<SdkTree> {
       if (node.branch) 'data-branch': '',
       if (c.isExpanded(v)) 'data-expanded': '',
       if (c.isSelected(v)) 'data-selected': '',
-      if (c.isDisabled(v)) 'data-disabled': '',
+      if (disabled) 'data-disabled': '',
       if (c.current == v) 'data-current': '',
       if (c.loading(v)) 'data-loading': '',
       if (c.loadError(v) != null || c.actionError(v) != null) 'data-failed': '',
@@ -136,7 +140,9 @@ class _TreeState extends State<SdkTree> {
         'aria-labelledby': labelId,
         'aria-label': node.label,
         'data-value': v,
-        'tabindex': c.active == v ? '0' : '-1',
+        'tabindex': c.active == v && (!disabled || c.focusableWhenDisabled)
+            ? '0'
+            : '-1',
         'aria-level': '$depth',
         'style': [
           '--tree-level:$depth',
@@ -151,10 +157,12 @@ class _TreeState extends State<SdkTree> {
               ? 'mixed'
               : '${status == CheckState.checked}',
         if (c.current == v) 'aria-current': 'page',
-        if (c.isDisabled(v)) 'aria-disabled': 'true',
+        if (disabled) 'aria-disabled': 'true',
       },
       events: {
-        'focus': (_) => c.focus(v),
+        'focus': (_) {
+          if (!disabled || c.focusableWhenDisabled) c.focus(v);
+        },
         'blur': (_) => c.cancelPendingNavigation(),
         'keydown': (e) {
           final k = e as web.KeyboardEvent;
@@ -164,8 +172,12 @@ class _TreeState extends State<SdkTree> {
           if (requestingController.key(
             k.key,
             alt: k.altKey,
+            fieldsetDisabled: fieldsetDisabled,
             stillFocused: () =>
-                mounted && requestingController == c && hasTreeFocus(root),
+                mounted &&
+                !fieldsetDisabled &&
+                requestingController == c &&
+                hasTreeFocus(root),
             shift: k.shiftKey,
             modifier: k.ctrlKey || k.metaKey,
             rtl: web.window.getComputedStyle(root).direction == 'rtl',
@@ -181,6 +193,13 @@ class _TreeState extends State<SdkTree> {
           attributes: {'data-tree-row': ''},
           events: {
             'click': (e) {
+              if (disabled) {
+                if (c.focusableWhenDisabled) {
+                  c.focus(v);
+                  focus();
+                }
+                return;
+              }
               final k = e as web.MouseEvent;
               c.press(v, shift: k.shiftKey, modifier: k.metaKey || k.ctrlKey);
               focus();
@@ -198,6 +217,7 @@ class _TreeState extends State<SdkTree> {
                 events: {
                   'click': (e) {
                     e.stopPropagation();
+                    if (disabled) return;
                     c.focus(v);
                     c.toggleBranch(v, recursive: (e as web.MouseEvent).altKey);
                     focus();
@@ -212,11 +232,12 @@ class _TreeState extends State<SdkTree> {
                   'data-checkbox': '',
                   'data-slot': 'tree-checkbox',
                   checkAttribute: '',
-                  if (c.isDisabled(v)) 'data-disabled': '',
+                  if (disabled) 'data-disabled': '',
                 },
                 events: {
                   'click': (e) {
                     e.stopPropagation();
+                    if (disabled) return;
                     c.focus(v);
                     c.toggleCheck(v);
                     focus();
@@ -284,7 +305,7 @@ class _TreeState extends State<SdkTree> {
                 !c.isDisabled(id),
           ) &&
           c.setSelected(values),
-      locked: () => c.disabled,
+      locked: () => c.disabled || fieldsetDisabled,
       label: component.label,
       resolveLabel: () =>
           observationRootName(observationRoot.currentNode, component.label),
@@ -297,7 +318,10 @@ class _TreeState extends State<SdkTree> {
       attributes: {
         'role': 'tree',
         'data-slot': 'tree-root',
-        if (c.disabled) ...{'aria-disabled': 'true', 'data-disabled': ''},
+        if (c.disabled || fieldsetDisabled) ...{
+          'aria-disabled': 'true',
+          'data-disabled': '',
+        },
         if (component.label.isNotEmpty) 'aria-label': component.label,
         if (component.labelledBy case final ids?) 'aria-labelledby': ids,
         if (c.mode == TreeMode.multiple) 'aria-multiselectable': 'true',

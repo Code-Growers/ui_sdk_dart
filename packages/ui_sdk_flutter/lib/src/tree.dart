@@ -1,5 +1,6 @@
 import 'virtual_list.dart';
 import 'disclosure_panel.dart';
+import 'field.dart';
 
 import 'dart:ui' show SemanticsRole;
 
@@ -43,6 +44,13 @@ class _TreeState extends State<SdkTree> {
   void initState() {
     super.initState();
     if (widget.viewportExtent != null) window = TreeWindow(controller);
+  }
+
+  bool fieldsetDisabled = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    fieldsetDisabled = SdkFieldSet.disabledOf(context);
   }
 
   final focus = FocusNode();
@@ -90,8 +98,12 @@ class _TreeState extends State<SdkTree> {
           key,
           rtl: Directionality.of(context) == TextDirection.rtl,
           alt: keyboard.isAltPressed,
+          fieldsetDisabled: fieldsetDisabled,
           stillFocused: () =>
-              mounted && requestingController == controller && focus.hasFocus,
+              mounted &&
+              !fieldsetDisabled &&
+              requestingController == controller &&
+              focus.hasFocus,
           shift: keyboard.isShiftPressed,
           modifier: keyboard.isMetaPressed || keyboard.isControlPressed,
           elapsed: clock.elapsed,
@@ -106,7 +118,8 @@ class _TreeState extends State<SdkTree> {
   }
 
   Widget row(TreeItem item, int depth) {
-    final value = item.value, enabled = !controller.isDisabled(value);
+    final value = item.value,
+        enabled = !fieldsetDisabled && !controller.isDisabled(value);
     final selected = controller.isSelected(value),
         focused = focus.hasFocus && controller.active == value;
     final check = controller.checkState(value);
@@ -152,7 +165,9 @@ class _TreeState extends State<SdkTree> {
               : null,
           enabled: enabled,
           focused: focused,
-          focusable: enabled || controller.focusableWhenDisabled,
+          focusable:
+              !fieldsetDisabled &&
+              (enabled || controller.focusableWhenDisabled),
           selected: controller.mode == TreeMode.none ? null : selected,
           expanded: item.branch ? controller.isExpanded(value) : null,
           checked: controller.checkable ? check == CheckState.checked : null,
@@ -251,12 +266,12 @@ class _TreeState extends State<SdkTree> {
                 !controller.isDisabled(id),
           ) &&
           controller.setSelected(values),
-      locked: () => controller.disabled,
+      locked: () => controller.disabled || fieldsetDisabled,
       label: widget.label,
     ),
     builder: () => Focus(
       focusNode: focus,
-      canRequestFocus: controller.active != null,
+      canRequestFocus: controller.active != null && !fieldsetDisabled,
       onKeyEvent: handleKey,
       onFocusChange: (focused) {
         if (!focused) controller.cancelPendingNavigation();
@@ -265,6 +280,7 @@ class _TreeState extends State<SdkTree> {
       child: Semantics(
         container: true,
         role: SemanticsRole.list,
+        enabled: controller.disabled || fieldsetDisabled ? false : null,
         label: widget.label,
         explicitChildNodes: true,
         child: Column(

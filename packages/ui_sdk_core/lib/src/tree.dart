@@ -866,17 +866,20 @@ class TreeController with ControllerNotifications {
     String key, {
     bool rtl = false,
     bool alt = false,
+    bool fieldsetDisabled = false,
     bool Function()? stillFocused,
     bool shift = false,
     bool modifier = false,
     Duration elapsed = Duration.zero,
   }) {
     final v = active;
-    if (v == null) return false;
+    final inactive = disabled || fieldsetDisabled;
+    if (v == null || inactive && !focusableWhenDisabled) return false;
     final forward = rtl ? 'ArrowLeft' : 'ArrowRight';
     final backward = rtl ? 'ArrowRight' : 'ArrowLeft';
     if (alt) {
-      if (modifier ||
+      if (inactive ||
+          modifier ||
           key != forward && key != backward ||
           !item(v).branch ||
           isDisabled(v))
@@ -898,7 +901,7 @@ class TreeController with ControllerNotifications {
     } else if (key == forward) {
       if (!item(v).branch) return false;
       if (!isExpanded(v)) {
-        if (isDisabled(v)) return false;
+        if (inactive || isDisabled(v)) return false;
         if (loading(v)) {
           _stepInto = (parent: v, stillFocused: stillFocused);
         } else {
@@ -910,11 +913,14 @@ class TreeController with ControllerNotifications {
         v,
       ).children!.map((n) => n.value).where(stops.contains).firstOrNull;
     } else if (key == backward) {
-      if (isExpanded(v) && !isDisabled(v)) {
+      if (isExpanded(v) && !inactive && !isDisabled(v)) {
         toggleBranch(v, reason: TreeReason.navigation);
         return true;
       }
       target = _ancestors(v).where(stops.contains).firstOrNull;
+    } else if (inactive &&
+        (key == '*' || key == 'Enter' || key == ' ' || modifier)) {
+      return false;
     } else if (key == '*') {
       setExpanded({
         ..._expanded,
@@ -970,6 +976,7 @@ class TreeController with ControllerNotifications {
     if (target == null) return false;
     focus(target);
     onHighlight?.call(target, visible.indexOf(target));
+    if (inactive) return true;
     if (mode == TreeMode.multiple &&
             shift &&
             (!(key == 'Home' || key == 'End') || modifier) ||

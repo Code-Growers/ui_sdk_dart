@@ -7,6 +7,54 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a disabled field set blocks tree focus, activation and observed actions',
+    (tester) async {
+      final tree = TreeController(
+        treeFromPaths(['a/one', 'b/two']),
+        automatic: true,
+      );
+      final registry = ObservationRegistry();
+      Future<AgentStatus> expand() async => (await registry.act([
+        AgentStep('Files', 'expand', ['a']),
+      ])).status;
+      Future<void> render(bool disabled) => tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => SdkObservationScope(
+            registry: registry,
+            child: Center(
+              child: SdkFieldSet(
+                disabled: disabled,
+                legend: 'Group',
+                children: [SdkTree(label: 'Files', controller: tree)],
+              ),
+            ),
+          ),
+        ),
+      );
+      await render(true);
+      Focus.of(tester.element(find.text('a'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.tap(find.text('b'), warnIfMissed: false);
+      expect(tree.active, 'a');
+      expect(await expand(), AgentStatus.unavailable);
+      expect(tree.selected, isEmpty);
+      expect(tree.expanded, isEmpty);
+      await render(false);
+      expect(await expand(), AgentStatus.completed);
+      tree.collapse('a');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('b'));
+      await tester.pumpAndSettle();
+      expect(tree.selected, ['b']);
+      expect(tree.expanded, ['b']);
+    },
+  );
+
+  testWidgets(
     'a nested group can override the default that retains closed rows',
     (tester) async {
       final tree = TreeController(treeFromPaths(['a/one', 'b/two']));

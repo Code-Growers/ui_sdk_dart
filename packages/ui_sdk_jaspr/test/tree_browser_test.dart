@@ -10,6 +10,76 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'disabled fieldsets preserve optional row focus and exempt the first legend',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final tree = TreeController(
+        treeFromPaths(['a/one', 'b/two']),
+        automatic: true,
+        checkable: true,
+      );
+      final legendTree = TreeController([TreeItem('x', 'X')]);
+      final skip = TreeController([
+        TreeItem('y', 'Y'),
+      ], focusableWhenDisabled: false);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: fieldset(id: 'tree-set', [
+            legend([
+              SdkTree(
+                id: 'legend-tree',
+                label: 'Legend',
+                controller: legendTree,
+              ),
+            ]),
+            SdkTree(id: 'inside', label: 'Folders', controller: tree),
+            SdkTree(id: 'skip', label: 'Skip', controller: skip),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      final set = el('tree-set') as web.HTMLFieldSetElement;
+      set.disabled = true;
+      await pumpEventQueue();
+      expect(el('inside').getAttribute('aria-disabled'), 'true');
+      final a = el('inside-a'), b = el('inside-b');
+      expect(a.matches('[data-disabled][aria-disabled=true]'), true);
+      expect(a.tabIndex, 0);
+      expect(el('skip-y').tabIndex, -1);
+      expect(el('legend-tree').hasAttribute('data-disabled'), false);
+      a.focus();
+      a.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'ArrowDown', bubbles: true),
+        ),
+      );
+      await pumpEventQueue();
+      expect(tree.active, 'b');
+      expect(web.document.activeElement, b);
+      for (final part in ['indicator', 'checkbox', 'label']) {
+        (b.querySelector('[data-slot=tree-$part]') as web.HTMLElement).click();
+      }
+      expect(tree.expanded, isEmpty);
+      expect(tree.selected, isEmpty);
+      expect(tree.checkState('b'), CheckState.unchecked);
+      Future<AgentStatus> expand() async => (await registry.act([
+        AgentStep('Folders', 'expand', ['b']),
+      ])).status;
+      expect(await expand(), AgentStatus.unavailable);
+      set.disabled = false;
+      await pumpEventQueue();
+      expect(el('inside').hasAttribute('data-disabled'), false);
+      expect(el('skip-y').tabIndex, 0);
+      expect(await expand(), AgentStatus.completed);
+      expect(tree.expanded, ['b']);
+    },
+  );
+
   testClient('closed groups can inherit or override mounting and page search', (
     tester,
   ) async {

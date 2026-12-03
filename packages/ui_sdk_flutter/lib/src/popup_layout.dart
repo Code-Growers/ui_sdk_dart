@@ -140,25 +140,20 @@ class PopupSurfaceLayout extends StatelessWidget {
   final Widget? arrow;
   @override
   Widget build(BuildContext context) {
-    if (layout.sheet) {
-      return Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: CustomSingleChildLayout(delegate: layout, child: child),
-      );
-    }
-    if (arrow == null)
-      return CustomSingleChildLayout(delegate: layout, child: child);
-    return CustomMultiChildLayout(
-      delegate: _ArrowLayout(layout, arrowPadding),
-      children: [
-        LayoutId(id: 0, child: child),
-        LayoutId(
-          id: 1,
-          child: ExcludeSemantics(child: IgnorePointer(child: arrow!)),
-        ),
-      ],
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: layout.sheet || arrow == null
+          ? CustomSingleChildLayout(delegate: layout, child: child)
+          : CustomMultiChildLayout(
+              delegate: _ArrowLayout(layout, arrowPadding),
+              children: [
+                LayoutId(id: 0, child: child),
+                LayoutId(
+                  id: 1,
+                  child: ExcludeSemantics(child: IgnorePointer(child: arrow!)),
+                ),
+              ],
+            ),
     );
   }
 }

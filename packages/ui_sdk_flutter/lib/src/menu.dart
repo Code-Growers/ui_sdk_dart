@@ -607,7 +607,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
               rtl,
               sheet,
               widget,
-              sheet ? MediaQuery.viewInsetsOf(context).bottom : 0,
+              MediaQuery.viewInsetsOf(context).bottom,
             ),
             children: [
               for (var depth = 0; depth <= c.path.length; depth++)

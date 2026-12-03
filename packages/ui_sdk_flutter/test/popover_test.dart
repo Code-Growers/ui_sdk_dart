@@ -4,6 +4,70 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final kind in ['popover', 'popover with arrow', 'menu with arrow']) {
+    testWidgets(
+      '$kind flips above its anchor when the keyboard covers the preferred side',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetViewInsets);
+
+        const arrow = SizedBox(key: ValueKey('arrow'), width: 10, height: 6);
+        final widget = kind == 'menu with arrow'
+            ? SdkMenu(
+                label: 'Open',
+                gap: 4,
+                controller: SdkMenuController(const [
+                  MenuEntry('one', 'First'),
+                  MenuEntry('two', 'Second'),
+                ]),
+                presentation: PopupPresentation.popover,
+                arrowBuilder: (_) => arrow,
+              )
+            : SdkPopover(
+                label: 'Preview',
+                trigger: 'Open',
+                controller: PopoverController<void, void>(),
+                arrow: kind == 'popover with arrow' ? arrow : null,
+                content: (_) =>
+                    const SizedBox(height: 60, child: Text('First')),
+              );
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Center(child: widget),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final trigger = find.text('Open');
+        final row = find.text('First');
+        await tester.tap(trigger);
+        await tester.pumpAndSettle();
+        final original = tester.getTopLeft(row).dy;
+        expect(original, greaterThan(tester.getBottomLeft(trigger).dy));
+        tester.view.viewInsets = const FakeViewPadding(bottom: 412);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getBottomLeft(row).dy,
+          lessThan(tester.getTopLeft(trigger).dy),
+        );
+        if (kind.endsWith('with arrow')) {
+          expect(
+            tester.getCenter(find.byKey(const ValueKey('arrow'))).dy,
+            closeTo(tester.getTopLeft(trigger).dy - 4, 1),
+          );
+        }
+        tester.view.resetViewInsets();
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(row).dy, closeTo(original, 1));
+      },
+    );
+  }
+
   testWidgets(
     'a touch focuses the popup, hover leaves focus in place, and keyboard opens the editor',
     (tester) async {

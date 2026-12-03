@@ -5,7 +5,7 @@ import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 import 'portal.dart';
 import 'document_scroll_lock.dart';
 import 'viewport.dart'
-    show PopupKeyboardViewport, focusSheetFieldOnTouch, usesIOSTouchFocus;
+    show PopupKeyboardViewport, focusSheetFieldOnTouch, isIOS;
 
 import 'dart:async';
 
@@ -249,7 +249,10 @@ class _ChoicePopup extends State<ChoicePopup> {
   void sync() {
     if (!mounted) return;
     final el = node.currentNode;
-    scrollLock.update(component.modal && (component.open || exiting));
+    scrollLock.update(
+      component.modal && (component.open || exiting),
+      modal: el,
+    );
     if (component.modal && el != null && el.isConnected) {
       final dialog = el as web.HTMLDialogElement;
       if (component.open &&
@@ -367,7 +370,7 @@ class _ChoicePopup extends State<ChoicePopup> {
               : 'position:fixed;z-index:1;inset:auto;margin:0;max-width:calc(100vw - 8px);max-height:50dvh;overflow:auto;box-sizing:border-box',
         },
         events: {
-          if (kIsWeb && component.open && component.sheet && usesIOSTouchFocus)
+          if (kIsWeb && component.open && component.sheet && isIOS)
             'touchend': (event) {
               if (swipeStart == null) focusSheetFieldOnTouch(event);
             },

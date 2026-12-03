@@ -10,7 +10,7 @@ import 'shortcuts.dart'
 import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 import 'document_scroll_lock.dart';
 import 'viewport.dart'
-    show PopupKeyboardViewport, focusSheetFieldOnTouch, usesIOSTouchFocus;
+    show PopupKeyboardViewport, focusSheetFieldOnTouch, isIOS;
 import 'controller_view.dart';
 import 'dom_tree.dart'
     show
@@ -477,7 +477,7 @@ class _Menu extends State<SdkMenu> {
     if (!mounted || !c.open) return;
     final layer =
         web.document.getElementById(layerId) as web.HTMLDialogElement?;
-    scrollLock.update(layer != null);
+    scrollLock.update(layer != null, modal: layer);
     if (layer != null && !layer.open) {
       modalLayer.show(layer, [?modalGroup]);
     }
@@ -1019,7 +1019,7 @@ class _Menu extends State<SdkMenu> {
               event,
               () => c.setOpen(false, reason: MenuReason.swipe),
             );
-          else if (c.open && usesIOSTouchFocus)
+          else if (c.open && isIOS)
             focusSheetFieldOnTouch(event);
         },
     },

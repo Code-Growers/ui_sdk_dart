@@ -12,7 +12,7 @@ import 'viewport.dart'
         PopupKeyboardViewport,
         focusSheetFieldOnTouch,
         measureOpeningViewport,
-        usesIOSTouchFocus;
+        isIOS;
 import 'primitive.dart' show SdkObservationScope;
 
 import 'dart:async';
@@ -229,7 +229,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (!mounted || !kIsWeb) return;
     final el = element;
     if (el == null) return;
-    scrollLock.update(c.isOpen || exiting ? component.modal || c.alert : false);
+    scrollLock.update(
+      (c.isOpen || exiting) && (component.modal || c.alert),
+      modal: el,
+    );
     if (c.isOpen) {
       if (!_openDialogs.contains(this)) {
         if (_openDialogs.isEmpty)
@@ -576,7 +579,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               'aria-describedby': '$id-description',
           },
           events: {
-            if (kIsWeb && c.isOpen && sheetSurface && usesIOSTouchFocus)
+            if (kIsWeb && c.isOpen && sheetSurface && isIOS)
               'touchend': (event) {
                 if (c case DrawerController(dragging: true)) return;
                 if (drag == null) focusSheetFieldOnTouch(event);

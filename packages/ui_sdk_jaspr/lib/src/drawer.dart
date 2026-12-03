@@ -651,7 +651,7 @@ class _ScrollSheetState extends State<_ScrollSheet> {
           attributes: {
             'data-slot': 'drawer-surface',
             'style':
-                'position:absolute;top:calc(100% - ${minimum}px);width:100%;height:${largest}px;box-sizing:border-box;pointer-events:auto;background:Canvas;color:CanvasText;overflow-y:${near(c.extent, largest) ? "auto" : "hidden"}',
+                'position:absolute;top:calc(100% - ${minimum}px);width:100%;height:${largest}px;box-sizing:border-box;pointer-events:auto;background:Canvas;color:CanvasText;overscroll-behavior:auto;overflow-y:${near(c.extent, largest) ? "auto" : "hidden"}',
           },
           component.children,
         ),

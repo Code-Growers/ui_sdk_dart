@@ -9,6 +9,14 @@ void ensureHiddenPartsStyle(web.Element? element) {
 ''');
 }
 
+void ensureScrollGuardStyle(web.Element element) {
+  _installStyle(element, 'data-ui-sdk-scroll-guard', '''
+@layer ui-sdk {
+  [data-scroll-guard], [data-scroll-guard] * { overscroll-behavior: contain }
+}
+''');
+}
+
 void ensureBackdropStyle(web.Element element) {
   _installStyle(element, 'data-ui-sdk-backdrop-reset', r'''
 @layer ui-sdk {

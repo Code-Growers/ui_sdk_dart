@@ -169,7 +169,7 @@ void measureOpeningViewport(web.Window view) {
 }
 
 // iPadOS desktop mode reports a Mac but still has a touch keyboard.
-bool get usesIOSTouchFocus {
+bool get isIOS {
   final nav = web.window.navigator;
   return RegExp('iP(hone|ad|od)').hasMatch(nav.platform) ||
       nav.platform == 'MacIntel' && nav.maxTouchPoints > 1;

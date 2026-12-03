@@ -2,6 +2,9 @@ import 'dart:async' show Timer;
 
 import 'package:universal_web/web.dart' as web;
 
+import 'modal_touch_guard.dart';
+import 'viewport.dart' show isIOS;
+
 typedef _ScrollMetrics = ({
   web.HTMLElement scroller,
   double gutter,
@@ -11,6 +14,7 @@ typedef _ScrollMetrics = ({
 /// Holds the document scroll position while a modal is presented. Nested
 /// layers share the first holder's measurement and the last holder restores it.
 class DocumentScrollLock {
+  final _guard = ModalTouchGuard();
   static final _holders = <DocumentScrollLock>{};
   static final _restore = <void Function()>[];
 
@@ -52,11 +56,12 @@ class DocumentScrollLock {
     );
   }
 
-  void update(bool active) {
+  void update(bool active, {web.HTMLElement? modal}) {
     if (!active) {
       release();
       return;
     }
+    _guard.update(modal != null && isIOS ? modal : null);
     if (!_holders.add(this) || _holders.length != 1) return;
     final (scroller: scroller, gutter: gutter, padding: pad) =
         _early ?? _measure();
@@ -92,6 +97,7 @@ class DocumentScrollLock {
   }
 
   void release() {
+    _guard.update(null);
     if (!_holders.remove(this) || _holders.isNotEmpty) return;
     for (final restore in _restore.reversed) {
       restore();

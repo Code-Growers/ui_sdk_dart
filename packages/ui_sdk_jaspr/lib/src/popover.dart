@@ -12,7 +12,7 @@ import 'dom_tree.dart';
 import 'portal.dart';
 import 'document_scroll_lock.dart';
 import 'viewport.dart'
-    show PopupKeyboardViewport, focusSheetFieldOnTouch, usesIOSTouchFocus;
+    show PopupKeyboardViewport, focusSheetFieldOnTouch, isIOS;
 import 'primitive.dart' show SdkObservationScope;
 import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 
@@ -339,7 +339,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     if (!mounted || !kIsWeb) return;
     final el = panel;
     if (el == null) return;
-    scrollLock.update(modal && (c.isOpen || exiting));
+    scrollLock.update(modal && (c.isOpen || exiting), modal: el);
     if (c.isOpen && !shown) {
       shown = true;
       _openPopovers.add(this);
@@ -794,7 +794,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                 : 'position:fixed;inset:auto;margin:0',
           },
           events: {
-            if (kIsWeb && c.isOpen && sheet && usesIOSTouchFocus)
+            if (kIsWeb && c.isOpen && sheet && isIOS)
               'touchend': (event) {
                 if (dragStart == null) focusSheetFieldOnTouch(event);
               },

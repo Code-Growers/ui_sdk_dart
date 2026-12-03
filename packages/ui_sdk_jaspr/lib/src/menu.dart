@@ -676,6 +676,15 @@ class _Menu extends State<SdkMenu> {
 
   @override
   void dispose() {
+    if (kIsWeb &&
+        c.open &&
+        component.returnFocus &&
+        (component.shouldRestoreFocus?.call() ?? true)) {
+      returnPath.restoreOnUnmount(
+        selector: component.finalFocusSelector,
+        resolveChosen: component.finalFocusTarget?.call,
+      );
+    }
     returnPath.close();
     keyboard.dispose();
     detachView();

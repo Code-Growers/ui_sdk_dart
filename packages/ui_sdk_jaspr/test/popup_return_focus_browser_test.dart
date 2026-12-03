@@ -17,6 +17,57 @@ void main() {
       (true, false),
     ]) {
       testClient(
+        'removing an open popup honors final focus (menu=$isMenu, sheet=$sheet, return=$returnFocus)',
+        (tester) async {
+          final menu = SdkMenuController(const [MenuEntry('one', 'One')]);
+          final date = DatePickerController();
+          final presentation = sheet
+              ? PopupPresentation.sheet
+              : PopupPresentation.popover;
+          var visible = true;
+          late void Function() remove;
+          tester.pumpComponent(
+            StatefulBuilder(
+              builder: (_, setState) {
+                remove = () => setState(() => visible = false);
+                return div([
+                  button(id: 'destination', [.text('Destination')]),
+                  if (visible && isMenu)
+                    SdkMenu(
+                      id: 'p',
+                      label: 'Options',
+                      controller: menu,
+                      presentation: presentation,
+                      returnFocus: returnFocus,
+                      finalFocusSelector: '#destination',
+                    )
+                  else if (visible)
+                    SdkDatePicker(
+                      id: 'p',
+                      label: 'Day',
+                      controller: date,
+                      presentation: presentation,
+                      returnFocus: returnFocus,
+                      finalFocusSelector: '#destination',
+                    ),
+                ]);
+              },
+            ),
+          );
+          await pumpEventQueue();
+          if (isMenu) {
+            menu.setOpen(true);
+          } else {
+            date.setOpen(true);
+          }
+          await pumpEventQueue();
+          expect(web.document.activeElement, isNot(web.document.body));
+          remove();
+          await pumpEventQueue();
+          expect(web.document.activeElement?.id == 'destination', returnFocus);
+        },
+      );
+      testClient(
         'menu and date picker honor the final focus policy (menu=$isMenu, sheet=$sheet, return=$returnFocus)',
         (tester) async {
           final menu = SdkMenuController(const [MenuEntry('one', 'One')]);

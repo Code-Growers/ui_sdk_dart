@@ -223,6 +223,12 @@ class _PickerState extends State<SdkDatePicker> {
 
   @override
   void dispose() {
+    if (kIsWeb && c.isOpen && component.returnFocus) {
+      returnPath.restoreOnUnmount(
+        selector: component.finalFocusSelector,
+        resolveChosen: component.finalFocusTarget?.call,
+      );
+    }
     returnPath.close();
     c.removeListener(syncFocus);
     if (kIsWeb) {

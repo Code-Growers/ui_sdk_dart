@@ -3,12 +3,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
-  for (final family in ['dialog', 'nonmodal dialog', 'popover']) {
+  for (final family in [
+    'dialog',
+    'nonmodal dialog',
+    'popover',
+    'menu',
+    'date picker',
+  ]) {
     for (final replacement in ['none', 'popup', 'field']) {
       testWidgets(
         'removing an open $family honors final focus (replacement=$replacement)',
         (tester) async {
           final first = PopoverController<void, void>();
+          final menu = SdkMenuController(const [MenuEntry('one', 'Option')]);
+          final date = DatePickerController();
+          addTearDown(menu.dispose);
           final next = DialogController<void, void>(initialOpen: true);
           final editor = FocusNode(),
               successor = FocusNode(),
@@ -33,7 +42,19 @@ void main() {
                           focusNode: destination,
                           child: const Text('Destination'),
                         ),
-                        if (visible && family == 'popover')
+                        if (visible && family == 'menu')
+                          SdkMenu(
+                            controller: menu,
+                            label: 'Options',
+                            finalFocus: destination,
+                          )
+                        else if (visible && family == 'date picker')
+                          SdkDatePicker(
+                            controller: date,
+                            label: 'Date',
+                            finalFocus: destination,
+                          )
+                        else if (visible && family == 'popover')
                           SdkPopover<void, void>(
                             controller: first,
                             label: 'Preview',
@@ -69,9 +90,21 @@ void main() {
               ),
             ),
           );
-          first.open();
+          if (family == 'menu') {
+            menu.setOpen(true);
+          } else if (family == 'date picker') {
+            date.setOpen(true);
+          } else {
+            first.open();
+          }
           await tester.pumpAndSettle();
-          expect(editor.hasPrimaryFocus, isTrue);
+          if (family == 'menu') {
+            expect(find.text('Option'), findsOneWidget);
+          } else if (family == 'date picker') {
+            expect(find.byType(SdkCalendar), findsOneWidget);
+          } else {
+            expect(editor.hasPrimaryFocus, isTrue);
+          }
           rebuild(() => visible = false);
           if (replacement == 'field') {
             WidgetsBinding.instance.addPostFrameCallback(

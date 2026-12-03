@@ -204,6 +204,9 @@ class _PickerState extends State<SdkDatePicker> {
 
   @override
   void dispose() {
+    if (c.isOpen && widget.returnFocus) {
+      returnPath.restoreOnUnmount(widget.finalFocus);
+    }
     returnPath.close();
     observation.dispose();
     detach(c);

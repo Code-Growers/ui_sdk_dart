@@ -51,6 +51,23 @@ class PopupReturnPath {
     _bound.add(panel);
   }
 
+  void restoreOnUnmount({
+    String? selector,
+    web.HTMLElement? Function()? resolveChosen,
+  }) {
+    if (_bound.isEmpty) return;
+    final active = web.document.activeElement;
+    final panel =
+        _bound.where((el) => el.contains(active)).firstOrNull ?? _bound.first;
+    PopupFocusOrder.restoreOnUnmount(
+      panel,
+      anchor,
+      selector,
+      resolveChosen: resolveChosen,
+      path: this,
+    );
+  }
+
   void close() {
     if (_bound.isEmpty) return;
     for (final panel in _bound) {

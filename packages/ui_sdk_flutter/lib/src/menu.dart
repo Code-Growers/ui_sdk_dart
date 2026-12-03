@@ -371,6 +371,11 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    if (c.open &&
+        widget.returnFocus &&
+        (widget.shouldRestoreFocus?.call() ?? true)) {
+      returnPath.restoreOnUnmount(widget.finalFocus);
+    }
     detachView();
     WidgetsBinding.instance.removeObserver(this);
     pointer.dispose();

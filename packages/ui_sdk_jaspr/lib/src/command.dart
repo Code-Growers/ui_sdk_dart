@@ -129,7 +129,7 @@ class SdkCommand extends StatelessComponent {
               },
             },
             [
-              for (final group in c.groups.entries)
+              for (final group in c.resultGroups)
                 if (group.key case final name?)
                   div(
                     attributes: {

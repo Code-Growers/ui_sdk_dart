@@ -156,7 +156,7 @@ class _Command extends State<SdkCommand> {
             },
           ),
         ),
-        for (final group in c.groups.entries) ...[
+        for (final group in c.resultGroups) ...[
           if (group.key case final name?)
             Semantics(header: true, child: Text(name)),
           for (final i in group.value) option(i),

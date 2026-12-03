@@ -39,6 +39,7 @@ class CommandController with ControllerNotifications {
     List<CommandItem> items, {
     this.emptyItems,
     this.filter = CommandFilter.fuzzy,
+    this.filterItem,
     this.autoHighlight = true,
     this.loop = true,
     this.onAction,
@@ -188,6 +189,10 @@ class CommandController with ControllerNotifications {
 
   final List<CommandItem>? emptyItems;
   final CommandFilter filter;
+
+  /// Overrides [filter] for nonblank queries. Return a positive numeric score
+  /// to rank a match, or a boolean to keep or hide it in its original order.
+  final Object Function(CommandItem item, String query)? filterItem;
   final bool autoHighlight, loop;
   final FutureOr<void> Function(String value)? onAction;
   final void Function(ValueChange<String, CommandReason>)? onQueryChange;
@@ -202,33 +207,81 @@ class CommandController with ControllerNotifications {
   final _actions = <String, ButtonAction>{};
   bool pending(String value) => _actions[value]?.pending ?? false;
   Object? error(String value) => _actions[value]?.error;
-  List<CommandItem> get results {
+  num _matchScore(CommandItem item, String needle) {
+    if (query.trim().isEmpty) return 1;
+    if (filterItem case final custom?) {
+      final match = custom(item, query);
+      return switch (match) {
+        num score => score,
+        bool keep => keep ? 1 : 0,
+        _ => throw ArgumentError.value(
+          match,
+          'filterItem',
+          'Expected a score or a boolean',
+        ),
+      };
+    }
+    switch (filter) {
+      case CommandFilter.fuzzy:
+        return item.keywords.fold(
+          commandScore(item.label, needle),
+          (best, keyword) =>
+              math.max(best, .95 * commandScore(keyword, needle)),
+        );
+      case CommandFilter.contains:
+      case CommandFilter.startsWith:
+        bool matches(String text) => filter == CommandFilter.contains
+            ? foldText(text).contains(needle)
+            : foldText(text).startsWith(needle);
+        return matches(item.label) || item.keywords.any(matches) ? 1 : 0;
+      case CommandFilter.none:
+        return 1;
+    }
+  }
+
+  /// Each named group ranks by its best match. Ungrouped commands rank separately.
+  List<MapEntry<String?, List<CommandItem>>> get resultGroups {
     final source =
         _stack.lastOrNull?.$1.children ??
         (query.isEmpty ? emptyItems : null) ??
         items;
-    final ranked = <(CommandItem, double, int)>[];
-    final q = foldText(query.trim());
-    for (final (i, item) in source.indexed) {
-      double score(String label) => switch (filter) {
-        CommandFilter.fuzzy => commandScore(label, q),
-        CommandFilter.none => 1,
-        CommandFilter.contains => foldText(label).contains(q) ? 1 : 0,
-        CommandFilter.startsWith => foldText(label).startsWith(q) ? 1 : 0,
-      };
-      final weight = item.keywords.fold(
-        score(item.label),
-        (best, k) => math.max(best, .95 * score(k)),
-      );
-      if (weight > 0) ranked.add((item, weight, i));
+    final needle = foldText(query.trim());
+    final sections =
+        <Object, List<({CommandItem item, num score, int index})>>{};
+    final order = <Object, int>{};
+    for (final (index, item) in source.indexed) {
+      final key = item.group ?? index;
+      order.putIfAbsent(key, () => index);
+      final score = _matchScore(item, needle);
+      if (score > 0) {
+        (sections[key] ??= []).add((item: item, score: score, index: index));
+      }
     }
-    ranked.sort(
-      (a, b) => a.$2 == b.$2 ? a.$3.compareTo(b.$3) : b.$2.compareTo(a.$2),
-    );
-    final groups = <String?, List<CommandItem>>{};
-    for (final (item, _, _) in ranked) (groups[item.group] ??= []).add(item);
-    return [for (final group in groups.values) ...group];
+    for (final rows in sections.values) {
+      rows.sort(
+        (a, b) => a.score == b.score
+            ? a.index.compareTo(b.index)
+            : b.score.compareTo(a.score),
+      );
+    }
+    final keys = sections.keys.toList()
+      ..sort((a, b) {
+        final byScore = sections[b]!.first.score.compareTo(
+          sections[a]!.first.score,
+        );
+        return byScore != 0 ? byScore : order[a]!.compareTo(order[b]!);
+      });
+    return [
+      for (final key in keys)
+        MapEntry(key is String ? key : null, [
+          for (final row in sections[key]!) row.item,
+        ]),
+    ];
   }
+
+  List<CommandItem> get results => [
+    for (final section in resultGroups) ...section.value,
+  ];
 
   Map<String?, List<CommandItem>> get groups {
     final groups = <String?, List<CommandItem>>{};

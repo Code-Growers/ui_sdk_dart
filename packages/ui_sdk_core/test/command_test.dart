@@ -5,6 +5,58 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'custom search ranks groups and standalone commands with stable ties',
+    () {
+      final inputs = <String>[];
+      final command = CommandController(
+        const [
+          CommandItem('a', 'First'),
+          CommandItem('b', 'Second', group: 'Tools'),
+          CommandItem('c', 'Third', group: 'Tools'),
+          CommandItem('d', 'Fourth'),
+          CommandItem('e', 'Fifth'),
+        ],
+        filterItem: (item, query) {
+          inputs.add(query);
+          return switch (item.value) {
+            'a' || 'c' => 3,
+            'b' => true,
+            'd' => 4,
+            _ => false,
+          };
+        },
+      );
+      Iterable<String> ids() => command.results.map((item) => item.value);
+      expect(ids(), ['a', 'b', 'c', 'd', 'e']);
+      command.search('  ');
+      expect(inputs, isEmpty);
+      command.search(' É ');
+      expect(ids(), ['d', 'a', 'c', 'b']);
+      expect(command.resultGroups.map((s) => s.key), [null, null, 'Tools']);
+      expect(inputs.toSet(), {' É '});
+      expect(command.active, 'd');
+      command.move(1);
+      expect(command.active, 'a');
+      command.move(1);
+      expect(command.active, 'c');
+    },
+  );
+
+  test(
+    'literal filters give a keyword match the same weight as a label match',
+    () {
+      for (final filter in [CommandFilter.contains, CommandFilter.startsWith]) {
+        final command = CommandController(const [
+          CommandItem('key', 'Make', keywords: ['Build']),
+          CommandItem('label', 'Build project'),
+        ], filter: filter);
+        command.search('bui');
+        expect(command.results.map((item) => item.value), ['key', 'label']);
+      }
+    },
+  );
+
+  test(
     'runs resolve visible commands before approval and recheck the key',
     () async {
       const commands = [

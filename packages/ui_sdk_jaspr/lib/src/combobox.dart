@@ -40,6 +40,9 @@ class SdkCombobox extends StatelessComponent {
     this.labelledBy,
     this.chipsLabel,
     this.chipsLabelledBy,
+    this.collapseChips = false,
+    this.chipEditorMinWidth = 64,
+    this.chipsOverflowLabel,
     this.side = PopupSide.bottom,
     this.gap = 4,
     this.alignOffset = 0,
@@ -69,7 +72,7 @@ class SdkCombobox extends StatelessComponent {
     this.keepClearMounted = false,
     this.announcement,
     this.removalAnnouncement,
-  });
+  }) : assert(chipEditorMinWidth >= 0 && chipEditorMinWidth < double.infinity);
   final String? container;
   final void Function(bool)? onOpenChangeComplete;
   final PopupPresentation presentation;
@@ -84,6 +87,9 @@ class SdkCombobox extends StatelessComponent {
   final PopupAlign align;
   final String id, label;
   final String? labelledBy, chipsLabel, chipsLabelledBy;
+  final bool collapseChips;
+  final double chipEditorMinWidth;
+  final String Function(List<String> hiddenLabels)? chipsOverflowLabel;
   final SuggestionsController controller;
   final Component Function(ComboboxValue)? valueBuilder;
   final int? maxLabels;
@@ -132,6 +138,16 @@ class SdkCombobox extends StatelessComponent {
       c.pressTrigger(highlightLast: highlightLast);
     }
 
+    final compactChips = collapseChips && c is ComboboxController && c.multiple;
+    int? visibleChipCount() => compactChips
+        ? int.tryParse(
+            web.document
+                    .getElementById('$id-chips')
+                    ?.getAttribute('data-visible-chips') ??
+                '',
+          )
+        : null;
+
     String chipId(String value) => '$id-chip-${Uri.encodeComponent(value)}';
     void focusChip(String? value) {
       final target = web.document.getElementById(
@@ -165,6 +181,9 @@ class SdkCombobox extends StatelessComponent {
       disabled: c.disabled,
       attributes: {
         'role': 'combobox',
+        if (compactChips && !mirror)
+          'style':
+              'flex:1 1 0;width:0;min-width:min(100%,${chipEditorMinWidth}px);box-sizing:border-box',
         'aria-label': label,
         if (labelledBy != null) 'aria-labelledby': labelledBy!,
         'aria-expanded': '${c.isOpen}',
@@ -220,6 +239,7 @@ class SdkCombobox extends StatelessComponent {
             final input = k.currentTarget as web.HTMLInputElement;
             final chip = c.chipFromEditor(
               k.key,
+              visibleCount: visibleChipCount(),
               rtl: web.window.getComputedStyle(input).direction == 'rtl',
               atStart: input.selectionStart == 0 && input.selectionEnd == 0,
             );
@@ -279,64 +299,71 @@ class SdkCombobox extends StatelessComponent {
                 fieldLabelledBy: labelledBy,
                 label: chipsLabel,
                 labelledBy: chipsLabelledBy,
-                children: [
-                  for (final o in c.selectedOptions)
-                    div(
-                      key: ValueKey(o.value),
-                      id: chipId(o.value),
+                id: '$id-chips',
+                options: c.selectedOptions,
+                inlineEditor: compactChips
+                    ? editor(false, sheet, key: editorKey)
+                    : null,
+                reserve: chipEditorMinWidth,
+                overflowLabel: chipsOverflowLabel,
+                buildChip: (o, hidden) => div(
+                  key: ValueKey(o.value),
+                  id: chipId(o.value),
+                  attributes: {
+                    'role': 'group',
+                    if (hidden) 'hidden': '',
+                    if (compactChips) 'style': 'flex:none;white-space:nowrap',
+                    'aria-label': o.label,
+                    'tabindex': '-1',
+                    'data-value': o.value,
+                    if (c.disabled) 'aria-disabled': 'true',
+                    if (c.disabled || c.readOnly) 'data-disabled': '',
+                  },
+                  events: {
+                    'focusout': (event) => leaveField(event, sheet),
+                    'keydown': (event) {
+                      final key = event as web.KeyboardEvent;
+                      if (!key.isComposing &&
+                          c.handleChipKey(
+                            o.value,
+                            key.key,
+                            visibleCount: visibleChipCount(),
+                            rtl:
+                                web.window
+                                    .getComputedStyle(
+                                      key.currentTarget as web.Element,
+                                    )
+                                    .direction ==
+                                'rtl',
+                            focus: focusChip,
+                          )) {
+                        key.preventDefault();
+                        key.stopPropagation();
+                      }
+                    },
+                  },
+                  [
+                    button(
+                      type: ButtonType.button,
+                      disabled: c.disabled || c.readOnly,
                       attributes: {
-                        'role': 'group',
-                        'aria-label': o.label,
+                        'aria-label': 'Remove ${o.label}',
                         'tabindex': '-1',
-                        'data-value': o.value,
-                        if (c.disabled) 'aria-disabled': 'true',
-                        if (c.disabled || c.readOnly) 'data-disabled': '',
                       },
                       events: {
-                        'focusout': (event) => leaveField(event, sheet),
-                        'keydown': (event) {
-                          final key = event as web.KeyboardEvent;
-                          if (!key.isComposing &&
-                              c.handleChipKey(
-                                o.value,
-                                key.key,
-                                rtl:
-                                    web.window
-                                        .getComputedStyle(
-                                          key.currentTarget as web.Element,
-                                        )
-                                        .direction ==
-                                    'rtl',
-                                focus: focusChip,
-                              )) {
-                            key.preventDefault();
-                            key.stopPropagation();
-                          }
+                        'pointerdown': (event) => event.preventDefault(),
+                        'mousedown': (event) => event.preventDefault(),
+                        'click': (_) {
+                          c.remove(o.value);
+                          focusChip(null);
                         },
                       },
-                      [
-                        button(
-                          type: ButtonType.button,
-                          disabled: c.disabled || c.readOnly,
-                          attributes: {
-                            'aria-label': 'Remove ${o.label}',
-                            'tabindex': '-1',
-                          },
-                          events: {
-                            'pointerdown': (event) => event.preventDefault(),
-                            'mousedown': (event) => event.preventDefault(),
-                            'click': (_) {
-                              c.remove(o.value);
-                              focusChip(null);
-                            },
-                          },
-                          [.text(o.label)],
-                        ),
-                      ],
+                      [.text(o.label)],
                     ),
-                ],
+                  ],
+                ),
               ),
-            editor(false, sheet, key: editorKey),
+            if (!compactChips) editor(false, sheet, key: editorKey),
             if (triggerLabel case final text?)
               button(
                 id: '$id-trigger',
@@ -569,12 +596,22 @@ class _ChipToolbar extends StatefulComponent {
     this.fieldLabelledBy,
     this.label,
     this.labelledBy,
-    required this.children,
+    required this.id,
+    required this.options,
+    required this.buildChip,
+    required this.reserve,
+    this.inlineEditor,
+    this.overflowLabel,
   });
+  final String id;
+  final List<SelectOption> options;
+  final Component Function(SelectOption, bool) buildChip;
+  final Component? inlineEditor;
+  final double reserve;
+  final String Function(List<String>)? overflowLabel;
   final GlobalNodeKey<web.HTMLInputElement> editor;
   final String fieldLabel;
   final String? fieldLabelledBy, label, labelledBy;
-  final List<Component> children;
 
   @override
   State<_ChipToolbar> createState() => _ChipToolbarState();
@@ -584,6 +621,123 @@ class _ChipToolbarState extends State<_ChipToolbar> {
   web.HTMLInputElement? observed;
   web.MutationObserver? observer;
   (String?, String?)? fieldName;
+
+  final root = GlobalNodeKey<web.HTMLElement>();
+  final overflow = GlobalNodeKey<web.HTMLElement>();
+  final widths = <web.Element, double>{};
+  final watched = <web.Element>{};
+  web.ResizeObserver? sizes;
+  int? visible, frame;
+  double? available;
+
+  void scheduleFit() {
+    frame ??= web.window.requestAnimationFrame(
+      ((num _) {
+        frame = null;
+        final el = root.currentNode;
+        if (!mounted ||
+            el == null ||
+            available == null ||
+            component.inlineEditor == null)
+          return;
+        final rows = el.querySelectorAll(':scope > [data-value]');
+        final gap =
+            double.tryParse(
+              web.window.getComputedStyle(el).columnGap.replaceAll('px', ''),
+            ) ??
+            0;
+        final next = comboboxChipsThatFit(
+          available: available!,
+          gap: gap,
+          reserve: component.reserve,
+          overflow: widths[overflow.currentNode] ?? 0,
+          widths: [for (var i = 0; i < rows.length; i++) widths[rows.item(i)]],
+        );
+        if (next != visible) {
+          final active = el.ownerDocument?.activeElement;
+          if (active != null) {
+            for (var i = next; i < rows.length; i++) {
+              if (rows.item(i)!.contains(active)) {
+                component.editor.currentNode?.focus(
+                  web.FocusOptions(preventScroll: true),
+                );
+                break;
+              }
+            }
+          }
+          setState(() => visible = next);
+        }
+      }).toJS,
+    );
+  }
+
+  @override
+  void didUpdateComponent(_ChipToolbar oldComponent) {
+    super.didUpdateComponent(oldComponent);
+    final count = visible;
+    if (!kIsWeb || count == null || component.inlineEditor == null) return;
+    final el = root.currentNode;
+    final chip = el?.ownerDocument?.activeElement?.closest('[data-value]');
+    if (chip == null || chip.parentElement != el) return;
+    final focused = chip.getAttribute('data-value');
+    if (component.options
+        .skip(count)
+        .any((option) => option.value == focused)) {
+      component.editor.currentNode?.focus(
+        web.FocusOptions(preventScroll: true),
+      );
+    }
+  }
+
+  void observeSizes() {
+    final el = root.currentNode;
+    final indicator = overflow.currentNode;
+    if (component.inlineEditor == null || el == null || indicator == null) {
+      sizes?.disconnect();
+      watched.clear();
+      widths.clear();
+      available = null;
+      visible = null;
+      return;
+    }
+    sizes ??= web.ResizeObserver(
+      ((JSArray<web.ResizeObserverEntry> entries, web.ResizeObserver _) {
+        for (final entry in entries.toDart) {
+          if (entry.target == el) {
+            available = entry.contentRect.width;
+          } else if (watched.contains(entry.target)) {
+            final width =
+                entry.borderBoxSize.toDart.firstOrNull?.inlineSize ??
+                entry.contentRect.width;
+            if (width > 0) widths[entry.target] = width;
+          }
+        }
+        scheduleFit();
+      }).toJS,
+    );
+    final rows = el.querySelectorAll(':scope > [data-value]');
+    final current = {
+      el,
+      indicator,
+      for (var i = 0; i < rows.length; i++) rows.item(i) as web.Element,
+    };
+    for (final old in watched.difference(current)) {
+      sizes!.unobserve(old);
+      widths.remove(old);
+    }
+    for (final added in current.difference(watched)) {
+      sizes!.observe(
+        added,
+        web.ResizeObserverOptions(
+          box: added == el ? 'content-box' : 'border-box',
+        ),
+      );
+    }
+    watched
+      ..clear()
+      ..addAll(current);
+    scheduleFit();
+  }
 
   void readName() {
     if (!mounted) return;
@@ -596,6 +750,7 @@ class _ChipToolbarState extends State<_ChipToolbar> {
 
   void bind() {
     if (!mounted) return;
+    observeSizes();
     final editor = component.editor.currentNode;
     if (editor == observed) return;
     observer?.disconnect();
@@ -620,20 +775,58 @@ class _ChipToolbarState extends State<_ChipToolbar> {
         fieldName ?? (component.fieldLabel, component.fieldLabelledBy);
     final ids =
         component.labelledBy ?? (component.label == null ? field.$2 : null);
+    final compact = component.inlineEditor != null;
+    final count = compact
+        ? (visible ?? component.options.length).clamp(
+            0,
+            component.options.length,
+          )
+        : component.options.length;
+    final hidden = [
+      for (final option in component.options.skip(count)) option.label,
+    ];
     return div(
+      key: root,
+      id: component.id,
       attributes: {
         'role': 'toolbar',
+        if (compact)
+          'style':
+              'display:flex;align-items:center;min-width:0;overflow:hidden',
+        if (compact) 'data-visible-chips': '$count',
         'aria-orientation': 'horizontal',
         'aria-label': component.label ?? field.$1 ?? component.fieldLabel,
         if (ids != null) 'aria-labelledby': ids,
       },
-      component.children,
+      [
+        for (final (index, option) in component.options.indexed)
+          component.buildChip(option, index >= count),
+        if (compact)
+          span(
+            key: overflow,
+            attributes: {
+              'data-slot': 'chips-overflow',
+              if (hidden.isEmpty) 'hidden': '',
+              'style':
+                  'flex:none;max-width:max(0px,calc(100% - ${component.reserve}px));overflow:hidden;white-space:nowrap',
+            },
+            [
+              .text(
+                component.overflowLabel?.call(List.unmodifiable(hidden)) ??
+                    '+${hidden.length} more',
+              ),
+            ],
+          ),
+        ?component.inlineEditor,
+      ],
     );
   }
 
   @override
   void dispose() {
     observer?.disconnect();
+    sizes?.disconnect();
+    if (frame case final id?) web.window.cancelAnimationFrame(id);
     super.dispose();
   }
 }

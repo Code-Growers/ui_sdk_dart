@@ -11,6 +11,94 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'overflow chips track container size, preserve values and skip hidden keyboard targets',
+    (tester) async {
+      final style = web.document.createElement('style') as web.HTMLStyleElement;
+      style.textContent = '#tags-chips {column-gap:4px} #tags-chips > [data-value] {width:50px} #tags-chips > [data-slot=chips-overflow] {width:40px}';
+      web.document.head!.append(style);
+      addTearDown(() => style.remove());
+      final c = ComboboxController(
+        const [
+          SelectOption('a', 'Alpha'),
+          SelectOption('b', 'Beta'),
+          SelectOption('c', 'Charlie'),
+        ],
+        multiple: true,
+        initial: ['a', 'b', 'c'],
+      );
+      tester.pumpComponent(
+        form(
+          id: 'outer',
+          attributes: {'style': 'width:300px'},
+          [
+            SdkCombobox(
+              id: 'tags',
+              label: 'Tags',
+              name: 'tags',
+              controller: c,
+              collapseChips: true,
+              chipsOverflowLabel: (labels) => labels.join(', '),
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final outer = web.document.getElementById('outer') as web.HTMLFormElement;
+      final editor =
+          web.document.getElementById('tags-input') as web.HTMLInputElement;
+      final toolbar = web.document.getElementById('tags-chips')!;
+      final overflow = toolbar.querySelector(
+        '[data-slot=chips-overflow]',
+      ) as web.HTMLElement;
+      Future<void> size(int width, int expected) async {
+        outer.style.width = '${width}px';
+        for (var i = 0; i < 80; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          if (toolbar.getAttribute('data-visible-chips') == '$expected') break;
+        }
+        expect(toolbar.getAttribute('data-visible-chips'), '$expected');
+        expect(
+          toolbar.querySelectorAll('[data-value]:not([hidden])').length,
+          expected,
+        );
+      }
+
+      void press(String key) => web.document.activeElement!.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+        ),
+      );
+      await size(300, 3);
+      expect(overflow.hidden, true);
+      await size(220, 2);
+      expect(overflow.textContent, 'Charlie');
+      expect(web.FormData(outer).getAll('tags').toDart.length, 3);
+      editor.focus();
+      press('ArrowLeft');
+      expect(web.document.activeElement?.id, 'tags-chip-b');
+      c.setValue(['c', 'a', 'b']);
+      await pumpEventQueue();
+      expect(web.document.activeElement, editor);
+      press('ArrowLeft');
+      expect(web.document.activeElement?.id, 'tags-chip-a');
+      await size(140, 0);
+      expect(web.document.activeElement, editor);
+      expect(overflow.textContent, 'Charlie, Alpha, Beta');
+      press('ArrowLeft');
+      expect(web.document.activeElement, editor);
+      c.setValue(['c', 'a']);
+      await size(300, 2);
+      expect(overflow.hidden, true);
+      press('ArrowLeft');
+      expect(web.document.activeElement?.id, 'tags-chip-a');
+      press('Delete');
+      await size(300, 1);
+      expect(c.selected, ['c']);
+    },
+  );
+
+  testClient(
     'custom value content follows committed chips and refreshed labels',
     (tester) async {
       final c = ComboboxController(

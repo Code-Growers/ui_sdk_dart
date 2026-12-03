@@ -8,6 +8,46 @@ const items = [
 ];
 void main() {
   test(
+    'an arrow opening autocomplete places a highlight without filling the editor',
+    () {
+      const rows = [
+        SelectOption('off', 'Bran', disabled: true),
+        SelectOption('br', 'Bravo'),
+        SelectOption('bi', 'Brisk'),
+      ];
+      for (final held in [false, true]) {
+        for (final key in ['ArrowDown', 'ArrowUp']) {
+          final changes = <String>[];
+          final c = AutocompleteController(
+            rows,
+            initial: 'Br',
+            inlineComplete: true,
+            controlledOpen: held ? false : null,
+            onQueryChange: (event) => changes.add(event.value),
+          );
+          c.handleKey(key);
+          if (held) {
+            expect(c.active, isNull);
+            c.syncOpen(true);
+          }
+          expect(c.active, key == 'ArrowDown' ? 'br' : 'bi');
+          expect(c.query, 'Br');
+          expect(changes, isEmpty);
+          c.handleKey(key);
+          expect(c.query, key == 'ArrowDown' ? 'Brisk' : 'Bravo');
+          expect(c.completionStart, 2);
+          expect(changes, [c.query]);
+        }
+      }
+      final manual = AutocompleteController(rows, initial: 'Br');
+      manual.handleKey('ArrowDown');
+      expect(manual.active, isNull);
+      manual.handleKey('ArrowDown');
+      expect(manual.active, 'br');
+    },
+  );
+
+  test(
     'autocomplete reopens on the typed query, including a provisional inline suffix',
     () {
       const rows = [

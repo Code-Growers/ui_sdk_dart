@@ -534,7 +534,7 @@ abstract class SuggestionsController with ControllerNotifications {
     );
     if (step != null) {
       if (!isOpen && (step.edge || step.delta.abs() != 1)) return false;
-      if (!isOpen && this is ComboboxController) {
+      if (!isOpen) {
         _show(SuggestionReason.navigate, highlightLast: step.delta < 0);
         return true;
       }
@@ -1176,6 +1176,10 @@ class AutocompleteController extends SuggestionsController {
   String get textOnDismiss => query;
   @override
   String get _popupSearch => _typed;
+  @override
+  bool _preferOpeningHighlight(bool? last) =>
+      last == false && filterQuery.isNotEmpty;
+
   @override
   void dismiss({
     bool escape = false,

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'controller.dart';
-import 'action.dart' show popupResultFuture, awaitsAction;
+import 'action.dart'
+    show PopupOpenSignal, popupResultFuture, popupSessionResult, awaitsAction;
 import 'observation.dart';
 
 enum PopupReason {
@@ -26,6 +27,11 @@ class PopupResult<R> {
   const PopupResult(this.reason, this.value);
   final PopupReason reason;
   final R? value;
+
+  /// The settled result for an opening whose signal was already cancelled.
+  static Future<PopupResult<T>> cancelledOpening<T>() => popupResultFuture(
+    Future.value(PopupResult<T>(PopupReason.imperative, null)),
+  );
 }
 
 class DialogController<P, R> with ControllerNotifications {
@@ -262,15 +268,22 @@ class DialogController<P, R> with ControllerNotifications {
   /// A vetoed opening returns null. Repeat opens share the active close result.
   Future<PopupResult<R>>? open({
     P? payload,
+    PopupOpenSignal? signal,
     PopupReason reason = PopupReason.imperative,
   }) {
     final trigger = _nextTrigger;
     _nextTrigger = null;
+    if (signal?.cancelled == true) return PopupResult.cancelledOpening<R>();
     final existing = _session;
     if (existing != null) {
       if (payload != null || trigger != null)
         _setPayload(payload, reason, trigger: trigger);
-      return popupResultFuture(existing.future);
+      return popupSessionResult(
+        existing,
+        signal: signal,
+        requestClose: () =>
+            withChangeSource(ChangeSource.programmatic, () => close()),
+      );
     }
     if (_changing || !_request(true, reason)) return null;
     final session = _requestedSession ?? Completer<PopupResult<R>>();
@@ -290,7 +303,12 @@ class DialogController<P, R> with ControllerNotifications {
       _trigger = trigger;
       notifyListeners();
     }
-    return popupResultFuture(session.future);
+    return popupSessionResult(
+      session,
+      signal: signal,
+      requestClose: () =>
+          withChangeSource(ChangeSource.programmatic, () => close()),
+    );
   }
 
   void setPayload(P? next) => _setPayload(next, PopupReason.imperative);

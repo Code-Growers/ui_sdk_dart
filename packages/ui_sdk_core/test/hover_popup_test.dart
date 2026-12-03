@@ -3,6 +3,35 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'expired requests preserve a scheduled popover and the open tooltip in a group',
+    () async {
+      final expired = PopupOpenSignal()..cancel();
+      final hover = PopoverController<String, void>(
+        openOnHover: true,
+        delay: Duration.zero,
+      );
+      hover.enterTrigger(payload: 'hover');
+      final skipped = hover.open(signal: expired, payload: 'stale');
+      expect(hover.isOpen, isFalse);
+      await Future<void>.delayed(Duration.zero);
+      expect(hover.payload, 'hover');
+      expect((await skipped!).reason, PopupReason.imperative);
+      final group = TooltipGroup(),
+          first = TooltipController<void>(group: group),
+          second = TooltipController<void>(group: group);
+      first.focusTrigger();
+      expect(
+        (await second.open(signal: expired)!).reason,
+        PopupReason.imperative,
+      );
+      expect((first.isOpen, second.isOpen), (true, false));
+      hover.unmount();
+      first.unmount();
+      second.unmount();
+    },
+  );
+
+  test(
     'only committed opens warm a group and unmounting clears the current tooltip',
     () {
       final group = TooltipGroup();

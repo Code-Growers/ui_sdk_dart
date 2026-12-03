@@ -4,6 +4,72 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'a shared signal closes each live popup through its own controller',
+    () async {
+      final signal = PopupOpenSignal();
+      final vetoed = DialogController<String, String>(
+        alert: true,
+        onOpenChange: (change) {
+          if (!change.value) change.cancel();
+        },
+      );
+      final popups = <DialogController<String, String>>[
+        DialogController(),
+        PopoverController(),
+        DrawerController(),
+        HoverCardController(),
+        TooltipController(group: TooltipGroup()),
+        vetoed,
+      ];
+      final sessions = [
+        for (final c in popups) c.open(payload: 'first', signal: signal)!,
+      ];
+      final previous = popups.first;
+      previous.close(value: 'done');
+      final replacement = previous.open(payload: 'next');
+      signal.cancel();
+      expect(previous.isOpen, isTrue);
+      expect((await sessions.first).value, 'done');
+      for (var i = 1; i < popups.length - 1; i++) {
+        expect(popups[i].isOpen, isFalse);
+        expect((await sessions[i]).reason, PopupReason.imperative);
+      }
+      expect(vetoed.isOpen, isTrue);
+      for (final c in popups) {
+        c.unmount();
+      }
+      expect((await sessions.last).reason, PopupReason.unmount);
+      expect((await replacement!).reason, PopupReason.unmount);
+    },
+  );
+
+  test('an expired dialog opening skips payload and owner callbacks', () async {
+    final changes = <bool>[];
+    final c = DialogController<String, int>(
+      controlledOpen: false,
+      onOpenChange: (e) => changes.add(e.value),
+    );
+    final expired = PopupOpenSignal()..cancel();
+    expect((await c.open(signal: expired)!).reason, PopupReason.imperative);
+    expect(changes, isEmpty);
+    final signal = PopupOpenSignal();
+    final waiting = c.open(payload: 'active', signal: signal)!;
+    c.syncOpen(true);
+    expect(
+      (await c.open(signal: expired, payload: 'stale')!).reason,
+      PopupReason.imperative,
+    );
+    expect(c.payload, 'active');
+    expect(c.open(signal: signal), same(waiting));
+    signal.cancel();
+    expect(changes, [true, false]);
+    expect(c.isOpen, isTrue);
+    c.syncOpen(false);
+    expect((await waiting).reason, PopupReason.imperative);
+    c.unmount();
+  });
+
+  test(
     'controlled dialogs commit and release the trigger with their session',
     () async {
       final dialog = DialogController<String, void>(

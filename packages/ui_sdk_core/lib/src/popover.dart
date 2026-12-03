@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'action.dart' show PopupOpenSignal;
 import 'dart:math' as math;
 import 'dialog.dart';
 import 'matches_sheet_stub.dart'
@@ -356,12 +357,14 @@ class PopoverController<P, R> extends DialogController<P, R> {
   @override
   Future<PopupResult<R>>? open({
     P? payload,
+    PopupOpenSignal? signal,
     PopupReason reason = PopupReason.imperative,
   }) {
+    if (signal?.cancelled == true) return PopupResult.cancelledOpening<R>();
     cancelHover();
     final wasOpen = isOpen;
     if (!wasOpen) _hoverOpened = reason == PopupReason.triggerHover;
-    final result = super.open(payload: payload, reason: reason);
+    final result = super.open(payload: payload, reason: reason, signal: signal);
     if (!isOpen && !hasPendingOpen) _hoverOpened = false;
     return result;
   }

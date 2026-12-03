@@ -151,22 +151,15 @@ class _OtpState extends State<SdkOtpInput>
             );
             c.insert(inserted, reason: reason);
           } else {
-            final normalized = c.normalizeInsertion(edit.text);
-            if (normalized != null &&
-                normalized != edit.text &&
-                normalized.length == c.length) {
-              c.edit(normalized, normalized.length, reason: reason);
-            } else {
-              c.edit(
-                edit.text,
-                edit.selection.extentOffset,
-                reason: reason,
-                deleting:
-                    reason == OtpReason.input &&
-                    edit.text.length < c.editingValue.length &&
-                    edit.selection.isCollapsed,
-              );
-            }
+            c.edit(
+              edit.text,
+              edit.selection.extentOffset,
+              reason: reason,
+              deleting:
+                  reason == OtpReason.input &&
+                  edit.text.length < c.editingValue.length &&
+                  edit.selection.isCollapsed,
+            );
           }
         }
       } else if (edit.selection.isValid) {

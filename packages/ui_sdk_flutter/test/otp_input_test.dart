@@ -10,6 +10,45 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'an input method can replace a previous code with partial full-width digits',
+    (tester) async {
+      final changes = <String>[];
+      final c = OtpController(
+        initial: '654321',
+        onChange: (change) => changes.add(change.value),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => Center(
+            child: SdkOtpInput(controller: c, label: 'Code'),
+          ),
+        ),
+      );
+      final finder = find.byType(EditableText);
+      await tester.showKeyboard(finder);
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '１２３',
+          composing: TextRange(start: 0, end: 3),
+          selection: TextSelection.collapsed(offset: 3),
+        ),
+      );
+      await tester.pump();
+      expect(changes, isEmpty);
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '１２３',
+          selection: TextSelection.collapsed(offset: 3),
+        ),
+      );
+      await tester.pump();
+      expect(tester.widget<EditableText>(finder).controller.text, '123');
+      expect(changes, ['123']);
+    },
+  );
+
+  testWidgets(
     'a controlled OTP keeps its native draft for an asynchronous owner',
     (tester) async {
       late final OtpController c;

@@ -67,6 +67,9 @@ class OtpController with ControllerNotifications {
     return match != null && match.end == char.length;
   }
 
+  bool _fits(String text) =>
+      text.runes.every((r) => _accepts(String.fromCharCode(r)));
+
   String _clean(String input) => String.fromCharCodes(
     input.runes.where((r) => _accepts(String.fromCharCode(r))),
   ).split('').take(length).join();
@@ -192,12 +195,15 @@ class OtpController with ControllerNotifications {
     OtpReason reason = OtpReason.input,
     bool deleting = false,
   }) {
-    if (disabled ||
-        readOnly ||
-        text.length > length ||
-        !text.runes.every((r) => _accepts(String.fromCharCode(r)))) {
-      _draft = null;
-      return false;
+    if (disabled || readOnly) return false;
+    if (text.length > length || !_fits(text)) {
+      final code = normalizeInsertion(text);
+      if (code == null || code.length > length) {
+        _draft = null;
+        return false;
+      }
+      caret -= (text.length - code.length).clamp(0, text.length);
+      text = code;
     }
     final previous = value;
     final changed = _write(text, reason);
@@ -225,8 +231,7 @@ class OtpController with ControllerNotifications {
   String? normalizeInsertion(String input) {
     final folded = unorm.nfkc(input).replaceAll(_spaces, '');
     if (folded.isEmpty) return null;
-    if (folded.runes.every((r) => _accepts(String.fromCharCode(r))))
-      return folded;
+    if (_fits(folded)) return folded;
     final plain = String.fromCharCodes(
       folded.runes.map((r) {
         if (!_decimal.hasMatch(String.fromCharCode(r))) return r;
@@ -236,9 +241,7 @@ class OtpController with ControllerNotifications {
         return 48 + (r - start) % 10;
       }),
     );
-    return plain.runes.every((r) => _accepts(String.fromCharCode(r)))
-        ? plain
-        : null;
+    return _fits(plain) ? plain : null;
   }
 
   /// The value and caret after inserting at the selected slots.

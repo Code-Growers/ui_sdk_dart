@@ -5,6 +5,30 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'native updates normalize partial codes once and preserve valid custom characters',
+    () {
+      final requests = <String>[];
+      final c = OtpController(
+        onChange: (event) {
+          requests.add(event.value);
+          if (event.value == '45') event.cancel();
+        },
+      );
+      expect(c.edit('１２—٣', 4), true);
+      expect(c.value, '123');
+      expect(c.selection, (start: 3, end: 3));
+      expect(c.edit('４５', 2), false);
+      expect(c.edit('１２３４５６７', 7), false);
+      expect(c.edit('code 42', 7), false);
+      expect(c.value, '123');
+      expect(requests, ['123', '45']);
+      final custom = OtpController(customPattern: RegExp('[０-９]'));
+      expect(custom.edit('１２', 2), true);
+      expect(custom.value, '１２');
+    },
+  );
+
+  test(
     'rapid accepted edits retain their caret through an asynchronous owner echo',
     () async {
       late final OtpController c;

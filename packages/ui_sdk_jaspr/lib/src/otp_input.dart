@@ -144,18 +144,13 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
       return;
     }
     final text = input.value;
-    if (text != c.editingValue &&
-        !c.edit(
-          text,
-          input.selectionStart ?? text.length,
-          reason: reason,
-          deleting: deleting,
-        ) &&
-        text.length >= c.length &&
-        text != c.value) {
-      final code = c.normalizeInsertion(text);
-      if (code != null && code != text && code.length == c.length)
-        c.edit(code, code.length, reason: reason);
+    if (text != c.editingValue) {
+      c.edit(
+        text,
+        input.selectionStart ?? text.length,
+        reason: reason,
+        deleting: deleting,
+      );
     }
     sync();
   }

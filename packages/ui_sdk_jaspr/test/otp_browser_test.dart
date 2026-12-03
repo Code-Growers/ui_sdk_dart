@@ -23,6 +23,37 @@ void main() {
     input.dispatchEvent(event);
   }
 
+  testClient(
+    'committing a partial code from an input method normalizes it once',
+    (tester) async {
+      final changes = <String>[];
+      final c = OtpController(onChange: (change) => changes.add(change.value));
+      tester.pumpComponent(
+        SdkOtpInput(id: 'ime-code', label: 'Code', controller: c),
+      );
+      await pumpEventQueue();
+      final input =
+          web.document.getElementById('ime-code') as web.HTMLInputElement;
+      input.dispatchEvent(web.Event('compositionstart'));
+      input.value = '１２３';
+      input.dispatchEvent(
+        web.InputEvent(
+          'input',
+          web.InputEventInit(
+            inputType: 'insertCompositionText',
+            isComposing: true,
+          ),
+        ),
+      );
+      expect(changes, isEmpty);
+      expect(input.value, '１２３');
+      input.dispatchEvent(web.Event('compositionend'));
+      input.dispatchEvent(web.Event('input'));
+      expect(input.value, '123');
+      expect(changes, ['123']);
+    },
+  );
+
   testClient('controlled typing keeps the draft until its owner responds', (
     tester,
   ) async {

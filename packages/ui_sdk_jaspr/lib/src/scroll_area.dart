@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -45,7 +43,13 @@ class _Area extends State<SdkScrollArea> {
   int? pointer;
   double origin = 0, start = 0;
   bool thumbDrag = false;
-  Timer? repeat;
+  void Function()? stopRepeat;
+  void stopPress() {
+    stopRepeat?.call();
+    stopRepeat = null;
+    pointer = null;
+  }
+
   void move(ScrollAreaAxis axis, double offset) {
     final el = view;
     if (el == null) return;
@@ -130,6 +134,7 @@ class _Area extends State<SdkScrollArea> {
   void didUpdateComponent(SdkScrollArea old) {
     super.didUpdateComponent(old);
     if (old.controller != c) {
+      stopPress();
       old.controller.removeListener(update);
       old.controller.detach(move);
       attach();
@@ -139,7 +144,7 @@ class _Area extends State<SdkScrollArea> {
 
   @override
   void dispose() {
-    repeat?.cancel();
+    stopPress();
     observer?.disconnect();
     focusables.stop();
     c.removeListener(update);
@@ -201,8 +206,7 @@ class _Area extends State<SdkScrollArea> {
 
     void end(web.Event e) {
       if (pointer != (e as web.PointerEvent).pointerId) return;
-      repeat?.cancel();
-      pointer = null;
+      stopPress();
       c.drag(null);
     }
 
@@ -231,7 +235,11 @@ class _Area extends State<SdkScrollArea> {
                 '[data-slot="scroll-area-thumb"]',
               ) !=
               null;
-          (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
+          try {
+            (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
+          } catch (_) {
+            // Synthetic events do not have a native pointer to capture.
+          }
           e.preventDefault();
           c.drag(a);
           if (!thumbDrag) {
@@ -240,17 +248,18 @@ class _Area extends State<SdkScrollArea> {
               thumbDrag = true;
               start = m.atPoint(origin, length);
             } else {
-              void page() {
-                c.scrollTo(a, c.metrics(a).pageAt(origin, length));
-              }
-
-              page();
-              repeat = Timer(const Duration(milliseconds: 400), () {
-                page();
-                repeat = Timer.periodic(
-                  const Duration(milliseconds: 75),
-                  (_) => page(),
-                );
+              final direction = m.pageDirection(origin, length);
+              if (y && direction < 0) c.releaseEnd();
+              var target = m.before;
+              stopRepeat = repeatWhileHeld(() {
+                if (pointer != e.pointerId ||
+                    direction == 0 ||
+                    m.pageDirection(origin, length, atOffset: target) !=
+                        direction)
+                  return false;
+                target = (target + direction * m.page).clamp(0, m.maxOffset);
+                c.scrollTo(a, target);
+                return target > 0 && target < m.maxOffset;
               });
             }
           }

@@ -7,6 +7,59 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'a held track press stops paging once the thumb reaches the pointer',
+    (tester) async {
+      final c = ScrollAreaController(
+        type: ScrollAreaType.always,
+        stickToEnd: true,
+      );
+      tester.pumpComponent(
+        SdkScrollArea(
+          id: 'paging',
+          label: 'Pages',
+          controller: c,
+          height: 100,
+          content: div(attributes: {'style': 'height:1000px'}, []),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final track = web.document.querySelector(
+        '[data-slot="scroll-area-scrollbar"][data-orientation="vertical"]',
+      )!;
+      final r = track.getBoundingClientRect();
+      final offset = c.metrics(ScrollAreaAxis.y).before;
+      final y = r.top.round() + 60;
+      void pointer(String type) => track.dispatchEvent(
+        web.PointerEvent(
+          type,
+          web.PointerEventInit(
+            bubbles: true,
+            cancelable: true,
+            pointerType: 'mouse',
+            isPrimary: true,
+            pointerId: 23,
+            clientX: r.left.round() + 1,
+            clientY: y,
+            buttons: type == 'pointerup' ? 0 : 1,
+          ),
+        ),
+      );
+      pointer('pointerdown');
+      expect(c.sticking, false);
+      await Future<void>.delayed(const Duration(milliseconds: 850));
+      final stopped = c.metrics(ScrollAreaAxis.y);
+      expect(stopped.before, lessThan(offset - stopped.page));
+      expect(stopped.pageDirection(60, r.height), 0);
+      // Scrolling elsewhere during the same press must not restart the repeat.
+      c.scrollTo(ScrollAreaAxis.y, 0);
+      await Future<void>.delayed(const Duration(milliseconds: 160));
+      expect(c.metrics(ScrollAreaAxis.y).before, 0);
+      pointer('pointerup');
+      expect(c.dragging, isNull);
+    },
+  );
+
   testClient('viewport tab order follows overflow and live focusable content', (
     tester,
   ) async {

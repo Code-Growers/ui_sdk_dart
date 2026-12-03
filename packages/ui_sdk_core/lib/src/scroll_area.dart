@@ -19,10 +19,13 @@ class ScrollAreaMetrics {
   double get after => overflows ? maxOffset - before : 0;
   double get progress => overflows ? before / maxOffset : 0;
   double get page => math.max(1, (viewport * 0.875).roundToDouble());
-  ({double size, double offset}) thumb(double track) {
+  ({double size, double offset}) thumb(double track, {double? atOffset}) {
     if (track <= 0 || content <= 0) return (size: 0, offset: 0);
     final size = math.min(track, math.max(16.0, track * viewport / content));
-    return (size: size, offset: (track - size) * progress);
+    final fraction = atOffset == null || !overflows
+        ? progress
+        : atOffset.clamp(0, maxOffset) / maxOffset;
+    return (size: size, offset: (track - size) * fraction);
   }
 
   double dragged(double start, double delta, double track) {
@@ -37,16 +40,15 @@ class ScrollAreaMetrics {
     return dragged(0, point - t.size / 2, track);
   }
 
-  double pageAt(double point, double track) {
-    final t = thumb(track);
-    return (before +
-            (point < t.offset
-                ? -page
-                : point > t.offset + t.size
-                ? page
-                : 0))
-        .clamp(0, maxOffset);
+  int pageDirection(double point, double track, {double? atOffset}) {
+    final t = thumb(track, atOffset: atOffset);
+    if (point < t.offset) return -1;
+    if (point > t.offset + t.size) return 1;
+    return 0;
   }
+
+  double pageAt(double point, double track) =>
+      (before + pageDirection(point, track) * page).clamp(0, maxOffset);
 
   bool same(ScrollAreaMetrics other) =>
       offset == other.offset &&

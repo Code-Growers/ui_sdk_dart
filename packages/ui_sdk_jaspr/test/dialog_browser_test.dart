@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:js_interop_unsafe';
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -649,6 +650,48 @@ void main() {
       expect(overlays.hasHost, false);
     },
   );
+
+  for (final hover in [false, true]) {
+    testClient(
+      'automatic drawer driver accounts for hover on a coarse pointer (hover=$hover)',
+      (tester) async {
+        final key = 'matchMedia'.toJS;
+        final original = globalContext.getProperty<JSFunction>(key);
+        addTearDown(() => globalContext.setProperty(key, original));
+        globalContext.setProperty(
+          key,
+          ((JSString query) => original.callAsFunction(
+            globalContext,
+            switch (query.toDart) {
+              '(pointer: coarse)' => 'all'.toJS,
+              '(hover: none) and (pointer: coarse)' =>
+                (hover ? 'not all' : 'all').toJS,
+              _ => query,
+            },
+          )).toJS,
+        );
+        final c = DrawerController<void, void>();
+        tester.pumpComponent(
+          SdkDrawer(
+            id: 'automatic',
+            title: 'Files',
+            trigger: 'Open',
+            controller: c,
+            content: (_) => span([.text('File list')]),
+          ),
+        );
+        c.open();
+        await pumpEventQueue();
+        final el = web.document.getElementById('automatic')!;
+        expect(
+          el.getAttribute('data-driver'),
+          hover ? 'pointer' : 'scroll-snap',
+        );
+        expect(el.querySelector('[data-slot=drawer-viewport]') != null, !hover);
+        c.close();
+      },
+    );
+  }
 
   testClient(
     'native bottom drawer settles at browser snap points, tints and restores theme colors',

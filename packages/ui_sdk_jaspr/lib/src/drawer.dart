@@ -96,7 +96,9 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
               c.modalAbove == null &&
               c.expandOnScroll &&
               kIsWeb &&
-              web.window.matchMedia('(pointer: coarse)').matches);
+              web.window
+                  .matchMedia('(hover: none) and (pointer: coarse)')
+                  .matches);
   void measureBody() {
     if (!mounted ||
         !kIsWeb ||

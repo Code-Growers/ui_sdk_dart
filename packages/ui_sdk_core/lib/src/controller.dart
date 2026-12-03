@@ -1,6 +1,7 @@
 /// Synchronous change notifications for headless controllers on Dart or Flutter.
 mixin ControllerNotifications {
   final _listeners = <void Function()>{};
+  bool get hasListeners => _listeners.isNotEmpty;
   void addListener(void Function() callback) => _listeners.add(callback);
   void removeListener(void Function() callback) => _listeners.remove(callback);
   void notifyListeners() {

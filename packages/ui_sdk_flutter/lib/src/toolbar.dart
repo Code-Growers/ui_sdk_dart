@@ -25,8 +25,15 @@ class _ToolbarState extends State<SdkToolbar> {
   int request = 0;
   void attach() {
     request = c.focusRequest;
+    syncItems();
+    c.addListener(refresh);
+  }
+
+  void syncItems() {
+    final ids = <String>{}, inputs = <String>{};
     for (final item in c.items) {
       final id = item.value;
+      ids.add(id);
       final node = nodes.putIfAbsent(
         id,
         () => FocusNode(debugLabel: item.label),
@@ -34,6 +41,7 @@ class _ToolbarState extends State<SdkToolbar> {
       node.canRequestFocus = c.focusable(id);
       node.skipTraversal = c.active != id;
       if (item.kind == ToolbarKind.input) {
+        inputs.add(id);
         final editor = editors.putIfAbsent(
           id,
           () => TextEditingController(text: c.text(id)),
@@ -41,16 +49,16 @@ class _ToolbarState extends State<SdkToolbar> {
         if (editor.text != c.text(id)) editor.text = c.text(id);
       }
     }
-    c.addListener(refresh);
+    for (final id in nodes.keys.toSet().difference(ids)) {
+      nodes.remove(id)!.dispose();
+    }
+    for (final id in editors.keys.toSet().difference(inputs)) {
+      editors.remove(id)!.dispose();
+    }
   }
 
   void refresh() {
-    for (final item in c.items) {
-      final id = item.value;
-      nodes[id]!.skipTraversal = id != c.active;
-      if (item.kind == ToolbarKind.input && editors[id]!.text != c.text(id))
-        editors[id]!.text = c.text(id);
-    }
+    syncItems();
     if (request != c.focusRequest) {
       request = c.focusRequest;
       nodes[c.active]?.requestFocus();
@@ -74,16 +82,6 @@ class _ToolbarState extends State<SdkToolbar> {
     super.didUpdateWidget(old);
     if (old.controller != c) {
       old.controller.removeListener(refresh);
-      final ids = c.items.map((i) => i.value).toSet(),
-          inputs = c.items
-              .where((i) => i.kind == ToolbarKind.input)
-              .map((i) => i.value)
-              .toSet();
-      for (final id in nodes.keys.where((id) => !ids.contains(id)).toList())
-        nodes.remove(id)!.dispose();
-      for (final id
-          in editors.keys.where((id) => !inputs.contains(id)).toList())
-        editors.remove(id)!.dispose();
       attach();
     }
   }

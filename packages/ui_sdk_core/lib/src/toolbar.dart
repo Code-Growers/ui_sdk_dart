@@ -80,49 +80,83 @@ class ToolbarController with ControllerNotifications {
     this.vertical = false,
     this.loop = true,
     this.disabled = false,
-  }) : parts = List.unmodifiable(parts) {
-    void index(Iterable<ToolbarPart> parts, bool inherited) {
-      for (final part in parts) {
-        if (part is ToolbarGroup) {
+  }) {
+    replaceParts(parts);
+  }
+
+  /// Replace the toolbar in render order. Surviving fields keep their edits.
+  void replaceParts(Iterable<ToolbarPart> parts) {
+    final next = List<ToolbarPart>.unmodifiable(parts);
+    final items = <String, ToolbarItem>{}, text = <String, String>{};
+    final unavailable = <String>{}, sources = <ControllerNotifications>{};
+    void index(Iterable<ToolbarPart> children, bool inherited) {
+      for (final part in children) {
+        if (part is ToolbarGroup)
           index(part.children, inherited || part.disabled);
+        if (part is! ToolbarItem) continue;
+        final id = part.value;
+        if (id.isEmpty || items.containsKey(id)) {
+          throw ArgumentError('Toolbar values must be unique and nonempty.');
         }
-        if (part is ToolbarItem) {
-          if (part.value.isEmpty || _items.containsKey(part.value))
-            throw ArgumentError('Toolbar values must be unique and nonempty.');
-          _items[part.value] = part;
-          if (part.changes case final source?) _sources.add(source);
-          if (inherited || part.disabled) _disabled.add(part.value);
-          if (part.kind == ToolbarKind.input) _text[part.value] = part.initial;
-        }
+        items[id] = part;
+        if (part.changes case final source?) sources.add(source);
+        if (inherited || part.disabled) unavailable.add(id);
+        if (part.kind == ToolbarKind.input)
+          text[id] = _text[id] ?? part.initial;
       }
     }
 
-    index(this.parts, disabled);
-    _active =
-        _items.keys.where((id) => !isDisabled(id)).firstOrNull ??
-        _stops.firstOrNull;
+    index(next, disabled);
+    if (hasListeners) {
+      for (final source in _sources.difference(sources)) {
+        source.removeListener(notifyListeners);
+      }
+      for (final source in sources.difference(_sources)) {
+        source.addListener(notifyListeners);
+      }
+    }
+    _parts = next;
+    _items = items;
+    _text = text;
+    _disabled = unavailable;
+    _sources = sources;
+    if (_active == null || !focusable(_active!) || !_hasFocused) {
+      _active =
+          items.keys.where((id) => !isDisabled(id)).firstOrNull ??
+          _stops.firstOrNull;
+    }
+    notifyListeners();
   }
-  final _sources = <ControllerNotifications>{};
+
+  Set<ControllerNotifications> _sources = {};
   @override
   void addListener(void Function() listener) {
-    super.addListener(listener);
-    for (final source in _sources) {
-      source.addListener(listener);
+    if (!hasListeners) {
+      for (final source in _sources) {
+        source.addListener(notifyListeners);
+      }
     }
+    super.addListener(listener);
   }
 
   @override
   void removeListener(void Function() listener) {
+    final wasListening = hasListeners;
     super.removeListener(listener);
-    for (final source in _sources) {
-      source.removeListener(listener);
+    if (wasListening && !hasListeners) {
+      for (final source in _sources) {
+        source.removeListener(notifyListeners);
+      }
     }
   }
 
-  final List<ToolbarPart> parts;
+  List<ToolbarPart> _parts = const [];
+  List<ToolbarPart> get parts => _parts;
   final bool vertical, loop, disabled;
-  final _items = <String, ToolbarItem>{}, _text = <String, String>{};
-  final _disabled = <String>{};
+  Map<String, ToolbarItem> _items = {};
+  Map<String, String> _text = {};
+  Set<String> _disabled = {};
+  bool _hasFocused = false;
   String? _active;
   String? get active => _active;
   bool isDisabled(String id) => _disabled.contains(id);
@@ -150,7 +184,9 @@ class ToolbarController with ControllerNotifications {
   }
 
   void didFocus(String id) {
-    if (focusable(id) && active != id) {
+    if (!focusable(id)) return;
+    _hasFocused = true;
+    if (active != id) {
       _active = id;
       notifyListeners();
     }
@@ -161,6 +197,7 @@ class ToolbarController with ControllerNotifications {
   bool? _caretAtEnd;
   bool? get caretAtEnd => _caretAtEnd;
   void _focus(String id, bool? atEnd) {
+    _hasFocused = true;
     _active = id;
     _caretAtEnd = atEnd;
     _focusRequest++;

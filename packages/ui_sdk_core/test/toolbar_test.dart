@@ -3,6 +3,37 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'toolbar replacement preserves surviving focus and edits and releases old sources',
+    () {
+      final old = ToggleGroupController(const [ToggleItem('old', 'Old')]);
+      final next = ToggleGroupController(const [ToggleItem('new', 'New')]);
+      const edit = ToolbarItem.input('query', 'Query');
+      final toolbar = ToolbarController([old.asToolbarGroup('Format'), edit]);
+      var notifications = 0;
+      void listener() => notifications++;
+      toolbar.addListener(listener);
+      toolbar.input('query', 'saved');
+      toolbar.focus('query');
+      toolbar.replaceParts([edit, next.asToolbarGroup('Format')]);
+      expect(toolbar.text('query'), 'saved');
+      expect(toolbar.active, 'query');
+      expect(toolbar.key('query', 'ArrowRight'), isTrue);
+      expect(toolbar.active, 'new');
+      final before = notifications;
+      expect(() => toolbar.replaceParts([edit, edit]), throwsArgumentError);
+      old.press('old');
+      expect(notifications, before);
+      next.press('new');
+      expect(notifications, greaterThan(before));
+      toolbar.replaceParts([edit]);
+      expect(toolbar.active, 'query');
+      toolbar.removeListener(listener);
+      old.dispose();
+      next.dispose();
+    },
+  );
+
+  test(
     'grouped toggles share toolbar focus and multiline inputs retain vertical arrows at their boundary',
     () {
       final group = ToggleGroupController(const [

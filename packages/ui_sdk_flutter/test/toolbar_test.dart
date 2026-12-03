@@ -5,6 +5,47 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'replacing toolbar items retains the editor and releases removed focus nodes',
+    (tester) async {
+      const field = ToolbarItem.input('f', 'Filter');
+      final toolbar = ToolbarController(const [
+        ToolbarItem.button('a', 'A'),
+        field,
+      ]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkToolbar(controller: toolbar, label: 'Tools'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      toolbar.focus('f');
+      await tester.pump();
+      await tester.enterText(find.byType(EditableText), 'draft');
+      final before = tester.widget<EditableText>(find.byType(EditableText));
+      toolbar.replaceParts(const [
+        field,
+        ToolbarItem.link('b', 'B', href: '#b'),
+      ]);
+      await tester.pump();
+      final after = tester.widget<EditableText>(find.byType(EditableText));
+      expect(after.controller, same(before.controller));
+      expect(after.focusNode.hasPrimaryFocus, isTrue);
+      expect(after.controller.text, 'draft');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(toolbar.active, 'b');
+      toolbar.replaceParts(const [field]);
+      await tester.pump();
+      expect(after.focusNode.skipTraversal, isFalse);
+    },
+  );
+
+  testWidgets(
     'vertical arrows keep a multiline toolbar editor focused at both ends',
     (tester) async {
       const notes = 'one two three four five six seven eight nine ten';

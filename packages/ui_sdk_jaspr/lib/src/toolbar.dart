@@ -148,6 +148,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
     };
     if (item.multiline)
       return textarea(
+        key: ValueKey(value),
         id: id(value),
         disabled: fieldsetDisabled || !c.focusable(value),
         attributes: {...attrs, if (disabled) 'readonly': ''},
@@ -162,6 +163,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
       );
     if (item.kind == ToolbarKind.input)
       return input(
+        key: ValueKey(value),
         id: id(value),
         type: InputType.text,
         value: c.text(value),
@@ -177,6 +179,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
         component.itemBuilder?.call(item) ?? Component.text(item.label);
     if (item.kind == ToolbarKind.link)
       return Component.element(
+        key: ValueKey(value),
         tag: 'a',
         id: id(value),
         attributes: {
@@ -188,6 +191,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
         children: [content],
       );
     return button(
+      key: ValueKey(value),
       id: id(value),
       type: ButtonType.button,
       disabled: fieldsetDisabled || !c.focusable(value),

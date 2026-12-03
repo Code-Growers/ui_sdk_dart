@@ -7,6 +7,46 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'replacing toolbar items keeps the mounted editor and one tab stop',
+    (tester) async {
+      const field = ToolbarItem.input('f', 'Filter');
+      final toolbar = ToolbarController(const [
+        ToolbarItem.button('a', 'A'),
+        field,
+      ]);
+      tester.pumpComponent(
+        SdkToolbar(id: 'tools', label: 'Tools', controller: toolbar),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('tools-f') as web.HTMLInputElement;
+      editor.focus();
+      editor.value = 'draft';
+      editor.dispatchEvent(web.Event('input', web.EventInit(bubbles: true)));
+      toolbar.replaceParts(const [
+        field,
+        ToolbarItem.link('b', 'B', href: '#b'),
+      ]);
+      await pumpEventQueue();
+      expect(web.document.getElementById('tools-f'), editor);
+      expect(editor.value, 'draft');
+      expect(web.document.activeElement, editor);
+      expect(web.document.querySelectorAll('#tools [tabindex="0"]').length, 1);
+      editor.setSelectionRange(5, 5);
+      editor.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'ArrowRight', bubbles: true),
+        ),
+      );
+      expect(web.document.activeElement?.id, 'tools-b');
+      toolbar.replaceParts(const [field]);
+      await pumpEventQueue();
+      expect(editor.tabIndex, 0);
+    },
+  );
+
+  testClient(
     'vertical toolbar leaves wrapped and boundary caret movement to the textarea',
     (tester) async {
       const text = 'one two three four five six seven eight nine ten';

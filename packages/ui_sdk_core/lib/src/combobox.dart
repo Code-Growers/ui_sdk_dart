@@ -26,6 +26,9 @@ enum SuggestionReason {
   triggerPress,
   clearPress,
   escapeKey,
+  focusOut,
+  outsidePress,
+  swipe,
 }
 
 /// Shared query filtering and virtual focus. The two controls differ in what
@@ -383,19 +386,22 @@ abstract class SuggestionsController with ControllerNotifications {
     SuggestionReason reason = SuggestionReason.dismiss,
   }) {
     if (!_open) return;
-    if (!dismissible &&
-        !imperative &&
-        reason != SuggestionReason.anchorHidden &&
-        reason != SuggestionReason.triggerPress &&
-        reason != SuggestionReason.choose) {
-      onDismissAttempt?.call(SuggestionReason.dismiss);
-      return;
-    }
     final closeReason = imperative
         ? SuggestionReason.imperative
         : escape
         ? SuggestionReason.escapeKey
         : reason;
+    if (!dismissible &&
+        const {
+          SuggestionReason.dismiss,
+          SuggestionReason.escapeKey,
+          SuggestionReason.focusOut,
+          SuggestionReason.outsidePress,
+          SuggestionReason.swipe,
+        }.contains(closeReason)) {
+      onDismissAttempt?.call(closeReason);
+      return;
+    }
     if (!_requestOpen(false, closeReason, restoreOnChoose: true) || isOpen)
       return;
     if (!_controlledOpen) {
@@ -407,9 +413,7 @@ abstract class SuggestionsController with ControllerNotifications {
   void _settleDismiss() {
     afterDismiss();
     final text = textOnDismiss;
-    final reason = _closeReason == SuggestionReason.escapeKey
-        ? SuggestionReason.escapeKey
-        : SuggestionReason.dismiss;
+    final reason = _closeReason ?? SuggestionReason.dismiss;
     if (_acceptText(text, reason) && !_controlsQuery) _query = text;
     _highlight(null);
     _syncPopupFilter();
@@ -573,7 +577,7 @@ abstract class SuggestionsController with ControllerNotifications {
       return true;
     }
     if (key == 'Tab') {
-      dismiss();
+      dismiss(reason: SuggestionReason.focusOut);
       return false;
     }
     if (key == 'Enter' && active != null) return choose(active!);

@@ -10,6 +10,42 @@ const items = [
 ];
 void main() {
   test(
+    'dismiss attempts, accepted closes and reverted text carry the cause',
+    () {
+      final attempts = <SuggestionReason>[];
+      final fixed = ComboboxController(
+        items,
+        dismissible: false,
+        onDismissAttempt: attempts.add,
+      )..show();
+      fixed.dismiss(escape: true);
+      fixed.dismiss(reason: SuggestionReason.outsidePress);
+      fixed.handleKey('Tab');
+      fixed.dismiss(reason: SuggestionReason.swipe);
+      expect(fixed.isOpen, true);
+      expect(attempts, [
+        SuggestionReason.escapeKey,
+        SuggestionReason.outsidePress,
+        SuggestionReason.focusOut,
+        SuggestionReason.swipe,
+      ]);
+      final changes = <SuggestionReason>[];
+      final c = ComboboxController(
+        items,
+        initial: ['a'],
+        onQueryChange: (event) => changes.add(event.reason),
+        onOpenChange: (event) {
+          if (!event.value) changes.add(event.reason);
+        },
+      )..edit('Other');
+      changes.clear();
+      c.dismiss(reason: SuggestionReason.focusOut);
+      expect(changes, [SuggestionReason.focusOut, SuggestionReason.focusOut]);
+      expect(c.query, 'Alpha');
+    },
+  );
+
+  test(
     'create rows use trimmed text, preserve exact matches and wait for IME commit',
     () {
       final called = <String>[];

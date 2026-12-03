@@ -7,6 +7,57 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final sheet in [false, true]) {
+    testClient(
+      'owner-closed date picker yields focus to the next popup (sheet=$sheet)',
+      (tester) async {
+        final picker = DatePickerController(controlledOpen: false);
+        final next = PopoverController<void, void>();
+        var visits = 0;
+        tester.pumpComponent(
+          div([
+            button(id: 'destination', [.text('Destination')]),
+            SdkDatePicker(
+              id: 'date',
+              label: 'Date',
+              controller: picker,
+              presentation: sheet
+                  ? PopupPresentation.sheet
+                  : PopupPresentation.popover,
+              finalFocusTarget: PopupFocusTarget.resolve(() {
+                visits++;
+                return web.document.getElementById('destination')
+                    as web.HTMLElement?;
+              }),
+            ),
+            SdkPopover<void, void>(
+              id: 'next',
+              label: 'Next',
+              trigger: 'More',
+              controller: next,
+              initialFocusSelector: '#action',
+              content: (_) => input(id: 'action'),
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        picker.syncOpen(true);
+        await pumpEventQueue();
+        picker.syncOpen(false);
+        next.open();
+        await pumpEventQueue();
+        expect(visits, 0);
+        expect(web.document.activeElement?.id, 'action');
+        next.close();
+        await pumpEventQueue();
+        picker.syncOpen(true);
+        await pumpEventQueue();
+        picker.syncOpen(false);
+        await pumpEventQueue();
+        expect(web.document.activeElement?.id, 'destination');
+      },
+    );
+  }
   testClient(
     'typing the start and clicking the end submits a single ISO range',
     (tester) async {

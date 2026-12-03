@@ -75,6 +75,7 @@ class _PickerState extends State<SdkDatePicker> {
   DatePickerController get c => component.controller;
   String get id => component.id;
   bool wasOpen = false;
+  int? closeOrder;
   web.HTMLElement? get trigger =>
       web.document.getElementById('$id-trigger') as web.HTMLElement?;
   final returnPath = PopupReturnPath();
@@ -111,6 +112,7 @@ class _PickerState extends State<SdkDatePicker> {
     if (wasOpen == c.isOpen) return;
     wasOpen = c.isOpen;
     if (wasOpen) {
+      closeOrder = null;
       if (kIsWeb) {
         returnPath.open(
           preferBefore: c.lastOpenReason == DatePopupReason.imperative,
@@ -120,18 +122,28 @@ class _PickerState extends State<SdkDatePicker> {
       sheet = component.presentation.resolvesToSheet;
       focus('calendar-${isoDay(c.calendar.focused)}');
     } else {
-      if (kIsWeb) returnPath.close();
-      if (c.lastOpenReason != DatePopupReason.outsidePress &&
-          c.lastOpenReason != DatePopupReason.focusOut)
-        restoreFocus();
+      if (kIsWeb) {
+        closeOrder = PopupFocusOrder.current;
+        returnPath.close();
+        if (!sheet) context.binding.addPostFrameCallback(restoreFocus);
+      }
     }
   }
 
   void restoreFocus() {
-    if (!kIsWeb) return;
-
-    context.binding.addPostFrameCallback(() {
-      if (!mounted || c.isOpen) return;
+    if (!mounted || !kIsWeb) return;
+    final order = closeOrder, owner = c;
+    if (order == null ||
+        (!sheet && c.lastOpenReason == DatePopupReason.outsidePress) ||
+        c.lastOpenReason == DatePopupReason.focusOut)
+      return;
+    scheduleMicrotask(() {
+      if (!mounted ||
+          c != owner ||
+          c.isOpen ||
+          closeOrder != order ||
+          PopupFocusOrder.current != order)
+        return;
       final selector = component.finalFocusSelector;
       PopupFocusOrigin.restore(
         resolveChosen: component.finalFocusTarget?.call,
@@ -340,8 +352,7 @@ class _PickerState extends State<SdkDatePicker> {
           anchorElement: component.anchorElement,
           arrow: component.arrow,
           arrowPadding: component.arrowPadding,
-          finalFocusSelector: component.finalFocusSelector,
-          finalFocusTarget: component.finalFocusTarget,
+          returnFocus: restoreFocus,
           children: [
             div(
               id: '$id-popup',
@@ -349,14 +360,6 @@ class _PickerState extends State<SdkDatePicker> {
                 if (!sheet) 'role': 'dialog',
                 'aria-label': component.label,
                 if (!c.isOpen) 'hidden': '',
-              },
-              events: {
-                'click': (_) {
-                  if (!c.isOpen) restoreFocus();
-                },
-                'keyup': (_) {
-                  if (!c.isOpen) restoreFocus();
-                },
               },
               [
                 for (final preset in component.presets)

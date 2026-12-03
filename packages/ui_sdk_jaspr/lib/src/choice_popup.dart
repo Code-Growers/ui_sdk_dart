@@ -1,5 +1,4 @@
 import 'popup_return_focus.dart';
-import 'popup_focus_target.dart';
 import 'part_styles.dart';
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
@@ -43,16 +42,15 @@ class ChoicePopup extends StatefulComponent {
     this.alignedItemId,
     this.arrow,
     this.arrowPadding = 6,
-    this.finalFocusSelector,
-    this.finalFocusTarget,
+    this.returnFocus,
     this.initialFocus,
     this.align = PopupAlign.start,
   });
   final PopupReturnPath? returnPath;
   final String anchorId;
   final String? ownerId;
-  final String? container, finalFocusSelector;
-  final PopupFocusTarget? finalFocusTarget;
+  final String? container;
+  final void Function()? returnFocus;
   final Component? arrow;
   final double arrowPadding;
   final bool open, more, sheet, keepMounted;
@@ -249,6 +247,8 @@ class _ChoicePopup extends State<ChoicePopup> {
       if (exiting) closingChildren = old.children;
     }
     complete(component.open, exitMotion: exitMotion);
+    // Release native modality before a successor focuses its content after layout.
+    if (!component.open && component.modal && !exiting) sync();
   }
 
   double? swipeStart;
@@ -281,18 +281,20 @@ class _ChoicePopup extends State<ChoicePopup> {
             callback();
         }
 
-        final selector = component.finalFocusSelector;
-        void returnFocus() => PopupFocusOrigin.restore(
-          resolveChosen: component.finalFocusTarget?.call,
-          chosen: selector == null
-              ? null
-              : web.document.querySelector(selector) as web.HTMLElement?,
-          trigger: web.document.getElementById(
-            component.anchorId,
-          ) as web.HTMLElement?,
-          panel: dialog,
-          path: component.returnPath,
-        );
+        void returnFocus() {
+          if (component.returnFocus case final custom?) {
+            custom();
+          } else {
+            PopupFocusOrigin.restore(
+              trigger: web.document.getElementById(
+                component.anchorId,
+              ) as web.HTMLElement?,
+              panel: dialog,
+              path: component.returnPath,
+            );
+          }
+        }
+
         restore(() {
           if (dialog.matches(':modal') && !dialog.open) dialog.open = true;
           modalLayer.release();

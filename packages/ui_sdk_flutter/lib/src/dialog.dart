@@ -1,4 +1,4 @@
-import 'popup_layout.dart' show PopupFocusOrder, popupPresentsAsSheet;
+import 'popup_layout.dart' show PopupFocusOrder, PopupTabFlow, popupPresentsAsSheet;
 import 'persistent_overlay.dart';
 import 'field.dart' show SdkFieldSet;
 import 'primitive.dart' show SdkObservationScope, SdkObservationRow;
@@ -298,6 +298,14 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (route != null && !widget.modal && !c.alert ||
         nonmodal != null && (widget.modal || c.alert))
       removeRoute();
+    PopupTabFlow.bind(
+      c,
+      contentFocus,
+      open: !widget.modal && !widget.trapFocus && !c.alert,
+    );
+    contentFocus.traversalEdgeBehavior = widget.trapFocus
+        ? TraversalEdgeBehavior.closedLoop
+        : TraversalEdgeBehavior.parentScope;
     if (route != null || nonmodal != null) return;
     final revision = ++transition;
     visibleSession = c.sessionNumber;
@@ -316,9 +324,6 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     completedOpen = null;
     sheet = popupPresentsAsSheet(context, widget.presentation);
     if (!widget.modal && !c.alert) {
-      contentFocus.traversalEdgeBehavior = widget.trapFocus
-          ? TraversalEdgeBehavior.closedLoop
-          : TraversalEdgeBehavior.parentScope;
       opener ??= FocusManager.instance.primaryFocus;
       if (_nonmodalDialogs.isEmpty)
         FocusManager.instance.addLateKeyEventHandler(outsideEscape);
@@ -340,6 +345,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             child: FocusScope(
               node: contentFocus,
               onKeyEvent: (_, event) {
+                if (c.isOpen && PopupTabFlow.leave(c, event, opener))
+                  return KeyEventResult.handled;
                 if (event is KeyDownEvent &&
                     event.logicalKey == LogicalKeyboardKey.escape) {
                   withActivationSource(
@@ -442,6 +449,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     final entry = nonmodal;
     if (entry == null) return;
     nonmodal = null;
+    PopupTabFlow.bind(c, contentFocus, open: false);
     _nonmodalDialogs.remove(this);
     if (_nonmodalDialogs.isEmpty)
       FocusManager.instance.removeLateKeyEventHandler(outsideEscape);
@@ -483,12 +491,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   void didUpdateWidget(SdkDialog<P, R> old) {
     super.didUpdateWidget(old);
     c.syncTriggerPresentation(modal: widget.modal);
-    if (old.modal != widget.modal && c.isOpen) schedule();
-    if (old.trapFocus != widget.trapFocus && nonmodal != null) {
-      contentFocus.traversalEdgeBehavior = widget.trapFocus
-          ? TraversalEdgeBehavior.closedLoop
-          : TraversalEdgeBehavior.parentScope;
-    }
+    if ((old.modal != widget.modal || old.trapFocus != widget.trapFocus) &&
+        c.isOpen)
+      schedule();
     if (old.persistentContent != widget.persistentContent && c.isOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !c.isOpen) return;
@@ -502,6 +507,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       });
     }
     if (old.controller != c) {
+      PopupTabFlow.bind(old.controller, contentFocus, open: false);
       old.controller.removeListener(schedule);
       old.controller.unmount();
       c.bindParent(parent);
@@ -631,18 +637,27 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
     controller: widget.controller,
     builder: () => TapRegion(
       groupId: widget.controller,
-      child: SdkActionControl(
-        button: true,
-        focusNode: focus,
-        expanded: widget.controller.triggerState(context).expanded,
-        focusableWhenDisabled: widget.focusableWhenDisabled,
-        activate: widget.disabled
-            ? null
-            : () {
-                focus.requestFocus();
-                widget.controller.pressFrom(context, payload: widget.payload);
-              },
-        child: Text(widget.label),
+      child: Focus(
+        canRequestFocus: false,
+        includeSemantics: false,
+        onKeyEvent: (_, event) =>
+            widget.controller.isOpen &&
+                PopupTabFlow.enter(widget.controller, event)
+            ? KeyEventResult.handled
+            : KeyEventResult.ignored,
+        child: SdkActionControl(
+          button: true,
+          focusNode: focus,
+          expanded: widget.controller.triggerState(context).expanded,
+          focusableWhenDisabled: widget.focusableWhenDisabled,
+          activate: widget.disabled
+              ? null
+              : () {
+                  focus.requestFocus();
+                  widget.controller.pressFrom(context, payload: widget.payload);
+                },
+          child: Text(widget.label),
+        ),
       ),
     ),
   );

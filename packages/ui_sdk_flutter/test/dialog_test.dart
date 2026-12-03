@@ -8,6 +8,75 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a nonmodal dialog follows its detached opener in both directions',
+    (tester) async {
+      final c = DialogController<void, void>();
+      final first = FocusNode(), after = FocusNode();
+      addTearDown(first.dispose);
+      addTearDown(after.dispose);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SdkDialog<void, void>(
+                    controller: c,
+                    trigger: 'Primary',
+                    title: 'Dialog',
+                    modal: false,
+                    content: (_) => Focus(
+                      focusNode: first,
+                      child: const Text('Panel content'),
+                    ),
+                  ),
+                  SdkDialogTrigger<void, void>(
+                    controller: c,
+                    label: 'Detached',
+                  ),
+                  Focus(focusNode: after, child: const Text('After')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final owner = Focus.of(tester.element(find.text('Detached')));
+      owner.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(c.isOpen, isTrue);
+      owner.requestFocus();
+      await tester.pump();
+      expect(owner.hasPrimaryFocus, isTrue);
+      Future<void> tab({bool back = false}) async {
+        if (back) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        if (back) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pumpAndSettle();
+      }
+
+      await tab();
+      expect(first.hasPrimaryFocus, isTrue);
+      await tab(back: true);
+      expect(owner.hasPrimaryFocus, isTrue);
+      await tab();
+      await tab();
+      expect(
+        Focus.of(tester.element(find.text('Close'))).hasPrimaryFocus,
+        isTrue,
+      );
+      await tab();
+      expect(after.hasPrimaryFocus, isTrue);
+      expect(c.isOpen, isTrue);
+    },
+  );
+
+  testWidgets(
     'detached trigger announces expansion only while the page is interactive',
     (tester) async {
       final c = DialogController<void, void>();

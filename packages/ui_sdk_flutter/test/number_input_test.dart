@@ -8,6 +8,34 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a small scrub can step and focus while a three-pixel drag only steps',
+    (tester) async {
+      final c = NumberInputController(initial: 0);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          builder: (_, _) => Center(
+            child: SdkNumberInput(
+              controller: c,
+              label: 'Quantity',
+              scrubLabel: 'Drag',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final start = tester.getCenter(find.text('Drag'));
+      for (final dx in [2.0, 3.0]) {
+        final gesture = await tester.startGesture(start);
+        await gesture.moveTo(start + Offset(dx, 0));
+        await gesture.up();
+        await tester.pump();
+        expect(c.focusRequest, 1);
+      }
+      expect(c.value, 2);
+    },
+  );
+  testWidgets(
     'candidate arrows preserve the provisional number and ending composition alone accepts it',
     (tester) async {
       final changes = <double?>[];

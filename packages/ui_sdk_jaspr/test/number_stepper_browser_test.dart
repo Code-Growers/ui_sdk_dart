@@ -1,6 +1,8 @@
 @TestOn('browser')
 library;
 
+import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
@@ -9,6 +11,94 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'scrubbing follows its pointer outside the handle and flushes grouped steps at release',
+    (tester) async {
+      final edits = <double?>[], commits = <double?>[];
+      final c = NumberInputController(
+        initial: 0,
+        onChange: (event) => edits.add(event.value),
+        onCommit: (value, _) => commits.add(value),
+      );
+      tester.pumpComponent(
+        SdkNumberInput(
+          id: 'qty',
+          label: 'Quantity',
+          controller: c,
+          scrubLabel: 'Drag',
+        ),
+      );
+      await pumpEventQueue();
+      final handle = web.document.querySelector(
+        '[data-slot=number-input-scrub-area]',
+      )!;
+      bool send(
+        String type,
+        int x, {
+        int pointer = 2,
+        bool primary = true,
+        String kind = 'pen',
+        int buttons = 1,
+      }) => (type == 'pointerdown' ? handle : web.document).dispatchEvent(
+        web.PointerEvent(
+          type,
+          web.PointerEventInit(
+            pointerId: pointer,
+            pointerType: kind,
+            isPrimary: primary,
+            clientX: x,
+            buttons: buttons,
+            bubbles: true,
+            cancelable: true,
+          ),
+        ),
+      );
+      send('pointerdown', 10, primary: false);
+      expect(c.scrubbing, false);
+      send('pointerdown', 10);
+      send('pointermove', 12);
+      send('pointermove', 18);
+      send('pointermove', 50, pointer: 3);
+      expect(edits, isEmpty);
+      send('pointerup', 18, buttons: 0);
+      expect(edits, [4]);
+      expect(commits, [4]);
+      expect(c.focusRequest, 0);
+      expect(c.scrubbing, false);
+
+      send('pointerdown', 10);
+      send('pointermove', 12);
+      send('pointerup', 12, buttons: 0);
+      expect(c.value, 5);
+      expect(c.focusRequest, 1);
+      expect(web.document.activeElement?.id, 'qty');
+      send('pointerdown', 10, kind: 'mouse');
+      send('pointermove', 12, kind: 'mouse');
+      send('pointermove', 40, kind: 'mouse', buttons: 0);
+      expect(c.value, 6);
+      expect(c.scrubbing, false);
+      send('pointerdown', 10);
+      send('pointermove', 14);
+      send('pointercancel', 14, buttons: 0);
+      expect(commits, [4, 5, 6, 8]);
+      expect(c.focusRequest, 2);
+      await pumpEventQueue();
+      expect(edits, [4, 5, 6, 8]);
+
+      send('pointerdown', 10);
+      send('pointermove', 12);
+      send('pointermove', 16);
+      final nextFrame = Completer<void>();
+      web.window.requestAnimationFrame(((num _) => nextFrame.complete()).toJS);
+      await nextFrame.future;
+      expect(edits.last, 11);
+      expect(commits.last, 8);
+      send('pointermove', 20);
+      send('pointerup', 20, buttons: 0);
+      expect(edits, [4, 5, 6, 8, 11, 13]);
+      expect(commits.last, 13);
+    },
+  );
   testClient(
     'candidate selection keys leave both numeric controls and the IME in charge of their values',
     (tester) async {

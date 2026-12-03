@@ -369,11 +369,11 @@ class NumberScrubSession {
     controller.stepBy(steps, size: size, reason: NumberInputReason.scrub);
   }
 
-  void finish({bool focusOnClick = false}) {
+  void finish({bool focusOnClick = false, bool? dragged}) {
     if (controller._scrub != this) return;
     controller._scrub = null;
     controller.endInteraction(only: NumberInputReason.scrub);
-    if (!moved && focusOnClick)
+    if (focusOnClick && !(dragged ?? moved))
       controller.focus();
     else
       controller.notifyListeners();

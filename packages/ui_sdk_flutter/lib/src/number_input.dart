@@ -414,10 +414,11 @@ class SdkNumberScrubArea extends StatefulWidget {
 class _ScrubArea extends State<SdkNumberScrubArea> {
   NumberScrubSession? session;
   int? pointer;
-  double travel = 0;
+  Offset origin = Offset.zero;
+  bool dragged = false;
   void finish({bool click = false}) {
     pointer = null;
-    session?.finish(focusOnClick: click && travel < 4);
+    session?.finish(focusOnClick: click, dragged: dragged);
     session = null;
   }
 
@@ -450,12 +451,14 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
         );
         if (session != null) {
           pointer = e.pointer;
-          travel = 0;
+          origin = e.position;
+          dragged = false;
         }
       },
       onPointerMove: (e) {
         if (e.pointer != pointer) return;
-        travel += e.delta.distance;
+        final offset = e.position - origin;
+        dragged |= offset.dx.abs() >= 3 || offset.dy.abs() >= 3;
         session?.move(
           widget.vertical ? -e.delta.dy : e.delta.dx,
           size: HardwareKeyboard.instance.isShiftPressed

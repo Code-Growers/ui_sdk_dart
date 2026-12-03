@@ -1,4 +1,5 @@
 import 'input_event.dart';
+import 'drag_session.dart';
 import 'primitive.dart';
 import 'input_source.dart';
 import 'repeat_press.dart';
@@ -369,16 +370,77 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
   int? pointer;
   double x = 0, y = 0, originX = 0, originY = 0;
   bool dragged = false, requested = false, locked = false;
+  double distance = 0;
+  NumberStep size = NumberStep.normal;
+  int? frame;
+  bool disposing = false;
+  late final drag = DomDragSession(
+    thresholded: true,
+    move: move,
+    end: (cancelled) => finish(click: !cancelled),
+  );
+  late final preventSelection = ((web.Event e) => e.preventDefault()).toJS;
+
+  void flush() {
+    final delta = distance;
+    distance = 0;
+    session?.move(delta, size: size);
+  }
+
+  bool move(web.PointerEvent e) {
+    final active = session;
+    if (active == null) return false;
+    locked = web.document.pointerLockElement == handle;
+    final dx = locked ? e.movementX.toDouble() : e.clientX - x;
+    final dy = locked ? e.movementY.toDouble() : e.clientY - y;
+    if (locked) {
+      x = (x + dx) % web.window.innerWidth;
+      y = (y + dy) % web.window.innerHeight;
+    } else {
+      x = e.clientX.toDouble();
+      y = e.clientY.toDouble();
+    }
+    dragged |= locked || (x - originX).abs() >= 3 || (y - originY).abs() >= 3;
+    if (dragged && e.pointerType == 'mouse' && !requested) {
+      requested = true;
+      requestLock(handle!, active);
+    }
+    size = e.shiftKey
+        ? NumberStep.large
+        : e.altKey
+        ? NumberStep.small
+        : NumberStep.normal;
+    distance += component.vertical ? -dy : dx;
+    frame ??= web.window.requestAnimationFrame(
+      ((num _) {
+        frame = null;
+        flush();
+        if (locked && mounted) setState(() {});
+      }).toJS,
+    );
+    return dragged;
+  }
+
   void finish({bool click = false}) {
     final active = session;
+    if (active == null) return;
+    if (frame case final id?) web.window.cancelAnimationFrame(id);
+    frame = null;
+    flush();
     session = null;
-    if (handle != null && web.document.pointerLockElement == handle)
+    web.document.removeEventListener('selectstart', preventSelection);
+    if (handle != null && web.document.pointerLockElement == handle) {
       web.document.exitPointerLock();
+    }
+    if (pointer != null && handle?.hasPointerCapture(pointer!) == true) {
+      handle!.releasePointerCapture(pointer!);
+    }
     handle = null;
     pointer = null;
     locked = false;
     requested = false;
-    active?.finish(focusOnClick: click && !dragged);
+    active.finish(focusOnClick: click, dragged: dragged);
+    if (!disposing && mounted) setState(() {});
   }
 
   Future<void> requestLock(
@@ -400,8 +462,7 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
     if (web.document.pointerLockElement == handle) {
       locked = true;
     } else if (locked) {
-      finish();
-      if (mounted) setState(() {});
+      drag.cancel();
     }
   }).toJS;
   @override
@@ -413,14 +474,20 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
   @override
   void didUpdateComponent(SdkNumberScrubArea old) {
     super.didUpdateComponent(old);
-    if (old.controller != component.controller) finish();
+    if (old.controller != component.controller && kIsWeb) {
+      distance = 0;
+      drag.cancel();
+    }
   }
 
   @override
   void dispose() {
-    if (kIsWeb)
+    disposing = true;
+    distance = 0;
+    if (kIsWeb) {
       web.document.removeEventListener('pointerlockchange', lockChanged);
-    finish();
+      drag.dispose();
+    }
     super.dispose();
   }
 
@@ -435,57 +502,34 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
     events: {
       'pointerdown': (event) {
         final e = event as web.PointerEvent;
-        if (e.button != 0 || pointer != null) return;
-        final active = component.controller.beginScrub(
-          pixelsPerStep: component.pixelsPerStep,
-        );
-        if (active == null) return;
-        session = active;
-        dragged = false;
-        pointer = e.pointerId;
-        x = originX = e.clientX.toDouble();
-        y = originY = e.clientY.toDouble();
-        handle = e.currentTarget as web.HTMLElement;
-        handle!.setPointerCapture(e.pointerId);
-        e.preventDefault();
-        setState(() {});
-      },
-      'pointermove': (event) {
-        final e = event as web.PointerEvent, active = session;
-        if (active == null || e.pointerId != pointer) return;
-        final dx = locked ? e.movementX.toDouble() : e.clientX - x,
-            dy = locked ? e.movementY.toDouble() : e.clientY - y;
-        if (locked) {
-          x = (x + dx) % web.window.innerWidth;
-          y = (y + dy) % web.window.innerHeight;
+        drag.start(e, () {
+          final active = component.controller.beginScrub(
+            pixelsPerStep: component.pixelsPerStep,
+          );
+          if (active == null) return false;
+          session = active;
+          dragged = false;
+          pointer = e.pointerId;
+          x = originX = e.clientX.toDouble();
+          y = originY = e.clientY.toDouble();
+          handle = e.currentTarget as web.HTMLElement;
+          try {
+            handle!.setPointerCapture(e.pointerId);
+          } catch (_) {
+            // Document listeners also follow pointers without native capture.
+          }
+          web.document.addEventListener('selectstart', preventSelection);
+          e.preventDefault();
           setState(() {});
-        } else {
-          x = e.clientX.toDouble();
-          y = e.clientY.toDouble();
-        }
-        if ((x - originX).abs() > 3 || (y - originY).abs() > 3) dragged = true;
-        if (dragged && e.pointerType == 'mouse' && !requested) {
-          requested = true;
-          requestLock(handle!, active);
-        }
-        active.move(
-          component.vertical ? -dy : dx,
-          size: e.shiftKey
-              ? NumberStep.large
-              : e.altKey
-              ? NumberStep.small
-              : NumberStep.normal,
-        );
+          return true;
+        });
       },
-      for (final type in ['pointerup', 'pointercancel', 'lostpointercapture'])
-        type: (event) {
-          if ((event as web.PointerEvent).pointerId != pointer ||
-              (type == 'lostpointercapture' &&
-                  (locked || web.document.pointerLockElement == handle)))
-            return;
-          finish(click: type == 'pointerup');
-          setState(() {});
-        },
+      'lostpointercapture': (event) {
+        if ((event as web.PointerEvent).pointerId == pointer &&
+            !locked &&
+            web.document.pointerLockElement != handle)
+          drag.cancel();
+      },
     },
     [
       component.child,

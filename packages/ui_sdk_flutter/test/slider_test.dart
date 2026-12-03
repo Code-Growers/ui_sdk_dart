@@ -4,6 +4,60 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final alignment in SliderThumbAlignment.values) {
+    for (final direction in ['ltr', 'rtl', 'vertical']) {
+      testWidgets('$direction slider with ${alignment.name} thumb alignment', (
+        tester,
+      ) async {
+        final c = SliderController(initial: [0]);
+        final vertical = direction == 'vertical';
+        final reverse = vertical || direction == 'rtl';
+        final edge = alignment == SliderThumbAlignment.edge;
+        const handle = ValueKey('handle');
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: direction == 'rtl'
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+            child: Center(
+              child: SizedBox(
+                width: vertical ? 40 : 200,
+                height: vertical ? 200 : 40,
+                child: SdkSlider(
+                  controller: c,
+                  thumbLabel: (_) => 'Level',
+                  thumbBuilder: (_, _, _) =>
+                      const SizedBox(key: handle, width: 40, height: 40),
+                  track: const SizedBox.expand(),
+                  thumbAlignment: alignment,
+                  vertical: vertical,
+                ),
+              ),
+            ),
+          ),
+        );
+        final center = tester.getCenter(find.byType(SdkSlider));
+        Offset point(double fromStart) {
+          final delta = (fromStart - 100) * (reverse ? -1 : 1);
+          return center + (vertical ? Offset(0, delta) : Offset(delta, 0));
+        }
+
+        expect(tester.getCenter(find.byKey(handle)), point(edge ? 20 : 0));
+        await tester.tapAt(point(edge ? 60 : 50));
+        await tester.pump();
+        expect(c.valueAt(0), 25);
+        expect(tester.getCenter(find.byKey(handle)), point(edge ? 60 : 50));
+        final drag = await tester.startGesture(point(edge ? 65 : 55));
+        await drag.moveTo(point(105));
+        await drag.up();
+        expect(c.valueAt(0), 50);
+        c.syncValues([100]);
+        await tester.pump();
+        expect(tester.getCenter(find.byKey(handle)), point(edge ? 180 : 200));
+      });
+    }
+  }
+
   testWidgets('a thumb wider than the pointer target retains its grab offset', (
     tester,
   ) async {

@@ -12,6 +12,31 @@ enum SliderReason {
   imperative,
 }
 
+/// Which part of the thumb meets the track endpoint at minimum and maximum.
+enum SliderThumbAlignment { center, edge }
+
+/// The thumb center's travel along one axis, measured at pointer down.
+class SliderTravel {
+  SliderTravel({
+    required double start,
+    required double extent,
+    required this.vertical,
+    required this.rtl,
+    double thumbExtent = 0,
+  }) : _start = start + thumbExtent / 2,
+       _extent = extent - thumbExtent;
+
+  final double _start, _extent;
+  final bool vertical, rtl;
+
+  double fractionAt(double x, double y) {
+    final point = vertical ? y : x;
+    if (_extent <= 0) return 0;
+    final fraction = (point - _start) / _extent;
+    return vertical || rtl ? 1 - fraction : fraction;
+  }
+}
+
 enum SliderKey { left, right, up, down, home, end, pageUp, pageDown }
 
 class SliderChange extends ValueChange<List<double>, SliderReason> {

@@ -17,6 +17,7 @@ class SdkSlider extends StatefulWidget {
     required this.thumbBuilder,
     required this.track,
     this.vertical = false,
+    this.thumbAlignment = SliderThumbAlignment.center,
     this.disabled = false,
     this.readOnly = false,
     this.format,
@@ -24,6 +25,7 @@ class SdkSlider extends StatefulWidget {
     this.onSaved,
   });
   final SliderController controller;
+  final SliderThumbAlignment thumbAlignment;
   final String Function(int) thumbLabel;
   final String Function(double)? format;
   final Widget Function(int index, double value, bool focused) thumbBuilder;
@@ -38,6 +40,7 @@ class SdkSlider extends StatefulWidget {
 class _SliderState extends State<SdkSlider> {
   final nodes = <int, FocusNode>{};
   SliderDrag? drag;
+  late SliderTravel travel;
   int? pointer, keyThumb;
   List<double>? keyStart;
   SliderController get c => widget.controller;
@@ -66,20 +69,25 @@ class _SliderState extends State<SdkSlider> {
     super.dispose();
   }
 
-  double target(Offset point, Size size) {
-    final portion = widget.vertical
-        ? 1 - point.dy / size.height
-        : rtl
-        ? 1 - point.dx / size.width
-        : point.dx / size.width;
-    return c.valueForFraction(portion.isFinite ? portion : 0);
-  }
+  double target(Offset point) =>
+      c.valueForFraction(travel.fractionAt(point.dx, point.dy));
 
   void begin(PointerDownEvent event, {int? thumb}) {
     if (!editable || pointer != null || event.buttons != 1) return;
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
-    final value = target(box.globalToLocal(event.position), box.size);
+    final thumbSize = widget.thumbAlignment == SliderThumbAlignment.edge
+        ? nodes[thumb ?? 0]?.context?.size
+        : null;
+    travel = SliderTravel(
+      start: 0,
+      extent: widget.vertical ? box.size.height : box.size.width,
+      vertical: widget.vertical,
+      rtl: rtl,
+      thumbExtent:
+          (widget.vertical ? thumbSize?.height : thumbSize?.width) ?? 0,
+    );
+    final value = target(box.globalToLocal(event.position));
     drag = SliderDrag(c, value, thumb: thumb);
     pointer = event.pointer;
     nodes[drag!.focusedIndex]?.requestFocus();
@@ -113,70 +121,77 @@ class _SliderState extends State<SdkSlider> {
       if (!c.matches(before)) c.commit(i, SliderReason.accessibilityAdjust);
     }
 
-    return Align(
-      alignment: widget.vertical
-          ? Alignment(0, -position)
-          : Alignment(rtl ? -position : position, 0),
-      child: Semantics(
-        slider: true,
-        enabled: !disabled,
-        readOnly: widget.readOnly,
-        label: widget.thumbLabel(i),
-        value: format(v),
-        increasedValue: editable && v < hi ? format(increase) : null,
-        decreasedValue: editable && v > lo ? format(decrease) : null,
-        onIncrease: editable && v < hi ? () => adjust(SliderKey.up) : null,
-        onDecrease: editable && v > lo ? () => adjust(SliderKey.down) : null,
-        child: Focus(
-          focusNode: node,
-          canRequestFocus: !disabled,
-          onFocusChange: (focused) {
-            if (!focused) finishKey(i);
-            if (mounted) setState(() {});
-          },
-          onKeyEvent: (_, event) {
-            if (event is KeyDownEvent &&
-                event.logicalKey == LogicalKeyboardKey.escape &&
-                editable &&
-                drag != null) {
-              final session = drag!, id = pointer!;
-              drag = null;
-              pointer = null;
-              GestureBinding.instance.cancelPointer(id);
-              session.cancel();
-              return KeyEventResult.handled;
-            }
-            final key = {
-              LogicalKeyboardKey.arrowLeft: SliderKey.left,
-              LogicalKeyboardKey.arrowRight: SliderKey.right,
-              LogicalKeyboardKey.arrowUp: SliderKey.up,
-              LogicalKeyboardKey.arrowDown: SliderKey.down,
-              LogicalKeyboardKey.pageUp: SliderKey.pageUp,
-              LogicalKeyboardKey.pageDown: SliderKey.pageDown,
-              LogicalKeyboardKey.home: SliderKey.home,
-              LogicalKeyboardKey.end: SliderKey.end,
-            }[event.logicalKey];
-            if (key == null || !editable) return KeyEventResult.ignored;
-            if (event is KeyUpEvent) {
-              finishKey(i);
-            } else {
-              keyStart ??= c.values;
-              if (c.key(
-                i,
-                key,
-                rtl: rtl,
-                vertical: widget.vertical,
-                shift: HardwareKeyboard.instance.isShiftPressed,
-              )) {
-                keyThumb = i;
+    final alignment = widget.vertical
+        ? Alignment(0, -position)
+        : Alignment(rtl ? -position : position, 0);
+    final centered = widget.thumbAlignment == SliderThumbAlignment.center;
+    return FractionalTranslation(
+      translation: centered
+          ? Offset(alignment.x / 2, alignment.y / 2)
+          : Offset.zero,
+      child: Align(
+        alignment: centered ? Alignment.center : alignment,
+        child: Semantics(
+          slider: true,
+          enabled: !disabled,
+          readOnly: widget.readOnly,
+          label: widget.thumbLabel(i),
+          value: format(v),
+          increasedValue: editable && v < hi ? format(increase) : null,
+          decreasedValue: editable && v > lo ? format(decrease) : null,
+          onIncrease: editable && v < hi ? () => adjust(SliderKey.up) : null,
+          onDecrease: editable && v > lo ? () => adjust(SliderKey.down) : null,
+          child: Focus(
+            focusNode: node,
+            canRequestFocus: !disabled,
+            onFocusChange: (focused) {
+              if (!focused) finishKey(i);
+              if (mounted) setState(() {});
+            },
+            onKeyEvent: (_, event) {
+              if (event is KeyDownEvent &&
+                  event.logicalKey == LogicalKeyboardKey.escape &&
+                  editable &&
+                  drag != null) {
+                final session = drag!, id = pointer!;
+                drag = null;
+                pointer = null;
+                GestureBinding.instance.cancelPointer(id);
+                session.cancel();
+                return KeyEventResult.handled;
               }
-            }
-            return KeyEventResult.handled;
-          },
-          child: Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: (event) => begin(event, thumb: i),
-            child: widget.thumbBuilder(i, v, node.hasFocus),
+              final key = {
+                LogicalKeyboardKey.arrowLeft: SliderKey.left,
+                LogicalKeyboardKey.arrowRight: SliderKey.right,
+                LogicalKeyboardKey.arrowUp: SliderKey.up,
+                LogicalKeyboardKey.arrowDown: SliderKey.down,
+                LogicalKeyboardKey.pageUp: SliderKey.pageUp,
+                LogicalKeyboardKey.pageDown: SliderKey.pageDown,
+                LogicalKeyboardKey.home: SliderKey.home,
+                LogicalKeyboardKey.end: SliderKey.end,
+              }[event.logicalKey];
+              if (key == null || !editable) return KeyEventResult.ignored;
+              if (event is KeyUpEvent) {
+                finishKey(i);
+              } else {
+                keyStart ??= c.values;
+                if (c.key(
+                  i,
+                  key,
+                  rtl: rtl,
+                  vertical: widget.vertical,
+                  shift: HardwareKeyboard.instance.isShiftPressed,
+                )) {
+                  keyThumb = i;
+                }
+              }
+              return KeyEventResult.handled;
+            },
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (event) => begin(event, thumb: i),
+              child: widget.thumbBuilder(i, v, node.hasFocus),
+            ),
           ),
         ),
       ),
@@ -219,30 +234,22 @@ class _SliderState extends State<SdkSlider> {
         locked: () => !editable,
         label: widget.thumbLabel(0),
       ),
-      builder: () => LayoutBuilder(
-        builder: (context, box) {
-          return Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: begin,
-            onPointerMove: (e) {
-              if (pointer != e.pointer || !editable) return;
-              final size = context.size;
-              if (size == null) return;
-              final old = drag?.index;
-              drag?.update(target(e.localPosition, size));
-              if (old != drag?.index) nodes[drag?.focusedIndex]?.requestFocus();
-            },
-            onPointerUp: (e) => finish(e.pointer),
-            onPointerCancel: (e) => finish(e.pointer),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                widget.track,
-                for (var i = 0; i < c.length; i++) thumb(i),
-              ],
-            ),
-          );
+      builder: () => Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: begin,
+        onPointerMove: (e) {
+          if (pointer != e.pointer || !editable) return;
+          final old = drag?.index;
+          drag?.update(target(e.localPosition));
+          if (old != drag?.index) nodes[drag?.focusedIndex]?.requestFocus();
         },
+        onPointerUp: (e) => finish(e.pointer),
+        onPointerCancel: (e) => finish(e.pointer),
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [widget.track, for (var i = 0; i < c.length; i++) thumb(i)],
+        ),
       ),
     ),
   );

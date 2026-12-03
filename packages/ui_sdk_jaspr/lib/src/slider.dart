@@ -19,6 +19,7 @@ class SdkSlider extends StatefulComponent {
     this.name,
     this.form,
     this.vertical = false,
+    this.thumbAlignment = SliderThumbAlignment.center,
     this.rtl = false,
     this.disabled = false,
     this.readOnly = false,
@@ -32,6 +33,7 @@ class SdkSlider extends StatefulComponent {
   final String? name, form, thumbInputId, locale;
   final bool showValue;
   final SliderController controller;
+  final SliderThumbAlignment thumbAlignment;
   final String Function(int) thumbLabel;
   final String Function(double)? format;
   final bool vertical, rtl, disabled, readOnly, required;
@@ -42,6 +44,7 @@ class SdkSlider extends StatefulComponent {
 class _SliderState extends State<SdkSlider> {
   final clickGuard = DragClickGuard();
   SliderDrag? drag;
+  late SliderTravel travel;
   int? pointer, keyThumb;
   SliderController get c => component.controller;
   bool get editable => !component.disabled && !component.readOnly;
@@ -116,13 +119,9 @@ class _SliderState extends State<SdkSlider> {
 
   void pointerEvent(web.PointerEvent e) {
     final el = e.currentTarget as web.HTMLElement;
-    final box = el.getBoundingClientRect();
-    final fraction = component.vertical
-        ? (box.bottom - e.clientY) / box.height
-        : component.rtl
-        ? (box.right - e.clientX) / box.width
-        : (e.clientX - box.left) / box.width;
-    final target = c.valueForFraction(fraction.isFinite ? fraction : 0);
+    double target() => c.valueForFraction(
+      travel.fractionAt(e.clientX.toDouble(), e.clientY.toDouble()),
+    );
     if (e.type == 'pointerdown') {
       if (!interactive || pointer != null || e.button != 0) return;
       e.preventDefault();
@@ -131,17 +130,38 @@ class _SliderState extends State<SdkSlider> {
       final thumb = (e.target as web.Element?)?.closest(
         '[data-slot="slider-thumb"]',
       );
+      final track = el.querySelector('[data-slot="slider-track"]') ?? el;
+      final trackBox = track.getBoundingClientRect();
+      final box = (component.vertical ? trackBox.height : trackBox.width) > 0
+          ? trackBox
+          : el.getBoundingClientRect();
+      final measuredThumb =
+          component.thumbAlignment == SliderThumbAlignment.edge
+          ? (thumb ?? el.querySelector('[data-slot="slider-thumb"]'))
+                ?.getBoundingClientRect()
+          : null;
+      travel = SliderTravel(
+        start: component.vertical ? box.top : box.left,
+        extent: component.vertical ? box.height : box.width,
+        vertical: component.vertical,
+        rtl: component.rtl,
+        thumbExtent:
+            (component.vertical
+                ? measuredThumb?.height
+                : measuredThumb?.width) ??
+            0,
+      );
       final index = int.tryParse(thumb?.getAttribute('data-thumb') ?? '');
       drag = SliderDrag(
         c,
-        target,
+        target(),
         thumb: index != null && index >= 0 && index < c.length ? index : null,
       );
       focus(drag!.focusedIndex);
     } else if (pointer == e.pointerId) {
       if (e.type == 'pointermove' && interactive) {
         final old = drag?.index;
-        drag?.update(target);
+        drag?.update(target());
         if (old != drag?.index) focus(drag?.index);
       } else if (e.type != 'pointermove') {
         pointer = null;
@@ -160,11 +180,18 @@ class _SliderState extends State<SdkSlider> {
         : component.rtl
         ? 'right'
         : 'left';
+    final shift = component.thumbAlignment == SliderThumbAlignment.edge
+        ? percent
+        : 50.0;
+    final placement = component.vertical
+        ? 'left:50%;translate:-50% $shift%'
+        : 'top:50%;translate:${component.rtl ? shift : -shift}% -50%';
     return div(
       attributes: {
         'data-slot': 'slider-thumb',
         'data-thumb': '$i',
-        'style': 'position:absolute;$anchor:$percent%;',
+        'style':
+            'position:absolute;$anchor:$percent%;$placement;--slider-thumb-position:$percent%',
       },
       [
         input(
@@ -296,7 +323,10 @@ class _SliderState extends State<SdkSlider> {
       },
       [
         div(
-          attributes: {'data-slot': 'slider-control'},
+          attributes: {
+            'data-slot': 'slider-control',
+            'style': 'position:relative;height:100%',
+          },
           [
             div(
               attributes: {'data-slot': 'slider-track'},

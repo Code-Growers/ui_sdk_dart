@@ -7,6 +7,82 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final alignment in SliderThumbAlignment.values) {
+    for (final direction in ['ltr', 'rtl', 'vertical']) {
+      testClient('$direction slider with ${alignment.name} thumb alignment', (
+        tester,
+      ) async {
+        final c = SliderController(initial: [0]);
+        final vertical = direction == 'vertical';
+        final reverse = vertical || direction == 'rtl';
+        final edge = alignment == SliderThumbAlignment.edge;
+        tester.pumpComponent(
+          SdkSlider(
+            id: 'level',
+            controller: c,
+            thumbLabel: (_) => 'Level',
+            thumbAlignment: alignment,
+            showValue: true,
+            vertical: vertical,
+            rtl: direction == 'rtl',
+          ),
+        );
+        await pumpEventQueue();
+        final root = web.document.getElementById('level') as web.HTMLElement;
+        final track =
+            root.querySelector('[data-slot="slider-track"]') as web.HTMLElement;
+        final thumb = root.querySelector('[data-thumb="0"]') as web.HTMLElement;
+        final css = web.HTMLStyleElement()
+          ..textContent =
+              """
+            #level { width: ${vertical ? 40 : 200}px }
+            #level [data-slot="slider-track"] { height: ${vertical ? 200 : 40}px }
+            #level [data-thumb] { width: 40px; height: 40px }
+          """;
+        web.document.head!.append(css);
+        addTearDown(() => css.remove());
+        final rect = track.getBoundingClientRect();
+        double offset() {
+          final bounds = thumb.getBoundingClientRect();
+          if (vertical) return rect.bottom - bounds.top - bounds.height / 2;
+          if (reverse) return rect.right - bounds.left - bounds.width / 2;
+          return bounds.left + bounds.width / 2 - rect.left;
+        }
+
+        void send(web.Element node, String type, int distance) {
+          final coordinate = reverse ? 200 - distance : distance;
+          node.dispatchEvent(
+            web.PointerEvent(
+              type,
+              web.PointerEventInit(
+                bubbles: true,
+                cancelable: true,
+                button: 0,
+                pointerId: 2,
+                clientX: rect.left.round() + (vertical ? 20 : coordinate),
+                clientY: rect.top.round() + (vertical ? coordinate : 20),
+              ),
+            ),
+          );
+        }
+
+        expect(offset(), closeTo(edge ? 20 : 0, .1));
+        send(track, 'pointerdown', edge ? 60 : 50);
+        send(track, 'pointerup', edge ? 60 : 50);
+        await pumpEventQueue();
+        expect(c.valueAt(0), 25);
+        expect(offset(), closeTo(edge ? 60 : 50, .1));
+        send(thumb, 'pointerdown', edge ? 65 : 55);
+        send(track, 'pointermove', 105);
+        send(track, 'pointerup', 105);
+        expect(c.valueAt(0), 50);
+        c.syncValues([100]);
+        await pumpEventQueue();
+        expect(offset(), closeTo(edge ? 180 : 200, .1));
+      });
+    }
+  }
+
   testClient('pointer motion starts at the pressed thumb value', (
     tester,
   ) async {

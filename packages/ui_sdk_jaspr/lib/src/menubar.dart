@@ -6,6 +6,7 @@ import 'package:universal_web/web.dart' as web;
 
 import 'controller_view.dart';
 import 'menu.dart';
+import 'popup_geometry.dart' show popupPointerPosition;
 import 'shortcuts.dart' show appleShortcuts;
 
 class SdkMenubar extends StatefulComponent {
@@ -74,10 +75,7 @@ class _MenubarState extends State<SdkMenubar> {
             el.contains(related as web.Node))
           return;
         final id = el.getAttribute('data-menubar-trigger')!;
-        final position = (
-          x: event.clientX.toDouble(),
-          y: event.clientY.toDouble(),
-        );
+        final position = popupPointerPosition(event);
         if (leaving) {
           pointer.leave(id, position);
           return;

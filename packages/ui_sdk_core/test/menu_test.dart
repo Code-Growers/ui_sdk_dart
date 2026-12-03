@@ -5,6 +5,63 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'only a held opening press can activate a leaf in the same menu session',
+    () {
+      final calls = <String>[], reasons = <MenuReason>[];
+      final entries = [
+        const MenuEntry('run', 'Run', closeOnSelect: false),
+        const MenuEntry('locked', 'Locked', disabled: true),
+        const MenuEntry('sub', 'Options', kind: MenuEntryKind.submenu),
+      ];
+      final c = SdkMenuController(
+        entries,
+        onAction: calls.add,
+        onOpenChange: (e) => reasons.add(e.reason),
+      );
+      const origin = (x: 2.0, y: 3.0);
+      MenuTriggerPress open(String trigger) =>
+          c.pressTrigger(trigger, time: Duration.zero, point: origin)!;
+      void release(
+        MenuTriggerPress press,
+        int ms, {
+        String? item,
+        bool trigger = false,
+      }) => press.release(
+        time: Duration(milliseconds: ms),
+        point: origin,
+        overTrigger: trigger,
+        insideMenu: item != null,
+        item: item == null ? null : (depth: 0, id: item),
+      );
+      final quick = open('primary');
+      expect(c.active, isNull);
+      c.replaceEntries(entries);
+      expect(c.active, isNull);
+      release(quick, 199, item: 'run');
+      expect(calls, isEmpty);
+      final detached = open('detached');
+      release(detached, 200, item: 'run');
+      release(detached, 201, item: 'run');
+      expect(calls, ['run']);
+      release(open('primary'), 200, item: 'locked');
+      release(open('detached'), 200, item: 'sub');
+      expect(c.path, isEmpty);
+      release(open('primary'), 200, trigger: true);
+      expect(c.open, isTrue);
+      final old = open('detached');
+      c.setOpen(false);
+      final fresh = open('detached');
+      release(old, 220, item: 'run');
+      expect(calls, ['run']);
+      release(fresh, 220);
+      expect(c.open, isFalse);
+      expect(reasons.last, MenuReason.triggerRelease);
+      expect(c.restoreFocusOnClose, isFalse);
+      c.dispose();
+    },
+  );
+
+  test(
     'crossing toward a submenu defers sibling hover until the pointer rests',
     () {
       fakeAsync((clock) {

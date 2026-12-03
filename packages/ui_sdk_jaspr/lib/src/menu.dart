@@ -9,7 +9,7 @@ import 'shortcuts.dart'
 import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
 import 'document_scroll_lock.dart';
 import 'controller_view.dart';
-import 'dom_tree.dart' show canUsePopupTrigger;
+import 'dom_tree.dart' show canUsePopupTrigger, composedClosest;
 import 'primitive.dart';
 
 import 'package:jaspr/dom.dart';
@@ -113,7 +113,104 @@ void Function()? _bindMenuTrigger(
   );
 }
 
+class _MenuTriggerPressBinding {
+  void Function()? _detach;
+  bool _suppressClick = false;
+
+  void dispose() {
+    _detach?.call();
+    _detach = null;
+    _suppressClick = false;
+  }
+
+  Map<String, void Function(web.Event)> events(
+    SdkMenuController c, {
+    required String menuId,
+    required String triggerId,
+    Object? payload,
+    bool keepHovered = false,
+  }) => {
+    'click': (event) {
+      final mouse = event as web.MouseEvent;
+      final consumed = _suppressClick && mouse.detail != 0;
+      _suppressClick = false;
+      if (!consumed)
+        c.triggerFrom(triggerId, payload: payload, keepHovered: keepHovered);
+    },
+    'pointerdown': (event) {
+      final down = event as web.PointerEvent;
+      if (down.button != 0 || !down.isPrimary) return;
+      dispose();
+      if (down.pointerType != 'mouse' && down.pointerType != 'pen') return;
+      final trigger = down.currentTarget as web.HTMLElement;
+      if (!canUsePopupTrigger(trigger)) return;
+      final press = c.pressTrigger(
+        triggerId,
+        payload: payload,
+        source: down.pointerType == 'pen'
+            ? ChangeSource.pen
+            : ChangeSource.mouse,
+        time: Duration(microseconds: (down.timeStamp * 1000).round()),
+        point: popupPointerPosition(down),
+      );
+      // The browser's default mousedown would move focus back to the button.
+      if (c.open && c.activeTrigger == triggerId) down.preventDefault();
+      final window = trigger.ownerDocument!.defaultView!;
+      final cancel = ((web.PointerEvent event) {
+        if (event.pointerId == down.pointerId) dispose();
+      }).toJS;
+      final up = ((web.PointerEvent event) {
+        if (event.pointerId != down.pointerId || event.button != 0) return;
+        dispose();
+        final path = event.composedPath().toDart;
+        final target = path.isNotEmpty && path.first.isA<web.Element>()
+            ? path.first as web.Element
+            : null;
+        final overTrigger = target != null && trigger.contains(target);
+        _suppressClick = overTrigger;
+        final panel = target == null
+            ? null
+            : composedClosest(target, '[data-slot=menu-content]');
+        final ownPanel = panel?.getAttribute('data-menu-owner') == menuId;
+        final row = target == null || !ownPanel
+            ? null
+            : composedClosest(target, '[data-menu-item]');
+        final id = row?.getAttribute('data-menu-item');
+        final depth = int.tryParse(
+          panel?.getAttribute('data-menu-depth') ?? '',
+        );
+        final inside =
+            target != null &&
+            (ownPanel ||
+                composedClosest(
+                      target,
+                      '[data-menu-owner]',
+                    )?.getAttribute('data-menu-owner') ==
+                    menuId ||
+                composedClosest(target, '[data-slot=menu-root]')?.id == menuId);
+        press?.release(
+          time: Duration(microseconds: (event.timeStamp * 1000).round()),
+          point: popupPointerPosition(event),
+          overTrigger: overTrigger,
+          insideMenu: inside,
+          item: id == null || depth == null ? null : (depth: depth, id: id),
+        );
+      }).toJS;
+      window.addEventListener('pointerup', up, true.toJS);
+      window.addEventListener('pointercancel', cancel, true.toJS);
+      _detach = () {
+        window.removeEventListener('pointerup', up, true.toJS);
+        window.removeEventListener('pointercancel', cancel, true.toJS);
+      };
+      // Pen input can capture the pointer implicitly on the trigger.
+      if (trigger.hasPointerCapture(down.pointerId))
+        trigger.releasePointerCapture(down.pointerId);
+    },
+  };
+}
+
 class _Menu extends State<SdkMenu> {
+  final triggerPress = _MenuTriggerPressBinding();
   late MenuPointer pointer;
   final shortcuts = SdkShortcutRegistry();
   void Function()? unregisterShortcuts, unregisterTriggerKey;
@@ -348,14 +445,8 @@ class _Menu extends State<SdkMenu> {
     }
   }).toJS;
   void openContext([web.MouseEvent? event]) {
-    point = event == null
-        ? null
-        : (
-            x: event.clientX.toDouble(),
-            y: event.clientY.toDouble(),
-            width: 0,
-            height: 0,
-          );
+    final at = event == null ? null : popupPointerPosition(event);
+    point = at == null ? null : (x: at.x, y: at.y, width: 0, height: 0);
     if (!c.triggerFrom(
       triggerId,
       payload: component.payload,
@@ -376,6 +467,7 @@ class _Menu extends State<SdkMenu> {
     final restore =
         wasOpen &&
         !c.open &&
+        c.restoreFocusOnClose &&
         returnFocus &&
         (component.shouldRestoreFocus?.call() ?? true);
     final opener = activeId;
@@ -433,6 +525,11 @@ class _Menu extends State<SdkMenu> {
       unregisterShortcuts?.call();
       unregisterShortcuts = c.registerShortcuts(shortcuts, owner: component.id);
     }
+    if (old.controller != c ||
+        old.id != component.id ||
+        old.disabled != component.disabled ||
+        old.contextTrigger != component.contextTrigger)
+      triggerPress.dispose();
     if (old.controller != c) {
       pointer.dispose();
       pointer = MenuPointer(c);
@@ -445,6 +542,7 @@ class _Menu extends State<SdkMenu> {
 
   @override
   void dispose() {
+    triggerPress.dispose();
     pointer.dispose();
     unregisterShortcuts?.call();
     unregisterTriggerKey?.call();
@@ -570,14 +668,15 @@ class _Menu extends State<SdkMenu> {
               'data-disabled': '',
             },
           },
-          onClick: component.disabled || component.contextTrigger
-              ? null
-              : () => c.triggerFrom(
-                  triggerId,
-                  payload: component.payload,
-                  keepHovered: component.modalGroupId != null,
-                ),
           events: {
+            if (!component.disabled && !component.contextTrigger)
+              ...triggerPress.events(
+                c,
+                menuId: component.id,
+                triggerId: triggerId,
+                payload: component.payload,
+                keepHovered: component.modalGroupId != null,
+              ),
             if (!component.disabled && component.contextTrigger)
               'contextmenu': (event) {
                 event.preventDefault();
@@ -701,6 +800,7 @@ class _Menu extends State<SdkMenu> {
       'data-presentation': sheet ? 'sheet' : 'popover',
       'tabindex': '-1',
       'data-slot': 'menu-content',
+      'data-menu-depth': '$depth',
       'data-menu-owner': component.id,
       if (c.open && (!sheet || depth == c.path.length))
         'data-open': ''
@@ -731,8 +831,7 @@ class _Menu extends State<SdkMenu> {
       },
       'pointermove': (event) {
         final e = event as web.PointerEvent;
-        if (e.pointerType != 'touch')
-          pointer.track((x: e.clientX.toDouble(), y: e.clientY.toDouble()));
+        if (e.pointerType != 'touch') pointer.track(popupPointerPosition(e));
       },
       'pointerleave': (_) => c.cancelHover(),
       if (sheet)
@@ -808,6 +907,7 @@ class _Menu extends State<SdkMenu> {
       id: entryId(id),
       attributes: {
         'data-slot': 'menu-item',
+        'data-menu-item': e.id,
         if (e.shortcut case final keys? when keys.isNotEmpty)
           'aria-keyshortcuts': ariaKeyshortcuts(keys, apple: appleShortcuts),
         if (component.itemBuilder != null) 'aria-label': e.label,
@@ -844,7 +944,7 @@ class _Menu extends State<SdkMenu> {
           pointer.move(
             depth,
             id,
-            (x: e.clientX.toDouble(), y: e.clientY.toDouble()),
+            popupPointerPosition(e),
             childPanel: child == null
                 ? null
                 : (
@@ -859,10 +959,7 @@ class _Menu extends State<SdkMenu> {
         'pointerleave': (event) {
           final e = event as web.PointerEvent;
           if (e.pointerType != 'touch')
-            pointer.leave(depth, id, (
-              x: e.clientX.toDouble(),
-              y: e.clientY.toDouble(),
-            ));
+            pointer.leave(depth, id, popupPointerPosition(e));
         },
         'click': (_) {
           if (c.address(depth, e.id)) c.choose(e.id);
@@ -998,6 +1095,7 @@ class SdkMenuTrigger extends StatefulComponent {
 }
 
 class _MenuTriggerState extends State<SdkMenuTrigger> {
+  final triggerPress = _MenuTriggerPressBinding();
   final node = GlobalNodeKey<web.HTMLElement>();
   void Function()? unregister, unregisterKey;
   void bindKey() {
@@ -1032,6 +1130,11 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
     super.didUpdateComponent(old);
     if (old.controller != component.controller ||
         old.menuId != component.menuId ||
+        old.id != component.id ||
+        old.disabled != component.disabled)
+      triggerPress.dispose();
+    if (old.controller != component.controller ||
+        old.menuId != component.menuId ||
         old.shortcut != component.shortcut)
       bindKey();
     if (old.controller == component.controller &&
@@ -1047,6 +1150,7 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
 
   @override
   void dispose() {
+    triggerPress.dispose();
     unregister?.call();
     unregisterKey?.call();
     super.dispose();
@@ -1072,10 +1176,14 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
           'aria-expanded': '$expanded',
           if (expanded) 'aria-controls': '${w.menuId}-popup',
         },
-        onClick: w.disabled
-            ? null
-            : () => w.controller.triggerFrom(w.id, payload: w.payload),
         events: {
+          if (!w.disabled)
+            ...triggerPress.events(
+              w.controller,
+              menuId: w.menuId,
+              triggerId: w.id,
+              payload: w.payload,
+            ),
           'keydown': (e) {
             if (w.disabled) return;
             final key = e as web.KeyboardEvent;

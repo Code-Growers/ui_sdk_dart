@@ -6,6 +6,9 @@ import 'primitive.dart';
 
 import 'dart:ui' show SemanticsRole;
 
+import 'package:flutter/gestures.dart'
+    show GestureBinding, HitTestResult, kPrimaryButton, PointerDeviceKind;
+import 'package:flutter/rendering.dart' show RenderMetaData;
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -220,7 +223,9 @@ class _Menu extends State<SdkMenu> {
     }
     if (!c.open && anchor.isOpen && !closing) {
       anchor.close();
-      if (!closing && (widget.shouldRestoreFocus?.call() ?? true)) {
+      if (!closing &&
+          c.restoreFocusOnClose &&
+          (widget.shouldRestoreFocus?.call() ?? true)) {
         final active = c.activeTrigger;
         (widget.finalFocus ??
                 (active is _MenuTriggerState && active.mounted
@@ -349,7 +354,10 @@ class _Menu extends State<SdkMenu> {
               : () {
                   if (c.address(depth, e.id)) c.choose(e.id);
                 },
-          child: itemContent(e),
+          child: MetaData(
+            metaData: _MenuHit(c, depth: depth, item: e.id),
+            child: itemContent(e),
+          ),
         ),
       ),
     );
@@ -547,7 +555,10 @@ class _Menu extends State<SdkMenu> {
                                       );
                                   }
                                 : null,
-                            child: panelContent(depth),
+                            child: MetaData(
+                              metaData: _MenuHit(c),
+                              child: panelContent(depth),
+                            ),
                           ),
                         ),
                       ),
@@ -704,32 +715,136 @@ class _Menu extends State<SdkMenu> {
               }
               return KeyEventResult.ignored;
             },
-            child: GestureDetector(
-              onSecondaryTapDown: !widget.disabled && widget.contextTrigger
-                  ? (d) => openContext(d.localPosition)
-                  : null,
-              onLongPressStart: !widget.disabled && widget.contextTrigger
-                  ? (d) => openContext(d.localPosition)
-                  : null,
-              onTap: widget.disabled || widget.contextTrigger
-                  ? null
-                  : () {
-                      if (c.triggerFrom(
-                            this,
-                            payload: widget.payload,
-                            keepHovered: widget.modalGroup != null,
-                          ) &&
-                          c.open &&
-                          c.active == null)
-                        popupFocus.requestFocus();
-                    },
-              child: Text(widget.label),
+            child: _MenuPressTarget(
+              controller: c,
+              trigger: this,
+              payload: widget.payload,
+              enabled: !widget.disabled && !widget.contextTrigger,
+              child: GestureDetector(
+                onSecondaryTapDown: !widget.disabled && widget.contextTrigger
+                    ? (d) => openContext(d.localPosition)
+                    : null,
+                onLongPressStart: !widget.disabled && widget.contextTrigger
+                    ? (d) => openContext(d.localPosition)
+                    : null,
+                onTapUp: widget.disabled || widget.contextTrigger
+                    ? null
+                    : (details) {
+                        if (_opensOnPress(details.kind)) return;
+                        if (c.triggerFrom(
+                              this,
+                              payload: widget.payload,
+                              keepHovered: widget.modalGroup != null,
+                            ) &&
+                            c.open &&
+                            c.active == null)
+                          popupFocus.requestFocus();
+                      },
+                child: Text(widget.label),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+bool _opensOnPress(PointerDeviceKind? kind) =>
+    kind == PointerDeviceKind.mouse ||
+    kind == PointerDeviceKind.trackpad ||
+    kind == PointerDeviceKind.stylus ||
+    kind == PointerDeviceKind.invertedStylus;
+
+class _MenuHit {
+  const _MenuHit(this.menu, {this.depth, this.item, this.trigger});
+  final SdkMenuController menu;
+  final int? depth;
+  final String? item;
+  final Object? trigger;
+}
+
+class _MenuPressTarget extends StatefulWidget {
+  const _MenuPressTarget({
+    required this.controller,
+    required this.trigger,
+    required this.payload,
+    required this.enabled,
+    required this.child,
+  });
+  final SdkMenuController controller;
+  final Object trigger;
+  final Object? payload;
+  final bool enabled;
+  final Widget child;
+  @override
+  State<_MenuPressTarget> createState() => _MenuPressTargetState();
+}
+
+class _MenuPressTargetState extends State<_MenuPressTarget> {
+  int? pointer;
+  MenuTriggerPress? press;
+
+  @override
+  void didUpdateWidget(_MenuPressTarget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled || oldWidget.controller != widget.controller)
+      press = null;
+  }
+
+  void release(PointerUpEvent event) {
+    final gesture = press;
+    if (gesture == null || event.pointer != pointer) return;
+    press = null;
+    // Flutter routes up to the original down target. Hit-test the release
+    // position against the overlay that opened during the press.
+    final result = HitTestResult();
+    GestureBinding.instance.hitTestInView(result, event.position, event.viewId);
+    final hit = result.path
+        .map((entry) => entry.target)
+        .whereType<RenderMetaData>()
+        .map((node) => node.metaData)
+        .whereType<_MenuHit>()
+        .where((hit) => hit.menu == widget.controller)
+        .firstOrNull;
+    gesture.release(
+      time: event.timeStamp,
+      point: (x: event.position.dx, y: event.position.dy),
+      overTrigger: hit?.trigger == widget.trigger,
+      insideMenu: hit != null,
+      item: hit?.item == null ? null : (depth: hit!.depth!, id: hit.item!),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (event) {
+      if (!widget.enabled ||
+          event.buttons != kPrimaryButton ||
+          !_opensOnPress(event.kind))
+        return;
+      pointer = event.pointer;
+      press = widget.controller.pressTrigger(
+        widget.trigger,
+        payload: widget.payload,
+        source:
+            event.kind == PointerDeviceKind.stylus ||
+                event.kind == PointerDeviceKind.invertedStylus
+            ? ChangeSource.pen
+            : ChangeSource.mouse,
+        time: event.timeStamp,
+        point: (x: event.position.dx, y: event.position.dy),
+      );
+    },
+    onPointerUp: release,
+    onPointerCancel: (event) {
+      if (pointer == event.pointer) press = null;
+    },
+    child: MetaData(
+      metaData: _MenuHit(widget.controller, trigger: widget.trigger),
+      child: widget.child,
+    ),
+  );
 }
 
 class _MenuBarrier extends StatelessWidget {
@@ -973,21 +1088,31 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
             );
             return KeyEventResult.handled;
           },
-          child: SdkActionControl(
-            focusNode: focus,
-            focusableWhenDisabled: widget.focusableWhenDisabled,
-            label: widget.label,
-            hint: widget.shortcut == null
-                ? null
-                : formatShortcut(widget.shortcut!, apple: appleShortcuts),
-            button: true,
-            expanded: c.open && c.activeTrigger == this,
-            activate: widget.disabled
-                ? null
-                : () => c.triggerFrom(this, payload: widget.payload),
-            child: widget.label == null
-                ? widget.child
-                : ExcludeSemantics(child: widget.child),
+          child: _MenuPressTarget(
+            controller: c,
+            trigger: this,
+            payload: widget.payload,
+            enabled: !widget.disabled,
+            child: SdkActionControl(
+              focusNode: focus,
+              focusableWhenDisabled: widget.focusableWhenDisabled,
+              label: widget.label,
+              hint: widget.shortcut == null
+                  ? null
+                  : formatShortcut(widget.shortcut!, apple: appleShortcuts),
+              button: true,
+              expanded: c.open && c.activeTrigger == this,
+              activate: widget.disabled
+                  ? null
+                  : () {
+                      if (currentChangeSource != ChangeSource.mouse &&
+                          currentChangeSource != ChangeSource.pen)
+                        c.triggerFrom(this, payload: widget.payload);
+                    },
+              child: widget.label == null
+                  ? widget.child
+                  : ExcludeSemantics(child: widget.child),
+            ),
           ),
         ),
       ),

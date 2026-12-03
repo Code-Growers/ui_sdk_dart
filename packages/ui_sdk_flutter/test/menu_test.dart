@@ -7,6 +7,73 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus]) {
+    testWidgets(
+      'a ${kind.name} trigger press opens immediately and a held release selects',
+      (tester) async {
+        final calls = <String>[], sources = <ChangeSource>[];
+        final c = SdkMenuController(
+          const [MenuEntry('run', 'Run')],
+          onAction: (id) {
+            calls.add(id);
+            sources.add(currentChangeSource);
+          },
+        );
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SdkMenu(label: 'Tools', controller: c),
+                    const SizedBox(width: 50),
+                    SdkMenuTrigger(
+                      controller: c,
+                      payload: 'second',
+                      child: const Text('More'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final gesture = await tester.createGesture(kind: kind);
+        await gesture.down(tester.getCenter(find.text('Tools')));
+        await tester.pumpAndSettle();
+        expect(c.open, isTrue);
+        expect(c.active, isNull);
+        await gesture.up(timeStamp: const Duration(milliseconds: 25));
+        await tester.pumpAndSettle();
+        expect(c.open, isTrue);
+        expect(calls, isEmpty);
+        await gesture.down(
+          tester.getCenter(find.text('More')),
+          timeStamp: const Duration(seconds: 1),
+        );
+        await tester.pumpAndSettle();
+        expect(c.payload, 'second');
+        await gesture.moveTo(
+          tester.getCenter(find.text('Run')),
+          timeStamp: const Duration(milliseconds: 1190),
+        );
+        await gesture.up(timeStamp: const Duration(milliseconds: 1200));
+        await tester.pumpAndSettle();
+        expect(calls, ['run']);
+        expect(sources, [
+          kind == PointerDeviceKind.mouse
+              ? ChangeSource.mouse
+              : ChangeSource.pen,
+        ]);
+        expect(c.open, isFalse);
+        await gesture.removePointer();
+      },
+    );
+  }
+
   for (final presentation in [
     PopupPresentation.popover,
     PopupPresentation.sheet,

@@ -68,6 +68,7 @@ class MenuRadioGroup extends MenuEntry {
 enum MenuReason {
   trigger,
   triggerHover,
+  triggerRelease,
   contextTrigger,
   swipe,
   item,
@@ -78,6 +79,8 @@ enum MenuReason {
   anchorHidden,
   imperative,
 }
+
+enum _MenuOpeningFocus { first, last, popup, hover }
 
 class SdkMenuController with ControllerNotifications {
   SdkMenuController(
@@ -176,7 +179,9 @@ class SdkMenuController with ControllerNotifications {
     }
     if (open &&
         !_focusable.any((item) => item.id == active) &&
-        (!_hoverOpened || active != null)) {
+        (active != null ||
+            _openingFocus == _MenuOpeningFocus.first ||
+            _openingFocus == _MenuOpeningFocus.last)) {
       _active = _focusable.firstOrNull?.id;
     }
     _timer?.cancel();
@@ -218,6 +223,7 @@ class SdkMenuController with ControllerNotifications {
     bool last = false,
     bool toggle = true,
     bool keepHovered = false,
+    bool focusPopup = false,
     MenuReason reason = MenuReason.trigger,
   }) {
     final same = _activeTrigger == trigger;
@@ -232,20 +238,57 @@ class SdkMenuController with ControllerNotifications {
     _activeTrigger = trigger;
     _payload = payload;
     if (!open) {
-      if (setOpen(true, reason: reason, last: last)) return true;
+      if (setOpen(true, reason: reason, last: last, focusPopup: focusPopup))
+        return true;
       _activeTrigger = previous;
       _payload = oldPayload;
       return false;
     }
-    if (keepHovered && _hoverOpened && previous == null) {
-      _hoverOpened = false;
+    if (keepHovered &&
+        _openingFocus == _MenuOpeningFocus.hover &&
+        previous == null) {
+      _openingFocus = _MenuOpeningFocus.popup;
       _active = null;
       notifyListeners();
     } else {
-      _applyOpen(true, last);
+      _applyOpen(
+        true,
+        focusPopup
+            ? _MenuOpeningFocus.popup
+            : last
+            ? _MenuOpeningFocus.last
+            : _MenuOpeningFocus.first,
+      );
     }
     return true;
   }
+
+  /// Opens on a mouse or pen press. The returned gesture can select on release.
+  MenuTriggerPress? pressTrigger(
+    Object trigger, {
+    Object? payload,
+    ChangeSource source = ChangeSource.mouse,
+    required Duration time,
+    required PointerPosition point,
+  }) => withChangeSource(source, () {
+    final opening = !open || activeTrigger != null && activeTrigger != trigger;
+    if (open &&
+        activeTrigger == null &&
+        _openingFocus != _MenuOpeningFocus.hover) {
+      setOpen(false, reason: MenuReason.trigger);
+      return null;
+    }
+    final session = _session + 1;
+    final accepted = triggerFrom(
+      trigger,
+      payload: payload,
+      keepHovered: true,
+      focusPopup: true,
+    );
+    return opening && accepted
+        ? MenuTriggerPress._(this, trigger, session, time, point, source)
+        : null;
+  });
 
   late List<MenuEntry> _entries;
   List<MenuEntry> get entries => _entries;
@@ -275,8 +318,12 @@ class SdkMenuController with ControllerNotifications {
   final _shortcutUpdates = <void Function()>{},
       _shortcutCleanup = <void Function()>{};
   bool _open;
-  ({bool hover, bool last})? _requestedFocus;
-  bool _hoverOpened = false;
+  _MenuOpeningFocus? _requestedFocus;
+  _MenuOpeningFocus _openingFocus = _MenuOpeningFocus.first;
+  bool _restoreFocusOnClose = true;
+
+  /// A held pointer released outside dismisses without refocusing the opener.
+  bool get restoreFocusOnClose => _restoreFocusOnClose;
   final void Function(MenuReason)? onDismissAttempt;
   final _announcements = PendingAnnouncements();
   bool get announcePending => _announcements.active;
@@ -355,6 +402,7 @@ class SdkMenuController with ControllerNotifications {
     bool value, {
     MenuReason reason = MenuReason.imperative,
     bool last = false,
+    bool focusPopup = false,
   }) {
     if (_open == value) return false;
     if (!value &&
@@ -375,10 +423,16 @@ class SdkMenuController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        _requestedFocus = value
-            ? (hover: reason == MenuReason.triggerHover, last: last)
-            : null;
-        if (!_controlled) _applyOpen(value, last);
+        final focus = reason == MenuReason.triggerHover
+            ? _MenuOpeningFocus.hover
+            : focusPopup
+            ? _MenuOpeningFocus.popup
+            : last
+            ? _MenuOpeningFocus.last
+            : _MenuOpeningFocus.first;
+        _requestedFocus = value ? focus : null;
+        _restoreFocusOnClose = reason != MenuReason.triggerRelease;
+        if (!_controlled) _applyOpen(value, focus);
       },
     );
     return requested && (_controlled || _open == value);
@@ -389,18 +443,23 @@ class SdkMenuController with ControllerNotifications {
   void syncOpen(bool value, {bool? last}) {
     if (_controlled)
       _disclosureRequest.sync(() {
-        if (_open != value)
-          _applyOpen(value, last ?? _requestedFocus?.last ?? false);
+        if (_open != value) {
+          var focus = _requestedFocus ?? _MenuOpeningFocus.first;
+          if (last != null && focus != _MenuOpeningFocus.hover) {
+            focus = last ? _MenuOpeningFocus.last : _MenuOpeningFocus.first;
+          }
+          _applyOpen(value, focus);
+        }
         if (!value) _requestedFocus = null;
       });
   }
 
-  void _applyOpen(bool value, bool last) {
-    final hover = value && (_requestedFocus?.hover ?? false);
+  void _applyOpen(bool value, _MenuOpeningFocus focus) {
     _requestedFocus = null;
     if (value && !_open && !_openingGuards.toList().every((guard) => guard()))
       return;
-    _hoverOpened = hover;
+    _openingFocus = focus;
+    if (value) _restoreFocusOnClose = true;
     _timer?.cancel();
     _clearAnnouncements();
     _session++;
@@ -408,9 +467,13 @@ class SdkMenuController with ControllerNotifications {
     if (!value) _payload = null;
     _path.clear();
     _typeahead.reset();
-    _active = value && !hover
-        ? (last ? _focusable.lastOrNull : _focusable.firstOrNull)?.id
-        : null;
+    _active = !value
+        ? null
+        : switch (focus) {
+            _MenuOpeningFocus.first => _focusable.firstOrNull?.id,
+            _MenuOpeningFocus.last => _focusable.lastOrNull?.id,
+            _ => null,
+          };
     notifyListeners();
     if (!value && !_open) _activeTrigger = null;
   }
@@ -746,6 +809,57 @@ class SdkMenuController with ControllerNotifications {
     _clearAnnouncements();
     _timer?.cancel();
     _session++;
+  }
+}
+
+/// A held trigger press can activate a leaf item in the same open menu.
+class MenuTriggerPress {
+  MenuTriggerPress._(
+    this._menu,
+    this._trigger,
+    this._session,
+    this._startTime,
+    this._start,
+    this._source,
+  );
+  final SdkMenuController _menu;
+  final Object _trigger;
+  final int _session;
+  final Duration _startTime;
+  final PointerPosition _start;
+  final ChangeSource _source;
+  bool _released = false;
+
+  void release({
+    required Duration time,
+    required PointerPosition point,
+    required bool overTrigger,
+    required bool insideMenu,
+    ({int depth, String id})? item,
+  }) {
+    if (_released) return;
+    _released = true;
+    if (!_menu.open ||
+        _menu.activeTrigger != _trigger ||
+        _menu._session != _session ||
+        time - _startTime < const Duration(milliseconds: 200))
+      return;
+    final dx = point.x - _start.x, dy = point.y - _start.y;
+    if (overTrigger && dx * dx + dy * dy <= 16) return;
+    if (item != null) {
+      final entry = _menu._byId[item.id];
+      if (entry == null ||
+          entry.kind == MenuEntryKind.submenu ||
+          entry.kind == MenuEntryKind.group ||
+          !_menu.address(item.depth, item.id))
+        return;
+      withChangeSource(_source, () => unawaited(_menu.choose(item.id)));
+    } else if (!overTrigger && !insideMenu) {
+      withChangeSource(
+        _source,
+        () => _menu.setOpen(false, reason: MenuReason.triggerRelease),
+      );
+    }
   }
 }
 

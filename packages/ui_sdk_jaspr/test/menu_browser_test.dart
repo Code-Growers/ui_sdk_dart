@@ -9,6 +9,76 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final kind in ['mouse', 'pen']) {
+    testClient(
+      'a $kind trigger press opens immediately and selects on held release',
+      (tester) async {
+        final calls = <String>[], sources = <ChangeSource>[];
+        final c = SdkMenuController(
+          const [MenuEntry('run', 'Run')],
+          onAction: (id) {
+            calls.add(id);
+            sources.add(currentChangeSource);
+          },
+        );
+        tester.pumpComponent(
+          div([
+            SdkMenu(id: 'tools', label: 'Tools', controller: c),
+            SdkMenuTrigger(
+              id: 'more',
+              menuId: 'tools',
+              controller: c,
+              payload: 'second',
+              child: .text('More'),
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        web.HTMLElement node(String id) =>
+            web.document.getElementById(id) as web.HTMLElement;
+        void send(String id, String type, {int x = 0}) =>
+            node(id).dispatchEvent(
+              web.PointerEvent(
+                type,
+                {
+                      'pointerId': 7,
+                      'pointerType': kind,
+                      'isPrimary': true,
+                      'clientX': x + 0.25,
+                      'bubbles': true,
+                    }.jsify()
+                    as web.PointerEventInit,
+              ),
+            );
+        send('tools-trigger', 'pointerdown');
+        await pumpEventQueue();
+        expect(c.open, isTrue);
+        expect(c.active, isNull);
+        expect(web.document.activeElement, node('tools-popup'));
+        send('tools-trigger', 'pointerup');
+        node('tools-trigger').dispatchEvent(
+          web.MouseEvent('click', web.MouseEventInit(detail: 1, bubbles: true)),
+        );
+        expect(c.open, isTrue);
+        expect(calls, isEmpty);
+        send('more', 'pointerdown');
+        await pumpEventQueue();
+        expect(c.payload, 'second');
+        await Future<void>.delayed(const Duration(milliseconds: 220));
+        send('tools-entry-run', 'pointerup', x: 30);
+        await pumpEventQueue();
+        expect(calls, ['run']);
+        expect(sources, [
+          kind == 'mouse' ? ChangeSource.mouse : ChangeSource.pen,
+        ]);
+        expect(c.open, isFalse);
+        node('more').click();
+        await pumpEventQueue();
+        expect(c.active, 'run');
+      },
+    );
+  }
+
   for (final presentation in [
     PopupPresentation.popover,
     PopupPresentation.sheet,

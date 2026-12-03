@@ -10,6 +10,53 @@ import 'package:universal_web/js_interop.dart';
 
 void main() {
   testClient(
+    'Alt and the logical arrow or indicator expand and collapse the focused subtree',
+    (tester) async {
+      final reasons = <TreeReason>[];
+      final tree = TreeController(
+        treeFromPaths(['src/widgets/text', 'docs/page']),
+        onExpand: (change) => reasons.add(change.reason),
+      );
+      tester.pumpComponent(
+        SdkTree(id: 'deep', label: 'Files', controller: tree),
+      );
+      await pumpEventQueue();
+      final branch = web.document.getElementById('deep-src') as web.HTMLElement;
+      branch.dir = 'rtl';
+      branch.focus();
+      final event = web.KeyboardEvent(
+        'keydown',
+        web.KeyboardEventInit(
+          key: 'ArrowLeft',
+          altKey: true,
+          bubbles: true,
+          cancelable: true,
+        ),
+      );
+      branch.dispatchEvent(event);
+      await pumpEventQueue();
+      expect(event.defaultPrevented, true);
+      expect(tree.expanded, ['src', 'src/widgets']);
+      expect(web.document.activeElement, branch);
+      expect(
+        web.document.getElementById('deep-src%2Fwidgets%2Ftext'),
+        isNotNull,
+      );
+      branch
+          .querySelector('[data-indicator]')!
+          .dispatchEvent(
+            web.MouseEvent(
+              'click',
+              web.MouseEventInit(altKey: true, bubbles: true),
+            ),
+          );
+      await pumpEventQueue();
+      expect(tree.expanded, isEmpty);
+      expect(reasons, [TreeReason.navigation, TreeReason.indicatorPress]);
+    },
+  );
+
+  testClient(
     'tree group retains its child through exit, restores focus, and reopens the same node',
     (tester) async {
       final tree = TreeController(

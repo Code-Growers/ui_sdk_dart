@@ -120,10 +120,11 @@ class _TreeState extends State<SdkTree> {
         'focus': (_) => c.focus(v),
         'keydown': (e) {
           final k = e as web.KeyboardEvent;
-          if (k.defaultPrevented || k.altKey || k.isComposing) return;
+          if (k.defaultPrevented || k.isComposing) return;
           final root = k.currentTarget as web.HTMLElement;
           if (c.key(
             k.key,
+            alt: k.altKey,
             shift: k.shiftKey,
             modifier: k.ctrlKey || k.metaKey,
             rtl: web.window.getComputedStyle(root).direction == 'rtl',
@@ -153,7 +154,7 @@ class _TreeState extends State<SdkTree> {
                   'click': (e) {
                     e.stopPropagation();
                     c.focus(v);
-                    c.toggleBranch(v);
+                    c.toggleBranch(v, recursive: (e as web.MouseEvent).altKey);
                     focus();
                   },
                 },

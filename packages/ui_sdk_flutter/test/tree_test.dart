@@ -5,6 +5,36 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'Option with an indicator or logical arrow changes the whole subtree',
+    (tester) async {
+      final tree = TreeController(
+        treeFromPaths(['src/widgets/text', 'docs/page']),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: Center(
+              child: SdkTree(label: 'Files', controller: tree),
+            ),
+          ),
+        ),
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.tap(find.text('▸').first);
+      await tester.pumpAndSettle();
+      expect(tree.expanded, ['src', 'src/widgets']);
+      expect(find.text('text'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(tree.expanded, isEmpty);
+      expect(tree.active, 'src');
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    },
+  );
+
+  testWidgets(
     'a nested branch reverses its collapse while keeping its child mounted',
     (tester) async {
       final tree = TreeController(

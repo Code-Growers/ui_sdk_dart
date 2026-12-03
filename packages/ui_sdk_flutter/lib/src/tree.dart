@@ -65,8 +65,7 @@ class _TreeState extends State<SdkTree> {
 
   KeyEventResult handleKey(FocusNode _, KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
-    if (event is KeyUpEvent || keyboard.isAltPressed)
-      return KeyEventResult.ignored;
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
     final key =
         {
           LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
@@ -84,6 +83,7 @@ class _TreeState extends State<SdkTree> {
         !controller.key(
           key,
           rtl: Directionality.of(context) == TextDirection.rtl,
+          alt: keyboard.isAltPressed,
           shift: keyboard.isShiftPressed,
           modifier: keyboard.isMetaPressed || keyboard.isControlPressed,
           elapsed: clock.elapsed,
@@ -176,7 +176,10 @@ class _TreeState extends State<SdkTree> {
                     if (item.branch)
                       indicator(
                         controller.isExpanded(value) ? '▾' : '▸',
-                        () => controller.toggleBranch(value),
+                        () => controller.toggleBranch(
+                          value,
+                          recursive: HardwareKeyboard.instance.isAltPressed,
+                        ),
                       ),
                     if (controller.checkable)
                       indicator(switch (check) {

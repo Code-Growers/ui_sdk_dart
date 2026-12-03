@@ -111,7 +111,9 @@ class TreeController with ControllerNotifications {
     _checks = _expandChecks(_ordered(checked));
     _refreshChecks();
     if (current == '') throw ArgumentError.value(current, 'current');
-    if (!controlledExpansion && current != null && _items.containsKey(current)) {
+    if (!controlledExpansion &&
+        current != null &&
+        _items.containsKey(current)) {
       _expanded.addAll(_ancestors(current));
     }
     _current = current;
@@ -141,12 +143,21 @@ class TreeController with ControllerNotifications {
     return (items: items, parents: parents);
   }
 
-  void replaceItems(Iterable<TreeItem> items) {
+  void replaceItems(Iterable<TreeItem> items) => _replaceItems(items);
+
+  void _replaceItems(
+    Iterable<TreeItem> items, {
+    String? loaded,
+    TreeReason? loadReason,
+  }) {
+    final previousDeep = _knownDeepBranches();
     final next = List<TreeItem>.unmodifiable(items);
     final index = _index(next);
     final current = _current;
-    final currentArrived = current != null &&
-        !_items.containsKey(current) && index.items.containsKey(current);
+    final currentArrived =
+        current != null &&
+        !_items.containsKey(current) &&
+        index.items.containsKey(current);
     final ancestors = _active == null
         ? const <String>[]
         : _ancestors(_active!).toList();
@@ -168,6 +179,8 @@ class TreeController with ControllerNotifications {
     _roots = next;
     _items = index.items;
     _parents = index.parents;
+    if (loaded != null) _loaded.add(loaded);
+    _deepRoots.removeWhere((value) => _items[value]?.branch != true);
     _selected = _ordered(_selected.where(_items.containsKey));
     _expanded = _ordered(_expanded.where((key) => _items[key]?.branch == true));
     _checks = _expandChecks(_ordered(_checks.where(_items.containsKey)));
@@ -177,7 +190,21 @@ class TreeController with ControllerNotifications {
     if (!_items.containsKey(_anchor)) _anchor = null;
     _rangeBase = null;
     _repairFocus();
-    if (currentArrived) setExpanded({..._expanded, ..._ancestors(current)});
+    final added = _knownDeepBranches().difference(previousDeep);
+    if (loaded != null || currentArrived || added.isNotEmpty) {
+      final accepted = setExpanded(
+        {
+          ..._expanded,
+          if (loaded != null) loaded,
+          if (currentArrived) ..._ancestors(current),
+          ...added,
+        },
+        reason:
+            loadReason ?? (added.isEmpty ? TreeReason.imperative : _deepReason),
+      );
+      if (!accepted && loaded != null && !isExpanded(loaded))
+        _deepRoots.remove(loaded);
+    }
     notifyListeners();
   }
 
@@ -199,6 +226,7 @@ class TreeController with ControllerNotifications {
   void syncExpanded(Iterable<String> values) {
     final next = _ordered(values).where((v) => item(v).branch).toSet();
     _expansionRequest.sync(() {
+      _deepRoots.removeAll(_expanded.difference(next));
       _expanded = next;
       _repairFocus();
       notifyListeners();
@@ -303,9 +331,7 @@ class TreeController with ControllerNotifications {
             );
       final next = roots.map(replace).toList();
       _loading.remove(value);
-      replaceItems(next);
-      _loaded.add(value);
-      setExpanded({...expanded, value}, reason: reason);
+      _replaceItems(next, loaded: value, loadReason: reason);
     } catch (error) {
       if (request.cancelled) return;
       _loading.remove(value);
@@ -457,9 +483,7 @@ class TreeController with ControllerNotifications {
       'setValue': (args) {
         if (args.length != 1) return false;
         final raw = args.single;
-        final ids = raw == null
-            ? <String>[]
-            : _agentItemKeys(raw);
+        final ids = raw == null ? <String>[] : _agentItemKeys(raw);
         if (ids == null ||
             ids.toSet().length != ids.length ||
             {...ids, ...selected}.any(
@@ -490,15 +514,75 @@ class TreeController with ControllerNotifications {
       item(value).branch &&
       setExpanded({...expanded, ..._ancestors(value), value}, reason: reason);
 
-  bool toggleBranch(String v, {TreeReason reason = TreeReason.indicatorPress}) {
-    if (isDisabled(v) || !item(v).branch) return false;
-    if (loadChildren != null &&
-        !isExpanded(v) &&
-        item(v).children!.isEmpty &&
-        !_loaded.contains(v)) {
+  final _deepRoots = <String>{};
+  TreeReason _deepReason = TreeReason.imperative;
+
+  bool _needsLoad(TreeItem node) =>
+      loadChildren != null &&
+      node.branch &&
+      node.children!.isEmpty &&
+      !_loaded.contains(node.value);
+
+  Iterable<TreeItem> _branches(TreeItem node) sync* {
+    if (!node.branch) return;
+    yield node;
+    for (final child in node.children!) {
+      yield* _branches(child);
+    }
+  }
+
+  Set<String> _knownDeepBranches() => {
+    for (final root in _deepRoots)
+      if (_items[root] case final node?)
+        for (final branch in _branches(node))
+          if (!_needsLoad(branch)) branch.value,
+  };
+
+  bool _setSubtree(String v, bool open, TreeReason reason) {
+    final branches = _branches(item(v)).toList();
+    final keys = {for (final branch in branches) branch.value};
+    if (open && _needsLoad(item(v))) {
+      // Only fetch the branch the user opened. Unknown descendants remain lazy.
+      _deepRoots.add(v);
+      _deepReason = reason;
+      return toggleBranch(v, reason: reason);
+    }
+    final next = open
+        ? {
+            ..._expanded,
+            for (final branch in branches)
+              if (!_needsLoad(branch)) branch.value,
+          }
+        : _expanded.difference(keys);
+    final changed =
+        next.length != _expanded.length || !_expanded.containsAll(next);
+    if (changed && !setExpanded(next, reason: reason)) return false;
+    if (open) {
+      _deepRoots.add(v);
+      _deepReason = reason;
+    } else {
+      _deepRoots.removeAll(keys);
+      final cancelled = keys.where(_loading.containsKey).toList();
+      for (final key in cancelled) {
+        _loading.remove(key)!._cancel.complete();
+      }
+      if (cancelled.isNotEmpty) notifyListeners();
+    }
+    return changed;
+  }
+
+  bool toggleBranch(
+    String v, {
+    TreeReason reason = TreeReason.indicatorPress,
+    bool recursive = false,
+  }) {
+    if (!containsItem(v) || isDisabled(v) || !item(v).branch) return false;
+    if (recursive) return _setSubtree(v, !isExpanded(v), reason);
+    if (!isExpanded(v) && _needsLoad(item(v))) {
       final current = _loading.remove(v);
       if (current != null) {
         current._cancel.complete();
+        _deepRoots.remove(v);
         notifyListeners();
         return true;
       }
@@ -508,10 +592,13 @@ class TreeController with ControllerNotifications {
       if (!request.cancelled) unawaited(_load(v, request, reason));
       return true;
     }
-    return setExpanded(
-      isExpanded(v) ? _expanded.where((key) => key != v) : [..._expanded, v],
+    final closing = isExpanded(v);
+    final changed = setExpanded(
+      closing ? _expanded.where((key) => key != v) : [..._expanded, v],
       reason: reason,
     );
+    if (changed && closing) _deepRoots.remove(v);
+    return changed;
   }
 
   void setCurrent(String? value) {
@@ -693,12 +780,25 @@ class TreeController with ControllerNotifications {
   bool key(
     String key, {
     bool rtl = false,
+    bool alt = false,
     bool shift = false,
     bool modifier = false,
     Duration elapsed = Duration.zero,
   }) {
     final v = active;
     if (v == null) return false;
+    final forward = rtl ? 'ArrowLeft' : 'ArrowRight';
+    final backward = rtl ? 'ArrowRight' : 'ArrowLeft';
+    if (alt) {
+      if (modifier ||
+          key != forward && key != backward ||
+          !item(v).branch ||
+          isDisabled(v))
+        return false;
+      _setSubtree(v, key == forward, TreeReason.navigation);
+      return true;
+    }
+    if (modifier && (key == forward || key == backward)) return false;
     final stops = _stops, at = stops.indexOf(v);
     String? target;
     if (key == 'ArrowUp' || key == 'ArrowDown') {
@@ -709,7 +809,7 @@ class TreeController with ControllerNotifications {
           )];
     } else if (key == 'Home' || key == 'End') {
       target = key == 'Home' ? stops.first : stops.last;
-    } else if (key == (rtl ? 'ArrowLeft' : 'ArrowRight')) {
+    } else if (key == forward) {
       if (!item(v).branch) return false;
       if (!isExpanded(v)) {
         toggleBranch(v, reason: TreeReason.navigation);
@@ -718,7 +818,7 @@ class TreeController with ControllerNotifications {
       target = item(
         v,
       ).children!.map((n) => n.value).where(stops.contains).firstOrNull;
-    } else if (key == (rtl ? 'ArrowRight' : 'ArrowLeft')) {
+    } else if (key == backward) {
       if (isExpanded(v) && !isDisabled(v)) {
         toggleBranch(v, reason: TreeReason.navigation);
         return true;

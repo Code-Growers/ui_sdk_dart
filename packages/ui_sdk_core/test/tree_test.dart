@@ -3,6 +3,42 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'recursive expansion preserves sibling branches, follows new children and honors vetoes',
+    () {
+      final changes = <TreeReason>[];
+      var veto = true;
+      final c = TreeController(
+        treeFromPaths(['a/nested/leaf', 'b/nested/leaf']),
+        expanded: ['b'],
+        onExpand: (event) {
+          changes.add(event.reason);
+          if (veto) event.cancel();
+        },
+      );
+      c.focus('a');
+      expect(c.key('ArrowRight', alt: true), true);
+      expect(c.expanded, ['b']);
+      c.replaceItems(
+        treeFromPaths(['a/new/leaf', 'a/nested/leaf', 'b/nested/leaf']),
+      );
+      expect(changes, [TreeReason.navigation]);
+      veto = false;
+      c.toggleBranch('a', recursive: true);
+      expect(c.expanded, ['a', 'a/new', 'a/nested', 'b']);
+      c.replaceItems(
+        treeFromPaths(['a/new/leaf', 'a/late/leaf', 'b/nested/leaf']),
+      );
+      expect(c.expanded, ['a', 'a/new', 'a/late', 'b']);
+      expect(changes.last, TreeReason.indicatorPress);
+      expect(c.key('ArrowRight', alt: true, rtl: true), true);
+      expect(c.expanded, ['b']);
+      expect(c.active, 'a');
+      c.replaceItems(treeFromPaths(['a/other/leaf', 'b/nested/leaf']));
+      expect(c.expanded, ['b']);
+    },
+  );
+
+  test(
     'late current follows the latest request and respects expansion ownership',
     () {
       final requests = <List<String>>[];

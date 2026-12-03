@@ -5,6 +5,36 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'recursive expansion opens known loaded branches together and leaves lazy descendants for later',
+    () async {
+      final pending = Completer<Iterable<TreeItem>>();
+      final loaded = <String>[];
+      final requests = <List<String>>[];
+      final c = TreeController(
+        [TreeItem('root', 'Root', children: [])],
+        loadChildren: (key, _) {
+          loaded.add(key);
+          return pending.future;
+        },
+        onExpand: (event) => requests.add(event.value),
+      );
+      c.toggleBranch('root', recursive: true);
+      expect(c.loading('root'), true);
+      expect(requests, isEmpty);
+      pending.complete([
+        TreeItem('folder', 'Folder', children: [TreeItem('file', 'File')]),
+        TreeItem('lazy', 'Lazy', children: []),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+      expect(loaded, ['root']);
+      expect(requests, [
+        ['root', 'folder'],
+      ]);
+      expect(c.expanded, ['root', 'folder']);
+    },
+  );
+
+  test(
     'path branches precede files, load cancellation discards stale children and failure retries',
     () async {
       final roots = treeFromPaths(['readme', 'src/a', 'src/a', 'docs/']);

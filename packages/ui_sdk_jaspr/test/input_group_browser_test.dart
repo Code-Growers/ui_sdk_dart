@@ -1,12 +1,97 @@
 @TestOn('browser')
 library;
 
+import 'dart:js_interop_unsafe';
+
 import 'package:jaspr/dom.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:ui_sdk_jaspr/src/controller_view.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final forceFallback in [false, true]) {
+    testClient(
+      'textarea height follows value, reset, width and a live opt-out (fallback=$forceFallback)',
+      (tester) async {
+        if (forceFallback) {
+          final css = globalContext.getProperty<JSObject>('CSS'.toJS);
+          final original = css.getProperty<JSFunction>('supports'.toJS);
+          css.setProperty(
+            'supports'.toJS,
+            ((JSString property, JSString value) =>
+                    property.toDart == 'field-sizing'
+                    ? false.toJS
+                    : original.callAsFunction(css, property, value)
+                          as JSBoolean)
+                .toJS,
+          );
+          addTearDown(() => css.setProperty('supports'.toJS, original));
+        }
+        final c = InputController(), mode = InputController(initial: 'on');
+        tester.pumpComponent(
+          form(id: 'auto-form', [
+            div(
+              id: 'width',
+              attributes: {'style': 'width:240px'},
+              [
+                ControllerView(
+                  controller: mode,
+                  builder: () => SdkInput(
+                    id: 'auto',
+                    multiline: true,
+                    controller: c,
+                    autoResize: mode.value == 'on',
+                    attributes: {
+                      'style':
+                          'width:100%;min-height:28px;max-height:110px;box-sizing:border-box;'
+                          'font:16px/20px sans-serif;padding:2px;border:1px solid;'
+                          '${forceFallback || mode.value == "off" ? "height:28px;" : ""}'
+                          '${forceFallback ? "field-sizing:fixed!important;" : ""}',
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ]),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        final area =
+            web.document.getElementById('auto') as web.HTMLTextAreaElement;
+        final empty = area.offsetHeight;
+        c.setValue('one\ntwo\nthree');
+        await pumpEventQueue();
+        expect(area.offsetHeight, greaterThan(empty + 30));
+        area.value = List.filled(20, 'line').join('\n');
+        expect(area.offsetHeight, 110);
+        expect(area.scrollHeight, greaterThan(area.clientHeight));
+        (web.document.getElementById('auto-form') as web.HTMLFormElement)
+            .reset();
+        await pumpEventQueue();
+        expect(area.offsetHeight, empty);
+        area.value = 'hello world hello world hello world';
+        final wide = area.offsetHeight;
+        (web.document.getElementById('width') as web.HTMLElement).style.width =
+            '90px';
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(area.offsetHeight, greaterThan(wide));
+        mode.setValue('off');
+        await pumpEventQueue();
+        expect(area.offsetHeight, 28);
+        if (forceFallback) {
+          final object = globalContext.getProperty<JSObject>('Object'.toJS);
+          expect(
+            object
+                .callMethod<JSBoolean>('hasOwn'.toJS, area, 'value'.toJS)
+                .toDart,
+            false,
+          );
+        }
+      },
+    );
+  }
+
   for (final multiline in [false, true]) {
     testClient(
       'composition retains a vetoed draft and restores the caret at commit (multiline=$multiline)',

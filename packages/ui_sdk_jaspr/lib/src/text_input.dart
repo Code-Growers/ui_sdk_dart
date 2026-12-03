@@ -4,6 +4,7 @@ import 'input_event.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'controller_view.dart';
 import 'fieldset_state.dart';
+import 'textarea_size.dart';
 
 import 'dart:async';
 
@@ -98,6 +99,24 @@ class _InputState extends State<SdkInput> {
   String get message => component.multiline
       ? (node as web.HTMLTextAreaElement).validationMessage
       : (node as web.HTMLInputElement).validationMessage;
+  MeasuredTextarea? sizing;
+  void updateSizing() {
+    if (!mounted) return;
+    final el = node;
+    if (el == null ||
+        !component.multiline ||
+        !component.autoResize ||
+        web.CSS.supports('field-sizing', 'content')) {
+      sizing?.dispose();
+      sizing = null;
+    } else if (sizing?.area != el) {
+      sizing?.dispose();
+      sizing = MeasuredTextarea(el as web.HTMLTextAreaElement);
+    } else {
+      sizing!.fit();
+    }
+  }
+
   String? composingDraft;
   void sync() {
     composingDraft = null;
@@ -112,6 +131,7 @@ class _InputState extends State<SdkInput> {
       }
     }
     setState(() {});
+    if (sizing != null) context.binding.addPostFrameCallback(updateSizing);
   }
 
   late final formEvent = ((web.Event event) {
@@ -121,6 +141,7 @@ class _InputState extends State<SdkInput> {
         if (!mounted || event.defaultPrevented) return;
         component.controller.reset();
         sync();
+        sizing?.fit();
         component.onReset?.call();
       });
     } else if (component.controller case final PasswordController pwd) {
@@ -137,6 +158,9 @@ class _InputState extends State<SdkInput> {
     component.controller.addListener(sync);
     if (kIsWeb) {
       source.attach();
+      if (component.multiline && component.autoResize) {
+        context.binding.addPostFrameCallback(updateSizing);
+      }
       web.document.addEventListener('reset', formEvent, true.toJS);
       web.document.addEventListener('submit', formEvent, true.toJS);
       web.window.addEventListener('pagehide', hide);
@@ -147,6 +171,10 @@ class _InputState extends State<SdkInput> {
   void didUpdateComponent(SdkInput old) {
     super.didUpdateComponent(old);
     observe();
+    if (kIsWeb &&
+        (sizing != null || component.multiline && component.autoResize)) {
+      context.binding.addPostFrameCallback(updateSizing);
+    }
     if (old.controller != component.controller) {
       composingDraft = null;
       old.controller.removeListener(sync);
@@ -156,6 +184,7 @@ class _InputState extends State<SdkInput> {
 
   @override
   void dispose() {
+    sizing?.dispose();
     if (kIsWeb) source.dispose();
     observation.dispose();
     component.controller.removeListener(sync);
@@ -197,6 +226,7 @@ class _InputState extends State<SdkInput> {
         }
       }
     }
+    sizing?.fit();
     w.onValidityChange?.call(message);
   }
 

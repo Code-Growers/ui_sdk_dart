@@ -4,6 +4,40 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('sibling expansion skips disabled and unloaded branches', () {
+    final tree = TreeController([
+      TreeItem('a', 'A', children: [TreeItem('a1', 'A1')]),
+      TreeItem('b', 'B', children: [TreeItem('b1', 'B1')]),
+      TreeItem('lazy', 'Lazy', children: []),
+      TreeItem(
+        'disabled',
+        'Disabled',
+        children: [TreeItem('d', 'D')],
+        disabled: true,
+      ),
+    ], loadChildren: (_, _) => fail('Sibling expansion started a load'));
+    expect(tree.key('*'), true);
+    expect(tree.expanded, ['a', 'b']);
+    tree.focus('disabled');
+    expect(tree.key('ArrowRight'), false);
+  });
+
+  test('unhandled shortcuts leave selection and actions alone', () {
+    final calls = <String>[];
+    final tree = TreeController(
+      [TreeItem('a', 'A')],
+      mode: TreeMode.multiple,
+      onAction: calls.add,
+    );
+    expect(tree.key('Enter', modifier: true), false);
+    expect(tree.key('a', modifier: true, shift: true), false);
+    expect(calls, isEmpty);
+    expect(tree.selected, isEmpty);
+    expect(
+      TreeController([TreeItem('a', 'A')], mode: TreeMode.none).key(' '),
+      false,
+    );
+  });
   test('queued child navigation waits for controlled expansion', () async {
     final children = Completer<Iterable<TreeItem>>();
     final c = TreeController(

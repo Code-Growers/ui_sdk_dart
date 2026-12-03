@@ -859,6 +859,7 @@ class TreeController with ControllerNotifications {
     } else if (key == forward) {
       if (!item(v).branch) return false;
       if (!isExpanded(v)) {
+        if (isDisabled(v)) return false;
         if (loading(v)) {
           _stepInto = (parent: v, stillFocused: stillFocused);
         } else {
@@ -878,22 +879,28 @@ class TreeController with ControllerNotifications {
     } else if (key == '*') {
       setExpanded({
         ..._expanded,
-        ..._items.keys.where(
-          (k) => _parents[k] == _parents[v] && item(k).branch && !isDisabled(k),
-        ),
+        for (final sibling in _items.values)
+          if (_parents[sibling.value] == _parents[v] &&
+              sibling.branch &&
+              !isDisabled(sibling.value) &&
+              !_needsLoad(sibling))
+            sibling.value,
       }, reason: TreeReason.navigation);
       return true;
-    } else if (key == 'Enter') {
+    } else if (key == 'Enter' && !modifier) {
       press(v, shift: shift, modifier: modifier);
       return true;
     } else if (key == ' ') {
       if (checkable) {
         toggleCheck(v);
-      } else {
+      } else if (mode != TreeMode.none) {
         _select(v, shift: shift, toggle: true, reason: TreeReason.itemPress);
+      } else {
+        return false;
       }
       return true;
     } else if (modifier &&
+        !shift &&
         key.toLowerCase() == 'a' &&
         mode == TreeMode.multiple) {
       final allowed = visible.where((k) => !isDisabled(k)).toSet();

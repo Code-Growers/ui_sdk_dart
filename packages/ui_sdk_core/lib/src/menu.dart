@@ -209,6 +209,10 @@ class SdkMenuController with ControllerNotifications {
   Object? _activeTrigger, _payload;
   Object? get activeTrigger => _activeTrigger;
   Object? get payload => _payload;
+  AnchorBox? _anchor;
+
+  /// The placement rectangle supplied for this opening, in popup viewport coordinates.
+  AnchorBox? get anchor => _anchor;
   final void Function(ValueChange<Object?, MenuReason>)? onPayloadChange;
 
   final _agentTriggers =
@@ -274,6 +278,7 @@ class SdkMenuController with ControllerNotifications {
       _payload = previous.payload;
     }
     _beforeOpen = null;
+    _anchor = null;
     _requestedFocus = null;
     _settle(reason);
   }
@@ -291,6 +296,7 @@ class SdkMenuController with ControllerNotifications {
   /// payload can also update an existing opening without changing its trigger.
   Future<MenuResult> show({
     Object? payload = _MenuPayload.absent,
+    AnchorBox? anchor,
     MenuFocus? focus,
     bool last = false,
     bool focusPopup = false,
@@ -309,8 +315,11 @@ class SdkMenuController with ControllerNotifications {
     if (_disclosureRequest.isRequesting) return future;
     final target = _menuFocus(focus, last, focusPopup);
     if (open || _requestedFocus != null) {
-      if (!identical(payload, _MenuPayload.absent))
-        _changePayload(payload, MenuReason.imperative);
+      if (!identical(payload, _MenuPayload.absent) &&
+          _changePayload(payload, MenuReason.imperative) &&
+          anchor != null) {
+        _anchor = anchor;
+      }
       if (open) {
         _hoverOpened = false;
         _requestFocus(target);
@@ -324,6 +333,7 @@ class SdkMenuController with ControllerNotifications {
       true,
       reason: MenuReason.imperative,
       focus: target,
+      anchor: anchor,
       payload: identical(payload, _MenuPayload.absent) ? null : payload,
     );
     return future;
@@ -346,7 +356,7 @@ class SdkMenuController with ControllerNotifications {
     _triggerRevision++;
     final same = _activeTrigger == trigger;
     if (open && same && toggle) return setOpen(false, reason: reason);
-    if (open && same) return false;
+    if (open && same && reason != MenuReason.contextTrigger) return false;
     if (!open)
       return _requestOpenChange(
         true,
@@ -357,6 +367,7 @@ class SdkMenuController with ControllerNotifications {
         payload: payload,
       );
     _activeTrigger = trigger;
+    _anchor = null;
     _changePayload(payload, reason);
     if (keepHovered && _hoverOpened) {
       _hoverOpened = false;
@@ -532,6 +543,7 @@ class SdkMenuController with ControllerNotifications {
     bool value, {
     required MenuReason reason,
     required MenuFocus focus,
+    AnchorBox? anchor,
     MenuReason payloadReason = MenuReason.imperative,
     Object? trigger,
     Object? payload,
@@ -568,7 +580,10 @@ class SdkMenuController with ControllerNotifications {
         },
         () {
           final hover = reason == MenuReason.triggerHover;
-          if (value) _beforeOpen ??= previous;
+          if (value) {
+            _beforeOpen ??= previous;
+            _anchor = anchor;
+          }
           _requestedFocus = value ? (target: focus, hover: hover) : null;
           _requestedClose = value
               ? null
@@ -631,7 +646,10 @@ class SdkMenuController with ControllerNotifications {
       return;
     }
     _beforeOpen = null;
-    if (!value) _settle(MenuReason.imperative);
+    if (!value) {
+      _anchor = null;
+      _settle(MenuReason.imperative);
+    }
     _hoverOpened = value && hover;
     if (value) _closeReason = null;
     _timer?.cancel();

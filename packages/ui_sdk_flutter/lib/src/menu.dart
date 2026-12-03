@@ -38,6 +38,8 @@ class SdkMenu extends StatefulWidget {
     this.skipTraversal = false,
     this.onTriggerFocus,
     this.onUnhandledKey,
+    this.anchorKey,
+    this.anchorBounds,
     this.side = PopupSide.bottom,
     this.align = PopupAlign.start,
     this.gap = 0,
@@ -74,6 +76,12 @@ class SdkMenu extends StatefulWidget {
       contextTrigger,
       disabled,
       focusableWhenDisabled;
+
+  /// Optional placement anchor for the root popover.
+  final GlobalKey? anchorKey;
+
+  /// Root menu bounds in the nearest overlay’s logical coordinates.
+  final AnchorBox? Function()? anchorBounds;
   final PopupSide side;
   final PopupAlign align;
   final double gap, alignOffset, collisionPadding, arrowPadding;
@@ -535,19 +543,27 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     final start = sheet ? c.path.length : 0;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final active = c.activeTrigger;
-    final external = active is _MenuTriggerState && active.mounted
-        ? active.context.findRenderObject() as RenderBox?
-        : null;
-    final root = external != null && external.attached && external.hasSize
-        ? MatrixUtils.transformRect(
-            external.getTransformTo(
-              Overlay.of(context).context.findRenderObject(),
-            ),
-            Offset.zero & external.size,
-          )
-        : contextPoint == null
-        ? anchorRect
-        : (anchorRect.topLeft + contextPoint!) & Size.zero;
+    final box =
+        widget.anchorKey?.currentContext?.findRenderObject() ??
+        (active is _MenuTriggerState && active.mounted
+            ? active.context.findRenderObject()
+            : null);
+    final point = active == this ? contextPoint : null;
+    final bounds =
+        c.anchor ?? (point == null ? widget.anchorBounds?.call() : null);
+    final Rect root;
+    if (bounds != null) {
+      root = Rect.fromLTWH(bounds.x, bounds.y, bounds.width, bounds.height);
+    } else if (point != null) {
+      root = (anchorRect.topLeft + point) & Size.zero;
+    } else if (box is RenderBox && box.attached && box.hasSize) {
+      root = MatrixUtils.transformRect(
+        box.getTransformTo(Overlay.of(context).context.findRenderObject()),
+        Offset.zero & box.size,
+      );
+    } else {
+      root = anchorRect;
+    }
     final overlay = Stack(
       fit: StackFit.expand,
       children: [

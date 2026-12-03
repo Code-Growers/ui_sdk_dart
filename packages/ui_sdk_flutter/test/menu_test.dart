@@ -1153,6 +1153,60 @@ void main() {
     },
   );
 
+  testWidgets('menu placement uses a separate widget or virtual rectangle', (
+    tester,
+  ) async {
+    final target = GlobalKey();
+    final c = SdkMenuController(const [MenuEntry('run', 'Run')]);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => Stack(
+            children: [
+              Positioned(
+                left: 45,
+                top: 50,
+                child: SizedBox(key: target, width: 25, height: 20),
+              ),
+              Center(
+                child: SdkMenu(
+                  label: 'Actions',
+                  controller: c,
+                  anchorKey: target,
+                ),
+              ),
+              Align(
+                alignment: Alignment.bottomRight,
+                child: SdkMenuTrigger(
+                  controller: c,
+                  payload: 'opener',
+                  child: const Text('Open'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Run')), const Offset(45, 70));
+    final opener = c.activeTrigger;
+    c.show(
+      payload: 'selection',
+      anchor: (x: 120, y: 70, width: 25, height: 15),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Run')), const Offset(120, 85));
+    expect(c.activeTrigger, same(opener));
+    await tester.tap(find.text('Run'));
+    await tester.pumpAndSettle();
+    expect(c.open, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+  });
+
   testWidgets(
     'secondary click places a menu at the pointer and opens an adjacent submenu',
     (tester) async {

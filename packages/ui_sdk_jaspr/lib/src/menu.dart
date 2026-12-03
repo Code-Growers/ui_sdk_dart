@@ -42,6 +42,9 @@ class SdkMenu extends StatefulComponent {
     this.modalGroupId,
     this.onOpenChangeComplete,
     this.triggerAttributes = const {},
+    this.anchorElement,
+    this.anchorSelector,
+    this.anchorBounds,
     this.side = PopupSide.bottom,
     this.align = PopupAlign.start,
     this.gap = 0,
@@ -77,6 +80,13 @@ class SdkMenu extends StatefulComponent {
   final MenuModality? modality;
   final String? modalGroupId;
   final Map<String, String> triggerAttributes;
+
+  /// Optional placement anchor for the root popover.
+  final web.HTMLElement? Function()? anchorElement;
+  final String? anchorSelector;
+
+  /// Root menu bounds in browser viewport coordinates (CSS pixels).
+  final AnchorBox? Function()? anchorBounds;
   final PopupSide side;
   final PopupAlign align;
   final double gap, alignOffset, collisionPadding, arrowPadding;
@@ -424,6 +434,18 @@ class _Menu extends State<SdkMenu> {
   String popupId(int depth) =>
       depth == 0 ? '${component.id}-popup' : '${component.id}-popup-$depth';
 
+  web.Element? rootAnchor(web.Element panel) {
+    final element = component.anchorElement?.call();
+    if (element != null) return element;
+    final selector = component.anchorSelector;
+    if (selector == null) return web.document.getElementById(activeId);
+    final tree = panel.getRootNode();
+    final own = tree.isA<web.DocumentFragment>()
+        ? (tree as web.DocumentFragment).querySelector(selector)
+        : null;
+    return own ?? panel.ownerDocument?.querySelector(selector);
+  }
+
   void position() {
     if (!mounted || !c.open) return;
     final layer =
@@ -439,15 +461,19 @@ class _Menu extends State<SdkMenu> {
       final el =
           web.document.getElementById(popupId(depth)) as web.HTMLElement?;
       if (el == null) continue;
-      final anchor = web.document.getElementById(
-        depth == 0 ? activeId : entryId(c.path[depth - 1]),
-      );
-      if (anchor == null) continue;
-      final rtl = web.window.getComputedStyle(anchor).direction == 'rtl';
-      final bounds =
-          (depth == 0 && activeId == triggerId ? point : null) ??
-          _watchAnchor(depth).read(anchor);
+      final virtual = depth == 0
+          ? c.anchor ??
+                (c.activeTrigger == triggerId ? point : null) ??
+                component.anchorBounds?.call()
+          : null;
+      final anchor = depth == 0
+          ? rootAnchor(el)
+          : web.document.getElementById(entryId(c.path[depth - 1]));
+      final watch = _watchAnchor(depth);
+      if (virtual != null) watch.clear();
+      final bounds = virtual ?? watch.read(anchor);
       if (bounds == null) continue;
+      final rtl = web.window.getComputedStyle(anchor ?? el).direction == 'rtl';
       final align = depth == 0 ? component.align : PopupAlign.start;
       final placement = positionPopup(
         el,
@@ -585,6 +611,7 @@ class _Menu extends State<SdkMenu> {
   @override
   void didUpdateComponent(SdkMenu old) {
     super.didUpdateComponent(old);
+    if (kIsWeb && c.open) context.binding.addPostFrameCallback(position);
     if (old.controller != c ||
         old.id != component.id ||
         old.triggerShortcut != component.triggerShortcut)

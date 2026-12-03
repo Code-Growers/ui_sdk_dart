@@ -1440,6 +1440,61 @@ void main() {
   );
 
   testClient(
+    'custom and virtual menu anchors keep the detached opener as the panel name',
+    (tester) async {
+      final c = SdkMenuController(const [MenuEntry('run', 'Run')]);
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      tester.pumpComponent(
+        div([
+          div(
+            id: 'target',
+            attributes: {
+              'style':
+                  'position:fixed;left:45px;top:50px;width:25px;height:20px',
+            },
+            [],
+          ),
+          SdkMenu(
+            id: 'anchored',
+            label: 'Actions',
+            anchorSelector: '#target',
+            controller: c,
+          ),
+          SdkMenuTrigger(
+            id: 'opener',
+            menuId: 'anchored',
+            controller: c,
+            child: .text('Open'),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      el('opener').focus();
+      el('opener').click();
+      await pumpEventQueue();
+      final popup = el('anchored-popup');
+      expect(popup.getAttribute('aria-labelledby'), 'opener');
+      expect(popup.getBoundingClientRect().x, 45);
+      expect(popup.getBoundingClientRect().y, 70);
+      el('target').style.top = '80px';
+      await pumpEventQueue();
+      expect(popup.getBoundingClientRect().y, 100);
+      c.show(
+        payload: 'selection',
+        anchor: (x: 120, y: 70, width: 25, height: 15),
+      );
+      await pumpEventQueue();
+      expect(popup.getBoundingClientRect().x, 120);
+      expect(popup.getBoundingClientRect().y, 85);
+      expect(popup.getAttribute('aria-labelledby'), 'opener');
+      el('anchored-entry-run').click();
+      await pumpEventQueue();
+      expect(web.document.activeElement, el('opener'));
+    },
+  );
+
+  testClient(
     'context menu anchors to the pointer and its submenu anchors to the parent item',
     (tester) async {
       final c = SdkMenuController(const [

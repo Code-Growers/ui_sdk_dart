@@ -5,6 +5,47 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'an open menu moves only for an accepted payload or trigger takeover',
+    () async {
+      const AnchorBox first = (x: 10, y: 20, width: 30, height: 40);
+      const AnchorBox next = (x: 80, y: 70, width: 60, height: 50);
+      final c = SdkMenuController(
+        const [],
+        onPayloadChange: (e) {
+          if (e.value == 'refused') e.cancel();
+        },
+      );
+      final result = c.show(anchor: first, payload: 'first');
+      c.show(anchor: next);
+      c.show(anchor: next, payload: 'first');
+      c.show(anchor: next, payload: 'refused');
+      expect(c.anchor, first);
+      c.show(anchor: next, payload: 'next');
+      expect(c.anchor, next);
+      c.triggerFrom(
+        'context',
+        payload: 'context',
+        toggle: false,
+        reason: MenuReason.contextTrigger,
+      );
+      expect(c.anchor, isNull);
+      c.show(anchor: next, payload: 'next');
+      c.triggerFrom(
+        'context',
+        payload: 'context',
+        toggle: false,
+        reason: MenuReason.contextTrigger,
+      );
+      expect((c.anchor, c.payload), (null, 'context'));
+      c.show(anchor: first, payload: 'first');
+      c.close();
+      expect(c.anchor, isNull);
+      expect((await result).reason, MenuReason.imperative);
+      c.dispose();
+    },
+  );
+
+  test(
     'setOpen and toggle clear the last payload before reporting their open reason',
     () async {
       final payloadChanges = <(Object?, MenuReason)>[],

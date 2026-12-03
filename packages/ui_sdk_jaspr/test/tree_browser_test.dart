@@ -11,6 +11,57 @@ import 'package:universal_web/js_interop.dart';
 
 void main() {
   testClient(
+    'row Enter activates its native label link once and preserves authored tab stops',
+    (tester) async {
+      final original = web.window.location.href;
+      addTearDown(() => web.window.history.replaceState(null, '', original));
+      final actions = <String>[], clicks = <String>[];
+      final tree = TreeController([
+        TreeItem('a', 'Page'),
+        TreeItem('b', 'Other'),
+        TreeItem('d', 'Locked', disabled: true),
+      ], onAction: actions.add);
+      tester.pumpComponent(
+        SdkTree(
+          id: 'linked',
+          label: 'Pages',
+          controller: tree,
+          rowBuilder: (node) => a(
+            href: '#page-${node.value}',
+            attributes: {if (node.value == 'b') 'tabindex': '0'},
+            events: {'click': (_) => clicks.add(node.value)},
+            [.text(node.label)],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      web.HTMLAnchorElement link(String id) =>
+          el(id).querySelector('a') as web.HTMLAnchorElement;
+      expect(link('linked-a').getAttribute('tabindex'), '-1');
+      expect(link('linked-b').getAttribute('tabindex'), '0');
+      final row = el('linked-a');
+      row.focus();
+      row.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Enter', bubbles: true, cancelable: true),
+        ),
+      );
+      await pumpEventQueue();
+      expect(web.window.location.hash, '#page-a');
+      expect(actions, ['a']);
+      expect(clicks, ['a']);
+      expect(tree.selected, ['a']);
+      link('linked-d').click();
+      await pumpEventQueue();
+      expect(web.window.location.hash, '#page-a');
+      expect(actions, ['a']);
+    },
+  );
+
+  testClient(
     'row presses preserve inline editors and leave nested trees their own keyboard and pointer events',
     (tester) async {
       final outer = TreeController([

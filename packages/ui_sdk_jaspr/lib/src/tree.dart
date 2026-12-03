@@ -81,6 +81,35 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
     if (text != null) announce(text, document: root.ownerDocument);
   }
 
+  static const labelLink = '[data-slot=tree-label] > a[href]:only-child';
+  web.MutationObserver? linkObserver;
+
+  void bindLabelLinks() {
+    if (!mounted || !kIsWeb) return;
+    linkObserver?.disconnect();
+    final root = observationRoot.currentNode;
+    if (root == null || component.rowBuilder == null) return;
+    void update() {
+      final links = root.querySelectorAll('$labelLink:not([tabindex])');
+      for (var i = 0; i < links.length; i++) {
+        final link = links.item(i) as web.HTMLAnchorElement;
+        if (link.closest('[role=tree]') == root) link.tabIndex = -1;
+      }
+    }
+
+    update();
+    linkObserver = web.MutationObserver((() => update()).toJS)
+      ..observe(
+        root,
+        web.MutationObserverInit(
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['href'.toJS, 'tabindex'.toJS].toJS,
+        ),
+      );
+  }
+
   void focus() {
     final active = c.active, root = observationRoot.currentNode;
     if (active != null && root != null)
@@ -125,6 +154,8 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
   @override
   void initState() {
     super.initState();
+    if (kIsWeb && component.rowBuilder != null)
+      context.binding.addPostFrameCallback(bindLabelLinks);
     if (component.viewportExtent != null) window = TreeWindow(c);
     lastFocusRequest = c.focusRequest;
     c.addListener(syncActiveFocus);
@@ -134,6 +165,8 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
   @override
   void didUpdateComponent(SdkTree old) {
     super.didUpdateComponent(old);
+    if (kIsWeb && (old.rowBuilder == null) != (component.rowBuilder == null))
+      context.binding.addPostFrameCallback(bindLabelLinks);
     if (old.controller != c ||
         (old.viewportExtent == null) != (component.viewportExtent == null)) {
       window?.dispose();
@@ -150,6 +183,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
 
   @override
   void dispose() {
+    linkObserver?.disconnect();
     window?.dispose();
     c.removeListener(syncActiveFocus);
     c.removeAnnouncementListener(announceBranch);
@@ -226,6 +260,21 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
                     isTypingTarget(origin as web.HTMLElement))
               return;
           }
+          if (k.key == 'Enter' &&
+              !k.altKey &&
+              !k.metaKey &&
+              !k.ctrlKey &&
+              component.rowBuilder != null) {
+            final link = root.querySelector(
+              ':scope > [data-tree-row] > $labelLink',
+            ) as web.HTMLAnchorElement?;
+            if (link != null) {
+              k.preventDefault();
+              k.stopPropagation();
+              if (!disabled && !c.pending(v)) link.click();
+              return;
+            }
+          }
           final requestingController = c;
           if (requestingController.key(
             k.key,
@@ -273,6 +322,10 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
               }
 
               if (disabled) {
+                if (target != null &&
+                    target.isA<web.Element>() &&
+                    (target as web.Element).closest(labelLink) != null)
+                  e.preventDefault();
                 if (c.focusableWhenDisabled) {
                   c.focus(v);
                   focusRow();

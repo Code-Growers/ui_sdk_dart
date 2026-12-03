@@ -1,6 +1,6 @@
 import 'controller_form_field.dart';
 import 'editor_placeholder.dart';
-import 'shortcuts.dart' show ShortcutLayer;
+import 'shortcuts.dart' show ShortcutLayer, appleShortcuts;
 import 'primitive.dart' show SdkObservationScope;
 import 'option_groups.dart';
 import 'popup_layout.dart';
@@ -177,12 +177,15 @@ class _ComboboxState extends State<SdkCombobox> {
   }
 
   KeyEventResult key(FocusNode _, KeyEvent e) {
+    final keyboard = HardwareKeyboard.instance;
     if (e is KeyUpEvent ||
-        HardwareKeyboard.instance.isControlPressed ||
-        HardwareKeyboard.instance.isMetaPressed ||
         field.value.composing.isValid && !field.value.composing.isCollapsed)
       return KeyEventResult.ignored;
     final k = {
+      LogicalKeyboardKey.pageUp: 'PageUp',
+      LogicalKeyboardKey.pageDown: 'PageDown',
+      LogicalKeyboardKey.keyN: 'n',
+      LogicalKeyboardKey.keyP: 'p',
       LogicalKeyboardKey.arrowDown: 'ArrowDown',
       LogicalKeyboardKey.arrowUp: 'ArrowUp',
       LogicalKeyboardKey.enter: 'Enter',
@@ -192,7 +195,14 @@ class _ComboboxState extends State<SdkCombobox> {
     }[e.logicalKey];
     if (k == 'Tab' && modal && c.isOpen) return KeyEventResult.ignored;
     return k != null &&
-            c.handleKey(k, alt: HardwareKeyboard.instance.isAltPressed)
+            c.handleKey(
+              k,
+              alt: keyboard.isAltPressed,
+              control: keyboard.isControlPressed,
+              meta: keyboard.isMetaPressed,
+              shift: keyboard.isShiftPressed,
+              apple: appleShortcuts,
+            )
         ? KeyEventResult.handled
         : KeyEventResult.ignored;
   }

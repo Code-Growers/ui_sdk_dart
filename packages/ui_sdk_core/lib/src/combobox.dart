@@ -7,6 +7,7 @@ import 'text_match.dart';
 import 'controller.dart';
 import 'select.dart';
 import 'listbox.dart';
+import 'list_input_step.dart';
 
 enum SuggestionFilter { contains, startsWith, fuzzy, none }
 
@@ -381,20 +382,22 @@ abstract class SuggestionsController with ControllerNotifications {
 
   bool choose(String value);
   void navigated(SelectOption option) {}
-  void move(int delta) {
+  void move(int delta, {bool edge = false}) {
     if (disabled || readOnly) return;
     if (!_open) show();
     if (!_open) return;
     final enabled = visible.where((o) => !blocked(o)).toList();
     if (enabled.isEmpty) return;
     final index = enabled.indexWhere((o) => o.value == active);
-    if (delta > 0 && index == enabled.length - 1 && hasMore) {
+    if (!edge && delta > 0 && index == enabled.length - 1 && hasMore) {
       if (status == AsyncOptionsStatus.idle) loadMore();
       return;
     }
-    final next = index < 0
+    final next = edge
+        ? (delta > 0 ? enabled.last : enabled.first)
+        : index < 0
         ? (delta < 0 ? enabled.last : enabled.first)
-        : enabled[loop
+        : enabled[loop && delta.abs() == 1
               ? (index + delta) % enabled.length
               : (index + delta).clamp(0, enabled.length - 1)];
     _highlight(next.value);
@@ -402,16 +405,36 @@ abstract class SuggestionsController with ControllerNotifications {
     notifyListeners();
   }
 
-  bool handleKey(String key, {bool alt = false}) {
+  bool handleKey(
+    String key, {
+    bool alt = false,
+    bool meta = false,
+    bool control = false,
+    bool shift = false,
+    bool apple = false,
+  }) {
     if (disabled || readOnly) return false;
-    if (alt && key == 'ArrowDown') {
+    if (alt && key == 'ArrowDown' && !isOpen) {
       show();
       return true;
     }
-    if (key == 'ArrowDown' || key == 'ArrowUp' && !alt) {
-      move(key == 'ArrowDown' ? 1 : -1);
+    final step = listInputStep(
+      key,
+      apple: apple,
+      control: control,
+      meta: meta,
+      alt: alt,
+      shift: shift,
+    );
+    if (step != null) {
+      if (!isOpen && (step.edge || step.delta.abs() != 1)) return false;
+      move(step.delta, edge: step.edge);
       return true;
     }
+    return _handleEditorAction(key, alt: alt);
+  }
+
+  bool _handleEditorAction(String key, {required bool alt}) {
     if (!isOpen) return false;
     if (key == 'Escape' || alt && key == 'ArrowUp') {
       dismiss(escape: true);
@@ -684,7 +707,7 @@ class ComboboxController extends SuggestionsController {
   }
 
   @override
-  bool handleKey(String key, {bool alt = false}) {
+  bool _handleEditorAction(String key, {required bool alt}) {
     if (key == 'Enter' && isOpen && active == null && _custom()) {
       if (!multiple)
         dismiss();
@@ -694,7 +717,7 @@ class ComboboxController extends SuggestionsController {
     }
     if (key == 'Backspace' && multiple && query.isEmpty && selected.isNotEmpty)
       return remove(selected.last);
-    return super.handleKey(key, alt: alt);
+    return super._handleEditorAction(key, alt: alt);
   }
 }
 
@@ -802,12 +825,12 @@ class AutocompleteController extends SuggestionsController {
   }
 
   @override
-  bool handleKey(String key, {bool alt = false}) {
+  bool _handleEditorAction(String key, {required bool alt}) {
     if (!disabled && !readOnly && key == 'Enter' && active == null) {
       dismiss();
       onSubmit?.call(query);
       return onSubmit != null;
     }
-    return super.handleKey(key, alt: alt);
+    return super._handleEditorAction(key, alt: alt);
   }
 }

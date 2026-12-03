@@ -11,6 +11,53 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final combo in [true, false]) {
+    final kind = combo ? 'combobox' : 'autocomplete';
+    testClient('$kind only consumes PageDown when its list is open', (
+      tester,
+    ) async {
+      final rows = [
+        for (var i = 0; i < 13; i++) SelectOption('$i', 'Choice $i'),
+      ];
+      final model = combo
+          ? ComboboxController(rows)
+          : AutocompleteController(rows);
+      tester.pumpComponent(
+        model is ComboboxController
+            ? SdkCombobox(id: 'choices', label: 'Choices', controller: model)
+            : SdkAutocomplete(
+                id: 'choices',
+                label: 'Choices',
+                controller: model as AutocompleteController,
+              ),
+      );
+      await pumpEventQueue();
+      final input =
+          web.document.getElementById('choices-input') as web.HTMLInputElement;
+      bool press(String key, {bool meta = false}) {
+        final event = web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: key,
+            bubbles: true,
+            cancelable: true,
+            metaKey: meta,
+          ),
+        );
+        input.dispatchEvent(event);
+        return event.defaultPrevented;
+      }
+
+      expect(press('PageDown'), false);
+      expect(press('ArrowDown'), true);
+      expect(model.active, '0');
+      expect(press('PageDown'), true);
+      expect(model.active, '10');
+      expect(press('ArrowUp', meta: true), true);
+      expect(model.active, '0');
+    });
+  }
+
   testClient(
     'command editor pages the highlight and keeps native Home and End',
     (tester) async {

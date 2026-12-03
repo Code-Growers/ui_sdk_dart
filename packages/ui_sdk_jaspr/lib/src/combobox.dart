@@ -6,6 +6,7 @@ import 'package:universal_web/js_interop.dart';
 
 import 'option_groups.dart';
 import 'input_event.dart';
+import 'shortcuts.dart' show appleShortcuts;
 import 'choice_popup.dart';
 import 'dom_tree.dart' show canUsePopupTrigger;
 import 'list_results_status.dart';
@@ -136,9 +137,18 @@ class SdkCombobox extends StatelessComponent {
         },
         'keydown': (e) {
           final k = e as web.KeyboardEvent;
-          if (k.isComposing || k.ctrlKey || k.metaKey) return;
+          if (k.isComposing) return;
           if (k.key == 'Tab' && c.isOpen && isModal(sheet)) return;
-          if (handle(() => c.handleKey(k.key, alt: k.altKey))) {
+          if (handle(
+            () => c.handleKey(
+              k.key,
+              alt: k.altKey,
+              meta: k.metaKey,
+              control: k.ctrlKey,
+              shift: k.shiftKey,
+              apple: appleShortcuts,
+            ),
+          )) {
             k.preventDefault();
             k.stopPropagation();
             if (c.active case final key?)

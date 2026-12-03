@@ -7,6 +7,35 @@ const items = [
   SelectOption('c', 'Charlie'),
 ];
 void main() {
+  test('suggestion editor page and boundary keys act on an open list', () {
+    final rows = [
+      for (var i = 0; i < 15; i++)
+        SelectOption('$i', 'Choice $i', disabled: i == 2),
+    ];
+    for (final model in [
+      ComboboxController(rows),
+      AutocompleteController(rows),
+    ]) {
+      expect(model.handleKey('PageDown'), false);
+      expect(model.handleKey('ArrowDown', meta: true), false);
+      expect(model.isOpen, false);
+      model.handleKey('n', control: true, apple: true);
+      expect(model.active, '0');
+      model.handleKey('PageDown');
+      expect(model.active, '11');
+      model.handleKey('PageDown');
+      expect(model.active, '14');
+      model.handleKey('PageUp');
+      expect(model.active, '4');
+      model.handleKey('ArrowUp', meta: true);
+      expect(model.active, '0');
+      model.handleKey('p', apple: true, control: true);
+      expect(model.active, '14');
+      model.handleKey('ArrowUp', alt: true);
+      expect(model.isOpen, false);
+    }
+  });
+
   test('scored popups navigate grouped results in the order shown', () {
     const options = [
       SelectOption('a', 'A', group: 'First'),

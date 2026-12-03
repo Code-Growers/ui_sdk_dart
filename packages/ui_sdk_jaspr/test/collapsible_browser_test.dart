@@ -148,6 +148,8 @@ void main() {
         final el = panel()!;
         await waitUntil(() => !el.hasAttribute('data-starting-style'));
         final opening = el.getAnimations().toDart.single;
+        // A pending CSS transition can replace a seek when playback starts.
+        await opening.ready.toDart;
         opening.currentTime = 5000.toJS;
         double opacity() =>
             double.parse(web.window.getComputedStyle(el).opacity);

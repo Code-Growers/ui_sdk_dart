@@ -118,6 +118,48 @@ void main() {
     },
   );
 
+  test(
+    'observed bulk expansion follows enabled loaded branches until collapse',
+    () async {
+      final initial = [
+        ...treeFromPaths(['a/one', 'lazy/']),
+        TreeItem(
+          'disabled',
+          'Disabled',
+          disabled: true,
+          children: [TreeItem('x', 'X')],
+        ),
+      ];
+      final tree = TreeController(
+        initial,
+        loadChildren: (_, _) => fail('Bulk action fetched children'),
+      );
+      final actions = tree.observationActions();
+      expect(await actions['expandAll']!([]), isTrue);
+      expect(tree.expanded, ['a']);
+      final more = [
+        ...initial,
+        ...treeFromPaths(['b/nested/two']),
+        TreeItem(
+          'other',
+          'Other disabled',
+          disabled: true,
+          children: [TreeItem('y', 'Y')],
+        ),
+      ];
+      tree.replaceItems(more);
+      expect(tree.expanded, ['a', 'b', 'b/nested']);
+      tree.syncExpanded([...tree.expanded, 'disabled']);
+      expect(await actions['collapseAll']!([]), isTrue);
+      expect(tree.expanded, ['disabled']);
+      tree.replaceItems([
+        ...more,
+        ...treeFromPaths(['c/three']),
+      ]);
+      expect(tree.expanded, ['disabled']);
+    },
+  );
+
   test('vetoing bulk expansion does not enroll future branches', () {
     final roots = treeFromPaths(['a/one']);
     var veto = true;

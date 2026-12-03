@@ -553,14 +553,18 @@ class TreeController with ControllerNotifications {
             open ? {...expanded, v} : expanded.where((id) => id != v),
           );
         },
-      'expandAll': (args) =>
-          args.isEmpty &&
-          apply({
-            ...expanded,
-            ..._items.keys.where((id) => item(id).branch && !isDisabled(id)),
-          }),
-      'collapseAll': (args) =>
-          args.isEmpty && apply(expanded.where(isDisabled)),
+      for (final open in [true, false])
+        (open ? 'expandAll' : 'collapseAll'): (args) {
+          if (args.isNotEmpty) return false;
+          final next = open
+              ? {...expanded, ..._bulkBranches(enabledOnly: true)}
+              : expanded.where(isDisabled);
+          if (!apply(next)) return false;
+          if (write == null) {
+            _rememberBulk(open, TreeReason.imperative, enabledOnly: true);
+          }
+          return true;
+        },
     };
   }
 
@@ -638,6 +642,7 @@ class TreeController with ControllerNotifications {
 
   final _deepRoots = <String>{};
   bool _deepAll = false;
+  bool _deepEnabledOnly = false;
   TreeReason _deepReason = TreeReason.imperative;
 
   bool _needsLoad(TreeItem node) =>
@@ -655,9 +660,7 @@ class TreeController with ControllerNotifications {
   }
 
   Set<String> _knownDeepBranches() => {
-    if (_deepAll)
-      for (final item in _items.values)
-        if (item.branch && !_needsLoad(item)) item.value,
+    if (_deepAll) ..._bulkBranches(enabledOnly: _deepEnabledOnly),
     for (final root in _deepRoots)
       if (_items[root] case final node?)
         for (final branch in _branches(node))
@@ -744,17 +747,32 @@ class TreeController with ControllerNotifications {
     return changed || pending != null;
   }
 
+  Iterable<String> _bulkBranches({required bool enabledOnly}) sync* {
+    for (final item in _items.values) {
+      if (item.branch &&
+          !_needsLoad(item) &&
+          (!enabledOnly || !isDisabled(item.value))) {
+        yield item.value;
+      }
+    }
+  }
+
+  void _rememberBulk(bool open, TreeReason reason, {bool enabledOnly = false}) {
+    _deepAll = open;
+    _deepEnabledOnly = enabledOnly;
+    if (open) {
+      _deepReason = reason;
+    } else {
+      _deepRoots.clear();
+    }
+  }
+
   /// Opens loaded branches and follows branches supplied by later item updates.
   bool expandAll({TreeReason reason = TreeReason.imperative}) {
-    final next = {
-      ..._expanded,
-      for (final item in _items.values)
-        if (item.branch && !_needsLoad(item)) item.value,
-    };
+    final next = {..._expanded, ..._bulkBranches(enabledOnly: false)};
     final changed = next.length != _expanded.length;
     if (changed && !setExpanded(next, reason: reason)) return false;
-    _deepAll = true;
-    _deepReason = reason;
+    _rememberBulk(true, reason);
     return changed;
   }
 
@@ -762,8 +780,7 @@ class TreeController with ControllerNotifications {
   bool collapseAll({TreeReason reason = TreeReason.imperative}) {
     final changed = _expanded.isNotEmpty;
     if (changed && !setExpanded([], reason: reason)) return false;
-    _deepAll = false;
-    _deepRoots.clear();
+    _rememberBulk(false, reason);
     return changed;
   }
 

@@ -6,6 +6,7 @@ import 'package:universal_web/web.dart' as web;
 
 import 'controller_view.dart';
 import 'menu.dart';
+import 'shortcuts.dart' show appleShortcuts;
 
 class SdkMenubar extends StatefulComponent {
   const SdkMenubar({
@@ -167,6 +168,11 @@ class _MenubarState extends State<SdkMenubar> {
                   'role': 'menuitem',
                   'aria-haspopup': 'menu',
                   'aria-disabled': 'true',
+                  if (e.shortcut case final keys? when keys.isNotEmpty)
+                    'aria-keyshortcuts': ariaKeyshortcuts(
+                      keys,
+                      apple: appleShortcuts,
+                    ),
                   'data-menubar-trigger': e.id,
                   'tabindex': c.active == e.id ? '0' : '-1',
                 },
@@ -180,6 +186,7 @@ class _MenubarState extends State<SdkMenubar> {
                     id: prefix(e.id),
                     label: e.label,
                     controller: e.menu,
+                    triggerShortcut: e.shortcut,
                     modality: c.modality,
                     modalGroupId: component.id,
                     shouldRestoreFocus: () => c.held == null,

@@ -4,8 +4,15 @@ import 'menu.dart';
 import 'popover.dart';
 
 class MenubarEntry {
-  const MenubarEntry(this.id, this.label, this.menu, {this.disabled = false});
+  const MenubarEntry(
+    this.id,
+    this.label,
+    this.menu, {
+    this.disabled = false,
+    this.shortcut,
+  });
   final String id, label;
+  final String? shortcut;
   final SdkMenuController menu;
   final bool disabled;
 }

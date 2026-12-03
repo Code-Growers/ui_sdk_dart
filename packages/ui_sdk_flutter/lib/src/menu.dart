@@ -71,6 +71,20 @@ class SdkMenu extends StatefulWidget {
   State<SdkMenu> createState() => _Menu();
 }
 
+bool _menuTriggerLayerActive(
+  BuildContext context,
+  SdkMenuController c,
+  Object opener,
+) => shortcutLayerActive(
+  context,
+  allowLayer: (layer) =>
+      layer is _Menu &&
+      (c.open && c.activeTrigger == opener && layer.c == c ||
+          opener is _Menu &&
+              opener.widget.modalGroup != null &&
+              opener.widget.modalGroup == layer.widget.modalGroup),
+);
+
 void Function()? _bindMenuTrigger(
   SdkMenuController c,
   String? keys,
@@ -83,19 +97,7 @@ void Function()? _bindMenuTrigger(
   return c.registerShortcutTrigger(
     keys,
     target: target,
-    available: () {
-      if (!enabled()) return false;
-      if (shortcutLayerActive(context)) return true;
-      final focused = FocusManager.instance.primaryFocus?.context;
-      final layer = focused
-          ?.getInheritedWidgetOfExactType<ShortcutLayer>()
-          ?.owner;
-      return c.open &&
-          c.activeTrigger == opener &&
-          layer is _Menu &&
-          layer.c == c &&
-          ModalRoute.of(context)?.isCurrent != false;
-    },
+    available: () => enabled() && _menuTriggerLayerActive(context, c, opener),
   );
 }
 
@@ -123,7 +125,7 @@ class _Menu extends State<SdkMenu> {
     if (c.open && panel != null && shortcutLayerActive(panel)) return true;
     if (!widget.disabled &&
         trigger.canRequestFocus &&
-        shortcutLayerActive(context))
+        _menuTriggerLayerActive(context, c, this))
       return true;
     return c.mountedTriggerAnchors().whereType<_MenuTriggerState>().any(
       (entry) => entry.resolve() != null && shortcutLayerActive(entry.context),

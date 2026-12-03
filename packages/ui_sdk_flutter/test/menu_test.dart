@@ -503,7 +503,7 @@ void main() {
     final first = SdkMenuController(const [MenuEntry('one', 'One')]);
     final second = SdkMenuController(const [MenuEntry('two', 'Two')]);
     final bar = MenubarController([
-      MenubarEntry('first', 'First', first),
+      MenubarEntry('first', 'First', first, shortcut: 'ctrl+f'),
       MenubarEntry('second', 'Second', second),
     ], modality: MenuModality.modal);
     await tester.pumpWidget(
@@ -522,9 +522,14 @@ void main() {
     await tester.tap(find.text('Second'));
     await tester.pumpAndSettle();
     expect((first.open, second.open, bar.open), (false, true, 'second'));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect((first.open, second.open, bar.open), (true, false, 'first'));
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    expect(second.open, false);
+    expect(first.open, false);
   });
 
   testWidgets(

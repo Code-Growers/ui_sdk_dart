@@ -11,7 +11,10 @@ class ShortcutLayer extends InheritedWidget {
   bool updateShouldNotify(ShortcutLayer old) => old.owner != owner;
 }
 
-bool shortcutLayerActive(BuildContext owner) {
+bool shortcutLayerActive(
+  BuildContext owner, {
+  bool Function(Object)? allowLayer,
+}) {
   if (ModalRoute.of(owner)?.isCurrent == false) return false;
   final focused = FocusManager.instance.primaryFocus?.context;
   final active = focused?.getInheritedWidgetOfExactType<ShortcutLayer>()?.owner;
@@ -19,7 +22,8 @@ bool shortcutLayerActive(BuildContext owner) {
       identical(
         active,
         owner.getInheritedWidgetOfExactType<ShortcutLayer>()?.owner,
-      );
+      ) ||
+      allowLayer?.call(active) == true;
 }
 
 class SdkShortcutHost extends StatelessWidget {

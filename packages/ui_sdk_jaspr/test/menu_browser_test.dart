@@ -682,7 +682,7 @@ void main() {
       final first = SdkMenuController(const [MenuEntry('one', 'One')]);
       final second = SdkMenuController(const [MenuEntry('two', 'Two')]);
       final bar = MenubarController([
-        MenubarEntry('first', 'First', first),
+        MenubarEntry('first', 'First', first, shortcut: 'ctrl+f'),
         MenubarEntry('second', 'Second', second),
       ], modality: MenuModality.modal);
       tester.pumpComponent(
@@ -704,7 +704,20 @@ void main() {
       sibling.click();
       await pumpEventQueue();
       expect((first.open, second.open, bar.open), (false, true, 'second'));
-      second.setOpen(false);
+      web.document.activeElement!.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: 'f',
+            ctrlKey: true,
+            cancelable: true,
+            bubbles: true,
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect((first.open, second.open, bar.open), (true, false, 'first'));
+      first.setOpen(false);
       await pumpEventQueue();
       expect(outside.closest('[inert]'), isNull);
       bar.dispose();

@@ -7,6 +7,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'controller_view.dart';
 import 'menu.dart';
+import 'shortcuts.dart' show appleShortcuts;
 
 class SdkMenubar extends StatefulWidget {
   const SdkMenubar({super.key, required this.label, required this.controller});
@@ -155,6 +156,9 @@ class _Bar extends State<SdkMenubar> {
                     child: Semantics(
                       role: SemanticsRole.menuItem,
                       enabled: false,
+                      hint: e.shortcut == null
+                          ? null
+                          : formatShortcut(e.shortcut!, apple: appleShortcuts),
                       child: Text(e.label),
                     ),
                   ),
@@ -166,6 +170,7 @@ class _Bar extends State<SdkMenubar> {
                     key: ValueKey(e.id),
                     label: e.label,
                     controller: e.menu,
+                    triggerShortcut: e.shortcut,
                     modality: c.modality,
                     modalGroup: region,
                     rootPanelKey: panels.putIfAbsent(e.id, GlobalKey.new),

@@ -62,7 +62,7 @@ export "src/radio.dart";
 export "src/slider.dart";
 export "src/gauge.dart";
 export "src/toggle.dart";
-export "src/select.dart";
+export "src/select.dart" hide buildSelectRows;
 
 enum TabMove { previous, next, first, last }
 

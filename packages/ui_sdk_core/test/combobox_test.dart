@@ -7,6 +7,47 @@ const items = [
   SelectOption('c', 'Charlie'),
 ];
 void main() {
+  test('bulk choices respect limits, owner veto and the current search', () {
+    var veto = true;
+    final c = ComboboxController(
+      const [
+        SelectOption('a', 'Apple'),
+        SelectOption('b', 'Banana', group: 'Fruit'),
+        SelectOption('c', 'Orange', group: 'Fruit'),
+        SelectOption('d', 'Mango', group: 'Fruit', disabled: true),
+      ],
+      initial: ['a'],
+      multiple: true,
+      maxSelected: 3,
+      selectAllLabel: 'All',
+      groupSelectAllLabel: (name) => 'All in $name',
+      onChange: (event) {
+        expect(event.reason, ListboxReason.itemPress);
+        if (veto) event.cancel();
+      },
+    )..edit('an');
+    SelectAllOption all() => c.listRows.first as SelectAllOption;
+    c.move(1);
+    expect(c.active, all().value);
+    c.handleKey('Enter');
+    expect(c.selected, ['a']);
+    veto = false;
+    c.handleKey('Enter');
+    expect(c.selected, ['a', 'b', 'c']);
+    expect(c.query, 'an');
+    expect(c.isOpen, true);
+    expect(all().checked, true);
+    c.handleKey('Enter');
+    expect(c.selected, ['a']);
+    c.replaceOptions([...c.options, const SelectOption('x', 'Tangerine')]);
+    expect(all().disabled, true);
+    expect(c.choose(all().value), false);
+    c.setQuery('apple');
+    expect(all().checked, true);
+    c.choose(all().value);
+    expect(c.selected, isEmpty);
+  });
+
   test(
     'chip overflow reserves the editor and only reserves the label if needed',
     () {

@@ -5,6 +5,49 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'select-all actions cover filtered enabled values in selection order',
+    () {
+      final select = SelectController(
+        const [
+          SelectOption('__select-all__', 'Keep'),
+          SelectOption('a', 'Almond', group: 'Nuts'),
+          SelectOption('b', 'Brazil', group: 'Nuts'),
+          SelectOption('c', 'Cashew', group: 'Nuts', disabled: true),
+          SelectOption('x', 'Artichoke', group: 'Other'),
+        ],
+        multiple: true,
+        initialValues: ['__select-all__', 'b'],
+        selectAllLabel: 'All matches',
+        groupSelectAllLabel: (name) => 'All in $name',
+      )..open();
+      select.setQuery('a');
+      List<SelectAllOption> actions() =>
+          select.listRows.whereType<SelectAllOption>().toList();
+      expect(select.visible.length, 4);
+      expect(actions().map((row) => row.label), [
+        'All matches',
+        'All in Nuts',
+        'All in Other',
+      ]);
+      expect(actions().first.value, isNot('__select-all__'));
+      expect(actions()[1].indeterminate, true);
+      select.highlight(actions()[1].value);
+      select.choose(select.active);
+      expect(select.selectedValues, ['__select-all__', 'b', 'a']);
+      expect(actions()[1].checked, true);
+      select.choose(select.active);
+      expect(select.selectedValues, ['__select-all__']);
+      select.boundary(last: false);
+      select.choose(select.active);
+      expect(select.selectedValues, ['__select-all__', 'a', 'b', 'x']);
+      expect(select.isOpen, true);
+      select.setQuery('absent');
+      expect(actions().single.disabled, true);
+      expect(select.active, isNull);
+    },
+  );
+
+  test(
     'closed Select prefers a literal repeated prefix and clears it after 500 ms',
     () {
       final select = SelectController(const [

@@ -228,6 +228,8 @@ abstract class SuggestionsController with ControllerNotifications {
         .toList(growable: false);
   }
 
+  List<SelectOption> get listRows => visible;
+
   String? get _typingHighlight => autoHighlight
       ? visible.where((o) => !blocked(o)).firstOrNull?.value
       : null;
@@ -245,7 +247,7 @@ abstract class SuggestionsController with ControllerNotifications {
     _active = key;
     onHighlight?.call(
       key,
-      key == null ? -1 : visible.indexWhere((o) => o.value == key),
+      key == null ? -1 : listRows.indexWhere((o) => o.value == key),
     );
   }
 
@@ -346,7 +348,7 @@ abstract class SuggestionsController with ControllerNotifications {
     if (_preferOpeningHighlight(last) || fromEdit) {
       _settleHighlight();
     } else if (last != null) {
-      final enabled = visible.where((option) => !blocked(option));
+      final enabled = listRows.where((option) => !blocked(option));
       _highlight((last ? enabled.lastOrNull : enabled.firstOrNull)?.value);
     } else {
       _highlight(null);
@@ -475,7 +477,7 @@ abstract class SuggestionsController with ControllerNotifications {
   /// Sets virtual focus to a visible enabled suggestion. Null clears it.
   bool highlight(String? value) {
     if (!isOpen || value == active) return false;
-    if (value != null && !visible.any((o) => o.value == value && !blocked(o)))
+    if (value != null && !listRows.any((o) => o.value == value && !blocked(o)))
       return false;
     _highlight(value);
     notifyListeners();
@@ -492,7 +494,7 @@ abstract class SuggestionsController with ControllerNotifications {
     if (disabled || readOnly) return;
     if (!_open) show();
     if (!_open) return;
-    final enabled = visible.where((o) => !blocked(o)).toList();
+    final enabled = listRows.where((o) => !blocked(o)).toList();
     if (enabled.isEmpty) return;
     final index = enabled.indexWhere((o) => o.value == active);
     if (!edge && delta > 0 && index == enabled.length - 1 && hasMore) {
@@ -594,6 +596,8 @@ class ComboboxController extends SuggestionsController {
     Iterable<String> initial = const [],
     this.multiple = false,
     this.maxSelected,
+    this.selectAllLabel,
+    this.groupSelectAllLabel,
     this.keepQuery = false,
     this.allowCustomValue = false,
     this.controlled = false,
@@ -659,7 +663,7 @@ class ComboboxController extends SuggestionsController {
   @override
   String? get _typingHighlight {
     if (!autoHighlight) return null;
-    final enabled = visible.where((option) => !blocked(option));
+    final enabled = listRows.where((option) => !blocked(option));
     if (filterQuery.isNotEmpty) return enabled.firstOrNull?.value;
     if (_mode == ComboboxAutoHighlight.whileTyping) return null;
     final selectedValues = selected.toSet();
@@ -686,7 +690,7 @@ class ComboboxController extends SuggestionsController {
       return;
     }
     final kept =
-        active != null && visible.any((o) => o.value == active && !blocked(o));
+        active != null && listRows.any((o) => o.value == active && !blocked(o));
     final target = _typingHighlight;
     if (target != null && (fresh || !kept || _automaticallyPlaced)) {
       _highlight(target, automatic: true);
@@ -848,6 +852,21 @@ class ComboboxController extends SuggestionsController {
   }
 
   final int? maxSelected;
+  final String? selectAllLabel;
+  final String Function(String group)? groupSelectAllLabel;
+
+  @override
+  List<SelectOption> get listRows => multiple
+      ? buildSelectRows(
+          visible,
+          selected: selected,
+          optionKeys: _selection.options.map((o) => o.value),
+          selectAllLabel: selectAllLabel,
+          groupSelectAllLabel: groupSelectAllLabel,
+          maxSelected: maxSelected,
+        )
+      : visible;
+
   @override
   List<String> get selected => _selection.value;
   @override
@@ -857,7 +876,8 @@ class ComboboxController extends SuggestionsController {
   @override
   bool blocked(SelectOption o) =>
       super.blocked(o) ||
-      multiple &&
+      o is! SelectAllOption &&
+          multiple &&
           maxSelected != null &&
           selected.length >= maxSelected! &&
           !selected.contains(o.value);
@@ -957,8 +977,19 @@ class ComboboxController extends SuggestionsController {
 
   @override
   bool choose(String value) {
-    final option = visible.where((o) => o.value == value).firstOrNull;
+    final option = listRows.where((o) => o.value == value).firstOrNull;
     if (option == null || blocked(option) || readOnly) return false;
+    if (option is SelectAllOption) {
+      final accepted = _selection.setValue(
+        option.toggledValues(selected),
+        reason: ListboxReason.itemPress,
+      );
+      if (accepted) {
+        _settleHighlight(fresh: false);
+        notifyListeners();
+      }
+      return accepted;
+    }
     final next = multiple
         ? (selected.contains(value)
               ? selected.where((v) => v != value).toList()

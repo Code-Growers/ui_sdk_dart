@@ -93,6 +93,90 @@ Iterable<OptionGroup> optionGroups(Iterable<SelectOption> options) sync* {
   if (members.isNotEmpty) yield (label: label, options: members);
 }
 
+/// A list or group action that participates in option navigation. Its key is
+/// never included in the selected values, form fields or search result count.
+class SelectAllOption extends SelectOption {
+  SelectAllOption._(
+    super.value,
+    super.label,
+    this._covered, {
+    required this.checked,
+    required this.indeterminate,
+    required super.disabled,
+    super.group,
+  });
+
+  final bool checked, indeterminate;
+  final Set<String> _covered;
+
+  List<String> toggledValues(List<String> selected) => checked
+      ? selected.where((value) => !_covered.contains(value)).toList()
+      : [
+          ...{...selected, ..._covered},
+        ];
+}
+
+List<SelectOption> buildSelectRows(
+  List<SelectOption> matches, {
+  required List<String> selected,
+  required Iterable<String> optionKeys,
+  String? selectAllLabel,
+  String Function(String group)? groupSelectAllLabel,
+  int? maxSelected,
+  bool Function(SelectOption)? isDisabled,
+}) {
+  if (selectAllLabel == null && groupSelectAllLabel == null) return matches;
+  final taken = optionKeys.toSet();
+  final selectedSet = selected.toSet();
+  SelectAllOption action(
+    String label,
+    String? group,
+    Iterable<SelectOption> items,
+  ) {
+    var key = group == null
+        ? '__select-all__'
+        : '__select-all__:${Uri.encodeComponent(group)}';
+    while (!taken.add(key)) {
+      key += '~';
+    }
+    final covered = {
+      for (final item in items)
+        if (!(isDisabled?.call(item) ?? item.disabled)) item.value,
+    };
+    final count = covered.where(selectedSet.contains).length;
+    final checked = covered.isNotEmpty && count == covered.length;
+    return SelectAllOption._(
+      key,
+      label,
+      covered,
+      group: group,
+      checked: checked,
+      indeterminate: count > 0 && !checked,
+      disabled:
+          covered.isEmpty ||
+          (!checked &&
+              maxSelected != null &&
+              selected.length + covered.length - count > maxSelected),
+    );
+  }
+
+  final groups = <String, List<SelectOption>>{};
+  if (groupSelectAllLabel != null) {
+    for (final item in matches) {
+      if (item.group case final name?) (groups[name] ??= []).add(item);
+    }
+  }
+  return [
+    if (selectAllLabel != null) action(selectAllLabel, null, matches),
+    for (final section in optionGroups(matches)) ...[
+      if (section.label case final name? when groupSelectAllLabel != null)
+        if (groups.remove(name) case final items?)
+          action(groupSelectAllLabel(name), name, items),
+      ...section.options,
+    ],
+  ];
+}
+
 /// Ranks each consecutive option group and every ungrouped option independently.
 List<SelectOption> rankOptions(
   Iterable<SelectOption> options,
@@ -141,6 +225,8 @@ class SelectController with ControllerNotifications {
     String? initial,
     Iterable<String> initialValues = const [],
     this.multiple = false,
+    this.selectAllLabel,
+    this.groupSelectAllLabel,
     this.disabled = false,
     this.readOnly = false,
     this.required = false,
@@ -255,6 +341,22 @@ class SelectController with ControllerNotifications {
         .toList();
   }
 
+  final String? selectAllLabel;
+  final String Function(String group)? groupSelectAllLabel;
+
+  /// Navigable options including any configured select-all actions.
+  List<SelectOption> get listRows => multiple
+      ? buildSelectRows(
+          visible,
+          selected: _values,
+          optionKeys: _byValue.keys,
+          isDisabled: (option) =>
+              option.disabled || _byValue[option.value]?.disabled != false,
+          selectAllLabel: selectAllLabel,
+          groupSelectAllLabel: groupSelectAllLabel,
+        )
+      : visible;
+
   Iterable<SelectOption> get formOptions => _byValue.values;
 
   final _queryRequest = ChangeRequest(), _valueRequest = ChangeRequest();
@@ -351,14 +453,19 @@ class SelectController with ControllerNotifications {
   final void Function(ValueChange<List<String>, SelectReason>)? onChange;
   late final List<String> _initial;
   late List<String> _values;
-  List<SelectOption> get _enabled => visible
-      .where((o) => !o.disabled && _byValue[o.value]?.disabled == false)
+  List<SelectOption> get _enabled => listRows
+      .where(
+        (o) =>
+            !o.disabled &&
+            (o is SelectAllOption || _byValue[o.value]?.disabled == false),
+      )
       .toList();
   String? _active;
   bool _searchPlacedHighlight = false;
   bool _open = false;
   bool get isOpen => _open;
   PopupReason? _requestedOpener, _openingReason;
+
   /// The accepted reason for the current opening, including owner-controlled opens.
   PopupReason? get openingReason => _openingReason;
   bool get hasChoices =>
@@ -453,7 +560,7 @@ class SelectController with ControllerNotifications {
     _active = value;
     onHighlight?.call(
       value,
-      value == null ? -1 : visible.indexWhere((o) => o.value == value),
+      value == null ? -1 : listRows.indexWhere((o) => o.value == value),
     );
   }
 
@@ -497,11 +604,13 @@ class SelectController with ControllerNotifications {
   }
 
   void choose(String? value) {
-    if (disabled ||
-        readOnly ||
-        value == null ||
-        !_enabled.any((o) => o.value == value))
+    if (disabled || readOnly || value == null) return;
+    final item = _enabled.where((option) => option.value == value).firstOrNull;
+    if (item == null) return;
+    if (item is SelectAllOption) {
+      _setValues(item.toggledValues(_values), SelectReason.itemPress);
       return;
+    }
     final next = multiple
         ? (isSelected(value)
               ? _values.where((v) => v != value)
@@ -576,7 +685,11 @@ class SelectController with ControllerNotifications {
   }) {
     final next = List<String>.unmodifiable(values.toSet());
     if ((!multiple && next.length > 1) ||
-        !next.every((v) => _byValue[v]?.disabled == false))
+        !next.every(
+          (v) =>
+              _byValue[v]?.disabled == false ||
+              reason == SelectReason.itemPress && _values.contains(v),
+        ))
       return false;
     final changed =
         next.length != _values.length ||

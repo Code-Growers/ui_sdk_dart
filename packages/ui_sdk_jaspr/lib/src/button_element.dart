@@ -24,27 +24,31 @@ void activateCustomButtonKey(
   }
 }
 
+ChangeSource buttonActivationSource(
+  web.Event event, {
+  bool keyboardClick = false,
+}) {
+  if (currentChangeSource != ChangeSource.programmatic)
+    return currentChangeSource;
+  if (!event.isTrusted) return ChangeSource.programmatic;
+  if (event.isA<web.PointerEvent>()) {
+    final pointer = event as web.PointerEvent;
+    switch (pointer.pointerType) {
+      case 'mouse':
+        return ChangeSource.mouse;
+      case 'touch':
+        return ChangeSource.touch;
+      case 'pen':
+        return ChangeSource.pen;
+    }
+  }
+  if (event.isA<web.MouseEvent>() && (event as web.MouseEvent).detail > 0)
+    return ChangeSource.mouse;
+  return keyboardClick ? ChangeSource.keyboard : ChangeSource.virtual;
+}
+
 class ButtonElementBinding {
   final node = GlobalNodeKey<web.HTMLElement>();
-  ChangeSource clickSource(web.Event event) {
-    if (currentChangeSource != ChangeSource.programmatic)
-      return currentChangeSource;
-    if (!event.isTrusted) return ChangeSource.programmatic;
-    if (event.isA<web.PointerEvent>()) {
-      final pointer = event as web.PointerEvent;
-      switch (pointer.pointerType) {
-        case 'mouse':
-          return ChangeSource.mouse;
-        case 'touch':
-          return ChangeSource.touch;
-        case 'pen':
-          return ChangeSource.pen;
-      }
-    }
-    if (event.isA<web.MouseEvent>() && (event as web.MouseEvent).detail > 0)
-      return ChangeSource.mouse;
-    return keyboardClick ? ChangeSource.keyboard : ChangeSource.virtual;
-  }
 
   bool keyboardClick = false;
 
@@ -100,7 +104,10 @@ class ButtonElementBinding {
             event.preventDefault();
             return;
           }
-          withChangeSource(clickSource(event), activate);
+          withChangeSource(
+            buttonActivationSource(event, keyboardClick: keyboardClick),
+            activate,
+          );
           keyboardClick = false;
         },
       },

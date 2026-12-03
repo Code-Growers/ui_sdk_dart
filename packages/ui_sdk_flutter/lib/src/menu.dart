@@ -121,6 +121,7 @@ void Function()? _bindMenuTrigger(
 
 class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
   late MenuPointer pointer;
+  late void Function() detachView;
   final shortcuts = SdkShortcutRegistry();
   late void Function() unregisterItems, unregisterKeyboard;
   void Function()? unregisterTriggerKey;
@@ -264,6 +265,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    detachView = c.attachView();
     pointer = MenuPointer(c);
     bindTriggerKey();
     unregisterItems = c.registerShortcuts(shortcuts);
@@ -284,6 +286,8 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     if (old.controller != c || old.triggerShortcut != widget.triggerShortcut)
       bindTriggerKey();
     if (old.controller != c) {
+      detachView();
+      detachView = c.attachView();
       pointer.dispose();
       pointer = MenuPointer(c);
       unregisterItems();
@@ -298,6 +302,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    detachView();
     WidgetsBinding.instance.removeObserver(this);
     pointer.dispose();
     unregisterKeyboard();
@@ -374,11 +379,12 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
             ? c.checked(e)
             : null,
         child: GestureDetector(
-          onTap: e.disabled
+          onTapUp: e.disabled
               ? null
-              : () {
-                  if (c.address(depth, e.id)) c.choose(e.id);
-                },
+              : (details) =>
+                    withChangeSource(activationSource(details.kind), () {
+                      if (c.address(depth, e.id)) c.choose(e.id);
+                    }),
           child: MetaData(
             metaData: _MenuHit(c, depth: depth, item: e.id),
             child: itemContent(e),
@@ -520,7 +526,10 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
         Focus(
           focusNode: popupFocus,
           onKeyEvent: (node, event) {
-            final result = key(node, event);
+            final result = withChangeSource(
+              ChangeSource.keyboard,
+              () => key(node, event),
+            );
             return result == KeyEventResult.ignored
                 ? widget.onUnhandledKey?.call(event) ?? result
                 : result;
@@ -574,9 +583,12 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
                                           panel.height,
                                           velocity: d.primaryVelocity ?? 0,
                                         ))
-                                      c.setOpen(
-                                        false,
-                                        reason: MenuReason.swipe,
+                                      withChangeSource(
+                                        ChangeSource.touch,
+                                        () => c.setOpen(
+                                          false,
+                                          reason: MenuReason.swipe,
+                                        ),
                                       );
                                   }
                                 : null,

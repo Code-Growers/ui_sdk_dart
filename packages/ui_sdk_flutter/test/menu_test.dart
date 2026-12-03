@@ -9,6 +9,37 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a menu action settles show and removing the surface settles the next opening',
+    (tester) async {
+      final c = SdkMenuController(const [MenuEntry('run', 'Run')]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkMenu(label: 'Tools', controller: c),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final first = c.show();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(await first, (
+        reason: MenuReason.item,
+        source: ChangeSource.keyboard,
+        value: null,
+      ));
+      final next = c.show();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      expect((await next).reason, MenuReason.unmount);
+      c.dispose();
+    },
+  );
+  testWidgets(
     'losing the menu window requests one close while waiting for the owner',
     (tester) async {
       final reasons = <MenuReason>[];

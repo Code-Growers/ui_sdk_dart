@@ -78,8 +78,14 @@ enum MenuReason {
   focusOut,
   windowBlur,
   anchorHidden,
+  unmount,
   imperative,
 }
+
+/// The outcome of an awaited menu opening.
+typedef MenuResult = ({MenuReason reason, ChangeSource source, Object? value});
+
+enum _MenuPayload { absent }
 
 enum _MenuOpeningFocus { first, last, popup, hover }
 
@@ -218,6 +224,104 @@ class SdkMenuController with ControllerNotifications {
     return () => _agentTriggers.remove(entry);
   }
 
+  Completer<MenuResult>? _closeResult;
+  MenuResult? _requestedClose;
+  ({Object? trigger, Object? payload})? _beforeOpen;
+  bool _disposed = false;
+  int _views = 0;
+
+  /// Tracks renderer roots so removing the last surface settles its callers.
+  void Function() attachView() {
+    _views++;
+    var attached = true;
+    return () {
+      if (!attached) return;
+      attached = false;
+      if (--_views == 0) _settle(MenuReason.unmount);
+    };
+  }
+
+  void _settle(MenuReason reason) {
+    final session = _closeResult;
+    _closeResult = null;
+    final result = _requestedClose;
+    _requestedClose = null;
+    session?.complete(
+      reason == MenuReason.unmount || result == null
+          ? (
+              reason: reason,
+              source: reason == MenuReason.unmount
+                  ? ChangeSource.programmatic
+                  : currentChangeSource,
+              value: null,
+            )
+          : result,
+    );
+  }
+
+  void _cancelOpening(MenuReason reason) {
+    if (_beforeOpen case final previous?) {
+      _activeTrigger = previous.trigger;
+      _payload = previous.payload;
+    }
+    _beforeOpen = null;
+    _requestedFocus = null;
+    _settle(reason);
+  }
+
+  bool _changePayload(Object? payload, MenuReason reason) {
+    if (_payload == payload) return false;
+    final change = ValueChange(payload, reason);
+    onPayloadChange?.call(change);
+    if (change.cancelled) return false;
+    _payload = payload;
+    return true;
+  }
+
+  /// Opens the menu and shares one close result across callers. A supplied
+  /// payload can also update an existing opening without changing its trigger.
+  Future<MenuResult> show({
+    Object? payload = _MenuPayload.absent,
+    bool last = false,
+    bool focusPopup = false,
+  }) {
+    if (_disposed) {
+      return popupResultFuture(
+        Future.value((
+          reason: MenuReason.unmount,
+          source: currentChangeSource,
+          value: null,
+        )),
+      );
+    }
+    final session = _closeResult ??= Completer<MenuResult>();
+    final future = popupResultFuture(session.future);
+    if (_disclosureRequest.isRequesting) return future;
+    if (open || _requestedFocus != null) {
+      if (!identical(payload, _MenuPayload.absent) &&
+          _changePayload(payload, MenuReason.imperative))
+        notifyListeners();
+      return future;
+    }
+    _beforeOpen ??= (trigger: _activeTrigger, payload: _payload);
+    try {
+      _changePayload(
+        identical(payload, _MenuPayload.absent) ? null : payload,
+        MenuReason.imperative,
+      );
+      setOpen(true, last: last, focusPopup: focusPopup);
+    } catch (_) {
+      if (identical(_closeResult, session))
+        _cancelOpening(MenuReason.imperative);
+      rethrow;
+    }
+    return future;
+  }
+
+  /// Supplies a return value to callers awaiting [show].
+  bool close({Object? value, MenuReason reason = MenuReason.imperative}) =>
+      setOpen(false, reason: reason, returnValue: value);
+
   bool triggerFrom(
     Object trigger, {
     Object? payload,
@@ -227,24 +331,16 @@ class SdkMenuController with ControllerNotifications {
     bool focusPopup = false,
     MenuReason reason = MenuReason.trigger,
   }) {
+    if (_disposed || _disclosureRequest.isRequesting) return false;
     _triggerRevision++;
     final same = _activeTrigger == trigger;
     if (open && same && toggle) return setOpen(false, reason: reason);
     if (open && same) return false;
-    final previous = _activeTrigger, oldPayload = _payload;
+    if (!open) _beforeOpen ??= (trigger: _activeTrigger, payload: _payload);
     _activeTrigger = trigger;
-    if (payload != oldPayload) {
-      final change = ValueChange(payload, reason);
-      onPayloadChange?.call(change);
-      if (!change.cancelled) _payload = payload;
-    }
-    if (!open) {
-      if (setOpen(true, reason: reason, last: last, focusPopup: focusPopup))
-        return true;
-      _activeTrigger = previous;
-      _payload = oldPayload;
-      return false;
-    }
+    _changePayload(payload, reason);
+    if (!open)
+      return setOpen(true, reason: reason, last: last, focusPopup: focusPopup);
     if (keepHovered && _openingFocus == _MenuOpeningFocus.hover) {
       _openingFocus = _MenuOpeningFocus.popup;
     }
@@ -392,8 +488,10 @@ class SdkMenuController with ControllerNotifications {
     MenuReason reason = MenuReason.imperative,
     bool last = false,
     bool focusPopup = false,
+    Object? returnValue,
   }) {
-    if (_open == value) return false;
+    if (_disposed || _disclosureRequest.isRequesting || _open == value)
+      return false;
     if (!value &&
         !dismissible &&
         const {
@@ -423,12 +521,17 @@ class SdkMenuController with ControllerNotifications {
             ? _MenuOpeningFocus.last
             : _MenuOpeningFocus.first;
         _requestedFocus = value ? focus : null;
+        _requestedClose = value
+            ? null
+            : (reason: reason, source: currentChangeSource, value: returnValue);
         _restoreFocusOnClose =
             reason != MenuReason.triggerRelease &&
             reason != MenuReason.windowBlur;
         if (!_controlled) _applyOpen(value, focus);
       },
     );
+    if (value && !requested && !open && _requestedFocus == null)
+      _cancelOpening(reason);
     return requested && (_controlled || _open == value);
   }
 
@@ -443,15 +546,23 @@ class SdkMenuController with ControllerNotifications {
             focus = last ? _MenuOpeningFocus.last : _MenuOpeningFocus.first;
           }
           _applyOpen(value, focus);
+        } else if (value) {
+          _requestedClose = null;
+          _restoreFocusOnClose = true;
+        } else {
+          _cancelOpening(MenuReason.imperative);
         }
-        if (!value) _requestedFocus = null;
       });
   }
 
   void _applyOpen(bool value, _MenuOpeningFocus focus) {
     _requestedFocus = null;
-    if (value && !_open && !_openingGuards.toList().every((guard) => guard()))
+    if (value && !_open && !_openingGuards.toList().every((guard) => guard())) {
+      _cancelOpening(MenuReason.imperative);
       return;
+    }
+    _beforeOpen = null;
+    if (!value) _settle(MenuReason.imperative);
     _openingFocus = focus;
     if (value) _restoreFocusOnClose = true;
     _timer?.cancel();
@@ -797,6 +908,8 @@ class SdkMenuController with ControllerNotifications {
   void _clearAnnouncements() => _announcements.clear();
 
   void dispose() {
+    _disposed = true;
+    _settle(MenuReason.unmount);
     _agentTriggers.clear();
     _shortcutTriggers.clear();
     for (final remove in _shortcutCleanup.toList()) remove();

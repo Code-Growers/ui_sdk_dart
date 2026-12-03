@@ -5,6 +5,75 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'menu callers share the close result across payload updates and owner confirmation',
+    () async {
+      final payloads = <Object?>[], requests = <bool>[];
+      final c = SdkMenuController(
+        const [MenuEntry('one', 'One')],
+        controlledOpen: false,
+        onOpenChange: (e) => requests.add(e.value),
+        onPayloadChange: (e) {
+          payloads.add(e.value);
+          if (e.value == 'refused') e.cancel();
+        },
+      );
+      final first = c.show(payload: 'first');
+      expect(c.open, isFalse);
+      expect(identical(c.show(), first), isTrue);
+      c.syncOpen(true);
+      c.triggerFrom('second', payload: 'second');
+      expect(identical(c.show(payload: 'refused'), first), isTrue);
+      expect(c.payload, 'second');
+      expect(identical(c.show(payload: null), first), isTrue);
+      expect((c.activeTrigger, c.payload), ('second', null));
+      var settled = false;
+      first.then((_) => settled = true);
+      withChangeSource(ChangeSource.keyboard, () => c.close(value: 'picked'));
+      await Future<void>.delayed(Duration.zero);
+      expect(settled, isFalse);
+      expect(requests, [true, false]);
+      c.syncOpen(false);
+      expect(await first, (
+        reason: MenuReason.imperative,
+        source: ChangeSource.keyboard,
+        value: 'picked',
+      ));
+      expect(payloads, ['first', 'second', 'refused', null]);
+      final next = c.show(payload: 'late');
+      c.syncOpen(false);
+      expect((await next).reason, MenuReason.imperative);
+      expect(c.payload, isNull);
+      c.dispose();
+    },
+  );
+
+  test(
+    'a refused open rolls its payload back, and the final view or controller settles waiters',
+    () async {
+      var veto = true;
+      final c = SdkMenuController(
+        const [],
+        onOpenChange: (e) {
+          if (e.value && veto) e.cancel();
+        },
+      );
+      expect((await c.show(payload: 'vetoed')).reason, MenuReason.imperative);
+      expect(c.payload, isNull);
+      veto = false;
+      final detachA = c.attachView(), detachB = c.attachView();
+      final pending = c.show();
+      detachA();
+      expect(c.show(), same(pending));
+      detachB();
+      expect((await pending).reason, MenuReason.unmount);
+      final afterDetach = c.show();
+      c.dispose();
+      expect((await afterDetach).reason, MenuReason.unmount);
+      expect((await c.show()).reason, MenuReason.unmount);
+    },
+  );
+
+  test(
     'another trigger adopts the open menu without restarting its current action or submenu',
     () async {
       final done = Completer<void>();

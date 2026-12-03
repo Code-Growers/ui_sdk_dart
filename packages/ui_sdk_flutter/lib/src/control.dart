@@ -4,6 +4,14 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:flutter/services.dart';
 
+ChangeSource activationSource(PointerDeviceKind? kind) => switch (kind) {
+  PointerDeviceKind.touch => ChangeSource.touch,
+  PointerDeviceKind.stylus ||
+  PointerDeviceKind.invertedStylus => ChangeSource.pen,
+  PointerDeviceKind.mouse || PointerDeviceKind.trackpad => ChangeSource.mouse,
+  _ => ChangeSource.virtual,
+};
+
 class SdkActionControl extends StatelessWidget {
   const SdkActionControl({
     super.key,
@@ -76,14 +84,7 @@ class SdkActionControl extends StatelessWidget {
         excludeFromSemantics: true,
         onTapUp: activate == null
             ? null
-            : (event) => dispatch(switch (event.kind) {
-                PointerDeviceKind.touch => ChangeSource.touch,
-                PointerDeviceKind.stylus ||
-                PointerDeviceKind.invertedStylus => ChangeSource.pen,
-                PointerDeviceKind.mouse ||
-                PointerDeviceKind.trackpad => ChangeSource.mouse,
-                _ => ChangeSource.virtual,
-              }),
+            : (event) => dispatch(activationSource(event.kind)),
         child: child,
       ),
     ),

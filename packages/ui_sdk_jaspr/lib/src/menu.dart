@@ -1,3 +1,4 @@
+import 'button_element.dart' show buttonActivationSource;
 import 'choice_indicator.dart';
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
@@ -135,7 +136,14 @@ class _MenuTriggerPressBinding {
       final consumed = _suppressClick && mouse.detail != 0;
       _suppressClick = false;
       if (!consumed)
-        c.triggerFrom(triggerId, payload: payload, keepHovered: keepHovered);
+        withChangeSource(
+          buttonActivationSource(event),
+          () => c.triggerFrom(
+            triggerId,
+            payload: payload,
+            keepHovered: keepHovered,
+          ),
+        );
     },
     'pointerdown': (event) {
       final down = event as web.PointerEvent;
@@ -212,6 +220,7 @@ class _MenuTriggerPressBinding {
 class _Menu extends State<SdkMenu> {
   final triggerPress = _MenuTriggerPressBinding();
   late MenuPointer pointer;
+  late void Function() detachView;
   final shortcuts = SdkShortcutRegistry();
   void Function()? unregisterShortcuts, unregisterTriggerKey;
   void bindTriggerKey() {
@@ -351,7 +360,10 @@ class _Menu extends State<SdkMenu> {
         e.preventDefault();
         e.stopPropagation();
       }
-      dismiss(MenuReason.outside);
+      withChangeSource(
+        buttonActivationSource(e),
+        () => dismiss(MenuReason.outside),
+      );
     }
   }).toJS;
   AnchorBox? point;
@@ -502,6 +514,7 @@ class _Menu extends State<SdkMenu> {
   @override
   void initState() {
     super.initState();
+    detachView = c.attachView();
     pointer = MenuPointer(c);
     wasOpen = c.open;
     if (wasOpen || component.keepMounted) resolvePresentation();
@@ -535,6 +548,8 @@ class _Menu extends State<SdkMenu> {
         old.contextTrigger != component.contextTrigger)
       triggerPress.dispose();
     if (old.controller != c) {
+      detachView();
+      detachView = c.attachView();
       pointer.dispose();
       pointer = MenuPointer(c);
       old.controller.removeListener(update);
@@ -546,6 +561,7 @@ class _Menu extends State<SdkMenu> {
 
   @override
   void dispose() {
+    detachView();
     triggerPress.dispose();
     pointer.dispose();
     unregisterShortcuts?.call();
@@ -741,11 +757,17 @@ class _Menu extends State<SdkMenu> {
                     'cancel': (e) {
                       e.preventDefault();
                       if (!c.back())
-                        c.setOpen(false, reason: MenuReason.escape);
+                        withChangeSource(
+                          ChangeSource.keyboard,
+                          () => c.setOpen(false, reason: MenuReason.escape),
+                        );
                     },
                     'pointerdown': (e) {
                       if (e.target == e.currentTarget)
-                        c.setOpen(false, reason: MenuReason.outside);
+                        withChangeSource(
+                          buttonActivationSource(e),
+                          () => c.setOpen(false, reason: MenuReason.outside),
+                        );
                     },
                   },
                   children: visiblePanels,
@@ -829,7 +851,8 @@ class _Menu extends State<SdkMenu> {
                   true)
             dismiss(MenuReason.focusOut);
         },
-      'keydown': key,
+      'keydown': (event) =>
+          withChangeSource(ChangeSource.keyboard, () => key(event)),
       'pointerenter': (event) {
         if ((event as web.PointerEvent).pointerType != 'touch')
           pointer.enterPanel(depth);
@@ -855,7 +878,10 @@ class _Menu extends State<SdkMenu> {
                 end - start,
                 (e.currentTarget as web.Element).getBoundingClientRect().height,
               ))
-            c.setOpen(false, reason: MenuReason.swipe);
+            withChangeSource(
+              ChangeSource.touch,
+              () => c.setOpen(false, reason: MenuReason.swipe),
+            );
         },
     },
     [
@@ -966,9 +992,9 @@ class _Menu extends State<SdkMenu> {
           if (e.pointerType != 'touch')
             pointer.leave(depth, id, popupPointerPosition(e));
         },
-        'click': (_) {
+        'click': (event) => withChangeSource(buttonActivationSource(event), () {
           if (c.address(depth, e.id)) c.choose(e.id);
-        },
+        }),
       },
       [
         component.itemBuilder?.call(e, c.active == e.id, checked) ??

@@ -10,6 +10,36 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'choosing a menu action and unmounting both settle controller callers',
+    (tester) async {
+      final c = SdkMenuController(const [MenuEntry('run', 'Run')]);
+      var visible = true;
+      late StateSetter update;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return div([
+              if (visible) SdkMenu(id: 'cmd', label: 'Tools', controller: c),
+            ]);
+          },
+        ),
+      );
+      await pumpEventQueue();
+      final first = c.show();
+      await pumpEventQueue();
+      (web.document.getElementById('cmd-entry-run') as web.HTMLElement).click();
+      await pumpEventQueue();
+      expect((await first).reason, MenuReason.item);
+      final next = c.show();
+      await pumpEventQueue();
+      update(() => visible = false);
+      await pumpEventQueue();
+      expect((await next).reason, MenuReason.unmount);
+      c.dispose();
+    },
+  );
+  testClient(
     'window blur closes the open submenu tree without focusing its trigger',
     (tester) async {
       final reasons = <MenuReason>[];

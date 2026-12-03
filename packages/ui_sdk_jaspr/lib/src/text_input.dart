@@ -5,6 +5,8 @@ import 'primitive.dart' show SdkObservationScope;
 import 'controller_view.dart';
 import 'fieldset_state.dart';
 import 'textarea_size.dart';
+import 'text_value_writes.dart';
+import 'dom_tree.dart' show elementInTree;
 
 import 'dart:async';
 
@@ -54,6 +56,10 @@ class SdkInput extends StatefulComponent {
   State<SdkInput> createState() => _InputState();
 }
 
+// A composed input group can clear a nested SDK editor through its controller,
+// preserving the clear reason, controlled values and change vetoes.
+final _editors = Expando<_InputState>();
+
 class _InputState extends State<SdkInput> {
   final source = InputSource();
   final editorKey = GlobalNodeKey<web.HTMLElement>();
@@ -100,6 +106,14 @@ class _InputState extends State<SdkInput> {
       ? (node as web.HTMLTextAreaElement).validationMessage
       : (node as web.HTMLInputElement).validationMessage;
   MeasuredTextarea? sizing;
+  web.HTMLElement? registered;
+  void registerEditor() {
+    if (!mounted || registered == node) return;
+    if (registered case final old?) _editors[old] = null;
+    registered = node;
+    if (registered case final field?) _editors[field] = this;
+  }
+
   void updateSizing() {
     if (!mounted) return;
     final el = node;
@@ -158,6 +172,7 @@ class _InputState extends State<SdkInput> {
     component.controller.addListener(sync);
     if (kIsWeb) {
       source.attach();
+      context.binding.addPostFrameCallback(registerEditor);
       if (component.multiline && component.autoResize) {
         context.binding.addPostFrameCallback(updateSizing);
       }
@@ -171,6 +186,9 @@ class _InputState extends State<SdkInput> {
   void didUpdateComponent(SdkInput old) {
     super.didUpdateComponent(old);
     observe();
+    if (kIsWeb && old.multiline != component.multiline) {
+      context.binding.addPostFrameCallback(registerEditor);
+    }
     if (kIsWeb &&
         (sizing != null || component.multiline && component.autoResize)) {
       context.binding.addPostFrameCallback(updateSizing);
@@ -184,6 +202,7 @@ class _InputState extends State<SdkInput> {
 
   @override
   void dispose() {
+    if (registered case final field?) _editors[field] = null;
     sizing?.dispose();
     if (kIsWeb) source.dispose();
     observation.dispose();
@@ -358,7 +377,7 @@ class SdkPasswordInput extends StatelessComponent {
   );
 }
 
-class SdkInputGroup extends StatefulComponent {
+class SdkInputGroup extends StatelessComponent {
   const SdkInputGroup({
     super.key,
     required this.input,
@@ -369,78 +388,195 @@ class SdkInputGroup extends StatefulComponent {
   final SdkInput input;
   final Component? prefix, suffix;
   final String clearLabel;
+
+  /// Groups the first native input or textarea inside custom content.
+  static Component wrap(
+    Component child, {
+    Key? key,
+    String clearLabel = 'Clear',
+  }) => _InputGroup(key: key, child: child, clearLabel: clearLabel);
+
   @override
-  State<SdkInputGroup> createState() => _InputGroupState();
+  Component build(BuildContext context) => _InputGroup(
+    initial: input,
+    child: input,
+    clearLabel: clearLabel,
+    prefix: prefix,
+    suffix: suffix,
+  );
 }
 
-class _InputGroupState extends State<SdkInputGroup>
-    with FieldsetState<SdkInputGroup> {
+class _InputGroup extends StatefulComponent {
+  const _InputGroup({
+    super.key,
+    required this.child,
+    required this.clearLabel,
+    this.initial,
+    this.prefix,
+    this.suffix,
+  });
+  final Component child;
+  final SdkInput? initial;
+  final String clearLabel;
+  final Component? prefix, suffix;
+  @override
+  State<_InputGroup> createState() => _InputGroupState();
+}
+
+class _InputGroupState extends State<_InputGroup>
+    with FieldsetState<_InputGroup> {
   final root = GlobalNodeKey<web.HTMLElement>();
+  web.HTMLElement? editor;
   @override
   web.HTMLElement? get fieldsetControl => root.currentNode;
+  web.MutationObserver? observer;
+  void Function()? unwatch;
+  ({bool filled, bool disabled, bool readOnly})? flags;
+  void read() {
+    final field = editor;
+    final next = (
+      filled:
+          field != null &&
+          (field.isA<web.HTMLInputElement>()
+                  ? (field as web.HTMLInputElement).value
+                  : (field as web.HTMLTextAreaElement).value)
+              .isNotEmpty,
+      disabled: field?.matches(':disabled') ?? false,
+      readOnly: field?.hasAttribute('readonly') ?? false,
+    );
+    if (flags != next && mounted) setState(() => flags = next);
+  }
 
-  SdkInput get input => component.input;
+  void bindEditor() {
+    if (!mounted) return;
+    final group = root.currentNode;
+    if (group == null) return;
+    final id = component.initial?.id;
+    final found = id == null
+        ? group.querySelector('input:not([type=hidden]),textarea')
+        : elementInTree(group, id);
+    final next = group.contains(found) ? found as web.HTMLElement? : null;
+    if (next != editor) {
+      unwatch?.call();
+      editor = next;
+      unwatch = next == null ? null : watchTextWrites(next, read);
+    }
+    read();
+  }
+
+  late final reset = ((web.Event event) {
+    final field = editor;
+    if (field == null) return;
+    final owner = field.isA<web.HTMLInputElement>()
+        ? (field as web.HTMLInputElement).form
+        : (field as web.HTMLTextAreaElement).form;
+    if (event.target == owner) {
+      scheduleMicrotask(() {
+        if (mounted && !event.defaultPrevented) read();
+      });
+    }
+  }).toJS;
 
   @override
-  Component build(BuildContext context) => ControllerView(
-    controller: input.controller,
-    builder: () {
-      final disabled = input.disabled || fieldsetDisabled;
-      final canClear = input.controller.filled && !input.readOnly && !disabled;
-      web.HTMLElement? field() =>
-          web.document.getElementById(input.id) as web.HTMLElement?;
-      void clear() {
-        final control = field();
-        if (!canClear || control == null || control.matches(':disabled'))
-          return;
-        input.controller.clear();
-        control.focus();
-      }
+  void initState() {
+    super.initState();
+    if (!kIsWeb) return;
+    web.document.addEventListener('reset', reset, true.toJS);
+    context.binding.addPostFrameCallback(() {
+      if (!mounted || root.currentNode == null) return;
+      bindEditor();
+      observer = web.MutationObserver((() => bindEditor()).toJS)
+        ..observe(
+          root.currentNode!,
+          web.MutationObserverInit(
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: [
+              'disabled'.toJS,
+              'readonly'.toJS,
+              'type'.toJS,
+              'id'.toJS,
+            ].toJS,
+          ),
+        );
+    });
+  }
 
-      return div(
-        key: root,
-        attributes: {
-          'data-slot': 'input-group',
-          if (input.controller.filled) 'data-filled': '',
-          if (input.readOnly) 'data-readonly': '',
-          if (disabled) 'data-disabled': '',
+  void clear() {
+    final field = editor;
+    if (field == null || field.matches(':disabled,[readonly]')) return;
+    if (_editors[field] case final sdk?) {
+      sdk.component.controller.clear();
+    } else {
+      clearTextAsUser(field);
+    }
+    field.focus();
+  }
+
+  @override
+  void dispose() {
+    unwatch?.call();
+    observer?.disconnect();
+    if (kIsWeb) web.document.removeEventListener('reset', reset, true.toJS);
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    final initial = component.initial;
+    final filled = flags?.filled ?? initial?.controller.filled ?? false;
+    final disabled =
+        editor?.matches(':disabled') ??
+        (fieldsetDisabled || (initial?.disabled ?? false));
+    final readOnly = flags?.readOnly ?? initial?.readOnly ?? false;
+    final canClear = filled && !disabled && !readOnly;
+    return div(
+      key: root,
+      attributes: {
+        'data-slot': 'input-group',
+        if (filled) 'data-filled': '',
+        if (readOnly) 'data-readonly': '',
+        if (disabled) 'data-disabled': '',
+      },
+      events: {
+        'input': (event) {
+          if (event.target == editor) read();
         },
-        events: {
-          'keydown': (event) {
-            final key = event as web.KeyboardEvent;
-            if (key.key != 'Escape' ||
-                key.isComposing ||
-                key.defaultPrevented ||
-                key.target != field() ||
-                !canClear)
-              return;
-            key.preventDefault();
-            key.stopPropagation();
-            clear();
-          },
-          'click': (event) {
-            final target = event.target as web.Element?;
-            if (target != null &&
-                target.closest(
-                      'button,input,textarea,a,select,[contenteditable]',
-                    ) ==
-                    null)
-              field()?.focus();
-          },
+        'keydown': (event) {
+          final key = event as web.KeyboardEvent;
+          if (key.key != 'Escape' ||
+              key.isComposing ||
+              key.defaultPrevented ||
+              key.target != editor ||
+              !canClear)
+            return;
+          key.preventDefault();
+          key.stopPropagation();
+          clear();
         },
-        [
-          ?component.prefix,
-          input,
-          ?component.suffix,
-          if (canClear)
-            button(
-              type: ButtonType.button,
-              attributes: {'data-slot': 'input-clear', 'data-filled': ''},
-              onClick: clear,
-              [Component.text(component.clearLabel)],
-            ),
-        ],
-      );
-    },
-  );
+        'click': (event) {
+          final target = event.target as web.Element?;
+          if (target != null &&
+              target.closest(
+                    'button,input,textarea,a,select,[contenteditable]',
+                  ) ==
+                  null)
+            editor?.focus();
+        },
+      },
+      [
+        ?component.prefix,
+        component.child,
+        ?component.suffix,
+        if (canClear)
+          button(
+            type: ButtonType.button,
+            attributes: {'data-slot': 'input-clear', 'data-filled': ''},
+            onClick: clear,
+            [Component.text(component.clearLabel)],
+          ),
+      ],
+    );
+  }
 }

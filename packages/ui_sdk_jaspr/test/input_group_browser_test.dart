@@ -11,6 +11,97 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'a composed group follows the first native editor through writes, reset and replacement',
+    (tester) async {
+      tester.pumpComponent(
+        form(id: 'owner', [
+          SdkInputGroup.wrap(
+            div(id: 'nested', [
+              input(type: InputType.hidden, value: 'token'),
+              div([
+                textarea(id: 'native', [.text('base')]),
+              ]),
+            ]),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final host = web.document.getElementById('nested')!;
+      final group = host.parentElement!;
+      final area =
+          web.document.getElementById('native') as web.HTMLTextAreaElement;
+      web.HTMLButtonElement? clear() =>
+          group.querySelector('[data-slot=input-clear]')
+              as web.HTMLButtonElement?;
+      expect(clear(), isNotNull);
+      var edits = 0;
+      area.addEventListener('input', ((web.Event _) => edits++).toJS);
+      clear()!.click();
+      await pumpEventQueue();
+      expect(area.value, '');
+      expect(edits, 1);
+      expect(web.document.activeElement, area);
+      expect(clear(), isNull);
+      (web.document.getElementById('owner') as web.HTMLFormElement).reset();
+      await pumpEventQueue();
+      expect(clear(), isNotNull);
+      area.readOnly = true;
+      await pumpEventQueue();
+      expect(group.hasAttribute('data-readonly'), true);
+      expect(clear(), isNull);
+      final replacement =
+          web.document.createElement('input') as web.HTMLInputElement;
+      area.replaceWith(replacement);
+      await pumpEventQueue();
+      expect(group.hasAttribute('data-filled'), false);
+      expect(group.hasAttribute('data-readonly'), false);
+      area.value = 'detached';
+      replacement.value = 'script';
+      await pumpEventQueue();
+      expect(group.hasAttribute('data-filled'), true);
+      replacement.disabled = true;
+      await pumpEventQueue();
+      expect(group.hasAttribute('data-disabled'), true);
+      expect(clear(), isNull);
+      replacement.disabled = false;
+      await pumpEventQueue();
+      replacement.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true),
+        ),
+      );
+      expect(replacement.value, '');
+      await pumpEventQueue();
+      expect(clear(), isNull);
+    },
+  );
+  testClient(
+    'clearing a wrapped SDK editor preserves cancellation and the clear reason',
+    (tester) async {
+      final reasons = <InputReason?>[];
+      final c = InputController(
+        initial: 'keep',
+        onChange: (event) {
+          reasons.add(event.reason);
+          event.cancel();
+        },
+      );
+      tester.pumpComponent(
+        SdkInputGroup.wrap(div([SdkInput(id: 'wrapped', controller: c)])),
+      );
+      await pumpEventQueue();
+      final clear = web.document.querySelector(
+        '[data-slot=input-clear]',
+      ) as web.HTMLButtonElement;
+      clear.click();
+      expect(c.value, 'keep');
+      expect(reasons, [InputReason.clear]);
+      expect(web.document.activeElement?.id, 'wrapped');
+    },
+  );
+
   for (final forceFallback in [false, true]) {
     testClient(
       'textarea height follows value, reset, width and a live opt-out (fallback=$forceFallback)',

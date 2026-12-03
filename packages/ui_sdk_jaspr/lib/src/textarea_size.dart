@@ -1,70 +1,13 @@
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
-@JS('Object.getOwnPropertyDescriptor')
-external _Descriptor? _descriptor(JSObject target, String property);
-@JS('Object.getPrototypeOf')
-external JSObject _prototype(JSObject target);
-@JS('Object.defineProperty')
-external void _define(JSObject target, String property, _Descriptor descriptor);
-@JS('Reflect.deleteProperty')
-external bool _delete(JSObject target, String property);
-
-extension type _Descriptor._(JSObject _) implements JSObject {
-  external factory _Descriptor({
-    bool configurable,
-    bool enumerable,
-    JSFunction get,
-    JSFunction set,
-  });
-  external bool get configurable;
-  external bool get enumerable;
-  @JS('get')
-  external JSFunction? get reader;
-  @JS('set')
-  external JSFunction? get writer;
-}
-
-/// A direct assignment to a textarea's value does not dispatch an input event.
-void Function() _watchWrites(
-  web.HTMLTextAreaElement area,
-  void Function() fit,
-) {
-  final own = _descriptor(area, 'value');
-  final base = own ?? _descriptor(_prototype(area), 'value');
-  final read = base?.reader, write = base?.writer;
-  if (read == null || write == null || own?.configurable == false) return () {};
-  bool active = true;
-  final setter = ((JSAny? value) {
-    write.callAsFunction(area, value);
-    if (active) fit();
-  }).toJS;
-  _define(
-    area,
-    'value',
-    _Descriptor(
-      configurable: true,
-      enumerable: base!.enumerable,
-      get: read,
-      set: setter,
-    ),
-  );
-  return () {
-    active = false;
-    if (_descriptor(area, 'value')?.writer != setter) return;
-    if (own == null) {
-      _delete(area, 'value');
-    } else {
-      _define(area, 'value', own);
-    }
-  };
-}
+import 'text_value_writes.dart';
 
 /// Measures wrapped lines in browsers without CSS field-sizing support.
 class MeasuredTextarea {
   MeasuredTextarea(this.area) {
     fit();
-    unwatch = _watchWrites(area, fit);
+    unwatch = watchTextWrites(area, fit);
     observer = web.ResizeObserver(
       ((JSArray<web.ResizeObserverEntry> entries) {
         final next = entries.toDart.first.contentRect.width;

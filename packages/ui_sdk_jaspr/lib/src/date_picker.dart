@@ -123,9 +123,18 @@ class _PickerState extends State<SdkDatePicker> {
       focus('calendar-${isoDay(c.calendar.focused)}');
     } else {
       if (kIsWeb) {
-        closeOrder = PopupFocusOrder.current;
+        final active = web.document.activeElement;
+        final panel = web.document
+            .getElementById('$id-popup')
+            ?.closest('[data-slot=choice-popup]');
+        final hadFocus =
+            active == null ||
+            active == web.document.body ||
+            panel?.contains(active) == true;
+        closeOrder = hadFocus ? PopupFocusOrder.current : null;
         returnPath.close();
-        if (!sheet) context.binding.addPostFrameCallback(restoreFocus);
+        if (hadFocus && !sheet)
+          context.binding.addPostFrameCallback(restoreFocus);
       }
     }
   }

@@ -126,11 +126,12 @@ class _PickerState extends State<SdkDatePicker> {
       portal.hide();
       completeDisclosure(false);
       final reason = c.lastOpenReason;
-      if ((!sheetActive && reason == DatePopupReason.outsidePress) ||
-          reason == DatePopupReason.focusOut)
+      if (!hadFocus ||
+          (!sheetActive && reason == DatePopupReason.outsidePress) ||
+          reason == DatePopupReason.focusOut) {
         return;
+      }
       void restore() {
-        if (!hadFocus && widget.finalFocus == null) return;
         returnPopupFocus(
           [widget.finalFocus],
           path: returnPath,

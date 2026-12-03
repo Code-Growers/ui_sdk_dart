@@ -4,6 +4,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('owner close preserves focus outside the date picker', (
+    tester,
+  ) async {
+    final c = DatePickerController(controlledOpen: false, dismissible: false);
+    final outside = FocusNode(), preferred = FocusNode();
+    addTearDown(outside.dispose);
+    addTearDown(preferred.dispose);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => Column(
+            children: [
+              Focus(focusNode: outside, child: const Text('Outside')),
+              Focus(
+                focusNode: preferred,
+                child: const Text('Preferred return'),
+              ),
+              SdkDatePicker(label: 'Day', controller: c, finalFocus: preferred),
+            ],
+          ),
+        ),
+      ),
+    );
+    c.syncOpen(true);
+    await tester.pumpAndSettle();
+    outside.requestFocus();
+    await tester.pump();
+    expect(outside.hasPrimaryFocus, isTrue);
+    c.syncOpen(false);
+    await tester.pumpAndSettle();
+    expect(outside.hasPrimaryFocus, isTrue);
+  });
   testWidgets(
     'range trigger announces the committed dates and updates on clear',
     (tester) async {

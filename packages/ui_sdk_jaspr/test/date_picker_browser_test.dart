@@ -9,6 +9,32 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient('owner close preserves focus outside the date picker', (
+    tester,
+  ) async {
+    final c = DatePickerController(controlledOpen: false, dismissible: false);
+    tester.pumpComponent(
+      div([
+        input(id: 'outside'),
+        button(id: 'preferred', [.text('Preferred return')]),
+        SdkDatePicker(
+          id: 'day',
+          label: 'Day',
+          controller: c,
+          finalFocusSelector: '#preferred',
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    c.syncOpen(true);
+    await pumpEventQueue();
+    final outside = web.document.getElementById('outside') as web.HTMLElement;
+    outside.focus();
+    expect(web.document.activeElement, outside);
+    c.syncOpen(false);
+    await pumpEventQueue();
+    expect(web.document.activeElement, outside);
+  });
   testClient(
     'a closing date sheet can animate while the next popover takes focus',
     (tester) async {

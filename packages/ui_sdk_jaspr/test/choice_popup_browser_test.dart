@@ -432,6 +432,11 @@ void main() {
   testClient(
     'desktop select opens on pointer press and can choose on a dragged release',
     (tester) async {
+      final css = web.HTMLStyleElement()
+        ..textContent =
+            '[data-slot=select-clear], [data-slot=choice-popup] { display:flex }';
+      web.document.head!.append(css);
+      addTearDown(() => css.remove());
       final c = SelectController(const [
         SelectOption('a', 'Alpha'),
         SelectOption('b', 'Beta'),
@@ -488,14 +493,24 @@ void main() {
       await pumpEventQueue();
       expect(c.selected, 'b');
       expect(c.isOpen, false);
-      final clear =
-          web.document.querySelector('[data-slot=select-clear]')
-              as web.HTMLElement;
+      final clear = web.document.querySelector(
+        '[data-slot=select-clear]',
+      ) as web.HTMLElement;
+      expect(web.window.getComputedStyle(clear).display, 'flex');
       expect(clear.hasAttribute('hidden'), false);
       clear.click();
       await pumpEventQueue();
       expect(c.selected, isNull);
       expect(clear.hasAttribute('hidden'), true);
+      expect(web.window.getComputedStyle(clear).display, 'none');
+      expect(
+        web.window
+            .getComputedStyle(
+              web.document.querySelector('[data-slot=choice-popup]')!,
+            )
+            .display,
+        'none',
+      );
       expect(web.document.activeElement, trigger);
     },
   );

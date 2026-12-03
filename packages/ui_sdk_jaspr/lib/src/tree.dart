@@ -1,3 +1,4 @@
+import 'part_styles.dart';
 import 'dom_observation.dart'
     show observationRootName, nativeObservationSections;
 import 'virtual_list.dart';
@@ -61,6 +62,10 @@ class _TreeState extends State<SdkTree> {
   @override
   void initState() {
     super.initState();
+    if (kIsWeb)
+      context.binding.addPostFrameCallback(() {
+        if (mounted) ensureHiddenPartsStyle(observationRoot.currentNode);
+      });
     if (component.viewportExtent != null) window = TreeWindow(c);
     c.addListener(restoreCollapsedFocus);
   }
@@ -188,6 +193,7 @@ class _TreeState extends State<SdkTree> {
           div(
             attributes: {
               'role': 'group',
+              'data-slot': 'tree-group',
               if (!c.isExpanded(v))
                 'hidden': component.hiddenUntilFound ? 'until-found' : '',
             },

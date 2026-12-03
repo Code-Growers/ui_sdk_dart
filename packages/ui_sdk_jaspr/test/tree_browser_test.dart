@@ -8,6 +8,33 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('kept tree groups follow expansion under a display utility', (
+    tester,
+  ) async {
+    final css = web.HTMLStyleElement()
+      ..textContent = '[role=group] { display:grid }';
+    web.document.head!.append(css);
+    addTearDown(() => css.remove());
+    final c = TreeController(treeFromPaths(['src/widget']));
+    tester.pumpComponent(
+      SdkTree(
+        id: 'kept-tree',
+        label: 'Files',
+        controller: c,
+        keepMounted: true,
+      ),
+    );
+    await pumpEventQueue();
+    final group = web.document.querySelector('[data-slot=tree-group]')!;
+    expect(web.window.getComputedStyle(group).display, 'none');
+    c.toggleBranch('src');
+    await pumpEventQueue();
+    expect(web.window.getComputedStyle(group).display, 'grid');
+    c.toggleBranch('src');
+    await pumpEventQueue();
+    expect(web.window.getComputedStyle(group).display, 'none');
+  });
+
   testClient('a current page reveals its ancestors when tree data arrives', (
     tester,
   ) async {

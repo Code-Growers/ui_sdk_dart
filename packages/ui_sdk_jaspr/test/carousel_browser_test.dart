@@ -141,6 +141,10 @@ void main() {
     testClient(
       'a responsive static carousel retains slide nodes and resumes after a held touch (measured=$measured)',
       (tester) async {
+        final css = web.HTMLStyleElement()
+          ..textContent = '[data-slot=carousel-next] { display:flex }';
+        web.document.head!.append(css);
+        addTearDown(() => css.remove());
         final breakpoint = InputController(initial: 'wide');
         final completed = <int>[];
         final c = CarouselController(
@@ -209,6 +213,14 @@ void main() {
               '[data-slot=carousel-next]',
             ) as web.HTMLElement).hidden,
             true,
+          );
+          expect(
+            web.window
+                .getComputedStyle(
+                  root.querySelector('[data-slot=carousel-next]')!,
+                )
+                .display,
+            'none',
           );
           expect(el('responsive-input-0'), field);
           expect(field.value, 'draft');

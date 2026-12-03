@@ -1,3 +1,4 @@
+import 'part_styles.dart';
 import 'dom_observation.dart' show nativeObservationSections;
 import 'dialog_layer.dart';
 import 'dom_tree.dart' show canUsePopupTrigger;
@@ -328,6 +329,9 @@ class _SelectState extends State<SdkSelect> {
       if (kIsWeb && realListFocus) scheduleOptionFocus();
     }
     if (kIsWeb) {
+      context.binding.addPostFrameCallback(() {
+        if (mounted) ensureHiddenPartsStyle(observationRoot.currentNode);
+      });
       web.document.addEventListener('reset', reset, true.toJS);
       web.document.addEventListener('focus', focusChanged, true.toJS);
     }

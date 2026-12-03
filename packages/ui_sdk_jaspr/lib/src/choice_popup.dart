@@ -1,3 +1,4 @@
+import 'part_styles.dart';
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
 import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
@@ -320,7 +321,10 @@ class _ChoicePopup extends State<ChoicePopup> {
     return SdkPortal(
       key: ValueKey(component.modal),
       container: component.container,
-      onMount: sync,
+      onMount: () {
+        ensureHiddenPartsStyle(node.currentNode);
+        sync();
+      },
       child: Component.element(
         tag: component.modal ? 'dialog' : 'div',
         key: node,

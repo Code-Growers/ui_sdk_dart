@@ -1,3 +1,4 @@
+import 'part_styles.dart';
 import 'primitive.dart';
 import 'focusable_descendants.dart';
 import 'input_source.dart';
@@ -419,6 +420,7 @@ class _Carousel extends State<SdkCarousel> {
           .matches,
     );
     final v = viewport;
+    ensureHiddenPartsStyle(v);
     if (c.disabled || v == null) return;
     input.attach();
     focusables.watch(v);

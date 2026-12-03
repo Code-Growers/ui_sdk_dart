@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'change_request.dart';
 import 'controller.dart';
+import 'drawer.dart' show DrawerPhysics;
 import 'observation.dart';
 import 'spring.dart';
 
@@ -29,15 +30,21 @@ class CarouselPageSpring {
   double _start = 0;
   bool get moving => _motion != null;
 
-  SpringMotion move(double from, double to, double now) {
+  SpringMotion move(
+    double from,
+    double to,
+    double now, {
+    double? releaseVelocity,
+  }) {
     final previous = _motion;
     final elapsed = now - _start;
     final velocity =
-        previous != null &&
-            elapsed >= 0 &&
-            elapsed < previous.duration.inMilliseconds
-        ? previous.velocity(elapsed)
-        : 0.0;
+        releaseVelocity ??
+        (previous != null &&
+                elapsed >= 0 &&
+                elapsed < previous.duration.inMilliseconds
+            ? previous.velocity(elapsed)
+            : 0.0);
     _start = now;
     return _motion = SpringMotion(
       from: from,
@@ -396,6 +403,30 @@ class CarouselController with ControllerNotifications {
         ? (offset / extent).round().clamp(0, pageCount - 1)
         : 1;
     return logicalIndex(allowSkip ? physical : physical.clamp(0, 2));
+  }
+
+  /// Resolve a pointer release against the snap offsets in their current visual order.
+  int pageAfterPointerDrag(
+    double offset,
+    double extent,
+    double velocity, {
+    int? origin,
+  }) {
+    if (pageCount == 0) return 0;
+    double offsetOf(int i) {
+      if (_loopTrack case final track?)
+        return track.position(i, track.firstFor(origin ?? page));
+      if (_layout case final layout?) return layout[i].position;
+      return trackIndex(i, origin: origin) * extent;
+    }
+
+    final snaps = [
+      for (var i = 0; i < pageCount; i++) (page: i, at: offsetOf(i)),
+    ]..sort((a, b) => a.at.compareTo(b.at));
+    final index = DrawerPhysics(
+      skipSnapPoints: skipSnaps,
+    ).target([for (final snap in snaps) snap.at], offset, velocity);
+    return snaps[index].page;
   }
 
   double offsetFor(double extent) => _loopTrack != null

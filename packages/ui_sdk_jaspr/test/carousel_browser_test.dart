@@ -12,6 +12,155 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final loop in [false, true]) {
+    testClient(
+      'a reverse RTL drag crosses the loop seam or stretches a bounded edge (loop=$loop)',
+      (tester) async {
+        final done = Completer<int>();
+        final c = CarouselController(
+          slideCount: 4,
+          loop: loop,
+          onPageChangeComplete: done.complete,
+        );
+        tester.pumpComponent(
+          div(
+            attributes: {'dir': 'rtl', 'style': 'width:200px'},
+            [
+              SdkCarousel(
+                id: 'rtl-drag',
+                label: 'Slides',
+                controller: c,
+                slideBuilder: (i) => .text('Slide $i'),
+              ),
+            ],
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        final v =
+            web.document.getElementById('rtl-drag-viewport') as web.HTMLElement;
+        final content = v.firstElementChild as web.HTMLElement;
+        void send(web.EventTarget target, String type, int x) =>
+            target.dispatchEvent(
+              web.PointerEvent(
+                type,
+                web.PointerEventInit(
+                  pointerId: 6,
+                  pointerType: 'mouse',
+                  isPrimary: true,
+                  clientX: x,
+                  clientY: 10,
+                  bubbles: true,
+                ),
+              ),
+            );
+        send(v, 'pointerdown', 165);
+        send(web.document, 'pointermove', 30);
+        if (!loop) {
+          expect(v.scrollLeft, 0);
+          expect(content.style.getPropertyValue('translate'), isNotEmpty);
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 70));
+        send(web.document, 'pointerup', 30);
+        expect(await done.future, loop ? 3 : 0);
+        expect(content.style.getPropertyValue('translate'), isEmpty);
+        expect(v.scrollLeft, closeTo(loop ? -200 : 0, 1));
+        expect(v.style.scrollSnapType, 'x mandatory');
+      },
+    );
+  }
+
+  for (final free in [false, true]) {
+    testClient(
+      'mouse and pen drag the viewport, preserve ordinary clicks and spare fields (free=$free)',
+      (tester) async {
+        final taps = <int>[], completed = <int>[];
+        final c = CarouselController(
+          slideCount: 5,
+          dragFree: free,
+          onPageChangeComplete: completed.add,
+        );
+        tester.pumpComponent(
+          div(
+            attributes: {'style': 'width:200px'},
+            [
+              SdkCarousel(
+                id: 'drag-pages',
+                label: 'Slides',
+                controller: c,
+                slideExtent: (_) => 200,
+                slideBuilder: (i) => div([
+                  button(id: 'drag-action-$i', onClick: () => taps.add(i), [
+                    .text('Open $i'),
+                  ]),
+                  input(id: 'drag-field-$i'),
+                ]),
+              ),
+            ],
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        final view = web.document.getElementById(
+          'drag-pages-viewport',
+        ) as web.HTMLElement;
+        final action = web.document.getElementById('drag-action-0')!;
+        final field = web.document.getElementById('drag-field-0')!;
+        void pointer(
+          web.EventTarget target,
+          String type,
+          int x, {
+          String kind = 'mouse',
+        }) {
+          target.dispatchEvent(
+            web.PointerEvent(
+              type,
+              web.PointerEventInit(
+                pointerId: 7,
+                pointerType: kind,
+                isPrimary: true,
+                clientX: x,
+                clientY: 10,
+                bubbles: true,
+                cancelable: true,
+                buttons: type == 'pointerup' ? 0 : 1,
+              ),
+            ),
+          );
+        }
+
+        void click() => action.dispatchEvent(
+          web.MouseEvent(
+            'click',
+            web.MouseEventInit(bubbles: true, cancelable: true),
+          ),
+        );
+        pointer(action, 'pointerdown', 180);
+        pointer(web.document, 'pointerup', 180);
+        click();
+        expect(taps, [0]);
+        pointer(field, 'pointerdown', 180);
+        pointer(web.document, 'pointermove', 30);
+        pointer(web.document, 'pointerup', 30);
+        expect(view.scrollLeft, 0);
+        final kind = free ? 'pen' : 'mouse';
+        pointer(action, 'pointerdown', 180, kind: kind);
+        pointer(web.document, 'pointermove', 150, kind: kind);
+        pointer(web.document, 'pointermove', 45, kind: kind);
+        await Future<void>.delayed(const Duration(milliseconds: 70));
+        final released = view.scrollLeft;
+        expect(released, inInclusiveRange(100, 145));
+        expect(view.hasAttribute('data-dragging'), isTrue);
+        pointer(web.document, 'pointerup', 45, kind: kind);
+        click();
+        expect(taps, [0]);
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        expect(view.hasAttribute('data-dragging'), isFalse);
+        expect(completed, [1]);
+        expect(c.page, 1);
+        expect(view.scrollLeft, closeTo(free ? released : 200, 1));
+      },
+    );
+  }
+
   testClient(
     'visible slide geometry controls accessibility and an offscreen focused slide stays available until blur',
     (tester) async {

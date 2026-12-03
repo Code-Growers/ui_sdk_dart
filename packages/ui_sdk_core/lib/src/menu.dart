@@ -19,7 +19,7 @@ class MenuEntry {
     this.label, {
     this.kind = MenuEntryKind.action,
     this.disabled = false,
-    this.closeOnSelect = true,
+    bool? closeOnSelect,
     this.destructive = false,
     this.onSelect,
     this.initialChecked = false,
@@ -29,7 +29,9 @@ class MenuEntry {
     this.group,
     this.shortcut,
     this.children = const [],
-  });
+  }) : closeOnSelect =
+           closeOnSelect ??
+           (kind != MenuEntryKind.checkbox && kind != MenuEntryKind.radio);
   final String id, label;
   final MenuEntryKind kind;
   final bool disabled, closeOnSelect, initialChecked, destructive;

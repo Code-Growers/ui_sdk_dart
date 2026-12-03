@@ -5,6 +5,48 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'checkable menu items stay open by default and honor explicit dismissal',
+    () async {
+      const pin = MenuEntry('pin', 'Pin', kind: MenuEntryKind.checkbox);
+      const small = MenuEntry(
+        'small',
+        'Small',
+        kind: MenuEntryKind.radio,
+        group: 'size',
+      );
+      const large = MenuEntry(
+        'large',
+        'Large',
+        kind: MenuEntryKind.radio,
+        group: 'size',
+        closeOnSelect: true,
+      );
+      final c = SdkMenuController(const [
+        pin,
+        small,
+        large,
+        MenuEntry('run', 'Run'),
+      ], initialOpen: true);
+      await c.choose('pin');
+      expect(c.checked(pin), isTrue);
+      expect(c.open, isTrue);
+      await c.choose('small');
+      expect(c.checked(small), isTrue);
+      expect(c.open, isTrue);
+      await c.choose('large');
+      expect(c.checked(large), isTrue);
+      expect(c.open, isFalse);
+      c.setOpen(true);
+      await c.choose('large');
+      expect(c.open, isFalse);
+      c.setOpen(true);
+      await c.choose('run');
+      expect(c.open, isFalse);
+      c.dispose();
+    },
+  );
+
+  test(
     'a failing callback releases a menu action for retry before its sibling settles',
     () async {
       final slow = Completer<void>();

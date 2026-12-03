@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'primitive.dart' show SdkObservationScope;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -26,6 +29,7 @@ class _OtpState extends State<SdkOtpInput> {
   OtpController get c => widget.controller;
   late final editor = TextEditingController(text: c.value);
   final node = FocusNode();
+  final reasonKey = Object();
   bool writing = false;
   int request = 0;
   void update() {
@@ -57,24 +61,29 @@ class _OtpState extends State<SdkOtpInput> {
     try {
       final edit = editor.value;
       if (edit.text != c.value) {
-        final prefix = c.value.substring(0, c.selection.start);
-        final suffix = c.value.substring(c.selection.end);
-        if (edit.text.startsWith(prefix) &&
-            edit.text.endsWith(suffix) &&
-            edit.text.length > prefix.length + suffix.length) {
-          final inserted = edit.text.substring(
-            prefix.length,
-            edit.text.length - suffix.length,
-          );
-          c.insert(inserted, reason: OtpReason.input);
+        final reason = Zone.current[reasonKey] as OtpReason? ?? OtpReason.input;
+        if (reason == OtpReason.undo || reason == OtpReason.redo) {
+          c.edit(edit.text, edit.selection.extentOffset, reason: reason);
         } else {
-          final normalized = c.normalizeInsertion(edit.text);
-          if (normalized != null &&
-              normalized != edit.text &&
-              normalized.length == c.length) {
-            c.edit(normalized, normalized.length);
+          final prefix = c.value.substring(0, c.selection.start);
+          final suffix = c.value.substring(c.selection.end);
+          if (edit.text.startsWith(prefix) &&
+              edit.text.endsWith(suffix) &&
+              edit.text.length > prefix.length + suffix.length) {
+            final inserted = edit.text.substring(
+              prefix.length,
+              edit.text.length - suffix.length,
+            );
+            c.insert(inserted, reason: reason);
           } else {
-            c.edit(edit.text, edit.selection.extentOffset);
+            final normalized = c.normalizeInsertion(edit.text);
+            if (normalized != null &&
+                normalized != edit.text &&
+                normalized.length == c.length) {
+              c.edit(normalized, normalized.length, reason: reason);
+            } else {
+              c.edit(edit.text, edit.selection.extentOffset, reason: reason);
+            }
           }
         }
       } else if (edit.selection.isValid) {
@@ -195,22 +204,41 @@ class _OtpState extends State<SdkOtpInput> {
                           ? KeyEventResult.handled
                           : KeyEventResult.ignored;
                     },
-                    child: EditableText(
-                      controller: editor,
-                      focusNode: node,
-                      readOnly: c.disabled || c.readOnly,
-                      style: DefaultTextStyle.of(context).style,
-                      cursorColor: const Color(0xff000000),
-                      backgroundCursorColor: const Color(0xff777777),
-                      autofillHints: widget.autofillHints,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      keyboardType:
-                          widget.keyboardType ??
-                          (c.customPattern == null &&
-                                  c.pattern == OtpPattern.digits
-                              ? TextInputType.number
-                              : TextInputType.text),
+                    child: Actions(
+                      actions: {
+                        if (Actions.maybeFind<PasteTextIntent>(context) == null)
+                          PasteTextIntent: _OtpAction<PasteTextIntent>(
+                            reasonKey,
+                            OtpReason.paste,
+                          ),
+                        if (Actions.maybeFind<UndoTextIntent>(context) == null)
+                          UndoTextIntent: _OtpAction<UndoTextIntent>(
+                            reasonKey,
+                            OtpReason.undo,
+                          ),
+                        if (Actions.maybeFind<RedoTextIntent>(context) == null)
+                          RedoTextIntent: _OtpAction<RedoTextIntent>(
+                            reasonKey,
+                            OtpReason.redo,
+                          ),
+                      },
+                      child: EditableText(
+                        controller: editor,
+                        focusNode: node,
+                        readOnly: c.disabled || c.readOnly,
+                        style: DefaultTextStyle.of(context).style,
+                        cursorColor: const Color(0xff000000),
+                        backgroundCursorColor: const Color(0xff777777),
+                        autofillHints: widget.autofillHints,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        keyboardType:
+                            widget.keyboardType ??
+                            (c.customPattern == null &&
+                                    c.pattern == OtpPattern.digits
+                                ? TextInputType.number
+                                : TextInputType.text),
+                      ),
                     ),
                   ),
                 ),
@@ -221,4 +249,14 @@ class _OtpState extends State<SdkOtpInput> {
       ),
     );
   }
+}
+
+/// Keep the action's reason through the native editor's async clipboard read.
+class _OtpAction<T extends Intent> extends Action<T> {
+  _OtpAction(this.key, this.reason);
+  final Object key;
+  final OtpReason reason;
+  @override
+  Object? invoke(T intent) =>
+      runZoned(() => callingAction?.invoke(intent), zoneValues: {key: reason});
 }

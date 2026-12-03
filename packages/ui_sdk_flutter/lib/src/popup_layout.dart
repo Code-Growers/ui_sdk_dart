@@ -22,14 +22,30 @@ void returnPopupFocus(
     if (fallback != null) yield fallback;
   }
 
-  for (final node in targets()) {
-    if (node.parent != null &&
-        node.context?.mounted == true &&
-        node.canRequestFocus) {
-      node.requestFocus();
-      return;
+  FocusNode? focus() {
+    for (final node in targets()) {
+      if (node.parent != null &&
+          node.context?.mounted == true &&
+          node.canRequestFocus) {
+        node.requestFocus();
+        return node;
+      }
     }
+    return null;
   }
+
+  final order = PopupFocusOrder.current;
+  final returned = focus();
+  if (returned == null || path == null) return;
+  // The consumer may remove the newly focused row on the next build.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (returned.parent != null || order != PopupFocusOrder.current) return;
+    final active = FocusManager.instance.primaryFocus;
+    if (active == null || active is FocusScopeNode || active.parent == null) {
+      focus();
+    }
+  });
+  WidgetsBinding.instance.ensureVisualUpdate();
 }
 
 typedef _FocusStep = ({

@@ -3,6 +3,66 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final moveFocus in [false, true]) {
+    testWidgets(
+      'a close action removes the newly focused Flutter row (focus moved=$moveFocus)',
+      (tester) async {
+        final c = DialogController<void, void>();
+        final after = FocusNode(), other = FocusNode(), inside = FocusNode();
+        for (final node in [after, other, inside]) {
+          addTearDown(node.dispose);
+        }
+        var visible = true, closing = false;
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => StatefulBuilder(
+                builder: (_, setState) => Column(
+                  children: [
+                    if (visible)
+                      Focus(
+                        canRequestFocus: false,
+                        onFocusChange: (focused) {
+                          if (focused && closing) {
+                            setState(() => visible = false);
+                            if (moveFocus) other.requestFocus();
+                          }
+                        },
+                        child: SdkDialogTrigger<void, void>(
+                          controller: c,
+                          label: 'Delete',
+                        ),
+                      ),
+                    Focus(focusNode: after, child: const Text('Next row')),
+                    Focus(focusNode: other, child: const Text('External')),
+                    SdkDialog<void, void>(
+                      modal: false,
+                      controller: c,
+                      title: 'Delete row?',
+                      initialFocus: inside,
+                      content: (_) => Focus(
+                        focusNode: inside,
+                        child: const Text('Confirm'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+        expect(inside.hasPrimaryFocus, isTrue);
+        closing = true;
+        c.close();
+        await tester.pumpAndSettle();
+        expect(find.text('Delete'), findsNothing);
+        expect((moveFocus ? other : after).hasPrimaryFocus, isTrue);
+      },
+    );
+  }
   for (final kind in [
     'dialog',
     'nonmodal dialog',

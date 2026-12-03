@@ -106,6 +106,7 @@ class _PickerState extends State<SdkDatePicker> {
 
   void syncOverlay() {
     if (c.isOpen && !portal.isShowing) {
+      PopupFocusOrder.opened();
       returnPath.open(
         preferBefore: c.lastOpenReason == DatePopupReason.imperative,
       );

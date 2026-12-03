@@ -87,7 +87,7 @@ class NumberInputController with ControllerNotifications {
   final void Function(ValueChange<double?, NumberInputReason>)? onChange;
   final void Function(double?, NumberInputReason)? onCommit;
   late final double? _initial;
-  double? _value, _start, _requested;
+  double? _value, _start;
   String _text = '';
   bool _edited = false;
   NumberInputReason? _pending;
@@ -149,36 +149,43 @@ class NumberInputController with ControllerNotifications {
       isPartialNumber(raw, format: format, allowNegative: min < 0);
   double? parse(String raw) => parseNumber(raw, format: format);
 
-  final _valueRequest = ChangeRequest();
+  final _valueRequest = SupersedingChangeRequest<double?>((a, b) => a == b);
 
   bool _change(
     double? next,
     NumberInputReason reason, {
     required bool interaction,
   }) {
-    if (next == value) return false;
     final before = value, event = ValueChange(next, reason);
-    return _valueRequest.run(
+    final done = _valueRequest.run(
+      next,
       () {
         onChange?.call(event);
         return !event.cancelled;
       },
       () {
-        if (interaction) {
-          if (_pending == null) _start = before;
-          _pending = reason;
-          _requested = next;
-        }
         if (!controlled) _value = next;
       },
+      unchanged: next == before,
     );
+    // A replacement inside onChange can supply the final value. The original
+    // user interaction still owns the eventual release or blur.
+    if (done && interaction) {
+      if (_pending == null) _start = before;
+      _pending = reason;
+    }
+    return done;
   }
 
   void syncValue(double? next) {
     if (next != null && !next.isFinite) throw ArgumentError.value(next);
     _valueRequest.sync(() {
+      if (next == _value) return;
       _value = next;
-      if (!_edited) _text = display(next);
+      if (!_edited || parse(_text) != next) {
+        _edited = false;
+        _text = display(next);
+      }
       notifyListeners();
     });
   }
@@ -214,29 +221,31 @@ class NumberInputController with ControllerNotifications {
     notifyListeners();
   }
 
-  void endInteraction({NumberInputReason? only}) {
+  void endInteraction({NumberInputReason? only}) => _commit(value, only: only);
+
+  void _commit(double? end, {NumberInputReason? only}) {
     final reason = _pending;
     if (reason == null || only != null && only != reason) return;
     _pending = null;
-    final end = controlled ? _requested : value;
     if (_start != end) onCommit?.call(end, reason);
   }
 
   void commitText() {
     if (locked) return;
+    var asked = value;
     if (_edited) {
+      _edited = false;
       final parsed = parse(text);
-      if (parsed != null || text.trim().isEmpty)
-        _change(
-          parsed == null ? null : _snap(parsed, step),
-          NumberInputReason.inputCommit,
-          interaction: true,
-        );
+      if (parsed != null || text.trim().isEmpty) {
+        final next = parsed == null ? null : _snap(parsed, step);
+        if (next != value &&
+            _change(next, NumberInputReason.inputCommit, interaction: true))
+          asked = next;
+      }
     }
-    _edited = false;
     _text = display(value);
     notifyListeners();
-    endInteraction();
+    _commit(controlled ? asked : value);
   }
 
   Map<String, AgentMethod> observationActions() => {
@@ -250,7 +259,9 @@ class NumberInputController with ControllerNotifications {
     NumberInputReason reason = NumberInputReason.imperative,
   }) {
     if (!canStep(steps, size: size)) return false;
-    final from = (_edited ? parse(text) ?? value : value) ?? 0;
+    final from = text.trim().isEmpty
+        ? 0.0
+        : (_edited ? parse(text) ?? value : value) ?? 0.0;
     final grid = size == NumberStep.small ? smallStep : step;
     final position = _precise((from - _base) / grid);
     final fromGrid = steps > 0

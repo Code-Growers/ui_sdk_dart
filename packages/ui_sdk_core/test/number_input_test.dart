@@ -4,6 +4,97 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'a change callback may replace a clamped edit and the commit reports its final value',
+    () {
+      late NumberInputController c;
+      final commits = <double?>[];
+      c = NumberInputController(
+        initial: 4,
+        min: 1,
+        max: 12,
+        onChange: (event) {
+          if (event.value == 12) c.setValue(10);
+        },
+        onCommit: (value, _) => commits.add(value),
+      );
+      c.type('20');
+      c.commitText();
+      expect(c.value, 10);
+      expect(commits, [10]);
+      c.commitText();
+      expect(commits, [10]);
+    },
+  );
+  test(
+    'controlled releases commit the accepted owner value and Enter reports an outstanding clamp',
+    () {
+      final commits = <double?>[];
+      final c = NumberInputController(
+        initial: 4,
+        min: 1,
+        max: 12,
+        controlled: true,
+        onCommit: (value, _) => commits.add(value),
+      );
+      c.key('ArrowUp');
+      c.endInteraction();
+      expect(commits, isEmpty);
+      c.type('2');
+      c.syncValue(2);
+      c.type('20');
+      c.commitText();
+      c.syncValue(12);
+      c.type('0');
+      c.commitText();
+      expect(commits, [12, 1]);
+    },
+  );
+  test('a blur during a step cannot put the old draft back over the step', () {
+    for (final entry in {'-': 5.0, '': 1.0, '4': 5.0}.entries) {
+      late NumberInputController c;
+      c = NumberInputController(
+        initial: 4,
+        min: -10,
+        onChange: (event) {
+          if (event.reason == NumberInputReason.stepKey) c.commitText();
+        },
+      );
+      c.type(entry.key);
+      c.key('ArrowUp');
+      expect(c.value, entry.value, reason: entry.key);
+    }
+  });
+
+  test(
+    'owner echoes preserve typed digits and an external replacement wins the commit',
+    () {
+      final commits = <double?>[];
+      final c = NumberInputController(
+        initial: 4,
+        controlled: true,
+        onCommit: (value, _) => commits.add(value),
+      );
+      c.type('06.0');
+      c.syncValue(6);
+      expect(c.text, '06.0');
+      c.syncValue(9.25);
+      expect(c.text, '9.25');
+      c.commitText();
+      expect(c.value, 9.25);
+      expect(commits, [9.25]);
+      final changes = <double?>[];
+      final empty = NumberInputController(
+        initial: 4,
+        controlled: true,
+        onChange: (event) => changes.add(event.value),
+      );
+      empty.type('');
+      empty.stepBy(1);
+      expect(changes, [null, 1]);
+    },
+  );
+
+  test(
     'default number and slider readouts show fine steps and preserve incoming fractions',
     () {
       expect(decimalsOf(1e-7), 7);

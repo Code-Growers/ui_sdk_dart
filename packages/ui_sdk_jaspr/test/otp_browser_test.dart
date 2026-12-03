@@ -21,6 +21,56 @@ void main() {
   }
 
   testClient(
+    'OTP parts reflect value and inherited fieldset state with a first-legend exception',
+    (tester) async {
+      final c = OtpController(initial: '12', length: 4);
+      tester.pumpComponent(
+        fieldset(id: 'set', disabled: true, [
+          legend([
+            SdkOtpInput(
+              id: 'exception',
+              label: 'Legend code',
+              controller: OtpController(),
+            ),
+          ]),
+          SdkOtpInput(id: 'state', label: 'Code', controller: c),
+        ]),
+      );
+      await pumpEventQueue();
+      web.Element el(String id) => web.document.getElementById(id)!;
+      final input = el('state') as web.HTMLInputElement;
+      final root = input.parentElement!;
+      final group = root.querySelector('[data-slot=otp-input-group]')!;
+      final parts = [root, group, input];
+      for (final part in [...parts, el('state-slot-0'), el('state-slot-3')]) {
+        expect(part.hasAttribute('data-disabled'), true);
+      }
+      expect(el('exception').hasAttribute('data-disabled'), false);
+      expect(input.spellcheck, false);
+      input.value = '9999';
+      input.dispatchEvent(web.Event('input'));
+      expect(c.value, '12');
+      expect(input.value, '12');
+      for (final part in parts) expect(part.hasAttribute('data-filled'), true);
+      expect(el('state-slot-0').hasAttribute('data-filled'), true);
+      expect(el('state-slot-3').hasAttribute('data-filled'), false);
+      el('set').removeAttribute('disabled');
+      await pumpEventQueue();
+      for (final part in parts)
+        expect(part.hasAttribute('data-disabled'), false);
+      input.focus();
+      if (!web.document.hasFocus())
+        input.dispatchEvent(web.FocusEvent('focus'));
+      await pumpEventQueue();
+      expect(el('state-slot-2').hasAttribute('data-fake-caret'), true);
+      c.setValue('1234');
+      await pumpEventQueue();
+      for (final part in parts)
+        expect(part.hasAttribute('data-complete'), true);
+    },
+  );
+
+  testClient(
     'deleting and retyping a middle digit preserves the rest of the code',
     (tester) async {
       final c = OtpController(initial: '123456');

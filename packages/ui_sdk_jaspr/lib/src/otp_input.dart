@@ -1,3 +1,4 @@
+import 'fieldset_state.dart';
 import 'dom_tree.dart' show hasTreeFocus;
 import 'input_event.dart';
 import 'primitive.dart' show SdkObservationScope;
@@ -37,7 +38,11 @@ class SdkOtpInput extends StatefulComponent {
   State<SdkOtpInput> createState() => _OtpState();
 }
 
-class _OtpState extends State<SdkOtpInput> {
+class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
+  @override
+  web.HTMLElement? get fieldsetControl => el;
+  bool get disabled => c.disabled || fieldsetDisabled;
+
   final observation = ValueObservationBinding<String>();
   OtpController get c => component.controller;
   web.HTMLInputElement? get el =>
@@ -124,6 +129,10 @@ class _OtpState extends State<SdkOtpInput> {
   void edit(OtpReason reason, {bool deleting = false}) {
     final input = el;
     if (input == null || composing) return;
+    if (input.matches(':disabled,[readonly]')) {
+      sync();
+      return;
+    }
     final text = input.value;
     if (text != c.value &&
         !c.edit(
@@ -269,19 +278,24 @@ class _OtpState extends State<SdkOtpInput> {
     );
 
     final w = component, slots = c.slots;
+    final state = {
+      if (c.complete) 'data-complete': '',
+      if (c.value.isNotEmpty) 'data-filled': '',
+      if (c.focused && !disabled) 'data-focused': '',
+      if (disabled) 'data-disabled': '',
+    };
     return div(
       attributes: {
         'data-slot': 'otp-input-root',
         'style': 'position:relative;display:inline-flex',
-        if (c.complete) 'data-complete': '',
-        if (c.focused) 'data-focused': '',
-        if (c.disabled) 'data-disabled': '',
+        ...state,
       },
       [
         div(
           attributes: {
             'aria-hidden': 'true',
             'data-slot': 'otp-input-group',
+            ...state,
             'style': 'display:flex',
           },
           [
@@ -290,8 +304,14 @@ class _OtpState extends State<SdkOtpInput> {
                 id: '${w.id}-slot-$i',
                 attributes: {
                   'data-slot': 'otp-input-slot',
-                  if (slot.active) 'data-active': '',
-                  if (slot.caret) 'data-caret': '',
+                  'aria-hidden': 'true',
+                  if (slot.character != null) 'data-filled': '',
+                  if (disabled) 'data-disabled': '',
+                  if (slot.active && !disabled) 'data-active': '',
+                  if (slot.caret && !disabled) ...{
+                    'data-caret': '',
+                    'data-fake-caret': '',
+                  },
                 },
                 [
                   w.slotBuilder?.call(i, slot) ??
@@ -310,8 +330,12 @@ class _OtpState extends State<SdkOtpInput> {
             'aria-label': w.label,
             ...w.inputAttributes,
             'data-slot': 'otp-input-control',
+            ...state,
             'style':
                 'position:absolute;inset:0;width:${pushBadge ? 'calc(100% + 40px)' : '100%'};${pushBadge ? 'clip-path:inset(0 40px 0 0);' : ''}height:100%;opacity:0;text-align:${w.textAlign};box-sizing:border-box',
+            'autocorrect': 'off',
+            'autocapitalize': 'off',
+            'spellcheck': 'false',
             'autocomplete': w.autoComplete,
             'inputmode':
                 w.inputMode ??
@@ -361,7 +385,7 @@ class _OtpState extends State<SdkOtpInput> {
               final text = (event as web.ClipboardEvent).clipboardData?.getData(
                 'text/plain',
               );
-              if (text == null || text.isEmpty || c.disabled || c.readOnly)
+              if (text == null || text.isEmpty || disabled || c.readOnly)
                 return;
               event.preventDefault();
               insert(text, OtpReason.paste);
@@ -398,7 +422,9 @@ class _OtpState extends State<SdkOtpInput> {
             },
             'keydown': (event) {
               final e = event as web.KeyboardEvent;
-              if (e.altKey ||
+              if (disabled ||
+                  composing ||
+                  e.altKey ||
                   e.shiftKey ||
                   e.ctrlKey ||
                   e.metaKey ||

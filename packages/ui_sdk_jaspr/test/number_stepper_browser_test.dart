@@ -12,6 +12,47 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'fine percent steps update the localized value and its numeric form entry',
+    (tester) async {
+      final c = NumberInputController(
+        initial: 0.12,
+        formatOptions: const NumberInputFormat(style: NumberInputStyle.percent),
+      );
+      tester.pumpComponent(
+        form(
+          attributes: {'lang': 'de'},
+          [
+            SdkNumberInput(
+              id: 'rate',
+              label: 'Rate',
+              name: 'rate',
+              controller: c,
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('rate')! as web.HTMLInputElement;
+      for (var i = 0; i < 2; i++) {
+        editor.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: 'ArrowUp', altKey: true),
+          ),
+        );
+        editor.dispatchEvent(
+          web.KeyboardEvent('keyup', web.KeyboardEventInit(key: 'ArrowUp')),
+        );
+      }
+      await pumpEventQueue();
+      expect(editor.value, contains('12,2'));
+      expect(editor.getAttribute('aria-valuetext'), editor.value);
+      expect(web.FormData(editor.form!).get('rate')?.dartify(), '0.122');
+    },
+  );
+
+  testClient(
     'the nearest page language controls display and parsing while form values stay numeric',
     (tester) async {
       final c = NumberInputController(initial: 1234.5, step: 0.1);

@@ -4,6 +4,75 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'percent and currency options expose fine steps and honor explicit precision',
+    () {
+      final percent = NumberInputController(
+        initial: 0.12,
+        formatOptions: const NumberInputFormat(style: NumberInputStyle.percent),
+      );
+      final yen = NumberInputController(
+        initial: 100,
+        locale: 'en-US',
+        formatOptions: const NumberInputFormat(
+          style: NumberInputStyle.currency,
+          currency: 'JPY',
+        ),
+      );
+      expect(percent.text, '12%');
+      expect(yen.text, '¥100');
+      for (final c in [percent, yen]) {
+        c.key('ArrowUp', alt: true);
+        c.key('ArrowUp', alt: true);
+        expect(c.parse(c.text), c.value);
+      }
+      expect(percent.text, '12.2%');
+      expect(percent.value, 0.122);
+      expect(yen.text, '¥100.2');
+      expect(yen.value, 100.2);
+      percent.setInheritedLocale('de');
+      expect(percent.text, contains('12,2'));
+      expect(percent.parse(percent.text), 0.122);
+      final fixed = NumberInputController(
+        initial: 0.12,
+        formatOptions: const NumberInputFormat(
+          style: NumberInputStyle.percent,
+          maximumFractionDigits: 0,
+        ),
+      );
+      fixed.key('ArrowUp', alt: true);
+      expect(fixed.value, 0.121);
+      expect(fixed.text, '12%');
+      final cents = NumberInputController(
+        formatOptions: const NumberInputFormat(
+          style: NumberInputStyle.percent,
+          minimumFractionDigits: 2,
+        ),
+      );
+      cents.type('3.75%');
+      cents.commitText();
+      expect(cents.value, 0.0375);
+      expect(cents.text, '3.75%');
+      final currency = NumberInputController(
+        initial: 1234.5,
+        formatOptions: const NumberInputFormat(
+          style: NumberInputStyle.currency,
+          currency: 'USD',
+          useGrouping: false,
+        ),
+      );
+      expect(currency.text, r'$1234.50');
+      expect(
+        () => NumberInputController(
+          formatOptions: const NumberInputFormat(
+            style: NumberInputStyle.currency,
+          ),
+        ),
+        throwsArgumentError,
+      );
+    },
+  );
+
+  test(
     'inheriting a locale refreshes formatting and preserves explicit formats and drafts',
     () {
       final edits = <double?>[];

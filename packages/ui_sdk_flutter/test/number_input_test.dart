@@ -7,6 +7,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('fine yen steps stay visible in the currency editor', (
+    tester,
+  ) async {
+    final c = NumberInputController(
+      initial: 100,
+      formatOptions: const NumberInputFormat(
+        style: NumberInputStyle.currency,
+        currency: 'JPY',
+      ),
+    );
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff333333),
+        builder: (_, _) => Center(
+          child: SdkNumberInput(controller: c, label: 'Amount'),
+        ),
+      ),
+    );
+    final editor = find.byType(EditableText);
+    await tester.showKeyboard(editor);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pump();
+    expect(c.value, 100.2);
+    expect(tester.widget<EditableText>(editor).controller.text, '¥100.2');
+  });
+
   testWidgets(
     'the editor reads its surrounding locale and keeps unfinished text across locale changes',
     (tester) async {

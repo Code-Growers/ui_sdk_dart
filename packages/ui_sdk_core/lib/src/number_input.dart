@@ -25,6 +25,61 @@ enum NumberInputMode { text, numeric, decimal }
 
 enum NumberStep { normal, large, small }
 
+enum NumberInputStyle { decimal, percent, currency }
+
+/// Locale-dependent options for the editor. Without an explicit maximum,
+/// the display includes enough decimal places to show a fine step.
+class NumberInputFormat {
+  const NumberInputFormat({
+    this.style = NumberInputStyle.decimal,
+    this.currency,
+    this.currencySymbol,
+    this.minimumFractionDigits,
+    this.maximumFractionDigits,
+    this.useGrouping = true,
+  });
+
+  final NumberInputStyle style;
+  final String? currency, currencySymbol;
+  final int? minimumFractionDigits, maximumFractionDigits;
+  final bool useGrouping;
+
+  NumberFormat _create(String locale) {
+    final min = minimumFractionDigits, max = maximumFractionDigits;
+    if (min != null && (min < 0 || max != null && min > max) ||
+        max != null && max < 0) {
+      throw ArgumentError('Invalid fraction digit range.');
+    }
+    if (style == NumberInputStyle.currency &&
+        (currency == null || !RegExp(r'^[A-Za-z]{3}$').hasMatch(currency!))) {
+      throw ArgumentError.value(
+        currency,
+        'currency',
+        'Expected a three-letter currency code.',
+      );
+    }
+    final format = switch (style) {
+      NumberInputStyle.decimal => NumberFormat.decimalPattern(locale),
+      NumberInputStyle.percent => NumberFormat.percentPattern(locale),
+      NumberInputStyle.currency =>
+        currencySymbol == null
+            ? NumberFormat.simpleCurrency(
+                locale: locale,
+                name: currency!.toUpperCase(),
+              )
+            : NumberFormat.currency(
+                locale: locale,
+                name: currency!.toUpperCase(),
+                symbol: currencySymbol,
+              ),
+    };
+    if (min != null) format.minimumFractionDigits = min;
+    if (max != null) format.maximumFractionDigits = max;
+    if (!useGrouping) format.turnOffGrouping();
+    return format;
+  }
+}
+
 class NumberInputController with ControllerNotifications {
   NumberInputController({
     double? initial,
@@ -37,6 +92,7 @@ class NumberInputController with ControllerNotifications {
     double? smallStep,
     this.locale,
     NumberFormat? format,
+    this.formatOptions,
     this.wheel = false,
     this.disabled = false,
     this.readOnly = false,
@@ -45,7 +101,15 @@ class NumberInputController with ControllerNotifications {
     this.onCommit,
   }) : _explicitFormat = format != null,
        _hasDefault = defaultValue?.isNaN != true,
-       _format = format ?? NumberFormat.decimalPattern(locale ?? 'en') {
+       _format =
+           format ??
+           (formatOptions ?? const NumberInputFormat())._create(
+             locale ?? 'en',
+           ) {
+    if (format != null && formatOptions != null) {
+      throw ArgumentError('Supply either format or formatOptions.');
+    }
+    _configuredFractionDigits = this.format.maximumFractionDigits;
     final percent = this.format.multiplier == 100;
     this.step =
         step ??
@@ -77,10 +141,13 @@ class NumberInputController with ControllerNotifications {
   final double min, max;
   late final double step, largeStep, smallStep;
   final String? locale;
+  final NumberInputFormat? formatOptions;
+  late int _configuredFractionDigits;
   NumberFormat _format;
   NumberFormat get format => _format;
 
   void _setPrecision() {
+    if (formatOptions?.maximumFractionDigits != null) return;
     showStepPrecision(format, step);
     showStepPrecision(format, smallStep);
   }
@@ -95,7 +162,8 @@ class NumberInputController with ControllerNotifications {
       onFailure: (_) => 'en',
     )!;
     if (format.locale == resolved) return;
-    _format = NumberFormat.decimalPattern(resolved);
+    _format = (formatOptions ?? const NumberInputFormat())._create(resolved);
+    _configuredFractionDigits = format.maximumFractionDigits;
     _setPrecision();
     if (!_edited) _text = display(value);
     notifyListeners();
@@ -103,7 +171,10 @@ class NumberInputController with ControllerNotifications {
 
   final bool _explicitFormat;
   bool get fractionalInput =>
-      step % 1 != 0 || _explicitFormat && format.maximumFractionDigits > 0;
+      step % 1 != 0 ||
+      (_explicitFormat
+          ? format.maximumFractionDigits > 0
+          : formatOptions != null && _configuredFractionDigits > 0);
 
   /// iOS number pads lack a minus key. Android numeric pads support signed numbers.
   NumberInputMode inputMode({bool ios = false, bool android = false}) {

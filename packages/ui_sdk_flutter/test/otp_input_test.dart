@@ -133,6 +133,8 @@ void main() {
                 child: SdkOtpInput(
                   controller: c,
                   label: 'Code',
+                  groupStarts: const [1, 3],
+                  separatorBuilder: (_, i) => Text('break $i'),
                   slotBuilder: (_, i, slot) => SizedBox(
                     key: ValueKey(i),
                     width: 28 + i * 8.0,
@@ -145,6 +147,8 @@ void main() {
           ),
         );
         final editable = tester.widget<EditableText>(find.byType(EditableText));
+        expect(find.text('break 1'), findsOneWidget);
+        expect(find.text('break 3'), findsOneWidget);
         for (final i in [1, 3, 0]) {
           await tester.tapAt(
             tester.getCenter(find.byKey(ValueKey(i))),

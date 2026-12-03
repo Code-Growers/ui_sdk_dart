@@ -25,6 +25,8 @@ class SdkOtpInput extends StatefulComponent {
     this.autoComplete = 'one-time-code',
     this.textAlign = 'start',
     this.slotBuilder,
+    this.groupStarts = const [],
+    this.separatorBuilder,
   });
   final String id, label, autoComplete, textAlign;
   final String? name, form, inputMode;
@@ -34,6 +36,14 @@ class SdkOtpInput extends StatefulComponent {
   final bool required;
   final OtpController controller;
   final Component Function(int, OtpSlot)? slotBuilder;
+
+  /// Zero-based slot indexes that start another group. Duplicates and indexes
+  /// outside the code are ignored.
+  final List<int> groupStarts;
+
+  /// Builds the separator before the given slot. Defaults to an en dash.
+  final Component Function(int)? separatorBuilder;
+
   @override
   State<SdkOtpInput> createState() => _OtpState();
 }
@@ -45,8 +55,8 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
 
   final observation = ValueObservationBinding<String>();
   OtpController get c => component.controller;
-  web.HTMLInputElement? get el =>
-      web.document.getElementById(component.id) as web.HTMLInputElement?;
+  final editorKey = GlobalNodeKey<web.HTMLInputElement>();
+  web.HTMLInputElement? get el => editorKey.currentNode;
   int request = 0;
   bool composing = false, pushBadge = false;
   web.MutationObserver? badgeObserver;
@@ -291,36 +301,48 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
         ...state,
       },
       [
-        div(
-          attributes: {
-            'aria-hidden': 'true',
-            'data-slot': 'otp-input-group',
-            ...state,
-            'style': 'display:flex',
-          },
-          [
-            for (final (i, slot) in slots.indexed)
-              span(
-                id: '${w.id}-slot-$i',
-                attributes: {
-                  'data-slot': 'otp-input-slot',
-                  'aria-hidden': 'true',
-                  if (slot.character != null) 'data-filled': '',
-                  if (disabled) 'data-disabled': '',
-                  if (slot.active && !disabled) 'data-active': '',
-                  if (slot.caret && !disabled) ...{
-                    'data-caret': '',
-                    'data-fake-caret': '',
+        for (final group in c.slotGroups(w.groupStarts)) ...[
+          if (group.start > 0)
+            span(
+              attributes: {
+                'data-slot': 'otp-input-separator',
+                'aria-hidden': 'true',
+                if (disabled) 'data-disabled': '',
+              },
+              [w.separatorBuilder?.call(group.start) ?? Component.text('–')],
+            ),
+          div(
+            attributes: {
+              'aria-hidden': 'true',
+              'data-slot': 'otp-input-group',
+              ...state,
+              'style': 'display:flex',
+            },
+            [
+              for (var i = group.start; i < group.end; i++)
+                span(
+                  id: '${w.id}-slot-$i',
+                  attributes: {
+                    'data-slot': 'otp-input-slot',
+                    'aria-hidden': 'true',
+                    if (slots[i].character != null) 'data-filled': '',
+                    if (disabled) 'data-disabled': '',
+                    if (slots[i].active && !disabled) 'data-active': '',
+                    if (slots[i].caret && !disabled) ...{
+                      'data-caret': '',
+                      'data-fake-caret': '',
+                    },
                   },
-                },
-                [
-                  w.slotBuilder?.call(i, slot) ??
-                      Component.text(slot.character ?? '\u00a0'),
-                ],
-              ),
-          ],
-        ),
+                  [
+                    w.slotBuilder?.call(i, slots[i]) ??
+                        Component.text(slots[i].character ?? '\u00a0'),
+                  ],
+                ),
+            ],
+          ),
+        ],
         input(
+          key: editorKey,
           id: w.id,
           type: InputType.text,
           name: w.name,

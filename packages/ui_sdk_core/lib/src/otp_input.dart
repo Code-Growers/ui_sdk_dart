@@ -71,6 +71,19 @@ class OtpController with ControllerNotifications {
       caret: active && i >= value.length,
     );
   }, growable: false);
+
+  /// Slot ranges in display order. Each end is exclusive.
+  Iterable<({int start, int end})> slotGroups(Iterable<int> groupStarts) sync* {
+    final boundaries = groupStarts.toSet();
+    var start = 0;
+    for (var end = 1; end <= length; end++) {
+      if (end == length || boundaries.contains(end)) {
+        yield (start: start, end: end);
+        start = end;
+      }
+    }
+  }
+
   int _focusRequest = 0;
   int get focusRequest => _focusRequest;
   void focus() {

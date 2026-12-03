@@ -17,6 +17,8 @@ class SdkOtpInput extends StatefulWidget {
     required this.controller,
     required this.label,
     this.slotBuilder,
+    this.groupStarts = const [],
+    this.separatorBuilder,
     this.keyboardType,
     this.required = false,
     this.requiredMessage = 'Enter a code.',
@@ -34,6 +36,14 @@ class SdkOtpInput extends StatefulWidget {
   final Widget Function(BuildContext, int, OtpSlot)? slotBuilder;
   final TextInputType? keyboardType;
   final List<String> autofillHints;
+
+  /// Zero-based slot indexes that start another group. Duplicates and indexes
+  /// outside the code are ignored.
+  final List<int> groupStarts;
+
+  /// Builds the separator before the given slot. Defaults to an en dash.
+  final Widget Function(BuildContext, int)? separatorBuilder;
+
   @override
   State<SdkOtpInput> createState() => _OtpState();
 }
@@ -57,6 +67,7 @@ class _OtpState extends State<SdkOtpInput>
   @override
   bool get selectionEnabled => !disabled;
   final slotsKey = GlobalKey();
+  List<({int index, bool separator})> layout = const [];
   late final gestures = _SlotGestures(this);
   int? initialSlot;
 
@@ -65,7 +76,8 @@ class _OtpState extends State<SdkOtpInput>
     if (row is! RenderFlex || disabled) return null;
     var index = 0;
     for (var box = row.firstChild; box != null; box = row.childAfter(box)) {
-      if (box.size.contains(box.globalToLocal(position))) return index;
+      if (box.size.contains(box.globalToLocal(position)))
+        return layout[index].separator ? null : layout[index].index;
       index++;
     }
     return null;
@@ -220,6 +232,13 @@ class _OtpState extends State<SdkOtpInput>
     );
 
     final slots = c.slots;
+    layout = [
+      for (final group in c.slotGroups(widget.groupStarts)) ...[
+        if (group.start > 0) (index: group.start, separator: true),
+        for (var i = group.start; i < group.end; i++)
+          (index: i, separator: false),
+      ],
+    ];
     final input = Semantics(
       label: widget.label,
       enabled: !disabled,
@@ -230,19 +249,25 @@ class _OtpState extends State<SdkOtpInput>
               key: slotsKey,
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final (i, slot) in slots.indexed)
-                  widget.slotBuilder?.call(context, i, slot) ??
-                      Container(
-                        alignment: Alignment.center,
-                        width: 32,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(width: slot.active ? 2 : 1),
+                for (final (:index, :separator) in layout)
+                  if (separator)
+                    widget.separatorBuilder?.call(context, index) ??
+                        const Text('–')
+                  else
+                    widget.slotBuilder?.call(context, index, slots[index]) ??
+                        Container(
+                          alignment: Alignment.center,
+                          width: 32,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(
+                                width: slots[index].active ? 2 : 1,
+                              ),
+                            ),
                           ),
+                          child: Text(slots[index].character ?? ''),
                         ),
-                        child: Text(slot.character ?? ''),
-                      ),
               ],
             ),
           ),

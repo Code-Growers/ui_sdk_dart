@@ -2,6 +2,16 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('group boundaries preserve contiguous logical slot indexes', () {
+    final c = OtpController();
+    expect(c.slotGroups([]), [(start: 0, end: 6)]);
+    expect(c.slotGroups([4, 2, 2, 0, 9, -1]), [
+      (start: 0, end: 2),
+      (start: 2, end: 4),
+      (start: 4, end: 6),
+    ]);
+  });
+
   test(
     'a controlled owner echo waits for the OTP change and completion callbacks',
     () {

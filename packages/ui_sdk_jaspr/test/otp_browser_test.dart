@@ -5,6 +5,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:universal_web/js_interop.dart';
 import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart' show StatefulBuilder;
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
@@ -20,6 +21,44 @@ void main() {
     input.dispatchEvent(event);
   }
 
+  testClient('regrouping a focused code keeps the editor and selected digit', (
+    tester,
+  ) async {
+    final c = OtpController(initial: '12345');
+    var starts = <int>[];
+    late void Function(List<int>) regroup;
+    tester.pumpComponent(
+      StatefulBuilder(
+        builder: (_, setState) {
+          regroup = (value) => setState(() => starts = value);
+          return SdkOtpInput(
+            id: 'regroup',
+            label: 'Code',
+            controller: c,
+            groupStarts: starts,
+          );
+        },
+      ),
+    );
+    await pumpEventQueue();
+    final input =
+        web.document.getElementById('regroup') as web.HTMLInputElement;
+    input.focus();
+    if (!web.document.hasFocus()) input.dispatchEvent(web.FocusEvent('focus'));
+    c.pressSlot(2);
+    for (final boundaries in [
+      <int>[2, 4],
+      <int>[],
+    ]) {
+      regroup(boundaries);
+      await pumpEventQueue();
+      expect(web.document.getElementById('regroup'), input);
+      expect(web.document.activeElement, input);
+      expect((input.selectionStart, input.selectionEnd), (2, 3));
+      expect(input.value, '12345');
+    }
+  });
+
   testClient(
     'OTP parts reflect value and inherited fieldset state with a first-legend exception',
     (tester) async {
@@ -33,7 +72,12 @@ void main() {
               controller: OtpController(),
             ),
           ]),
-          SdkOtpInput(id: 'state', label: 'Code', controller: c),
+          SdkOtpInput(
+            id: 'state',
+            label: 'Code',
+            controller: c,
+            groupStarts: const [2],
+          ),
         ]),
       );
       await pumpEventQueue();
@@ -41,8 +85,16 @@ void main() {
       final input = el('state') as web.HTMLInputElement;
       final root = input.parentElement!;
       final group = root.querySelector('[data-slot=otp-input-group]')!;
+      final separator = root.querySelector('[data-slot=otp-input-separator]')!;
+      expect(separator.textContent, '–');
+      expect(separator.getAttribute('aria-hidden'), 'true');
       final parts = [root, group, input];
-      for (final part in [...parts, el('state-slot-0'), el('state-slot-3')]) {
+      for (final part in [
+        ...parts,
+        separator,
+        el('state-slot-0'),
+        el('state-slot-3'),
+      ]) {
         expect(part.hasAttribute('data-disabled'), true);
       }
       expect(el('exception').hasAttribute('data-disabled'), false);
@@ -56,7 +108,7 @@ void main() {
       expect(el('state-slot-3').hasAttribute('data-filled'), false);
       el('set').removeAttribute('disabled');
       await pumpEventQueue();
-      for (final part in parts)
+      for (final part in [...parts, separator])
         expect(part.hasAttribute('data-disabled'), false);
       input.focus();
       if (!web.document.hasFocus())
@@ -175,6 +227,8 @@ void main() {
                 id: 'slots',
                 label: 'Code',
                 controller: c,
+                groupStarts: const [1, 3],
+                separatorBuilder: (index) => .text('break $index'),
                 slotBuilder: (index, slot) => span(
                   attributes: {
                     'style':
@@ -192,6 +246,13 @@ void main() {
         input.focus();
         if (!web.document.hasFocus())
           input.dispatchEvent(web.FocusEvent('focus'));
+        final root = input.parentElement!;
+        expect(root.querySelectorAll('input').length, 1);
+        expect(root.querySelectorAll('[data-slot=otp-input-group]').length, 3);
+        expect(
+          root.querySelector('[data-slot=otp-input-separator]')!.textContent,
+          'break 1',
+        );
         final r = web.document
             .getElementById('slots-slot-1')!
             .getBoundingClientRect();

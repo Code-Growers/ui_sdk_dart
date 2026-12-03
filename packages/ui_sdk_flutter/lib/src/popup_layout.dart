@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
@@ -15,10 +17,11 @@ void returnPopupFocus(
   PopupReturnPath? path,
   FocusNode? exclude,
   FocusNode? fallback,
+  bool strict = false,
 }) {
   Iterable<FocusNode> targets() sync* {
     yield* candidates.nonNulls;
-    if (path != null) yield* path.targets(exclude: exclude);
+    if (path != null) yield* path.targets(exclude: exclude, strict: strict);
     if (fallback != null) yield fallback;
   }
 
@@ -102,6 +105,34 @@ class PopupReturnPath {
     _bound.add(node);
   }
 
+  /// Flutter can detach a popup's focus scope before disposing its owner.
+  /// Give replacement overlays and focus requests from the same frame priority.
+  void restoreOnUnmount(FocusNode? chosen) {
+    if (_bound.isEmpty) return;
+    final manager = FocusManager.instance;
+    final active = manager.primaryFocus;
+    if (active != null &&
+        active is! FocusScopeNode &&
+        active.parent != null &&
+        !_bound.any((scope) => scope.hasFocus)) {
+      return;
+    }
+    final order = PopupFocusOrder.current;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      scheduleMicrotask(() {
+        manager.applyFocusChangesIfNeeded();
+        if (order != PopupFocusOrder.current) return;
+        final now = manager.primaryFocus;
+        if (now != null &&
+            now is! FocusScopeNode &&
+            now != active &&
+            now.parent != null)
+          return;
+        returnPopupFocus([chosen], path: this, strict: true);
+      });
+    });
+  }
+
   void close() {
     if (_bound.isEmpty) return;
     for (final node in _bound) {
@@ -125,6 +156,7 @@ class PopupReturnPath {
 
   Iterable<FocusNode> targets({
     FocusNode? exclude,
+    bool strict = false,
     Set<PopupReturnPath>? seen,
   }) sync* {
     final visited = seen ?? <PopupReturnPath>{};
@@ -132,10 +164,10 @@ class PopupReturnPath {
     if (!_beforeFirst && anchor != null) yield anchor!;
     if (_before != null) yield _before!;
     if (_parent case final parent?)
-      yield* parent.targets(exclude: exclude, seen: visited);
+      yield* parent.targets(exclude: exclude, strict: strict, seen: visited);
     if (_lastTarget != null) yield _lastTarget!;
     if (_beforeFirst && anchor != null) yield anchor!;
-    yield* _neighbours(exclude: exclude);
+    yield* _neighbours(exclude: exclude, strict: strict);
   }
 
   void remember(FocusNode? trigger) {
@@ -169,7 +201,10 @@ class PopupReturnPath {
     }
   }
 
-  Iterable<FocusNode> _neighbours({FocusNode? exclude}) sync* {
+  Iterable<FocusNode> _neighbours({
+    FocusNode? exclude,
+    required bool strict,
+  }) sync* {
     Iterable<FocusNode> stops(FocusNode branch) sync* {
       if (branch == exclude || branch.context?.mounted != true) return;
       if (branch is! FocusScopeNode &&
@@ -190,6 +225,12 @@ class PopupReturnPath {
           previous = step.previous == null
               ? -1
               : siblings.indexOf(step.previous!);
+      if (strict && index < 0) {
+        final gap = next >= 0
+            ? (next == 0 ? null : siblings[next - 1]) == step.previous
+            : step.next == null && (siblings.lastOrNull == step.previous);
+        if (!gap) return;
+      }
       final split = index >= 0
           ? index + 1
           : next >= 0

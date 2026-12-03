@@ -3,6 +3,161 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final family in ['dialog', 'nonmodal dialog', 'popover']) {
+    for (final replacement in ['none', 'popup', 'field']) {
+      testWidgets(
+        'removing an open $family honors final focus (replacement=$replacement)',
+        (tester) async {
+          final first = PopoverController<void, void>();
+          final next = DialogController<void, void>(initialOpen: true);
+          final editor = FocusNode(),
+              successor = FocusNode(),
+              destination = FocusNode();
+          for (final node in [editor, successor, destination]) {
+            addTearDown(node.dispose);
+          }
+          var visible = true;
+          late StateSetter rebuild;
+          Widget field(FocusNode node) =>
+              Focus(focusNode: node, child: const Text('Editor'));
+          await tester.pumpWidget(
+            WidgetsApp(
+              color: const Color(0xffffffff),
+              onGenerateRoute: (_) => PageRouteBuilder<void>(
+                pageBuilder: (_, __, ___) => StatefulBuilder(
+                  builder: (_, setState) {
+                    rebuild = setState;
+                    return Column(
+                      children: [
+                        Focus(
+                          focusNode: destination,
+                          child: const Text('Destination'),
+                        ),
+                        if (visible && family == 'popover')
+                          SdkPopover<void, void>(
+                            controller: first,
+                            label: 'Preview',
+                            trigger: 'Open',
+                            initialFocusNode: editor,
+                            finalFocusNode: destination,
+                            content: (_) => field(editor),
+                          )
+                        else if (visible)
+                          SdkDialog<void, void>(
+                            key: const ValueKey('first'),
+                            controller: first,
+                            title: 'Preview',
+                            modal: family == 'dialog',
+                            initialFocus: editor,
+                            finalFocus: destination,
+                            content: (_) => field(editor),
+                          )
+                        else if (replacement == 'field')
+                          field(successor)
+                        else if (replacement == 'popup')
+                          SdkDialog<void, void>(
+                            key: const ValueKey('next'),
+                            controller: next,
+                            title: 'Next',
+                            initialFocus: successor,
+                            content: (_) => field(successor),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          );
+          first.open();
+          await tester.pumpAndSettle();
+          expect(editor.hasPrimaryFocus, isTrue);
+          rebuild(() => visible = false);
+          if (replacement == 'field') {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => successor.requestFocus(),
+            );
+          }
+          await tester.pumpAndSettle();
+          expect(
+            (replacement == 'none' ? destination : successor).hasPrimaryFocus,
+            isTrue,
+          );
+        },
+      );
+    }
+  }
+  for (final replaced in [false, true]) {
+    testWidgets(
+      'removing the popup and its trigger respects the vacated position (replaced=$replaced)',
+      (tester) async {
+        final owner = DialogController<void, void>();
+        final previous = FocusNode(),
+            inserted = FocusNode(),
+            editor = FocusNode();
+        for (final node in [previous, inserted, editor]) {
+          addTearDown(node.dispose);
+        }
+        var visible = true;
+        late StateSetter rebuild;
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, __, ___) => StatefulBuilder(
+                builder: (_, setState) {
+                  rebuild = setState;
+                  return Column(
+                    children: [
+                      Focus(
+                        canRequestFocus: false,
+                        child: Row(
+                          children: [
+                            Focus(
+                              focusNode: previous,
+                              child: const Text('Previous'),
+                            ),
+                            if (visible)
+                              SdkDialogTrigger<void, void>(
+                                controller: owner,
+                                label: 'Open',
+                              )
+                            else if (replaced)
+                              Focus(
+                                focusNode: inserted,
+                                child: const Text('New'),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (visible)
+                        SdkDialog<void, void>(
+                          controller: owner,
+                          title: 'Preview',
+                          modal: false,
+                          initialFocus: editor,
+                          content: (_) => Focus(
+                            focusNode: editor,
+                            child: const Text('Editor'),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(editor.hasPrimaryFocus, isTrue);
+        rebuild(() => visible = false);
+        await tester.pumpAndSettle();
+        expect(previous.hasPrimaryFocus, !replaced);
+        expect(inserted.hasPrimaryFocus, isFalse);
+      },
+    );
+  }
   for (final moveFocus in [false, true]) {
     testWidgets(
       'a close action removes the newly focused Flutter row (focus moved=$moveFocus)',

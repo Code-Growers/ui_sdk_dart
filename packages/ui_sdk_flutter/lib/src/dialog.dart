@@ -604,12 +604,15 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   @override
   void dispose() {
+    if (c.isOpen && widget.returnFocus) {
+      returnPath.restoreOnUnmount(widget.finalFocus);
+    }
     returnPath.close();
     observation.dispose();
     c.removeListener(schedule);
     c.unmount();
     removePersistent();
-    removeEntry();
+    removeEntry(restoreFocus: false);
     contentFocus.dispose();
     final old = route;
     route = null;

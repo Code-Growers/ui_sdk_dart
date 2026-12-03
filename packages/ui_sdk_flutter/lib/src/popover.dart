@@ -432,6 +432,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
 
   @override
   void dispose() {
+    if (c.isOpen && widget.returnFocus) {
+      returnPath.restoreOnUnmount(widget.finalFocusNode);
+    }
     returnPath.close();
     detachTrigger();
     observation.dispose();

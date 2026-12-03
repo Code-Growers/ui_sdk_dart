@@ -7,6 +7,37 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'custom value content follows committed chips and refreshed labels',
+    (tester) async {
+      final c = ComboboxController(
+        const [SelectOption('a', 'Alpha'), SelectOption('b', 'Beta')],
+        multiple: true,
+        initial: ['b', 'a'],
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => SdkCombobox(
+              label: 'Recipients',
+              controller: c,
+              maxLabels: 1,
+              valueBuilder: (value) => Text('Selection: ${value.label}'),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Selection: Beta and 1 more'), findsOneWidget);
+      c.replaceOptions(const [SelectOption('b', 'Bravo')]);
+      await tester.pump();
+      expect(find.text('Selection: Bravo and 1 more'), findsOneWidget);
+      c.remove('b');
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.text('Selection: Alpha'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'a named chip group exposes each selected value and remove action',
     (tester) async {
       final c = ComboboxController(

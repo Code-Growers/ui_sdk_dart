@@ -7,6 +7,28 @@ const items = [
   SelectOption('c', 'Charlie'),
 ];
 void main() {
+  test('combobox value describes all selected labels in commitment order', () {
+    final c = ComboboxController(items, multiple: true, initial: ['c', 'a']);
+    final value = c.describeValue(
+      maxLabels: 1,
+      getMoreLabel: (n) => '+$n',
+      formatList: (labels) => labels.join(' / '),
+    );
+    expect(value.value, ['c', 'a']);
+    expect(value.labels, ['Charlie', 'Alpha']);
+    expect(value.label, 'Charlie / +1');
+    expect(() => value.labels.add('extra'), throwsUnsupportedError);
+    c.replaceOptions([const SelectOption('c', 'Charleston')]);
+    expect(c.describeValue().label, 'Charleston, Alpha');
+    c.edit('pending');
+    expect(c.describeValue().value, ['c', 'a']);
+    final single = ComboboxController(items, initial: ['a']);
+    expect(single.describeValue().value, 'a');
+    single.clear();
+    expect(single.describeValue().value, isNull);
+    expect(single.describeValue().label, '');
+  });
+
   test(
     'an arrow opening autocomplete places a highlight without filling the editor',
     () {

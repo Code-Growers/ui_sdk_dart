@@ -52,6 +52,10 @@ class SdkCombobox extends StatelessComponent {
     this.header,
     this.empty,
     this.optionBuilder,
+    this.valueBuilder,
+    this.maxLabels,
+    this.getMoreLabel,
+    this.formatList,
     this.presentation = PopupPresentation.popover,
     this.modality,
     required this.controller,
@@ -81,6 +85,10 @@ class SdkCombobox extends StatelessComponent {
   final String id, label;
   final String? labelledBy, chipsLabel, chipsLabelledBy;
   final SuggestionsController controller;
+  final Component Function(ComboboxValue)? valueBuilder;
+  final int? maxLabels;
+  final String Function(int remaining)? getMoreLabel;
+  final String Function(List<String> labels)? formatList;
   final String? name, placeholder, form, triggerLabel, clearLabel;
   final bool keepClearMounted;
   final bool required;
@@ -255,6 +263,15 @@ class SdkCombobox extends StatelessComponent {
           id: id,
           attributes: {'data-suggestions': ''},
           [
+            if (valueBuilder case final buildValue?
+                when c is ComboboxController)
+              buildValue(
+                c.describeValue(
+                  maxLabels: maxLabels,
+                  getMoreLabel: getMoreLabel,
+                  formatList: formatList,
+                ),
+              ),
             if (c is ComboboxController && c.multiple)
               _ChipToolbar(
                 editor: editorKey,

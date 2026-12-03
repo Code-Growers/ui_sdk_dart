@@ -11,6 +11,35 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'custom value content follows committed chips and refreshed labels',
+    (tester) async {
+      final c = ComboboxController(
+        const [SelectOption('a', 'Alpha'), SelectOption('b', 'Beta')],
+        multiple: true,
+        initial: ['b', 'a'],
+      );
+      tester.pumpComponent(
+        SdkCombobox(
+          id: 'city',
+          label: 'City',
+          controller: c,
+          maxLabels: 1,
+          valueBuilder: (value) => span(id: 'summary', [.text(value.label)]),
+        ),
+      );
+      await pumpEventQueue();
+      String? summary() => web.document.getElementById('summary')?.textContent;
+      expect(summary(), 'Beta and 1 more');
+      c.replaceOptions(const [SelectOption('b', 'Bravo')]);
+      await pumpEventQueue();
+      expect(summary(), 'Bravo and 1 more');
+      c.remove('b');
+      await pumpEventQueue();
+      expect(summary(), 'Alpha');
+    },
+  );
+
+  testClient(
     'chip toolbars follow field label changes and preserve an authored name',
     (tester) async {
       final c = ComboboxController(

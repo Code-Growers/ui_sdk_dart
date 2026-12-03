@@ -563,6 +563,9 @@ abstract class SuggestionsController with ControllerNotifications {
   }
 }
 
+/// Committed selection and its display text for a combobox value part.
+typedef ComboboxValue = ({Object? value, List<String> labels, String label});
+
 class ComboboxController extends SuggestionsController {
   ComboboxController(
     super.options, {
@@ -691,6 +694,26 @@ class ComboboxController extends SuggestionsController {
       for (final option in _selection.options) option.value: option,
     };
     return [for (final key in selected) lookup[key]!];
+  }
+
+  ComboboxValue describeValue({
+    int? maxLabels,
+    String Function(int remaining)? getMoreLabel,
+    String Function(List<String> labels)? formatList,
+  }) {
+    final labels = List<String>.unmodifiable(
+      selectedOptions.map((option) => option.label),
+    );
+    return (
+      value: formValue,
+      labels: labels,
+      label: selectValueLabel(
+        labels,
+        maxLabels: maxLabels,
+        getMoreLabel: getMoreLabel,
+        formatList: formatList,
+      ),
+    );
   }
 
   @override

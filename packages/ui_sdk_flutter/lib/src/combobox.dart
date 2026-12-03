@@ -40,6 +40,10 @@ class SdkCombobox extends StatefulWidget {
     this.modality,
     required this.controller,
     this.optionBuilder,
+    this.valueBuilder,
+    this.maxLabels,
+    this.getMoreLabel,
+    this.formatList,
     this.popupWidth = 280,
     this.required = false,
     this.requiredMessage = 'Choose an option.',
@@ -60,6 +64,10 @@ class SdkCombobox extends StatefulWidget {
   final String? placeholder, triggerLabel, clearLabel;
   final bool keepClearMounted;
   final SuggestionsController controller;
+  final Widget Function(ComboboxValue)? valueBuilder;
+  final int? maxLabels;
+  final String Function(int remaining)? getMoreLabel;
+  final String Function(List<String> labels)? formatList;
   final Widget Function(SelectOption option, bool selected, bool highlighted)?
   optionBuilder;
   final double popupWidth;
@@ -598,6 +606,17 @@ class _ComboboxState extends State<SdkCombobox> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if ((widget.valueBuilder, c) case (
+                  final buildValue?,
+                  final ComboboxController model,
+                ))
+                  buildValue(
+                    model.describeValue(
+                      maxLabels: widget.maxLabels,
+                      getMoreLabel: widget.getMoreLabel,
+                      formatList: widget.formatList,
+                    ),
+                  ),
                 if (c case final ComboboxController model when model.multiple)
                   TextFieldTapRegion(
                     child: Semantics(

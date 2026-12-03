@@ -8,7 +8,7 @@ import 'controller.dart';
 
 enum MenuModality { pointer, modal, nonmodal }
 
-enum MenuEntryKind { action, checkbox, radio, submenu, separator }
+enum MenuEntryKind { action, checkbox, radio, submenu, separator, group }
 
 typedef MenuTriggerTarget = ({Object key, Object? payload});
 typedef MenuAgentTrigger = MenuTriggerTarget;
@@ -113,7 +113,9 @@ class SdkMenuController with ControllerNotifications {
     _byId = indexed;
     var level = next;
     for (var depth = 0; depth < _path.length; depth++) {
-      final page = level.where((item) => item.id == _path[depth]).firstOrNull;
+      final page = _rows(
+        level,
+      ).where((item) => item.id == _path[depth]).firstOrNull;
       if (page == null || page.disabled || page.kind != MenuEntryKind.submenu) {
         _path.removeRange(depth, _path.length);
         break;
@@ -229,10 +231,24 @@ class SdkMenuController with ControllerNotifications {
   String? _active;
   String? get active => _active;
   List<String> get path => List.unmodifiable(_path);
-  List<MenuEntry> get items =>
-      _path.isEmpty ? entries : _byId[_path.last]!.children;
-  List<MenuEntry> itemsAt(int depth) =>
+
+  /// Structured entries for rendering one panel, including group labels.
+  List<MenuEntry> entriesAt(int depth) =>
       depth == 0 ? entries : _byId[_path[depth - 1]]!.children;
+
+  List<MenuEntry> _rows(List<MenuEntry> level) {
+    if (!level.any((entry) => entry.kind == MenuEntryKind.group)) return level;
+    return [
+      for (final entry in level)
+        if (entry.kind == MenuEntryKind.group)
+          ..._rows(entry.children)
+        else
+          entry,
+    ];
+  }
+
+  List<MenuEntry> get items => itemsAt(_path.length);
+  List<MenuEntry> itemsAt(int depth) => _rows(entriesAt(depth));
 
   /// Restores the addressed ancestor level before interacting with a sibling.
   bool address(int depth, String id, {bool focusOnly = false}) {
@@ -511,7 +527,7 @@ class SdkMenuController with ControllerNotifications {
   }) {
     final removers = <void Function()>[];
     void visit(List<MenuEntry> items) {
-      for (final item in items) {
+      for (final item in _rows(items)) {
         if (item.disabled || item.kind == MenuEntryKind.separator) continue;
         if (item.kind == MenuEntryKind.submenu) {
           visit(item.children);
@@ -588,6 +604,7 @@ class SdkMenuController with ControllerNotifications {
     switch (e.kind) {
       case MenuEntryKind.submenu:
         return enter(e.id);
+      case MenuEntryKind.group:
       case MenuEntryKind.separator:
         return false;
       case MenuEntryKind.checkbox:

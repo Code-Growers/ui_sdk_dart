@@ -5,6 +5,68 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'groups preserve panel order, shortcut scope and submenu paths on replacement',
+    () async {
+      const file = MenuEntry(
+        'files',
+        'Files',
+        kind: MenuEntryKind.group,
+        children: [
+          MenuEntry('new', 'New'),
+          MenuEntry(
+            'inner',
+            '',
+            kind: MenuEntryKind.group,
+            children: [
+              MenuEntry(
+                'recent',
+                'Recent',
+                kind: MenuEntryKind.submenu,
+                children: [
+                  MenuEntry(
+                    'open',
+                    'Open',
+                    shortcut: 'ctrl+o',
+                    closeOnSelect: false,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      final calls = <String>[];
+      final c = SdkMenuController(
+        const [file, MenuEntry('exit', 'Exit')],
+        initialOpen: true,
+        onAction: calls.add,
+      );
+      final registry = SdkShortcutRegistry();
+      c.registerShortcuts(registry);
+      expect(c.items.map((row) => row.id), ['new', 'recent', 'exit']);
+      expect(c.active, 'new');
+      c.move(1);
+      expect(c.active, 'recent');
+      expect(c.enter('recent'), isTrue);
+      c.replaceEntries(const [file]);
+      expect(c.path, ['recent']);
+      expect(
+        registry.dispatch(
+          const ShortcutPress('o', control: true),
+          apple: false,
+        ),
+        isTrue,
+      );
+      expect(calls, ['open']);
+      expect(c.back(), isTrue);
+      await c.choose('files');
+      expect(c.open, isTrue);
+      expect(calls, ['open']);
+      c.dispose();
+    },
+  );
+
+  test(
     'data updates retain menu choices and replace shortcuts atomically',
     () async {
       final calls = <String>[];

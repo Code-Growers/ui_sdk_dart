@@ -254,6 +254,54 @@ class _Menu extends State<SdkMenu> {
     super.dispose();
   }
 
+  Widget menuEntry(MenuEntry e, int depth) {
+    if (e.kind == MenuEntryKind.separator) return const SizedBox(height: 1);
+    if (e.kind == MenuEntryKind.group) {
+      return Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: e.label.isEmpty ? null : e.label,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (e.label.isNotEmpty) ExcludeSemantics(child: Text(e.label)),
+            for (final child in e.children) menuEntry(child, depth),
+          ],
+        ),
+      );
+    }
+    return MouseRegion(
+      key: entryKeys.putIfAbsent(e.id, GlobalKey.new),
+      onEnter: (_) {
+        if (!c.path.contains(e.id) && c.address(depth, e.id, focusOnly: true))
+          c.hover(e.id);
+      },
+      onExit: (_) => c.cancelHover(),
+      child: Semantics(
+        role: switch (e.kind) {
+          MenuEntryKind.checkbox => SemanticsRole.menuItemCheckbox,
+          MenuEntryKind.radio => SemanticsRole.menuItemRadio,
+          _ => SemanticsRole.menuItem,
+        },
+        focused: c.active == e.id,
+        enabled: !e.disabled && !c.pending(e.id),
+        checked:
+            e.kind == MenuEntryKind.checkbox || e.kind == MenuEntryKind.radio
+            ? c.checked(e)
+            : null,
+        child: GestureDetector(
+          onTap: e.disabled
+              ? null
+              : () {
+                  if (c.address(depth, e.id)) c.choose(e.id);
+                },
+          child: itemContent(e),
+        ),
+      ),
+    );
+  }
+
   Widget itemContent(MenuEntry item) {
     final label =
         widget.itemBuilder?.call(item, c.active == item.id, c.checked(item)) ??
@@ -465,58 +513,8 @@ class _Menu extends State<SdkMenu> {
                                         onTap: c.back,
                                         child: Text(widget.backLabel),
                                       ),
-                                    for (final e in c.itemsAt(depth))
-                                      if (e.kind == MenuEntryKind.separator)
-                                        const SizedBox(height: 1)
-                                      else
-                                        MouseRegion(
-                                          key: entryKeys.putIfAbsent(
-                                            e.id,
-                                            GlobalKey.new,
-                                          ),
-                                          onEnter: (_) {
-                                            if (!c.path.contains(e.id) &&
-                                                c.address(
-                                                  depth,
-                                                  e.id,
-                                                  focusOnly: true,
-                                                ))
-                                              c.hover(e.id);
-                                          },
-                                          onExit: (_) => c.cancelHover(),
-                                          child: Semantics(
-                                            role: switch (e.kind) {
-                                              MenuEntryKind.checkbox =>
-                                                SemanticsRole.menuItemCheckbox,
-                                              MenuEntryKind.radio =>
-                                                SemanticsRole.menuItemRadio,
-                                              _ => SemanticsRole.menuItem,
-                                            },
-                                            focused: c.active == e.id,
-                                            enabled:
-                                                !e.disabled && !c.pending(e.id),
-                                            checked:
-                                                e.kind ==
-                                                        MenuEntryKind
-                                                            .checkbox ||
-                                                    e.kind ==
-                                                        MenuEntryKind.radio
-                                                ? c.checked(e)
-                                                : null,
-                                            child: GestureDetector(
-                                              onTap: e.disabled
-                                                  ? null
-                                                  : () {
-                                                      if (c.address(
-                                                        depth,
-                                                        e.id,
-                                                      ))
-                                                        c.choose(e.id);
-                                                    },
-                                              child: itemContent(e),
-                                            ),
-                                          ),
-                                        ),
+                                    for (final entry in c.entriesAt(depth))
+                                      menuEntry(entry, depth),
                                   ],
                                 ),
                               ),

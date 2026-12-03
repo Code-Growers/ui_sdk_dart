@@ -8,6 +8,42 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'group labels name a semantic container and keyboard navigation skips them',
+    (tester) async {
+      final c = SdkMenuController(const [
+        MenuEntry(
+          'files',
+          'File actions',
+          kind: MenuEntryKind.group,
+          children: [MenuEntry('new', 'New'), MenuEntry('save', 'Save')],
+        ),
+      ]);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkMenu(label: 'Commands', controller: c),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Commands'));
+      await tester.pumpAndSettle();
+      expect(find.text('File actions'), findsOneWidget);
+      expect(find.bySemanticsLabel('File actions'), findsOneWidget);
+      expect(c.active, 'new');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      expect(c.active, 'save');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(c.open, isFalse);
+      semantics.dispose();
+    },
+  );
+
+  testWidgets(
     'primary and detached menu trigger shortcuts toggle with the opener payload',
     (tester) async {
       final events = <MenuReason>[];

@@ -10,6 +10,64 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'named and unnamed groups keep menu commands in one keyboard sequence',
+    (tester) async {
+      final calls = <String>[];
+      final c = SdkMenuController(const [
+        MenuEntry(
+          'files',
+          'File actions',
+          kind: MenuEntryKind.group,
+          children: [
+            MenuEntry('new', 'New'),
+            MenuEntry(
+              'other',
+              '',
+              kind: MenuEntryKind.group,
+              children: [MenuEntry('save', 'Save')],
+            ),
+          ],
+        ),
+      ], onAction: calls.add);
+      tester.pumpComponent(
+        SdkMenu(id: 'commands', label: 'Commands', controller: c),
+      );
+      await pumpEventQueue();
+      (web.document.getElementById('commands-trigger') as web.HTMLElement)
+          .click();
+      await pumpEventQueue();
+      final groups = web.document.querySelectorAll('[data-slot=menu-group]');
+      expect(groups.length, 2);
+      final group = groups.item(0) as web.Element;
+      expect(
+        web.document
+            .getElementById(group.getAttribute('aria-labelledby')!)!
+            .textContent,
+        'File actions',
+      );
+      expect(
+        (groups.item(1) as web.Element).hasAttribute('aria-labelledby'),
+        isFalse,
+      );
+      Future<void> press(String key) async {
+        web.document.activeElement!.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: key, bubbles: true),
+          ),
+        );
+        await pumpEventQueue();
+      }
+
+      expect(web.document.activeElement?.textContent, 'New');
+      await press('ArrowDown');
+      expect(web.document.activeElement?.textContent, 'Save');
+      await press('Enter');
+      expect(calls, ['save']);
+    },
+  );
+
+  testClient(
     'trigger shortcuts toggle from the named opener and track rebinding',
     (tester) async {
       final events = <MenuReason>[];

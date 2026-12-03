@@ -728,66 +728,81 @@ class _Menu extends State<SdkMenu> {
           onClick: c.back,
           [.text(component.backLabel)],
         ),
-      for (final e in c.itemsAt(depth))
-        if (e.kind == MenuEntryKind.separator)
-          div(attributes: {'role': 'separator'}, [])
-        else
-          div(
-            id: entryId(e.id),
-            attributes: {
-              'data-slot': 'menu-item',
-              if (e.shortcut case final keys? when keys.isNotEmpty)
-                'aria-keyshortcuts': ariaKeyshortcuts(
-                  keys,
-                  apple: appleShortcuts,
-                ),
-              if (component.itemBuilder != null) 'aria-label': e.label,
-              'role': switch (e.kind) {
-                MenuEntryKind.radio => 'menuitemradio',
-                MenuEntryKind.checkbox => 'menuitemcheckbox',
-                _ => 'menuitem',
-              },
-              'tabindex': '-1',
-              'aria-disabled': (e.disabled || c.pending(e.id)).toString(),
-              if (e.disabled) 'data-disabled': '',
-              if (e.kind == MenuEntryKind.checkbox ||
-                  e.kind == MenuEntryKind.radio)
-                'aria-checked': c.checked(e).toString(),
-              if (e.kind == MenuEntryKind.submenu) 'aria-haspopup': 'menu',
-              if (e.kind == MenuEntryKind.submenu)
-                'aria-expanded': c.path.contains(e.id).toString(),
-              if (c.path.contains(e.id)) 'aria-controls': popupId(depth + 1),
-              if (c.active == e.id || c.path.contains(e.id))
-                'data-highlighted': '',
-              if (c.pending(e.id)) ...{'aria-busy': 'true', 'data-pending': ''},
-              if (e.destructive) 'data-destructive': '',
-              if (c.error(e.id) != null) 'data-error': '',
-            },
-            events: {
-              'pointerenter': (_) {
-                if (!c.path.contains(e.id) &&
-                    c.address(depth, e.id, focusOnly: true))
-                  c.hover(e.id);
-              },
-              'click': (_) {
-                if (c.address(depth, e.id)) c.choose(e.id);
-              },
-            },
-            [
-              component.itemBuilder?.call(e, c.active == e.id, c.checked(e)) ??
-                  Component.text(e.label),
-              if (e.shortcut case final keys? when keys.isNotEmpty)
-                span(
-                  attributes: {
-                    'data-slot': 'menu-shortcut',
-                    'aria-hidden': 'true',
-                  },
-                  [Component.text(formatShortcut(keys, apple: appleShortcuts))],
-                ),
-            ],
-          ),
+      for (final entry in c.entriesAt(depth)) menuEntry(entry, depth),
     ],
   );
+  Component menuEntry(MenuEntry e, int depth) {
+    if (e.kind == MenuEntryKind.separator) {
+      return div(
+        attributes: {'role': 'separator', 'aria-orientation': 'horizontal'},
+        [],
+      );
+    }
+    if (e.kind == MenuEntryKind.group) {
+      final labelId = '${component.id}-label-${Uri.encodeComponent(e.id)}';
+      return div(
+        attributes: {
+          'data-slot': 'menu-group',
+          'role': 'group',
+          if (e.label.isNotEmpty) 'aria-labelledby': labelId,
+        },
+        [
+          if (e.label.isNotEmpty)
+            div(
+              id: labelId,
+              attributes: {'data-slot': 'menu-group-label'},
+              [.text(e.label)],
+            ),
+          for (final child in e.children) menuEntry(child, depth),
+        ],
+      );
+    }
+    return div(
+      id: entryId(e.id),
+      attributes: {
+        'data-slot': 'menu-item',
+        if (e.shortcut case final keys? when keys.isNotEmpty)
+          'aria-keyshortcuts': ariaKeyshortcuts(keys, apple: appleShortcuts),
+        if (component.itemBuilder != null) 'aria-label': e.label,
+        'role': switch (e.kind) {
+          MenuEntryKind.radio => 'menuitemradio',
+          MenuEntryKind.checkbox => 'menuitemcheckbox',
+          _ => 'menuitem',
+        },
+        'tabindex': '-1',
+        'aria-disabled': (e.disabled || c.pending(e.id)).toString(),
+        if (e.disabled) 'data-disabled': '',
+        if (e.kind == MenuEntryKind.checkbox || e.kind == MenuEntryKind.radio)
+          'aria-checked': c.checked(e).toString(),
+        if (e.kind == MenuEntryKind.submenu) 'aria-haspopup': 'menu',
+        if (e.kind == MenuEntryKind.submenu)
+          'aria-expanded': c.path.contains(e.id).toString(),
+        if (c.path.contains(e.id)) 'aria-controls': popupId(depth + 1),
+        if (c.active == e.id || c.path.contains(e.id)) 'data-highlighted': '',
+        if (c.pending(e.id)) ...{'aria-busy': 'true', 'data-pending': ''},
+        if (e.destructive) 'data-destructive': '',
+        if (c.error(e.id) != null) 'data-error': '',
+      },
+      events: {
+        'pointerenter': (_) {
+          if (!c.path.contains(e.id) && c.address(depth, e.id, focusOnly: true))
+            c.hover(e.id);
+        },
+        'click': (_) {
+          if (c.address(depth, e.id)) c.choose(e.id);
+        },
+      },
+      [
+        component.itemBuilder?.call(e, c.active == e.id, c.checked(e)) ??
+            Component.text(e.label),
+        if (e.shortcut case final keys? when keys.isNotEmpty)
+          span(
+            attributes: {'data-slot': 'menu-shortcut', 'aria-hidden': 'true'},
+            [Component.text(formatShortcut(keys, apple: appleShortcuts))],
+          ),
+      ],
+    );
+  }
 }
 
 // Keep the panel's name in sync when an author edits its DOM while open.

@@ -652,9 +652,13 @@ void main() {
     'popover',
     'date picker',
   ]) {
-    for (final openNext in [false, true]) {
+    for (final (openNext, skipReturn) in [
+      (false, false),
+      (true, false),
+      if (family == 'menu' || family == 'date picker') (false, true),
+    ]) {
       testWidgets('owner close uses current focus unless a second popup opens '
-          '($family, next=$openNext)', (tester) async {
+          '($family, next=$openNext, skip=$skipReturn)', (tester) async {
         final first = PopoverController<void, void>(controlledOpen: false);
         final second = PopoverController<void, void>();
         final picker = DatePickerController(controlledOpen: false);
@@ -675,7 +679,7 @@ void main() {
             updated = FocusNode(),
             inside = FocusNode(),
             next = FocusNode();
-        var destination = old;
+        var destination = old, returnFocus = true;
         late StateSetter rebuild;
         await tester.pumpWidget(
           WidgetsApp(
@@ -695,12 +699,14 @@ void main() {
                           label: 'Day',
                           controller: picker,
                           finalFocus: destination,
+                          returnFocus: returnFocus,
                         )
                       else if (family == 'menu')
                         SdkMenu(
                           label: 'Menu',
                           controller: menu,
                           finalFocus: destination,
+                          returnFocus: returnFocus,
                         )
                       else if (family == 'popover')
                         SdkPopover<void, void>(
@@ -747,10 +753,14 @@ void main() {
           expect(inside.hasPrimaryFocus, isTrue);
         }
         sync(false);
-        rebuild(() => destination = updated);
+        rebuild(() {
+          destination = updated;
+          returnFocus = !skipReturn;
+        });
         if (openNext) second.open();
         await tester.pumpAndSettle();
-        expect((openNext ? next : updated).hasPrimaryFocus, isTrue);
+        expect((openNext ? next : updated).hasPrimaryFocus, !skipReturn);
+        expect(old.hasPrimaryFocus, isFalse);
         await tester.pumpWidget(const SizedBox());
         menu.dispose();
         for (final node in [old, updated, inside, next]) {

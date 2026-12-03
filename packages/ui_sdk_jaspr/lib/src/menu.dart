@@ -64,6 +64,7 @@ class SdkMenu extends StatefulComponent {
     this.itemBuilder,
     this.indicatorBuilder,
     this.keepIndicatorMounted = false,
+    this.returnFocus = true,
     this.finalFocusSelector,
     this.finalFocusTarget,
     this.shouldRestoreFocus,
@@ -103,6 +104,8 @@ class SdkMenu extends StatefulComponent {
   final Component? Function(int depth)? arrowBuilder;
   final Component Function(MenuEntry item, bool active, bool checked)?
   itemBuilder;
+  /// Whether the SDK restores focus after dismissal.
+  final bool returnFocus;
   final String? finalFocusSelector;
   final PopupFocusTarget? finalFocusTarget;
   final SdkMenuController controller;
@@ -305,6 +308,7 @@ class _Menu extends State<SdkMenu> {
 
   final returnPath = PopupReturnPath();
   void restoreMenuFocus(String id) {
+    if (!component.returnFocus) return;
     final selector = component.finalFocusSelector;
     final chosen = selector == null
         ? null

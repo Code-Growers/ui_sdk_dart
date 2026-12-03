@@ -58,6 +58,7 @@ class SdkMenu extends StatefulWidget {
     this.itemBuilder,
     this.indicatorBuilder,
     this.keepIndicatorMounted = false,
+    this.returnFocus = true,
     this.finalFocus,
     this.shouldRestoreFocus,
   });
@@ -78,6 +79,8 @@ class SdkMenu extends StatefulWidget {
   final SdkMenuController controller;
   final String? triggerShortcut;
   final FocusNode? triggerFocus;
+  /// Whether the SDK restores focus after dismissal.
+  final bool returnFocus;
   final FocusNode? finalFocus;
   final bool verticalBar,
       skipTraversal,
@@ -262,12 +265,15 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
           ? active.focus
           : trigger;
       returnPath.close();
-      void restoreFocus() => returnPopupFocus(
-        [widget.finalFocus],
-        path: returnPath,
-        exclude: popupFocus,
-        fallback: opener,
-      );
+      void restoreFocus() {
+        if (!widget.returnFocus) return;
+        returnPopupFocus(
+          [widget.finalFocus],
+          path: returnPath,
+          exclude: popupFocus,
+          fallback: opener,
+        );
+      }
       bool canRestore() {
         final focused = FocusManager.instance.primaryFocus;
         return focused == null ||

@@ -30,6 +30,7 @@ class SdkDatePicker extends StatefulWidget {
     this.gap = 4,
     this.arrow,
     this.arrowPadding = 6,
+    this.returnFocus = true,
     this.finalFocus,
     this.alignOffset = 0,
     this.collisionPadding = 4,
@@ -46,6 +47,8 @@ class SdkDatePicker extends StatefulWidget {
   final PopupSide side;
   final double gap, alignOffset, collisionPadding, arrowPadding;
   final Widget? arrow;
+  /// Whether the SDK restores focus after dismissal.
+  final bool returnFocus;
   final FocusNode? finalFocus;
   final PopupAlign align;
   final DatePickerController controller;
@@ -132,6 +135,7 @@ class _PickerState extends State<SdkDatePicker> {
         return;
       }
       void restore() {
+        if (!widget.returnFocus) return;
         returnPopupFocus(
           [widget.finalFocus],
           path: returnPath,

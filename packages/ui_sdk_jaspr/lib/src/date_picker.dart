@@ -44,6 +44,7 @@ class SdkDatePicker extends StatefulComponent {
     this.anchorElement,
     this.arrow,
     this.arrowPadding = 6,
+    this.returnFocus = true,
     this.finalFocusSelector,
     this.finalFocusTarget,
     this.align = PopupAlign.start,
@@ -59,6 +60,8 @@ class SdkDatePicker extends StatefulComponent {
   final PopupSide side;
   final double gap, alignOffset, collisionPadding, arrowPadding;
   final Component? arrow;
+  /// Whether the SDK restores focus after dismissal.
+  final bool returnFocus;
   final String? finalFocusSelector;
   final PopupFocusTarget? finalFocusTarget;
   final web.HTMLElement? Function()? anchorElement;
@@ -148,6 +151,7 @@ class _PickerState extends State<SdkDatePicker> {
       return;
     scheduleMicrotask(() {
       if (!mounted ||
+          !component.returnFocus ||
           c != owner ||
           c.isOpen ||
           closeOrder != order ||

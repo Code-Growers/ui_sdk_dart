@@ -10,9 +10,14 @@ import 'package:universal_web/js_interop.dart';
 
 void main() {
   for (final isMenu in [false, true]) {
-    for (final sheet in [false, true]) {
+    for (final (sheet, returnFocus) in [
+      (false, true),
+      (true, true),
+      (false, false),
+      (true, false),
+    ]) {
       testClient(
-        'menu and date picker return to a shadow control (menu=$isMenu, sheet=$sheet)',
+        'menu and date picker honor the final focus policy (menu=$isMenu, sheet=$sheet, return=$returnFocus)',
         (tester) async {
           final menu = SdkMenuController(const [MenuEntry('one', 'One')]);
           final date = DatePickerController(today: DateTime.utc(2026, 1, 1));
@@ -31,6 +36,7 @@ void main() {
                   label: 'Options',
                   controller: menu,
                   presentation: presentation,
+                  returnFocus: returnFocus,
                   finalFocusTarget: target,
                 )
               else
@@ -39,6 +45,7 @@ void main() {
                   label: 'Date',
                   controller: date,
                   presentation: presentation,
+                  returnFocus: returnFocus,
                   finalFocusTarget: target,
                 ),
             ]),
@@ -63,7 +70,7 @@ void main() {
             date.setOpen(false, reason: DatePopupReason.escapeKey);
           }
           await pumpEventQueue();
-          expect(outside.activeElement, destination);
+          expect(outside.activeElement, returnFocus ? destination : isNull);
         },
       );
     }

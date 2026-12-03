@@ -20,6 +20,7 @@ class SdkMenu extends StatefulWidget {
     this.payload,
     this.backLabel = 'Back',
     this.triggerFocus,
+    this.triggerShortcut,
     this.verticalBar = false,
     this.contextTrigger = false,
     this.disabled = false,
@@ -51,6 +52,7 @@ class SdkMenu extends StatefulWidget {
   final String? Function(int depth)? contentLabel;
   final String label, backLabel, pendingAnnouncement;
   final SdkMenuController controller;
+  final String? triggerShortcut;
   final FocusNode? triggerFocus;
   final FocusNode? finalFocus;
   final bool verticalBar, skipTraversal, contextTrigger, disabled;
@@ -69,9 +71,52 @@ class SdkMenu extends StatefulWidget {
   State<SdkMenu> createState() => _Menu();
 }
 
+void Function()? _bindMenuTrigger(
+  SdkMenuController c,
+  String? keys,
+  BuildContext context,
+  Object opener,
+  bool Function() enabled,
+  MenuTriggerTarget Function() target,
+) {
+  if (keys == null || keys.isEmpty) return null;
+  return c.registerShortcutTrigger(
+    keys,
+    target: target,
+    available: () {
+      if (!enabled()) return false;
+      if (shortcutLayerActive(context)) return true;
+      final focused = FocusManager.instance.primaryFocus?.context;
+      final layer = focused
+          ?.getInheritedWidgetOfExactType<ShortcutLayer>()
+          ?.owner;
+      return c.open &&
+          c.activeTrigger == opener &&
+          layer is _Menu &&
+          layer.c == c &&
+          ModalRoute.of(context)?.isCurrent != false;
+    },
+  );
+}
+
 class _Menu extends State<SdkMenu> {
   final shortcuts = SdkShortcutRegistry();
   late void Function() unregisterItems, unregisterKeyboard;
+  void Function()? unregisterTriggerKey;
+  void bindTriggerKey() {
+    unregisterTriggerKey?.call();
+    unregisterTriggerKey = _bindMenuTrigger(
+      c,
+      widget.triggerShortcut,
+      context,
+      this,
+      () => !widget.disabled && trigger.canRequestFocus,
+      () {
+        contextPoint = null;
+        return (key: this, payload: widget.payload);
+      },
+    );
+  }
 
   bool shortcutsAvailable() {
     final panel = popupFocus.context;
@@ -165,6 +210,7 @@ class _Menu extends State<SdkMenu> {
   @override
   void initState() {
     super.initState();
+    bindTriggerKey();
     unregisterItems = c.registerShortcuts(shortcuts);
     unregisterKeyboard = registerTriggerShortcut(
       (event) =>
@@ -180,6 +226,8 @@ class _Menu extends State<SdkMenu> {
   @override
   void didUpdateWidget(SdkMenu old) {
     super.didUpdateWidget(old);
+    if (old.controller != c || old.triggerShortcut != widget.triggerShortcut)
+      bindTriggerKey();
     if (old.controller != c) {
       unregisterItems();
       unregisterItems = c.registerShortcuts(shortcuts);
@@ -195,6 +243,7 @@ class _Menu extends State<SdkMenu> {
   void dispose() {
     unregisterKeyboard();
     unregisterItems();
+    unregisterTriggerKey?.call();
     observation.dispose();
     c.cancelHover();
     c.removeListener(update);
@@ -493,6 +542,9 @@ class _Menu extends State<SdkMenu> {
       child: Semantics(
         button: true,
         enabled: !widget.disabled,
+        hint: widget.triggerShortcut == null
+            ? null
+            : formatShortcut(widget.triggerShortcut!, apple: appleShortcuts),
         expanded:
             c.open && (c.activeTrigger == null || c.activeTrigger == this),
         child: ExcludeFocus(
@@ -714,12 +766,14 @@ class SdkMenuTrigger extends StatefulWidget {
     required this.controller,
     required this.child,
     this.payload,
+    this.shortcut,
     this.label,
     this.disabled = false,
   });
   final SdkMenuController controller;
   final Widget child;
   final Object? payload;
+  final String? shortcut;
 
   /// Accessible name of a custom trigger and the panel it opens.
   final String? label;
@@ -730,7 +784,18 @@ class SdkMenuTrigger extends StatefulWidget {
 
 class _MenuTriggerState extends State<SdkMenuTrigger> {
   final focus = FocusNode();
-  void Function()? unregister;
+  void Function()? unregister, unregisterKey;
+  void bindKey() {
+    unregisterKey?.call();
+    unregisterKey = _bindMenuTrigger(
+      widget.controller,
+      widget.shortcut,
+      context,
+      this,
+      () => !widget.disabled && focus.canRequestFocus,
+      () => (key: this, payload: widget.payload),
+    );
+  }
 
   MenuAgentTrigger? resolve() =>
       mounted && !widget.disabled && focus.canRequestFocus
@@ -740,12 +805,16 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
   @override
   void initState() {
     super.initState();
+    bindKey();
     unregister = widget.controller.registerAgentTrigger(resolve, anchor: this);
   }
 
   @override
   void didUpdateWidget(SdkMenuTrigger oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.shortcut != widget.shortcut)
+      bindKey();
     if (oldWidget.controller == widget.controller) return;
     unregister?.call();
     unregister = widget.controller.registerAgentTrigger(resolve, anchor: this);
@@ -754,6 +823,7 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
   @override
   void dispose() {
     unregister?.call();
+    unregisterKey?.call();
     focus.dispose();
     super.dispose();
   }
@@ -786,6 +856,9 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
           child: SdkActionControl(
             focusNode: focus,
             label: widget.label,
+            hint: widget.shortcut == null
+                ? null
+                : formatShortcut(widget.shortcut!, apple: appleShortcuts),
             button: true,
             expanded: c.open && c.activeTrigger == this,
             activate: widget.disabled

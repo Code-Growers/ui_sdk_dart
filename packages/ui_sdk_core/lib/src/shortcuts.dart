@@ -214,9 +214,11 @@ class SdkShortcutRegistry {
     bool Function()? available,
   }) {
     if (press.composing) return false;
-    for (final binding in active.toList().reversed) {
+    for (final binding in _bindings.toList().reversed) {
+      if (binding.scope != null && !_scopes.contains(binding.scope)) continue;
       if (!press.allowedInInput(binding.allowInInput)) continue;
-      if (matchesShortcut(press, binding.keys, apple: apple)) {
+      if (matchesShortcut(press, binding.keys, apple: apple) &&
+          (binding.when?.call() ?? true)) {
         if (press.repeat && !binding.repeat || available?.call() == false)
           return false;
         binding.handler();

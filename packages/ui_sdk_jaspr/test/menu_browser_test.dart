@@ -10,6 +10,88 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'trigger shortcuts toggle from the named opener and track rebinding',
+    (tester) async {
+      final events = <MenuReason>[];
+      final c = SdkMenuController(const [
+        MenuEntry('one', 'One'),
+      ], onOpenChange: (event) => events.add(event.reason));
+      var shortcut = 'ctrl+d', disabled = false, root = true;
+      late StateSetter update;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return div([
+              if (root)
+                SdkMenu(
+                  id: 'commands',
+                  label: 'Commands',
+                  controller: c,
+                  triggerShortcut: 'ctrl+p',
+                  payload: 'primary',
+                  modality: MenuModality.modal,
+                ),
+              SdkMenuTrigger(
+                id: 'more',
+                menuId: 'commands',
+                controller: c,
+                shortcut: shortcut,
+                payload: 'detached',
+                disabled: disabled,
+                child: .text('More'),
+              ),
+            ]);
+          },
+        ),
+      );
+      await pumpEventQueue();
+      Future<bool> press(String letter) async {
+        final event = web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: letter,
+            ctrlKey: true,
+            cancelable: true,
+            bubbles: true,
+          ),
+        );
+        web.document.activeElement!.dispatchEvent(event);
+        await pumpEventQueue();
+        return event.defaultPrevented;
+      }
+
+      expect(await press('p'), isTrue);
+      expect(c.payload, 'primary');
+      expect(c.active, 'one');
+      expect(await press('p'), isTrue);
+      expect(c.open, isFalse);
+      expect(await press('d'), isTrue);
+      expect(c.payload, 'detached');
+      expect(c.activeTrigger, 'more');
+      expect(await press('d'), isTrue);
+      expect(web.document.activeElement?.id, 'more');
+      update(() => shortcut = 'ctrl+m');
+      await pumpEventQueue();
+      expect(
+        web.document.getElementById('more')!.getAttribute('aria-keyshortcuts'),
+        'Control+M',
+      );
+      expect(await press('d'), isFalse);
+      update(() => disabled = true);
+      await pumpEventQueue();
+      expect(await press('m'), isFalse);
+      update(() {
+        disabled = false;
+        root = false;
+      });
+      await pumpEventQueue();
+      expect(await press('m'), isFalse);
+      expect(events, List.filled(4, MenuReason.shortcut));
+    },
+  );
+
+  testClient(
     'menu item shortcuts resolve mounted triggers in the active layer',
     (tester) async {
       final calls = <String>[];

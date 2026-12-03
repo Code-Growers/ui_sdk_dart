@@ -3,7 +3,8 @@ import 'dom_observation.dart'
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
 import 'portal.dart';
-import 'shortcuts.dart' show SdkShortcutHost, appleShortcuts;
+import 'shortcuts.dart'
+    show SdkShortcutHost, appleShortcuts, shortcutAnchorActive;
 import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
 import 'document_scroll_lock.dart';
 import 'controller_view.dart';
@@ -26,6 +27,7 @@ class SdkMenu extends StatefulComponent {
     required this.controller,
     this.payload,
     this.backLabel = 'Back',
+    this.triggerShortcut,
     this.triggerTabIndex = 0,
     this.verticalBar = false,
     this.contextTrigger = false,
@@ -54,6 +56,7 @@ class SdkMenu extends StatefulComponent {
   /// Accessible name for the menu panel, with depth zero for the root.
   final String? Function(int depth)? contentLabel;
   final String id, label, backLabel, pendingAnnouncement;
+  final String? triggerShortcut;
   final int triggerTabIndex;
   final bool verticalBar, contextTrigger;
   final PopupPresentation presentation;
@@ -72,9 +75,48 @@ class SdkMenu extends StatefulComponent {
   State<SdkMenu> createState() => _Menu();
 }
 
+void Function()? _bindMenuTrigger(
+  SdkMenuController c,
+  String? keys,
+  String menuId,
+  web.Element? Function() element,
+  MenuTriggerTarget Function() target,
+) {
+  if (!kIsWeb || keys == null || keys.isEmpty) return null;
+  return c.registerShortcutTrigger(
+    keys,
+    owner: menuId,
+    target: target,
+    available: () {
+      final node = element();
+      if (node == null || !canUsePopupTrigger(node)) return false;
+      if (shortcutAnchorActive(node)) return true;
+      final layer = web.document.getElementById('$menuId-layer');
+      return c.open &&
+          c.activeTrigger == node.id &&
+          layer != null &&
+          shortcutAnchorActive(layer);
+    },
+  );
+}
+
 class _Menu extends State<SdkMenu> {
   final shortcuts = SdkShortcutRegistry();
-  void Function()? unregisterShortcuts;
+  void Function()? unregisterShortcuts, unregisterTriggerKey;
+  void bindTriggerKey() {
+    unregisterTriggerKey?.call();
+    unregisterTriggerKey = _bindMenuTrigger(
+      c,
+      component.triggerShortcut,
+      component.id,
+      () => web.document.getElementById(triggerId),
+      () {
+        point = null;
+        return (key: triggerId, payload: component.payload);
+      },
+    );
+  }
+
   Iterable<web.Element> shortcutAnchors() sync* {
     if (c.open) yield* panels.where(canUsePopupTrigger);
     final primary = web.document.getElementById(triggerId);
@@ -354,7 +396,8 @@ class _Menu extends State<SdkMenu> {
     if (wasOpen) resolvePresentation();
     c.addListener(update);
     if (kIsWeb) {
-      unregisterShortcuts = c.registerShortcuts(shortcuts);
+      bindTriggerKey();
+      unregisterShortcuts = c.registerShortcuts(shortcuts, owner: component.id);
       web.document.addEventListener('pointerdown', outside, true.toJS);
       web.document.addEventListener('scroll', scroll, true.toJS);
       web.window.addEventListener('resize', resize);
@@ -366,9 +409,15 @@ class _Menu extends State<SdkMenu> {
   @override
   void didUpdateComponent(SdkMenu old) {
     super.didUpdateComponent(old);
-    if (old.controller != c) {
+    if (old.controller != c ||
+        old.id != component.id ||
+        old.triggerShortcut != component.triggerShortcut)
+      bindTriggerKey();
+    if (kIsWeb && (old.controller != c || old.id != component.id)) {
       unregisterShortcuts?.call();
-      if (kIsWeb) unregisterShortcuts = c.registerShortcuts(shortcuts);
+      unregisterShortcuts = c.registerShortcuts(shortcuts, owner: component.id);
+    }
+    if (old.controller != c) {
       old.controller.removeListener(update);
       c.addListener(update);
       wasOpen = c.open;
@@ -379,6 +428,7 @@ class _Menu extends State<SdkMenu> {
   @override
   void dispose() {
     unregisterShortcuts?.call();
+    unregisterTriggerKey?.call();
     _clearAnchors();
     scrollLock.release();
     if (kIsWeb) modalLayer.release();
@@ -486,6 +536,11 @@ class _Menu extends State<SdkMenu> {
           type: ButtonType.button,
           attributes: {
             'aria-haspopup': 'menu',
+            if (component.triggerShortcut case final keys? when keys.isNotEmpty)
+              'aria-keyshortcuts': ariaKeyshortcuts(
+                keys,
+                apple: appleShortcuts,
+              ),
             'aria-expanded': (c.open && activeId == triggerId).toString(),
             if (c.open) 'aria-controls': popupId(sheet ? c.path.length : 0),
             'tabindex': '${component.triggerTabIndex}',
@@ -828,10 +883,12 @@ class SdkMenuTrigger extends StatefulComponent {
     required this.controller,
     required this.child,
     this.payload,
+    this.shortcut,
     this.disabled = false,
   });
   final String id, menuId;
   final Object? payload;
+  final String? shortcut;
   final bool disabled;
   final SdkMenuController controller;
   final Component child;
@@ -841,7 +898,17 @@ class SdkMenuTrigger extends StatefulComponent {
 
 class _MenuTriggerState extends State<SdkMenuTrigger> {
   final node = GlobalNodeKey<web.HTMLElement>();
-  void Function()? unregister;
+  void Function()? unregister, unregisterKey;
+  void bindKey() {
+    unregisterKey?.call();
+    unregisterKey = _bindMenuTrigger(
+      component.controller,
+      component.shortcut,
+      component.menuId,
+      () => node.currentNode,
+      () => (key: component.id, payload: component.payload),
+    );
+  }
 
   MenuAgentTrigger? resolve() =>
       kIsWeb && !component.disabled && canUsePopupTrigger(node.currentNode)
@@ -851,6 +918,7 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
   @override
   void initState() {
     super.initState();
+    bindKey();
     unregister = component.controller.registerAgentTrigger(
       resolve,
       owner: component.menuId,
@@ -861,6 +929,10 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
   @override
   void didUpdateComponent(SdkMenuTrigger old) {
     super.didUpdateComponent(old);
+    if (old.controller != component.controller ||
+        old.menuId != component.menuId ||
+        old.shortcut != component.shortcut)
+      bindKey();
     if (old.controller == component.controller &&
         old.menuId == component.menuId)
       return;
@@ -875,6 +947,7 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
   @override
   void dispose() {
     unregister?.call();
+    unregisterKey?.call();
     super.dispose();
   }
 
@@ -892,6 +965,8 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
         attributes: {
           'data-menu-owner': w.menuId,
           'aria-haspopup': 'menu',
+          if (w.shortcut case final keys? when keys.isNotEmpty)
+            'aria-keyshortcuts': ariaKeyshortcuts(keys, apple: appleShortcuts),
           'aria-expanded': '$expanded',
           if (expanded) 'aria-controls': '${w.menuId}-popup',
         },

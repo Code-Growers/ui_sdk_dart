@@ -10,7 +10,8 @@ enum MenuModality { pointer, modal, nonmodal }
 
 enum MenuEntryKind { action, checkbox, radio, submenu, separator }
 
-typedef MenuAgentTrigger = ({Object key, Object? payload});
+typedef MenuTriggerTarget = ({Object key, Object? payload});
+typedef MenuAgentTrigger = MenuTriggerTarget;
 
 class MenuEntry {
   const MenuEntry(
@@ -126,7 +127,7 @@ class SdkMenuController with ControllerNotifications {
     }
     _timer?.cancel();
     _typeahead.reset();
-    for (final update in _shortcutUpdates.toList()) update();
+    _refreshShortcuts();
     notifyListeners();
   }
 
@@ -469,9 +470,44 @@ class SdkMenuController with ControllerNotifications {
     await _activate(e, MenuReason.item);
   }
 
+  final _shortcutTriggers =
+      <
+        ({
+          String keys,
+          String? owner,
+          bool Function() available,
+          MenuTriggerTarget Function() target,
+        })
+      >[];
+
+  /// Declares an opener in its menu's registry while the trigger is mounted.
+  void Function() registerShortcutTrigger(
+    String keys, {
+    String? owner,
+    required bool Function() available,
+    required MenuTriggerTarget Function() target,
+  }) {
+    final trigger = (
+      keys: keys,
+      owner: owner,
+      available: available,
+      target: target,
+    );
+    _shortcutTriggers.add(trigger);
+    _refreshShortcuts();
+    return () {
+      if (_shortcutTriggers.remove(trigger)) _refreshShortcuts();
+    };
+  }
+
+  void _refreshShortcuts() {
+    for (final update in _shortcutUpdates.toList()) update();
+  }
+
   void Function() registerShortcuts(
     SdkShortcutRegistry registry, {
     String? scope,
+    String? owner,
   }) {
     final removers = <void Function()>[];
     void visit(List<MenuEntry> items) {
@@ -504,6 +540,31 @@ class SdkMenuController with ControllerNotifications {
       for (final remove in removers) remove();
       removers.clear();
       visit(entries);
+      for (final trigger in _shortcutTriggers.where(
+        (trigger) => trigger.owner == owner,
+      )) {
+        removers.add(
+          registry.register(
+            ShortcutBinding(
+              trigger.keys,
+              () => withChangeSource(ChangeSource.keyboard, () {
+                if (open) {
+                  setOpen(false, reason: MenuReason.shortcut);
+                } else {
+                  final target = trigger.target();
+                  triggerFrom(
+                    target.key,
+                    payload: target.payload,
+                    reason: MenuReason.shortcut,
+                  );
+                }
+              }),
+              scope: scope,
+              when: trigger.available,
+            ),
+          ),
+        );
+      }
     }
 
     refresh();
@@ -587,6 +648,7 @@ class SdkMenuController with ControllerNotifications {
 
   void dispose() {
     _agentTriggers.clear();
+    _shortcutTriggers.clear();
     for (final remove in _shortcutCleanup.toList()) remove();
     _clearAnnouncements();
     _timer?.cancel();

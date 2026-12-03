@@ -41,18 +41,9 @@ class _ShortcutHost extends State<SdkShortcutHost> {
   }).toJS;
 
   bool available() {
-    final modal =
-        web.document.activeElement?.closest(':modal') ??
-        web.document.querySelector(':modal');
     final anchors =
         component.anchors?.call() ?? [?owner.currentNode?.parentElement];
-    return anchors.any(
-      (anchor) =>
-          anchor.isConnected &&
-          composedClosest(anchor, 'dialog:not([open]),[inert],[hidden]') ==
-              null &&
-          (modal == null || composedClosest(anchor, ':modal') == modal),
-    );
+    return anchors.any(shortcutAnchorActive);
   }
 
   @override
@@ -76,6 +67,15 @@ class _ShortcutHost extends State<SdkShortcutHost> {
     span(key: owner, attributes: {'hidden': ''}, []),
     ?component.child,
   ]);
+}
+
+bool shortcutAnchorActive(web.Element anchor) {
+  final modal =
+      web.document.activeElement?.closest(':modal') ??
+      web.document.querySelector(':modal');
+  return anchor.isConnected &&
+      composedClosest(anchor, 'dialog:not([open]),[inert],[hidden]') == null &&
+      (modal == null || composedClosest(anchor, ':modal') == modal);
 }
 
 bool get appleShortcuts =>

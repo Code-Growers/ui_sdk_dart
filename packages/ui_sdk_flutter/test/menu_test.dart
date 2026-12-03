@@ -7,6 +7,81 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'primary and detached menu trigger shortcuts toggle with the opener payload',
+    (tester) async {
+      final events = <MenuReason>[];
+      final c = SdkMenuController(const [
+        MenuEntry('one', 'One'),
+      ], onOpenChange: (event) => events.add(event.reason));
+      var shortcut = 'ctrl+d', disabled = false, root = true;
+      late StateSetter update;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => StatefulBuilder(
+              builder: (_, setState) {
+                update = setState;
+                return Column(
+                  children: [
+                    if (root)
+                      SdkMenu(
+                        label: 'Commands',
+                        controller: c,
+                        triggerShortcut: 'ctrl+p',
+                        payload: 'primary',
+                        modality: MenuModality.modal,
+                      ),
+                    SdkMenuTrigger(
+                      controller: c,
+                      shortcut: shortcut,
+                      payload: 'detached',
+                      disabled: disabled,
+                      child: const Text('More'),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(key);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+      }
+
+      await press(LogicalKeyboardKey.keyP);
+      expect(c.payload, 'primary');
+      expect(c.active, 'one');
+      await press(LogicalKeyboardKey.keyP);
+      expect(c.open, isFalse);
+      await press(LogicalKeyboardKey.keyD);
+      expect(c.payload, 'detached');
+      await press(LogicalKeyboardKey.keyD);
+      expect(c.open, isFalse);
+      update(() => shortcut = 'ctrl+m');
+      await tester.pumpAndSettle();
+      await press(LogicalKeyboardKey.keyD);
+      expect(c.open, isFalse);
+      update(() => disabled = true);
+      await tester.pumpAndSettle();
+      await press(LogicalKeyboardKey.keyM);
+      update(() {
+        disabled = false;
+        root = false;
+      });
+      await tester.pumpAndSettle();
+      await press(LogicalKeyboardKey.keyM);
+      expect(c.open, isFalse);
+      expect(events, List.filled(4, MenuReason.shortcut));
+    },
+  );
+
   testWidgets('menu item shortcuts follow mounted triggers across routes', (
     tester,
   ) async {

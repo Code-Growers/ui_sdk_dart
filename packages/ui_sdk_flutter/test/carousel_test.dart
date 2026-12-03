@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,57 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   for (final measured in [false, true]) {
+    testWidgets(
+      'desktop dragging pages without activating the pressed slide (measured=$measured)',
+      (tester) async {
+        final taps = <int>[];
+        final c = CarouselController(slideCount: 4, variableSize: measured);
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: SizedBox(
+                width: 200,
+                child: SdkCarousel(
+                  label: 'Slides',
+                  controller: c,
+                  slideExtent: (_) => 200,
+                  slideBuilder: (i) => GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => taps.add(i),
+                    child: Text('Slide $i'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final view = measured
+            ? find.byType(SingleChildScrollView)
+            : find.byType(PageView);
+        await tester.tapAt(
+          tester.getCenter(view),
+          kind: PointerDeviceKind.mouse,
+        );
+        expect(taps, [0]);
+        for (final (page, kind) in [
+          (1, PointerDeviceKind.mouse),
+          (2, PointerDeviceKind.stylus),
+        ]) {
+          final start = tester.getCenter(view) + const Offset(70, 0);
+          final gesture = await tester.startGesture(start, kind: kind);
+          await gesture.moveBy(const Offset(-35, 0));
+          await tester.pump(const Duration(milliseconds: 80));
+          await gesture.moveBy(const Offset(-130, 0));
+          await tester.pump(const Duration(milliseconds: 250));
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(c.page, page);
+          expect(taps, [0]);
+        }
+      },
+    );
     testWidgets(
       'keyboard paging transfers slide focus and leaves controls outside the viewport alone (measured=$measured)',
       (tester) async {

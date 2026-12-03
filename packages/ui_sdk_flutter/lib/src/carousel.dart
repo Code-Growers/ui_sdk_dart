@@ -256,6 +256,18 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     );
   }
 
+  ScrollBehavior get viewportBehavior {
+    final inherited = ScrollConfiguration.of(context);
+    return inherited.copyWith(
+      dragDevices: {
+        ...inherited.dragDevices,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.invertedStylus,
+      },
+    );
+  }
+
   Widget measuredViewport() {
     WidgetsBinding.instance.addPostFrameCallback((_) => measure());
     slideKeys.removeWhere((key, _) => key >= c.slideCount);
@@ -266,29 +278,37 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       },
       child: NotificationListener<ScrollNotification>(
         onNotification: onScroll,
-        child: SingleChildScrollView(
-          controller: scroll,
-          scrollDirection: c.vertical ? Axis.vertical : Axis.horizontal,
-          physics: c.drag ? null : const NeverScrollableScrollPhysics(),
-          child: Flex(
-            direction: c.vertical ? Axis.vertical : Axis.horizontal,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final i in List.generate(
-                c.visibleSlideCount,
-                (index) =>
-                    c.slideAtTrackIndex(index, origin: loopMotion?.originPage),
-              ))
-                SizeChangedLayoutNotifier(
-                  key: ValueKey(i),
-                  child: SizedBox(
-                    key: slideKeys.putIfAbsent(i, GlobalKey.new),
-                    width: c.vertical ? null : widget.slideExtent?.call(i),
-                    height: c.vertical ? widget.slideExtent?.call(i) : null,
-                    child: slide(i),
-                  ),
-                ),
-            ],
+        child: ScrollConfiguration(
+          behavior: viewportBehavior,
+          child: SingleChildScrollView(
+            controller: scroll,
+            scrollDirection: c.vertical ? Axis.vertical : Axis.horizontal,
+            physics: c.drag ? null : const NeverScrollableScrollPhysics(),
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context),
+              child: Flex(
+                direction: c.vertical ? Axis.vertical : Axis.horizontal,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final i in List.generate(
+                    c.visibleSlideCount,
+                    (index) => c.slideAtTrackIndex(
+                      index,
+                      origin: loopMotion?.originPage,
+                    ),
+                  ))
+                    SizeChangedLayoutNotifier(
+                      key: ValueKey(i),
+                      child: SizedBox(
+                        key: slideKeys.putIfAbsent(i, GlobalKey.new),
+                        width: c.vertical ? null : widget.slideExtent?.call(i),
+                        height: c.vertical ? widget.slideExtent?.call(i) : null,
+                        child: slide(i),
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -595,6 +615,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                         : NotificationListener<ScrollNotification>(
                             onNotification: onScroll,
                             child: PageView.builder(
+                              scrollBehavior: viewportBehavior,
                               controller: pages,
                               scrollDirection: c.vertical
                                   ? Axis.vertical

@@ -9,6 +9,54 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'fragment navigation restores a vetoed panel and reveals an accepted match',
+    (tester) async {
+      final original = web.window.location.href;
+      addTearDown(() => web.window.history.replaceState(null, '', original));
+      final c = CollapsibleController();
+      final causes = <DisclosureReason>[];
+      var veto = true;
+      tester.pumpComponent(
+        SdkCollapsible(
+          id: 'find-panel',
+          controller: c,
+          hiddenUntilFound: true,
+          trigger: .text('Details'),
+          content: div([
+            span(id: 'vetoed-target', [.text('First match')]),
+            span(id: 'accepted-target', [.text('Second match')]),
+          ]),
+          onChange: (event) {
+            causes.add(event.reason);
+            if (veto) event.cancel();
+          },
+        ),
+      );
+      await pumpEventQueue();
+      final panel = web.document.getElementById('find-panel')!;
+      Future<void> navigate(String target, int expectedRequests) async {
+        web.window.location.hash = target;
+        for (var i = 0; i < 80 && causes.length < expectedRequests; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
+        await pumpEventQueue();
+        expect(causes.length, expectedRequests);
+      }
+
+      await navigate('vetoed-target', 1);
+      expect(c.isOpen, false);
+      expect(panel.getAttribute('hidden'), 'until-found');
+      veto = false;
+      await navigate('accepted-target', 2);
+      expect(c.isOpen, true);
+      expect(panel.hasAttribute('hidden'), false);
+      expect(causes, [
+        DisclosureReason.findInPage,
+        DisclosureReason.findInPage,
+      ]);
+    },
+  );
   for (final closeFirst in [false, true]) {
     testClient(
       'exit measures rows added with the close (close first: $closeFirst)',

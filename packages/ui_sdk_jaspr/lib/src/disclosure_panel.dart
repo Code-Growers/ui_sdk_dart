@@ -49,6 +49,7 @@ class DisclosurePanel extends StatefulComponent {
 class _PanelState extends State<DisclosurePanel> {
   final node = GlobalNodeKey<web.HTMLElement>();
   web.ResizeObserver? observer;
+  web.MutationObserver? hiddenObserver;
   web.HTMLElement? observed;
   bool changing = false;
   int revision = 0;
@@ -105,6 +106,7 @@ class _PanelState extends State<DisclosurePanel> {
     final panel = node.currentNode;
     if (panel == null) {
       observer?.disconnect();
+      hiddenObserver?.disconnect();
       observed = null;
       return;
     }
@@ -113,17 +115,39 @@ class _PanelState extends State<DisclosurePanel> {
       writeSize(panel, '${panel.scrollHeight}px', '${panel.scrollWidth}px');
     }
 
+    void restoreHiddenState() {
+      if (!mounted || component.open || changing) return;
+      final hidden = panel.getAttribute('hidden');
+      if (component.hiddenUntilFound && hidden != 'until-found') {
+        // The browser removes hidden after a match, even if opening was vetoed.
+        panel.setAttribute('hidden', 'until-found');
+      } else if (!component.hiddenUntilFound && hidden == 'until-found') {
+        panel.setAttribute('hidden', '');
+      }
+    }
+
     if (observed != panel) {
       observer?.disconnect();
+      hiddenObserver?.disconnect();
       observed = panel;
+      hiddenObserver = web.MutationObserver(restoreHiddenState.toJS)
+        ..observe(
+          panel,
+          web.MutationObserverInit(
+            attributes: true,
+            attributeFilter: ['hidden'.toJS].toJS,
+          ),
+        );
       observer = web.ResizeObserver((() => measure()).toJS)..observe(panel);
     }
+    restoreHiddenState();
     measure();
   }
 
   @override
   void dispose() {
     observer?.disconnect();
+    hiddenObserver?.disconnect();
     super.dispose();
   }
 

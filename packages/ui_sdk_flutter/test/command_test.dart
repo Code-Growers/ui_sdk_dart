@@ -118,7 +118,9 @@ void main() {
     );
     tester.testTextInput.updateEditingValue(composing);
     await tester.pump();
-    expect(c.query, isEmpty);
+    expect(c.query, 'bui');
+    expect(c.filterQuery, isEmpty);
+    expect(c.results, hasLength(2));
     tester.testTextInput.updateEditingValue(
       composing.copyWith(composing: TextRange.empty),
     );
@@ -130,7 +132,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     c.dispose();
     semantics.dispose();
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('pending action announces once its first second elapses', (
     tester,

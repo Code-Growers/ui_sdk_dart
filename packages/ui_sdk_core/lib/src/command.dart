@@ -4,6 +4,7 @@ import 'text_match.dart';
 import 'shortcuts.dart';
 import 'ranked_groups.dart';
 import 'list_input_step.dart';
+import 'list_composition.dart';
 import 'dart:async';
 import 'action.dart';
 import 'change_request.dart';
@@ -134,12 +135,17 @@ class CommandController with ControllerNotifications {
     });
   }
 
-  void syncQuery(String text) {
+  void syncQuery(String text, {bool composing = false}) {
+    final hold =
+        composing || _queryRequest.isRequesting && _composingFrom != null;
     _queryRequest.sync(() {
+      _composingFrom = hold ? _composingFrom ?? _query : null;
       _query = text;
-      if (!controlledValue) _settle();
-      if (_stack.isEmpty && source != null && source!.query != text)
-        source!.setQuery(text);
+      if (!hold) {
+        if (!controlledValue) _settle();
+        if (_stack.isEmpty && source != null && source!.query != text)
+          source!.setQuery(text);
+      }
       notifyListeners();
     });
   }
@@ -196,12 +202,14 @@ class CommandController with ControllerNotifications {
   final Object Function(CommandItem item, String query)? filterItem;
   final bool autoHighlight, loop;
   final FutureOr<void> Function(String value)? onAction;
-  final void Function(ValueChange<String, CommandReason>)? onQueryChange;
+  final void Function(QueryChange<CommandReason>)? onQueryChange;
   final void Function(ValueChange<List<String>, CommandReason>)? onPagesChange;
   final void Function(ValueChange<String?, CommandReason>)? onValueChange;
   final _stack = <(CommandItem, String)>[];
   List<String> get pages => List.unmodifiable(_stack.map((v) => v.$1.value));
   String _query;
+  String? _composingFrom;
+  String get filterQuery => _composingFrom ?? _query;
   String get query => _query;
   String? _active;
   String? get active => _active;
@@ -210,7 +218,7 @@ class CommandController with ControllerNotifications {
   Object? error(String value) => _actions[value]?.error;
   num _matchScore(CommandItem item, String needle) {
     if (filterItem case final custom?) {
-      final match = custom(item, query);
+      final match = custom(item, filterQuery);
       return switch (match) {
         num score => score,
         bool keep => keep ? 1 : 0,
@@ -241,7 +249,7 @@ class CommandController with ControllerNotifications {
 
   /// Each named group ranks by its best match. Ungrouped commands rank separately.
   List<MapEntry<String?, List<CommandItem>>> get resultGroups {
-    final trimmed = query.trim();
+    final trimmed = filterQuery.trim();
     final source =
         _stack.lastOrNull?.$1.children ??
         (trimmed.isEmpty ? emptyItems : null) ??
@@ -271,18 +279,32 @@ class CommandController with ControllerNotifications {
   void _settle() => _active = autoHighlight
       ? results.where((i) => !i.disabled).firstOrNull?.value
       : null;
-  bool search(String text, {CommandReason reason = CommandReason.input}) {
-    if (text == query) return false;
-    final change = ValueChange(text, reason);
-    return _queryRequest.run(
+  bool search(
+    String text, {
+    CommandReason reason = CommandReason.input,
+    bool composing = false,
+  }) {
+    final held = _composingFrom;
+    final commit = held != null && !composing;
+    if (text == query && !commit) return false;
+    _composingFrom = composing ? held ?? query : null;
+    final change = QueryChange(text, reason, composing: composing);
+    final accepted = _queryRequest.run(
       () {
         onQueryChange?.call(change);
-        return !change.cancelled;
+        return !change.cancelled || commit && text == query;
       },
       () {
-        if (!controlledQuery) syncQuery(text);
+        if (!controlledQuery || commit && text == query)
+          syncQuery(text, composing: composing);
       },
     );
+    if (!accepted) _composingFrom = held;
+    return accepted;
+  }
+
+  void endComposition(String text) {
+    if (_composingFrom != null || text != query) search(text);
   }
 
   bool highlight(String? value) {
@@ -415,6 +437,7 @@ class CommandController with ControllerNotifications {
       () {
         if (controlledPages) return;
         final (page, prior) = _stack.removeLast();
+        _composingFrom = null;
         if (!controlledQuery) _query = prior;
         if (!controlledValue) _active = page.value;
         notifyListeners();
@@ -502,6 +525,7 @@ class CommandController with ControllerNotifications {
         () {
           if (controlledPages) return;
           _stack.add((item, query));
+          _composingFrom = null;
           if (!controlledQuery) _query = '';
           if (!controlledValue) _settle();
           notifyListeners();

@@ -5,6 +5,33 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'controlled command IME edits keep the prior results until committed',
+    () {
+      late CommandController c;
+      final changes = <(String, bool)>[];
+      c = CommandController(
+        const [CommandItem('old', 'London'), CommandItem('new', '東京')],
+        controlledQuery: true,
+        onQueryChange: (event) {
+          changes.add((event.value, event.composing));
+          c.syncQuery(event.value);
+        },
+      );
+      c.search('Lon');
+      c.search('東', composing: true);
+      expect(c.query, '東');
+      expect(c.filterQuery, 'Lon');
+      expect(c.active, 'old');
+      expect(c.results.single.value, 'old');
+      c.endComposition('東');
+      c.endComposition('東');
+      expect(c.filterQuery, '東');
+      expect(c.active, 'new');
+      expect(changes, [('Lon', false), ('東', true), ('東', false)]);
+    },
+  );
+
+  test(
     'editor navigation pages by enabled commands and leaves caret keys alone',
     () {
       final command = CommandController([

@@ -6,6 +6,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'control.dart';
 import 'list_results_status.dart';
+import 'list_composition.dart';
 import 'shortcuts.dart' show appleShortcuts;
 
 class SdkCommand extends StatefulWidget {
@@ -43,9 +44,16 @@ class _Command extends State<SdkCommand> {
   bool get composing =>
       editor.value.composing.isValid && !editor.value.composing.isCollapsed;
 
+  bool _heldComposition = false;
   void edit() {
-    if (composing || editor.text == c.query) return;
-    c.search(editor.text);
+    final held = isDeferredListEdit(editor.value);
+    final commit = _heldComposition && !held;
+    _heldComposition = held;
+    if (commit) {
+      c.endComposition(editor.text);
+    } else if (editor.text != c.query) {
+      c.search(editor.text, composing: held);
+    }
     if (editor.text != c.query) sync();
   }
 
@@ -170,7 +178,7 @@ class _Command extends State<SdkCommand> {
         ],
         if (c.status == AsyncOptionsStatus.loading)
           Semantics(
-            liveRegion: c.query.trim().isEmpty,
+            liveRegion: c.filterQuery.trim().isEmpty,
             child: Text(widget.loadingLabel),
           )
         else if (c.status == AsyncOptionsStatus.error)
@@ -196,7 +204,7 @@ class _Command extends State<SdkCommand> {
           c.status == AsyncOptionsStatus.error
               ? null
               : (
-                  query: c.query,
+                  query: c.filterQuery,
                   count: c.results.length,
                   loading: c.status == AsyncOptionsStatus.loading,
                 ),

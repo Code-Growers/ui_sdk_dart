@@ -11,6 +11,38 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'command editor reports provisional text and settles the list on commit',
+    (tester) async {
+      final changes = <(String, bool)>[];
+      final c = CommandController(const [
+        CommandItem('old', 'London'),
+        CommandItem('new', '東京'),
+      ], onQueryChange: (event) => changes.add((event.value, event.composing)));
+      tester.pumpComponent(
+        SdkCommand(id: 'tools', label: 'Commands', controller: c),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('tools-search') as web.HTMLInputElement;
+      editor.value = '東';
+      editor.dispatchEvent(
+        web.InputEvent(
+          'input',
+          web.InputEventInit(data: '東', isComposing: true),
+        ),
+      );
+      await pumpEventQueue();
+      expect(c.query, '東');
+      expect(web.document.getElementById('tools-command-old'), isNotNull);
+      editor.dispatchEvent(web.Event('compositionend'));
+      await pumpEventQueue();
+      expect(web.document.getElementById('tools-command-old'), isNull);
+      expect(c.active, 'new');
+      expect(changes, [('東', true), ('東', false)]);
+    },
+  );
+
   for (final combo in [true, false]) {
     final kind = combo ? 'combobox' : 'autocomplete';
     testClient('$kind only consumes PageDown when its list is open', (

@@ -43,7 +43,11 @@ class SdkCommand extends StatelessComponent {
           '$id-command-${Uri.encodeComponent(value)}';
       void edit(web.Event event) {
         final field = event.target as web.HTMLInputElement;
-        c.search(field.value);
+        if (event.type == 'compositionend') {
+          c.endComposition(field.value);
+        } else {
+          c.search(field.value, composing: isDeferredListInput(event));
+        }
         if (field.value != c.query) field.value = c.query;
       }
 
@@ -96,9 +100,7 @@ class SdkCommand extends StatelessComponent {
               if (c.active != null) 'aria-activedescendant': itemId(c.active!),
             },
             events: {
-              'input': (e) {
-                if (!isComposingInput(e)) edit(e);
-              },
+              'input': edit,
               'compositionend': edit,
               'keydown': (event) {
                 final e = event as web.KeyboardEvent;
@@ -159,7 +161,7 @@ class SdkCommand extends StatelessComponent {
           ),
           if (c.status == AsyncOptionsStatus.loading)
             div(
-              attributes: {if (c.query.trim().isEmpty) 'role': 'status'},
+              attributes: {if (c.filterQuery.trim().isEmpty) 'role': 'status'},
               [.text(loadingLabel)],
             )
           else if (c.status == AsyncOptionsStatus.error)
@@ -181,7 +183,7 @@ class SdkCommand extends StatelessComponent {
             c.status == AsyncOptionsStatus.error
                 ? null
                 : (
-                    query: c.query,
+                    query: c.filterQuery,
                     count: c.results.length,
                     loading: c.status == AsyncOptionsStatus.loading,
                   ),

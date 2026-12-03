@@ -146,6 +146,9 @@ void main() {
       expect(c.open, false);
 
       focused = false;
+      final caretBefore = caret;
+      c.openTrigger(signal: PopupOpenSignal()..cancel());
+      expect((focused, text, caret), (false, '@Ada ', caretBefore));
       expect(c.openTrigger(), isNotNull);
       expect(focused, true);
       expect(text, '@Ada @');
@@ -224,6 +227,46 @@ void main() {
       c.move(-1);
       expect(c.active, 'grace');
       c.dispose();
+    },
+  );
+
+  test(
+    'cancelling a trigger menu opening preserves the trigger and query in the editor',
+    () async {
+      final editor = TokenInputController();
+      final changes = <bool>[];
+      final c = TriggerMenuController(editor, const [
+        TriggerDefinition('@'),
+        TriggerDefinition('/'),
+      ], onOpenChange: (e) => changes.add(e.value));
+      final expired = PopupOpenSignal()..cancel();
+      expect(
+        await c.openTrigger(
+          signal: expired,
+          reason: TriggerMenuReason.shortcut,
+        ),
+        TriggerMenuReason.shortcut,
+      );
+      expect(editor.label, isEmpty);
+      expect(changes, isEmpty);
+      final old = PopupOpenSignal();
+      final first = c.openTrigger(signal: old);
+      editor.insert([const TokenText('Ada')]);
+      final cancel = PopupOpenSignal();
+      expect(c.openTrigger(signal: cancel), same(first));
+      await c.openTrigger(trigger: '/', signal: expired);
+      expect(editor.label, '@Ada');
+      expect(c.open, isTrue);
+      cancel.cancel();
+      expect(c.open, isFalse);
+      expect(editor.label, '@Ada');
+      final second = c.openTrigger();
+      old.cancel();
+      expect(c.open, isTrue);
+      expect(editor.label, '@Ada');
+      expect(await first, TriggerMenuReason.imperative);
+      c.dispose();
+      expect(await second, TriggerMenuReason.unmount);
     },
   );
 

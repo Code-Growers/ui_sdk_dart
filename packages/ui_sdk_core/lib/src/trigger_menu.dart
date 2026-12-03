@@ -1,5 +1,6 @@
 import 'observation.dart';
-import 'action.dart' show popupResultFuture;
+import 'action.dart'
+    show PopupOpenSignal, popupResultFuture, popupSessionResult;
 import 'dart:async';
 import 'dart:math' as math;
 import 'change_request.dart';
@@ -352,12 +353,16 @@ class TriggerMenuController with ControllerNotifications {
   }
 
   /// Inserts the trigger at the caret when needed and follows the disclosure
-  /// until it closes. An unavailable trigger returns null.
+  /// until it closes. A pre-cancelled [signal] leaves the editor alone and
+  /// resolves with [reason]. An unavailable trigger returns null.
   Future<TriggerMenuReason>? openTrigger({
     String? trigger,
     TriggerMenuReason reason = TriggerMenuReason.imperative,
+    PopupOpenSignal? signal,
   }) {
     if (_disposed) return null;
+    if (signal?.cancelled == true)
+      return popupResultFuture(Future.value(reason));
     final char = trigger ?? rules.firstOrNull?.trigger;
     if (char == null || !rules.any((rule) => rule.trigger == char)) return null;
     if (match?.rule.trigger != char) {
@@ -375,7 +380,12 @@ class TriggerMenuController with ControllerNotifications {
     }
     if (match?.rule.trigger != char) return null;
     final session = _session ??= Completer<TriggerMenuReason>();
-    return popupResultFuture(session.future);
+    return popupSessionResult(
+      session,
+      signal: signal,
+      requestClose: () =>
+          withChangeSource(ChangeSource.programmatic, () => setOpen(false)),
+    );
   }
 
   /// Updates text and selection from a platform text field as one menu update.

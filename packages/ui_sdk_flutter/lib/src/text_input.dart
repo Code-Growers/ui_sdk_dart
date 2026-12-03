@@ -82,18 +82,46 @@ class _InputState extends State<SdkInput> {
   late final editor = TextEditingController(text: widget.controller.value);
   final ownFocus = FocusNode();
   final field = GlobalKey<FormFieldState<String>>();
-  bool resetting = false;
+  bool resetting = false, applyingEdit = false;
   bool get disabled => widget.disabled || inheritedDisabled;
   void sync() {
     final value = widget.controller.value;
     if (!resetting && field.currentState?.value != value)
       field.currentState?.didChange(value);
-    if (editor.text != value)
+    if (!applyingEdit && editor.text != value)
       editor.value = TextEditingValue(
         text: value,
         selection: TextSelection.collapsed(offset: value.length),
       );
   }
+
+  // EditableText calls formatters when composition commits even if the text
+  // stays the same. onChanged only reports changes to the text itself.
+  late final formatter = TextInputFormatter.withFunction((previous, next) {
+    final composing = next.composing.isValid && !next.composing.isCollapsed;
+    final source = currentChangeSource;
+    applyingEdit = true;
+    try {
+      withChangeSource(
+        source == ChangeSource.programmatic ? ChangeSource.keyboard : source,
+        () => widget.controller.setValue(
+          next.text,
+          reason: InputReason.input,
+          composing: composing,
+        ),
+      );
+    } finally {
+      applyingEdit = false;
+    }
+    final value = widget.controller.value;
+    if (composing || next.text == value) return next;
+    final caret = (next.selection.start - next.text.length + value.length)
+        .clamp(0, value.length);
+    return TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: caret),
+    );
+  });
 
   @override
   void initState() {
@@ -145,22 +173,7 @@ class _InputState extends State<SdkInput> {
                   ? TextInputType.multiline
                   : TextInputType.text,
               onSubmitted: widget.onSubmitted,
-              onChanged: (value) {
-                final source = currentChangeSource;
-                withChangeSource(
-                  source == ChangeSource.programmatic
-                      ? ChangeSource.keyboard
-                      : source,
-                  () => widget.controller.setValue(
-                    value,
-                    reason: InputReason.input,
-                    composing:
-                        editor.value.composing.isValid &&
-                        !editor.value.composing.isCollapsed,
-                  ),
-                );
-                sync();
-              },
+              inputFormatters: [formatter],
             ),
           ),
         ),

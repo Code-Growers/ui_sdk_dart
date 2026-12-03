@@ -7,6 +7,48 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final multiline in [false, true]) {
+    testClient(
+      'composition retains a vetoed draft and restores the caret at commit (multiline=$multiline)',
+      (tester) async {
+        final requests = <(String, bool)>[];
+        final c = InputController(
+          initial: 'ad',
+          onChange: (event) {
+            requests.add((event.value, event.composing));
+            if (event.value.contains('1')) event.cancel();
+          },
+        );
+        tester.pumpComponent(
+          SdkInput(id: 'ime', controller: c, multiline: multiline),
+        );
+        await pumpEventQueue();
+        final el = web.document.getElementById('ime')!;
+        final area = multiline ? el as web.HTMLTextAreaElement : null;
+        final input = multiline ? null : el as web.HTMLInputElement;
+        area?.value = 'ax1d';
+        input?.value = 'ax1d';
+        area?.setSelectionRange(3, 3);
+        input?.setSelectionRange(3, 3);
+        el.dispatchEvent(
+          web.InputEvent(
+            'input',
+            web.InputEventInit(isComposing: true, bubbles: true),
+          ),
+        );
+        await pumpEventQueue();
+        expect(c.value, 'ad');
+        expect(area?.value ?? input!.value, 'ax1d');
+        el.dispatchEvent(
+          web.Event('compositionend', web.EventInit(bubbles: true)),
+        );
+        expect(area?.value ?? input!.value, 'ad');
+        expect(area?.selectionStart ?? input!.selectionStart, 1);
+        expect(requests, [('ax1d', true), ('ax1d', false)]);
+      },
+    );
+  }
+
   testClient(
     'descriptions and only matching field errors name a native invalid input',
     (tester) async {

@@ -98,7 +98,9 @@ class _InputState extends State<SdkInput> {
   String get message => component.multiline
       ? (node as web.HTMLTextAreaElement).validationMessage
       : (node as web.HTMLInputElement).validationMessage;
+  String? composingDraft;
   void sync() {
+    composingDraft = null;
     if (kIsWeb && node != null) {
       final v = component.controller.value;
       if (component.multiline) {
@@ -146,6 +148,7 @@ class _InputState extends State<SdkInput> {
     super.didUpdateComponent(old);
     observe();
     if (old.controller != component.controller) {
+      composingDraft = null;
       old.controller.removeListener(sync);
       component.controller.addListener(sync);
     }
@@ -162,6 +165,39 @@ class _InputState extends State<SdkInput> {
       web.window.removeEventListener('pagehide', hide);
     }
     super.dispose();
+  }
+
+  void edit(web.Event event) {
+    final w = component, c = w.controller;
+    final el = event.currentTarget as web.HTMLElement;
+    final area = w.multiline ? el as web.HTMLTextAreaElement : null;
+    final input = w.multiline ? null : el as web.HTMLInputElement;
+    final text = area?.value ?? input!.value;
+    final composing = isComposingInput(event);
+    composingDraft = null;
+    if (!w.disabled && !w.readOnly) {
+      source.run(
+        event,
+        () => c.setValue(text, reason: InputReason.input, composing: composing),
+      );
+    }
+    if (text != c.value) {
+      if (composing && !w.disabled && !w.readOnly) {
+        composingDraft = text;
+      } else {
+        final selection = area?.selectionStart ?? input?.selectionStart;
+        sync();
+        if (selection != null) {
+          final caret = (selection - text.length + c.value.length).clamp(
+            0,
+            c.value.length,
+          );
+          area?.setSelectionRange(caret, caret);
+          input?.setSelectionRange(caret, caret);
+        }
+      }
+    }
+    w.onValidityChange?.call(message);
   }
 
   @override
@@ -206,22 +242,8 @@ class _InputState extends State<SdkInput> {
           }
         },
       'invalid': (_) => w.onInvalid?.call(message),
-      'input': (e) {
-        final text = w.multiline
-            ? (e.currentTarget as web.HTMLTextAreaElement).value
-            : (e.currentTarget as web.HTMLInputElement).value;
-        if (!w.disabled && !w.readOnly)
-          source.run(
-            e,
-            () => c.setValue(
-              text,
-              reason: InputReason.input,
-              composing: isComposingInput(e),
-            ),
-          );
-        if (text != c.value) sync();
-        w.onValidityChange?.call(message);
-      },
+      'input': edit,
+      'compositionend': edit,
     };
     if (w.multiline)
       return textarea(
@@ -231,14 +253,14 @@ class _InputState extends State<SdkInput> {
         attributes: attrs,
         disabled: w.disabled,
         events: events,
-        [.text(c.value)],
+        [.text(composingDraft ?? c.value)],
       );
     return input(
       key: editorKey,
       id: w.id,
       name: w.name,
       type: w.type,
-      value: c.value,
+      value: composingDraft ?? c.value,
       disabled: w.disabled,
       attributes: attrs,
       events: events,

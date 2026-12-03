@@ -4,6 +4,55 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final controlled in [false, true]) {
+    testWidgets(
+      'an IME keeps its rejected draft until commit (controlled=$controlled)',
+      (tester) async {
+        final requests = <(String, bool)>[];
+        late final InputController c;
+        c = InputController(
+          initial: 'ad',
+          controlled: controlled,
+          onChange: (event) {
+            requests.add((event.value, event.composing));
+            if (event.value.contains('1')) {
+              event.cancel();
+            } else if (controlled) {
+              c.syncValue(event.value);
+            }
+          },
+        );
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: SdkInput(controller: c, label: 'Name'),
+          ),
+        );
+        final field = find.byType(EditableText);
+        await tester.showKeyboard(field);
+        final editor = tester.widget<EditableText>(field).controller;
+        const draft = TextEditingValue(
+          text: 'ax1d',
+          composing: TextRange(start: 1, end: 3),
+          selection: TextSelection.collapsed(offset: 3),
+        );
+        tester.testTextInput.updateEditingValue(draft);
+        await tester.pump();
+        expect(c.value, 'ad');
+        expect(editor.value, draft);
+        tester.testTextInput.updateEditingValue(
+          draft.copyWith(composing: TextRange.empty),
+        );
+        await tester.pump();
+        expect(editor.text, 'ad');
+        expect(editor.selection.baseOffset, 1);
+        expect(requests, [('ax1d', true), ('ax1d', false)]);
+        await tester.enterText(field, 'ada');
+        expect(c.value, 'ada');
+      },
+    );
+  }
+
   testWidgets(
     'text and textarea placeholders follow edits, owner updates and privacy',
     (tester) async {

@@ -1,10 +1,13 @@
 import 'virtual_list.dart';
+import 'disclosure_panel.dart';
+
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'controller_view.dart';
 
 class SdkTree extends StatefulWidget {
@@ -14,11 +17,15 @@ class SdkTree extends StatefulWidget {
     required this.label,
     this.rowBuilder,
     this.keepMounted = false,
+    this.duration = Duration.zero,
     this.viewportExtent,
   });
   final double? viewportExtent;
   final TreeController controller;
   final bool keepMounted;
+
+  /// Expansion and collapse duration for nested groups.
+  final Duration duration;
   final String label;
   final Widget Function(TreeItem item, bool focused)? rowBuilder;
   @override
@@ -120,6 +127,7 @@ class _TreeState extends State<SdkTree> {
       ),
     );
     return Column(
+      key: ValueKey(value),
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -192,20 +200,19 @@ class _TreeState extends State<SdkTree> {
             ),
           ),
         ),
-        if (window == null &&
-            item.branch &&
-            (controller.isExpanded(value) || widget.keepMounted))
-          Offstage(
-            offstage: !controller.isExpanded(value),
-            child: ExcludeFocus(
-              excluding: !controller.isExpanded(value),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final child in item.children!) row(child, depth + 1),
-                ],
-              ),
+        if (window == null && item.branch)
+          DisclosurePanel(
+            key: ValueKey(value),
+            open: controller.isExpanded(value),
+            keepMounted: widget.keepMounted,
+            duration: widget.duration,
+            focusTrigger: focus.requestFocus,
+            builder: (_) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final child in item.children!) row(child, depth + 1),
+              ],
             ),
           ),
       ],

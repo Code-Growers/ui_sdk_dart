@@ -1,4 +1,4 @@
-import 'part_styles.dart';
+import 'disclosure_panel.dart';
 import 'dom_observation.dart'
     show observationRootName, nativeObservationSections;
 import 'virtual_list.dart';
@@ -62,10 +62,6 @@ class _TreeState extends State<SdkTree> {
   @override
   void initState() {
     super.initState();
-    if (kIsWeb)
-      context.binding.addPostFrameCallback(() {
-        if (mounted) ensureHiddenPartsStyle(observationRoot.currentNode);
-      });
     if (component.viewportExtent != null) window = TreeWindow(c);
     c.addListener(restoreCollapsedFocus);
   }
@@ -185,40 +181,25 @@ class _TreeState extends State<SdkTree> {
             component.rowBuilder?.call(node) ?? Component.text(node.label),
           ],
         ),
-        if (window == null &&
-            node.branch &&
-            (c.isExpanded(v) ||
-                component.keepMounted ||
-                component.hiddenUntilFound))
-          div(
-            attributes: {
-              'role': 'group',
-              'data-slot': 'tree-group',
-              if (!c.isExpanded(v))
-                'hidden': component.hiddenUntilFound ? 'until-found' : '',
-            },
-            events: {
-              if (component.hiddenUntilFound)
-                'beforematch': (_) {
-                  final toOpen = {...c.expanded, v};
-                  var ancestor = web.document
-                      .getElementById(id(v))
-                      ?.parentElement
-                      ?.closest('[role=treeitem]');
-                  while (ancestor != null) {
-                    final key = ancestor.getAttribute('data-value');
-                    if (key != null) toOpen.add(key);
-                    ancestor = ancestor.parentElement?.closest(
-                      '[role=treeitem]',
-                    );
-                  }
-                  c.setExpanded(toOpen, reason: TreeReason.findInPage);
-                },
-            },
-            [
+        if (window == null && node.branch)
+          DisclosurePanel(
+            key: ValueKey(v),
+            id: '${id(v)}:group',
+            slot: 'tree-group',
+            attributes: const {'role': 'group'},
+            open: c.isExpanded(v),
+            keepMounted: component.keepMounted,
+            hiddenUntilFound: component.hiddenUntilFound,
+            animateOnToggle: true,
+            focusTrigger: () =>
+                (web.document.getElementById(id(v)) as web.HTMLElement?)?.focus(
+                  web.FocusOptions(preventScroll: true),
+                ),
+            onReveal: () => c.revealBranch(v, reason: TreeReason.findInPage),
+            builder: () => Component.fragment([
               for (final (i, n) in node.children!.indexed)
                 row(n, depth + 1, i + 1, node.children!.length),
-            ],
+            ]),
           ),
       ],
     );

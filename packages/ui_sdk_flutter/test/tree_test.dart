@@ -4,6 +4,45 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'a nested branch reverses its collapse while keeping its child mounted',
+    (tester) async {
+      final tree = TreeController(
+        treeFromPaths(['src/widget']),
+        expanded: ['src'],
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => Center(
+            child: SdkTree(
+              label: 'Files',
+              controller: tree,
+              duration: const Duration(milliseconds: 200),
+            ),
+          ),
+        ),
+      );
+      final child = find.text('widget');
+      final original = tester.element(child);
+      final transition = find
+          .ancestor(of: child, matching: find.byType(SizeTransition))
+          .first;
+      final height = tester.getSize(transition).height;
+      tree.setExpanded([]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getSize(transition).height, closeTo(height / 2, 1));
+      expect(tester.element(child), original);
+      tree.revealBranch('src');
+      await tester.pumpAndSettle();
+      expect(tester.element(child), original);
+      expect(tester.getSize(transition).height, height);
+      tree.setExpanded([]);
+      await tester.pumpAndSettle();
+      expect(child, findsNothing);
+    },
+  );
   testWidgets('virtual tree moves its window to the keyboard target', (
     tester,
   ) async {

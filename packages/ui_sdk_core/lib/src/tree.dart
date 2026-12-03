@@ -481,6 +481,15 @@ class TreeController with ControllerNotifications {
       },
   };
 
+  /// Opens a branch and its ancestors as a single cancellable expansion.
+  bool revealBranch(
+    String value, {
+    TreeReason reason = TreeReason.imperative,
+  }) =>
+      containsItem(value) &&
+      item(value).branch &&
+      setExpanded({...expanded, ..._ancestors(value), value}, reason: reason);
+
   bool toggleBranch(String v, {TreeReason reason = TreeReason.indicatorPress}) {
     if (isDisabled(v) || !item(v).branch) return false;
     if (loadChildren != null &&

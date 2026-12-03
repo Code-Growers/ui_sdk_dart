@@ -6,8 +6,92 @@ import 'dart:async';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
+import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'tree group retains its child through exit, restores focus, and reopens the same node',
+    (tester) async {
+      final tree = TreeController(
+        treeFromPaths(['src/widget']),
+        expanded: ['src'],
+      );
+      final css = web.HTMLStyleElement()
+        ..textContent = """
+      @keyframes group-exit { from {opacity:1} to {opacity:0} }
+      [data-slot=tree-group][data-ending-style] { animation:group-exit 10s linear }
+    """;
+      web.document.head!.append(css);
+      addTearDown(() => css.remove());
+      tester.pumpComponent(
+        SdkTree(id: 'animated', label: 'Files', controller: tree),
+      );
+      await pumpEventQueue();
+      final branch = web.document.getElementById('animated-src')!;
+      final child = web.document.getElementById(
+        'animated-src%2Fwidget',
+      ) as web.HTMLElement;
+      final group = branch.querySelector('[role=group]') as web.HTMLElement;
+      expect(group.style.getPropertyValue('--tree-group-height'), 'auto');
+      child.focus();
+      tree.setExpanded([]);
+      await pumpEventQueue();
+      expect(web.document.activeElement, branch);
+      expect(child.isConnected, true);
+      expect(group.hasAttribute('inert'), true);
+      expect(group.getAnimations().toDart, isNotEmpty);
+      tree.revealBranch('src');
+      await pumpEventQueue();
+      expect(web.document.getElementById(child.id), child);
+      expect(group.hasAttribute('inert'), false);
+      tree.setExpanded([]);
+      await pumpEventQueue();
+      group.getAnimations().toDart.single.finish();
+      await pumpEventQueue();
+      expect(child.isConnected, false);
+    },
+  );
+
+  testClient(
+    'a vetoed fragment match keeps the tree branch hidden and findable',
+    (tester) async {
+      final original = web.window.location.href;
+      addTearDown(() => web.window.history.replaceState(null, '', original));
+      var veto = true;
+      final reasons = <TreeReason>[];
+      final tree = TreeController(
+        treeFromPaths(['src/first', 'src/second']),
+        onExpand: (change) {
+          reasons.add(change.reason);
+          if (veto) change.cancel();
+        },
+      );
+      tester.pumpComponent(
+        SdkTree(
+          id: 'findtree',
+          label: 'Files',
+          controller: tree,
+          hiddenUntilFound: true,
+        ),
+      );
+      await pumpEventQueue();
+      final group = web.document.querySelector('[data-slot=tree-group]')!;
+      for (final (i, label) in ['first', 'second'].indexed) {
+        // The DOM id contains an encoded slash. Encode the id for the fragment.
+        web.window.location.hash = Uri.encodeComponent('findtree-src%2F$label');
+        for (var n = 0; n < 80 && reasons.length <= i; n++) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
+        await pumpEventQueue();
+        expect(reasons.length, i + 1);
+        expect(group.getAttribute('hidden'), veto ? 'until-found' : null);
+        expect(tree.isExpanded('src'), !veto);
+        veto = false;
+      }
+      expect(reasons, [TreeReason.findInPage, TreeReason.findInPage]);
+    },
+  );
+
   testClient('kept tree groups follow expansion under a display utility', (
     tester,
   ) async {

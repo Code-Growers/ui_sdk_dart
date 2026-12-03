@@ -116,6 +116,7 @@ class TreeController with ControllerNotifications {
     this.onExpand,
     this.onCheck,
     this.onAction,
+    this.onActionWithDetails,
     this.pendingAnnouncement = 'Loading',
     this.onHighlight,
     this.loadChildren,
@@ -286,6 +287,8 @@ class TreeController with ControllerNotifications {
       checkable;
   final TreeChange? onSelect, onExpand, onCheck;
   final FutureOr<void> Function(String value)? onAction;
+  final FutureOr<void> Function(String value, ActionDetails details)?
+  onActionWithDetails;
   final String pendingAnnouncement;
   final _announcementListeners = <void Function(TreeAnnouncement)>{};
 
@@ -310,13 +313,16 @@ class TreeController with ControllerNotifications {
   Object? actionError(String value) => _actions[value]?.error;
   String get announcement => _announced.isEmpty ? '' : pendingAnnouncement;
 
-  void _act(String value) {
-    final handler = onAction;
-    if (handler == null) return;
+  void _act(String value, ActionInput input) {
+    if (onAction == null && onActionWithDetails == null) return;
+    final details = ActionDetails(input);
     final action = _actions.putIfAbsent(value, ButtonAction.new);
     unawaited(
-      action.press(
-        () => handler(value),
+      action.pressAll(
+        (track) {
+          track(onAction?.call(value));
+          track(onActionWithDetails?.call(value, details));
+        },
         changed: () {
           if (_actions[value] != action) return;
           _timers.remove(value)?.cancel();
@@ -979,6 +985,7 @@ class TreeController with ControllerNotifications {
     bool shift = false,
     bool modifier = false,
     void Function()? requestFocus,
+    ActionInput input = const ActionInput(),
   }) {
     final from = active;
     focus(v);
@@ -993,13 +1000,14 @@ class TreeController with ControllerNotifications {
     );
     if (expandOnPress && item(v).branch)
       toggleBranch(v, reason: TreeReason.itemPress);
-    _act(v);
+    _act(v, input);
   }
 
   /// Handles a tree key. When an arrow waits for lazy children, [stillFocused]
   /// lets the renderer confirm the requesting row still owns focus.
   bool key(
     String key, {
+    ActionInput input = const ActionInput(),
     bool rtl = false,
     bool alt = false,
     bool fieldsetDisabled = false,
@@ -1074,7 +1082,7 @@ class TreeController with ControllerNotifications {
       }, reason: TreeReason.navigation);
       return true;
     } else if (key == 'Enter' && !modifier) {
-      press(v, shift: shift, modifier: modifier);
+      press(v, shift: shift, modifier: modifier, input: input);
       return true;
     } else if (key == ' ' && !_typeahead.active(now)) {
       if (checkable) {

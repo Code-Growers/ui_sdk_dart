@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'row actions report pointer, keyboard, and semantics activation',
+    (tester) async {
+      final actions = <ActionDetails>[];
+      final tree = TreeController([
+        TreeItem('a', 'Row'),
+      ], onActionWithDetails: (_, details) => actions.add(details));
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => SdkTree(label: 'Files', controller: tree),
+        ),
+      );
+      final row = find.text('Row');
+      await tester.tap(row);
+      await tester.pump();
+      expect(actions.single.source, ChangeSource.touch);
+      expect(actions.single.input.event, isA<TapUpDetails>());
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(actions.last.source, ChangeSource.keyboard);
+      expect(actions.last.input.shift, isTrue);
+      expect(actions.last.input.event, isA<KeyEvent>());
+      final node = tester.getSemantics(find.bySemanticsLabel('Row'));
+      node.owner!.performAction(node.id, SemanticsAction.tap);
+      await tester.pump();
+      expect(actions.last.source, ChangeSource.virtual);
+      expect(actions.last.input.event, isNull);
+      expect(actions, hasLength(3));
+    },
+  );
+
   testWidgets(
     'tree discovery includes mounted rows and searches into collapsed folders',
     (tester) async {

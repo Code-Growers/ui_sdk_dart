@@ -13,6 +13,8 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'controller_view.dart';
+import 'control.dart'
+    show activationInput, activationSource, withActivationSource;
 
 class SdkTree extends StatefulWidget {
   const SdkTree({
@@ -153,19 +155,23 @@ class _TreeState extends State<SdkTree> {
         event.character;
     final requestingController = controller;
     if (key == null ||
-        !requestingController.key(
-          key,
-          rtl: Directionality.of(context) == TextDirection.rtl,
-          alt: keyboard.isAltPressed,
-          fieldsetDisabled: fieldsetDisabled,
-          stillFocused: () =>
-              mounted &&
-              !fieldsetDisabled &&
-              requestingController == controller &&
-              focus.hasFocus,
-          shift: keyboard.isShiftPressed,
-          modifier: keyboard.isMetaPressed || keyboard.isControlPressed,
-          elapsed: clock.elapsed,
+        !withActivationSource(
+          ChangeSource.keyboard,
+          () => requestingController.key(
+            key,
+            input: activationInput(event),
+            rtl: Directionality.of(context) == TextDirection.rtl,
+            alt: keyboard.isAltPressed,
+            fieldsetDisabled: fieldsetDisabled,
+            stillFocused: () =>
+                mounted &&
+                !fieldsetDisabled &&
+                requestingController == controller &&
+                focus.hasFocus,
+            shift: keyboard.isShiftPressed,
+            modifier: keyboard.isMetaPressed || keyboard.isControlPressed,
+            elapsed: clock.elapsed,
+          ),
         ))
       return KeyEventResult.ignored;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -182,13 +188,17 @@ class _TreeState extends State<SdkTree> {
     final selected = controller.isSelected(value),
         focused = focus.hasFocus && controller.active == value;
     final check = controller.checkState(value);
-    void activate() {
+    void activate(ChangeSource source, [TapUpDetails? event]) {
       focus.requestFocus();
       final keyboard = HardwareKeyboard.instance;
-      controller.press(
-        value,
-        shift: keyboard.isShiftPressed,
-        modifier: keyboard.isMetaPressed || keyboard.isControlPressed,
+      withActivationSource(
+        source,
+        () => controller.press(
+          value,
+          input: activationInput(event),
+          shift: keyboard.isShiftPressed,
+          modifier: keyboard.isMetaPressed || keyboard.isControlPressed,
+        ),
       );
     }
 
@@ -231,7 +241,7 @@ class _TreeState extends State<SdkTree> {
           expanded: item.branch ? controller.isExpanded(value) : null,
           checked: controller.checkable ? check == CheckState.checked : null,
           mixed: controller.checkable ? check == CheckState.mixed : null,
-          onTap: enabled ? activate : null,
+          onTap: enabled ? () => activate(ChangeSource.virtual) : null,
           onExpand: item.branch && enabled && !controller.isExpanded(value)
               ? () => controller.toggleBranch(value)
               : null,
@@ -249,7 +259,10 @@ class _TreeState extends State<SdkTree> {
           child: ExcludeSemantics(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: enabled ? activate : null,
+              onTapUp: enabled
+                  ? (details) =>
+                        activate(activationSource(details.kind), details)
+                  : null,
               child: Padding(
                 padding: EdgeInsetsDirectional.only(start: 16.0 * depth),
                 child: Row(

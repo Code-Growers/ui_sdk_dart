@@ -10,6 +10,36 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient('row action details retain their input event and its modifiers', (
+    tester,
+  ) async {
+    final actions = <ActionDetails>[];
+    final tree = TreeController([
+      TreeItem('a', 'File'),
+    ], onActionWithDetails: (_, details) => actions.add(details));
+    tester.pumpComponent(
+      SdkTree(id: 'files', label: 'Files', controller: tree),
+    );
+    await pumpEventQueue();
+    final row = web.document.getElementById('files-a')!;
+    final click = web.MouseEvent(
+      'click',
+      web.MouseEventInit(bubbles: true, shiftKey: true),
+    );
+    row.querySelector('[data-tree-row]')!.dispatchEvent(click);
+    expect(actions.single.input.event, same(click));
+    expect(actions.single.input.shift, isTrue);
+    expect(actions.single.source, ChangeSource.programmatic);
+    final enter = web.KeyboardEvent(
+      'keydown',
+      web.KeyboardEventInit(key: 'Enter', bubbles: true),
+    );
+    withChangeSource(ChangeSource.agent, () => row.dispatchEvent(enter));
+    expect(actions.last.input.event, same(enter));
+    expect(actions.last.source, ChangeSource.agent);
+    expect(actions, hasLength(2));
+  });
+
   testClient(
     'snapshots list mounted tree rows in DOM order while queries include collapsed data',
     (tester) async {

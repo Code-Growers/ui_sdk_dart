@@ -5,6 +5,34 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'tree action details survive asynchronous work and share pending state',
+    () async {
+      final work = Completer<void>();
+      final actions = <ActionDetails>[];
+      final tree = TreeController(
+        [TreeItem('a', 'Row')],
+        onActionWithDetails: (_, details) async {
+          await work.future;
+          actions.add(details);
+        },
+      );
+      final event = Object();
+      withChangeSource(
+        ChangeSource.agent,
+        () => tree.press('a', input: ActionInput(event: event)),
+      );
+      expect(tree.pending('a'), isTrue);
+      tree.press('a');
+      work.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(actions.single.source, ChangeSource.agent);
+      expect(actions.single.input.event, same(event));
+      expect(tree.pending('a'), isFalse);
+      tree.dispose();
+    },
+  );
+
+  test(
     'observed expansion waits for children and respects cancellation',
     () async {
       final results = <Completer<List<TreeItem>>>[];

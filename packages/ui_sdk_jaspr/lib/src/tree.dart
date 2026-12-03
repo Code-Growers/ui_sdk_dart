@@ -20,6 +20,7 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 import 'controller_view.dart';
+import 'input_source.dart';
 
 class SdkTree extends StatefulComponent {
   const SdkTree({
@@ -57,6 +58,7 @@ class SdkTree extends StatefulComponent {
 }
 
 class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
+  final input = InputSource();
   final observationRoot = GlobalNodeKey<web.HTMLElement>();
   @override
   web.HTMLElement? get fieldsetControl => observationRoot.currentNode;
@@ -159,6 +161,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
   @override
   void initState() {
     super.initState();
+    if (kIsWeb) input.attach();
     if (kIsWeb && component.rowBuilder != null)
       context.binding.addPostFrameCallback(bindLabelLinks);
     if (component.viewportExtent != null) window = TreeWindow(c);
@@ -188,6 +191,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
 
   @override
   void dispose() {
+    if (kIsWeb) input.dispose();
     linkObserver?.disconnect();
     window?.dispose();
     c.removeListener(syncActiveFocus);
@@ -252,7 +256,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
           if (!disabled || c.focusableWhenDisabled) c.focus(v);
         },
         'blur': (_) => c.cancelPendingNavigation(),
-        'keydown': (e) {
+        'keydown': (e) => InputSource.run(e, () {
           final k = e as web.KeyboardEvent;
           if (k.defaultPrevented || k.isComposing) return;
           final root = k.currentTarget as web.HTMLElement;
@@ -283,6 +287,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
           final requestingController = c;
           if (requestingController.key(
             k.key,
+            input: InputSource.actionInput(k),
             alt: k.altKey,
             fieldsetDisabled: fieldsetDisabled,
             stillFocused: () =>
@@ -301,7 +306,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
             k.preventDefault();
             k.stopPropagation();
           }
-        },
+        }),
       },
       [
         div(
@@ -338,11 +343,15 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
                 return;
               }
               final k = e as web.MouseEvent;
-              c.press(
-                v,
-                shift: k.shiftKey,
-                modifier: k.metaKey || k.ctrlKey,
-                requestFocus: focusRow,
+              InputSource.run(
+                e,
+                () => c.press(
+                  v,
+                  input: InputSource.actionInput(e),
+                  shift: k.shiftKey,
+                  modifier: k.metaKey || k.ctrlKey,
+                  requestFocus: focusRow,
+                ),
               );
             },
           },

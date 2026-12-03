@@ -11,6 +11,104 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  Future<void> waitUntil(bool Function() ready) async {
+    for (var i = 0; i < 200 && !ready(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(ready(), true);
+  }
+
+  for (final accordion in [false, true]) {
+    testClient(
+      'opening paints the starting style and reversing keeps the current opacity (accordion=$accordion)',
+      (tester) async {
+        final completed = <bool>[];
+        final css = web.HTMLStyleElement()
+          ..textContent = """
+        .disclosure-motion [data-slot="accordion-panel"], .disclosure-motion [data-slot="collapsible-panel"] {transition:opacity 10s linear; opacity:1}
+        .disclosure-motion [data-starting-style], .disclosure-motion [data-ending-style] {opacity:0}
+      """;
+        web.document.head!.append(css);
+        addTearDown(() => css.remove());
+        tester.pumpComponent(
+          div(classes: 'disclosure-motion', [
+            if (accordion)
+              SdkAccordion(
+                id: 'transition',
+                controller: AccordionController(['a']),
+                keepMounted: true,
+                triggerBuilder: (_, _) => .text('Details'),
+                panelBuilder: (_) => .text('Body'),
+                onItemChangeComplete: (_, open) => completed.add(open),
+              )
+            else
+              SdkCollapsible(
+                id: 'transition',
+                trigger: .text('Details'),
+                content: .text('Body'),
+                onOpenChangeComplete: completed.add,
+              ),
+          ]),
+        );
+        await pumpEventQueue();
+        final trigger = web.document.querySelector(
+          '.disclosure-motion [aria-expanded]',
+        ) as web.HTMLElement;
+        web.HTMLElement? panel() => web.document.getElementById(
+          accordion ? 'transition-a-panel' : 'transition',
+        ) as web.HTMLElement?;
+        final startOpacity = Completer<String>();
+        final observer =
+            web.MutationObserver(
+              (() {
+                final el = panel();
+                if (!startOpacity.isCompleted &&
+                    el?.hasAttribute('data-starting-style') == true) {
+                  startOpacity.complete(
+                    web.window.getComputedStyle(el!).opacity,
+                  );
+                }
+              }).toJS,
+            )..observe(
+              trigger.parentElement!.closest('.disclosure-motion')!,
+              web.MutationObserverInit(
+                attributes: true,
+                childList: true,
+                subtree: true,
+              ),
+            );
+        addTearDown(() => observer.disconnect());
+        trigger.click();
+        expect(
+          await startOpacity.future.timeout(const Duration(seconds: 2)),
+          '0',
+        );
+        final el = panel()!;
+        await waitUntil(() => !el.hasAttribute('data-starting-style'));
+        final opening = el.getAnimations().toDart.single;
+        opening.currentTime = 5000.toJS;
+        double opacity() =>
+            double.parse(web.window.getComputedStyle(el).opacity);
+        expect(opacity(), closeTo(0.5, 0.1));
+        trigger.click();
+        await waitUntil(() => el.hasAttribute('data-ending-style'));
+        expect(opacity(), closeTo(0.5, 0.1));
+        expect(completed, isEmpty);
+        trigger.click();
+        await waitUntil(
+          () =>
+              el.hasAttribute('data-open') &&
+              !el.hasAttribute('data-starting-style'),
+        );
+        expect(opacity(), closeTo(0.5, 0.1));
+        el.getAnimations().toDart.single.finish();
+        await waitUntil(() => completed.isNotEmpty);
+        expect(completed, [true]);
+        expect(opacity(), 1);
+      },
+    );
+  }
+
   for (final accordion in [false, true]) {
     testClient(
       'an initially open panel skips its opening animation and a later opening plays it (accordion=$accordion)',

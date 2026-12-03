@@ -159,7 +159,7 @@ class _Collapsible extends State<SdkCollapsible>
             DisclosurePanel(
               id: w.id,
               slot: 'collapsible-panel',
-              animateOnMount: false,
+              animateOnToggle: true,
               open: root.open,
               keepMounted: w.keepMounted,
               hiddenUntilFound: w.hiddenUntilFound,

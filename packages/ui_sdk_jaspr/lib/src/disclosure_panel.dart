@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/js_interop.dart';
@@ -67,13 +69,13 @@ class DisclosurePanel extends StatefulComponent {
     required this.hiddenUntilFound,
     required this.builder,
     this.attributes = const {},
-    this.animateOnMount = true,
+    this.animateOnToggle = false,
     this.onReveal,
     this.focusTrigger,
     this.onComplete,
   });
   final String id, slot;
-  final bool open, keepMounted, hiddenUntilFound, animateOnMount;
+  final bool open, keepMounted, hiddenUntilFound, animateOnToggle;
   final Component Function() builder;
   final Map<String, String> attributes;
   final void Function()? onReveal, focusTrigger;
@@ -90,6 +92,7 @@ class _PanelState extends State<DisclosurePanel> {
   bool changing = false, matchPending = false, showingMatch = false;
   int revision = 0;
   int? initialFrame;
+  void Function()? cancelStartingFrame;
   ({String height, String width})? exitSize;
   ({int height, int width})? previousContent;
 
@@ -129,6 +132,52 @@ class _PanelState extends State<DisclosurePanel> {
     }
   }
 
+  Future<void> startOpening(web.HTMLElement panel) {
+    final before = <(web.Element?, String)>{};
+    bool panelWasMoving = false;
+    List<web.CSSTransition> transitions() => panel
+        .getAnimations(web.GetAnimationsOptions(subtree: true))
+        .toDart
+        .where((a) => a.isA<web.CSSTransition>())
+        .cast<web.CSSTransition>()
+        .toList();
+    (web.Element?, String) property(web.CSSTransition transition) => (
+      (transition.effect as web.KeyframeEffect?)?.target,
+      transition.transitionProperty,
+    );
+    for (final transition in transitions()) {
+      final key = property(transition);
+      before.add(key);
+      if (key.$1 == panel) panelWasMoving = true;
+    }
+    panel.setAttribute('data-starting-style', '');
+    if (!panelWasMoving) {
+      // Jump to the starting style while leaving existing child transitions alone.
+      for (final transition in transitions()) {
+        if (!before.contains(property(transition))) transition.finish();
+      }
+    }
+    final painted = Completer<void>();
+    Timer? timer;
+    void finish() {
+      cancelStartingFrame = null;
+      panel.removeAttribute('data-starting-style');
+      painted.complete();
+    }
+
+    final frame = web.window.requestAnimationFrame(
+      ((num _) {
+        timer = Timer(Duration.zero, finish);
+      }).toJS,
+    );
+    cancelStartingFrame = () {
+      web.window.cancelAnimationFrame(frame);
+      timer?.cancel();
+      finish();
+    };
+    return painted.future;
+  }
+
   void reveal() {
     if (component.open || component.onReveal == null) return;
     setState(() => matchPending = true);
@@ -140,7 +189,7 @@ class _PanelState extends State<DisclosurePanel> {
   @override
   void initState() {
     super.initState();
-    if (!kIsWeb || !component.open || component.animateOnMount) return;
+    if (!kIsWeb || !component.open || !component.animateOnToggle) return;
     initialFrame = web.window.requestAnimationFrame(
       ((num _) {
         initialFrame = null;
@@ -156,6 +205,7 @@ class _PanelState extends State<DisclosurePanel> {
   void didUpdateComponent(DisclosurePanel old) {
     super.didUpdateComponent(old);
     if (old.open == component.open || !kIsWeb) return;
+    cancelStartingFrame?.call();
     showingMatch = component.open && matchPending;
     stopWatchingInert?.call();
     final panel = node.currentNode;
@@ -199,6 +249,10 @@ class _PanelState extends State<DisclosurePanel> {
         finishOpeningMotion(panel);
         writeSize(panel, 'auto', 'auto');
       } else {
+        if (component.open && component.animateOnToggle) {
+          await startOpening(panel);
+          if (!mounted || current != revision) return;
+        }
         await waitForElementMotion(panel);
       }
     }
@@ -257,6 +311,7 @@ class _PanelState extends State<DisclosurePanel> {
 
   @override
   void dispose() {
+    cancelStartingFrame?.call();
     if (initialFrame case final frame?) web.window.cancelAnimationFrame(frame);
     stopWatchingInert?.call();
     observer?.disconnect();
@@ -281,6 +336,7 @@ class _PanelState extends State<DisclosurePanel> {
               "${w.attributes['style'] ?? ''};--${w.slot}-height:${size.height};--${w.slot}-width:${size.width}",
         'data-slot': w.slot,
         if (w.open) 'data-open': '' else 'data-closed': '',
+        if (cancelStartingFrame != null) 'data-starting-style': '',
         if (changing && !w.open) 'data-ending-style': '',
         if (changing && !w.open && exitInert ||
             ownerInert && node.currentNode?.hasAttribute('inert') == true)

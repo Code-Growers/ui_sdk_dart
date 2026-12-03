@@ -137,7 +137,7 @@ class _AccordionState extends State<SdkAccordion>
         DisclosurePanel(
           id: '$stem-panel',
           slot: 'accordion-panel',
-          animateOnMount: false,
+          animateOnToggle: true,
           open: open,
           keepMounted: keepMounted,
           hiddenUntilFound: find,

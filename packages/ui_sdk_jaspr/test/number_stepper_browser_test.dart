@@ -1,11 +1,62 @@
 @TestOn('browser')
 library;
 
+import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'each step button reports its own availability and points to the editor',
+    (tester) async {
+      final c = NumberInputController(initial: 0, min: 0, max: 5);
+      late StateSetter update;
+      var owner = c, blocked = true;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return SdkNumberInput(
+              id: 'qty',
+              label: 'Quantity',
+              controller: owner,
+              incrementDisabled: blocked,
+              required: true,
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLButtonElement button(String slot) =>
+          web.document.querySelector('[data-slot=number-input-$slot]')!
+              as web.HTMLButtonElement;
+      final up = button('increment'), down = button('decrement');
+      expect(up.disabled, true);
+      expect(up.hasAttribute('data-at-bound'), false);
+      expect(down.hasAttribute('data-at-bound'), true);
+      expect(up.tabIndex, -1);
+      expect(up.getAttribute('aria-controls'), 'qty');
+      expect(up.getAttribute('aria-disabled'), 'true');
+      up.click();
+      expect(c.value, 0);
+      update(() => blocked = false);
+      await pumpEventQueue();
+      button('increment').click();
+      expect(c.value, 1);
+      final readOnly = NumberInputController(initial: 2, readOnly: true);
+      update(() => owner = readOnly);
+      await pumpEventQueue();
+      final readonly = button('decrement');
+      expect(readonly.disabled, false);
+      expect(readonly.getAttribute('aria-disabled'), 'true');
+      expect(readonly.hasAttribute('data-readonly'), true);
+      expect(readonly.hasAttribute('data-required'), true);
+      readonly.click();
+      expect(readOnly.value, 2);
+    },
+  );
+
   testClient(
     'pointer modality determines the first step, focus and cancellation',
     (tester) async {

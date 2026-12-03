@@ -21,6 +21,8 @@ class SdkNumberInput extends StatefulWidget {
     this.onSaved,
     this.validator,
     this.requiredMessage = "Enter a number.",
+    this.incrementDisabled = false,
+    this.decrementDisabled = false,
     this.incrementLabel = 'Increase',
     this.decrementLabel = 'Decrease',
     this.scrubLabel,
@@ -29,7 +31,7 @@ class SdkNumberInput extends StatefulWidget {
   }) : assert(pixelsPerStep > 0);
   final NumberInputController controller;
   final String label, incrementLabel, decrementLabel;
-  final bool required;
+  final bool required, incrementDisabled, decrementDisabled;
   final FormFieldSetter<double>? onSaved;
   final FormFieldValidator<double>? validator;
   final String requiredMessage;
@@ -126,9 +128,13 @@ class _NumberState extends State<SdkNumberInput> {
     buttonBounds = null;
   }
 
+  bool slotDisabled(int direction) =>
+      direction > 0 ? widget.incrementDisabled : widget.decrementDisabled;
+
   Widget button(int direction) {
     final owner = c;
-    final enabled = !disabled && owner.canStep(direction);
+    final enabled =
+        !slotDisabled(direction) && !disabled && owner.canStep(direction);
     final reason = direction > 0
         ? NumberInputReason.incrementPress
         : NumberInputReason.decrementPress;
@@ -139,64 +145,72 @@ class _NumberState extends State<SdkNumberInput> {
           reason: reason,
         ) &&
         owner.canStep(direction);
-    return SdkActionControl(
-      label: direction > 0 ? widget.incrementLabel : widget.decrementLabel,
-      button: true,
-      pointerActivation: false,
-      activate: enabled
-          ? () {
-              step(HardwareKeyboard.instance.isShiftPressed);
-              owner.endInteraction(only: reason);
-            }
-          : null,
-      child: Builder(
-        builder: (context) => DirectDragSurface(
-          claimRelease: true,
-          start: (event) {
-            if (press != null || !enabled || !owner.canStep(direction))
-              return false;
-            final source = activationSource(event.kind),
-                large = HardwareKeyboard.instance.isShiftPressed;
-            final box = context.findRenderObject() as RenderBox;
-            buttonBounds = MatrixUtils.transformRect(
-              box.getTransformTo(null),
-              Offset.zero & box.size,
-            );
-            pressedDirection = direction;
-            final held = press = RepeatPress(
-              deferTap:
-                  source == ChangeSource.touch || source == ChangeSource.pen,
-              disabled: () => !mounted || disabled || !owner.canStep(direction),
-              step: () => withActivationSource(source, () => step(large)),
-            );
-            finishPress = (cancelled) {
-              press = null;
-              finishPress = null;
-              pressedDirection = null;
-              buttonBounds = null;
-              withActivationSource(source, () {
-                held.end(
-                  cancelled: cancelled,
-                  tap: () => step(HardwareKeyboard.instance.isShiftPressed),
-                );
+    return ExcludeFocusTraversal(
+      child: SdkActionControl(
+        focusableWhenDisabled:
+            owner.readOnly && !disabled && !slotDisabled(direction),
+        label: direction > 0 ? widget.incrementLabel : widget.decrementLabel,
+        button: true,
+        pointerActivation: false,
+        activate: enabled
+            ? () {
+                step(HardwareKeyboard.instance.isShiftPressed);
                 owner.endInteraction(only: reason);
-              });
-            };
-            if (source == ChangeSource.mouse) node.requestFocus();
-            held.start();
-            return true;
-          },
-          move: (event) {
-            if (pressedDirection != direction) return false;
-            press?.inside = buttonBounds?.contains(event.position) ?? false;
-            return event.kind == PointerDeviceKind.mouse;
-          },
-          end: (cancelled) {
-            if (pressedDirection == direction) finishPress?.call(cancelled);
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(direction > 0 ? '+' : '−'),
+              }
+            : null,
+        child: Builder(
+          builder: (context) => DirectDragSurface(
+            claimRelease: true,
+            start: (event) {
+              if (press != null || !enabled || !owner.canStep(direction))
+                return false;
+              final source = activationSource(event.kind),
+                  large = HardwareKeyboard.instance.isShiftPressed;
+              final box = context.findRenderObject() as RenderBox;
+              buttonBounds = MatrixUtils.transformRect(
+                box.getTransformTo(null),
+                Offset.zero & box.size,
+              );
+              pressedDirection = direction;
+              final held = press = RepeatPress(
+                deferTap:
+                    source == ChangeSource.touch || source == ChangeSource.pen,
+                disabled: () =>
+                    !mounted ||
+                    disabled ||
+                    slotDisabled(direction) ||
+                    !owner.canStep(direction),
+                step: () => withActivationSource(source, () => step(large)),
+              );
+              finishPress = (cancelled) {
+                press = null;
+                finishPress = null;
+                pressedDirection = null;
+                buttonBounds = null;
+                withActivationSource(source, () {
+                  held.end(
+                    cancelled: cancelled,
+                    tap: () => step(HardwareKeyboard.instance.isShiftPressed),
+                  );
+                  owner.endInteraction(only: reason);
+                });
+              };
+              if (source == ChangeSource.mouse) node.requestFocus();
+              held.start();
+              return true;
+            },
+            move: (event) {
+              if (pressedDirection != direction) return false;
+              press?.inside = buttonBounds?.contains(event.position) ?? false;
+              return event.kind == PointerDeviceKind.mouse;
+            },
+            end: (cancelled) {
+              if (pressedDirection == direction) finishPress?.call(cancelled);
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(direction > 0 ? '+' : '−'),
+            ),
           ),
         ),
       ),

@@ -115,13 +115,16 @@ class NumberInputController with ControllerNotifications {
     );
   }
 
+  bool atBound(int direction, {NumberStep size = NumberStep.normal}) {
+    final current = value;
+    if (current == null || direction == 0) return false;
+    return direction > 0
+        ? current >= _upper(size == NumberStep.small ? smallStep : step)
+        : current <= min;
+  }
+
   bool canStep(int direction, {NumberStep size = NumberStep.normal}) =>
-      direction != 0 &&
-      !locked &&
-      (value == null ||
-          (direction > 0
-              ? value! < _upper(size == NumberStep.small ? smallStep : step)
-              : value! > min));
+      direction != 0 && !locked && !atBound(direction, size: size);
   String _normalized(String raw) {
     final s = format.symbols;
     var text = raw.trim();

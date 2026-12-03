@@ -6,6 +6,51 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'disabling one stepper during a press leaves keyboard editor steps available',
+    (tester) async {
+      final c = NumberInputController(initial: 4, min: 0, max: 10);
+      final blocked = ValueNotifier(false);
+      addTearDown(blocked.dispose);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: blocked,
+                builder: (_, v, _) => SdkNumberInput(
+                  controller: c,
+                  label: 'Quantity',
+                  incrementDisabled: v,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final plus = find.text('+');
+      final mouse = await tester.startGesture(
+        tester.getCenter(plus),
+        kind: PointerDeviceKind.mouse,
+      );
+      expect(c.value, 5);
+      blocked.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await mouse.up();
+      expect(c.value, 5);
+      await tester.tap(plus);
+      expect(c.value, 5);
+      await tester.tap(find.text('−'));
+      expect(c.value, 4);
+      c.focus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      expect(c.value, 5);
+    },
+  );
+  testWidgets(
     'stepper press distinguishes mouse, pen, touch and keyboard and pauses outside',
     (tester) async {
       final commits = <double?>[], sources = <ChangeSource>[];

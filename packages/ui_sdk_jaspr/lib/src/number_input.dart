@@ -19,6 +19,8 @@ class SdkNumberInput extends StatefulComponent {
     this.name,
     this.form,
     this.required = false,
+    this.incrementDisabled = false,
+    this.decrementDisabled = false,
     this.incrementLabel = 'Increase',
     this.decrementLabel = 'Decrease',
     this.scrubLabel,
@@ -28,7 +30,7 @@ class SdkNumberInput extends StatefulComponent {
   final NumberInputController controller;
   final String id, label, incrementLabel, decrementLabel;
   final String? name, form, scrubLabel;
-  final bool required, verticalScrub;
+  final bool required, verticalScrub, incrementDisabled, decrementDisabled;
   final double pixelsPerStep;
   @override
   State<SdkNumberInput> createState() => _NumberState();
@@ -99,12 +101,23 @@ class _NumberState extends State<SdkNumberInput> {
     super.dispose();
   }
 
+  Map<String, String> get fieldAttributes => {
+    if (c.disabled) 'data-disabled': '',
+    if (c.readOnly) 'data-readonly': '',
+    if (component.required) 'data-required': '',
+    if (c.scrubbing) 'data-scrubbing': '',
+  };
+
+  bool slotDisabled(int direction) =>
+      direction > 0 ? component.incrementDisabled : component.decrementDisabled;
+
   Component stepButton(int direction) {
     final w = component,
         reason = direction > 0
             ? NumberInputReason.incrementPress
             : NumberInputReason.decrementPress;
     final owner = c;
+    final blocked = slotDisabled(direction) || !owner.canStep(direction);
     bool step(web.MouseEvent e) =>
         owner.stepBy(
           direction,
@@ -114,10 +127,16 @@ class _NumberState extends State<SdkNumberInput> {
         owner.canStep(direction);
     return button(
       type: ButtonType.button,
-      disabled: !c.canStep(direction),
+      disabled: slotDisabled(direction) || blocked && !c.readOnly,
       attributes: {
+        ...fieldAttributes,
         'aria-label': direction > 0 ? w.incrementLabel : w.decrementLabel,
-        'style': '--hold-delay:400ms;-webkit-touch-callout:none',
+        'aria-controls': w.id,
+        'tabindex': '-1',
+        if (blocked) 'aria-disabled': 'true',
+        if (blocked) 'data-disabled': '',
+        if (owner.atBound(direction)) 'data-at-bound': '',
+        'style': '--hold-delay:400ms;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation',
         'data-slot': direction > 0
             ? 'number-input-increment'
             : 'number-input-decrement',
@@ -128,7 +147,9 @@ class _NumberState extends State<SdkNumberInput> {
           stepper.start(
             event as web.PointerEvent,
             disabled: () =>
-                button.matches(':disabled') || !owner.canStep(direction),
+                button.matches(':disabled') ||
+                slotDisabled(direction) ||
+                !owner.canStep(direction),
             step: step,
             end: () => owner.endInteraction(only: reason),
             mouseFocus: () => el?.focus(web.FocusOptions(preventScroll: true)),
@@ -136,7 +157,11 @@ class _NumberState extends State<SdkNumberInput> {
         },
         'click': (event) {
           final e = event as web.MouseEvent;
-          if (e.detail == 0 && !e.defaultPrevented) {
+          if (e.detail == 0 &&
+              !e.defaultPrevented &&
+              !slotDisabled(direction) &&
+              !(e.currentTarget as web.Element).matches(':disabled') &&
+              owner.canStep(direction)) {
             InputSource.run(e, () {
               step(e);
               owner.endInteraction(only: reason);
@@ -166,10 +191,7 @@ class _NumberState extends State<SdkNumberInput> {
 
     final w = component;
     return div(
-      attributes: {
-        'data-slot': 'number-input-root',
-        if (c.scrubbing) 'data-scrubbing': '',
-      },
+      attributes: {'data-slot': 'number-input-root', ...fieldAttributes},
       [
         if (w.scrubLabel != null)
           SdkNumberScrubArea(
@@ -185,6 +207,7 @@ class _NumberState extends State<SdkNumberInput> {
           value: c.text,
           disabled: c.disabled,
           attributes: {
+            ...fieldAttributes,
             'role': 'spinbutton',
             'aria-label': w.label,
             'inputmode': 'decimal',

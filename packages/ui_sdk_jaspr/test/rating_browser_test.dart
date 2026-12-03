@@ -9,6 +9,56 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'segmented indicators measure in local layout coordinates inside a rotated and scrolled container',
+    (tester) async {
+      final segments = RadioController(['one', 'two', 'three'], initial: 'one');
+      tester.pumpComponent(
+        div(
+          attributes: {
+            'style':
+                'transform:rotate(35deg) scale(.8);transform-origin:top left',
+          },
+          [
+            Component.element(
+              tag: 'style',
+              children: [
+                Component.text(
+                  '#geometry{position:relative;display:flex;width:110px;overflow:auto;border:3px solid transparent}'
+                  '#geometry label{display:block;flex:0 0 64.5px;height:26.5px}'
+                  '#geometry-indicator{position:absolute}',
+                ),
+              ],
+            ),
+            SdkSegmentedControl(
+              id: 'geometry',
+              label: 'Range',
+              controller: segments,
+              itemBuilder: (v, _) => .text(v),
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final list = web.document.getElementById('geometry') as web.HTMLElement;
+      final indicator =
+          web.document.getElementById('geometry-indicator') as web.HTMLElement;
+      double coordinate(String name) => double.parse(
+        indicator.style
+            .getPropertyValue('--segmented-control-indicator-$name')
+            .replaceAll('px', ''),
+      );
+      list.scrollLeft = 35;
+      segments.setValue('three');
+      await pumpEventQueue();
+      expect(coordinate('left'), closeTo(129, .51));
+      expect(coordinate('top'), closeTo(0, .51));
+      expect(coordinate('width'), closeTo(64.5, .1));
+      expect(coordinate('height'), closeTo(26.5, .1));
+      expect(coordinate('right'), closeTo(0, 1));
+    },
+  );
+
   testClient('agent rating writes validate and submit the selected score', (
     tester,
   ) async {

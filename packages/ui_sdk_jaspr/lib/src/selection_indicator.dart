@@ -3,7 +3,9 @@ import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
-/// Measures a selection relative to its list, including scroll and CSS scale.
+import 'layout_box.dart';
+
+/// Measures a selection relative to its list in local layout coordinates.
 class SelectionIndicator extends StatefulComponent {
   const SelectionIndicator({
     required this.id,
@@ -72,33 +74,11 @@ class _IndicatorState extends State<SelectionIndicator> {
         component.followHover && hover != null && list.contains(hover)
         ? hover
         : active;
-    final box = target?.getBoundingClientRect(),
-        base = list.getBoundingClientRect();
-    final shown = box != null && target!.getClientRects().length != 0;
-    final sx = list.offsetWidth == 0 || base.width == 0
-        ? 1
-        : base.width / list.offsetWidth;
-    final sy = list.offsetHeight == 0 || base.height == 0
-        ? 1
-        : base.height / list.offsetHeight;
-    final left =
-        ((box?.left ?? base.left) - base.left) / sx -
-        list.clientLeft +
-        list.scrollLeft;
-    final top =
-        ((box?.top ?? base.top) - base.top) / sy -
-        list.clientTop +
-        list.scrollTop;
-    final width = (box?.width ?? 0) / sx, height = (box?.height ?? 0) / sy;
-    lastBox = shown
-        ? {
-            'left': left,
-            'top': top,
-            'width': width,
-            'height': height,
-            'right': list.clientWidth - left - width,
-            'bottom': list.clientHeight - top - height,
-          }
+    lastBox =
+        target != null &&
+            target.isA<web.HTMLElement>() &&
+            target.getClientRects().length != 0
+        ? layoutBox(target as web.HTMLElement, list)
         : null;
     write(el, lastBox);
   }

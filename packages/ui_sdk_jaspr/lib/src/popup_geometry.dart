@@ -1,3 +1,4 @@
+import 'layout_box.dart' show layoutAxis;
 import 'dart:math' as math;
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
@@ -259,28 +260,15 @@ _PopupBox _measurePopup(
   web.HTMLElement element,
   web.CSSStyleDeclaration style,
 ) {
-  (double, bool) exact(String axis, String start, String end, int offset) {
-    double pixels(String name) => _number(style.getPropertyValue(name));
-    var size = pixels(axis);
-    if (style.boxSizing != 'border-box') {
-      size +=
-          pixels('padding-$start') +
-          pixels('padding-$end') +
-          pixels('border-$start-width') +
-          pixels('border-$end-width');
-    }
-    return (size - offset).abs() < 1
-        ? (size, true)
-        : (offset.toDouble(), false);
-  }
-
-  final (width, exactWidth) = exact(
+  final (width, exactWidth) = layoutAxis(
+    style,
     'width',
     'left',
     'right',
     element.offsetWidth,
   );
-  final (height, exactHeight) = exact(
+  final (height, exactHeight) = layoutAxis(
+    style,
     'height',
     'top',
     'bottom',

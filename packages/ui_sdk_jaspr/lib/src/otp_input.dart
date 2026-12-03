@@ -1,5 +1,9 @@
+import 'dom_tree.dart' show hasTreeFocus;
+import 'input_event.dart';
 import 'primitive.dart' show SdkObservationScope;
+
 import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -23,6 +27,7 @@ class SdkOtpInput extends StatefulComponent {
   });
   final String id, label, autoComplete, textAlign;
   final String? name, form, inputMode;
+
   /// Attributes for the native editor, including ARIA state and field references.
   final Map<String, String> inputAttributes;
   final bool required;
@@ -116,6 +121,37 @@ class _OtpState extends State<SdkOtpInput> {
         c.edit(code, code.length, reason: reason);
     }
     sync();
+  }
+
+  void Function()? acceptInsertion;
+  void insert(String text, OtpReason reason) {
+    final input = el;
+    if (input == null || input.matches(':disabled,[readonly]')) return;
+    read();
+    final next = c.insertion(text);
+    if (next == null || next.value == c.value) return;
+    var handled = false;
+    acceptInsertion = () {
+      if (handled) return;
+      handled = true;
+      c.edit(next.value, next.caret, reason: reason);
+      sync();
+    };
+    try {
+      // Use the focused editor's native transaction so Undo restores the old code.
+      if (hasTreeFocus(input)) {
+        input.setSelectionRange(0, input.value.length);
+        input.ownerDocument?.execCommand('insertText', false, next.value);
+      }
+      if (!handled) {
+        input.value = next.value;
+        input.dispatchEvent(
+          web.Event('input', web.EventInit(bubbles: true, composed: true)),
+        );
+      }
+    } finally {
+      acceptInsertion = null;
+    }
   }
 
   late final reset = ((web.Event event) {
@@ -265,9 +301,15 @@ class _OtpState extends State<SdkOtpInput> {
               edit(OtpReason.input);
             },
             'input': (event) {
-              final e = event as web.InputEvent;
-              if (e.isComposing) return;
-              edit(switch (e.inputType) {
+              if (acceptInsertion case final accept?) {
+                accept();
+                return;
+              }
+              if (isComposingInput(event)) return;
+              final type = event.isA<web.InputEvent>()
+                  ? (event as web.InputEvent).inputType
+                  : null;
+              edit(switch (type) {
                 'historyUndo' => OtpReason.undo,
                 'historyRedo' => OtpReason.redo,
                 _ => OtpReason.input,
@@ -277,15 +319,19 @@ class _OtpState extends State<SdkOtpInput> {
               final text = (event as web.ClipboardEvent).clipboardData?.getData(
                 'text/plain',
               );
-              if (text == null) return;
+              if (text == null || text.isEmpty || c.disabled || c.readOnly)
+                return;
               event.preventDefault();
-              read();
-              c.insert(text);
-              sync();
+              insert(text, OtpReason.paste);
             },
             'beforeinput': (event) {
               final e = event as web.InputEvent;
-              if (e.isComposing || composing || !e.cancelable) return;
+              if (acceptInsertion != null ||
+                  e.isComposing ||
+                  composing ||
+                  !e.cancelable ||
+                  e.inputType == 'insertFromPaste')
+                return;
               final text = e.data;
               if (text == null || !e.inputType.startsWith('insert')) return;
               final clean = c.normalizeInsertion(text);
@@ -295,9 +341,7 @@ class _OtpState extends State<SdkOtpInput> {
               }
               if (clean != text || text.length > 1) {
                 e.preventDefault();
-                read();
-                c.insert(clean, reason: OtpReason.input);
-                sync();
+                insert(text, OtpReason.input);
               }
             },
             'pointerdown': (event) {

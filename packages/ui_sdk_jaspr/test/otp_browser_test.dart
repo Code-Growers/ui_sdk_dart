@@ -1,11 +1,77 @@
 @TestOn('browser')
 library;
 
+import 'dart:js_interop_unsafe';
+
+import 'package:universal_web/js_interop.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  void paste(web.HTMLInputElement input, String text) {
+    final data = web.DataTransfer()..setData('text/plain', text);
+    final event = web.Event(
+      'paste',
+      web.EventInit(bubbles: true, cancelable: true),
+    );
+    event.setProperty('clipboardData'.toJS, data);
+    input.dispatchEvent(event);
+  }
+
+  testClient(
+    'a normalized OTP paste makes one native edit with undo and redo reasons',
+    (tester) async {
+      final reasons = <OtpReason?>[];
+      final c = OtpController(
+        initial: '12',
+        length: 4,
+        onChange: (event) => reasons.add(event.reason),
+      );
+      tester.pumpComponent(
+        SdkOtpInput(id: 'history', label: 'Code', controller: c),
+      );
+      await pumpEventQueue();
+      final input =
+          web.document.getElementById('history') as web.HTMLInputElement;
+      input.focus();
+      if (!web.document.hasFocus())
+        input.dispatchEvent(web.FocusEvent('focus'));
+      input.setSelectionRange(2, 2);
+      paste(input, '３-٤');
+      await pumpEventQueue();
+      expect(c.value, '1234');
+      expect(reasons, [OtpReason.paste]);
+      expect(web.document.execCommand('undo'), true);
+      await pumpEventQueue();
+      expect(input.value, '12');
+      expect(c.value, '12');
+      expect(web.document.execCommand('redo'), true);
+      await pumpEventQueue();
+      expect(c.value, '1234');
+      expect(reasons, [OtpReason.paste, OtpReason.undo, OtpReason.redo]);
+    },
+  );
+  testClient('a vetoed OTP paste requests its change once', (tester) async {
+    final reasons = <OtpReason?>[];
+    final c = OtpController(
+      initial: '12',
+      length: 4,
+      onChange: (event) {
+        reasons.add(event.reason);
+        event.cancel();
+      },
+    );
+    tester.pumpComponent(SdkOtpInput(id: 'veto', label: 'Code', controller: c));
+    await pumpEventQueue();
+    final input = web.document.getElementById('veto') as web.HTMLInputElement;
+    input.focus();
+    paste(input, '３４５６');
+    expect(input.value, '12');
+    expect(c.value, '12');
+    expect(reasons, [OtpReason.paste]);
+  });
+
   testClient('field naming, state and help references reach the OTP editor', (
     tester,
   ) async {
@@ -51,33 +117,35 @@ void main() {
     expect(input.required, isFalse);
   });
 
-  testClient('password manager badge reserves space while the editor is focused', (
-    tester,
-  ) async {
-    tester.pumpComponent(
-      SdkOtpInput(id: 'code', label: 'Code', controller: OtpController()),
-    );
-    await pumpEventQueue();
-    final input = web.document.getElementById('code') as web.HTMLInputElement;
-    input.focus();
-    expect(web.document.activeElement, input);
-    // An inactive Firefox test window updates activeElement without delivering focus.
-    if (!web.document.hasFocus()) input.dispatchEvent(web.FocusEvent('focus'));
-    final badge = web.document.createElement('com-1password-button');
-    web.document.body!.appendChild(badge);
-    try {
-      await pumpEventQueue();
-      expect(
-        input.style.width,
-        contains('40px'),
-        reason:
-            'focus=${web.document.activeElement?.id} view=${web.window.innerWidth} right=${input.parentElement!.getBoundingClientRect().right} focused=${input.parentElement!.hasAttribute('data-focused')}',
+  testClient(
+    'password manager badge reserves space while the editor is focused',
+    (tester) async {
+      tester.pumpComponent(
+        SdkOtpInput(id: 'code', label: 'Code', controller: OtpController()),
       );
-      badge.remove();
       await pumpEventQueue();
-      expect(input.style.width, '100%');
-    } finally {
-      badge.remove();
-    }
-  });
+      final input = web.document.getElementById('code') as web.HTMLInputElement;
+      input.focus();
+      expect(web.document.activeElement, input);
+      // An inactive Firefox test window updates activeElement without delivering focus.
+      if (!web.document.hasFocus())
+        input.dispatchEvent(web.FocusEvent('focus'));
+      final badge = web.document.createElement('com-1password-button');
+      web.document.body!.appendChild(badge);
+      try {
+        await pumpEventQueue();
+        expect(
+          input.style.width,
+          contains('40px'),
+          reason:
+              'focus=${web.document.activeElement?.id} view=${web.window.innerWidth} right=${input.parentElement!.getBoundingClientRect().right} focused=${input.parentElement!.hasAttribute('data-focused')}',
+        );
+        badge.remove();
+        await pumpEventQueue();
+        expect(input.style.width, '100%');
+      } finally {
+        badge.remove();
+      }
+    },
+  );
 }

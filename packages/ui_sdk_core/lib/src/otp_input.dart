@@ -174,18 +174,22 @@ class OtpController with ControllerNotifications {
         : null;
   }
 
-  bool insert(String text, {OtpReason reason = OtpReason.paste}) {
-    if (disabled || readOnly) return false;
+  /// The value and caret after inserting at the selected slots.
+  ({String value, int caret})? insertion(String text) {
+    if (disabled || readOnly) return null;
     final code = normalizeInsertion(text);
-    if (code == null) return false;
+    if (code == null) return null;
     final all = code.length >= length
         ? code
         : value.replaceRange(selection.start, selection.end, code);
-    final next = all.substring(0, all.length.clamp(0, length));
-    return edit(
-      next,
-      code.length >= length ? length : selection.start + code.length,
-      reason: reason,
+    return (
+      value: all.substring(0, all.length.clamp(0, length)),
+      caret: code.length >= length ? length : selection.start + code.length,
     );
+  }
+
+  bool insert(String text, {OtpReason reason = OtpReason.paste}) {
+    final next = insertion(text);
+    return next != null && edit(next.value, next.caret, reason: reason);
   }
 }

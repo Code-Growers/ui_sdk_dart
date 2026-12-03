@@ -45,6 +45,51 @@ void main() {
     },
   );
 
+  test(
+    'trace queries and writes include known collapsed spans and large traces report their count',
+    () async {
+      final controller = WaterfallController([root, other]);
+      final registry = ObservationRegistry();
+      final binding = ValueObservationBinding<String?>();
+      controller.bindObservation(binding, registry, label: 'Trace');
+      addTearDown(binding.dispose);
+      final ref = registry.snapshot().single.ref;
+      expect(registry.snapshot().single.items.map((row) => row.value), [
+        'root',
+        'child',
+        'other',
+      ]);
+      expect(
+        (await registry.act([
+          AgentStep('Trace', 'setValue', ['CHILD']),
+        ])).status,
+        AgentStatus.completed,
+      );
+      expect(controller.selected, 'child');
+      expect(controller.expanded, isEmpty);
+      controller.replaceItems([
+        for (var i = 0; i < 12; i++)
+          WaterfallSpan('id$i', 'Span $i', i.toDouble(), 4),
+      ]);
+      final short = registry.snapshot().single;
+      expect(short.ref, ref);
+      expect(short.items, isEmpty);
+      expect(short.moreItems, 12);
+      final page = registry
+          .query(within: 'Trace', from: 8, itemLimit: 2)
+          .single;
+      expect(page.items.map((item) => item.value), ['id8', 'id9']);
+      expect(page.moreItems, 2);
+      controller.replaceItems([root, WaterfallSpan('second', 'Child', 0, 1)]);
+      expect(
+        (await registry.act([
+          AgentStep('Trace', 'setValue', ['CHILD']),
+        ])).status,
+        AgentStatus.refused,
+      );
+      expect(controller.selected, isNull);
+    },
+  );
   test('the agent cannot change selection to an unknown span', () async {
     final controller = WaterfallController([root, other], selected: 'other');
     final registry = ObservationRegistry();

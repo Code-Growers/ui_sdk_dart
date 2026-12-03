@@ -190,6 +190,17 @@ class WaterfallController with ControllerNotifications {
       action: 'setValue',
       label: label,
       read: () => selected,
+      items: _tree.observationItems,
+      dataPreviewLimit: 10,
+      normalizeValue: (input) {
+        if (input == null || input is String && _tree.containsItem(input))
+          return input;
+        if (input is String) {
+          final match = AgentItem.resolve(_tree.observationItems(), input);
+          if (match != null) return match.value;
+        }
+        throw const FormatException('Expected a span key or a unique label.');
+      },
       write: (key) =>
           (key == null || _tree.containsItem(key) && !_tree.isDisabled(key)) &&
           setValue(key),

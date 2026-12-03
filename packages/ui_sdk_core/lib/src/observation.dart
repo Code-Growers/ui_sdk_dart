@@ -288,8 +288,11 @@ class ObservationRegistry {
     Map<String, AgentMethod> Function()? actions,
     Iterable<AgentItem> Function()? items,
     Iterable<AgentItem>? Function()? renderedItems,
+    int? dataPreviewLimit,
     bool Function(String key, Object? expected, Object? value)? restore,
   }) {
+    if (dataPreviewLimit != null && dataPreviewLimit < 0)
+      throw RangeError.value(dataPreviewLimit, 'dataPreviewLimit');
     final ref = 'c${++_sequence}';
     final control = ObservedControl._(
       this,
@@ -312,6 +315,7 @@ class ObservationRegistry {
       actions,
       items,
       renderedItems,
+      dataPreviewLimit,
     );
     _entries[ref] = control;
     return control;
@@ -520,6 +524,7 @@ class ObservedControl {
     this._actions,
     this._items,
     this._renderedItems,
+    this._dataPreviewLimit,
   );
   final ObservationRegistry _registry;
   final String ref, component;
@@ -566,6 +571,7 @@ class ObservedControl {
   final Map<String, AgentMethod> Function()? _actions;
   final Iterable<AgentItem> Function()? _items;
   final Iterable<AgentItem>? Function()? _renderedItems;
+  final int? _dataPreviewLimit;
   Map<String, AgentMethod> get _methods {
     if (hidden) return const {};
     if (!secret) return _actions?.call() ?? const {};
@@ -585,26 +591,30 @@ class ObservedControl {
     int from = 0,
     bool useData = false,
   }) {
-    Iterable<AgentItem> availableItems() =>
-        (useData ? null : _renderedItems?.call()) ?? _items?.call() ?? const [];
+    if (secret) return (items: <AgentItem>[], more: 0);
+    final rendered = useData ? null : _renderedItems?.call();
+    final preview = !useData && rendered == null ? _dataPreviewLimit : null;
+    final limit = preview != null && (itemLimit == null || preview < itemLimit)
+        ? preview
+        : itemLimit;
     final page = <AgentItem>[];
-    var more = 0;
-    if (!secret) {
-      var skipped = 0;
-      for (final item in availableItems()) {
-        if (itemQuery.isNotEmpty &&
-            !_foldAgentText(item.label).contains(itemQuery) &&
-            !_foldAgentText(item.value).contains(itemQuery))
-          continue;
-        if (skipped < from) {
-          skipped++;
-        } else if (itemLimit == null || page.length < itemLimit) {
-          page.add(item);
-        } else {
-          more++;
-        }
+    var more = 0, skipped = 0;
+    for (final item in rendered ?? _items?.call() ?? const <AgentItem>[]) {
+      if (itemQuery.isNotEmpty &&
+          !_foldAgentText(item.label).contains(itemQuery) &&
+          !_foldAgentText(item.value).contains(itemQuery))
+        continue;
+      if (skipped < from) {
+        skipped++;
+      } else if (limit == null || page.length < limit) {
+        page.add(item);
+      } else {
+        more++;
       }
     }
+    final total = page.length + more;
+    if (preview != null && total > preview)
+      return (items: <AgentItem>[], more: total);
     return (items: page, more: more);
   }
 
@@ -951,6 +961,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
     String?,
     String?,
     bool,
+    int?,
   )?
   _identity;
   ObservedControl? _entry;
@@ -986,6 +997,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
     Map<String, AgentMethod> Function()? extraActions,
     Iterable<AgentItem> Function()? items,
     Iterable<AgentItem>? Function()? renderedItems,
+    int? dataPreviewLimit,
   }) {
     _renderedItems = renderedItems;
     _extraActions = extraActions;
@@ -1012,6 +1024,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
       label,
       action,
       canReplaceSecretSelection != null,
+      dataPreviewLimit,
     );
     if (identity == _identity) return;
     dispose();
@@ -1072,6 +1085,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
       read: () => {key: _read()},
       items: () => _items?.call() ?? const [],
       renderedItems: () => _renderedItems?.call(),
+      dataPreviewLimit: dataPreviewLimit,
       actions: () => _locked()
           ? {}
           : {

@@ -135,6 +135,7 @@ class DatePickerController with ControllerNotifications {
   final void Function(ValueChange<bool, DatePopupReason>)? onOpenChange;
   DatePickerReason _reason = DatePickerReason.imperative;
   DatePickerReason? _accepted;
+  bool? _requestedOpen;
   DatePopupReason _lastOpenReason = DatePopupReason.imperative;
   DatePopupReason get lastOpenReason => _lastOpenReason;
   final bool dismissible, _controlsOpen;
@@ -143,7 +144,11 @@ class DatePickerController with ControllerNotifications {
   void syncOpen(bool open) {
     if (_controlsOpen)
       _disclosureRequest.sync(() {
-        if (open != _open) _applyOpen(open);
+        final requested = _requestedOpen;
+        _requestedOpen = null;
+        if (open == _open) return;
+        if (requested != open) _lastOpenReason = DatePopupReason.imperative;
+        _applyOpen(open);
       });
   }
 
@@ -248,7 +253,11 @@ class DatePickerController with ControllerNotifications {
       },
       () {
         _lastOpenReason = reason;
-        if (!_controlsOpen) _applyOpen(open);
+        if (_controlsOpen) {
+          _requestedOpen = open;
+        } else {
+          _applyOpen(open);
+        }
       },
     );
   }

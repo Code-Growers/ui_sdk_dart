@@ -3,6 +3,23 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'owner-driven date picker sessions keep only their own request reason',
+    () {
+      final picker = DatePickerController(
+        today: DateTime.utc(2026, 1, 1),
+        controlledOpen: false,
+      );
+      picker.setOpen(true, reason: DatePopupReason.triggerPress);
+      picker.syncOpen(true);
+      expect(picker.lastOpenReason, DatePopupReason.triggerPress);
+      picker.setOpen(false, reason: DatePopupReason.outsidePress);
+      picker.syncOpen(false);
+      expect(picker.lastOpenReason, DatePopupReason.outsidePress);
+      picker.syncOpen(true);
+      expect(picker.lastOpenReason, DatePopupReason.imperative);
+    },
+  );
+  test(
     'a typed range start can finish in the calendar and a picked start in the editor',
     () {
       final start = DateTime.utc(2026, 10, 20),

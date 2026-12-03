@@ -3,6 +3,9 @@ import 'dart:async';
 import 'primitive.dart' show SdkObservationScope;
 
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart' show RenderFlex;
+import 'package:flutter/gestures.dart'
+    show TapDragDownDetails, TapDragUpDetails;
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
@@ -24,7 +27,38 @@ class SdkOtpInput extends StatefulWidget {
   State<SdkOtpInput> createState() => _OtpState();
 }
 
-class _OtpState extends State<SdkOtpInput> {
+class _OtpState extends State<SdkOtpInput>
+    implements TextSelectionGestureDetectorBuilderDelegate {
+  @override
+  final editableTextKey = GlobalKey<EditableTextState>();
+  @override
+  bool get forcePressEnabled => false;
+  @override
+  bool get selectionEnabled => !c.disabled;
+  final slotsKey = GlobalKey();
+  late final gestures = _SlotGestures(this);
+  int? initialSlot;
+
+  int? slotAt(Offset position) {
+    final row = slotsKey.currentContext?.findRenderObject();
+    if (row is! RenderFlex || c.disabled) return null;
+    var index = 0;
+    for (var box = row.firstChild; box != null; box = row.childAfter(box)) {
+      if (box.size.contains(box.globalToLocal(position))) return index;
+      index++;
+    }
+    return null;
+  }
+
+  void pressSlot(int index) {
+    if (node.hasFocus) {
+      c.pressSlot(index);
+    } else {
+      initialSlot = index;
+      node.requestFocus();
+    }
+  }
+
   final observation = ValueObservationBinding<String>();
   OtpController get c => widget.controller;
   late final editor = TextEditingController(text: c.value);
@@ -97,6 +131,9 @@ class _OtpState extends State<SdkOtpInput> {
 
   void focusChanged() {
     c.didFocus(node.hasFocus);
+    final slot = initialSlot;
+    initialSlot = null;
+    if (node.hasFocus && slot != null) c.pressSlot(slot);
   }
 
   @override
@@ -112,6 +149,7 @@ class _OtpState extends State<SdkOtpInput> {
   void didUpdateWidget(SdkOtpInput old) {
     super.didUpdateWidget(old);
     if (old.controller != c) {
+      initialSlot = null;
       old.controller.removeListener(update);
       request = c.focusRequest;
       c.addListener(update);
@@ -152,6 +190,7 @@ class _OtpState extends State<SdkOtpInput> {
         children: [
           ExcludeSemantics(
             child: Row(
+              key: slotsKey,
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final (i, slot) in slots.indexed)
@@ -222,22 +261,27 @@ class _OtpState extends State<SdkOtpInput> {
                             OtpReason.redo,
                           ),
                       },
-                      child: EditableText(
-                        controller: editor,
-                        focusNode: node,
-                        readOnly: c.disabled || c.readOnly,
-                        style: DefaultTextStyle.of(context).style,
-                        cursorColor: const Color(0xff000000),
-                        backgroundCursorColor: const Color(0xff777777),
-                        autofillHints: widget.autofillHints,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        keyboardType:
-                            widget.keyboardType ??
-                            (c.customPattern == null &&
-                                    c.pattern == OtpPattern.digits
-                                ? TextInputType.number
-                                : TextInputType.text),
+                      child: gestures.buildGestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        child: EditableText(
+                          key: editableTextKey,
+                          rendererIgnoresPointer: true,
+                          controller: editor,
+                          focusNode: node,
+                          readOnly: c.disabled || c.readOnly,
+                          style: DefaultTextStyle.of(context).style,
+                          cursorColor: const Color(0xff000000),
+                          backgroundCursorColor: const Color(0xff777777),
+                          autofillHints: widget.autofillHints,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          keyboardType:
+                              widget.keyboardType ??
+                              (c.customPattern == null &&
+                                      c.pattern == OtpPattern.digits
+                                  ? TextInputType.number
+                                  : TextInputType.text),
+                        ),
                       ),
                     ),
                   ),
@@ -248,6 +292,40 @@ class _OtpState extends State<SdkOtpInput> {
         ],
       ),
     );
+  }
+}
+
+class _SlotGestures extends TextSelectionGestureDetectorBuilder {
+  _SlotGestures(this.state) : super(delegate: state);
+  final _OtpState state;
+  int? lastSlot;
+
+  // Nearby digits can fall inside the platform's multi-tap distance.
+  bool pressedAnotherSlot(Offset position) {
+    final slot = state.slotAt(position);
+    if (slot == null || slot == lastSlot) return false;
+    lastSlot = slot;
+    state.pressSlot(slot);
+    return true;
+  }
+
+  @override
+  void onDoubleTapDown(TapDragDownDetails details) {
+    if (!pressedAnotherSlot(details.globalPosition))
+      super.onDoubleTapDown(details);
+  }
+
+  @override
+  void onTripleTapDown(TapDragDownDetails details) {
+    if (!pressedAnotherSlot(details.globalPosition))
+      super.onTripleTapDown(details);
+  }
+
+  @override
+  void onSingleTapUp(TapDragUpDetails details) {
+    super.onSingleTapUp(details);
+    lastSlot = state.slotAt(details.globalPosition);
+    if (lastSlot case final slot?) state.pressSlot(slot);
   }
 }
 

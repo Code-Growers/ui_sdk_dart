@@ -1,11 +1,67 @@
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final kind in [
+    PointerDeviceKind.touch,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.mouse,
+  ]) {
+    testWidgets(
+      'a $kind tap selects the painted RTL slot on the first and later presses',
+      (tester) async {
+        final c = OtpController(initial: '1234', length: 4);
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            builder: (_, _) => Directionality(
+              textDirection: TextDirection.rtl,
+              child: Center(
+                child: SdkOtpInput(
+                  controller: c,
+                  label: 'Code',
+                  slotBuilder: (_, i, slot) => SizedBox(
+                    key: ValueKey(i),
+                    width: 28 + i * 8.0,
+                    height: 40,
+                    child: Text(slot.character ?? ''),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final editable = tester.widget<EditableText>(find.byType(EditableText));
+        for (final i in [1, 3, 0]) {
+          await tester.tapAt(
+            tester.getCenter(find.byKey(ValueKey(i))),
+            kind: kind,
+          );
+          await tester.pump();
+          expect(editable.focusNode.hasPrimaryFocus, true);
+          expect(c.selection, (start: i, end: i + 1));
+          expect(
+            editable.controller.selection,
+            TextSelection(baseOffset: i, extentOffset: i + 1),
+          );
+        }
+        tester.testTextInput.updateEditingValue(
+          const TextEditingValue(
+            text: '9234',
+            selection: TextSelection.collapsed(offset: 1),
+          ),
+        );
+        await tester.pump();
+        expect(c.value, '9234');
+      },
+    );
+  }
+
   testWidgets(
     'keyboard paste, undo and redo report the native OTP edit reason',
     (tester) async {

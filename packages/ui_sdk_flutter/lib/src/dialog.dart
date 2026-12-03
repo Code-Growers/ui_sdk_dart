@@ -1,4 +1,10 @@
-import 'popup_layout.dart' show PopupFocusOrder, PopupTabFlow, popupPresentsAsSheet;
+import 'popup_layout.dart'
+    show
+        PopupFocusOrder,
+        PopupTabFlow,
+        popupPresentsAsSheet,
+        popupInvocationFocus,
+        returnPopupFocus;
 import 'persistent_overlay.dart';
 import 'field.dart' show SdkFieldSet;
 import 'primitive.dart' show SdkObservationScope, SdkObservationRow;
@@ -148,7 +154,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     }
   }
 
-  FocusNode? opener;
+  FocusNode? opener, invocationFocus;
+  Object? openingOwner;
   final contentFocus = FocusScopeNode(
     traversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
   );
@@ -171,11 +178,15 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   bool wasOpen = false;
   int? closeOrder;
   void schedule() {
+    if (c.isOpen && c.openingTrigger != openingOwner) invocationFocus = null;
     if (wasOpen != c.isOpen) {
       wasOpen = c.isOpen;
       if (wasOpen) {
         PopupFocusOrder.opened();
+        openingOwner = c.openingTrigger;
+        invocationFocus = popupInvocationFocus(c.openingReason);
       } else {
+        openingOwner = null;
         closeOrder = c.closedByOwner ? PopupFocusOrder.current : null;
       }
     }
@@ -293,6 +304,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           complete(false, revision);
         }
       }
+      invocationFocus = null;
       return;
     }
     if (route != null && !widget.modal && !c.alert ||
@@ -456,8 +468,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     final restore = contentFocus.hasFocus;
     entry.remove();
     entry.dispose();
-    if (restoreFocus && restore && opener?.context?.mounted == true)
-      opener?.requestFocus();
+    if (restoreFocus && restore) {
+      returnPopupFocus([widget.finalFocus, invocationFocus, opener]);
+    }
+    invocationFocus = null;
     opener = null;
   }
 
@@ -507,6 +521,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       });
     }
     if (old.controller != c) {
+      invocationFocus = null;
+      openingOwner = null;
       PopupTabFlow.bind(old.controller, contentFocus, open: false);
       old.controller.removeListener(schedule);
       old.controller.unmount();
@@ -594,7 +610,6 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
       if (press.inInput && !press.meta && !press.control && !press.alt ||
           !matchesShortcut(press, widget.shortcut!, apple: appleShortcuts))
         return false;
-      if (!widget.controller.isOpen) focus.requestFocus();
       withActivationSource(
         ChangeSource.keyboard,
         () => widget.controller.pressFrom(

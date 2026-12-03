@@ -10,6 +10,22 @@ class PopupFocusOrder {
   static int get current => _opening;
 }
 
+FocusNode? popupInvocationFocus(PopupReason? reason) {
+  if (reason != PopupReason.shortcut && reason != PopupReason.imperative)
+    return null;
+  final node = FocusManager.instance.primaryFocus;
+  return node is FocusScopeNode ? null : node;
+}
+
+void returnPopupFocus(Iterable<FocusNode?> candidates) {
+  for (final node in candidates.nonNulls) {
+    if (node.context?.mounted == true && node.canRequestFocus) {
+      node.requestFocus();
+      return;
+    }
+  }
+}
+
 /// Connects a nonmodal overlay's focus scope to its opening control.
 class PopupTabFlow {
   static final _content = Expando<FocusScopeNode>();

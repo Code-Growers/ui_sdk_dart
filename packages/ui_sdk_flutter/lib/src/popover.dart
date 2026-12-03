@@ -169,7 +169,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
 
   late final animation = AnimationController(vsync: this);
   int revision = 0;
-  Object? exitAnchor;
+  Object? exitAnchor, openingOwner;
+  FocusNode? invocationFocus;
   void animate(bool open) {
     final version = ++revision;
     animation.duration = MediaQuery.disableAnimationsOf(context)
@@ -221,10 +222,13 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
 
     if (!c.isOpen) stopBridge();
     if (!mounted) return;
+    if (c.isOpen && c.activeTrigger != openingOwner) invocationFocus = null;
     if (shown != c.isOpen) {
       shown = c.isOpen;
       if (shown) {
         PopupFocusOrder.opened();
+        openingOwner = c.activeTrigger;
+        invocationFocus = popupInvocationFocus(c.openingReason);
         sheet = popupPresentsAsSheet(context, widget.presentation);
         dragOffset = 0;
         portal.show();
@@ -249,15 +253,20 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
           }
         });
       } else {
-        final hadFocus = content.hasFocus;
+        final hadFocus = content.hasFocus, origin = invocationFocus;
+        openingOwner = null;
+        invocationFocus = null;
         final trigger = exitAnchor = c.activeTrigger;
         animate(false);
         void restore() {
           if (widget.returnFocus &&
               (hadFocus || widget.finalFocusNode != null)) {
-            (widget.finalFocusNode ??
-                    (trigger is _ExternalAnchor ? trigger.focus : button))
-                .requestFocus();
+            returnPopupFocus([
+              widget.finalFocusNode,
+              origin,
+              if (trigger is _ExternalAnchor) trigger.focus,
+              button,
+            ]);
           }
         }
 
@@ -350,6 +359,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     super.didUpdateWidget(old);
     if (old.triggerShortcut != widget.triggerShortcut) bindShortcut();
     if (old.controller != c) {
+      invocationFocus = null;
+      openingOwner = null;
       detachTrigger();
       detachTrigger = c.registerTrigger(anchorKey);
       stopBridge();

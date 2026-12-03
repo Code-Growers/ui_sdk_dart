@@ -7,6 +7,75 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final kind in ['popover', 'nonmodal dialog', 'modal dialog']) {
+    testWidgets('a $kind shortcut returns to the invoking editor selection', (
+      tester,
+    ) async {
+      final editor = FocusNode(), inside = FocusNode();
+      final text = TextEditingController(text: 'abcdefgh');
+      addTearDown(editor.dispose);
+      addTearDown(inside.dispose);
+      addTearDown(text.dispose);
+      final preview = PopoverController<void, void>();
+      final dialog = DialogController<void, void>();
+      Widget content(void _) =>
+          Focus(focusNode: inside, child: const Text('Panel content'));
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  EditableText(
+                    controller: text,
+                    focusNode: editor,
+                    style: const TextStyle(),
+                    cursorColor: const Color(0xff000000),
+                    backgroundCursorColor: const Color(0xffffffff),
+                  ),
+                  if (kind == 'popover')
+                    SdkPopover<void, void>(
+                      controller: preview,
+                      label: 'Preview',
+                      trigger: 'Open',
+                      triggerShortcut: 'Control+i',
+                      initialFocusNode: inside,
+                      content: content,
+                    )
+                  else
+                    SdkDialog<void, void>(
+                      controller: dialog,
+                      title: 'Dialog',
+                      trigger: 'Open',
+                      triggerShortcut: 'Control+i',
+                      initialFocus: inside,
+                      modal: kind == 'modal dialog',
+                      content: content,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      editor.requestFocus();
+      await tester.pump();
+      const selection = TextSelection(baseOffset: 6, extentOffset: 2);
+      text.selection = selection;
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyI);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(inside.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(editor.hasPrimaryFocus, isTrue);
+      expect(text.selection, selection);
+    });
+  }
   testWidgets(
     'a nonmodal dialog follows its detached opener in both directions',
     (tester) async {

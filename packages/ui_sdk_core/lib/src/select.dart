@@ -6,6 +6,7 @@ import 'controller.dart';
 import 'observation.dart';
 import 'dialog.dart';
 import 'text_match.dart';
+import 'typeahead.dart';
 
 class SelectOption {
   const SelectOption(
@@ -368,7 +369,7 @@ class SelectController with ControllerNotifications {
   }
 
   void _applyOpen(bool next) {
-    _resetSearch();
+    _typeahead.reset();
     _open = next;
     _searchPlacedHighlight = next && query.isNotEmpty;
     if (next) {
@@ -412,7 +413,7 @@ class SelectController with ControllerNotifications {
 
   void step(int delta) {
     if (!isOpen || _enabled.isEmpty) return;
-    _resetSearch();
+    _typeahead.reset();
     final index = _enabled.indexWhere((o) => o.value == active);
     if (index < 0) {
       _setActive((delta < 0 ? _enabled.last : _enabled.first).value);
@@ -434,7 +435,7 @@ class SelectController with ControllerNotifications {
     if (!hasChoices || readOnly || _enabled.isEmpty) return;
     if (!isOpen) open(reason: PopupReason.triggerPress);
     if (!isOpen) return;
-    _resetSearch();
+    _typeahead.reset();
     _setActive((last ? _enabled.last : _enabled.first).value);
   }
 
@@ -547,50 +548,47 @@ class SelectController with ControllerNotifications {
     return changed || (closed && !isOpen);
   }
 
-  String _prefix = '';
-  Duration? _lastKey;
-  void _resetSearch() {
-    _prefix = '';
-    _lastKey = null;
-  }
-
-  bool _typingAt(Duration elapsed) =>
-      _lastKey != null &&
-      elapsed - _lastKey! < const Duration(milliseconds: 700);
+  final _typeahead = Typeahead();
 
   /// A space can extend a recent prefix before it is used to activate.
-  bool continueWithSpace(Duration elapsed) {
-    if (!_typingAt(elapsed)) return false;
-    if (type(' ', elapsed)) return true;
-    _resetSearch();
+  bool continueWithSpace(
+    Duration elapsed, {
+    String Function(SelectOption)? labelForSearch,
+  }) {
+    if (!_typeahead.active(elapsed)) return false;
+    if (type(' ', elapsed, labelForSearch: labelForSearch)) return true;
+    _typeahead.reset();
     return false;
   }
 
   /// Elapsed time is supplied by the renderer so search is deterministic.
-  bool type(String character, Duration elapsed) {
+  bool type(
+    String character,
+    Duration elapsed, {
+    String Function(SelectOption)? labelForSearch,
+  }) {
     if (!hasChoices ||
         readOnly ||
         (!isOpen && multiple) ||
         character.runes.length != 1)
       return false;
-    final continuing = _typingAt(elapsed);
-    final key = character.toLowerCase();
-    final cycle = continuing && _prefix == key;
-    _prefix = continuing && !cycle ? _prefix + key : key;
-    _lastKey = elapsed;
-    final current = _enabled.indexWhere((o) => o.value == (active ?? selected));
-    final start = current < 0 ? 0 : current + (continuing && !cycle ? 0 : 1);
-    for (var offset = 0; offset < _enabled.length; offset++) {
-      final option = _enabled[(start + offset) % _enabled.length];
-      if (foldText(option.label).startsWith(foldText(_prefix))) {
-        if (isOpen) {
-          _setActive(option.value);
-        } else {
-          _setValues([option.value], SelectReason.typeahead);
-        }
-        return true;
-      }
+    final enabled = _enabled;
+    final current = enabled.indexWhere(
+      (o) => o.value == (isOpen ? active : selected),
+    );
+    final match = _typeahead.search<SelectOption>(
+      character,
+      enabled,
+      current,
+      labelForSearch ?? (o) => o.label,
+      elapsed,
+    );
+    if (match == null) return false;
+    if (isOpen) {
+      _setActive(match.value);
+    } else {
+      _setValues([match.value], SelectReason.typeahead);
     }
-    return false;
+    return true;
   }
 }

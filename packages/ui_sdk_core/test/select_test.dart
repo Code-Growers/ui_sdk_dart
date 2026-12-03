@@ -4,6 +4,22 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'closed Select prefers a literal repeated prefix and clears it after 500 ms',
+    () {
+      final select = SelectController(const [
+        SelectOption('a', 'Almond'),
+        SelectOption('aa', ' Åarhus '),
+      ]);
+      expect(select.type('a', Duration.zero), true);
+      expect(select.selected, 'a');
+      expect(select.type('a', const Duration(milliseconds: 100)), true);
+      expect(select.selected, 'aa');
+      expect(select.type('a', const Duration(milliseconds: 600)), true);
+      expect(select.selected, 'a');
+    },
+  );
+
   test('async Select follows results until the user moves the highlight', () {
     fakeAsync((clock) {
       final requests = <Completer<OptionsPage<SelectOption>>>[];

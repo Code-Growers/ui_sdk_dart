@@ -11,6 +11,44 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'Select searches mounted option labels and leaves unmatched keys available',
+    (tester) async {
+      final select = SelectController(const [
+        SelectOption('a', 'First'),
+        SelectOption('b', 'Second'),
+      ]);
+      tester.pumpComponent(
+        SdkSelect(
+          id: 'typed-select',
+          label: 'Places',
+          placeholder: 'Choose a place',
+          controller: select,
+          keepMounted: true,
+          optionBuilder: (o, _, _) =>
+              span([.text(o.value == 'a' ? 'Paris' : 'Zürich')]),
+        ),
+      );
+      await pumpEventQueue();
+      final trigger = web.document.getElementById(
+        'typed-select-trigger',
+      ) as web.HTMLElement;
+      bool key(String value) {
+        final event = web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: value, bubbles: true, cancelable: true),
+        );
+        trigger.dispatchEvent(event);
+        return event.defaultPrevented;
+      }
+
+      expect(key('z'), true);
+      expect(select.selected, 'b');
+      expect(key('q'), false);
+      expect(select.isOpen, false);
+    },
+  );
+
   for (final initiallyOpen in [true, false]) {
     testClient(
       'opening a select positions its panel without probing animations (initially open: $initiallyOpen)',

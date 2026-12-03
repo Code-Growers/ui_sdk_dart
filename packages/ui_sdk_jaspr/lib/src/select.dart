@@ -1,7 +1,7 @@
 import 'part_styles.dart';
 import 'dom_observation.dart' show nativeObservationSections;
 import 'dialog_layer.dart';
-import 'dom_tree.dart' show canUsePopupTrigger;
+import 'dom_tree.dart' show canUsePopupTrigger, elementInTree, typeaheadLabel;
 import 'input_event.dart';
 import 'list_results_status.dart';
 import 'option_groups.dart';
@@ -381,6 +381,15 @@ class _SelectState extends State<SdkSelect> {
       }
       return;
     }
+    final root = event.currentTarget as web.HTMLElement;
+    final String Function(SelectOption)? labelForSearch =
+        component.optionBuilder == null
+        ? null
+        : (option) => typeaheadLabel(
+            elementInTree(root, optionId(option.value)),
+            option.label,
+          );
+    bool handled = true;
     final void Function() action;
     switch (key) {
       case 'ArrowDown':
@@ -400,7 +409,12 @@ class _SelectState extends State<SdkSelect> {
       case 'Enter':
       case ' ':
         action = () {
-          if (key == ' ' && c.continueWithSpace(clock.elapsed)) return;
+          if (key == ' ' &&
+              c.continueWithSpace(
+                clock.elapsed,
+                labelForSearch: labelForSearch,
+              ))
+            return;
           if (c.isOpen) {
             c.choose(c.active);
           } else {
@@ -409,10 +423,15 @@ class _SelectState extends State<SdkSelect> {
         };
       default:
         if (key.runes.length != 1) return;
-        action = () => c.type(key, clock.elapsed);
+        action = () => handled = c.type(
+          key,
+          clock.elapsed,
+          labelForSearch: labelForSearch,
+        );
     }
-    event.preventDefault();
     update(action);
+    if (!handled) return;
+    event.preventDefault();
     if (c.isOpen && c.active != null) {
       context.binding.addPostFrameCallback(() {
         if (mounted && c.isOpen && c.active != null)

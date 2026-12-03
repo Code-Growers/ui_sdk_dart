@@ -10,6 +10,46 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'custom separator follows toolbar orientation and arrow keys skip it',
+    (tester) async {
+      for (final vertical in [false, true]) {
+        final toolbar = ToolbarController([], vertical: vertical);
+        tester.pumpComponent(
+          SdkToolbar(
+            id: 'tools',
+            label: 'Tools',
+            controller: toolbar,
+            child: div([
+              const SdkToolbarMember(item: ToolbarItem.button('a', 'First')),
+              const SdkToolbarSeparator(tag: 'hr', attributes: {'id': 'rule'}),
+              const SdkToolbarMember(item: ToolbarItem.button('b', 'Next')),
+            ]),
+          ),
+        );
+        await pumpEventQueue();
+        final rule = web.document.getElementById('rule') as web.HTMLElement;
+        final orientation = vertical ? 'horizontal' : 'vertical';
+        expect(rule.localName, 'hr');
+        expect(rule.getAttribute('role'), 'separator');
+        expect(rule.getAttribute('data-orientation'), orientation);
+        expect(rule.getAttribute('aria-orientation'), orientation);
+        expect(rule.tabIndex, -1);
+        final first = web.document.getElementById('tools-a') as web.HTMLElement;
+        first.focus();
+        first.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(
+              key: vertical ? 'ArrowDown' : 'ArrowRight',
+              bubbles: true,
+            ),
+          ),
+        );
+        expect(web.document.activeElement?.id, 'tools-b');
+      }
+    },
+  );
+  testClient(
     'custom toolbar buttons rove and activate once and disabled anchors retain link semantics',
     (tester) async {
       final toolbar = ToolbarController([]);

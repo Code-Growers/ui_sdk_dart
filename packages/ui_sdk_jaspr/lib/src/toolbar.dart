@@ -1,4 +1,5 @@
 import 'fieldset_state.dart';
+import 'separator.dart';
 import 'button_element.dart' show activateCustomButtonKey;
 import 'dom_tree.dart' show elementInTree;
 
@@ -154,15 +155,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
 
   String get orientation => c.vertical ? 'vertical' : 'horizontal';
   Component part(ToolbarPart part, bool inherited, {SdkToolbarMember? member}) {
-    if (part is ToolbarSeparator)
-      return div(
-        attributes: {
-          'role': 'separator',
-          'aria-orientation': c.vertical ? 'horizontal' : 'vertical',
-          'data-slot': 'toolbar-separator',
-        },
-        [],
-      );
+    if (part is ToolbarSeparator) return const SdkToolbarSeparator();
     if (part is ToolbarGroup)
       return div(
         attributes: {
@@ -346,9 +339,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
           for (final p in c.parts) part(p, c.disabled),
       ],
     );
-    return component.child == null
-        ? tree
-        : _ToolbarScope(host: this, child: tree);
+    return _ToolbarScope(host: this, child: tree);
   }
 }
 
@@ -382,5 +373,30 @@ class SdkToolbarMember extends StatelessComponent {
       throw StateError('SdkToolbarMember requires a composed SdkToolbar.');
     scope.host.scheduleScan();
     return scope.host.part(item, scope.host.c.disabled, member: this);
+  }
+}
+
+/// A structural divider perpendicular to the nearest toolbar.
+class SdkToolbarSeparator extends StatelessComponent {
+  const SdkToolbarSeparator({
+    super.key,
+    this.tag = 'div',
+    this.attributes = const {},
+  });
+  final String tag;
+  final Map<String, String> attributes;
+  @override
+  Component build(BuildContext context) {
+    final scope = context
+        .dependOnInheritedComponentOfExactType<_ToolbarScope>();
+    if (scope == null)
+      throw StateError('SdkToolbarSeparator requires a toolbar ancestor.');
+    return SdkSeparator(
+      vertical: !scope.host.c.vertical,
+      builder: (attrs, _) => Component.element(
+        tag: tag,
+        attributes: {...attributes, ...attrs, 'data-slot': 'toolbar-separator'},
+      ),
+    );
   }
 }

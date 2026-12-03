@@ -1,3 +1,5 @@
+import 'separator.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -184,14 +186,7 @@ class _ToolbarState extends State<SdkToolbar> {
     children: children,
   );
   Widget part(ToolbarPart p, {ToolbarActionBuilder? actionBuilder}) {
-    if (p is ToolbarSeparator)
-      return ExcludeSemantics(
-        child: SizedBox(
-          width: c.vertical ? 16 : 1,
-          height: c.vertical ? 1 : 16,
-          child: const ColoredBox(color: Color(0xff888888)),
-        ),
-      );
+    if (p is ToolbarSeparator) return const SdkToolbarSeparator();
     if (p is ToolbarGroup)
       return Semantics(
         container: true,
@@ -303,9 +298,10 @@ class _ToolbarState extends State<SdkToolbar> {
       container: true,
       label: widget.label,
       explicitChildNodes: true,
-      child: widget.child == null
-          ? layout(c.parts.map(part).toList())
-          : _ToolbarScope(host: this, child: widget.child!),
+      child: _ToolbarScope(
+        host: this,
+        child: widget.child ?? layout(c.parts.map(part).toList()),
+      ),
     );
   }
 }
@@ -335,5 +331,34 @@ class SdkToolbarMember extends StatelessWidget {
       throw StateError('SdkToolbarMember requires a composed SdkToolbar.');
     scope.host.scheduleScan();
     return scope.host.part(item, actionBuilder: actionBuilder);
+  }
+}
+
+/// A structural divider perpendicular to the nearest toolbar.
+class SdkToolbarSeparator extends StatelessWidget {
+  const SdkToolbarSeparator({
+    super.key,
+    this.builder,
+    this.label = 'Separator',
+  });
+  final Widget Function(SeparatorRoot state)? builder;
+  final String label;
+  @override
+  Widget build(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<_ToolbarScope>();
+    if (scope == null)
+      throw StateError('SdkToolbarSeparator requires a toolbar ancestor.');
+    final vertical = !scope.host.c.vertical;
+    return SdkSeparator(
+      vertical: vertical,
+      label: label,
+      builder:
+          builder ??
+          (_) => SizedBox(
+            width: vertical ? 1 : 16,
+            height: vertical ? 16 : 1,
+            child: const ColoredBox(color: Color(0xff888888)),
+          ),
+    );
   }
 }

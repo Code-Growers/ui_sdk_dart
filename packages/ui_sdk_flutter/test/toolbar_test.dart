@@ -5,6 +5,47 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a custom separator follows the toolbar orientation and is skipped during navigation',
+    (tester) async {
+      for (final vertical in [false, true]) {
+        final toolbar = ToolbarController([], vertical: vertical);
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: SdkToolbar(
+              label: 'Tools',
+              controller: toolbar,
+              child: Row(
+                children: [
+                  const SdkToolbarMember(
+                    item: ToolbarItem.button('a', 'First'),
+                  ),
+                  SdkToolbarSeparator(
+                    label: 'Divider',
+                    builder: (state) => Text(state.orientation.name),
+                  ),
+                  const SdkToolbarMember(item: ToolbarItem.button('b', 'Next')),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(vertical ? 'horizontal' : 'vertical'), findsOneWidget);
+        expect(find.bySemanticsLabel('Divider'), findsOneWidget);
+        toolbar.focus('a');
+        await tester.pump();
+        await tester.sendKeyEvent(
+          vertical
+              ? LogicalKeyboardKey.arrowDown
+              : LogicalKeyboardKey.arrowRight,
+        );
+        await tester.pump();
+        expect(toolbar.active, 'b');
+      }
+    },
+  );
+  testWidgets(
     'a custom focusable toolbar button keeps one action and participates in traversal',
     (tester) async {
       final toolbar = ToolbarController([]);

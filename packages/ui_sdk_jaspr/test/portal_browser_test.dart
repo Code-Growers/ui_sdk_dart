@@ -193,14 +193,16 @@ void main() {
       },
     );
   }
-  for (final (parentPortal, childPortal) in [
-    (false, false),
-    (true, false),
-    (false, true),
-    (true, true),
+  for (final (parentPortal, childContainer) in [
+    (false, null),
+    (true, null),
+    (false, '#popups'),
+    (true, '#popups'),
+    (false, 'body'),
+    (true, 'body'),
   ]) {
     testClient(
-      'initially open nested dialogs keep the child on top (parent portal=$parentPortal, child portal=$childPortal)',
+      'initially open nested dialogs keep the child on top (parent portal=$parentPortal, child portal=$childContainer)',
       (tester) async {
         final parent = DialogController<void, void>()..open();
         final child = DialogController<void, void>()..open();
@@ -216,7 +218,7 @@ void main() {
                 id: 'child',
                 controller: child,
                 title: 'Child',
-                container: childPortal ? '#popups' : null,
+                container: childContainer,
                 initialFocusSelector: '#done',
                 content: (_) => button(id: 'done', [.text('Done')]),
               ),
@@ -243,8 +245,12 @@ void main() {
         );
         if (parentPortal)
           expect(web.document.querySelector('#popups #parent'), isNotNull);
-        if (childPortal)
-          expect(web.document.querySelector('#popups #child'), isNotNull);
+        if (childContainer != null) {
+          expect(
+            panel.closest('[data-portal-host]')?.parentElement,
+            web.document.querySelector(childContainer),
+          );
+        }
         final escape = web.KeyboardEvent(
           'keydown',
           web.KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true),

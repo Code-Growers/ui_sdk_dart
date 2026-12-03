@@ -607,6 +607,7 @@ void main() {
         SdkDialog(
           id: 'outer',
           title: 'Outer',
+          dialogAttributes: {'style': '--overlay-opacity:.7'},
           controller: parent,
           content: (_) => SdkDialog(
             id: 'inner',
@@ -618,10 +619,24 @@ void main() {
       );
       parent.open();
       await pumpEventQueue();
-      final session = inner.open();
+      inner.open();
       await pumpEventQueue();
       expect(inner.nested, true);
       expect(parent.stackDepth, 1);
+      final outerPanel =
+          web.document.getElementById('outer') as web.HTMLElement;
+      final innerPanel =
+          web.document.getElementById('inner') as web.HTMLElement;
+      expect(outerPanel.hasAttribute('data-nested-open'), isTrue);
+      expect(innerPanel.hasAttribute('data-nested'), isTrue);
+      expect(outerPanel.style.getPropertyValue('--dialog-stack'), '1');
+      expect(outerPanel.style.getPropertyValue('--overlay-opacity'), '.7');
+      inner.close();
+      await pumpEventQueue();
+      expect(outerPanel.hasAttribute('data-nested-open'), isFalse);
+      expect(outerPanel.style.getPropertyValue('--dialog-stack'), '0');
+      final session = inner.open();
+      await pumpEventQueue();
       final gate = Completer<void>();
       final action = inner.pressClose(action: () => gate.future);
       parent.close();

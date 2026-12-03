@@ -4,6 +4,31 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'nested stack notifications follow the deepest open branch and its owner',
+    () async {
+      final parent = DialogController<void, void>(initialOpen: true);
+      final child = DialogController<void, void>(controlledOpen: false)
+        ..bindParent(parent);
+      final inner = DialogController<void, void>()..bindParent(child);
+      final sibling = DialogController<void, void>()..bindParent(parent);
+      final depths = <int>[];
+      parent.addListener(() => depths.add(parent.stackDepth));
+      child.syncOpen(true);
+      sibling.open();
+      await Future<void>.delayed(Duration.zero);
+      inner.open();
+      await Future<void>.delayed(Duration.zero);
+      inner.bindParent(parent);
+      await Future<void>.delayed(Duration.zero);
+      child.syncOpen(false);
+      sibling.close();
+      inner.unmount();
+      await Future<void>.delayed(Duration.zero);
+      expect(depths, [1, 2, 1, 0]);
+    },
+  );
+
+  test(
     'controlled close keeps the input source through acknowledgement and nested dismissal',
     () async {
       final requests = <ChangeSource>[];

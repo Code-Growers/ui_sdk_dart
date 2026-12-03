@@ -321,6 +321,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   @override
   Component build(BuildContext context) {
     final id = component.id;
+    final depth = c.stackDepth;
     web.NodeList triggers() => popupTriggers('data-dialog-trigger', id);
     web.Element? agentTrigger(web.NodeList nodes) {
       final primary = web.document.getElementById('$id-trigger');
@@ -464,9 +465,13 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           attributes: {
             ...component.dialogAttributes,
             'data-presentation': sheet ? 'sheet' : 'dialog',
-            if (sheet)
-              'style':
-                  '${component.dialogAttributes["style"] ?? ""};position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:100%;box-sizing:border-box',
+            if (c.nested) 'data-nested': '',
+            if (depth > 0) 'data-nested-open': '',
+            'style': [
+              if (component.dialogAttributes['style'] case final style?) style,
+              if (sheet) 'position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:100%;box-sizing:border-box',
+              '--dialog-stack:$depth',
+            ].join(';'),
 
             // Preserve the browser-owned attribute when Jaspr patches a resized modal.
             if (c.isOpen) 'data-open': '' else 'data-closed': '',

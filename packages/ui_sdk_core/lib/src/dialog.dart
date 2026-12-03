@@ -121,6 +121,7 @@ class DialogController<P, R> with ControllerNotifications {
       _trigger = _requestedTrigger;
       _requestedTrigger = null;
       _beforeRequest = null;
+      _parent?._restack();
       notifyListeners();
     } else if (!value) {
       final close = _requestedClose;
@@ -271,15 +272,36 @@ class DialogController<P, R> with ControllerNotifications {
     return depth;
   }
 
+  int _publishedDepth = 0;
+  bool _restackQueued = false;
+  void _restack() {
+    if (_restackQueued || stackDepth == _publishedDepth) return;
+    _restackQueued = true;
+    // A renderer can bind a child while its parent's view is being built.
+    scheduleMicrotask(() {
+      _restackQueued = false;
+      final depth = stackDepth;
+      if (_publishedDepth == depth) return;
+      _publishedDepth = depth;
+      _parent?._restack();
+      notifyListeners();
+    });
+  }
+
   void bindParent(DialogController<dynamic, dynamic>? parent) {
     if (identical(parent, _parent)) return;
     for (var p = parent; p != null; p = p._parent) {
       if (identical(p, this))
         throw ArgumentError('A dialog cannot contain itself.');
     }
-    _parent?._children.remove(this);
+    final previous = _parent;
+    previous?._children.remove(this);
     _parent = parent;
     parent?._children.add(this);
+    if (isOpen) {
+      previous?._restack();
+      parent?._restack();
+    }
   }
 
   /// Apply per-opening state before subscribers see the new session.
@@ -381,6 +403,7 @@ class DialogController<P, R> with ControllerNotifications {
       _sessionNumber++;
       _session = session;
       _trigger = trigger;
+      _parent?._restack();
       notifyListeners();
     }
     return popupSessionResult(
@@ -479,6 +502,7 @@ class DialogController<P, R> with ControllerNotifications {
         );
     }
     session.complete(result);
+    _parent?._restack();
     notifyListeners();
   }
 

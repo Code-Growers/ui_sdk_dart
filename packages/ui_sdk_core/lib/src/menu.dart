@@ -416,7 +416,7 @@ class SdkMenuController with ControllerNotifications {
   final bool loop;
   final Duration hoverDelay;
   final FutureOr<void> Function(String id)? onAction;
-  final void Function(ValueChange<bool, MenuReason>)? onOpenChange;
+  final void Function(PopupOpenChange<MenuReason, Object?>)? onOpenChange;
   final void Function(String id, ValueChange<bool, MenuReason>)?
   onCheckedChange;
   final void Function(String group, ValueChange<String, MenuReason>)?
@@ -576,7 +576,11 @@ class SdkMenuController with ControllerNotifications {
       }
       return false;
     }
-    final change = ValueChange(value, reason);
+    final change = PopupOpenChange<MenuReason, Object?>(
+      value,
+      reason,
+      returnValue: value ? null : returnValue,
+    );
     final previous = (trigger: _activeTrigger, payload: _payload);
     var requested = false;
     try {

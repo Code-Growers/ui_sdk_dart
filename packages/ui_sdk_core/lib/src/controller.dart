@@ -19,3 +19,10 @@ class ValueChange<T, R> {
   bool get cancelled => _cancelled;
   void cancel() => _cancelled = true;
 }
+
+/// An open or close request, including the result a close would deliver.
+class PopupOpenChange<Reason, Result> extends ValueChange<bool, Reason> {
+  PopupOpenChange(super.value, super.reason, {this.returnValue});
+
+  final Result? returnValue;
+}

@@ -4,6 +4,29 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'an owner sees the proposed close value before deciding whether to accept it',
+    () async {
+      late PopoverController<String, int> c;
+      final seen = <(bool, int?)>[];
+      c = PopoverController(
+        controlledOpen: false,
+        onOpenChange: (change) {
+          seen.add((change.value, change.returnValue));
+          c.syncOpen(change.value);
+          if (change.returnValue == 1) change.cancel();
+        },
+      );
+      final result = c.open();
+      expect(c.close(value: 1), isFalse);
+      expect(c.isOpen, isTrue);
+      expect(c.close(value: 2), isTrue);
+      expect((await result!).value, 2);
+      expect(seen, [(true, null), (false, 1), (false, 2)]);
+      c.unmount();
+    },
+  );
+
+  test(
     'dialog keeps its last payload across close, veto and controlled rollback',
     () async {
       var vetoOpen = false;

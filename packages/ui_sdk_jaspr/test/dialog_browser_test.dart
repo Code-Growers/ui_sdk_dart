@@ -109,10 +109,12 @@ void main() {
     testClient(
       'a dialog form honors the submitting button and a close veto (modal=$modal)',
       (tester) async {
-        var veto = true;
+        final proposed = <String?>[];
         final c = DialogController<void, String>(
           onOpenChange: (e) {
-            if (!e.value && veto) e.cancel();
+            if (e.value) return;
+            proposed.add(e.returnValue);
+            if (e.returnValue == 'save') e.cancel();
           },
         );
         tester.pumpComponent(
@@ -171,11 +173,12 @@ void main() {
           ) as web.HTMLDialogElement).open,
           isTrue,
         );
-        veto = false;
+        expect(proposed, ['save']);
         save.value = 'publish';
         form.requestSubmit(save);
         await pumpEventQueue();
         expect(c.isOpen, isFalse);
+        expect(proposed, ['save', 'publish']);
         final closed = await result!;
         expect(
           (closed.reason, closed.value),

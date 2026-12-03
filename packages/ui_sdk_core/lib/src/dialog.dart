@@ -132,8 +132,17 @@ class DialogController<P, R> with ControllerNotifications {
     if (changed && reason != PopupReason.unmount) notifyListeners();
   }
 
-  bool _request(bool value, PopupReason reason, {P? openingPayload}) {
-    final change = ValueChange(value, reason);
+  bool _request(
+    bool value,
+    PopupReason reason, {
+    P? openingPayload,
+    R? returnValue,
+  }) {
+    final change = PopupOpenChange<PopupReason, R>(
+      value,
+      reason,
+      returnValue: returnValue,
+    );
     final previous = _payload;
     final revision = _unmountRevision;
     var accepted = false;
@@ -212,7 +221,7 @@ class DialogController<P, R> with ControllerNotifications {
     }
   }
 
-  final void Function(ValueChange<bool, PopupReason>)? onOpenChange;
+  final void Function(PopupOpenChange<PopupReason, R>)? onOpenChange;
   final void Function(PopupReason reason)? onDismissAttempt;
   Completer<PopupResult<R>>? _session;
   P? _payload;
@@ -389,7 +398,7 @@ class DialogController<P, R> with ControllerNotifications {
       onDismissAttempt?.call(reason);
       return false;
     }
-    if (_changing || !_request(false, reason)) return false;
+    if (_changing || !_request(false, reason, returnValue: value)) return false;
     if (_controlled) {
       _requestedClose = PopupResult(reason, value);
       _applyOwnerUpdate();
@@ -443,7 +452,9 @@ class ConfirmOptions {
 /// Attach [controller] to an SdkDialog and close it with the value "confirm"
 /// to accept the current question. Escape, cancellation and unmount answer false.
 class ConfirmQueue<P> {
-  ConfirmQueue({void Function(ValueChange<bool, PopupReason>)? onOpenChange}) {
+  ConfirmQueue({
+    void Function(PopupOpenChange<PopupReason, String>)? onOpenChange,
+  }) {
     controller = _ConfirmDialogController<P>(_hostLeft, onOpenChange);
   }
 
@@ -486,7 +497,7 @@ class ConfirmQueue<P> {
 class _ConfirmDialogController<P> extends DialogController<P, String> {
   _ConfirmDialogController(
     this.onUnmount,
-    void Function(ValueChange<bool, PopupReason>)? change,
+    void Function(PopupOpenChange<PopupReason, String>)? change,
   ) : super(alert: true, onOpenChange: change);
 
   final void Function() onUnmount;

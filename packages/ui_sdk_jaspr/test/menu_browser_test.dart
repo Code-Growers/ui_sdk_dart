@@ -13,15 +13,22 @@ void main() {
     'submitting a menu form closes its own level without activating its command',
     (tester) async {
       final actions = <String>[];
-      final c = SdkMenuController(const [
-        MenuEntry(
-          'sub',
-          'Options',
-          kind: MenuEntryKind.submenu,
-          children: [MenuEntry('nested', 'Nested choice')],
-        ),
-        MenuEntry('root', 'Root choice'),
-      ], onAction: actions.add);
+      final proposed = <Object?>[];
+      final c = SdkMenuController(
+        const [
+          MenuEntry(
+            'sub',
+            'Options',
+            kind: MenuEntryKind.submenu,
+            children: [MenuEntry('nested', 'Nested choice')],
+          ),
+          MenuEntry('root', 'Root choice'),
+        ],
+        onAction: actions.add,
+        onOpenChange: (change) {
+          if (!change.value) proposed.add(change.returnValue);
+        },
+      );
       tester.pumpComponent(
         SdkMenu(
           id: 'form-menu',
@@ -61,6 +68,7 @@ void main() {
       final closed = await result;
       expect((closed.reason, closed.value), (MenuReason.closePress, 'root'));
       expect(actions, isEmpty);
+      expect(proposed, ['root']);
     },
   );
 

@@ -323,6 +323,52 @@ void main() {
     },
   );
 
+  testClient('disabled triggers may receive focus without opening a menu', (
+    tester,
+  ) async {
+    final c = SdkMenuController(const [MenuEntry('item', 'Item')]);
+    Component view(bool focusable) => div([
+      SdkMenu(
+        id: 'tools',
+        label: 'Tools',
+        controller: c,
+        disabled: true,
+        focusableWhenDisabled: focusable,
+      ),
+      SdkMenuTrigger(
+        id: 'more',
+        menuId: 'tools',
+        controller: c,
+        disabled: true,
+        focusableWhenDisabled: focusable,
+        child: .text('More'),
+      ),
+    ]);
+    tester.pumpComponent(view(false));
+    await pumpEventQueue();
+    for (final id in ['tools-trigger', 'more']) {
+      expect(web.document.getElementById(id)!.matches(':disabled'), isTrue);
+    }
+    tester.pumpComponent(view(true));
+    await pumpEventQueue();
+    for (final id in ['tools-trigger', 'more']) {
+      final node = web.document.getElementById(id) as web.HTMLElement;
+      expect(node.matches(':disabled'), isFalse);
+      expect(node.getAttribute('aria-disabled'), 'true');
+      node.focus();
+      expect(web.document.activeElement, node);
+      node.click();
+      expect(c.open, isFalse);
+      node.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'ArrowDown', bubbles: true),
+        ),
+      );
+      expect(c.open, isFalse);
+    }
+  });
+
   testClient(
     'trigger shortcuts toggle from the named opener and track rebinding',
     (tester) async {

@@ -32,6 +32,8 @@ class SdkMenu extends StatefulComponent {
     this.triggerTabIndex = 0,
     this.verticalBar = false,
     this.contextTrigger = false,
+    this.disabled = false,
+    this.focusableWhenDisabled = false,
     this.keepMounted = false,
     this.presentation = PopupPresentation.popover,
     this.pendingAnnouncement = 'Loading',
@@ -69,7 +71,7 @@ class SdkMenu extends StatefulComponent {
   final String id, label, backLabel, pendingAnnouncement;
   final String? triggerShortcut;
   final int triggerTabIndex;
-  final bool verticalBar, contextTrigger;
+  final bool verticalBar, contextTrigger, disabled, focusableWhenDisabled;
   final PopupPresentation presentation;
   final MenuModality? modality;
   final String? modalGroupId;
@@ -551,6 +553,7 @@ class _Menu extends State<SdkMenu> {
         button(
           id: triggerId,
           type: ButtonType.button,
+          disabled: component.disabled && !component.focusableWhenDisabled,
           attributes: {
             'aria-haspopup': 'menu',
             if (component.triggerShortcut case final keys? when keys.isNotEmpty)
@@ -562,8 +565,12 @@ class _Menu extends State<SdkMenu> {
             if (c.open) 'aria-controls': popupId(sheet ? c.path.length : 0),
             'tabindex': '${component.triggerTabIndex}',
             ...component.triggerAttributes,
+            if (component.disabled) ...{
+              'aria-disabled': 'true',
+              'data-disabled': '',
+            },
           },
-          onClick: component.contextTrigger
+          onClick: component.disabled || component.contextTrigger
               ? null
               : () => c.triggerFrom(
                   triggerId,
@@ -571,12 +578,13 @@ class _Menu extends State<SdkMenu> {
                   keepHovered: component.modalGroupId != null,
                 ),
           events: {
-            if (component.contextTrigger)
+            if (!component.disabled && component.contextTrigger)
               'contextmenu': (event) {
                 event.preventDefault();
                 openContext(event as web.MouseEvent);
               },
             'keydown': (event) {
+              if (component.disabled) return;
               final e = event as web.KeyboardEvent;
               if (component.contextTrigger &&
                   (e.key == 'ContextMenu' ||
@@ -977,11 +985,12 @@ class SdkMenuTrigger extends StatefulComponent {
     this.payload,
     this.shortcut,
     this.disabled = false,
+    this.focusableWhenDisabled = false,
   });
   final String id, menuId;
   final Object? payload;
   final String? shortcut;
-  final bool disabled;
+  final bool disabled, focusableWhenDisabled;
   final SdkMenuController controller;
   final Component child;
   @override
@@ -1053,18 +1062,22 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
         key: node,
         id: w.id,
         type: ButtonType.button,
-        disabled: w.disabled,
+        disabled: w.disabled && !w.focusableWhenDisabled,
         attributes: {
           'data-menu-owner': w.menuId,
+          if (w.disabled) ...{'aria-disabled': 'true', 'data-disabled': ''},
           'aria-haspopup': 'menu',
           if (w.shortcut case final keys? when keys.isNotEmpty)
             'aria-keyshortcuts': ariaKeyshortcuts(keys, apple: appleShortcuts),
           'aria-expanded': '$expanded',
           if (expanded) 'aria-controls': '${w.menuId}-popup',
         },
-        onClick: () => w.controller.triggerFrom(w.id, payload: w.payload),
+        onClick: w.disabled
+            ? null
+            : () => w.controller.triggerFrom(w.id, payload: w.payload),
         events: {
           'keydown': (e) {
+            if (w.disabled) return;
             final key = e as web.KeyboardEvent;
             if (key.key != 'ArrowDown' && key.key != 'ArrowUp') return;
             key.preventDefault();

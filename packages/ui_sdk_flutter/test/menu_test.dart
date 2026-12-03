@@ -256,6 +256,64 @@ void main() {
     },
   );
 
+  testWidgets('disabled menu triggers may receive focus without activating', (
+    tester,
+  ) async {
+    final c = SdkMenuController(const [MenuEntry('item', 'Item')]);
+    final focusable = ValueNotifier(false);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => ValueListenableBuilder<bool>(
+            valueListenable: focusable,
+            builder: (_, allow, _) => Column(
+              children: [
+                SdkMenu(
+                  label: 'Tools',
+                  controller: c,
+                  disabled: true,
+                  focusableWhenDisabled: allow,
+                ),
+                SdkMenuTrigger(
+                  controller: c,
+                  disabled: true,
+                  focusableWhenDisabled: allow,
+                  child: const Text('More'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    FocusNode focus(String label) => Focus.of(tester.element(find.text(label)));
+    for (final label in ['Tools', 'More']) {
+      expect(focus(label).canRequestFocus, isFalse);
+    }
+    focusable.value = true;
+    await tester.pumpAndSettle();
+    for (final label in ['Tools', 'More']) {
+      focus(label).requestFocus();
+      await tester.pump();
+      expect(focus(label).hasPrimaryFocus, isTrue);
+      for (final key in [
+        LogicalKeyboardKey.arrowDown,
+        LogicalKeyboardKey.enter,
+      ]) {
+        await tester.sendKeyEvent(key);
+        expect(c.open, isFalse);
+      }
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(c.open, isFalse);
+    }
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+    focusable.dispose();
+  });
+
   testWidgets(
     'primary and detached menu trigger shortcuts toggle with the opener payload',
     (tester) async {

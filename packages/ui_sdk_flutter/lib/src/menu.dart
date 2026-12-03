@@ -25,6 +25,7 @@ class SdkMenu extends StatefulWidget {
     this.contextTrigger = false,
     this.keepMounted = false,
     this.disabled = false,
+    this.focusableWhenDisabled = false,
     this.presentation = PopupPresentation.popover,
     this.pendingAnnouncement = 'Loading',
     this.modality,
@@ -65,7 +66,11 @@ class SdkMenu extends StatefulWidget {
   final String? triggerShortcut;
   final FocusNode? triggerFocus;
   final FocusNode? finalFocus;
-  final bool verticalBar, skipTraversal, contextTrigger, disabled;
+  final bool verticalBar,
+      skipTraversal,
+      contextTrigger,
+      disabled,
+      focusableWhenDisabled;
   final PopupSide side;
   final PopupAlign align;
   final double gap, alignOffset, collisionPadding, arrowPadding;
@@ -658,7 +663,7 @@ class _Menu extends State<SdkMenu> {
         expanded:
             c.open && (c.activeTrigger == null || c.activeTrigger == this),
         child: ExcludeFocus(
-          excluding: widget.disabled,
+          excluding: widget.disabled && !widget.focusableWhenDisabled,
           child: Focus(
             focusNode: trigger,
             skipTraversal: widget.skipTraversal,
@@ -883,6 +888,7 @@ class SdkMenuTrigger extends StatefulWidget {
     this.shortcut,
     this.label,
     this.disabled = false,
+    this.focusableWhenDisabled = false,
   });
   final SdkMenuController controller;
   final Widget child;
@@ -891,7 +897,7 @@ class SdkMenuTrigger extends StatefulWidget {
 
   /// Accessible name of a custom trigger and the panel it opens.
   final String? label;
-  final bool disabled;
+  final bool disabled, focusableWhenDisabled;
   @override
   State<SdkMenuTrigger> createState() => _MenuTriggerState();
 }
@@ -969,6 +975,7 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
           },
           child: SdkActionControl(
             focusNode: focus,
+            focusableWhenDisabled: widget.focusableWhenDisabled,
             label: widget.label,
             hint: widget.shortcut == null
                 ? null

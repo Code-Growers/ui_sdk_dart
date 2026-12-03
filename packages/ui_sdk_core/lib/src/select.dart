@@ -7,6 +7,7 @@ import 'observation.dart';
 import 'dialog.dart';
 import 'text_match.dart';
 import 'typeahead.dart';
+import 'ranked_groups.dart';
 
 class SelectOption {
   const SelectOption(
@@ -82,6 +83,21 @@ Iterable<OptionGroup> optionGroups(Iterable<SelectOption> options) sync* {
   if (members.isNotEmpty) yield (label: label, options: members);
 }
 
+/// Ranks each consecutive option group and every ungrouped option independently.
+List<SelectOption> rankOptions(
+  Iterable<SelectOption> options,
+  num Function(SelectOption) score,
+) {
+  final groups = [
+    for (final section in optionGroups(options))
+      if (section.label == null)
+        for (final option in section.options) [option]
+      else
+        section.options,
+  ];
+  return [for (final section in rankGroups(groups, score)) ...section];
+}
+
 /// Formats the selected options for a compact trigger or accessible value.
 String selectValueLabel(
   Iterable<String> labels, {
@@ -127,6 +143,7 @@ class SelectController with ControllerNotifications {
     String initialQuery = '',
     Iterable<SelectOption>? emptyItems,
     this.filter,
+    this.score,
     this.onOpenChange,
     this.onQueryChange,
     this.onHighlight,
@@ -151,6 +168,9 @@ class SelectController with ControllerNotifications {
   final bool controlled;
   final bool _controlsOpen, _controlsQuery, dismissible;
   final bool Function(SelectOption, String)? filter;
+
+  /// Overrides [filter] with an app-defined search ranking. Positive scores match.
+  final num Function(SelectOption, String)? score;
   final void Function(ValueChange<bool, PopupReason>)? onOpenChange;
   final void Function(ValueChange<String, SelectReason>)? onQueryChange;
   final void Function(String? value, int index)? onHighlight;
@@ -208,6 +228,8 @@ class SelectController with ControllerNotifications {
   List<SelectOption> get visible {
     if (query.trim().isEmpty) return isOpen ? _emptyItems ?? options : options;
     if (_source != null) return options;
+    if (score case final custom?)
+      return rankOptions(options, (o) => custom(o, query));
     final needle = foldText(query.trim());
     return options
         .where(

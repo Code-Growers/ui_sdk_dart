@@ -7,6 +7,54 @@ const items = [
   SelectOption('c', 'Charlie'),
 ];
 void main() {
+  test('scored popups navigate grouped results in the order shown', () {
+    const options = [
+      SelectOption('a', 'A', group: 'First'),
+      SelectOption('b', 'B'),
+      SelectOption('c', 'C', group: 'Other'),
+      SelectOption('d', 'D', group: 'Other'),
+      SelectOption('e', 'E'),
+      SelectOption('f', 'F', group: 'Gone'),
+    ];
+    double score(SelectOption item, String query) {
+      expect(query, ' Score ');
+      return switch (item.value) {
+        'd' => 4,
+        'b' || 'c' => 1,
+        'a' || 'e' => 3,
+        _ => 0,
+      };
+    }
+
+    const expected = ['d', 'c', 'a', 'e', 'b'];
+    final select = SelectController(options, score: score)..open();
+    select.setQuery(' Score ');
+    expect(select.visible.map((row) => row.value), expected);
+    expect(select.active, 'd');
+    select.step(1);
+    expect(select.active, 'c');
+    for (final model in [
+      ComboboxController(
+        options,
+        score: score,
+        initialOpen: true,
+        autoHighlight: true,
+      ),
+      AutocompleteController(
+        options,
+        score: score,
+        initialOpen: true,
+        autoHighlight: true,
+      ),
+    ]) {
+      model.setQuery(' Score ');
+      expect(model.visible.map((row) => row.value), expected);
+      expect(model.active, 'd');
+      model.handleKey('ArrowDown');
+      expect(model.active, 'c');
+    }
+  });
+
   test(
     'select and suggestions search option keywords without replacing their labels',
     () {

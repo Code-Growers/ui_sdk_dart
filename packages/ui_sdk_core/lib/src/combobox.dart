@@ -185,20 +185,12 @@ abstract class SuggestionsController with ControllerNotifications {
     final text = _filterText.trim(), term = foldText(text);
     if (text.isEmpty) return emptyItems ?? options;
     if (score != null || filter == SuggestionFilter.fuzzy) {
-      final ranked = <({int index, double score, SelectOption option})>[];
-      for (final (index, option) in options.indexed) {
-        final weight =
+      return rankOptions(
+        options,
+        (option) =>
             score?.call(option, _filterText) ??
-            fuzzyItemScore(option.label, option.keywords, text);
-        if (weight > 0)
-          ranked.add((index: index, score: weight, option: option));
-      }
-      ranked.sort(
-        (a, b) => a.score == b.score
-            ? a.index.compareTo(b.index)
-            : b.score.compareTo(a.score),
+            fuzzyItemScore(option.label, option.keywords, text),
       );
-      return [for (final match in ranked) match.option];
     }
     return options
         .where(

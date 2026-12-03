@@ -62,7 +62,7 @@ The [upstream catalogue](UPSTREAM.md) lists each exported primitive, its options
 
 ## Primitive authoring
 
-Agent actions on a closed Menu resolve a live trigger before opening or invoking an item. If the primary trigger is disabled, an enabled detached trigger supplies the anchor and payload. Tree expansion and checking actions accept exact keys and unique visible item labels. Searchable Select tracks the first enabled async result until the user moves the highlight.
+Agent actions on a closed Menu resolve a live trigger before opening or invoking an item. If the primary trigger is disabled, an enabled detached trigger supplies the anchor and payload. Tree expansion and checking actions accept exact keys and unique visible item labels. Searchable Select tracks the first enabled async result until the user moves the highlight. Select, Combobox and Autocomplete search option keywords and rank scored groups by their strongest match while preserving keyboard order.
 
 Agent-driven toggle group edits call every affected toggle before the group commits, so a toggle can veto the change. Jaspr resolves agent label references in the control's own DOM tree, filters private host ancestry, and restores Trigger Menu focus and caret inside a shadow root.
 

@@ -2,6 +2,7 @@ import 'agent_string_list.dart';
 import 'async_options.dart';
 import 'text_match.dart';
 import 'shortcuts.dart';
+import 'ranked_groups.dart';
 import 'dart:async';
 import 'action.dart';
 import 'change_request.dart';
@@ -207,7 +208,6 @@ class CommandController with ControllerNotifications {
   bool pending(String value) => _actions[value]?.pending ?? false;
   Object? error(String value) => _actions[value]?.error;
   num _matchScore(CommandItem item, String needle) {
-    if (query.trim().isEmpty) return 1;
     if (filterItem case final custom?) {
       final match = custom(item, query);
       return switch (match) {
@@ -240,42 +240,21 @@ class CommandController with ControllerNotifications {
 
   /// Each named group ranks by its best match. Ungrouped commands rank separately.
   List<MapEntry<String?, List<CommandItem>>> get resultGroups {
+    final trimmed = query.trim();
     final source =
         _stack.lastOrNull?.$1.children ??
-        (query.isEmpty ? emptyItems : null) ??
+        (trimmed.isEmpty ? emptyItems : null) ??
         items;
-    final needle = foldText(query.trim());
-    final sections =
-        <Object, List<({CommandItem item, num score, int index})>>{};
-    final order = <Object, int>{};
+    final needle = foldText(trimmed);
+    final groups = <Object, List<CommandItem>>{};
     for (final (index, item) in source.indexed) {
-      final key = item.group ?? index;
-      order.putIfAbsent(key, () => index);
-      final score = _matchScore(item, needle);
-      if (score > 0) {
-        (sections[key] ??= []).add((item: item, score: score, index: index));
-      }
+      (groups[item.group ?? index] ??= []).add(item);
     }
-    for (final rows in sections.values) {
-      rows.sort(
-        (a, b) => a.score == b.score
-            ? a.index.compareTo(b.index)
-            : b.score.compareTo(a.score),
-      );
-    }
-    final keys = sections.keys.toList()
-      ..sort((a, b) {
-        final byScore = sections[b]!.first.score.compareTo(
-          sections[a]!.first.score,
-        );
-        return byScore != 0 ? byScore : order[a]!.compareTo(order[b]!);
-      });
-    return [
-      for (final key in keys)
-        MapEntry(key is String ? key : null, [
-          for (final row in sections[key]!) row.item,
-        ]),
-    ];
+    final ordered =
+        trimmed.isEmpty || filter == CommandFilter.none && filterItem == null
+        ? groups.values
+        : rankGroups(groups.values, (item) => _matchScore(item, needle));
+    return [for (final rows in ordered) MapEntry(rows.first.group, rows)];
   }
 
   List<CommandItem> get results => [

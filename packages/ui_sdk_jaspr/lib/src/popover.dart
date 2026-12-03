@@ -790,7 +790,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
             'data-presentation': sheet ? 'sheet' : 'popover',
             if (keyboard.covered) 'data-keyboard': '',
             'style': sheet
-                ? '${keyboard.css}position:fixed;inset:auto 0 var(--keyboard-inset,0px);margin:0;width:100%;box-sizing:border-box;max-height:var(--visual-viewport-height,100dvh);max-width:none;overflow:auto'
+                ? '${keyboard.sheetCss}position:fixed;inset:auto 0 var(--keyboard-inset,0px);margin:0;width:100%;box-sizing:border-box;max-height:var(--visual-viewport-height,100dvh);max-width:none;overflow:auto'
                 : 'position:fixed;inset:auto;margin:0',
           },
           events: {

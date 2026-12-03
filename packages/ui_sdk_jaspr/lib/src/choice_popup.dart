@@ -363,7 +363,7 @@ class _ChoicePopup extends State<ChoicePopup> {
           if (!component.open && !exiting) 'hidden': '',
           if (keyboard.covered) 'data-keyboard': '',
           'style': component.sheet
-              ? '${keyboard.css}position:fixed;inset:auto 0 var(--keyboard-inset,0px);margin:0;width:100%;max-width:100%;max-height:min(85dvh,var(--visual-viewport-height,100dvh));box-sizing:border-box;overflow:auto'
+              ? '${keyboard.sheetCss}position:fixed;inset:auto 0 var(--keyboard-inset,0px);margin:0;width:100%;max-width:100%;max-height:min(85dvh,var(--visual-viewport-height,100dvh));box-sizing:border-box;overflow:auto'
               : 'position:fixed;z-index:1;inset:auto;margin:0;max-width:calc(100vw - 8px);max-height:50dvh;overflow:auto;box-sizing:border-box',
         },
         events: {

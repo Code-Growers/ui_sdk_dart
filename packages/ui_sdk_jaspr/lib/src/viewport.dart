@@ -24,6 +24,7 @@ typedef _Size = ({
   double offsetLeft,
   double scale,
   int layoutHeight,
+  int layoutWidth,
 });
 typedef _Listener = void Function(_Size size, int keyboard, String event);
 
@@ -36,6 +37,7 @@ _Size _measure(web.Window view) {
     offsetLeft: visual?.offsetLeft ?? 0,
     scale: visual?.scale ?? 1,
     layoutHeight: view.innerHeight,
+    layoutWidth: view.document.documentElement?.clientWidth ?? view.innerWidth,
   );
 }
 
@@ -192,7 +194,7 @@ class PopupKeyboardViewport {
   bool _deferred = false;
   final void Function() changed;
   void Function()? _stop;
-  ({int inset, int height})? _size;
+  ({int inset, int height, int availableHeight, int availableWidth})? _size;
 
   int get inset => _size?.inset ?? 0;
   bool get covered => inset > 0;
@@ -200,6 +202,12 @@ class PopupKeyboardViewport {
     final s? =>
       '--keyboard-inset:${s.inset}px;--visual-viewport-height:${s.height}px;',
     null => '',
+  };
+
+  String get sheetCss => switch (_size) {
+    final s? =>
+      '${css}--available-height:${s.availableHeight}px;--available-width:${s.availableWidth}px;',
+    null => '--available-height:100dvh;--available-width:100vw;',
   };
 
   void _afterLayout() {
@@ -248,9 +256,15 @@ class PopupKeyboardViewport {
     }
     if (_deferred && moving?.call() != true) _afterLayout();
     final view = web.window;
-    if (_stop != null || view.visualViewport == null) return;
+    if (_stop != null) return;
     _stop = _KeyboardViewport.follow(view, (size, _, event) {
-      final next = (inset: _inset(view, size, 0), height: size.height.round());
+      final inset = _inset(view, size, 0);
+      final next = (
+        inset: inset,
+        height: size.height.round(),
+        availableHeight: math.max(0, size.layoutHeight - inset),
+        availableWidth: size.layoutWidth,
+      );
       final panel = sheet?.call(), previous = _size;
       final insetChanged = previous != null && previous.inset != next.inset;
       if (panel != null && (event == 'focusin' || insetChanged)) {

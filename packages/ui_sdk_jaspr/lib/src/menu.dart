@@ -949,7 +949,7 @@ class _Menu extends State<SdkMenu> {
       ...name,
       if (keyboard.covered) 'data-keyboard': '',
       'style': sheet
-          ? '${keyboard.css}position:fixed;bottom:var(--keyboard-inset,0px);left:0;right:0;max-height:var(--visual-viewport-height,100dvh);overflow:auto'
+          ? '${keyboard.sheetCss}position:fixed;bottom:var(--keyboard-inset,0px);left:0;right:0;max-height:var(--visual-viewport-height,100dvh);overflow:auto'
           : 'position:fixed;max-height:calc(100dvh - 8px);overflow:auto;pointer-events:auto',
       'data-presentation': sheet ? 'sheet' : 'popover',
       'tabindex': '-1',

@@ -391,6 +391,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       exitTrigger: lastOwner,
     );
     if (c.isOpen || !exiting) lastOwner = c.openingTrigger;
+    final sheetSurface =
+        sheet || component.dialogAttributes['data-slot'] == 'drawer-content';
     final id = component.id;
     final depth = c.stackDepth;
     web.NodeList triggers() => popupTriggers('data-dialog-trigger', id);
@@ -543,7 +545,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               if (component.dialogAttributes['style'] case final style?) style,
               if (sheet) 'position:fixed;inset:auto 0 var(--keyboard-inset,0px);margin:0;width:100%;max-width:100%;max-height:var(--visual-viewport-height,100dvh);box-sizing:border-box',
               '--dialog-stack:$depth',
-              if (keyboard.css.isNotEmpty) keyboard.css,
+              if (sheetSurface)
+                keyboard.sheetCss
+              else if (keyboard.css.isNotEmpty)
+                keyboard.css,
             ].join(';'),
 
             // Preserve the browser-owned attribute when Jaspr patches a resized modal.
@@ -559,12 +564,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               'aria-describedby': '$id-description',
           },
           events: {
-            if (kIsWeb &&
-                c.isOpen &&
-                (sheet ||
-                    component.dialogAttributes['data-slot'] ==
-                        'drawer-content') &&
-                usesIOSTouchFocus)
+            if (kIsWeb && c.isOpen && sheetSurface && usesIOSTouchFocus)
               'touchend': (event) {
                 if (c case DrawerController(dragging: true)) return;
                 if (drag == null) focusSheetFieldOnTouch(event);

@@ -353,6 +353,14 @@ void main() {
         await pumpEventQueue();
         final panel = web.document.querySelector(selector) as web.HTMLElement;
         final original = panel.getBoundingClientRect().bottom;
+        final surface =
+            panel.querySelector('[data-slot=drawer-surface]') ?? panel;
+        final css = web.window.getComputedStyle(surface);
+        int available(String axis) => int.parse(
+          css.getPropertyValue('--available-$axis').replaceAll('px', '').trim(),
+        );
+        expect(available('height'), height);
+        expect(available('width'), web.document.documentElement!.clientWidth);
         expect(panel.style.getPropertyValue('--keyboard-inset'), '0px');
         measure(120, 15);
         await _frame();
@@ -363,6 +371,7 @@ void main() {
           motion.finish();
         }
         await pumpEventQueue();
+        expect(available('height'), height - 105);
         expect(panel.style.getPropertyValue('--keyboard-inset'), '105px');
         expect(panel.hasAttribute('data-keyboard'), isTrue);
         expect(
@@ -373,9 +382,11 @@ void main() {
           expect(drawer.extent, closeTo((height - 105) / 2, 1));
         measure(120, 55);
         await pumpEventQueue();
+        expect(available('height'), height - 65);
         expect(panel.getBoundingClientRect().bottom, closeTo(original - 65, 1));
         measure(120, 0, scale: 2);
         await pumpEventQueue();
+        expect(available('height'), height);
         expect(panel.hasAttribute('data-keyboard'), isFalse);
         expect(panel.getBoundingClientRect().bottom, closeTo(original, 1));
       },

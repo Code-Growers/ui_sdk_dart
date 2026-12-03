@@ -57,6 +57,7 @@ class _CalendarState extends State<SdkCalendar> {
   @override
   void didUpdateWidget(SdkCalendar old) {
     super.didUpdateWidget(old);
+    if (!old.autofocus && widget.autofocus) restoreDayFocus();
     if (old.controller != c || old.inheritLocale != widget.inheritLocale)
       readLocale();
   }

@@ -4,6 +4,63 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final presentation in [
+    PopupPresentation.popover,
+    PopupPresentation.sheet,
+  ]) {
+    testWidgets(
+      'a retained date picker keeps the calendar state and refocuses the day ($presentation)',
+      (tester) async {
+        final owner = DatePickerController(today: DateTime.utc(2026, 1, 15));
+        var retain = true;
+        late StateSetter rebuild;
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, __, ___) => StatefulBuilder(
+                builder: (_, setState) {
+                  rebuild = setState;
+                  return SdkDatePicker(
+                    label: 'Day',
+                    controller: owner,
+                    keepMounted: retain,
+                    presentation: presentation,
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final all = find.byType(SdkCalendar, skipOffstage: false);
+        expect(find.byType(SdkCalendar), findsNothing);
+        final calendar = tester.state(all);
+        for (var i = 0; i < 2; i++) {
+          owner.setOpen(true);
+          await tester.pumpAndSettle();
+          expect(tester.state(find.byType(SdkCalendar)), same(calendar));
+          final focus = FocusManager.instance.primaryFocus?.context;
+          expect(
+            focus?.findAncestorWidgetOfExactType<SdkCalendar>(),
+            isNotNull,
+          );
+          owner.setOpen(false);
+          await tester.pumpAndSettle();
+          expect(find.byType(SdkCalendar), findsNothing);
+          expect(tester.state(all), same(calendar));
+          expect(
+            FocusManager.instance.primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<SdkCalendar>(),
+            isNull,
+          );
+        }
+        rebuild(() => retain = false);
+        await tester.pumpAndSettle();
+        expect(all, findsNothing);
+      },
+    );
+  }
   testWidgets('owner close preserves focus outside the date picker', (
     tester,
   ) async {

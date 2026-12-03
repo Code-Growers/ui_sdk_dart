@@ -31,6 +31,7 @@ class SdkDatePicker extends StatefulWidget {
     this.arrow,
     this.arrowPadding = 6,
     this.returnFocus = true,
+    this.keepMounted = false,
     this.finalFocus,
     this.alignOffset = 0,
     this.collisionPadding = 4,
@@ -47,8 +48,12 @@ class SdkDatePicker extends StatefulWidget {
   final PopupSide side;
   final double gap, alignOffset, collisionPadding, arrowPadding;
   final Widget? arrow;
+
   /// Whether the SDK restores focus after dismissal.
   final bool returnFocus;
+
+  /// Keep the calendar mounted and hidden between openings.
+  final bool keepMounted;
   final FocusNode? finalFocus;
   final PopupAlign align;
   final DatePickerController controller;
@@ -66,7 +71,8 @@ class _PickerState extends State<SdkDatePicker> {
         traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
       );
   double drag = 0;
-  bool sheetActive = false;
+  bool sheetActive = false, shown = false;
+  final calendarKey = GlobalKey();
   final editors = <TextEditingController>[], nodes = <FocusNode>[];
   DatePickerController get c => widget.controller;
   bool resetting = false;
@@ -108,7 +114,18 @@ class _PickerState extends State<SdkDatePicker> {
   }
 
   void syncOverlay() {
-    if (c.isOpen && !portal.isShowing) {
+    if (shown == c.isOpen) {
+      if (!shown && widget.keepMounted != portal.isShowing) {
+        if (widget.keepMounted) {
+          portal.show();
+        } else {
+          portal.hide();
+        }
+      }
+      return;
+    }
+    shown = c.isOpen;
+    if (shown) {
       PopupFocusOrder.opened();
       returnPath.open(
         preferBefore: c.lastOpenReason == DatePopupReason.imperative,
@@ -123,10 +140,10 @@ class _PickerState extends State<SdkDatePicker> {
       sheetActive = popupPresentsAsSheet(context, widget.presentation);
       portal.show();
       completeDisclosure(true);
-    } else if (!c.isOpen && portal.isShowing) {
+    } else {
       final hadFocus = popup.hasFocus;
       returnPath.close();
-      portal.hide();
+      if (!widget.keepMounted) portal.hide();
       completeDisclosure(false);
       final reason = c.lastOpenReason;
       if (!hadFocus ||
@@ -199,6 +216,10 @@ class _PickerState extends State<SdkDatePicker> {
         Localizations.maybeLocaleOf(context)?.toLanguageTag(),
       );
       attach();
+    } else if (old.keepMounted != widget.keepMounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) syncOverlay();
+      });
     }
   }
 
@@ -369,7 +390,8 @@ class _PickerState extends State<SdkDatePicker> {
                               PopupTapScope(
                                 group: this,
                                 child: SdkCalendar(
-                                  autofocus: true,
+                                  key: calendarKey,
+                                  autofocus: c.isOpen,
                                   inheritLocale: false,
                                   observe: false,
                                   controller: c.calendar,
@@ -385,22 +407,27 @@ class _PickerState extends State<SdkDatePicker> {
                     ),
                   ),
                 );
-                if (!sheet) return panel;
-                return ShortcutLayer(
-                  owner: this,
-                  child: Stack(
-                    children: [
-                      ModalBarrier(
-                        dismissible: true,
-                        semanticsLabel: widget.label,
-                        onDismiss: () => c.setOpen(
-                          false,
-                          reason: DatePopupReason.outsidePress,
+                return Visibility(
+                  visible: c.isOpen,
+                  maintainState: true,
+                  child: !sheet
+                      ? panel
+                      : ShortcutLayer(
+                          owner: this,
+                          child: Stack(
+                            children: [
+                              ModalBarrier(
+                                dismissible: true,
+                                semanticsLabel: widget.label,
+                                onDismiss: () => c.setOpen(
+                                  false,
+                                  reason: DatePopupReason.outsidePress,
+                                ),
+                              ),
+                              panel,
+                            ],
+                          ),
                         ),
-                      ),
-                      panel,
-                    ],
-                  ),
                 );
               },
               child: CompositedTransformTarget(

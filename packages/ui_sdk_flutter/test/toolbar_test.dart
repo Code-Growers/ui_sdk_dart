@@ -4,6 +4,41 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'vertical arrows keep a multiline toolbar editor focused at both ends',
+    (tester) async {
+      const notes = 'one two three four five six seven eight nine ten';
+      final toolbar = ToolbarController(const [
+        ToolbarItem.input('notes', 'Notes', multiline: true, initial: notes),
+        ToolbarItem.button('next', 'Next'),
+      ], vertical: true);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkToolbar(controller: toolbar, label: 'Tools'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      toolbar.focus('notes');
+      await tester.pumpAndSettle();
+      final editor = tester.widget<EditableText>(find.byType(EditableText));
+      for (final (offset, key) in [
+        (0, LogicalKeyboardKey.arrowUp),
+        (notes.length, LogicalKeyboardKey.arrowDown),
+      ]) {
+        editor.controller.selection = TextSelection.collapsed(offset: offset);
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+        expect(editor.focusNode.hasPrimaryFocus, isTrue);
+        expect(toolbar.active, 'notes');
+      }
+    },
+  );
+
   testWidgets('toolbar moves focus through a text field and activates a link', (
     tester,
   ) async {

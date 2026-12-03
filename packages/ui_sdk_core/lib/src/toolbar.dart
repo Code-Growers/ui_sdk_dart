@@ -184,16 +184,7 @@ class ToolbarController with ControllerNotifications {
       if (key == 'Home' || key == 'End') return false;
       if (_items[from]?.multiline == true &&
           (key == 'ArrowUp' || key == 'ArrowDown')) {
-        final text = this.text(from);
-        if (selection.start != selection.end ||
-            (key == 'ArrowUp'
-                ? text
-                      .substring(0, selection.start.clamp(0, text.length))
-                      .contains('\n')
-                : text
-                      .substring(selection.end.clamp(0, text.length))
-                      .contains('\n')))
-          return false;
+        return false;
       }
       if (key == 'ArrowLeft' || key == 'ArrowRight') {
         final backward = key == (rtl ? 'ArrowRight' : 'ArrowLeft');

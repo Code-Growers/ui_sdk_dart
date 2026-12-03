@@ -3,7 +3,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
-    'grouped toggles share toolbar focus and multiline inputs release arrows at their boundary',
+    'grouped toggles share toolbar focus and multiline inputs retain vertical arrows at their boundary',
     () {
       final group = ToggleGroupController(const [
         ToggleItem('bold', 'Bold'),
@@ -32,9 +32,10 @@ void main() {
           'ArrowDown',
           selection: (start: 12, end: 12, length: 12),
         ),
-        true,
+        false,
       );
-      expect(toolbar.active, 'bold');
+      expect(toolbar.active, 'edit');
+      toolbar.focus('bold');
       var notified = 0;
       void listener() {
         notified++;

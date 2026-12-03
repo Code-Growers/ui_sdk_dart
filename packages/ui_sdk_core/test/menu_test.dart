@@ -5,6 +5,50 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'a failing callback releases a menu action for retry before its sibling settles',
+    () async {
+      final slow = Completer<void>();
+      final first = Completer<void>();
+      var attempts = 0;
+      late SdkMenuController c;
+      c = SdkMenuController(
+        [
+          MenuEntry(
+            'run',
+            'Run',
+            onSelect: (_) {
+              attempts++;
+              if (attempts == 1) {
+                unawaited(c.choose('run'));
+                return slow.future;
+              }
+            },
+          ),
+        ],
+        initialOpen: true,
+        onAction: (_) {
+          if (attempts == 1) return first.future;
+        },
+      );
+      final request = c.choose('run');
+      expect(c.pending('run'), isTrue);
+      expect(attempts, 1);
+      first.completeError(StateError('root action failed'));
+      await request;
+      expect(c.pending('run'), isFalse);
+      expect(c.open, isTrue);
+      expect(c.error('run'), isA<StateError>());
+      await c.choose('run');
+      expect(c.open, isFalse);
+      expect(c.error('run'), isNull);
+      slow.completeError(StateError('late item failure'));
+      await Future<void>.delayed(Duration.zero);
+      expect(c.error('run'), isNull);
+      c.dispose();
+    },
+  );
+
+  test(
     'checkbox and radio changes honor local vetoes and controlled owners',
     () async {
       final events = <String>[];

@@ -45,6 +45,30 @@ class ButtonAction {
   bool get running => _running;
   bool pending = false;
   Object? error;
+
+  /// Runs callbacks synchronously in order and observes all returned work.
+  /// The first failure releases the action, even if another callback is pending.
+  Future<void> pressAll(
+    void Function(void Function(FutureOr<void>) track) actions, {
+    required void Function() changed,
+  }) => press(() {
+    final work = <Future<void>>[];
+    void track(FutureOr<void> result) {
+      if (result is Future<void> && awaitsAction(result)) work.add(result);
+    }
+
+    try {
+      actions(track);
+    } catch (error, stack) {
+      if (work.isEmpty) rethrow;
+      // Keep observing earlier futures if a later callback throws.
+      work.add(Future<void>.error(error, stack));
+    }
+    if (work.length == 1) return work.single;
+    if (work.isNotEmpty)
+      return Future.wait(work, eagerError: true).then<void>((_) {});
+  }, changed: changed);
+
   Future<void> press(
     FutureOr<void> Function() action, {
     required void Function() changed,

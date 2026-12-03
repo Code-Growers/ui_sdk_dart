@@ -568,34 +568,19 @@ class CommandController with ControllerNotifications {
     final action = _actions.putIfAbsent(item.value, ButtonAction.new);
     if (action.running) return false;
     var accepted = false;
-    await action.press(
-      () {
-        final work = <Future<void>>[];
-        void track(FutureOr<void> result) {
-          if (result is Future<void> && awaitsAction(result)) work.add(result);
-        }
-
+    await action.pressAll(
+      (track) {
         bool select() {
           final selection = ValueChange(item.value, reason);
           track(item.onSelect?.call(selection));
           return !selection.cancelled;
         }
 
-        try {
-          if (item.children != null) {
-            accepted = _enterPage(item, reason, select);
-          } else if (select()) {
-            accepted = true;
-            track(onAction?.call(item.value));
-          }
-        } catch (error, stack) {
-          if (work.isEmpty) rethrow;
-          // Observe the earlier callback even when the next one throws.
-          work.add(Future<void>.error(error, stack));
-        }
-        if (work.length == 1) return work.single;
-        if (work.isNotEmpty) {
-          return Future.wait(work, eagerError: true).then<void>((_) {});
+        if (item.children != null) {
+          accepted = _enterPage(item, reason, select);
+        } else if (select()) {
+          accepted = true;
+          track(onAction?.call(item.value));
         }
       },
       changed: () {

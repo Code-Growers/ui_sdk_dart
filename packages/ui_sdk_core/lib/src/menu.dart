@@ -661,7 +661,7 @@ class SdkMenuController with ControllerNotifications {
   }
 
   Future<bool> _activate(MenuEntry e, MenuReason reason) async {
-    if (pending(e.id)) return false;
+    if (_actions[e.id]?.running == true) return false;
     final session = _session;
     switch (e.kind) {
       case MenuEntryKind.submenu:
@@ -698,18 +698,13 @@ class SdkMenuController with ControllerNotifications {
       case MenuEntryKind.action:
         if (onAction != null || e.onSelect != null) {
           final action = _actions.putIfAbsent(e.id, ButtonAction.new);
-          final selection = ValueChange(e.id, reason);
-          await action.press(
-            () {
-              final selecting = e.onSelect?.call(selection);
-              final running = selection.cancelled ? null : onAction?.call(e.id);
-              final futures = <Future<void>>[
-                if (selecting is Future<void> && awaitsAction(selecting))
-                  selecting,
-                if (running is Future<void> && awaitsAction(running)) running,
-              ];
-              if (futures.isNotEmpty)
-                return Future.wait(futures).then<void>((_) {});
+          var cancelled = false;
+          await action.pressAll(
+            (track) {
+              final selection = ValueChange(e.id, reason);
+              track(e.onSelect?.call(selection));
+              cancelled = selection.cancelled;
+              if (!cancelled) track(onAction?.call(e.id));
             },
             changed: () {
               if (!identical(_actions[e.id], action)) return;
@@ -722,7 +717,7 @@ class SdkMenuController with ControllerNotifications {
             },
           );
           if (!identical(_actions[e.id], action) ||
-              selection.cancelled ||
+              cancelled ||
               action.error != null ||
               session != _session)
             return false;

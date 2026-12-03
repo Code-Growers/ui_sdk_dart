@@ -11,6 +11,62 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final shortcut in [false, true]) {
+    testClient(
+      'closing a popover restores the invoking editor and its selection (shortcut=$shortcut)',
+      (tester) async {
+        final c = PopoverController<void, void>();
+        tester.pumpComponent(
+          div([
+            div(
+              id: 'author',
+              attributes: {'contenteditable': 'true'},
+              [.text('abcdefgh')],
+            ),
+            button(id: 'unavailable', disabled: true, [.text('Unavailable')]),
+            SdkPopover<void, void>(
+              id: 'preview',
+              label: 'Preview',
+              trigger: 'Open',
+              controller: c,
+              triggerShortcut: 'Control+i',
+              finalFocusSelector: '#unavailable',
+              content: (_) => input(id: 'popup-input'),
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        final editor = web.document.getElementById('author') as web.HTMLElement;
+        final text = editor.firstChild!;
+        editor.focus();
+        final selection = web.document.getSelection()!;
+        selection.setBaseAndExtent(text, 6, text, 2);
+        if (shortcut) {
+          editor.dispatchEvent(
+            web.KeyboardEvent(
+              'keydown',
+              web.KeyboardEventInit(
+                key: 'i',
+                ctrlKey: true,
+                bubbles: true,
+                cancelable: true,
+              ),
+            ),
+          );
+        } else {
+          c.open();
+        }
+        await pumpEventQueue();
+        expect(web.document.activeElement?.id, 'popup-input');
+        selection.removeAllRanges();
+        c.close();
+        await pumpEventQueue();
+        expect(web.document.activeElement, editor);
+        expect(selection.anchorNode, text);
+        expect((selection.anchorOffset, selection.focusOffset), (6, 2));
+      },
+    );
+  }
   testClient('popover dismisses when focus enters an outside frame', (
     tester,
   ) async {

@@ -7,6 +7,7 @@ import 'observation_names.dart'
     show observationRootName, primitiveObservationName;
 import 'popup_geometry.dart';
 import 'popup_focus.dart';
+import 'popup_return_focus.dart';
 import 'dialog_layer.dart';
 import 'dom_tree.dart';
 import 'portal.dart';
@@ -200,6 +201,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   int revision = 0;
   int? focusOrder;
   bool tabbing = false;
+  PopupFocusOrigin? focusOrigin;
+  Object? openingOwner;
 
   Future<void> completed(bool open, int version, Future<void>? motion) async {
     await motion;
@@ -393,7 +396,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         el.hidePopover();
       }
       final version = revision, owner = c;
-      final anchor = observedAnchor ?? trigger;
+      final anchor = observedAnchor ?? trigger, origin = focusOrigin;
+      focusOrigin = null;
       PopupFocusOrder.restore(context, focusOrder, () {
         if (!mounted || owner != c || revision != version || c.isOpen) return;
         if (!component.returnFocus ||
@@ -403,9 +407,13 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         final target = selector == null
             ? null
             : web.document.querySelector(selector) as web.HTMLElement?;
-        final opener = target ?? anchor;
         final order = PopupFocusOrder.current;
-        opener?.focus();
+        void returnFocus() => PopupFocusOrigin.restore(
+          chosen: target,
+          origin: origin,
+          trigger: anchor,
+        );
+        returnFocus();
         // Native dialog focus restoration may run after close().
         void retry() {
           if (mounted &&
@@ -414,7 +422,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
               revision == version &&
               !c.isOpen &&
               web.document.activeElement == web.document.body)
-            opener?.focus();
+            returnFocus();
         }
 
         if (focusOrder == null) {
@@ -444,12 +452,23 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       );
     }
 
+    if (c.isOpen && c.activeTrigger != openingOwner) focusOrigin = null;
     if (desiredOpen != c.isOpen) {
       desiredOpen = c.isOpen;
       tabbing = false;
       final version = ++revision;
       if (desiredOpen) {
-        if (kIsWeb) PopupFocusOrder.opened();
+        if (kIsWeb) {
+          PopupFocusOrder.opened();
+          openingOwner = c.activeTrigger;
+          final reason = c.openingReason;
+          focusOrigin =
+              reason == PopupReason.imperative || reason == PopupReason.shortcut
+              ? PopupFocusOrigin.capture(
+                  shortcut: reason == PopupReason.shortcut,
+                )
+              : null;
+        }
         exiting = false;
         resolvePresentation();
         if (kIsWeb)
@@ -605,6 +624,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   void didUpdateComponent(SdkPopover<P, R> old) {
     super.didUpdateComponent(old);
     if (old.controller != c) {
+      focusOrigin = null;
+      openingOwner = null;
       stopBridge();
       old.controller.removeListener(update);
       _hoverPeers.remove(old.controller);
@@ -622,6 +643,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         panel,
         observedAnchor ?? trigger,
         component.finalFocusSelector,
+        origin: focusOrigin,
       );
     }
     focusTrap.update(null);

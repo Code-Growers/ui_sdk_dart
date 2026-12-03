@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'popup_return_focus.dart';
+
 import 'package:jaspr/jaspr.dart' show BuildContext;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
@@ -13,8 +15,9 @@ class PopupFocusOrder {
   static void restoreOnUnmount(
     web.Element? panel,
     web.HTMLElement? opener,
-    String? selector,
-  ) {
+    String? selector, {
+    PopupFocusOrigin? origin,
+  }) {
     final doc = panel?.ownerDocument ?? web.document;
     final active = doc.activeElement;
     if (active != null && active != doc.body && panel?.contains(active) != true)
@@ -27,9 +30,7 @@ class PopupFocusOrder {
       final chosen = selector == null
           ? null
           : doc.querySelector(selector) as web.HTMLElement?;
-      final target = chosen ?? opener;
-      if (target?.isConnected == true)
-        target!.focus(web.FocusOptions(preventScroll: true));
+      PopupFocusOrigin.restore(chosen: chosen, origin: origin, trigger: opener);
     });
   }
 

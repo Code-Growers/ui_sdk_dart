@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'change_request.dart';
 import 'controller.dart';
 import 'observation.dart';
+import 'number_parse.dart';
 
 enum NumberInputReason {
   inputChange,
@@ -139,48 +140,9 @@ class NumberInputController with ControllerNotifications {
 
   bool canStep(int direction, {NumberStep size = NumberStep.normal}) =>
       direction != 0 && !locked && !atBound(direction, size: size);
-  String _normalized(String raw) {
-    final s = format.symbols;
-    var text = raw.trim();
-    for (final literal in [
-      if (format.positivePrefix.contains(format.currencySymbol) ||
-          format.positiveSuffix.contains(format.currencySymbol))
-        format.currencySymbol,
-      format.positivePrefix,
-      format.positiveSuffix,
-      if (format.multiplier == 100) s.PERCENT,
-      s.GROUP_SEP,
-    ]) {
-      if (literal.isNotEmpty && literal != s.MINUS_SIGN)
-        text = text.replaceAll(literal, '');
-    }
-    text = text
-        .replaceAll(s.DECIMAL_SEP, '.')
-        .replaceAll(s.MINUS_SIGN, '-')
-        .replaceAll(s.PLUS_SIGN, '+')
-        .trim();
-    final zero = s.ZERO_DIGIT.runes.first;
-    if (zero != 48)
-      text = String.fromCharCodes(
-        text.runes.map((r) => r >= zero && r < zero + 10 ? r - zero + 48 : r),
-      );
-    return text;
-  }
-
-  bool acceptsDraft(String raw) {
-    final text = _normalized(raw);
-    if (min >= 0 && text.startsWith('-')) return false;
-    return RegExp(r'^[+-]?\d*(?:\.\d*)?$').hasMatch(text);
-  }
-
-  double? parse(String raw) {
-    final text = _normalized(raw);
-    if (!RegExp(r'^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$').hasMatch(text)) return null;
-    final result = double.tryParse(text);
-    return result != null && result.isFinite
-        ? result / format.multiplier
-        : null;
-  }
+  bool acceptsDraft(String raw) =>
+      isPartialNumber(raw, format: format, allowNegative: min < 0);
+  double? parse(String raw) => parseNumber(raw, format: format);
 
   final _valueRequest = ChangeRequest();
 

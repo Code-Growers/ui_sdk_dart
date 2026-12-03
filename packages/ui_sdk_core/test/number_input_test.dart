@@ -3,6 +3,36 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'localized edits round-trip signs, affixes, digits and fractional separators',
+    () {
+      expect(parseNumber('－１，２３４．５', locale: 'ja'), -1234.5);
+      expect(parseNumber('﹢１２', locale: 'zh'), 12);
+      expect(parseNumber('١٢٣٫٥', locale: 'ar_EG'), 123.5);
+      expect(parseNumber('‎−۱۲', locale: 'fa'), -12);
+      expect(parseNumber('１２３−', locale: 'en'), -123);
+      expect(parseNumber('1 234,5', locale: 'fr'), 1234.5);
+      expect(parseNumber('12.5', locale: 'fr'), 12.5);
+      expect(parseNumber("1'234.5", locale: 'de_CH'), 1234.5);
+      expect(parseNumber('1.234,5', locale: 'de'), 1234.5);
+      expect(parseNumber('1,5.3', locale: 'de'), isNull);
+      expect(isPartialNumber('1.5,', locale: 'en'), false);
+      expect(isPartialNumber('−', allowNegative: false), false);
+      final percent = NumberFormat.percentPattern('de');
+      expect(parseNumber('12,1 %', format: percent), 0.121);
+      final money = NumberFormat.currency(
+        locale: 'en',
+        symbol: r'$',
+        customPattern: '¤#,##0.00;(¤#,##0.00)',
+      );
+      final c = NumberInputController(format: money, step: 0.01);
+      expect(c.parse(money.format(-1234.56)), -1234.56);
+      expect(c.acceptsDraft(r'($1'), true);
+      expect(c.parse(r'($1'), isNull);
+      expect(c.parse(r'$$x'), isNull);
+    },
+  );
+
   test('keyboard mode follows sign, step and explicit fraction display', () {
     final signed = NumberInputController(step: 0.01);
     expect(signed.inputMode(ios: true), NumberInputMode.text);

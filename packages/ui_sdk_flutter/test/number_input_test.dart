@@ -8,6 +8,32 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'the editor accepts localized IME digits and rejects grouping inside a fraction',
+    (tester) async {
+      final c = NumberInputController(initial: 0, step: 0.1);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkNumberInput(controller: c, label: 'Quantity'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final editor = find.byType(EditableText);
+      await tester.enterText(editor, '－１２．５');
+      expect(c.value, -12.5);
+      await tester.enterText(editor, '1.2,5');
+      expect(c.value, -12.5);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(c.text, '-12.5');
+    },
+  );
+
+  testWidgets(
     'the editor requests a keyboard that can enter signed decimals',
     (tester) async {
       await tester.pumpWidget(

@@ -8,6 +8,50 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'composition commits full-width decimals and a malformed fractional group is refused',
+    (tester) async {
+      final c = NumberInputController(initial: 0, step: 0.1);
+      tester.pumpComponent(
+        SdkNumberInput(
+          id: 'qty',
+          label: 'Quantity',
+          controller: c,
+          name: 'qty',
+        ),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('qty')! as web.HTMLInputElement;
+      editor.dispatchEvent(web.CompositionEvent('compositionstart'));
+      editor.value = '－１２．５';
+      editor.dispatchEvent(
+        web.InputEvent('input', web.InputEventInit(isComposing: true)),
+      );
+      expect(c.value, 0);
+      editor.dispatchEvent(web.CompositionEvent('compositionend'));
+      editor.dispatchEvent(web.FocusEvent('blur'));
+      expect(c.value, -12.5);
+      expect(editor.value, '-12.5');
+      final hidden =
+          web.document.getElementById('qty-form-value')!
+              as web.HTMLInputElement;
+      expect(hidden.value, '-12.5');
+      editor.setSelectionRange(editor.value.length, editor.value.length);
+      final allowed = editor.dispatchEvent(
+        web.InputEvent(
+          'beforeinput',
+          web.InputEventInit(
+            data: ',',
+            inputType: 'insertText',
+            cancelable: true,
+          ),
+        ),
+      );
+      expect(allowed, false);
+    },
+  );
+
+  testClient(
     'each step button reports its own availability and points to the editor',
     (tester) async {
       final c = NumberInputController(initial: 0, min: 0, max: 5);

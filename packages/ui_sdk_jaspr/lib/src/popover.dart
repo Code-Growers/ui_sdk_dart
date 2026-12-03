@@ -538,9 +538,14 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       e.stopImmediatePropagation();
       InputSource.run(e, () => c.close(reason: PopupReason.escapeKey));
     }
-    if (e.key == 'Tab' && (modal || component.trapFocus)) {
+    if (e.key == 'Tab') {
       final el = panel;
-      if (el != null) trapPopupTab(e, el);
+      if (el == null) return;
+      if (modal || component.trapFocus) {
+        trapPopupTab(e, el);
+      } else if (!component._isTooltip) {
+        flowPopupTab(e, el, anchor);
+      }
     }
   }).toJS;
   late final layout = ((web.Event _) {

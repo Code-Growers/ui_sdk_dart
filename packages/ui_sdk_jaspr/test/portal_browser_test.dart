@@ -45,6 +45,84 @@ class _FixtureState extends State<_PortalFixture> {
 }
 
 void main() {
+  testClient('portalled popover follows its detached trigger in tab order', (
+    tester,
+  ) async {
+    final c = PopoverController<void, void>();
+    tester.pumpComponent(
+      div([
+        div(id: 'portals', []),
+        SdkPopover<void, void>(
+          id: 'preview',
+          label: 'Preview',
+          trigger: 'Show',
+          controller: c,
+          container: '#portals',
+          initialFocus: PopoverFocus.none,
+          content: (_) => div(id: 'preview-host', []),
+        ),
+        button(id: 'before', [.text('Before owner')]),
+        SdkPopoverTrigger<void, void>(
+          id: 'owner',
+          popoverId: 'preview',
+          controller: c,
+          child: .text('Show preview'),
+        ),
+        button(disabled: true, [.text('Disabled')]),
+        div(id: 'after-host', []),
+      ]),
+    );
+    await pumpEventQueue();
+    web.HTMLElement el(String id) =>
+        web.document.getElementById(id) as web.HTMLElement;
+    final owner = el('owner');
+    owner.focus();
+    owner.click();
+    await pumpEventQueue();
+    expect(el('portals').contains(el('preview')), isTrue);
+    final content = el('preview-host')
+        .attachShadow(web.ShadowRootInit(mode: 'open'));
+    final first = web.HTMLButtonElement()..textContent = 'First';
+    final last = web.HTMLButtonElement()..textContent = 'Last';
+    content.appendChild(first);
+    content.appendChild(last);
+    final after = el('after-host')
+        .attachShadow(web.ShadowRootInit(mode: 'open'));
+    final field = web.HTMLInputElement();
+    after.appendChild(field);
+    bool tab(web.HTMLElement from, {bool back = false}) {
+      final event = web.KeyboardEvent(
+        'keydown',
+        web.KeyboardEventInit(
+          key: 'Tab',
+          shiftKey: back,
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        ),
+      );
+      from.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    expect(tab(owner), isTrue);
+    expect(content.activeElement, first);
+    expect(tab(first), isFalse);
+    expect(tab(first, back: true), isTrue);
+    expect(web.document.activeElement, owner);
+    expect(c.isOpen, isTrue);
+    last.focus();
+    expect(tab(last), isTrue);
+    expect(after.activeElement, field);
+    if (!web.document.hasFocus())
+      field.dispatchEvent(
+        web.FocusEvent(
+          'focusin',
+          web.FocusEventInit(bubbles: true, composed: true),
+        ),
+      );
+    expect(c.isOpen, isFalse);
+  });
   for (final (parentPortal, childPortal) in [
     (false, false),
     (true, false),

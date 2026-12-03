@@ -16,10 +16,14 @@ Iterable<web.Element> _children(web.HTMLCollection children) sync* {
 }
 
 // Positive tabindex is relative to each shadow or slot scope.
-List<web.HTMLElement> _ordered(Iterable<web.Element> children) {
+List<web.HTMLElement> _ordered(
+  Iterable<web.Element> children,
+  web.Element? skip,
+) {
   final groups = <({int priority, int order, List<web.HTMLElement> stops})>[];
   void visit(web.Element el) {
-    if (el.hasAttribute('inert') || el.hasAttribute('hidden')) return;
+    if (el == skip || el.hasAttribute('inert') || el.hasAttribute('hidden'))
+      return;
     final shadow = el.shadowRoot;
     final node = el.isA<web.HTMLElement>() ? el as web.HTMLElement : null;
     final index = node?.tabIndex ?? -1;
@@ -44,6 +48,7 @@ List<web.HTMLElement> _ordered(Iterable<web.Element> children) {
           assigned != null && assigned.isNotEmpty
               ? assigned
               : _children(shadow?.children ?? el.children),
+          skip,
         ),
       );
     }
@@ -81,8 +86,9 @@ _RadioGroup? _radioGroup(web.HTMLElement node) {
 List<web.HTMLElement> popupTabStops(
   web.HTMLElement panel, {
   web.Element? active,
+  web.Element? skip,
 }) {
-  final candidates = _ordered(_children(panel.children));
+  final candidates = _ordered(_children(panel.children), skip);
   // A named radio group contributes one stop in each form and tree.
   final radios = <_RadioGroup, web.HTMLElement>{};
   for (final node in candidates) {
@@ -195,14 +201,54 @@ class PopupFrameGuard {
   }).toJS;
 }
 
-void trapPopupTab(web.KeyboardEvent event, web.HTMLElement panel) {
-  if (event.key != 'Tab' ||
-      event.defaultPrevented ||
-      event.isComposing ||
-      event.ctrlKey ||
-      event.altKey ||
-      event.metaKey)
+bool _isTab(web.KeyboardEvent event) =>
+    event.key == 'Tab' &&
+    !event.defaultPrevented &&
+    !event.isComposing &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.metaKey;
+
+/// A flowing popup occupies the position just after its trigger in tab order,
+/// even when a portal puts its DOM elsewhere in the page.
+void flowPopupTab(
+  web.KeyboardEvent event,
+  web.HTMLElement panel,
+  web.HTMLElement? trigger,
+) {
+  if (!_isTab(event) || trigger == null || !trigger.isConnected) return;
+  final doc = panel.ownerDocument!;
+  final active = focusedPopupElement(doc);
+  if (active == null) return;
+  if (active == trigger) {
+    if (event.shiftKey) return;
+    event.preventDefault();
+    (popupTabStops(panel).firstOrNull ?? panel).focus(
+      web.FocusOptions(preventScroll: true),
+    );
     return;
+  }
+  if (composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=
+      panel)
+    return;
+  final stops = popupTabStops(panel, active: active);
+  if (event.shiftKey) {
+    if (active != panel && active != stops.firstOrNull) return;
+    event.preventDefault();
+    trigger.focus(web.FocusOptions(preventScroll: true));
+  } else if (stops.isEmpty || active == stops.last) {
+    final scope =
+        composedClosest(trigger, ':modal') as web.HTMLElement? ?? doc.body!;
+    final outside = popupTabStops(scope, active: trigger, skip: panel);
+    final index = outside.indexOf(trigger);
+    if (index < 0 || index + 1 >= outside.length) return;
+    event.preventDefault();
+    outside[index + 1].focus();
+  }
+}
+
+void trapPopupTab(web.KeyboardEvent event, web.HTMLElement panel) {
+  if (!_isTab(event)) return;
   final active = focusedPopupElement(panel.ownerDocument!);
   if (active == null ||
       composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=

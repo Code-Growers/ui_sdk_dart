@@ -211,29 +211,30 @@ bool _isTab(web.KeyboardEvent event) =>
 
 /// A flowing popup occupies the position just after its trigger in tab order,
 /// even when a portal puts its DOM elsewhere in the page.
-void flowPopupTab(
+/// Returns true when the browser will move focus from within the popup.
+bool flowPopupTab(
   web.KeyboardEvent event,
   web.HTMLElement panel,
   web.HTMLElement? trigger,
 ) {
-  if (!_isTab(event) || trigger == null || !trigger.isConnected) return;
+  if (!_isTab(event) || trigger == null || !trigger.isConnected) return false;
   final doc = panel.ownerDocument!;
   final active = focusedPopupElement(doc);
-  if (active == null) return;
+  if (active == null) return false;
   if (active == trigger) {
-    if (event.shiftKey) return;
+    if (event.shiftKey) return false;
     event.preventDefault();
     (popupTabStops(panel).firstOrNull ?? panel).focus(
       web.FocusOptions(preventScroll: true),
     );
-    return;
+    return false;
   }
   if (composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=
       panel)
-    return;
+    return false;
   final stops = popupTabStops(panel, active: active);
   if (event.shiftKey) {
-    if (active != panel && active != stops.firstOrNull) return;
+    if (active != panel && active != stops.firstOrNull) return true;
     event.preventDefault();
     trigger.focus(web.FocusOptions(preventScroll: true));
   } else if (stops.isEmpty || active == stops.last) {
@@ -241,10 +242,11 @@ void flowPopupTab(
         composedClosest(trigger, ':modal') as web.HTMLElement? ?? doc.body!;
     final outside = popupTabStops(scope, active: trigger, skip: panel);
     final index = outside.indexOf(trigger);
-    if (index < 0 || index + 1 >= outside.length) return;
+    if (index < 0 || index + 1 >= outside.length) return true;
     event.preventDefault();
     outside[index + 1].focus();
   }
+  return !event.defaultPrevented;
 }
 
 void trapPopupTab(web.KeyboardEvent event, web.HTMLElement panel) {

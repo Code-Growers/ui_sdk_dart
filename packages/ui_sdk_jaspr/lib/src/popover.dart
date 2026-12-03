@@ -199,6 +199,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   bool shown = false, restore = false, exiting = false, desiredOpen = false;
   int revision = 0;
   int? focusOrder;
+  bool tabbing = false;
 
   Future<void> completed(bool open, int version, Future<void>? motion) async {
     await motion;
@@ -445,6 +446,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
 
     if (desiredOpen != c.isOpen) {
       desiredOpen = c.isOpen;
+      tabbing = false;
       final version = ++revision;
       if (desiredOpen) {
         if (kIsWeb) PopupFocusOrder.opened();
@@ -480,6 +482,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   }
 
   late final outside = ((web.Event event) {
+    tabbing = false;
     final target = event.target;
     if (top &&
         !inside(target) &&
@@ -490,6 +493,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     }
   }).toJS;
   late final focusOut = ((web.Event event) {
+    tabbing = false;
     if (!top || DialogLayer.isPersistent(event.target)) return;
     if (inside(event.target)) {
       if (c case final HoverPopupController<P> hover
@@ -504,6 +508,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     }
   }).toJS;
   late final key = ((web.KeyboardEvent e) {
+    tabbing = false;
     if (e.defaultPrevented || e.isComposing) return;
     final binding = component.triggerShortcut;
     final anchor = trigger;
@@ -544,7 +549,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       if (modal || component.trapFocus) {
         trapPopupTab(e, el);
       } else if (!component._isTooltip) {
-        flowPopupTab(e, el, anchor);
+        tabbing = flowPopupTab(e, el, anchor);
       }
     }
   }).toJS;
@@ -557,18 +562,23 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       InputSource.run(event, () => c.close(reason: PopupReason.windowBlur));
       return;
     }
-    // A click in another document does not reach the page. Browsers can
-    // update activeElement after blur, so inspect it on the next task.
+    checkFocusAfter(event, outsideFrameOnly: true);
+  }).toJS;
+
+  // Window blur and Tab leaving the document can fire before the browser
+  // updates activeElement. A close and reopen in that interval starts a new session.
+  void checkFocusAfter(web.Event event, {bool outsideFrameOnly = false}) {
     final version = revision, owner = c;
     Future<void>.delayed(Duration.zero, () {
       if (!mounted || !top || version != revision || owner != c) return;
       final doc = web.document;
-      if (focusedPopupElement(doc)?.tagName == 'IFRAME' &&
-          !inside(doc.activeElement)) {
-        InputSource.run(event, () => c.close(reason: PopupReason.focusOut));
-      }
+      if (inside(doc.activeElement)) return;
+      if (outsideFrameOnly && focusedPopupElement(doc)?.tagName != 'IFRAME')
+        return;
+      InputSource.run(event, () => c.close(reason: PopupReason.focusOut));
     });
-  }).toJS;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -817,6 +827,14 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                 : 'position:fixed;inset:auto;margin:0',
           },
           events: {
+            if (c.isOpen && !modal && !w.trapFocus && !w._isTooltip)
+              'focusout': (event) {
+                if (tabbing &&
+                    (event as web.FocusEvent).relatedTarget == null) {
+                  tabbing = false;
+                  checkFocusAfter(event);
+                }
+              },
             if (kIsWeb && c.isOpen && sheet && isIOS)
               'touchend': (event) {
                 if (dragStart == null) focusSheetFieldOnTouch(event);

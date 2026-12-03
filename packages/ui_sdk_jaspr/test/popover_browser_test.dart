@@ -57,6 +57,50 @@ void main() {
     expect((await result)?.reason, PopupReason.focusOut);
     expect(web.document.activeElement?.id, 'outside-frame');
   });
+  testClient(
+    'only a Tab that leaves the document dismisses a focused popover',
+    (tester) async {
+      final c = PopoverController<void, void>();
+      tester.pumpComponent(
+        SdkPopover<void, void>(
+          id: 'preview',
+          label: 'Preview',
+          trigger: 'Open',
+          controller: c,
+          content: (_) => button(id: 'last', [.text('Last control')]),
+        ),
+      );
+      final session = c.open();
+      await pumpEventQueue();
+      final last = web.document.getElementById('last') as web.HTMLElement;
+      void leave({bool tab = false}) {
+        last.focus();
+        if (tab) {
+          final e = web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: 'Tab', bubbles: true, cancelable: true),
+          );
+          last.dispatchEvent(e);
+          expect(e.defaultPrevented, isFalse);
+        }
+        last.blur();
+        if (!web.document.hasFocus())
+          last.dispatchEvent(
+            web.FocusEvent('focusout', web.FocusEventInit(bubbles: true)),
+          );
+      }
+
+      leave();
+      await pumpEventQueue();
+      expect(c.isOpen, isTrue);
+      leave(tab: true);
+      await pumpEventQueue();
+      expect(c.isOpen, isFalse);
+      expect((await session)?.reason, PopupReason.focusOut);
+      expect(web.document.activeElement, web.document.body);
+    },
+  );
+
   for (final dialog in [false, true]) {
     testClient('frame tab stops follow the active trap (dialog=$dialog)', (
       tester,

@@ -4,6 +4,68 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('radio discovery uses mounted choices and custom layout order', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    final radio = RadioController<int>(
+      [1, 2, 3, 4],
+      initial: 1,
+      disabledItems: {3},
+    );
+    Future<void> mount(bool hideLast) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: SdkObservationScope(
+          registry: registry,
+          child: SdkRadioGroup<int>(
+            controller: radio,
+            label: 'Shipping',
+            keepIndicatorMounted: true,
+            indicatorBuilder: (_, _) => const Text('*'),
+            itemBuilder: (value, _, _) => Text(
+              const {
+                1: 'Post',
+                2: 'Courier',
+                3: 'Pickup',
+                4: 'Courier',
+              }[value]!,
+            ),
+            layoutBuilder: (choice) => [
+              Offstage(offstage: hideLast, child: choice(4)),
+              choice(3),
+              choice(2),
+              choice(1),
+            ],
+          ),
+        ),
+      ),
+    );
+    Future<AgentStatus> select(Object? input) async => (await registry.act([
+      AgentStep('Shipping', 'setValue', [input]),
+    ])).status;
+    await mount(false);
+    final items = registry.query(within: 'Shipping').single.items;
+    expect(items.map((item) => item.value), ['4', '3', '2', '1']);
+    expect(items.map((item) => item.label), [
+      'Courier',
+      'Pickup',
+      'Courier',
+      'Post',
+    ]);
+    expect(items[1].disabled, isTrue);
+    expect(await select('Courier'), AgentStatus.refused);
+    expect(await select(3), AgentStatus.refused);
+    expect(await select('4'), AgentStatus.completed);
+    expect(radio.value, 4);
+    await mount(true);
+    expect(await select('Courier'), AgentStatus.completed);
+    expect(radio.value, 2);
+    expect(await select(4), AgentStatus.refused);
+    expect(await select(1), AgentStatus.completed);
+    expect(radio.value, 1);
+  });
+
   testWidgets(
     'controlled form reset reports the committed segment before and after owner approval',
     (tester) async {

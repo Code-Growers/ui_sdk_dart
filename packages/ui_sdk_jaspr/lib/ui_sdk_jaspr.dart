@@ -5,8 +5,11 @@ export 'src/overlay_host.dart';
 export 'src/portal.dart';
 import 'src/disclosure_panel.dart';
 import 'src/dom_observation.dart'
-    show nativeAccessibleName, nativeObservationSections;
-import 'src/dom_tree.dart' show composedClosest;
+    show
+        disabledObservationChoice,
+        nativeAccessibleName,
+        nativeObservationSections,
+        visibleObservationChoice;
 import 'src/primitive.dart';
 export 'src/virtual_list.dart';
 export 'src/matched_text.dart';
@@ -123,13 +126,7 @@ class _TabsState extends State<SdkTabs> {
     for (var i = 0; i < nodes.length; i++) {
       final node = nodes.item(i) as web.HTMLElement;
       if (node.closest('[role=tablist]') != list ||
-          composedClosest(
-                node,
-                '[inert], [hidden], [aria-hidden=true], [data-agent-hidden], [data-agent-secret]',
-              ) !=
-              null ||
-          node.getClientRects().length == 0 ||
-          web.window.getComputedStyle(node).visibility != 'visible')
+          !visibleObservationChoice(node))
         continue;
       final value = values.remove(node.id);
       if (value == null) continue;
@@ -139,8 +136,7 @@ class _TabsState extends State<SdkTabs> {
         name.isEmpty ? value : name,
         disabled:
             tabs.disabled.contains(value) ||
-            node.matches(':disabled') ||
-            composedClosest(node, '[aria-disabled=true]') != null,
+            disabledObservationChoice(node),
       );
     }
   }

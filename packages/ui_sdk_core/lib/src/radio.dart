@@ -1,5 +1,6 @@
 import 'change_request.dart';
 import 'controller.dart';
+import 'observation.dart';
 
 enum RadioReason { itemPress, listNavigation, reset, restore, imperative }
 
@@ -40,6 +41,7 @@ class RadioController<T extends Object> with ControllerNotifications {
   final bool disabled, readOnly, loop, deselectable, controlled;
   final void Function(ValueChange<T?, RadioReason>)? onChange;
   final bool Function(T)? acceptsUnlistedValue;
+
   /// Converts a non-null requested value to its selectable value. A null
   /// result refuses the request. Owner-supplied values still use [syncValue].
   final T? Function(Object)? parseRequestedValue;
@@ -50,6 +52,57 @@ class RadioController<T extends Object> with ControllerNotifications {
     // Keep an invalid input distinct from an explicit request to clear.
     return parse(input) ?? (throw const FormatException('Unknown choice.'));
   }
+
+  void bindObservation(
+    ValueObservationBinding<T?> binding,
+    ObservationRegistry? registry, {
+    required String component,
+    required String label,
+    required Iterable<MapEntry<T, AgentItem>> Function() choices,
+    required bool Function() locked,
+    String? Function()? resolveLabel,
+    List<String> Function()? resolveSections,
+  }) {
+    Object? resolve(Object? input) {
+      if (input == null) return null;
+      final rows = choices().toList();
+      if (input is String && !(input is T && items.contains(input))) {
+        final item = AgentItem.resolve(rows.map((row) => row.value), input);
+        if (item != null) {
+          if (item.disabled) throw const FormatException('Disabled choice.');
+          return rows.firstWhere((row) => row.value == item).key;
+        }
+      }
+      final parsed = normalizeObservationValue(input);
+      if (parsed is T) {
+        final row = rows.where((row) => row.key == parsed).firstOrNull;
+        if (row != null && !row.value.disabled) return row.key;
+        // A rating can also accept a selectable score outside its item list.
+        if (!items.contains(parsed) &&
+            acceptsUnlistedValue?.call(parsed) == true) {
+          return parsed;
+        }
+      }
+      throw const FormatException('Expected an available radio choice.');
+    }
+
+    binding.bind(
+      registry,
+      this,
+      component: component,
+      key: 'value',
+      action: 'setValue',
+      label: label,
+      resolveLabel: resolveLabel,
+      resolveSections: resolveSections,
+      read: () => value,
+      write: setValue,
+      locked: locked,
+      items: () => choices().map((row) => row.value),
+      normalizeValue: resolve,
+    );
+  }
+
   T? _initial;
   bool _explicitDefault;
   T? get defaultValue => _initial;

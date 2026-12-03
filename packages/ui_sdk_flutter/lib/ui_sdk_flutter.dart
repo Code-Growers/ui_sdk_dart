@@ -4,6 +4,7 @@ export 'src/canvas_viewport.dart';
 export 'src/overlay_host.dart';
 import 'src/disclosure_panel.dart';
 import 'src/primitive.dart';
+import 'src/observation_choices.dart';
 export 'src/virtual_list.dart';
 export 'src/matched_text.dart';
 export 'src/shortcuts.dart' show SdkShortcutHost;
@@ -133,32 +134,10 @@ class _TabsState extends State<SdkTabs> {
     for (final value in tabs.values) {
       final context = nodes[value]?.context;
       if (context == null || !context.mounted) continue;
-      final words = <String>[];
-      void collect(Element element) {
-        final child = element.widget;
-        if (child is ExcludeSemantics && child.excluding ||
-            child is Offstage && child.offstage)
-          return;
-        if (child is Semantics) {
-          if (child.properties.hidden == true) return;
-          final label = child.properties.label;
-          if (label != null && label.isNotEmpty) words.add(label);
-          if (child.excludeSemantics) return;
-        }
-        if (child is RichText) {
-          final text = child.text
-              .toPlainText(includePlaceholders: false)
-              .trim();
-          if (text.isNotEmpty) words.add(text);
-          return;
-        }
-        element.visitChildElements(collect);
-      }
-
-      context.visitChildElements(collect);
+      final label = mountedChoiceLabel(context);
       yield AgentItem(
         value,
-        words.isEmpty ? value : words.join(' '),
+        label.isEmpty ? value : label,
         disabled: tabs.disabled.contains(value),
       );
     }

@@ -9,6 +9,77 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'radio discovery follows rendered order and selects typed choices',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final radio = RadioController<int>(
+        [1, 2, 3, 4],
+        initial: 1,
+        disabledItems: {3},
+      );
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkRadioGroup<int>(
+            controller: radio,
+            label: 'Shipping',
+            id: 'shipping',
+            serialize: (value) => value == 4 ? 'express' : 'option-$value',
+            layoutBuilder: (choice) => [
+              choice(4),
+              choice(3),
+              choice(2),
+              choice(1),
+            ],
+            keepIndicatorMounted: true,
+            indicatorBuilder: (_, _) => .text('tick'),
+            itemBuilder: (value, _) => .text(
+              const {
+                1: 'Post',
+                2: 'Courier',
+                3: 'Pickup',
+                4: 'Courier',
+              }[value]!,
+            ),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      Future<AgentStatus> select(Object? input) async => (await registry.act([
+        AgentStep('Shipping', 'setValue', [input]),
+      ])).status;
+      final items = registry.query(within: 'Shipping').single.items;
+      expect(items.map((item) => item.value), [
+        'express',
+        'option-3',
+        'option-2',
+        'option-1',
+      ]);
+      expect(items.map((item) => item.label), [
+        'Courier',
+        'Pickup',
+        'Courier',
+        'Post',
+      ]);
+      expect(items[1].disabled, isTrue);
+      expect(await select('Courier'), AgentStatus.refused);
+      expect(await select(3), AgentStatus.refused);
+      expect(await select('express'), AgentStatus.completed);
+      expect(radio.value, 4);
+      web.document
+          .getElementById('shipping-radio-3')!
+          .parentElement!
+          .setAttribute('hidden', '');
+      expect(await select(4), AgentStatus.refused);
+      expect(await select('express'), AgentStatus.refused);
+      expect(await select('Courier'), AgentStatus.completed);
+      expect(radio.value, 2);
+      expect(await select(1), AgentStatus.completed);
+      expect(radio.value, 1);
+    },
+  );
+
+  testClient(
     'agent tab choices follow rendered names, order and availability',
     (tester) async {
       final registry = ObservationRegistry();

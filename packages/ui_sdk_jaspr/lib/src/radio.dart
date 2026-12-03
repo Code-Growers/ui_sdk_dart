@@ -1,7 +1,12 @@
 import 'primitive.dart';
 import 'choice_indicator.dart';
 import 'dom_observation.dart'
-    show observationRootName, nativeObservationSections;
+    show
+        observationRootName,
+        nativeObservationSections,
+        nativeAccessibleName,
+        visibleObservationChoice,
+        disabledObservationChoice;
 import 'fieldset_state.dart';
 
 import 'package:jaspr/dom.dart' as dom show label;
@@ -119,6 +124,48 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
 
   String itemId(T item) =>
       '${component.id}-radio-${controller.items.indexOf(item)}';
+  Iterable<MapEntry<T, AgentItem>> observedChoices() sync* {
+    if (!kIsWeb) {
+      for (final value in controller.items) {
+        final key = component.serialize?.call(value) ?? value.toString();
+        yield MapEntry(
+          value,
+          AgentItem(
+            key,
+            component.itemLabel?.call(value) ?? key,
+            disabled: !controller.enabled(value) || fieldsetDisabled,
+          ),
+        );
+      }
+      return;
+    }
+    final group = root.currentNode;
+    if (group == null) return;
+    final values = {
+      for (final (index, value) in controller.items.indexed)
+        '${component.id}-radio-$index': value,
+    };
+    final nodes = group.querySelectorAll('input[type=radio]');
+    for (var index = 0; index < nodes.length; index++) {
+      final node = nodes.item(index) as web.HTMLInputElement;
+      if (node.closest('[role=radiogroup]') != group ||
+          !visibleObservationChoice(node))
+        continue;
+      final value = values.remove(node.id);
+      if (value == null) continue;
+      final label = nativeAccessibleName(node);
+      yield MapEntry(
+        value,
+        AgentItem(
+          node.value,
+          label.isEmpty ? node.value : label,
+          disabled:
+              !controller.enabled(value) || disabledObservationChoice(node),
+        ),
+      );
+    }
+  }
+
   Component item(T value) {
     final checked = controller.value == value;
     final disabled = !controller.enabled(value) || fieldsetDisabled;
@@ -217,15 +264,11 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
   @override
   Component build(BuildContext context) {
     final m = component.controller;
-    observation.bind(
+    m.bindObservation(
+      observation,
       SdkObservationScope.of(context, placement: observation),
-      m,
       component: component.observationComponent,
-      key: 'value',
-      action: 'setValue',
-      read: () => m.value,
-      write: m.setValue,
-      normalizeValue: m.normalizeObservationValue,
+      choices: observedChoices,
       locked: () => m.disabled || m.readOnly || fieldsetDisabled,
       label: component.label,
       resolveLabel: () =>

@@ -1,4 +1,5 @@
 import 'primitive.dart';
+import 'observation_choices.dart';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
@@ -91,6 +92,41 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
     super.dispose();
   }
 
+  Iterable<MapEntry<T, AgentItem>> observedChoices(bool disabled) {
+    final contexts = {
+      for (final entry in nodes.entries)
+        if (entry.value.context case final context? when context.mounted)
+          context: entry.key,
+    };
+    final choices = <MapEntry<T, AgentItem>>[];
+    void collect(Element element) {
+      if (excludesObservedChoice(element.widget) ||
+          element.widget is SdkRadioGroup)
+        return;
+      final value = contexts[element];
+      if (value == null) {
+        element.visitChildElements(collect);
+        return;
+      }
+      final label =
+          widget.itemLabel?.call(value) ?? mountedChoiceLabel(element);
+      final key = value.toString();
+      choices.add(
+        MapEntry(
+          value,
+          AgentItem(
+            key,
+            label.isEmpty ? key : label,
+            disabled: !widget.controller.enabled(value) || disabled,
+          ),
+        ),
+      );
+    }
+
+    context.visitChildElements(collect);
+    return choices;
+  }
+
   Widget item(T value) {
     final c = widget.controller, node = nodes.putIfAbsent(value, FocusNode.new);
     final checked = c.value == value,
@@ -169,15 +205,11 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
     final label = widget.label.isEmpty
         ? SdkFieldSet.legendOf(context)
         : widget.label;
-    observation.bind(
+    m.bindObservation(
+      observation,
       SdkObservationScope.of(context, placement: observation),
-      m,
       component: widget.observationComponent,
-      key: 'value',
-      action: 'setValue',
-      read: () => m.value,
-      write: m.setValue,
-      normalizeValue: m.normalizeObservationValue,
+      choices: () => observedChoices(disabled),
       locked: () => disabled || m.readOnly,
       label: widget.label,
       resolveLabel: () => label,

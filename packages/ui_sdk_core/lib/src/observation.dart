@@ -89,16 +89,19 @@ class AgentItem {
   /// An exact value wins over labels. A folded label must name a single item.
   static AgentItem? resolve(Iterable<AgentItem> items, String target) {
     final needle = _foldAgentText(target);
-    AgentItem? named;
+    AgentItem? keyed, named;
     var duplicates = false;
     for (final item in items) {
-      if (item.value == target) return item;
+      if (item.value == target) {
+        if (keyed != null) return null;
+        keyed = item;
+      }
       if (needle.isNotEmpty && _foldAgentText(item.label) == needle) {
         duplicates |= named != null;
         named = item;
       }
     }
-    return duplicates ? null : named;
+    return keyed ?? (duplicates ? null : named);
   }
 }
 

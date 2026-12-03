@@ -2,6 +2,36 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'a unique label resolves the original object even when serialized keys collide',
+    () async {
+      final first = Object(), second = Object();
+      final radio = RadioController([first, second]);
+      final registry = ObservationRegistry();
+      final binding = ValueObservationBinding<Object?>();
+      radio.bindObservation(
+        binding,
+        registry,
+        component: 'radio',
+        label: 'Choices',
+        locked: () => false,
+        choices: () => [
+          MapEntry(first, const AgentItem('same', 'One')),
+          MapEntry(second, const AgentItem('same', 'Two')),
+        ],
+      );
+      Future<AgentStatus> select(Object? input) async => (await registry.act([
+        AgentStep('Choices', 'setValue', [input]),
+      ])).status;
+      expect(await select('same'), AgentStatus.refused);
+      expect(await select('Two'), AgentStatus.completed);
+      expect(radio.value, same(second));
+      expect(await select(first), AgentStatus.completed);
+      expect(radio.value, same(first));
+      binding.dispose();
+    },
+  );
+
   test('owner acknowledgements wait for the request to be accepted', () {
     var veto = true;
     late final RadioController<String> c;

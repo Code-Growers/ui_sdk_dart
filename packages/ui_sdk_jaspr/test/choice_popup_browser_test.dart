@@ -11,6 +11,91 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final combo in [false, true]) {
+    testClient(
+      'filtered select-all rows expose mixed state and submit covered values (combobox=$combo)',
+      (tester) async {
+        const items = [
+          SelectOption('a', 'Almond', group: 'Nuts'),
+          SelectOption('b', 'Brazil', group: 'Nuts'),
+          SelectOption('c', 'Cashew', group: 'Nuts', disabled: true),
+          SelectOption('k', 'Kiwi'),
+        ];
+        final select = SelectController(
+          items,
+          multiple: true,
+          initialValues: ['k', 'b'],
+          selectAllLabel: 'All matches',
+          groupSelectAllLabel: (s) => 'All $s',
+        );
+        final box = ComboboxController(
+          items,
+          multiple: true,
+          initial: ['k', 'b'],
+          selectAllLabel: 'All matches',
+          groupSelectAllLabel: (s) => 'All $s',
+        );
+        tester.pumpComponent(
+          form(id: 'outer', [
+            if (combo)
+              SdkCombobox(
+                id: 'choices',
+                label: 'Choices',
+                name: 'v',
+                controller: box,
+              )
+            else
+              SdkSelect(
+                id: 'choices',
+                label: 'Choices',
+                name: 'v',
+                placeholder: 'Choose',
+                controller: select,
+              ),
+          ]),
+        );
+        await pumpEventQueue();
+        if (combo) {
+          box.show();
+          box.setQuery('a');
+        } else {
+          select.open();
+          select.setQuery('a');
+        }
+        await pumpEventQueue();
+        web.HTMLElement action(String label) {
+          final nodes = web.document.querySelectorAll('[data-slot=select-all]');
+          return [
+            for (var i = 0; i < nodes.length; i++)
+              nodes.item(i) as web.HTMLElement,
+          ].singleWhere((el) => el.textContent == label);
+        }
+
+        final group = action('All Nuts');
+        expect(group.closest('[role=group]'), isNotNull);
+        expect(group.getAttribute('aria-checked'), 'mixed');
+        expect(group.getAttribute('aria-selected'), 'false');
+        group.click();
+        await pumpEventQueue();
+        expect(action('All matches').getAttribute('aria-checked'), 'true');
+        expect(action('All Nuts').getAttribute('aria-selected'), 'true');
+        final outer =
+            web.document.getElementById('outer') as web.HTMLFormElement;
+        List<String> submitted() =>
+            web.FormData(outer)
+                .getAll('v')
+                .toDart
+                .map((v) => (v as JSString).toDart)
+                .toList();
+        expect(submitted(), unorderedEquals(['k', 'b', 'a']));
+        action('All matches').click();
+        await pumpEventQueue();
+        expect(submitted(), ['k']);
+        expect(action('All Nuts').hasAttribute('data-unchecked'), true);
+      },
+    );
+  }
+
   for (final virtual in [false, true]) {
     testClient(
       'Select reveals highlighted rows in its own viewport (virtual=$virtual)',

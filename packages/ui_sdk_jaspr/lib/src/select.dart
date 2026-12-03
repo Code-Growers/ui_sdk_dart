@@ -746,14 +746,17 @@ class _SelectState extends State<SdkSelect> {
                   : null,
               renderOptionGroups(
                 '$id-list',
-                c.visible,
+                c.listRows,
                 (option) => div(
                   id: optionId(option.value),
                   attributes: {
                     'role': 'option',
                     if (realListFocus) 'tabindex': '-1',
                     'data-select-option': option.value,
-                    'aria-selected': '${c.isSelected(option.value)}',
+                    ...optionSelectionAttributes(
+                      option,
+                      c.isSelected(option.value),
+                    ),
                     if (option.disabled) 'aria-disabled': 'true',
                     if (option.value == c.active) 'data-active': '',
                   },
@@ -785,7 +788,9 @@ class _SelectState extends State<SdkSelect> {
                     component.optionBuilder?.call(
                           option,
                           option.value == c.active,
-                          c.isSelected(option.value),
+                          option is SelectAllOption
+                              ? option.checked
+                              : c.isSelected(option.value),
                         ) ??
                         Component.text(option.label),
                   ],

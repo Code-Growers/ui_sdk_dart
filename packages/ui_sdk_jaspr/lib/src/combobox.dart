@@ -474,12 +474,15 @@ class SdkCombobox extends StatelessComponent {
                   [
                     ...renderOptionGroups(
                       id,
-                      c.visible,
+                      c.listRows,
                       (o) => div(
                         id: optionId(o.value),
                         attributes: {
                           'role': 'option',
-                          'aria-selected': '${c.selected.contains(o.value)}',
+                          ...optionSelectionAttributes(
+                            o,
+                            c.selected.contains(o.value),
+                          ),
                           if (c.active == o.value) 'data-active': '',
                           if (c.blocked(o)) 'aria-disabled': 'true',
                         },
@@ -497,7 +500,9 @@ class SdkCombobox extends StatelessComponent {
                           optionBuilder?.call(
                                 o,
                                 c.active == o.value,
-                                c.selected.contains(o.value),
+                                o is SelectAllOption
+                                    ? o.checked
+                                    : c.selected.contains(o.value),
                               ) ??
                               Component.text(o.label),
                         ],

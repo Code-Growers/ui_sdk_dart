@@ -44,6 +44,7 @@ class SdkDialog<P, R> extends StatefulWidget {
     this.frame,
     this.persistentContent,
     this.initialFocus,
+    this.focusPanelOnOpen = false,
     this.finalFocus,
     this.onOpenChangeComplete,
   }) : modal = modal ?? !trapFocus;
@@ -61,6 +62,9 @@ class SdkDialog<P, R> extends StatefulWidget {
   /// Use Align or Positioned to place it, leaving the rest of the modal interactive.
   final WidgetBuilder? persistentContent;
   final FocusNode? initialFocus, finalFocus;
+
+  /// Focus the panel itself when no initial focus node is supplied.
+  final bool focusPanelOnOpen;
   final String title, closeLabel;
   final String? trigger, triggerShortcut;
   final String? description;
@@ -210,12 +214,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   int? visibleSession;
   Widget Function(BuildContext) createPanel(int session) {
     Widget? lastFrame;
-    final focusPanelOnTouch =
+    final focusPanel =
         widget.initialFocus == null &&
-        c.openingReason == PopupReason.triggerPress &&
-        c.openingSource == ChangeSource.touch;
-    var focusFirst =
-        !c.alert && !focusPanelOnTouch && widget.initialFocus == null;
+        (widget.focusPanelOnOpen ||
+            c.openingReason == PopupReason.triggerPress &&
+                c.openingSource == ChangeSource.touch);
+    var focusFirst = !c.alert && !focusPanel && widget.initialFocus == null;
     final order = PopupFocusOrder.current;
     return (BuildContext context) => ControllerView(
       controller: c,
@@ -284,9 +288,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                 ),
               SdkActionControl(
                 autofocus:
-                    c.alert &&
-                    widget.initialFocus == null &&
-                    !focusPanelOnTouch,
+                    c.alert && widget.initialFocus == null && !focusPanel,
                 button: true,
                 focusableWhenDisabled: true,
                 activate: c.pendingAction != null
@@ -306,7 +308,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           ),
         );
         final framed = widget.frame?.call(context, panel) ?? panel;
-        return lastFrame = focusPanelOnTouch
+        return lastFrame = focusPanel
             ? Focus(
                 autofocus: true,
                 skipTraversal: true,

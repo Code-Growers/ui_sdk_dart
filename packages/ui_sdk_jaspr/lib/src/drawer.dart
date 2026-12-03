@@ -36,6 +36,7 @@ class SdkDrawer<P, R> extends StatefulComponent {
     this.initialFocusSelector,
     this.finalFocusSelector,
     this.initialFocusTarget,
+    this.focusPanelOnOpen = false,
     this.finalFocusTarget,
     this.keepMounted = false,
     this.themeColor = false,
@@ -56,6 +57,7 @@ class SdkDrawer<P, R> extends StatefulComponent {
   final Iterable<web.Element> Function()? resolvePersistentElements;
   final String? initialFocusSelector, finalFocusSelector;
   final PopupFocusTarget? initialFocusTarget, finalFocusTarget;
+  final bool focusPanelOnOpen;
   final bool keepMounted, themeColor, preventEdgeSwipe;
   final DrawerDriver driver;
   final double? maxExtent;
@@ -285,6 +287,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
       initialFocusSelector: component.initialFocusSelector,
       finalFocusSelector: component.finalFocusSelector,
       initialFocusTarget: component.initialFocusTarget,
+      focusPanelOnOpen: component.focusPanelOnOpen,
       finalFocusTarget: component.finalFocusTarget,
       keepMounted: component.keepMounted,
 

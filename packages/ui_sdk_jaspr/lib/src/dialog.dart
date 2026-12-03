@@ -58,6 +58,7 @@ class SdkDialog<P, R> extends StatefulComponent {
     this.panelBuilder,
     this.initialFocusSelector,
     this.initialFocusTarget,
+    this.focusPanelOnOpen = false,
     this.persistentElements = const [],
     this.resolvePersistentElements,
   }) : modal = modal ?? !trapFocus;
@@ -81,6 +82,9 @@ class SdkDialog<P, R> extends StatefulComponent {
   final String? finalFocusSelector;
   final String? description, initialFocusSelector;
   final PopupFocusTarget? initialFocusTarget, finalFocusTarget;
+
+  /// Focus the panel itself when no initial focus target or selector is supplied.
+  final bool focusPanelOnOpen;
   final P? payload;
   final R? closeValue;
   final String pendingAnnouncement;
@@ -292,9 +296,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     sheet = component.presentation.resolvesToSheet;
   }
 
-  bool get focusPanelOnTouch =>
-      c.openingReason == PopupReason.triggerPress &&
-      c.openingSource == ChangeSource.touch &&
+  bool get focusPanel =>
+      (component.focusPanelOnOpen ||
+          c.openingReason == PopupReason.triggerPress &&
+              c.openingSource == ChangeSource.touch) &&
       component.initialFocusTarget == null &&
       component.initialFocusSelector == null;
 
@@ -351,7 +356,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       }
       syncBack();
       if (!opening) return;
-      if (focusPanelOnTouch) {
+      if (focusPanel) {
         el.focus();
         return;
       }
@@ -704,7 +709,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           attributes: {
             ...component.dialogAttributes,
             // Let the native opening focus the panel before it considers editors.
-            if (focusPanelOnTouch) 'autofocus': '',
+            if (c.isOpen && focusPanel) 'autofocus': '',
             'data-presentation': sheet ? 'sheet' : 'dialog',
             if (c.nested) 'data-nested': '',
             if (depth > 0) 'data-nested-open': '',

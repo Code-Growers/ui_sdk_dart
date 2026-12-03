@@ -7,6 +7,61 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final drawer in [false, true]) {
+    testWidgets(
+      'keyboard opening can focus the panel itself (drawer=$drawer)',
+      (tester) async {
+        final c = DrawerController<void, void>();
+        final editor = FocusNode();
+        addTearDown(editor.dispose);
+        Widget content(void _) => Focus(
+          focusNode: editor,
+          autofocus: true,
+          child: const Text('Editor'),
+        );
+        for (final chosen in [false, true]) {
+          await tester.pumpWidget(
+            WidgetsApp(
+              color: const Color(0xffffffff),
+              home: drawer
+                  ? SdkDrawer<void, void>(
+                      title: 'Edit',
+                      trigger: 'Open',
+                      controller: c,
+                      focusPanelOnOpen: true,
+                      initialFocus: chosen ? editor : null,
+                      content: content,
+                    )
+                  : SdkDialog<void, void>(
+                      title: 'Edit',
+                      trigger: 'Open',
+                      controller: c,
+                      focusPanelOnOpen: true,
+                      initialFocus: chosen ? editor : null,
+                      content: content,
+                    ),
+              pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
+                settings: settings,
+                pageBuilder: (context, _, _) => builder(context),
+              ),
+            ),
+          );
+          final trigger = Focus.of(tester.element(find.text('Open')));
+          trigger.requestFocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          final expected = chosen
+              ? editor
+              : Focus.of(tester.element(find.text('Edit')));
+          expect(expected.hasPrimaryFocus, isTrue);
+          c.close();
+          await tester.pumpAndSettle();
+          expect(trigger.hasPrimaryFocus, isTrue);
+        }
+      },
+    );
+  }
   for (final modal in [false, true]) {
     testWidgets(
       'a keyboard-opened dialog takes the first or autofocus control (modal=$modal)',

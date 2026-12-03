@@ -28,6 +28,7 @@ class SdkDrawer<P, R> extends StatefulWidget {
     this.closeValue,
     this.persistentContent,
     this.initialFocus,
+    this.focusPanelOnOpen = false,
     this.finalFocus,
 
     this.onOpenChangeComplete,
@@ -41,6 +42,7 @@ class SdkDrawer<P, R> extends StatefulWidget {
   final R? closeValue;
   final WidgetBuilder? persistentContent;
   final FocusNode? initialFocus, finalFocus;
+  final bool focusPanelOnOpen;
   final double? maxExtent;
   final void Function(bool)? onOpenChangeComplete;
   final P? payload;
@@ -122,6 +124,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
       closeValue: widget.closeValue,
       persistentContent: widget.persistentContent,
       initialFocus: widget.initialFocus,
+      focusPanelOnOpen: widget.focusPanelOnOpen,
       finalFocus: widget.finalFocus,
 
       modal: modal,

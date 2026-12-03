@@ -161,6 +161,42 @@ void main() {
     );
   }
   for (final drawer in [false, true]) {
+    testClient('keyboard opening can focus the panel itself (drawer=$drawer)', (
+      tester,
+    ) async {
+      final c = DrawerController<void, void>();
+      Component content(void _) =>
+          input(id: 'editor', attributes: {'autofocus': ''});
+      tester.pumpComponent(
+        drawer
+            ? SdkDrawer<void, void>(
+                id: 'panel',
+                title: 'Edit',
+                trigger: 'Open',
+                controller: c,
+                focusPanelOnOpen: true,
+                content: content,
+              )
+            : SdkDialog<void, void>(
+                id: 'panel',
+                title: 'Edit',
+                trigger: 'Open',
+                controller: c,
+                focusPanelOnOpen: true,
+                content: content,
+              ),
+      );
+      await pumpEventQueue();
+      final trigger =
+          web.document.getElementById('panel-trigger') as web.HTMLElement;
+      trigger.focus();
+      withChangeSource(ChangeSource.keyboard, () => trigger.click());
+      await pumpEventQueue();
+      expect(web.document.activeElement?.id, 'panel');
+      c.close();
+      await pumpEventQueue();
+      expect(web.document.activeElement, trigger);
+    });
     testClient(
       'dialog focus targets work on close and unmount (drawer=$drawer)',
       (tester) async {
@@ -189,6 +225,7 @@ void main() {
                     trigger: 'Open',
                     controller: c,
                     content: content,
+                    focusPanelOnOpen: true,
                     initialFocusTarget: initial,
                     finalFocusTarget: destination,
                   )
@@ -199,6 +236,7 @@ void main() {
                     trigger: 'Open',
                     controller: c,
                     content: content,
+                    focusPanelOnOpen: true,
                     initialFocusTarget: initial,
                     finalFocusTarget: destination,
                   ),

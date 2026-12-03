@@ -608,7 +608,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       stopBridge();
       old.controller.removeListener(update);
       _hoverPeers.remove(old.controller);
-      old.controller.unmount();
+      unmountPopupController(old.controller);
       if (c case final TooltipController<P> tip when kIsWeb) tip.joinGroup();
       c.addListener(update);
     }
@@ -617,6 +617,13 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
 
   @override
   void dispose() {
+    if (kIsWeb && c.isOpen && shown && component.returnFocus) {
+      PopupFocusOrder.restoreOnUnmount(
+        panel,
+        observedAnchor ?? trigger,
+        component.finalFocusSelector,
+      );
+    }
     focusTrap.update(null);
     keyboard.dispose();
     anchorWatch.clear();
@@ -628,7 +635,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     resize?.disconnect();
     c.removeListener(update);
     _hoverPeers.remove(c);
-    c.unmount();
+    unmountPopupController(c);
     if (kIsWeb) {
       input.dispose();
       web.document.removeEventListener('pointerdown', outside, true.toJS);

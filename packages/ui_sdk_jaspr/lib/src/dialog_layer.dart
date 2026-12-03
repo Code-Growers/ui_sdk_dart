@@ -10,6 +10,29 @@ class PopupFocusOrder {
   static void opened() => _opening++;
   static int get current => _opening;
 
+  static void restoreOnUnmount(
+    web.Element? panel,
+    web.HTMLElement? opener,
+    String? selector,
+  ) {
+    final doc = panel?.ownerDocument ?? web.document;
+    final active = doc.activeElement;
+    if (active != null && active != doc.body && panel?.contains(active) != true)
+      return;
+    final order = current;
+    scheduleMicrotask(() {
+      if (current != order ||
+          (doc.activeElement != null && doc.activeElement != doc.body))
+        return;
+      final chosen = selector == null
+          ? null
+          : doc.querySelector(selector) as web.HTMLElement?;
+      final target = chosen ?? opener;
+      if (target?.isConnected == true)
+        target!.focus(web.FocusOptions(preventScroll: true));
+    });
+  }
+
   static void restore(
     BuildContext context,
     int? afterOwnerUpdate,

@@ -405,7 +405,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       context.binding.addPostFrameCallback(applyNative);
     if (old.controller != c) {
       old.controller.removeListener(changed);
-      old.controller.unmount();
+      unmountPopupController(old.controller);
       c.bindParent(parent);
       c.addListener(changed);
       wasOpen = c.isOpen;
@@ -418,6 +418,13 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   @override
   void dispose() {
+    if (kIsWeb && c.isOpen && wasOpen) {
+      PopupFocusOrder.restoreOnUnmount(
+        element,
+        opener,
+        component.finalFocusSelector,
+      );
+    }
     focusTrap.update(null);
     keyboard.dispose();
     if (kIsWeb) input.dispose();
@@ -432,7 +439,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         true.toJS,
       );
     c.removeListener(changed);
-    c.unmount();
+    unmountPopupController(c);
     super.dispose();
   }
 

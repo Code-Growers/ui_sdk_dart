@@ -12,6 +12,107 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final popover in [false, true]) {
+    testClient(
+      'removing an open popup returns focus to its surviving detached trigger (popover=$popover)',
+      (tester) async {
+        final dialog = DialogController<void, void>();
+        final preview = PopoverController<void, void>();
+        var visible = true;
+        late void Function() remove;
+        tester.pumpComponent(
+          StatefulBuilder(
+            builder: (_, setState) {
+              remove = () => setState(() => visible = false);
+              return div([
+                if (popover)
+                  SdkPopoverTrigger<void, void>(
+                    id: 'owner',
+                    popoverId: 'panel',
+                    controller: preview,
+                    child: .text('Inspect'),
+                  )
+                else
+                  SdkDialogTrigger<void, void>(
+                    id: 'owner',
+                    dialogId: 'panel',
+                    controller: dialog,
+                    label: 'Inspect',
+                  ),
+                if (visible && popover)
+                  SdkPopover<void, void>(
+                    id: 'panel',
+                    trigger: 'Primary',
+                    label: 'Preview',
+                    controller: preview,
+                    content: (_) => input(id: 'editor'),
+                  ),
+                if (visible && !popover)
+                  SdkDialog<void, void>(
+                    id: 'panel',
+                    title: 'Preview',
+                    controller: dialog,
+                    content: (_) => input(id: 'editor'),
+                  ),
+              ]);
+            },
+          ),
+        );
+        await pumpEventQueue();
+        final owner = web.document.getElementById('owner') as web.HTMLElement;
+        owner.focus();
+        owner.click();
+        await pumpEventQueue();
+        (web.document.getElementById('editor') as web.HTMLElement).focus();
+        remove();
+        await pumpEventQueue();
+        expect(web.document.getElementById('panel'), isNull);
+        expect(web.document.activeElement, owner);
+      },
+    );
+  }
+  testClient('popup removal keeps focus in a replacement dialog', (
+    tester,
+  ) async {
+    final preview = PopoverController<void, void>();
+    final dialog = DialogController<void, void>(initialOpen: true);
+    bool replaced = false;
+    late void Function() replace;
+    tester.pumpComponent(
+      StatefulBuilder(
+        builder: (_, setState) {
+          replace = () => setState(() => replaced = true);
+          return div([
+            button(id: 'preferred', [.text('Final focus')]),
+            if (!replaced)
+              SdkPopover<void, void>(
+                id: 'preview',
+                trigger: 'Open',
+                label: 'Preview',
+                controller: preview,
+                finalFocusSelector: '#preferred',
+                content: (_) => input(id: 'old-input'),
+              )
+            else
+              SdkDialog<void, void>(
+                id: 'replacement',
+                title: 'Replacement',
+                controller: dialog,
+                initialFocusSelector: '#new-input',
+                content: (_) => input(id: 'new-input'),
+              ),
+          ]);
+        },
+      ),
+    );
+    preview.open();
+    await pumpEventQueue();
+    (web.document.getElementById('old-input') as web.HTMLElement).focus();
+    replace();
+    await pumpEventQueue();
+    expect(web.document.activeElement?.id, 'new-input');
+    dialog.close();
+  });
   testClient('a trap recovers when native Tab skips the remaining controls', (
     tester,
   ) async {

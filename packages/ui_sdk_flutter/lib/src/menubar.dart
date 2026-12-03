@@ -1,6 +1,6 @@
 import 'dart:ui' show SemanticsRole;
 
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -20,6 +20,56 @@ class _Bar extends State<SdkMenubar> {
   final region = GlobalKey();
   final nodes = <String, FocusNode>{};
   MenubarController get c => widget.controller;
+  late MenubarPointer pointer;
+  final panels = <String, GlobalKey>{};
+  @override
+  void initState() {
+    super.initState();
+    pointer = MenubarPointer(c);
+  }
+
+  Widget track(MenubarEntry entry, Widget child) {
+    void point(PointerEvent event) {
+      if (event.kind == PointerDeviceKind.touch) return;
+      final panel = pointer.crossing
+          ? panels[c.open]?.currentContext?.findRenderObject() as RenderBox?
+          : null;
+      final bounds = panel == null || !panel.attached || !panel.hasSize
+          ? null
+          : MatrixUtils.transformRect(
+              panel.getTransformTo(null),
+              Offset.zero & panel.size,
+            );
+      pointer.point(
+        entry.id,
+        (x: event.position.dx, y: event.position.dy),
+        bounds == null
+            ? null
+            : (
+                x: bounds.left,
+                y: bounds.top,
+                width: bounds.width,
+                height: bounds.height,
+              ),
+        () {
+          if (c.pointAt(entry.id)) nodes[entry.id]?.requestFocus();
+        },
+      );
+    }
+
+    return MouseRegion(
+      onEnter: point,
+      onHover: (event) {
+        if (pointer.crossing) point(event);
+      },
+      onExit: (event) {
+        if (event.kind != PointerDeviceKind.touch)
+          pointer.leave(entry.id, (x: event.position.dx, y: event.position.dy));
+      },
+      child: child,
+    );
+  }
+
   KeyEventResult handle(KeyEvent e) {
     if (e is KeyUpEvent) return KeyEventResult.ignored;
     final rtl = Directionality.of(context) == TextDirection.rtl,
@@ -48,7 +98,12 @@ class _Bar extends State<SdkMenubar> {
   @override
   void didUpdateWidget(SdkMenubar old) {
     super.didUpdateWidget(old);
+    if (old.controller != c) {
+      pointer.dispose();
+      pointer = MenubarPointer(c);
+    }
     final ids = c.entries.map((e) => e.id).toSet();
+    panels.removeWhere((id, _) => !ids.contains(id));
     for (final id in nodes.keys.where((id) => !ids.contains(id)).toList()) {
       nodes.remove(id)!.dispose();
     }
@@ -56,6 +111,7 @@ class _Bar extends State<SdkMenubar> {
 
   @override
   void dispose() {
+    pointer.dispose();
     for (final node in nodes.values) {
       node.dispose();
     }
@@ -80,12 +136,9 @@ class _Bar extends State<SdkMenubar> {
           children: [
             for (final e in c.entries)
               if (e.disabled || c.disabled)
-                MouseRegion(
-                  onEnter: (event) {
-                    if (event.kind != PointerDeviceKind.touch && c.pointAt(e.id))
-                      nodes[e.id]?.requestFocus();
-                  },
-                  child: Focus(
+                track(
+                  e,
+                  Focus(
                     focusNode: nodes.putIfAbsent(e.id, FocusNode.new),
                     skipTraversal: c.active != e.id,
                     onFocusChange: (focused) {
@@ -107,16 +160,15 @@ class _Bar extends State<SdkMenubar> {
                   ),
                 )
               else
-                MouseRegion(
-                  onEnter: (event) {
-                    if (event.kind != PointerDeviceKind.touch) c.pointAt(e.id);
-                  },
-                  child: SdkMenu(
+                track(
+                  e,
+                  SdkMenu(
                     key: ValueKey(e.id),
                     label: e.label,
                     controller: e.menu,
                     modality: c.modality,
                     modalGroup: region,
+                    rootPanelKey: panels.putIfAbsent(e.id, GlobalKey.new),
                     shouldRestoreFocus: () => c.held == null,
                     triggerFocus: nodes.putIfAbsent(e.id, FocusNode.new),
                     verticalBar: c.vertical,

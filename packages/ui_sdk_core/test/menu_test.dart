@@ -1,8 +1,46 @@
 import 'dart:async';
+import 'package:fake_async/fake_async.dart';
 import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'vertical menubar uses the facing panel edge and cancels pending switches on close',
+    () {
+      fakeAsync((clock) {
+        final file = SdkMenuController([]), edit = SdkMenuController([]);
+        final bar = MenubarController([
+          MenubarEntry('file', 'File', file),
+          MenubarEntry('edit', 'Edit', edit),
+        ], vertical: true);
+        final pointer = MenubarPointer(bar);
+        const panel = (x: 100.0, y: 0.0, width: 80.0, height: 100.0);
+        void cross() {
+          pointer.leave('file', (x: 60, y: 50));
+          pointer.point(
+            'edit',
+            (x: 80, y: 55),
+            panel,
+            () => bar.pointAt('edit'),
+          );
+        }
+
+        file.setOpen(true);
+        cross();
+        expect(bar.open, 'file');
+        file.setOpen(false);
+        clock.elapse(const Duration(milliseconds: 300));
+        expect(bar.open, isNull);
+        file.setOpen(true);
+        cross();
+        pointer.point('edit', (x: 65, y: 58), panel, () => bar.pointAt('edit'));
+        expect(bar.open, 'edit');
+        pointer.dispose();
+        bar.dispose();
+      });
+    },
+  );
+
   test(
     'a refused switch keeps the menu open and arrow navigation resumes beside a held disabled trigger',
     () {

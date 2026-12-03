@@ -8,6 +8,75 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a menubar trigger crossed on the way to the panel opens only after pointer rest',
+    (tester) async {
+      final bar = MenubarController([
+        for (final name in ['File', 'Edit'])
+          MenubarEntry(
+            name,
+            name,
+            SdkMenuController([MenuEntry('item', '$name item')]),
+          ),
+      ]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkMenubar(label: 'Bar', controller: bar),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('File'));
+      await tester.pumpAndSettle();
+      final menu = tester.widget<SdkMenu>(
+        find.byWidgetPredicate((w) => w is SdkMenu && w.label == 'File'),
+      );
+      final edge =
+          tester.getTopLeft(find.byKey(menu.rootPanelKey!)) +
+          const Offset(10, 0);
+      MouseRegion region(String label) => tester.widget<MouseRegion>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is MouseRegion &&
+              w.child is SdkMenu &&
+              (w.child as SdkMenu).label == label,
+        ),
+      );
+      final file = region('File'), edit = region('Edit');
+      void cross() {
+        file.onExit!(
+          PointerExitEvent(
+            kind: PointerDeviceKind.mouse,
+            position: edge - const Offset(0, 30),
+          ),
+        );
+        edit.onEnter!(
+          PointerEnterEvent(
+            kind: PointerDeviceKind.mouse,
+            position: edge - const Offset(0, 20),
+          ),
+        );
+      }
+
+      cross();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(bar.open, 'File');
+      edit.onExit!(
+        PointerExitEvent(kind: PointerDeviceKind.mouse, position: edge),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(bar.open, 'File');
+      cross();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(bar.open, 'Edit');
+      bar.dispose();
+    },
+  );
+
+  testWidgets(
     'a disabled menubar trigger holds pointer switching until Escape or blur',
     (tester) async {
       final bar = MenubarController([

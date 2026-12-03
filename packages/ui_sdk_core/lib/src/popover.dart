@@ -441,10 +441,10 @@ class PopupHoverBridge {
   Timer? _timer;
   PointerPosition? _origin, _last;
   bool get active => _origin != null;
-  void start(PointerPosition origin, void Function() onRest) {
+  void start(PointerPosition origin, [void Function()? onRest]) {
     stop();
     _origin = _last = origin;
-    _arm(onRest);
+    if (onRest != null) _arm(onRest);
   }
 
   void _arm(void Function() onRest) {

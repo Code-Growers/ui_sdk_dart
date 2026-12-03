@@ -1,6 +1,7 @@
 import 'controller.dart';
 import 'observation.dart';
 import 'menu.dart';
+import 'popover.dart';
 
 class MenubarEntry {
   const MenubarEntry(this.id, this.label, this.menu, {this.disabled = false});
@@ -170,5 +171,71 @@ class MenubarController with ControllerNotifications {
       detach();
     }
     _detach.clear();
+  }
+}
+
+/// Delays a trigger switch while the pointer is heading into the open menu.
+class MenubarPointer {
+  MenubarPointer(this.controller) {
+    controller.addListener(_changed);
+  }
+  final MenubarController controller;
+  final _bridge = PopupHoverBridge();
+  String? _source, _pointed;
+  void Function()? _switch;
+  bool get crossing => _bridge.active;
+
+  void _changed() {
+    if (_source != controller.open) stop();
+  }
+
+  void leave(String id, PointerPosition position) {
+    if (_pointed == id) {
+      _pointed = null;
+      _switch = null;
+    }
+    if (controller.open != id) return;
+    _source = id;
+    _bridge.start(position);
+  }
+
+  void point(
+    String id,
+    PointerPosition position,
+    AnchorBox? panel,
+    void Function() activate,
+  ) {
+    _pointed = id;
+    if (controller.open == id) {
+      stop();
+      return;
+    }
+    _switch = activate;
+    if (panel != null &&
+        _bridge.move(
+          position,
+          panel,
+          horizontal: controller.vertical,
+          onRest: _rest,
+        ))
+      return;
+    _rest();
+  }
+
+  void _rest() {
+    final activate = _switch;
+    stop();
+    activate?.call();
+  }
+
+  void stop() {
+    _bridge.stop();
+    _source = _pointed = null;
+    _switch = null;
+  }
+
+  void dispose() {
+    stop();
+    controller.removeListener(_changed);
   }
 }

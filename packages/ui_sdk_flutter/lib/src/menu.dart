@@ -27,6 +27,7 @@ class SdkMenu extends StatefulWidget {
     this.pendingAnnouncement = 'Loading',
     this.modality,
     this.modalGroup,
+    this.rootPanelKey,
     this.onOpenChangeComplete,
     this.skipTraversal = false,
     this.onTriggerFocus,
@@ -61,6 +62,7 @@ class SdkMenu extends StatefulWidget {
   final PopupPresentation presentation;
   final MenuModality? modality;
   final GlobalKey? modalGroup;
+  final GlobalKey? rootPanelKey;
   final VoidCallback? onTriggerFocus;
   final KeyEventResult Function(KeyEvent event)? onUnhandledKey;
   @override
@@ -339,6 +341,7 @@ class _Menu extends State<SdkMenu> {
                                 : null,
                             child: SingleChildScrollView(
                               child: Semantics(
+                                key: depth == 0 ? widget.rootPanelKey : null,
                                 role: SemanticsRole.menu,
                                 container: true,
                                 label: panelLabel(depth),

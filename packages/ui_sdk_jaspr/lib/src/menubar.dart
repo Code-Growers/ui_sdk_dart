@@ -1,3 +1,4 @@
+import 'package:universal_web/js_interop.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -6,7 +7,7 @@ import 'package:universal_web/web.dart' as web;
 import 'controller_view.dart';
 import 'menu.dart';
 
-class SdkMenubar extends StatelessComponent {
+class SdkMenubar extends StatefulComponent {
   const SdkMenubar({
     super.key,
     required this.id,
@@ -16,32 +17,108 @@ class SdkMenubar extends StatelessComponent {
   final String id, label;
   final MenubarController controller;
   @override
+  State<SdkMenubar> createState() => _MenubarState();
+}
+
+class _MenubarState extends State<SdkMenubar> {
+  late MenubarPointer pointer;
+  MenubarController get controller => component.controller;
+  @override
+  void initState() {
+    super.initState();
+    pointer = MenubarPointer(controller);
+  }
+
+  @override
+  void didUpdateComponent(SdkMenubar old) {
+    super.didUpdateComponent(old);
+    if (old.controller != controller) {
+      pointer.dispose();
+      pointer = MenubarPointer(controller);
+    }
+  }
+
+  @override
+  void dispose() {
+    pointer.dispose();
+    super.dispose();
+  }
+
+  @override
   Component build(BuildContext context) => ControllerView<String?>(
     controller: controller,
     bindObservation: (binding, registry) =>
-        controller.bindObservation(binding, registry, label: label),
+        controller.bindObservation(binding, registry, label: component.label),
     builder: () {
       final c = controller;
-      String prefix(String value) => '$id-${Uri.encodeComponent(value)}';
-      void pointAt(String id, web.PointerEvent event) {
-        if (event.pointerType == 'touch') return;
-        final held = c.held;
-        if (held != null &&
-            web.document.activeElement?.id != '${prefix(held)}-trigger') {
-          c.releasePointer(held);
+      String prefix(String value) =>
+          '${component.id}-${Uri.encodeComponent(value)}';
+      void track(web.Event raw, {bool moving = false, bool leaving = false}) {
+        final event = raw as web.PointerEvent;
+        if (event.pointerType == 'touch' || moving && !pointer.crossing) return;
+        final el = (event.target as web.Element).closest(
+          '[data-menubar-trigger]',
+        );
+        if (el == null) {
+          if (!leaving &&
+              (event.target as web.Element).closest('[role=menu]') != null)
+            pointer.stop();
+          return;
         }
-        if (c.pointAt(id)) (event.currentTarget as web.HTMLElement).focus();
+        if (el.closest('[role=menubar]') != event.currentTarget) return;
+        final related = event.relatedTarget;
+        if (!moving &&
+            related != null &&
+            related.isA<web.Node>() &&
+            el.contains(related as web.Node))
+          return;
+        final id = el.getAttribute('data-menubar-trigger')!;
+        final position = (
+          x: event.clientX.toDouble(),
+          y: event.clientY.toDouble(),
+        );
+        if (leaving) {
+          pointer.leave(id, position);
+          return;
+        }
+        final open = c.open;
+        final panel = open == null || !pointer.crossing
+            ? null
+            : web.document.getElementById('${prefix(open)}-popup');
+        final rect = panel?.getBoundingClientRect();
+        pointer.point(
+          id,
+          position,
+          rect == null
+              ? null
+              : (
+                  x: rect.left,
+                  y: rect.top,
+                  width: rect.width,
+                  height: rect.height,
+                ),
+          () {
+            final held = c.held;
+            if (held != null &&
+                web.document.activeElement?.id != '${prefix(held)}-trigger')
+              c.releasePointer(held);
+            if (c.pointAt(id)) (el as web.HTMLElement).focus();
+          },
+        );
       }
 
       return div(
-        id: id,
+        id: component.id,
         attributes: {
           'role': 'menubar',
-          'aria-label': label,
+          'aria-label': component.label,
           'aria-orientation': c.vertical ? 'vertical' : 'horizontal',
           'data-slot': 'menubar-root',
         },
         events: {
+          'pointerover': (event) => track(event),
+          'pointerout': (event) => track(event, leaving: true),
+          'pointermove': (event) => track(event, moving: true),
           'keydown': (event) {
             final e = event as web.KeyboardEvent,
                 rtl =
@@ -80,8 +157,6 @@ class SdkMenubar extends StatelessComponent {
                 type: ButtonType.button,
                 id: '${prefix(e.id)}-trigger',
                 events: {
-                  'pointerenter': (event) =>
-                      pointAt(e.id, event as web.PointerEvent),
                   'focusout': (_) => c.releasePointer(e.id),
                   'keydown': (event) {
                     if ((event as web.KeyboardEvent).key == 'Escape')
@@ -92,27 +167,27 @@ class SdkMenubar extends StatelessComponent {
                   'role': 'menuitem',
                   'aria-haspopup': 'menu',
                   'aria-disabled': 'true',
+                  'data-menubar-trigger': e.id,
                   'tabindex': c.active == e.id ? '0' : '-1',
                 },
                 [.text(e.label)],
               )
             else
               div(
-                events: {
-                  'focusin': (_) => c.activate(e.id),
-                  'pointerenter': (event) =>
-                      pointAt(e.id, event as web.PointerEvent),
-                },
+                events: {'focusin': (_) => c.activate(e.id)},
                 [
                   SdkMenu(
                     id: prefix(e.id),
                     label: e.label,
                     controller: e.menu,
                     modality: c.modality,
-                    modalGroupId: id,
+                    modalGroupId: component.id,
                     shouldRestoreFocus: () => c.held == null,
                     triggerTabIndex: c.active == e.id ? 0 : -1,
-                    triggerAttributes: const {'role': 'menuitem'},
+                    triggerAttributes: {
+                      'role': 'menuitem',
+                      'data-menubar-trigger': e.id,
+                    },
                     verticalBar: c.vertical,
                   ),
                 ],

@@ -10,6 +10,55 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'crossing a sibling trigger toward the popup preserves the menu until the pointer rests',
+    (tester) async {
+      final bar = MenubarController([
+        for (final name in ['File', 'Edit'])
+          MenubarEntry(
+            name,
+            name,
+            SdkMenuController([MenuEntry('item', '$name item')]),
+          ),
+      ]);
+      tester.pumpComponent(
+        SdkMenubar(id: 'bar', label: 'Bar', controller: bar),
+      );
+      await pumpEventQueue();
+      web.HTMLElement el(String suffix) =>
+          web.document.getElementById('bar-$suffix') as web.HTMLElement;
+      el('File-trigger').click();
+      await pumpEventQueue();
+      final rect = el('File-popup').getBoundingClientRect();
+      final x = (rect.left + rect.width / 2).round(), y = rect.top.round();
+      void send(String suffix, String type, int dx, int dy) =>
+          el(suffix).dispatchEvent(
+            web.PointerEvent(
+              type,
+              web.PointerEventInit(
+                bubbles: true,
+                pointerType: 'mouse',
+                clientX: x + dx,
+                clientY: y + dy,
+              ),
+            ),
+          );
+      send('File-trigger', 'pointerout', 0, -30);
+      send('Edit-trigger', 'pointerover', 1, -20);
+      expect(bar.open, 'File');
+      send('Edit-trigger', 'pointerout', 2, -10);
+      send('File-popup', 'pointerover', 3, 2);
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      expect(bar.open, 'File');
+      send('File-trigger', 'pointerout', 0, -30);
+      send('Edit-trigger', 'pointerover', 1, -20);
+      expect(bar.open, 'File');
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      expect(bar.open, 'Edit');
+      bar.dispose();
+    },
+  );
+
+  testClient(
     'a disabled menubar trigger holds pointer switching until Escape or blur',
     (tester) async {
       final bar = MenubarController([
@@ -32,10 +81,10 @@ void main() {
           web.document.getElementById('bar-$name-trigger') as web.HTMLElement;
       void point(String name, {String type = 'mouse'}) {
         final el = trigger(name);
-        (name == 'Help' ? el : el.parentElement!.parentElement!).dispatchEvent(
+        el.dispatchEvent(
           web.PointerEvent(
-            'pointerenter',
-            web.PointerEventInit(pointerType: type),
+            'pointerover',
+            web.PointerEventInit(pointerType: type, bubbles: true),
           ),
         );
       }

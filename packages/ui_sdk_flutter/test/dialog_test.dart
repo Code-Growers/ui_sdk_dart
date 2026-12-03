@@ -7,6 +7,83 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final outerModal in [true, false]) {
+    for (final childKind in ['nonmodal dialog', 'modal dialog', 'popover']) {
+      testWidgets(
+        'route Back reaches a nested $childKind first (outer modal=$outerModal)',
+        (tester) async {
+          final nav = GlobalKey<NavigatorState>();
+          final reasons = <PopupReason>[];
+          void change(PopupOpenChange<PopupReason, void> change) {
+            if (change.value) return;
+            reasons.add(change.reason);
+            if (reasons.length == 1) change.cancel();
+          }
+
+          final outer = DialogController<void, void>();
+          final inner = DialogController<void, void>(onOpenChange: change);
+          final preview = PopoverController<void, void>(onOpenChange: change);
+          await tester.pumpWidget(
+            WidgetsApp(
+              color: const Color(0xffffffff),
+              navigatorKey: nav,
+              onGenerateRoute: (_) => PageRouteBuilder<void>(
+                pageBuilder: (_, _, _) => const Text('Home'),
+              ),
+            ),
+          );
+          nav.currentState!.push(
+            PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Center(
+                child: SdkDialog<void, void>(
+                  title: 'Parent',
+                  trigger: 'Open parent',
+                  controller: outer,
+                  modal: outerModal,
+                  content: (_) => childKind == 'popover'
+                      ? SdkPopover<void, void>(
+                          label: 'Preview',
+                          trigger: 'Open child',
+                          controller: preview,
+                          content: (_) => const Text('Inside'),
+                        )
+                      : SdkDialog<void, void>(
+                          title: 'Child',
+                          trigger: 'Open child',
+                          controller: inner,
+                          modal: childKind == 'modal dialog',
+                          content: (_) => const Text('Inside'),
+                        ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Open parent'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Open child'));
+          await tester.pumpAndSettle();
+          Future<void> back() async {
+            await tester.binding.handlePopRoute();
+            await tester.pumpAndSettle();
+          }
+
+          await back();
+          expect(find.text('Inside'), findsOneWidget);
+          expect(outer.isOpen, isTrue);
+          await back();
+          expect(reasons, [PopupReason.back, PopupReason.back]);
+          expect(find.text('Inside'), findsNothing);
+          expect(outer.isOpen, isTrue);
+          await back();
+          expect(outer.isOpen, isFalse);
+          expect(find.text('Open parent'), findsOneWidget);
+          await back();
+          expect(find.text('Home'), findsOneWidget);
+        },
+      );
+    }
+  }
   for (final kind in ['popover', 'nonmodal dialog', 'modal dialog']) {
     testWidgets('a $kind shortcut returns to the invoking editor selection', (
       tester,

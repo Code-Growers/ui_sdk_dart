@@ -1,3 +1,4 @@
+import 'popup_back.dart';
 import 'popup_layout.dart'
     show
         PopupFocusOrder,
@@ -340,36 +341,41 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       if (_nonmodalDialogs.isEmpty)
         FocusManager.instance.addLateKeyEventHandler(outsideEscape);
       _nonmodalDialogs.add(this);
+      final hostRoute = PopupBackScope.routeOf(context);
       final entry = nonmodal = OverlayEntry(
-        builder: (context) => _DialogAlignment(
-          alignment: sheet ? Alignment.bottomCenter : widget.alignment,
-          child: TapRegion(
-            groupId: c,
-            onTapOutside: (event) {
-              if (_nonmodalDialogs.lastOrNull == this &&
-                  ModalRoute.of(this.context)?.isCurrent != false &&
-                  c.outsideCloses(modal: widget.trapFocus))
-                withActivationSource(
-                  activationSource(event.kind),
-                  () => c.close(reason: PopupReason.outsidePress),
-                );
-            },
-            child: FocusScope(
-              node: contentFocus,
-              onKeyEvent: (_, event) {
-                if (c.isOpen && PopupTabFlow.leave(c, event, opener))
-                  return KeyEventResult.handled;
-                if (event is KeyDownEvent &&
-                    event.logicalKey == LogicalKeyboardKey.escape) {
+        builder: (context) => PopupBackScope(
+          route: hostRoute,
+          onBack: () => c.close(reason: PopupReason.back),
+          child: _DialogAlignment(
+            alignment: sheet ? Alignment.bottomCenter : widget.alignment,
+            child: TapRegion(
+              groupId: c,
+              onTapOutside: (event) {
+                if (_nonmodalDialogs.lastOrNull == this &&
+                    ModalRoute.of(this.context)?.isCurrent != false &&
+                    c.outsideCloses(modal: widget.trapFocus))
                   withActivationSource(
-                    ChangeSource.keyboard,
-                    () => c.close(reason: PopupReason.escapeKey),
+                    activationSource(event.kind),
+                    () => c.close(reason: PopupReason.outsidePress),
                   );
-                  return KeyEventResult.handled;
-                }
-                return KeyEventResult.ignored;
               },
-              child: panel(context),
+              child: FocusScope(
+                node: contentFocus,
+                onKeyEvent: (_, event) {
+                  if (c.isOpen && PopupTabFlow.leave(c, event, opener))
+                    return KeyEventResult.handled;
+                  if (event is KeyDownEvent &&
+                      event.logicalKey == LogicalKeyboardKey.escape) {
+                    withActivationSource(
+                      ChangeSource.keyboard,
+                      () => c.close(reason: PopupReason.escapeKey),
+                    );
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
+                },
+                child: panel(context),
+              ),
             ),
           ),
         ),
@@ -388,11 +394,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       barrierDismissible: false,
       requestFocus: true,
       traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
-      pageBuilder: (context, _, __) => PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (popped, _) {
-          if (!popped) c.close(reason: PopupReason.back);
-        },
+      pageBuilder: (context, _, __) => PopupBackScope(
+        onBack: () => c.close(reason: PopupReason.back),
         child: Focus(
           onKeyEvent: (_, event) {
             if (event is KeyDownEvent &&

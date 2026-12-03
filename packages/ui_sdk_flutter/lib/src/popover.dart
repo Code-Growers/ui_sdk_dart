@@ -1,3 +1,4 @@
+import 'popup_back.dart';
 import 'control.dart';
 
 import 'field.dart' show SdkFieldSet;
@@ -514,11 +515,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     content.traversalEdgeBehavior = modal || w.trapFocus
         ? TraversalEdgeBehavior.closedLoop
         : TraversalEdgeBehavior.parentScope;
-    return PopScope(
-      canPop: !c.isOpen,
-      onPopInvokedWithResult: (popped, _) {
-        if (!popped && c.isOpen) c.close(reason: PopupReason.back);
-      },
+    return PopupBackScope(
+      open: c.isOpen,
+      onBack: () => c.close(reason: PopupReason.back),
       child: OverlayPortal.overlayChildLayoutBuilder(
         controller: portal,
         overlayChildBuilder: (context, info) {

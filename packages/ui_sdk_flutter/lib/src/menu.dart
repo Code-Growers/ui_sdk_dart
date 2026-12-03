@@ -282,10 +282,13 @@ class _Menu extends State<SdkMenu> {
             fit: StackFit.expand,
             children: [
               if (modal)
-                _MenuBarrier(
-                  group: widget.modalGroup,
-                  label: widget.label,
-                  dismiss: () => c.setOpen(false, reason: MenuReason.outside),
+                TapRegion(
+                  groupId: info.tapRegionGroupId,
+                  child: _MenuBarrier(
+                    group: widget.modalGroup,
+                    label: widget.label,
+                    dismiss: () => c.setOpen(false, reason: MenuReason.outside),
+                  ),
                 ),
               Focus(
                 focusNode: popupFocus,

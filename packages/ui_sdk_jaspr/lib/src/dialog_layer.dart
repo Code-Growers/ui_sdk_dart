@@ -22,6 +22,13 @@ class DialogLayer {
   List<web.Element> _persistent = const [];
   bool managed = false;
   bool get top => _stack.lastOrNull == this;
+
+  /// Nonmodal descendants of the frontmost dialog can still handle document events.
+  static bool allowsInteraction(web.Element? anchor) {
+    final top = _stack.lastOrNull?._element;
+    return top == null || top.contains(anchor) || isPersistent(anchor);
+  }
+
   static bool isPersistent(web.EventTarget? target) {
     if (target == null || !target.isA<web.Element>()) return false;
     final element = target as web.Element;

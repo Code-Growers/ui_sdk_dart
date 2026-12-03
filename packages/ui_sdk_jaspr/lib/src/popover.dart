@@ -214,7 +214,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     () => c.close(reason: PopupReason.anchorHidden),
   );
   web.HTMLElement? observedAnchor;
-  bool get top => c.isOpen && _openPopovers.lastOrNull == this;
+  bool get top =>
+      c.isOpen &&
+      _openPopovers.lastOrNull == this &&
+      (modal ? modalLayer.top : DialogLayer.allowsInteraction(trigger));
   bool inside(web.EventTarget? target) =>
       target != null &&
       (panel?.contains(target as web.Node) == true ||

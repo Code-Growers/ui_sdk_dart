@@ -1,6 +1,8 @@
 @TestOn('browser')
 library;
 
+import 'dart:js_interop_unsafe';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
@@ -9,6 +11,137 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final parentIsDialog in [true, false]) {
+    for (final childIsMenu in [false, true]) {
+      final outer = parentIsDialog ? 'dialog' : 'popover';
+      final inner = childIsMenu ? 'menu' : 'select';
+      testClient(
+        'a backdrop tap closes only the portalled $inner sheet inside a $outer sheet',
+        (tester) async {
+          final mediaKey = 'matchMedia'.toJS;
+          final original = globalContext.getProperty<JSFunction>(mediaKey);
+          addTearDown(() => globalContext.setProperty(mediaKey, original));
+          globalContext.setProperty(
+            mediaKey,
+            ((JSString query) => original.callAsFunction(
+              globalContext,
+              query.toDart == '(max-width: 640px) and (pointer: coarse)'
+                  ? 'all'.toJS
+                  : query,
+            )).toJS,
+          );
+          final parent = PopoverController<void, void>();
+          final select = SelectController(const [
+            SelectOption('week', 'Last week'),
+          ]);
+          final menu = SdkMenuController(const [
+            MenuEntry('week', 'Last week'),
+          ]);
+          final child = childIsMenu
+              ? SdkMenu(
+                  id: 'child',
+                  label: 'Date range',
+                  controller: menu,
+                  container: '#overlays',
+                  presentation: PopupPresentation.auto,
+                )
+              : SdkSelect(
+                  id: 'child',
+                  label: 'Date range',
+                  placeholder: 'Choose',
+                  controller: select,
+                  container: '#overlays',
+                  presentation: PopupPresentation.auto,
+                );
+          final body = div(attributes: {'style': 'height:45vh'}, [child]);
+          tester.pumpComponent(
+            div([
+              div(id: 'overlays', []),
+              if (parentIsDialog)
+                SdkDialog(
+                  id: 'parent',
+                  title: 'Filters',
+                  trigger: 'Open filters',
+                  controller: parent,
+                  container: '#overlays',
+                  presentation: PopupPresentation.sheet,
+                  content: (_) => body,
+                )
+              else
+                SdkPopover(
+                  id: 'parent',
+                  label: 'Filters',
+                  trigger: 'Open filters',
+                  controller: parent,
+                  container: '#overlays',
+                  presentation: PopupPresentation.sheet,
+                  content: (_) => body,
+                ),
+            ]),
+          );
+          await pumpEventQueue();
+          web.HTMLElement el(String id) =>
+              web.document.getElementById(id) as web.HTMLElement;
+          el('parent-trigger').focus();
+          el('parent-trigger').click();
+          await pumpEventQueue();
+          final trigger = el('child-trigger');
+          trigger.focus();
+          trigger.click();
+          await pumpEventQueue();
+          final sheet =
+              (childIsMenu
+                      ? el('child-layer')
+                      : web.document.querySelector('[data-slot=choice-popup]'))
+                  as web.HTMLDialogElement;
+          expect(sheet.matches(':modal'), isTrue);
+          expect(sheet.contains(web.document.activeElement), isTrue);
+          final bounds = el('parent').getBoundingClientRect();
+          final x = bounds.left.round() + 20, y = bounds.top.round() + 10;
+          final hit = web.document.elementFromPoint(x, y)!;
+          expect(hit, sheet);
+          hit.dispatchEvent(
+            web.PointerEvent(
+              'pointerdown',
+              web.PointerEventInit(
+                pointerType: 'touch',
+                clientX: x,
+                clientY: y,
+                bubbles: true,
+                cancelable: true,
+              ),
+            ),
+          );
+          hit.dispatchEvent(
+            web.PointerEvent(
+              'pointerup',
+              web.PointerEventInit(
+                pointerType: 'touch',
+                clientX: x,
+                clientY: y,
+                bubbles: true,
+              ),
+            ),
+          );
+          hit.dispatchEvent(
+            web.MouseEvent(
+              'click',
+              web.MouseEventInit(clientX: x, clientY: y, bubbles: true),
+            ),
+          );
+          await pumpEventQueue();
+          expect(childIsMenu ? menu.open : select.isOpen, isFalse);
+          expect(parent.isOpen, isTrue);
+          expect(el('parent').matches(':modal'), isTrue);
+          expect(web.document.activeElement, trigger);
+          parent.close();
+          await pumpEventQueue();
+          expect(web.document.activeElement, el('parent-trigger'));
+        },
+      );
+    }
+  }
+
   testClient(
     'opening a nested hover card preserves its parent and a sibling dismisses the hovered layers',
     (tester) async {

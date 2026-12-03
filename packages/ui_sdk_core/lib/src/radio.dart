@@ -66,7 +66,11 @@ class RadioController<T extends Object> with ControllerNotifications {
     Object? resolve(Object? input) {
       if (input == null) return null;
       final rows = choices().toList();
-      if (input is String && !(input is T && items.contains(input))) {
+      // Controls with an explicit input contract (such as numeric ratings)
+      // must validate the original argument before any string lookup.
+      if (parseRequestedValue == null &&
+          input is String &&
+          !(input is T && items.contains(input))) {
         final item = AgentItem.resolve(rows.map((row) => row.value), input);
         if (item != null) {
           if (item.disabled) throw const FormatException('Disabled choice.');

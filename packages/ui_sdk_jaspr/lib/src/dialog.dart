@@ -157,7 +157,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (event.defaultPrevented || event.isComposing) return;
     if (event.key == 'Tab') {
       for (final dialog in _openDialogs.reversed) {
-        dialog.flowTab(event);
+        dialog.handleTab(event);
         if (event.defaultPrevented) return;
       }
       return;
@@ -175,10 +175,19 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     }
   }).toJS;
 
-  void flowTab(web.KeyboardEvent event) {
-    if (!c.isOpen || component.modal || component.trapFocus || c.alert) return;
+  void handleTab(web.KeyboardEvent event) {
+    if (!c.isOpen) return;
     final el = element;
     if (el == null || !el.open || !DialogLayer.allowsInteraction(el)) return;
+    if (component.modal || c.alert) {
+      // Managed dialogs allow traversal to their persistent external controls.
+      if (layer.top && !layer.managed) trapPopupTab(event, el);
+      return;
+    }
+    if (component.trapFocus) {
+      trapPopupTab(event, el);
+      return;
+    }
     final active = deepFocusedElement(el.ownerDocument!.activeElement);
     if (active == null) return;
     if (active.getAttribute('data-dialog-trigger') == component.id) {
@@ -631,9 +640,6 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                   () => c.close(value: value, reason: PopupReason.closePress),
                 ),
               ),
-            if (component.trapFocus && !component.modal && !c.alert && c.isOpen)
-              'keydown': (event) =>
-                  trapPopupTab(event as web.KeyboardEvent, element!),
             'cancel': (e) {
               e.preventDefault();
               InputSource.run(e, () => c.close(reason: PopupReason.escapeKey));

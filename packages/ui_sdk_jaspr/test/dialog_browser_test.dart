@@ -13,6 +13,42 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'native modal dialog wraps Tab before focus reaches the browser chrome',
+    (tester) async {
+      final c = DialogController<void, void>(initialOpen: true);
+      tester.pumpComponent(
+        SdkDialog<void, void>(
+          id: 'wrap',
+          title: 'Dialog',
+          controller: c,
+          content: (_) => input(id: 'first'),
+        ),
+      );
+      await pumpEventQueue();
+      final panel = web.document.getElementById('wrap')!;
+      expect(panel.matches(':modal'), isTrue);
+      final first = panel.querySelector('#first') as web.HTMLElement;
+      final close =
+          panel.querySelector('[data-dialog-close]') as web.HTMLElement;
+      close.focus();
+      for (final backwards in [false, true]) {
+        final event = web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: 'Tab',
+            shiftKey: backwards,
+            bubbles: true,
+            cancelable: true,
+          ),
+        );
+        web.document.activeElement!.dispatchEvent(event);
+        expect(event.defaultPrevented, isTrue);
+        expect(web.document.activeElement, backwards ? close : first);
+      }
+      c.close();
+    },
+  );
+  testClient(
     'focus-only dialog wraps Tab, updates live and delivers outside presses',
     (tester) async {
       final c = DialogController<void, void>();

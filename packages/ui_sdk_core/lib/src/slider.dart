@@ -132,15 +132,17 @@ class SliderController with ControllerNotifications {
       max == min ? 0 : ((valueAt(index) - min) / (max - min)).clamp(0, 1);
   double valueForFraction(double fraction) =>
       min + (max - min) * fraction.clamp(0, 1);
-  (double, double) bounds(int index) {
+  (double, double) bounds(int index) => _bounds(_values, index);
+
+  (double, double) _bounds(List<double> values, int index) {
     final end = _value(_end), gap = minStepsBetweenThumbs * step;
     double clean(double value) => double.parse(value.toStringAsPrecision(15));
     final lower = index == 0
         ? min
-        : clean(valueAt(index - 1) + gap).clamp(min, end).toDouble();
-    final upper = index + 1 == length
+        : clean(values[index - 1] + gap).clamp(min, end).toDouble();
+    final upper = index + 1 == values.length
         ? end
-        : clean(valueAt(index + 1) - gap).clamp(lower, end).toDouble();
+        : clean(values[index + 1] - gap).clamp(lower, end).toDouble();
     return (lower, upper);
   }
 
@@ -162,12 +164,20 @@ class SliderController with ControllerNotifications {
     List<double> next, {
     SliderReason reason = SliderReason.imperative,
   }) {
-    return _write(_normalize(next), reason, null);
+    final sorted = _normalize(next);
+    for (var i = 0; i < sorted.length; i++) {
+      sorted[i] = _adjustedValue(sorted, i, sorted[i]);
+    }
+    return _write(sorted, reason, null);
   }
 
-  bool reset() => setValues(_initial, reason: SliderReason.reset);
-  double adjustedValue(int index, double target) {
-    final (lo, hi) = bounds(index);
+  bool reset() => _write(_initial, SliderReason.reset, null);
+
+  double adjustedValue(int index, double target) =>
+      _adjustedValue(_values, index, target);
+
+  double _adjustedValue(List<double> values, int index, double target) {
+    final (lo, hi) = _bounds(values, index);
     return _value(_tick(target)).clamp(lo, hi).toDouble();
   }
 

@@ -2,6 +2,27 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('setValues snaps and spaces the proposed range in one change', () {
+    final changes = <SliderChange>[];
+    final c = SliderController(
+      initial: [13, 37],
+      step: 5,
+      max: 98,
+      minStepsBetweenThumbs: 2,
+      onChange: changes.add,
+    );
+    expect(c.setValues([120, 20, 20]), isTrue);
+    expect(c.values, [10, 20, 95]);
+    expect(changes.single.value, [10, 20, 95]);
+    expect(changes.single.reason, SliderReason.imperative);
+    expect(changes.single.thumb, isNull);
+    expect(c.setValues([120, 20, 20]), isFalse);
+    expect(changes, hasLength(1));
+    expect(c.reset(), isTrue);
+    expect(c.values, [13, 37]);
+    expect(changes.last.reason, SliderReason.reset);
+  });
+
   test(
     'grabbing the edge of a thumb preserves its value and pointer offset',
     () {

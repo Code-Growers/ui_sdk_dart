@@ -224,6 +224,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     if (shown != c.isOpen) {
       shown = c.isOpen;
       if (shown) {
+        PopupFocusOrder.opened();
         sheet = popupPresentsAsSheet(context, widget.presentation);
         dragOffset = 0;
         portal.show();
@@ -248,16 +249,30 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
           }
         });
       } else {
-        final restore =
-            widget.returnFocus &&
-            (content.hasFocus || widget.finalFocusNode != null);
-        exitAnchor = c.activeTrigger;
+        final hadFocus = content.hasFocus;
+        final trigger = exitAnchor = c.activeTrigger;
         animate(false);
-        if (restore) {
-          final trigger = c.activeTrigger;
-          (widget.finalFocusNode ??
-                  (trigger is _ExternalAnchor ? trigger.focus : button))
-              .requestFocus();
+        void restore() {
+          if (widget.returnFocus &&
+              (hadFocus || widget.finalFocusNode != null)) {
+            (widget.finalFocusNode ??
+                    (trigger is _ExternalAnchor ? trigger.focus : button))
+                .requestFocus();
+          }
+        }
+
+        if (c.closedByOwner) {
+          final order = PopupFocusOrder.current, version = revision, owner = c;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted &&
+                owner == c &&
+                revision == version &&
+                !c.isOpen &&
+                order == PopupFocusOrder.current)
+              restore();
+          });
+        } else {
+          restore();
         }
       }
     }

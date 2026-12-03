@@ -1,4 +1,4 @@
-import 'popup_layout.dart' show popupPresentsAsSheet;
+import 'popup_layout.dart' show PopupFocusOrder, popupPresentsAsSheet;
 import 'persistent_overlay.dart';
 import 'field.dart' show SdkFieldSet;
 import 'primitive.dart' show SdkObservationScope, SdkObservationRow;
@@ -130,7 +130,17 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   double dragOffset = 0;
 
   DialogController<P, R> get c => widget.controller;
+  bool wasOpen = false;
+  int? closeOrder;
   void schedule() {
+    if (wasOpen != c.isOpen) {
+      wasOpen = c.isOpen;
+      if (wasOpen) {
+        PopupFocusOrder.opened();
+      } else {
+        closeOrder = c.closedByOwner ? PopupFocusOrder.current : null;
+      }
+    }
     if (c.openingTrigger
         case StatefulElement(state: final _DialogTrigger trigger)
         when !widget.modal && !c.alert) {
@@ -220,10 +230,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       if (old != null || nonmodal != null) {
         final revision = ++transition;
         completedOpen = null;
+        final order = closeOrder;
+        bool canRestore() => order == null || order == PopupFocusOrder.current;
         void restore() {
+          if (!mounted || !canRestore()) return;
           final focus = widget.finalFocus;
-          if (mounted &&
-              revision == transition &&
+          if (revision == transition &&
               !c.isOpen &&
               focus?.context?.mounted == true) {
             focus!.requestFocus();
@@ -238,7 +250,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             complete(false, revision);
           });
         } else {
-          removeRoute();
+          removeRoute(restoreFocus: canRestore());
           WidgetsBinding.instance.addPostFrameCallback((_) => restore());
           complete(false, revision);
         }
@@ -380,20 +392,21 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     }
   }
 
-  void removeEntry() {
+  void removeEntry({bool restoreFocus = true}) {
     final entry = nonmodal;
     if (entry == null) return;
     nonmodal = null;
     final restore = contentFocus.hasFocus;
     entry.remove();
     entry.dispose();
-    if (restore && opener?.context?.mounted == true) opener?.requestFocus();
+    if (restoreFocus && restore && opener?.context?.mounted == true)
+      opener?.requestFocus();
     opener = null;
   }
 
-  void removeRoute() {
+  void removeRoute({bool restoreFocus = true}) {
     removePersistent();
-    removeEntry();
+    removeEntry(restoreFocus: restoreFocus);
     final old = route;
     route = null;
     if (old != null && old.isActive) old.navigator?.removeRoute(old);

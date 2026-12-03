@@ -2,6 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// Tracks which popup most recently claimed keyboard focus in this app.
+class PopupFocusOrder {
+  static int _opening = 0;
+  static void opened() => _opening++;
+  static int get current => _opening;
+}
+
 bool popupPresentsAsSheet(BuildContext context, PopupPresentation presentation) {
   if (kIsWeb || presentation != PopupPresentation.auto) {
     return presentation.resolvesToSheet;

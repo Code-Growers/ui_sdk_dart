@@ -176,6 +176,7 @@ class _ComboboxState extends State<SdkCombobox> {
       if (c.isOpen) {
         sheet = popupPresentsAsSheet(context, widget.presentation);
         portal.show();
+        PopupFocusOrder.opened();
         completeDisclosure(true);
         if (modal)
           WidgetsBinding.instance.addPostFrameCallback((_) {

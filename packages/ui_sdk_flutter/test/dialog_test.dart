@@ -6,6 +6,104 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final family in ['menu', 'dialog', 'nonmodal dialog', 'popover']) {
+    for (final openNext in [false, true]) {
+      testWidgets('owner close uses current focus unless a second popup opens '
+          '($family, next=$openNext)', (tester) async {
+        final first = PopoverController<void, void>(controlledOpen: false);
+        final second = PopoverController<void, void>();
+        final menu = SdkMenuController(const [
+          MenuEntry('one', 'First option'),
+        ], controlledOpen: false);
+        void sync(bool open) {
+          if (family == 'menu') {
+            menu.syncOpen(open);
+          } else {
+            first.syncOpen(open);
+          }
+        }
+
+        final old = FocusNode(),
+            updated = FocusNode(),
+            inside = FocusNode(),
+            next = FocusNode();
+        var destination = old;
+        late StateSetter rebuild;
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, __, ___) => StatefulBuilder(
+                builder: (_, setState) {
+                  rebuild = setState;
+                  Widget content(void _) =>
+                      Focus(focusNode: inside, child: const Text('Inside'));
+                  return Column(
+                    children: [
+                      Focus(focusNode: old, child: const Text('Old')),
+                      Focus(focusNode: updated, child: const Text('Updated')),
+                      if (family == 'menu')
+                        SdkMenu(
+                          label: 'Menu',
+                          controller: menu,
+                          finalFocus: destination,
+                        )
+                      else if (family == 'popover')
+                        SdkPopover<void, void>(
+                          controller: first,
+                          label: 'First',
+                          trigger: 'Open',
+                          initialFocusNode: inside,
+                          finalFocusNode: destination,
+                          content: content,
+                        )
+                      else
+                        SdkDialog<void, void>(
+                          controller: first,
+                          title: 'First',
+                          modal: family == 'dialog',
+                          initialFocus: inside,
+                          finalFocus: destination,
+                          content: content,
+                        ),
+                      SdkPopover<void, void>(
+                        controller: second,
+                        label: 'Second',
+                        trigger: 'Next',
+                        initialFocusNode: next,
+                        content: (_) => Focus(
+                          focusNode: next,
+                          child: const Text('Next action'),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        sync(true);
+        await tester.pumpAndSettle();
+        if (family == 'menu') {
+          expect(find.text('First option'), findsOneWidget);
+        } else {
+          expect(inside.hasPrimaryFocus, isTrue);
+        }
+        sync(false);
+        rebuild(() => destination = updated);
+        if (openNext) second.open();
+        await tester.pumpAndSettle();
+        expect((openNext ? next : updated).hasPrimaryFocus, isTrue);
+        await tester.pumpWidget(const SizedBox());
+        menu.dispose();
+        for (final node in [old, updated, inside, next]) {
+          node.dispose();
+        }
+      });
+    }
+  }
+
   testWidgets(
     'a detached dialog trigger takes over without an outside dismissal and toggles on its next press',
     (tester) async {

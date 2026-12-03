@@ -196,6 +196,7 @@ class _SelectState extends State<SdkSelect> {
       if (c.isOpen) {
         sheet = popupPresentsAsSheet(context, widget.presentation);
         overlay.show();
+        PopupFocusOrder.opened();
         completeDisclosure(true);
         if (realListFocus)
           scheduleOptionFocus();

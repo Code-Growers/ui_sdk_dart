@@ -1,5 +1,6 @@
 import 'controller_view.dart';
-import 'popup_layout.dart' show popupArrowOffset, popupPresentsAsSheet;
+import 'popup_layout.dart'
+    show PopupFocusOrder, popupArrowOffset, popupPresentsAsSheet;
 import 'control.dart';
 import 'shortcuts.dart';
 import 'primitive.dart';
@@ -219,6 +220,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     }
     final opening = c.open && !anchor.isOpen;
     if (opening) {
+      PopupFocusOrder.opened();
       beforeOpen = FocusManager.instance.primaryFocus;
       sheet =
           !widget.contextTrigger &&
@@ -253,7 +255,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
               before.canRequestFocus
           ? before
           : null;
-      final destination =
+      FocusNode destination() =>
           widget.finalFocus ?? (active == null ? previous : null) ?? opener;
       bool canRestore() {
         final focused = FocusManager.instance.primaryFocus;
@@ -268,16 +270,23 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
           (widget.shouldRestoreFocus?.call() ?? true) &&
           canRestore();
       anchor.close();
-      if (restore && c.closeReason == MenuReason.item) {
+      final ownerClose = c.closeReason == null;
+      if (restore && (ownerClose || c.closeReason == MenuReason.item)) {
+        final order = PopupFocusOrder.current;
         final version = revision;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || c.open || revision != version) return;
+          if (!mounted ||
+              c.open ||
+              revision != version ||
+              order != PopupFocusOrder.current)
+            return;
           FocusManager.instance.applyFocusChangesIfNeeded();
-          if (canRestore() && destination.context != null)
-            destination.requestFocus();
+          final node = destination();
+          if ((ownerClose || canRestore()) && node.context != null)
+            node.requestFocus();
         });
       } else if (restore) {
-        destination.requestFocus();
+        destination().requestFocus();
       }
     }
     setState(() {});

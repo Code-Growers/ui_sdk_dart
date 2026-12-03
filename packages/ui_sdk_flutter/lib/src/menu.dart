@@ -2,7 +2,7 @@ import 'controller_view.dart';
 import 'popup_layout.dart'
     show
         PopupFocusOrder,
-        PopupFocusNeighbours,
+        PopupReturnPath,
         returnPopupFocus,
         popupAnchorBox,
         popupArrowOffset,
@@ -213,8 +213,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
       setState(() {});
   }
 
-  FocusNode? beforeOpen;
-  var neighbours = PopupFocusNeighbours();
+  final returnPath = PopupReturnPath();
   bool wasOpen = false, sheet = false;
   int revision = 0, focusRevision = -1;
   void update() {
@@ -227,14 +226,16 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
       });
     }
     final opening = c.open && !anchor.isOpen;
-    if (opening) neighbours = PopupFocusNeighbours();
+    if (opening) {
+      returnPath.open(preferBefore: c.activeTrigger == null);
+      returnPath.bind(popupFocus);
+    }
     if (c.open) {
       final owner = c.activeTrigger;
-      neighbours.remember(owner is _MenuTriggerState ? owner.focus : trigger);
+      returnPath.remember(owner is _MenuTriggerState ? owner.focus : trigger);
     }
     if (opening) {
       PopupFocusOrder.opened();
-      beforeOpen = FocusManager.instance.primaryFocus;
       sheet =
           !widget.contextTrigger &&
           popupPresentsAsSheet(context, widget.presentation);
@@ -260,25 +261,12 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
       final opener = active is _MenuTriggerState && active.mounted
           ? active.focus
           : trigger;
-      final before = beforeOpen;
-      final previous =
-          before != null &&
-              before is! FocusScopeNode &&
-              before.context != null &&
-              before.canRequestFocus
-          ? before
-          : null;
-      final path = neighbours;
+      returnPath.close();
       void restoreFocus() => returnPopupFocus(
-        [
-          widget.finalFocus,
-          if (active == null) previous,
-          path.anchor ?? opener,
-          if (active != null) previous,
-        ],
-        path: path,
+        [widget.finalFocus],
+        path: returnPath,
         exclude: popupFocus,
-        fallback: trigger,
+        fallback: opener,
       );
       bool canRestore() {
         final focused = FocusManager.instance.primaryFocus;
@@ -387,6 +375,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     c.cancelHover();
     c.removeListener(update);
     ownFocus.dispose();
+    returnPath.close();
     popupFocus.dispose();
     super.dispose();
   }

@@ -170,9 +170,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
 
   late final animation = AnimationController(vsync: this);
   int revision = 0;
-  Object? exitAnchor, openingOwner;
-  FocusNode? invocationFocus;
-  var neighbours = PopupFocusNeighbours();
+  Object? exitAnchor;
+  final returnPath = PopupReturnPath();
   void animate(bool open) {
     final version = ++revision;
     animation.duration = MediaQuery.disableAnimationsOf(context)
@@ -226,16 +225,20 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     if (!mounted) return;
     if (c.isOpen) {
       final active = c.activeTrigger;
-      if (!shown) neighbours = PopupFocusNeighbours();
-      if (active != openingOwner) invocationFocus = null;
-      neighbours.remember(active is _ExternalAnchor ? active.focus : button);
+      if (!shown) {
+        final reason = c.openingReason;
+        returnPath.open(
+          preferBefore: reason == null || reason == PopupReason.imperative,
+          shortcut: reason == PopupReason.shortcut,
+        );
+        returnPath.bind(content);
+      }
+      returnPath.remember(active is _ExternalAnchor ? active.focus : button);
     }
     if (shown != c.isOpen) {
       shown = c.isOpen;
       if (shown) {
         PopupFocusOrder.opened();
-        openingOwner = c.activeTrigger;
-        invocationFocus = popupInvocationFocus(c.openingReason);
         sheet = popupPresentsAsSheet(context, widget.presentation);
         dragOffset = 0;
         portal.show();
@@ -260,19 +263,16 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
           }
         });
       } else {
-        final hadFocus = content.hasFocus,
-            origin = invocationFocus,
-            path = neighbours;
-        openingOwner = null;
-        invocationFocus = null;
+        final hadFocus = content.hasFocus;
+        returnPath.close();
         exitAnchor = c.activeTrigger;
         animate(false);
         void restore() {
           if (widget.returnFocus &&
               (hadFocus || widget.finalFocusNode != null)) {
             returnPopupFocus(
-              [widget.finalFocusNode, origin, path.anchor],
-              path: path,
+              [widget.finalFocusNode],
+              path: returnPath,
               exclude: content,
               fallback: button,
             );
@@ -368,8 +368,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     super.didUpdateWidget(old);
     if (old.triggerShortcut != widget.triggerShortcut) bindShortcut();
     if (old.controller != c) {
-      invocationFocus = null;
-      openingOwner = null;
+      returnPath.close();
       detachTrigger();
       detachTrigger = c.registerTrigger(anchorKey);
       stopBridge();
@@ -434,6 +433,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
 
   @override
   void dispose() {
+    returnPath.close();
     detachTrigger();
     observation.dispose();
     revision++;

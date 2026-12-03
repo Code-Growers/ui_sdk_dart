@@ -10,22 +10,15 @@ class PopupFocusOrder {
   static int get current => _opening;
 }
 
-FocusNode? popupInvocationFocus(PopupReason? reason) {
-  if (reason != PopupReason.shortcut && reason != PopupReason.imperative)
-    return null;
-  final node = FocusManager.instance.primaryFocus;
-  return node is FocusScopeNode ? null : node;
-}
-
 void returnPopupFocus(
   Iterable<FocusNode?> candidates, {
-  PopupFocusNeighbours? path,
+  PopupReturnPath? path,
   FocusNode? exclude,
   FocusNode? fallback,
 }) {
   Iterable<FocusNode> targets() sync* {
     yield* candidates.nonNulls;
-    if (path != null) yield* path.candidates(exclude: exclude);
+    if (path != null) yield* path.targets(exclude: exclude);
     if (fallback != null) yield fallback;
   }
 
@@ -58,9 +51,76 @@ RenderBox? popupAnchorBox(BuildContext? context) {
 
 /// Saves sibling positions in the opening focus scope. At close, surviving
 /// branches contribute their current focusable controls.
-class PopupFocusNeighbours {
+class PopupReturnPath {
   FocusNode? anchor;
   final _steps = <_FocusStep>[];
+
+  static final _panels = Expando<PopupReturnPath>();
+  static FocusNode? _lastClosed;
+  final _bound = <FocusNode>{};
+  PopupReturnPath? _parent;
+  FocusNode? _before, _lastTarget;
+  bool _beforeFirst = false;
+
+  void open({required bool preferBefore, bool shortcut = false}) {
+    anchor = null;
+    _steps.clear();
+    final active = FocusManager.instance.primaryFocus;
+    _before = active is FocusScopeNode ? null : active;
+    _parent = _ownerOf(active);
+    _lastTarget = _parent == null ? _lastClosed : null;
+    _beforeFirst =
+        preferBefore || (shortcut && _parent == null && _lastTarget == null);
+  }
+
+  PopupReturnPath? _ownerOf(FocusNode? node) {
+    for (var current = node; current != null; current = current.parent) {
+      final owner = _panels[current];
+      if (owner != null && owner != this) return owner;
+    }
+    return null;
+  }
+
+  void bind(FocusNode node) {
+    _panels[node] = this;
+    _bound.add(node);
+  }
+
+  void close() {
+    if (_bound.isEmpty) return;
+    for (final node in _bound) {
+      if (_panels[node] == this) _panels[node] = null;
+    }
+    _bound.clear();
+    final target = targets()
+        .where(
+          (node) =>
+              node.parent != null &&
+              node.context?.mounted == true &&
+              node.canRequestFocus,
+        )
+        .firstOrNull;
+    _lastClosed = target;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_lastClosed == target) _lastClosed = null;
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Iterable<FocusNode> targets({
+    FocusNode? exclude,
+    Set<PopupReturnPath>? seen,
+  }) sync* {
+    final visited = seen ?? <PopupReturnPath>{};
+    if (!visited.add(this)) return;
+    if (!_beforeFirst && anchor != null) yield anchor!;
+    if (_before != null) yield _before!;
+    if (_parent case final parent?)
+      yield* parent.targets(exclude: exclude, seen: visited);
+    if (_lastTarget != null) yield _lastTarget!;
+    if (_beforeFirst && anchor != null) yield anchor!;
+    yield* _neighbours(exclude: exclude);
+  }
 
   void remember(FocusNode? trigger) {
     if (trigger == null ||
@@ -68,6 +128,12 @@ class PopupFocusNeighbours {
         trigger.parent == null ||
         anchor == trigger)
       return;
+    if (anchor != null) {
+      _before = trigger;
+      _parent = _ownerOf(trigger);
+      _lastTarget = null;
+      _beforeFirst = false;
+    }
     anchor = trigger;
     _steps.clear();
     var node = trigger;
@@ -87,7 +153,7 @@ class PopupFocusNeighbours {
     }
   }
 
-  Iterable<FocusNode> candidates({FocusNode? exclude}) sync* {
+  Iterable<FocusNode> _neighbours({FocusNode? exclude}) sync* {
     Iterable<FocusNode> stops(FocusNode branch) sync* {
       if (branch == exclude || branch.context?.mounted != true) return;
       if (branch is! FocusScopeNode &&

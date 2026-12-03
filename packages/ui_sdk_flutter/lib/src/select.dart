@@ -94,6 +94,7 @@ class _SelectState extends State<SdkSelect> {
   late List<String> previousValues;
   bool resetting = false, sheet = false;
   double sheetDrag = 0;
+  final returnPath = PopupReturnPath();
   final sheetFocus = FocusNode();
   final optionKeys = <String, GlobalKey>{};
   late final optionScope = FocusScopeNode()..addListener(checkFocus);
@@ -194,6 +195,13 @@ class _SelectState extends State<SdkSelect> {
     }
     if (c.isOpen != overlay.isShowing) {
       if (c.isOpen) {
+        returnPath.open(
+          preferBefore: c.openingReason == PopupReason.imperative,
+        );
+        returnPath.remember(trigger);
+        for (final node in [optionScope, searchFocus, sheetScope]) {
+          returnPath.bind(node);
+        }
         sheet = popupPresentsAsSheet(context, widget.presentation);
         overlay.show();
         PopupFocusOrder.opened();
@@ -210,8 +218,22 @@ class _SelectState extends State<SdkSelect> {
         alignedCenter = null;
         openedByTouch = false;
         focusedOption = null;
-        if (searchFocus.hasFocus || sheetFocus.hasFocus || optionScope.hasFocus)
-          trigger.requestFocus();
+        returnPath.close();
+        final active = FocusManager.instance.primaryFocus;
+        if (searchFocus.hasFocus ||
+            sheetFocus.hasFocus ||
+            optionScope.hasFocus ||
+            !trigger.canRequestFocus &&
+                (active == null ||
+                    active == trigger ||
+                    active is FocusScopeNode)) {
+          returnPopupFocus(
+            [],
+            path: returnPath,
+            exclude: optionScope,
+            fallback: trigger,
+          );
+        }
         overlay.hide();
         completeDisclosure(false);
       }
@@ -690,6 +712,7 @@ class _SelectState extends State<SdkSelect> {
     widget.controller.removeListener(refresh);
     searchFocus.removeListener(checkFocus);
     searchFocus.dispose();
+    returnPath.close();
     optionScope.removeListener(checkFocus);
     optionScope.dispose();
     sheetFocus.dispose();

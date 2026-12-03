@@ -60,7 +60,7 @@ See the [upstream review](docs/upstream-review.md) for changes after the catalog
 
 The [upstream catalogue](UPSTREAM.md) lists each exported primitive, its options, slots and slot properties. Regenerate it with `bun tool/upstream_catalogue.mjs /path/to/pinned/upstream > UPSTREAM.md`.
 
-When a Jaspr dialog, popover, menu, select or date picker closes after its trigger becomes disabled, focus moves to a nearby control. Dialogs and popovers also remember the position of a detached trigger whose row was removed. Flutter dialogs, popovers and menus restore focus beside a disabled or removed detached trigger. A dialog opened from another popup can return focus to the original control after the earlier popup closes, including through multiple dialogs.
+When a Jaspr dialog, popover, menu, select or date picker closes after its trigger becomes disabled, focus moves to a nearby control. Dialogs and popovers also remember the position of a detached trigger whose row was removed. Flutter dialogs, popovers and menus restore focus beside a disabled or removed detached trigger. In both renderers, a dialog opened from another popup can return focus to the original control after the earlier popup closes, including through multiple dialogs.
 
 ## Primitive authoring
 

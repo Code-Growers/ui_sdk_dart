@@ -67,6 +67,7 @@ class _PickerState extends State<SdkDatePicker> {
   final editors = <TextEditingController>[], nodes = <FocusNode>[];
   DatePickerController get c => widget.controller;
   bool outside = false, resetting = false;
+  final returnPath = PopupReturnPath();
   final formKey = GlobalKey<FormFieldState<List<DateTime>>>();
   void attach() {
     c.addListener(refresh);
@@ -105,13 +106,32 @@ class _PickerState extends State<SdkDatePicker> {
 
   void syncOverlay() {
     if (c.isOpen && !portal.isShowing) {
+      returnPath.open(
+        preferBefore: c.lastOpenReason == DatePopupReason.imperative,
+      );
+      returnPath.bind(popup);
+      returnPath.remember(trigger);
+      if (trigger.parent == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && c.isOpen) returnPath.remember(trigger);
+        });
+      }
       sheetActive = popupPresentsAsSheet(context, widget.presentation);
       portal.show();
       completeDisclosure(true);
     } else if (!c.isOpen && portal.isShowing) {
+      final hadFocus = popup.hasFocus;
+      returnPath.close();
       portal.hide();
       completeDisclosure(false);
-      if (!outside) (widget.finalFocus ?? trigger).requestFocus();
+      if (!outside && (hadFocus || widget.finalFocus != null)) {
+        returnPopupFocus(
+          [widget.finalFocus],
+          path: returnPath,
+          exclude: popup,
+          fallback: trigger,
+        );
+      }
     }
   }
 
@@ -157,6 +177,7 @@ class _PickerState extends State<SdkDatePicker> {
 
   @override
   void dispose() {
+    returnPath.close();
     observation.dispose();
     detach(c);
     trigger.dispose();
@@ -362,18 +383,15 @@ class _PickerState extends State<SdkDatePicker> {
                 child: Wrap(
                   children: [
                     for (var i = 0; i < c.fields; i++) field(i),
-                    Focus(
+                    SdkActionControl(
                       focusNode: trigger,
-                      skipTraversal: true,
-                      child: SdkActionControl(
-                        button: true,
-                        expanded: c.isOpen,
-                        activate: disabled ? null : toggle,
-                        child: Text(
+                      button: true,
+                      expanded: c.isOpen,
+                      activate: disabled ? null : toggle,
+                      child: Text(
+                        widget.triggerLabel,
+                        semanticsLabel: c.triggerAccessibleName(
                           widget.triggerLabel,
-                          semanticsLabel: c.triggerAccessibleName(
-                            widget.triggerLabel,
-                          ),
                         ),
                       ),
                     ),

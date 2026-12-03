@@ -98,21 +98,41 @@ class _TreeState extends State<SdkTree> {
   Component row(TreeItem node, int depth, int pos, int count) {
     final v = node.value;
     final status = c.checkState(v);
+    final checkAttribute = switch (status) {
+      CheckState.checked => 'data-checked',
+      CheckState.mixed => 'data-indeterminate',
+      CheckState.unchecked => 'data-unchecked',
+    };
+    final labelId = '${id(v)}:label';
+    final itemState = {
+      'data-level': '$depth',
+      if (node.branch) 'data-branch': '',
+      if (c.isExpanded(v)) 'data-expanded': '',
+      if (c.isSelected(v)) 'data-selected': '',
+      if (c.isDisabled(v)) 'data-disabled': '',
+      if (c.current == v) 'data-current': '',
+      if (c.loading(v)) 'data-loading': '',
+      if (c.loadError(v) != null || c.actionError(v) != null) 'data-failed': '',
+      if (c.pending(v)) 'data-pending': '',
+    };
     return div(
       key: ValueKey(v),
       id: id(v),
       attributes: {
         'role': 'treeitem',
-        if (c.loading(v)) ...{'aria-busy': 'true', 'data-loading': ''},
-        if (c.pending(v)) ...{'aria-busy': 'true', 'data-pending': ''},
-        if (c.loadError(v) != null || c.actionError(v) != null)
-          'data-failed': '',
+        'data-slot': 'tree-item',
+        ...itemState,
+        if (c.checkable) checkAttribute: '',
+        if (c.loading(v) || c.pending(v)) 'aria-busy': 'true',
+        'aria-labelledby': labelId,
         'aria-label': node.label,
         'data-value': v,
         'tabindex': c.active == v ? '0' : '-1',
         'aria-level': '$depth',
-        if (window != null)
-          'style': 'padding-inline-start:${(depth - 1) * 16}px',
+        'style': [
+          '--tree-level:$depth',
+          if (window != null) 'padding-inline-start:${(depth - 1) * 16}px',
+        ].join(';'),
         'aria-posinset': '$pos',
         'aria-setsize': '$count',
         if (node.branch) 'aria-expanded': '${c.isExpanded(v)}',
@@ -160,7 +180,12 @@ class _TreeState extends State<SdkTree> {
           [
             if (node.branch)
               span(
-                attributes: {'aria-hidden': 'true', 'data-indicator': ''},
+                attributes: {
+                  'aria-hidden': 'true',
+                  'data-indicator': '',
+                  'data-slot': 'tree-indicator',
+                  ...itemState,
+                },
                 events: {
                   'click': (e) {
                     e.stopPropagation();
@@ -173,7 +198,13 @@ class _TreeState extends State<SdkTree> {
               ),
             if (c.checkable)
               span(
-                attributes: {'aria-hidden': 'true', 'data-checkbox': ''},
+                attributes: {
+                  'aria-hidden': 'true',
+                  'data-checkbox': '',
+                  'data-slot': 'tree-checkbox',
+                  checkAttribute: '',
+                  if (c.isDisabled(v)) 'data-disabled': '',
+                },
                 events: {
                   'click': (e) {
                     e.stopPropagation();
@@ -190,7 +221,11 @@ class _TreeState extends State<SdkTree> {
                   }),
                 ],
               ),
-            component.rowBuilder?.call(node) ?? Component.text(node.label),
+            span(
+              id: labelId,
+              attributes: {'data-slot': 'tree-label', ...itemState},
+              [component.rowBuilder?.call(node) ?? Component.text(node.label)],
+            ),
           ],
         ),
         if (window == null && node.branch)
@@ -249,6 +284,8 @@ class _TreeState extends State<SdkTree> {
       id: component.id,
       attributes: {
         'role': 'tree',
+        'data-slot': 'tree-root',
+        if (c.disabled) ...{'aria-disabled': 'true', 'data-disabled': ''},
         if (component.label.isNotEmpty) 'aria-label': component.label,
         if (component.labelledBy case final ids?) 'aria-labelledby': ids,
         if (c.mode == TreeMode.multiple) 'aria-multiselectable': 'true',

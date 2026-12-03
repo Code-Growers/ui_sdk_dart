@@ -10,6 +10,84 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient('row parts expose local state and name each item from its label', (
+    tester,
+  ) async {
+    final tree = TreeController(
+      [
+        TreeItem(
+          'parent',
+          'Parent',
+          children: [TreeItem('one', 'One'), TreeItem('two', 'Two')],
+        ),
+        TreeItem('locked', 'Locked', disabled: true),
+      ],
+      expanded: ['parent'],
+      selected: ['parent'],
+      checked: ['one'],
+      current: 'one',
+      checkable: true,
+    );
+    tester.pumpComponent(
+      SdkTree(
+        id: 'parts',
+        label: 'Files',
+        controller: tree,
+        rowBuilder: (node) => span([.text('File ${node.label}')]),
+      ),
+    );
+    await pumpEventQueue();
+    web.HTMLElement el(String id) =>
+        web.document.getElementById(id) as web.HTMLElement;
+    final parent = el('parts-parent'), child = el('parts-one');
+    web.Element part(web.Element row, String slot) =>
+        row.querySelector('[data-slot=tree-$slot]')!;
+    expect(el('parts').getAttribute('data-slot'), 'tree-root');
+    expect(parent.getAttribute('data-slot'), 'tree-item');
+    for (final node in [
+      parent,
+      part(parent, 'indicator'),
+      part(parent, 'label'),
+    ]) {
+      expect(
+        node.matches(
+          '[data-branch][data-level="1"][data-expanded][data-selected]',
+        ),
+        true,
+      );
+      expect(node.hasAttribute('data-current'), false);
+    }
+    expect(parent.style.getPropertyValue('--tree-level'), '1');
+    expect(child.style.getPropertyValue('--tree-level'), '2');
+    expect(el(child.getAttribute('aria-labelledby')!).textContent, 'File One');
+    expect(
+      part(child, 'label').matches('[data-current][data-level="2"]'),
+      true,
+    );
+    expect(part(child, 'label').hasAttribute('data-selected'), false);
+    expect(
+      part(
+        parent,
+        'checkbox',
+      ).matches('[data-indeterminate][aria-hidden=true]'),
+      true,
+    );
+    expect(child.matches('[data-checked][aria-checked=true]'), true);
+    expect(
+      part(
+        el('parts-locked'),
+        'checkbox',
+      ).matches('[data-disabled][data-unchecked]'),
+      true,
+    );
+    tree.toggleCheck('two');
+    tree.setSelected(['two']);
+    await pumpEventQueue();
+    expect(part(parent, 'checkbox').hasAttribute('data-indeterminate'), false);
+    expect(parent.hasAttribute('data-checked'), true);
+    expect(part(parent, 'indicator').hasAttribute('data-selected'), false);
+    expect(part(el('parts-two'), 'label').hasAttribute('data-selected'), true);
+  });
   for (final destination in ['stay', 'other row', 'outside']) {
     testClient(
       'a second forward arrow waits for lazy children and respects focus ($destination)',

@@ -237,7 +237,7 @@ class CarouselController with ControllerNotifications {
     this.loop = false,
     this.vertical = false,
     this.drag = true,
-    this.disabled = false,
+    bool disabled = false,
     this.interval = const Duration(seconds: 5),
     this.controlled = false,
     this.controlledPlaying = false,
@@ -248,6 +248,7 @@ class CarouselController with ControllerNotifications {
        perPage = perPage ?? 1,
        autoGroup = perPage == null,
        variableSize = variableSize || perPage == null || dragFree,
+       _disabled = disabled,
        _playing = playing,
        _count = slideCount {
     if (interval <= Duration.zero)
@@ -267,7 +268,7 @@ class CarouselController with ControllerNotifications {
     required double viewport,
     required double maxScroll,
   }) {
-    if (slides.length != visibleSlideCount || viewport <= 0) return;
+    if (disabled || slides.length != visibleSlideCount || viewport <= 0) return;
     var next = carouselPages(
       slides,
       viewport: viewport,
@@ -498,7 +499,30 @@ class CarouselController with ControllerNotifications {
     return skipSnaps || interrupted ? target : target.clamp(page - 1, page + 1);
   }
 
-  final bool loop, vertical, drag, disabled, controlled, controlledPlaying;
+  final bool loop, vertical, drag, controlled, controlledPlaying;
+  bool _disabled;
+  bool get disabled => _disabled;
+
+  /// Switch between static slides and an interactive carousel on the same controller.
+  void setDisabled(bool value) {
+    if (value == _disabled) return;
+    _disabled = value;
+    if (value) {
+      if (_layout case final pages? when pages.isNotEmpty) {
+        _pendingSlide = pages[page].slides.first;
+      }
+      _layout = null;
+      _loopTrack = null;
+      _pauses.removeAll({
+        CarouselPause.touch,
+        CarouselPause.drag,
+        CarouselPause.hover,
+      });
+    }
+    _restart();
+    notifyListeners();
+  }
+
   final Duration interval;
   final void Function(ValueChange<int, CarouselReason>)? onPageChange;
   final void Function(ValueChange<bool, CarouselReason>)? onPlayingChange;
@@ -622,7 +646,7 @@ class CarouselController with ControllerNotifications {
   Timer? _timer;
   bool _attached = false;
   double Function()? _readProgress;
-  double get progress => _readProgress?.call() ?? 0;
+  double get progress => disabled ? 0 : _readProgress?.call() ?? 0;
   void attach({bool reducedMotion = false, double Function()? readProgress}) {
     if (_attached) return;
     _attached = true;

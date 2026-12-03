@@ -16,6 +16,7 @@ class SdkCarousel extends StatefulWidget {
     required this.slideBuilder,
     this.height = 200,
     this.slideExtent,
+    this.disabled,
     this.showPlay = true,
     this.previousLabel = 'Previous',
     this.nextLabel = 'Next',
@@ -28,6 +29,9 @@ class SdkCarousel extends StatefulWidget {
   final double height;
   final double Function(int index)? slideExtent;
   final bool showPlay;
+
+  /// When supplied, updates the controller as the parent changes layout.
+  final bool? disabled;
   @override
   State<SdkCarousel> createState() => _Carousel();
 }
@@ -188,7 +192,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   }
 
   bool onScroll(ScrollNotification n) {
-    if (n.depth != 0) return false;
+    if (c.disabled || n.depth != 0) return false;
     queueVisibility();
     if (writingLoop) return false;
     if (caughtSpring &&
@@ -289,6 +293,11 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     return KeyEventResult.handled;
   }
 
+  Widget content(int i) => KeyedSubtree(
+    key: slideKeys.putIfAbsent(i, GlobalKey.new),
+    child: widget.slideBuilder(i),
+  );
+
   Widget slide(int i) {
     final node = slideFocus.putIfAbsent(i, FocusNode.new);
     if (pendingFocus == i) {
@@ -324,7 +333,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
             child: Semantics(
               container: true,
               label: '${c.visibleIndexOf(i) + 1} of ${c.visibleSlideCount}',
-              child: widget.slideBuilder(i),
+              child: content(i),
             ),
           ),
         ),
@@ -346,7 +355,6 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
 
   Widget measuredViewport() {
     WidgetsBinding.instance.addPostFrameCallback((_) => measure());
-    slideKeys.removeWhere((key, _) => key >= c.slideCount);
     return NotificationListener<SizeChangedLayoutNotification>(
       onNotification: (_) {
         WidgetsBinding.instance.addPostFrameCallback((_) => measure());
@@ -376,7 +384,6 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                     SizeChangedLayoutNotifier(
                       key: ValueKey(i),
                       child: SizedBox(
-                        key: slideKeys.putIfAbsent(i, GlobalKey.new),
                         width: c.vertical ? null : widget.slideExtent?.call(i),
                         height: c.vertical ? widget.slideExtent?.call(i) : null,
                         child: slide(i),
@@ -391,6 +398,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     );
   }
 
+  late bool wasDisabled;
   late int lastPage;
   late int visibleCount;
   void attach() {
@@ -415,6 +423,8 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    if (widget.disabled case final value?) c.setDisabled(value);
+    wasDisabled = c.disabled;
     lastPage = c.page;
     visibleCount = c.visibleSlideCount;
     WidgetsBinding.instance.addObserver(this);
@@ -434,15 +444,10 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     if (old.controller != c) {
       old.controller.removeListener(update);
       old.controller.detach();
-      touches.clear();
-      inView = null;
-      focusedSlide = null;
-      pendingFocus = null;
-      caughtSpring = draggedSpring = false;
-      cancelLoopFrame();
-      loopMotion = null;
-      spring.stop();
-      final revision = ++pageRevision;
+      resetMotion();
+      if (widget.disabled case final value?) c.setDisabled(value);
+      wasDisabled = c.disabled;
+      final revision = pageRevision;
       lastPage = c.page;
       visibleCount = c.visibleSlideCount;
       c.addListener(update);
@@ -450,6 +455,8 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && revision == pageRevision) position();
       });
+    } else if (widget.disabled != old.disabled && widget.disabled != null) {
+      c.setDisabled(widget.disabled!);
     }
   }
 
@@ -489,7 +496,8 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   }
 
   Future<void> movePage(int revision) async {
-    if (!track.hasClients || !track.position.hasContentDimensions) return;
+    if (c.disabled || !track.hasClients || !track.position.hasContentDimensions)
+      return;
     final extent = track.position.viewportDimension;
     final loop = loopMotion;
     final from = loop?.fromViewport(track.offset, extent) ?? track.offset;
@@ -551,9 +559,34 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     c.onPageChangeComplete?.call(c.page);
   }
 
+  void resetMotion() {
+    touches.clear();
+    inView = null;
+    focusedSlide = null;
+    pendingFocus = null;
+    caughtSpring = draggedSpring = false;
+    cancelLoopFrame();
+    loopMotion = null;
+    spring.stop();
+    pageRevision++;
+  }
+
   void update() {
     if (!mounted) return;
     setState(() {});
+    if (wasDisabled != c.disabled) {
+      wasDisabled = c.disabled;
+      resetMotion();
+      lastPage = c.page;
+      visibleCount = c.visibleSlideCount;
+      final revision = pageRevision;
+      if (!c.disabled)
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && revision == pageRevision) position();
+        });
+      return;
+    }
+    if (c.disabled) return;
     final changedPage = lastPage != c.page;
     final layoutChanged =
         visibleCount != c.visibleSlideCount ||
@@ -655,11 +688,12 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       label: widget.label,
     );
 
+    slideKeys.removeWhere((key, _) => key >= c.slideCount);
     if (c.disabled)
       return Column(
         children: [
           for (var i = 0; i < c.visibleSlideCount; i++)
-            widget.slideBuilder(c.slideAtVisibleIndex(i)),
+            content(c.slideAtVisibleIndex(i)),
         ],
       );
     queueVisibility();

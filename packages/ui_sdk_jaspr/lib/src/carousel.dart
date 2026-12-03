@@ -24,6 +24,7 @@ class SdkCarousel extends StatefulComponent {
     required this.slideBuilder,
     this.height,
     this.slideExtent,
+    this.disabled,
     this.showPlay = true,
     this.previousLabel = 'Previous',
     this.nextLabel = 'Next',
@@ -36,6 +37,9 @@ class SdkCarousel extends StatefulComponent {
   final double? height;
   final double Function(int index)? slideExtent;
   final bool showPlay;
+
+  /// When supplied, updates the controller as the parent changes layout.
+  final bool? disabled;
   @override
   State<SdkCarousel> createState() => _Carousel();
 }
@@ -353,9 +357,19 @@ class _Carousel extends State<SdkCarousel> {
     animationFrame = web.window.requestAnimationFrame(tick);
   }
 
+  late bool wasDisabled;
   void update() {
     if (!mounted) return;
     setState(() {});
+    if (wasDisabled != c.disabled) {
+      wasDisabled = c.disabled;
+      page = c.page;
+      visibleCount = c.visibleSlideCount;
+      cleanup(keepSlides: true);
+      if (!c.disabled && kIsWeb) context.binding.addPostFrameCallback(setup);
+      return;
+    }
+    if (c.disabled) return;
     final changedPage = page != c.page;
     final layoutChanged =
         visibleCount != c.visibleSlideCount ||
@@ -400,11 +414,11 @@ class _Carousel extends State<SdkCarousel> {
           .matches,
     );
     final v = viewport;
-    if (v == null) return;
+    if (c.disabled || v == null) return;
     supportsScrollEnd = _hasProperty(v, 'onscrollend');
     resize = web.ResizeObserver(
       (() {
-        if (mounted) {
+        if (mounted && !c.disabled) {
           final oldSize = positionedExtent, oldLayout = c.layout;
           measure();
           if (touching ||
@@ -422,7 +436,7 @@ class _Carousel extends State<SdkCarousel> {
     )..observe(v);
     intersection = web.IntersectionObserver(
       ((JSArray<web.IntersectionObserverEntry> entries) {
-        if (mounted && entries.toDart.isNotEmpty)
+        if (mounted && !c.disabled && entries.toDart.isNotEmpty)
           c.pause(CarouselPause.offscreen, !entries.toDart.last.isIntersecting);
       }).toJS,
     )..observe(v);
@@ -432,7 +446,7 @@ class _Carousel extends State<SdkCarousel> {
     update();
   }
 
-  void cleanup() {
+  void cleanup({bool keepSlides = false}) {
     if (kIsWeb) pointerDrag.dispose();
     stopSpring();
     loopMotion = null;
@@ -443,7 +457,7 @@ class _Carousel extends State<SdkCarousel> {
     resize = null;
     positionedExtent = null;
     observed.clear();
-    slideNodes.clear();
+    if (!keepSlides) slideNodes.clear();
     inView = null;
     focusedSlide = null;
     intersection?.disconnect();
@@ -453,6 +467,8 @@ class _Carousel extends State<SdkCarousel> {
   @override
   void initState() {
     super.initState();
+    if (component.disabled case final value?) c.setDisabled(value);
+    wasDisabled = c.disabled;
     page = c.page;
     visibleCount = c.visibleSlideCount;
     c.addListener(update);
@@ -467,10 +483,15 @@ class _Carousel extends State<SdkCarousel> {
       old.controller.removeListener(update);
       old.controller.detach();
       old.controller.setSlidesWithoutLayout({});
+      if (component.disabled case final value?) c.setDisabled(value);
+      wasDisabled = c.disabled;
       page = c.page;
       visibleCount = c.visibleSlideCount;
       c.addListener(update);
       if (kIsWeb) context.binding.addPostFrameCallback(setup);
+    } else if (component.disabled != old.disabled &&
+        component.disabled != null) {
+      c.setDisabled(component.disabled!);
     }
   }
 
@@ -544,6 +565,7 @@ class _Carousel extends State<SdkCarousel> {
   }
 
   void scroll() {
+    if (c.disabled) return;
     syncVisibility();
     if (viewport case final v?) writeProgress(v);
     if (!c.drag || c.disabled || spring.moving || pointerDrag.dragging) return;
@@ -660,12 +682,8 @@ class _Carousel extends State<SdkCarousel> {
     final w = component;
     final orientation = c.vertical ? 'vertical' : 'horizontal';
     final contentId = '${w.id}-content';
-    if (kIsWeb) context.binding.addPostFrameCallback(measure);
-    if (c.disabled)
-      return div([
-        for (var i = 0; i < c.slideCount; i++)
-          if (c.includesSlide(i)) w.slideBuilder(i),
-      ]);
+    final enabled = !c.disabled;
+    if (enabled && kIsWeb) context.binding.addPostFrameCallback(measure);
     final filtered = c.visibleSlideCount != c.slideCount;
     final activeSlides = c.pageCount == 0
         ? <int>{}
@@ -679,7 +697,13 @@ class _Carousel extends State<SdkCarousel> {
       final inaccessible =
           (shown == null ? !c.variableSize && !active : !shown) &&
           focusedSlide != i;
-      final el = slideNodes[i], css = el?.style;
+      final el =
+          slideNodes[i] ??
+          (kIsWeb
+              ? web.document.getElementById('${w.id}-slide-$i')
+                    as web.HTMLElement?
+              : null);
+      final css = el?.style;
       // Jaspr reconciles the complete style and attribute lists on each build.
       // Keep author visibility rules while updating the SDK's layout properties.
       const layoutProperties = {
@@ -696,12 +720,26 @@ class _Carousel extends State<SdkCarousel> {
       if (css != null) {
         for (var n = 0; n < css.length; n++) {
           final name = css.item(n);
-          if (!layoutProperties.contains(name)) {
+          if (!layoutProperties.contains(name) &&
+              (enabled || name != '--carousel-item-progress')) {
             final priority = css.getPropertyPriority(name);
             style[name] =
                 '${css.getPropertyValue(name)}${priority.isEmpty ? "" : " !$priority"}';
           }
         }
+      }
+      if (!enabled) {
+        return div(
+          id: '${w.id}-slide-$i',
+          classes: el?.className,
+          styles: style.isEmpty ? null : Styles(raw: style),
+          attributes: {
+            'data-slot': 'carousel-item',
+            if (!c.includesSlide(i)) 'data-carousel-excluded': '',
+            if (el?.getAttribute('hidden') case final value?) 'hidden': value,
+          },
+          [w.slideBuilder(i)],
+        );
       }
       if (c.variableSize) {
         final size = w.slideExtent == null ? 'auto' : '${w.slideExtent!(i)}px';
@@ -754,35 +792,40 @@ class _Carousel extends State<SdkCarousel> {
     return div(
       id: w.id,
       attributes: {
-        'role': 'region',
-        'aria-roledescription': 'carousel',
-        'aria-label': w.label,
+        if (enabled) ...{
+          'role': 'region',
+          'aria-roledescription': 'carousel',
+          'aria-label': w.label,
+          'style': '--carousel-interval:${c.interval.inMilliseconds}ms',
+          'data-orientation': orientation,
+          if (c.playing) 'data-playing': '',
+          if (c.paused) 'data-paused': '',
+        },
         'data-slot': 'carousel-root',
-        'style': '--carousel-interval:${c.interval.inMilliseconds}ms',
-        'data-orientation': orientation,
-        if (c.playing) 'data-playing': '',
-        if (c.paused) 'data-paused': '',
       },
-      events: {
-        'pointerenter': (e) {
-          if ((e as web.PointerEvent).pointerType == 'mouse')
-            c.pause(CarouselPause.hover, true);
-        },
-        'pointerleave': (e) {
-          if ((e as web.PointerEvent).pointerType == 'mouse')
-            c.pause(CarouselPause.hover, false);
-        },
-        'focusin': (e) {
-          if ((e.target as web.Element).matches(':focus-visible'))
-            c.setPlaying(false, reason: CarouselReason.focus);
-        },
-      },
+      events: !enabled
+          ? {}
+          : {
+              'pointerenter': (e) {
+                if ((e as web.PointerEvent).pointerType == 'mouse')
+                  c.pause(CarouselPause.hover, true);
+              },
+              'pointerleave': (e) {
+                if ((e as web.PointerEvent).pointerType == 'mouse')
+                  c.pause(CarouselPause.hover, false);
+              },
+              'focusin': (e) {
+                if ((e.target as web.Element).matches(':focus-visible'))
+                  c.setPlaying(false, reason: CarouselReason.focus);
+              },
+            },
       [
         if (w.showPlay)
           button(
             type: ButtonType.button,
             attributes: {
               'data-slot': 'carousel-play-toggle',
+              if (!enabled) 'hidden': '',
               'aria-controls': contentId,
               if (c.playing) 'data-playing': '',
               if (c.paused) 'data-paused': '',
@@ -793,50 +836,58 @@ class _Carousel extends State<SdkCarousel> {
         div(
           id: '${w.id}-viewport',
           attributes: {
-            'tabindex': '0',
             'data-slot': 'carousel-viewport',
-            if (pointerDrag.dragging) 'data-dragging': '',
-            'data-orientation': orientation,
-            'style':
-                'overflow:${c.drag ? 'auto' : 'hidden'};scroll-snap-type:$snapType;scrollbar-width:none;${pointerDrag.pressed ? 'user-select:none;' : ''}${c.vertical ? 'height:${w.height ?? 200}px;' : ''}',
+            if (enabled) ...{
+              'tabindex': '0',
+              if (pointerDrag.dragging) 'data-dragging': '',
+              'data-orientation': orientation,
+              'style':
+                  'overflow:${c.drag ? 'auto' : 'hidden'};scroll-snap-type:$snapType;scrollbar-width:none;${pointerDrag.pressed ? 'user-select:none;' : ''}${c.vertical ? 'height:${w.height ?? 200}px;' : ''}',
+            },
           },
-          events: {
-            'focusin': (e) =>
-                syncVisibility(measure: false, focus: e.target as web.Element),
-            'focusout': (e) {
-              final next = (e as web.FocusEvent).relatedTarget;
-              syncVisibility(
-                measure: false,
-                focus: next != null && next.isA<web.Element>()
-                    ? next as web.Element
-                    : null,
-              );
-            },
-            'pointerdown': (event) =>
-                pointerDrag.down(event as web.PointerEvent),
-            'click': (event) => pressEdgeSlide(event as web.MouseEvent),
-            'dragstart': (event) {
-              if (pointerDrag.pressed) event.preventDefault();
-            },
-            'scroll': (_) => scroll(),
-            'scrollend': (_) {
-              if (supportsScrollEnd) onRest();
-            },
-            'touchstart': (_) => touchStart(),
-            'touchend': (e) => touchEnd(e as web.TouchEvent),
-            'touchcancel': (e) => touchEnd(e as web.TouchEvent),
-            'keydown': (event) => viewportKey(event as web.KeyboardEvent),
-          },
+          events: !enabled
+              ? {}
+              : {
+                  'focusin': (e) => syncVisibility(
+                    measure: false,
+                    focus: e.target as web.Element,
+                  ),
+                  'focusout': (e) {
+                    final next = (e as web.FocusEvent).relatedTarget;
+                    syncVisibility(
+                      measure: false,
+                      focus: next != null && next.isA<web.Element>()
+                          ? next as web.Element
+                          : null,
+                    );
+                  },
+                  'pointerdown': (event) =>
+                      pointerDrag.down(event as web.PointerEvent),
+                  'click': (event) => pressEdgeSlide(event as web.MouseEvent),
+                  'dragstart': (event) {
+                    if (pointerDrag.pressed) event.preventDefault();
+                  },
+                  'scroll': (_) => scroll(),
+                  'scrollend': (_) {
+                    if (supportsScrollEnd) onRest();
+                  },
+                  'touchstart': (_) => touchStart(),
+                  'touchend': (e) => touchEnd(e as web.TouchEvent),
+                  'touchcancel': (e) => touchEnd(e as web.TouchEvent),
+                  'keydown': (event) => viewportKey(event as web.KeyboardEvent),
+                },
           [
             div(
               attributes: {
                 'id': contentId,
                 'data-slot': 'carousel-content',
-                'data-orientation': orientation,
-                'aria-atomic': 'false',
-                'aria-live': c.playing ? 'off' : 'polite',
-                'style':
-                    'display:var(--carousel-display,flex);flex-direction:${c.vertical ? 'column' : 'row'};height:100%',
+                if (enabled) ...{
+                  'data-orientation': orientation,
+                  'aria-atomic': 'false',
+                  'aria-live': c.playing ? 'off' : 'polite',
+                  'style':
+                      'display:var(--carousel-display,flex);flex-direction:${c.vertical ? 'column' : 'row'};height:100%',
+                },
               },
               [
                 if (c.variableSize)
@@ -846,7 +897,7 @@ class _Carousel extends State<SdkCarousel> {
                     div(
                       attributes: {
                         'data-slot': 'carousel-page',
-                        'style': filtered
+                        'style': filtered || !enabled
                             ? 'display:contents'
                             : 'order:${kIsWeb ? c.trackIndex(p, origin: loopMotion?.originPage) : p};scroll-snap-align:start;flex:0 0 100%;min-width:0;display:flex;flex-direction:${c.vertical ? 'column' : 'row'}',
                       },
@@ -868,6 +919,7 @@ class _Carousel extends State<SdkCarousel> {
           disabled: !c.canStep(-1),
           attributes: {
             'data-slot': 'carousel-previous',
+            if (!enabled) 'hidden': '',
             'aria-controls': contentId,
             if (!c.canStep(-1)) ...{
               'aria-disabled': 'true',
@@ -882,6 +934,7 @@ class _Carousel extends State<SdkCarousel> {
           disabled: !c.canStep(1),
           attributes: {
             'data-slot': 'carousel-next',
+            if (!enabled) 'hidden': '',
             'aria-controls': contentId,
             if (!c.canStep(1)) ...{
               'aria-disabled': 'true',
@@ -896,6 +949,7 @@ class _Carousel extends State<SdkCarousel> {
             'role': 'tablist',
             'aria-label': w.label,
             'data-slot': 'carousel-indicator-group',
+            if (!enabled) 'hidden': '',
           },
           [
             for (var i = 0; i < c.pageCount; i++)

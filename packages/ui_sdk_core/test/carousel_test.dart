@@ -3,6 +3,32 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'disabling releases gestures and remeasures around the selected slide',
+    () {
+      final c = CarouselController(slideCount: 6, perPage: null, playing: true);
+      final boxes = [for (var i = 0; i < 6; i++) (start: i * 90.0, size: 90.0)];
+      c.attach(readProgress: () => .5);
+      addTearDown(c.detach);
+      c.measure(boxes, viewport: 180, maxScroll: 360);
+      c.syncPage(1);
+      expect(c.slidesOnPage(c.page), [2, 3]);
+      c.pause(CarouselPause.touch, true);
+      c.pause(CarouselPause.hidden, true);
+      c.setDisabled(true);
+      c.measure(boxes, viewport: 90, maxScroll: 450);
+      expect(c.layout, isNull);
+      expect(c.go(0), isFalse);
+      expect(c.progress, 0);
+      c.setDisabled(false);
+      expect(c.paused, isTrue);
+      c.pause(CarouselPause.hidden, false);
+      expect(c.paused, isFalse);
+      expect(c.playing, isTrue);
+      c.measure(boxes, viewport: 90, maxScroll: 450);
+      expect(c.slidesOnPage(c.page), [2]);
+    },
+  );
+  test(
     'unequal page spans produce signed progress in each direction and continuous progress at the loop seam',
     () {
       final c = CarouselController(

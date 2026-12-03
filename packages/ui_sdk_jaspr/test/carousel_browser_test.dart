@@ -12,6 +12,110 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final measured in [false, true]) {
+    testClient(
+      'a responsive static carousel retains slide nodes and resumes after a held touch (measured=$measured)',
+      (tester) async {
+        final breakpoint = InputController(initial: 'wide');
+        final completed = <int>[];
+        final c = CarouselController(
+          slideCount: 4,
+          variableSize: measured,
+          loop: true,
+          interval: const Duration(milliseconds: 350),
+          onPageChangeComplete: completed.add,
+        );
+        tester.pumpComponent(
+          div(
+            id: 'sizing-host',
+            attributes: {'style': 'width:940px'},
+            [
+              ControllerView(
+                controller: breakpoint,
+                builder: () => div(
+                  attributes: {'style': 'width:200px'},
+                  [
+                    SdkCarousel(
+                      id: 'responsive',
+                      label: 'Slides',
+                      controller: c,
+                      disabled: breakpoint.value == 'wide',
+                      slideExtent: (_) => 200,
+                      slideBuilder: (i) => input(id: 'responsive-input-$i'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+        await pumpEventQueue();
+        web.HTMLElement el(String id) =>
+            web.document.getElementById(id) as web.HTMLElement;
+        final host = el('sizing-host'),
+            root = el('responsive'),
+            slide = el('responsive-slide-0');
+        final field = el('responsive-input-0') as web.HTMLInputElement;
+        field.value = 'draft';
+        final observer = web.ResizeObserver(
+          (() {
+            breakpoint.setValue(host.clientWidth >= 900 ? 'wide' : 'narrow');
+          }).toJS,
+        )..observe(host);
+        addTearDown(() => observer.disconnect());
+        void expectStatic() {
+          expect(c.disabled, true);
+          expect(root.hasAttribute('role'), false);
+          expect(root.querySelectorAll('[data-slot=carousel-item]').length, 4);
+          for (final name in [
+            'role',
+            'aria-label',
+            'aria-roledescription',
+            'inert',
+            'aria-hidden',
+            'data-in-view',
+          ]) {
+            expect(slide.hasAttribute(name), false, reason: name);
+          }
+          expect(slide.style.cssText, isEmpty);
+          expect(el('responsive-viewport').hasAttribute('tabindex'), false);
+          expect(
+            (root.querySelector(
+              '[data-slot=carousel-next]',
+            ) as web.HTMLElement).hidden,
+            true,
+          );
+          expect(el('responsive-input-0'), field);
+          expect(field.value, 'draft');
+        }
+
+        expectStatic();
+        host.style.width = '500px';
+        await Future<void>.delayed(const Duration(milliseconds: 110));
+        expect(c.disabled, false);
+        expect(root.getAttribute('role'), 'region');
+        c.go(2);
+        await Future<void>.delayed(const Duration(milliseconds: 70));
+        final view = el('responsive-viewport');
+        view.dispatchEvent(web.Event('touchstart'));
+        c.setPlaying(true);
+        host.style.width = '940px';
+        await Future<void>.delayed(const Duration(milliseconds: 450));
+        expectStatic();
+        expect(c.page, 2);
+        expect(completed, isEmpty);
+        host.style.width = '500px';
+        await Future<void>.delayed(const Duration(milliseconds: 140));
+        expect(c.paused, isFalse);
+        expect(el('responsive-slide-0'), slide);
+        expect(c.page, 2);
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+        expect(c.page, 3);
+        c.setPlaying(false);
+      },
+    );
+  }
+
   testClient(
     'clicking the exposed edge of an inert slide pages to it without activating its link',
     (tester) async {

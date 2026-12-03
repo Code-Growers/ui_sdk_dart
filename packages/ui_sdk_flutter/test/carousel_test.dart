@@ -5,6 +5,67 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final measured in [false, true]) {
+    testWidgets(
+      'crossing a layout breakpoint retains slide content and releases a held touch (measured=$measured)',
+      (tester) async {
+        final c = CarouselController(
+          slideCount: 4,
+          loop: true,
+          variableSize: measured,
+          interval: const Duration(milliseconds: 350),
+        );
+        Widget scene(double width) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: SizedBox(
+              width: width,
+              child: LayoutBuilder(
+                builder: (_, box) => SdkCarousel(
+                  label: 'Slides',
+                  controller: c,
+                  disabled: box.maxWidth >= 400,
+                  slideExtent: (_) => 200,
+                  slideBuilder: (i) => Text('Slide $i'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpWidget(scene(500));
+        await tester.pumpAndSettle();
+        expect(find.text('Next'), findsNothing);
+        final slide = tester.element(find.text('Slide 0'));
+        await tester.pumpWidget(scene(200));
+        await tester.pumpAndSettle();
+        expect(find.text('Next'), findsOneWidget);
+        expect(tester.element(find.text('Slide 0')), same(slide));
+        final viewport = measured
+            ? find.byType(SingleChildScrollView)
+            : find.byType(PageView);
+        final finger = await tester.startGesture(tester.getCenter(viewport));
+        c.setPlaying(true);
+        expect(c.paused, true);
+        await tester.pumpWidget(scene(500));
+        await tester.pump(const Duration(seconds: 1));
+        expect(c.disabled, true);
+        expect(c.page, 0);
+        expect(find.text('Next'), findsNothing);
+        expect(tester.element(find.text('Slide 0')), same(slide));
+        await finger.up();
+        await tester.pumpWidget(scene(200));
+        await tester.pump();
+        expect(c.disabled, false);
+        expect(c.paused, false);
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(c.page, 1);
+        c.setPlaying(false);
+        await tester.pumpAndSettle();
+        expect(c.page, 1);
+      },
+    );
+  }
+
   testWidgets(
     'a peeking slide leaves focus and semantics until tapped, then its own action works',
     (tester) async {

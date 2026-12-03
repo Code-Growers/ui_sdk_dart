@@ -15,6 +15,109 @@ external JSObject _define(JSObject obj, JSString key, JSObject descriptor);
 external bool _remove(JSObject obj, JSString key);
 
 void main() {
+  for (final drawer in [false, true]) {
+    testClient(
+      'focused fields stay visible inside a scrollable ${drawer ? "drawer" : "dialog sheet"}',
+      (tester) async {
+        final visual = web.window.visualViewport!;
+        addTearDown(() {
+          _remove(visual, 'height'.toJS);
+          visual.dispatchEvent(web.Event('resize'));
+        });
+        web.HTMLElement el(String id) =>
+            web.document.getElementById(id) as web.HTMLElement;
+        final contents = div(
+          id: 'field-list',
+          attributes: {
+            'style': 'height:clamp(50px,calc(100px + var(--visual-viewport-height,100vh) - 100vh),100px);overflow:auto',
+          },
+          [
+            div(attributes: {'style': 'height:180px'}, []),
+            input(id: 'field'),
+            div(attributes: {'style': 'height:100px'}, []),
+          ],
+        );
+        final dialog = DialogController<void, void>();
+        final controller = DrawerController<void, void>(
+          points: const [DrawerSnap.pixels(220)],
+        );
+        tester.pumpComponent(
+          drawer
+              ? SdkDrawer<void, void>(
+                  id: 'sheet',
+                  title: 'Fields',
+                  trigger: 'Open',
+                  controller: controller,
+                  driver: DrawerDriver.pointer,
+                  content: (_) => contents,
+                )
+              : SdkDialog<void, void>(
+                  id: 'sheet',
+                  title: 'Fields',
+                  controller: dialog,
+                  presentation: PopupPresentation.sheet,
+                  content: (_) => contents,
+                ),
+        );
+        if (drawer) {
+          controller.open();
+        } else {
+          dialog.open();
+        }
+        await pumpEventQueue();
+        final list = el('field-list'), field = el('field'), sheet = el('sheet');
+        final outerScroll = sheet.scrollTop;
+        Future<void> checkVisible() async {
+          final deadline = DateTime.now().add(const Duration(seconds: 3));
+          while (field.getBoundingClientRect().bottom + 15 >
+                  list.getBoundingClientRect().bottom &&
+              DateTime.now().isBefore(deadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 16));
+          }
+          expect(
+            list.scrollTop,
+            greaterThan(0),
+            reason: 'The focused field should scroll inside its list',
+          );
+          expect(
+            field.getBoundingClientRect().bottom + 15,
+            lessThanOrEqualTo(list.getBoundingClientRect().bottom),
+          );
+          expect(sheet.scrollTop, outerScroll);
+        }
+
+        final handle = sheet.querySelector(
+          '[data-slot=drawer-handle],[data-slot=sheet-handle]',
+        ) as web.HTMLElement?;
+        handle?.focus(web.FocusOptions(preventScroll: true));
+        if (drawer) controller.startDrag();
+        field.focus(web.FocusOptions(preventScroll: true));
+        if (!web.document.hasFocus()) {
+          field.dispatchEvent(
+            web.FocusEvent('focusin', web.FocusEventInit(bubbles: true)),
+          );
+        }
+        if (drawer) {
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+          expect(list.scrollTop, 0);
+          controller.endDrag(cancel: true);
+        }
+        await checkVisible();
+        final before = list.scrollTop;
+        _define(
+          visual,
+          'height'.toJS,
+          {'configurable': true, 'value': web.window.innerHeight - 100}.jsify()!
+              as JSObject,
+        );
+        visual.dispatchEvent(web.Event('resize'));
+        await pumpEventQueue();
+        await checkVisible();
+        expect(list.scrollTop, greaterThan(before));
+      },
+    );
+  }
+
   for (final family in [
     'dialog',
     'popover',

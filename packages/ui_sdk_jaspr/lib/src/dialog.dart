@@ -93,7 +93,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   final layer = DialogLayer();
   final input = InputSource();
   final scrollLock = DocumentScrollLock();
-  late final keyboard = PopupKeyboardViewport(() => setState(() {}));
+  late final keyboard = PopupKeyboardViewport(
+    () => setState(() {}),
+    sheet: () => sheet && c.isOpen ? element : null,
+  );
   final observation = ValueObservationBinding<bool>();
 
   DialogController<P, R> get c => component.controller;

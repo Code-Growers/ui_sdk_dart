@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'dom_tree.dart' show composedParent;
+
 /// Visible viewport and on-screen keyboard measurements in CSS pixels.
 typedef ViewportState = ({
   int keyboard,
@@ -148,7 +150,11 @@ class _KeyboardViewport {
 /// Measurements rendered on open popup panels. Updating the attributes in
 /// Jaspr's build keeps the variables alongside the caller's inline styles.
 class PopupKeyboardViewport {
-  PopupKeyboardViewport(this.changed);
+  PopupKeyboardViewport(this.changed, {required this.sheet, this.moving});
+  final web.Element? Function() sheet;
+  final bool Function()? moving;
+  int? _frame;
+  bool _deferred = false;
   final void Function() changed;
   void Function()? _stop;
   ({int inset, int height})? _size;
@@ -161,15 +167,34 @@ class PopupKeyboardViewport {
     null => '',
   };
 
+  void _scheduleReveal() {
+    if (_frame != null) return;
+    _frame = web.window.requestAnimationFrame(
+      ((double _) {
+        _frame = null;
+        final panel = sheet();
+        if (panel == null) return;
+        _deferred = moving?.call() == true;
+        if (!_deferred) _revealSheetFocus(panel);
+      }).toJS,
+    );
+  }
+
   void update(bool active) {
     if (!active) {
       dispose();
       return;
     }
+    if (_deferred && moving?.call() != true) _scheduleReveal();
     final view = web.window;
     if (_stop != null || view.visualViewport == null) return;
     _stop = _KeyboardViewport.follow(view, (size, _, event) {
       final next = (inset: _inset(view, size, 0), height: size.height.round());
+      if (sheet() != null &&
+          (event == 'focusin' ||
+              event.isNotEmpty && next.inset != _size?.inset)) {
+        _scheduleReveal();
+      }
       if (next == _size) return;
       _size = next;
       // The first measurement is synchronous within the current build.
@@ -181,6 +206,59 @@ class PopupKeyboardViewport {
     _stop?.call();
     _stop = null;
     _size = null;
+    if (_frame case final frame?) web.window.cancelAnimationFrame(frame);
+    _frame = null;
+    _deferred = false;
+  }
+}
+
+// Scroll inside the sheet that owns focus. Ancestors outside it, including
+// the page and a parent popup, keep their current scroll position.
+void _revealSheetFocus(web.Element sheet) {
+  final view = sheet.ownerDocument?.defaultView;
+  var field = sheet.ownerDocument?.activeElement;
+  while (field?.shadowRoot?.activeElement != null) {
+    field = field!.shadowRoot!.activeElement;
+  }
+  if (field == null || field == sheet || view == null) return;
+  web.Element? area;
+  for (web.Element? node = field; node != null; node = composedParent(node)) {
+    if (node != sheet &&
+        node.matches(
+          'dialog,[popover],[data-slot=choice-popup],[data-slot=menu-content]',
+        ))
+      return;
+    const scrollable = {'auto', 'scroll'};
+    if (area == null &&
+        node.scrollHeight > node.clientHeight + 1 &&
+        scrollable.contains(view.getComputedStyle(node).overflowY)) {
+      area = node;
+    }
+    if (node != sheet) continue;
+    if (area == null) return;
+    final visual = view.visualViewport;
+    final bounds = area.getBoundingClientRect();
+    final top = math.max(bounds.top, visual?.offsetTop ?? 0);
+    final bottom = math.min(
+      bounds.bottom,
+      visual == null ? view.innerHeight : visual.offsetTop + visual.height,
+    );
+    final box = field.getBoundingClientRect();
+    const margin = 16;
+    final delta = box.bottom + margin > bottom
+        ? box.bottom + margin - bottom
+        : math.min(0.0, box.top - margin - top);
+    if (delta != 0) {
+      area.scrollBy(
+        web.ScrollToOptions(
+          top: delta.toDouble(),
+          behavior: view.matchMedia('(prefers-reduced-motion: reduce)').matches
+              ? 'instant'
+              : 'smooth',
+        ),
+      );
+    }
+    return;
   }
 }
 

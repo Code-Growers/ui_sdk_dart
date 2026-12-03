@@ -136,7 +136,10 @@ class _ChoicePopup extends State<ChoicePopup> {
   }
 
   final scrollLock = DocumentScrollLock();
-  late final keyboard = PopupKeyboardViewport(() => setState(() {}));
+  late final keyboard = PopupKeyboardViewport(
+    () => setState(() {}),
+    sheet: () => component.sheet && component.open ? node.currentNode : null,
+  );
   final modalLayer = DialogLayer();
   web.EventTarget? consumedOutsidePress;
   late final outsideClick = ((web.MouseEvent event) {

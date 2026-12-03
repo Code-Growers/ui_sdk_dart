@@ -65,7 +65,15 @@ class SdkDrawer<P, R> extends StatefulComponent {
 class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
   DrawerController<P, R> get c => component.controller;
   final tint = _ThemeColor();
-  late final keyboard = PopupKeyboardViewport(measure);
+  late final keyboard = PopupKeyboardViewport(
+    measure,
+    sheet: () => c.isOpen
+        ? web.document.getElementById(
+            scrollSnap ? '${component.id}-surface' : component.id,
+          )
+        : null,
+    moving: () => c.dragging,
+  );
   late final edgeTouch = ((web.TouchEvent e) {
     if (!c.isOpen || !component.preventEdgeSwipe || !e.cancelable) return;
     final touch = e.touches.item(0);

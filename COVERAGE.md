@@ -74,6 +74,8 @@ Select, Combobox, Autocomplete and Command keep results and keyboard focus on th
 
 The shared popup placement and arrow logic covers logical sides, edge collision, placement inside a large anchor and available dimensions. The placement comparison matched the pinned upstream result for 10,368 geometries. Jaspr also updates its placement on changes to the visual viewport and resolves screen coordinates to CSS offsets. Chrome and Firefox fixtures cover a translated and rotated popup inside a scaled containing block. A hidden anchor requests dismissal once per disappearance and preserves the last placement when the owner vetoes it.
 
+Jaspr sheets follow the visible bottom edge as the keyboard opens or the visual viewport pans. They scroll the focused field within its nearest scrollable area and defer that scroll while a drawer is dragged. Flutter sheets and drawer snap heights follow the bottom view inset. Anchored Flutter popups and their arrows use the area above the keyboard for collision placement. Browser and Flutter widget tests exercise simulated keyboard geometry. Physical-device keyboard timing remains open.
+
 Both renderers expose an overlay host for imperative notifications, queued confirmations and custom entries. A registry can be shared across callers or supplied by an individual app.
 
 ## Behavior verification

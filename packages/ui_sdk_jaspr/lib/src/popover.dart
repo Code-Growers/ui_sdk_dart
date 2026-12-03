@@ -179,7 +179,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   final observationTitle = GlobalNodeKey<web.HTMLElement>();
   final modalLayer = DialogLayer();
   final scrollLock = DocumentScrollLock();
-  late final keyboard = PopupKeyboardViewport(() => setState(() {}));
+  late final keyboard = PopupKeyboardViewport(
+    () => setState(() {}),
+    sheet: () => sheet && c.isOpen ? panel : null,
+  );
   final observation = ValueObservationBinding<bool>();
 
   PopoverController<P, R> get c => component.controller;

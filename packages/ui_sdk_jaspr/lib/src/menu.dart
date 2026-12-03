@@ -321,7 +321,12 @@ class _Menu extends State<SdkMenu> {
   bool get groupHasOpenMenu =>
       modalGroup?.querySelector('[data-slot=menu-root][data-open]') != null;
   final scrollLock = DocumentScrollLock();
-  late final keyboard = PopupKeyboardViewport(() => setState(() {}));
+  late final keyboard = PopupKeyboardViewport(
+    () => setState(() {}),
+    sheet: () => sheet && c.open
+        ? web.document.getElementById(popupId(c.path.length))
+        : null,
+  );
   final rootPanelKey = GlobalKey();
   List<Component> visiblePanels = const [];
   bool exiting = false;

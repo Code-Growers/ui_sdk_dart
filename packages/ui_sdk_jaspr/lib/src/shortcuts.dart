@@ -4,54 +4,60 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'dom_tree.dart';
+
 class SdkShortcutHost extends StatefulComponent {
-  const SdkShortcutHost({
-    super.key,
-    required this.registry,
-    required this.child,
-  });
+  const SdkShortcutHost({super.key, required this.registry, this.child});
   final SdkShortcutRegistry registry;
-  final Component child;
+  final Component? child;
   @override
   State<SdkShortcutHost> createState() => _ShortcutHost();
 }
 
 class _ShortcutHost extends State<SdkShortcutHost> {
   final owner = GlobalNodeKey<web.HTMLElement>();
-  late final keydown = ((web.KeyboardEvent event) {
+  static final _hosts = <_ShortcutHost>[];
+  static final keydown = ((web.KeyboardEvent event) {
     if (event.defaultPrevented || event.isComposing) return;
-    if (owner.currentNode?.parentElement?.closest(
-          'dialog:not([open]),[inert],[hidden]',
-        ) !=
-        null)
-      return;
+    final press = shortcutPress(event);
     final modal =
         web.document.activeElement?.closest(':modal') ??
         web.document.querySelector(':modal');
-    if (modal != null && !modal.contains(owner.currentNode)) return;
-    if (component.registry.dispatch(
-      shortcutPress(event),
-      apple: appleShortcuts,
-    )) {
-      event.preventDefault();
+    for (final host in _hosts.toList().reversed) {
+      final anchor = host.owner.currentNode?.parentElement;
+      if (anchor == null ||
+          !anchor.isConnected ||
+          composedClosest(anchor, 'dialog:not([open]),[inert],[hidden]') !=
+              null ||
+          (modal != null && composedClosest(anchor, ':modal') != modal))
+        continue;
+      if (host.component.registry.dispatch(press, apple: appleShortcuts)) {
+        event.preventDefault();
+        return;
+      }
     }
   }).toJS;
+
   @override
   void initState() {
     super.initState();
-    if (kIsWeb) web.document.addEventListener('keydown', keydown);
+    if (!kIsWeb) return;
+    if (_hosts.isEmpty) web.document.addEventListener('keydown', keydown);
+    _hosts.add(this);
   }
 
   @override
   void dispose() {
-    if (kIsWeb) web.document.removeEventListener('keydown', keydown);
+    if (kIsWeb && _hosts.remove(this) && _hosts.isEmpty) {
+      web.document.removeEventListener('keydown', keydown);
+    }
     super.dispose();
   }
 
   @override
   Component build(BuildContext context) => Component.fragment([
     span(key: owner, attributes: {'hidden': ''}, []),
-    component.child,
+    ?component.child,
   ]);
 }
 

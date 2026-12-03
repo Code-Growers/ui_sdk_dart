@@ -8,6 +8,100 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('mounted palettes own and release their command shortcuts', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    final reasons = <CommandReason>[];
+    final page = CommandController(const [
+      CommandItem('page', 'Page', shortcut: 'ctrl+k'),
+    ], onAction: calls.add);
+    final palette = CommandController([
+      CommandItem(
+        'tools',
+        'Tools',
+        children: [
+          CommandItem(
+            'log',
+            'View log',
+            shortcut: 'ctrl+k',
+            onSelect: (change) => reasons.add(change.reason),
+          ),
+        ],
+      ),
+      const CommandItem('disabled', 'Disabled', shortcut: 'x', disabled: true),
+    ], onAction: calls.add);
+    Component view(CommandController? top) => div([
+      SdkCommand(id: 'page', label: 'Page commands', controller: page),
+      if (top != null)
+        SdkCommand(id: 'top', label: 'More commands', controller: top),
+    ]);
+    late StateSetter update;
+    Component tree = view(palette);
+    tester.pumpComponent(
+      StatefulBuilder(
+        builder: (_, setState) {
+          update = setState;
+          return tree;
+        },
+      ),
+    );
+    Future<void> mount(Component child) async {
+      update(() => tree = child);
+      await pumpEventQueue();
+    }
+
+    bool press(String key, {bool ctrl = false, web.Element? target}) {
+      final event = web.KeyboardEvent(
+        'keydown',
+        web.KeyboardEventInit(
+          key: key,
+          ctrlKey: ctrl,
+          bubbles: true,
+          cancelable: true,
+        ),
+      );
+      (target ?? web.document.body!).dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    await pumpEventQueue();
+    expect(
+      web.document
+          .querySelector('#page [role=option]')!
+          .getAttribute('aria-keyshortcuts'),
+      'Control+K',
+    );
+    expect(
+      press('k', ctrl: true, target: web.document.querySelector('#top input')),
+      isTrue,
+    );
+    expect(calls, ['log']);
+    expect(reasons, [CommandReason.shortcut]);
+    expect(press('x'), isFalse);
+    palette.replaceItems(const [CommandItem('other', 'Other', shortcut: 'j')]);
+    expect(
+      press('j', target: web.document.querySelector('#top input')),
+      isFalse,
+    );
+    expect(press('j'), isTrue);
+    expect(press('k', ctrl: true), isTrue);
+    final replacement = CommandController(const [
+      CommandItem('new', 'New', shortcut: 'n'),
+    ], onAction: calls.add);
+    await mount(view(replacement));
+    expect(press('j'), isFalse);
+    expect(press('n'), isTrue);
+    await mount(view(null));
+    expect(press('n'), isFalse);
+    expect(calls, ['log', 'other', 'page', 'new']);
+    await mount(div([]));
+    expect(press('k', ctrl: true), isFalse);
+    for (final c in [page, palette, replacement]) {
+      c.dispose();
+    }
+  });
+
   testClient('shortcut alternatives respect editor policy for each key', (
     tester,
   ) async {

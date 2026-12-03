@@ -6,6 +6,64 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('command shortcuts follow mounted data and controller changes', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    final reasons = <CommandReason>[];
+    final command = CommandController([
+      CommandItem(
+        'tools',
+        'Tools',
+        children: [
+          CommandItem(
+            'log',
+            'View log',
+            shortcut: 'ctrl+k',
+            onSelect: (change) => reasons.add(change.reason),
+          ),
+        ],
+      ),
+    ], onAction: calls.add);
+    Future<void> mount(CommandController controller) => tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, _) =>
+            SdkCommand(label: 'Commands', controller: controller),
+      ),
+    );
+    Future<void> chord() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    }
+
+    await mount(command);
+    await tester.showKeyboard(find.byType(EditableText));
+    await chord();
+    expect(calls, ['log']);
+    expect(reasons, [CommandReason.shortcut]);
+    command.replaceItems(const [CommandItem('new', 'New', shortcut: 'j')]);
+    await tester.pump();
+    await chord();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+    expect(calls, ['log']);
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+    final replacement = CommandController(const [
+      CommandItem('run', 'Run', shortcut: 'ctrl+k'),
+    ], onAction: calls.add);
+    await mount(replacement);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+    await chord();
+    await tester.pumpWidget(const SizedBox());
+    await chord();
+    expect(calls, ['log', 'new', 'run']);
+    command.dispose();
+    replacement.dispose();
+  });
+
   testWidgets('command editor pages its highlight while retaining focus', (
     tester,
   ) async {

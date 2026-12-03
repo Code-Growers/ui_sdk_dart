@@ -32,7 +32,15 @@ class CommandItem {
 
 enum CommandFilter { fuzzy, contains, startsWith, none }
 
-enum CommandReason { input, navigation, run, back, escape, imperative }
+enum CommandReason {
+  input,
+  navigation,
+  run,
+  back,
+  escape,
+  imperative,
+  shortcut,
+}
 
 double commandScore(String label, String query) => fuzzyScore(label, query);
 
@@ -467,7 +475,11 @@ class CommandController with ControllerNotifications {
             registry.register(
               ShortcutBinding(
                 keys,
-                () => unawaited(run(item.value)),
+                () => withChangeSource(
+                  ChangeSource.keyboard,
+                  () =>
+                      unawaited(_runAction(item.value, CommandReason.shortcut)),
+                ),
                 scope: scope,
                 description: item.label,
                 when: () => !item.disabled && !pending(item.value),
@@ -497,7 +509,10 @@ class CommandController with ControllerNotifications {
     await runAction(value);
   }
 
-  Future<bool> runAction([String? value]) async {
+  Future<bool> runAction([String? value]) =>
+      _runAction(value, CommandReason.run);
+
+  Future<bool> _runAction(String? value, CommandReason reason) async {
     final key = value ?? active;
     final item =
         results.where((i) => i.value == key).firstOrNull ??
@@ -505,7 +520,7 @@ class CommandController with ControllerNotifications {
     if (_disposed || item == null || item.disabled || pending(item.value))
       return false;
     bool select() {
-      final selection = ValueChange(item.value, CommandReason.run);
+      final selection = ValueChange(item.value, reason);
       item.onSelect?.call(selection);
       return !selection.cancelled;
     }
@@ -515,10 +530,7 @@ class CommandController with ControllerNotifications {
       final accepted = _pagesRequest.run(
         () {
           if (!select()) return false;
-          final change = ValueChange(
-            List<String>.unmodifiable(next),
-            CommandReason.run,
-          );
+          final change = ValueChange(List<String>.unmodifiable(next), reason);
           onPagesChange?.call(change);
           return !change.cancelled;
         },

@@ -7,7 +7,12 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'control.dart';
 import 'list_results_status.dart';
 import 'list_composition.dart';
-import 'shortcuts.dart' show appleShortcuts;
+import 'shortcuts.dart'
+    show
+        appleShortcuts,
+        registerTriggerShortcut,
+        shortcutLayerActive,
+        dispatchShortcut;
 
 class SdkCommand extends StatefulWidget {
   const SdkCommand({
@@ -38,6 +43,8 @@ class SdkCommand extends StatefulWidget {
 class _Command extends State<SdkCommand> {
   final observation = ValueObservationBinding<String?>();
   CommandController get c => widget.controller;
+  final shortcuts = SdkShortcutRegistry();
+  late void Function() unregisterCommands, unregisterKeyboard;
   late final editor = TextEditingController(text: c.query)..addListener(edit);
   late final focus = FocusNode(onKeyEvent: handleKey);
 
@@ -97,6 +104,13 @@ class _Command extends State<SdkCommand> {
   @override
   void initState() {
     super.initState();
+    unregisterCommands = c.registerShortcuts(shortcuts);
+    unregisterKeyboard = registerTriggerShortcut(
+      (event) =>
+          event is KeyDownEvent &&
+          shortcutLayerActive(context) &&
+          dispatchShortcut(shortcuts, event),
+    );
     c.addListener(sync);
   }
 
@@ -105,6 +119,8 @@ class _Command extends State<SdkCommand> {
     super.didUpdateWidget(old);
     if (old.controller != c) {
       old.controller.removeListener(sync);
+      unregisterCommands();
+      unregisterCommands = c.registerShortcuts(shortcuts);
       c.addListener(sync);
       sync();
     }
@@ -112,6 +128,8 @@ class _Command extends State<SdkCommand> {
 
   @override
   void dispose() {
+    unregisterKeyboard();
+    unregisterCommands();
     observation.dispose();
     c.removeListener(sync);
     editor.removeListener(edit);
@@ -124,6 +142,9 @@ class _Command extends State<SdkCommand> {
     child: MouseRegion(
       onEnter: (_) => c.highlight(i.value),
       child: SdkActionControl(
+        hint: i.shortcut == null
+            ? null
+            : formatShortcut(i.shortcut!, apple: appleShortcuts),
         selected: c.active == i.value,
         activate: i.disabled || c.pending(i.value)
             ? null

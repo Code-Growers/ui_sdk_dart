@@ -36,12 +36,23 @@ class SdkShortcutHost extends StatelessWidget {
     onKeyEvent: (_, event) {
       if (!shortcutLayerActive(context) || event is KeyUpEvent)
         return KeyEventResult.ignored;
-      return registry.dispatch(shortcutPress(event), apple: appleShortcuts)
+      return dispatchShortcut(registry, event)
           ? KeyEventResult.handled
           : KeyEventResult.ignored;
     },
     child: child,
   );
+}
+
+final _handledShortcuts = Expando<bool>();
+
+/// Focus handlers and global bindings may receive the same physical key event.
+bool dispatchShortcut(SdkShortcutRegistry registry, KeyEvent event) {
+  if (_handledShortcuts[event] == true) return true;
+  if (!registry.dispatch(shortcutPress(event), apple: appleShortcuts))
+    return false;
+  _handledShortcuts[event] = true;
+  return true;
 }
 
 bool get appleShortcuts =>

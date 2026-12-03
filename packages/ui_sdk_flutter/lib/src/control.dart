@@ -1,4 +1,5 @@
 import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ class SdkActionControl extends StatelessWidget {
   const SdkActionControl({
     super.key,
     this.label,
+    this.hint,
     this.selected,
     required this.activate,
     required this.child,
@@ -22,7 +24,7 @@ class SdkActionControl extends StatelessWidget {
     this.focusNode,
   });
   final FocusNode? focusNode;
-  final String? label;
+  final String? label, hint;
   final bool? selected;
   final bool focusableWhenDisabled, autofocus;
   final VoidCallback? activate;
@@ -41,6 +43,7 @@ class SdkActionControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: label,
+    hint: hint,
     selected: selected,
     button: button,
     link: link,

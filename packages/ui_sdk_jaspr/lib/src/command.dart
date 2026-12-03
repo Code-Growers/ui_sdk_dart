@@ -1,5 +1,5 @@
 import 'input_event.dart';
-import 'shortcuts.dart' show appleShortcuts;
+import 'shortcuts.dart' show SdkShortcutHost, appleShortcuts;
 import 'list_results_status.dart';
 
 import 'package:jaspr/dom.dart';
@@ -9,7 +9,7 @@ import 'package:universal_web/web.dart' as web;
 
 import 'controller_view.dart';
 
-class SdkCommand extends StatelessComponent {
+class SdkCommand extends StatefulComponent {
   const SdkCommand({
     super.key,
     required this.id,
@@ -33,7 +33,12 @@ class SdkCommand extends StatelessComponent {
   final String id, label, emptyLabel, backLabel;
   final CommandController controller;
   @override
-  Component build(BuildContext context) => ControllerView<String?>(
+  State<SdkCommand> createState() => _CommandState();
+
+  Component _view(
+    BuildContext context,
+    SdkShortcutRegistry shortcuts,
+  ) => ControllerView<String?>(
     controller: controller,
     bindObservation: (binding, registry) =>
         controller.bindObservation(binding, registry, label: label),
@@ -61,6 +66,8 @@ class SdkCommand extends StatelessComponent {
           'aria-disabled': (i.disabled || c.pending(i.value)).toString(),
           if (c.pending(i.value)) 'aria-busy': 'true',
           if (c.error(i.value) != null) 'data-error': '',
+          if (i.shortcut case final keys? when keys.isNotEmpty)
+            'aria-keyshortcuts': ariaKeyshortcuts(keys, apple: appleShortcuts),
         },
         events: {
           'pointermove': (_) => c.highlight(i.value),
@@ -76,6 +83,7 @@ class SdkCommand extends StatelessComponent {
         id: id,
         attributes: {'data-slot': 'command-root'},
         [
+          SdkShortcutHost(registry: shortcuts),
           if (c.pages.isNotEmpty)
             button(
               type: ButtonType.button,
@@ -206,4 +214,33 @@ class SdkCommand extends StatelessComponent {
       );
     },
   );
+}
+
+class _CommandState extends State<SdkCommand> {
+  final shortcuts = SdkShortcutRegistry();
+  void Function()? unregister;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) unregister = component.controller.registerShortcuts(shortcuts);
+  }
+
+  @override
+  void didUpdateComponent(SdkCommand old) {
+    super.didUpdateComponent(old);
+    if (kIsWeb && component.controller != old.controller) {
+      unregister?.call();
+      unregister = component.controller.registerShortcuts(shortcuts);
+    }
+  }
+
+  @override
+  void dispose() {
+    unregister?.call();
+    super.dispose();
+  }
+
+  @override
+  Component build(BuildContext context) => component._view(context, shortcuts);
 }

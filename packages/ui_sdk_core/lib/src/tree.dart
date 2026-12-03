@@ -57,6 +57,7 @@ List<TreeItem> treeFromPaths(Iterable<String> paths) {
 
 class TreeLoadRequest {
   final _cancel = Completer<void>();
+  final _finished = Completer<void>();
   bool get cancelled => _cancel.isCompleted;
   Future<void> get whenCancelled => _cancel.future;
 }
@@ -396,6 +397,8 @@ class TreeController with ControllerNotifications {
       if (_stepInto?.parent == value) cancelPendingNavigation();
       _announce(TreeAnnouncementType.loadFailed, value);
       notifyListeners();
+    } finally {
+      request._finished.complete();
     }
   }
 
@@ -502,6 +505,22 @@ class TreeController with ControllerNotifications {
     return matches?.map((row) => row.value).toList();
   }
 
+  FutureOr<bool> _observeBranchChange(String value, bool open) {
+    if (open) {
+      if (isExpanded(value)) return true;
+      expand(value);
+      final request = _loading[value];
+      if (request != null) {
+        return Future.any([request._finished.future, request.whenCancelled])
+            .timeout(const Duration(seconds: 1), onTimeout: () {})
+            .then((_) => !request.cancelled && isExpanded(value));
+      }
+    } else {
+      collapse(value);
+    }
+    return isExpanded(value) == open;
+  }
+
   Map<String, AgentMethod> expansionActions({
     bool Function(Iterable<String>)? write,
   }) {
@@ -529,6 +548,7 @@ class TreeController with ControllerNotifications {
           if (args.length != 1 || args.single is! String) return false;
           final v = _agentItemKey(args.single as String);
           if (v == null || isDisabled(v)) return false;
+          if (write == null) return _observeBranchChange(v, open);
           return apply(
             open ? {...expanded, v} : expanded.where((id) => id != v),
           );

@@ -5,6 +5,42 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'observed expansion waits for children and respects cancellation',
+    () async {
+      final results = <Completer<List<TreeItem>>>[];
+      final tree = TreeController(
+        [TreeItem('remote', 'Remote files', children: [])],
+        loadChildren: (_, _) {
+          final next = Completer<List<TreeItem>>();
+          results.add(next);
+          return next.future;
+        },
+      );
+      final actions = tree.observationActions();
+      final expand = actions['expand']!;
+      final collapse = actions['collapse']!;
+      final first = expand(['Remote files']);
+      expect(tree.loading('remote'), isTrue);
+      expect(tree.expanded, isEmpty);
+      expect(await collapse(['remote']), isTrue);
+      expect(await first, isFalse);
+      results.first.complete([TreeItem('old', 'Stale')]);
+
+      final retry = expand(['remote']);
+      results.last.completeError(StateError('offline'));
+      expect(await retry, isFalse);
+      final success = expand(['Remote files']);
+      results.last.complete([TreeItem('new', 'Loaded')]);
+      expect(await success, isTrue);
+      expect(tree.expanded, ['remote']);
+      expect(tree.visible, ['remote', 'new']);
+      expect(await expand(['new']), isFalse);
+      expect(await expand(['remote']), isTrue);
+      expect(results, hasLength(3));
+    },
+  );
+
+  test(
     'tree announcements track pending requests and skip cancelled or synchronous loads',
     () async {
       final results = <Completer<List<TreeItem>>>[];

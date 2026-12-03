@@ -100,9 +100,11 @@ class DialogController<P, R> with ControllerNotifications {
   Completer<PopupResult<R>>? _requestedSession;
   ({P? payload, AnchorBox? anchor})? _beforeRequest;
   int _unmountRevision = 0;
-  ({Object? trigger, PopupReason reason})? _requestedOpener;
+  ({Object? trigger, PopupReason reason, ChangeSource source})?
+  _requestedOpener;
   Object? _trigger;
   PopupReason? _openingReason;
+  ChangeSource? _openingSource;
   PopupResult<R>? _requestedClose;
   bool _changing = false;
   bool? _ownerUpdate;
@@ -127,6 +129,7 @@ class DialogController<P, R> with ControllerNotifications {
       _requestedSession = null;
       _trigger = _requestedOpener?.trigger;
       _openingReason = _requestedOpener?.reason ?? PopupReason.imperative;
+      _openingSource = _requestedOpener?.source ?? ChangeSource.programmatic;
       _requestedOpener = null;
       _beforeRequest = null;
       _parent?._restack();
@@ -339,6 +342,9 @@ class DialogController<P, R> with ControllerNotifications {
   /// A dialog mounted initially open has no invocation.
   PopupReason? get openingReason => isOpen ? _openingReason : null;
 
+  /// Input source of the accepted opening, retained through owner updates.
+  ChangeSource? get openingSource => isOpen ? _openingSource : null;
+
   bool _modal = true, _exiting = false, _triggerUpdateQueued = false;
   Object? _exitTrigger;
 
@@ -386,7 +392,11 @@ class DialogController<P, R> with ControllerNotifications {
       if (identical(_trigger, trigger)) _trigger = null;
       if (_requestedOpener case final pending?
           when identical(pending.trigger, trigger)) {
-        _requestedOpener = (trigger: null, reason: pending.reason);
+        _requestedOpener = (
+          trigger: null,
+          reason: pending.reason,
+          source: pending.source,
+        );
       }
     };
   }
@@ -448,7 +458,11 @@ class DialogController<P, R> with ControllerNotifications {
     if (_controlled) {
       if (_requestedSession == null) _beforeRequest = previous;
       _requestedSession = session;
-      _requestedOpener = (trigger: trigger, reason: reason);
+      _requestedOpener = (
+        trigger: trigger,
+        reason: reason,
+        source: _changeSource(reason),
+      );
       _applyOwnerUpdate();
       if (_requestedSession == session &&
           (previous.payload != _payload || previous.anchor != _anchor))
@@ -459,6 +473,7 @@ class DialogController<P, R> with ControllerNotifications {
       _session = session;
       _trigger = trigger;
       _openingReason = reason;
+      _openingSource = _changeSource(reason);
       _parent?._restack();
       notifyListeners();
     }
@@ -485,6 +500,7 @@ class DialogController<P, R> with ControllerNotifications {
     if (moved) {
       _trigger = trigger;
       _openingReason = reason;
+      _openingSource = _changeSource(reason);
       _anchor = anchor;
     }
     final owner = _trigger;

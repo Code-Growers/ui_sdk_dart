@@ -257,20 +257,29 @@ void main() {
         },
       );
       final first = Object(), second = Object();
-      final pending = dialog.openFrom(
-        first,
-        payload: 'file',
-        reason: PopupReason.shortcut,
+      final pending = withChangeSource(
+        ChangeSource.keyboard,
+        () => dialog.openFrom(
+          first,
+          payload: 'file',
+          reason: PopupReason.shortcut,
+        ),
       );
       expect(dialog.openingReason, isNull);
+      expect(dialog.openingSource, isNull);
       expect(dialog.openingTrigger, isNull);
       dialog.syncOpen(true);
       expect(dialog.openingTrigger, first);
       expect(dialog.openingReason, PopupReason.shortcut);
-      dialog.openFrom(second, payload: 'veto');
+      expect(dialog.openingSource, ChangeSource.keyboard);
+      withChangeSource(
+        ChangeSource.touch,
+        () => dialog.openFrom(second, payload: 'veto'),
+      );
       expect(dialog.openingTrigger, second);
       expect(dialog.payload, 'file');
       expect(dialog.openingReason, PopupReason.triggerPress);
+      expect(dialog.openingSource, ChangeSource.touch);
       dialog.openFrom(second, payload: 'file');
       expect(dialog.openingTrigger, second);
       dialog.close();
@@ -279,11 +288,13 @@ void main() {
       expect(dialog.openingTrigger, isNull);
       await pending;
       expect(dialog.openingReason, isNull);
+      expect(dialog.openingSource, isNull);
       final cancelled = dialog.openFrom(first);
       dialog.syncOpen(false);
       await cancelled;
       dialog.syncOpen(true);
       expect(dialog.openingReason, PopupReason.imperative);
+      expect(dialog.openingSource, ChangeSource.programmatic);
       expect(dialog.openingTrigger, isNull);
     },
   );

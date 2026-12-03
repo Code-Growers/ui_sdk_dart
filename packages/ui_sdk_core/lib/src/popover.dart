@@ -267,6 +267,9 @@ class PopoverController<P, R> extends DialogController<P, R> {
   @override
   PopupReason? get openingReason =>
       isOpen ? _opener?.reason ?? super.openingReason : null;
+  @override
+  ChangeSource? get openingSource =>
+      isOpen ? _opener?.source ?? super.openingSource : null;
   bool get openedByHover => openingReason == PopupReason.triggerHover;
 
   /// Focus for a newly shown popover, including a delayed controlled opening.
@@ -277,8 +280,8 @@ class PopoverController<P, R> extends DialogController<P, R> {
     if (sessionNumber == 0 || openedByHover) return PopoverFocus.none;
     if (hasTarget) return PopoverFocus.auto;
     if (setting == PopoverFocus.auto &&
-        _opener?.reason == PopupReason.triggerPress &&
-        _opener?.source == ChangeSource.touch) {
+        openingReason == PopupReason.triggerPress &&
+        openingSource == ChangeSource.touch) {
       return PopoverFocus.content;
     }
     return setting;

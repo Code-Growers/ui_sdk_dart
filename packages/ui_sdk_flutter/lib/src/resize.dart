@@ -139,7 +139,13 @@ class SdkResizeHandle extends StatelessWidget {
         onKeyEvent: (node, event) {
           if (event is KeyUpEvent || !node.hasPrimaryFocus)
             return KeyEventResult.ignored;
-          final key = dragArrow(event.logicalKey);
+          final key = switch (event.logicalKey) {
+            LogicalKeyboardKey.home => 'Home',
+            LogicalKeyboardKey.end => 'End',
+            LogicalKeyboardKey.pageUp => 'PageUp',
+            LogicalKeyboardKey.pageDown => 'PageDown',
+            _ => dragArrow(event.logicalKey),
+          };
           return key != null &&
                   controller.handleKey(
                     boxKey,

@@ -9,6 +9,7 @@ void main() {
     (tester) async {
       final changes = <BoxResizeReason>[];
       final c = ResizeController(
+        limits: (_) => const ResizeLimits(max: (width: 200, height: 200)),
         onChange: (event) => changes.add(event.reason),
       );
       final focus = FocusNode();
@@ -100,6 +101,19 @@ void main() {
         BoxResizeReason.resizeKey,
         BoxResizeReason.drag,
       ]);
+      focus.requestFocus();
+      await tester.pump();
+      for (final (key, width) in [
+        (LogicalKeyboardKey.pageUp, 80),
+        (LogicalKeyboardKey.pageDown, 70),
+        (LogicalKeyboardKey.home, 1),
+        (LogicalKeyboardKey.end, 200),
+      ]) {
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+        expect(c.box('item')!.width, width);
+        expect(c.box('item')!.x + width, 162);
+      }
     },
   );
 }

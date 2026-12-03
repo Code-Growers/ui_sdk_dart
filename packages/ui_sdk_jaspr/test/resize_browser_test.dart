@@ -102,6 +102,20 @@ void main() {
       pointer(web.document, 'pointermove', 70, 90);
       pointer(web.document, 'pointerup', 70, 90);
       expect(c.boxes['item'], (x: 70, y: 90, width: 40, height: 30));
+      bool press(String key) => edge.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+        ),
+      );
+      expect(press('End'), isTrue); // An unbounded edge has no maximum.
+      expect(press('PageUp'), isFalse);
+      expect(c.box('item')!.width, 50);
+      expect(press('PageDown'), isFalse);
+      expect(c.box('item')!.width, 40);
+      expect(press('Home'), isFalse);
+      expect(c.box('item')!.x, 109);
+      expect(c.box('item')!.width, 1);
     },
   );
 }

@@ -119,7 +119,10 @@ ResizeBox resizeBox(
         : math.min(limits.max.width, 2.0 * math.min(midX - left, right - midX));
     final fitY = vertical
         ? roomY
-        : math.min(limits.max.height, 2.0 * math.min(midY - top, bottom - midY));
+        : math.min(
+            limits.max.height,
+            2.0 * math.min(midY - top, bottom - midY),
+          );
     final minWidth = math.max(limits.min.width, limits.min.height * ratio);
     width = math.min(math.max(width, minWidth), math.min(fitX, fitY * ratio));
     height = width / ratio;
@@ -280,7 +283,35 @@ class ResizeController with ControllerNotifications {
     DragModifiers modifiers = const DragModifiers(),
   }) {
     if (modifiers.alt || modifiers.control || modifiers.meta) return false;
-    final by = modifiers.shift ? (largeStep ?? step * 10) : step;
+    final large = largeStep ?? step * 10;
+    final vertical = handle == ResizeHandle.n || handle == ResizeHandle.s;
+    final horizontal = handle == ResizeHandle.e || handle == ResizeHandle.w;
+    if (horizontal || vertical) {
+      // Page Up moves a vertical edge up and grows a box from either side.
+      final growth = switch (pressed) {
+        'Home' => double.negativeInfinity,
+        'End' => double.infinity,
+        'PageUp' => handle == ResizeHandle.s ? -large : large,
+        'PageDown' => handle == ResizeHandle.s ? large : -large,
+        _ => null,
+      };
+      if (growth != null) {
+        final from = _boxes[key];
+        if (from == null || disabled?.call(key) == true) return false;
+        final delta = handle.west || handle.north ? -growth : growth;
+        final box = resizeBox(
+          from,
+          handle,
+          horizontal ? delta : 0,
+          vertical ? delta : 0,
+          limits: limits?.call(key) ?? const ResizeLimits(),
+        );
+        if (!_validBox(box)) return false;
+        resizeTo(key, box, handle: handle, reason: BoxResizeReason.resizeKey);
+        return true;
+      }
+    }
+    final by = modifiers.shift ? large : step;
     final delta = switch (pressed) {
       'ArrowLeft' => (x: -by, y: 0.0),
       'ArrowRight' => (x: by, y: 0.0),
@@ -288,10 +319,7 @@ class ResizeController with ControllerNotifications {
       'ArrowDown' => (x: 0.0, y: by),
       _ => null,
     };
-    if (delta == null ||
-        delta.x != 0 &&
-            (handle == ResizeHandle.n || handle == ResizeHandle.s) ||
-        delta.y != 0 && (handle == ResizeHandle.e || handle == ResizeHandle.w))
+    if (delta == null || delta.x != 0 && vertical || delta.y != 0 && horizontal)
       return false;
     resizeBy(key, handle, delta.x, delta.y, reason: BoxResizeReason.resizeKey);
     return true;

@@ -1,4 +1,5 @@
 import 'option_groups.dart';
+import 'dom_tree.dart' show elementInTree, typeaheadLabel;
 import 'dart:async';
 import 'package:universal_web/js_interop.dart';
 import 'primitive.dart';
@@ -142,6 +143,11 @@ class _ListboxState extends State<SdkListbox> {
                     k.defaultPrevented)
                   return;
                 final node = k.currentTarget as web.HTMLElement;
+                final target = k.target;
+                if (target != null &&
+                    target.isA<web.Element>() &&
+                    (target as web.Element).closest('[role=listbox]') != node)
+                  return;
                 if (c.handleKey(
                   k.key,
                   shift: k.shiftKey,
@@ -149,6 +155,12 @@ class _ListboxState extends State<SdkListbox> {
                   horizontal: component.horizontal,
                   rtl: web.window.getComputedStyle(node).direction == 'rtl',
                   elapsed: clock.elapsed,
+                  labelForSearch: component.itemBuilder == null
+                      ? null
+                      : (option) => typeaheadLabel(
+                          elementInTree(node, optionId(option.value)),
+                          option.label,
+                        ),
                 )) {
                   k.preventDefault();
                   k.stopPropagation();

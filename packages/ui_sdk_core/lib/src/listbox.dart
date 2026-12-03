@@ -3,6 +3,7 @@ import 'change_request.dart';
 import 'controller.dart';
 import 'observation.dart';
 import 'select.dart';
+import 'typeahead.dart';
 
 enum ListboxReason { itemPress, navigation, reset, imperative }
 
@@ -84,8 +85,7 @@ class ListboxController with ControllerNotifications {
   late List<String> _value;
   String? _active, _anchor;
   Set<String>? _rangeBase;
-  String _prefix = '';
-  Duration? _lastKey;
+  final _typeahead = Typeahead();
   String? get active => _active;
   List<String> get value => _value;
   List<String> _normalize(Iterable<String> requested) {
@@ -161,11 +161,6 @@ class ListboxController with ControllerNotifications {
     }, reason);
   }
 
-  void _resetTyping() {
-    _prefix = '';
-    _lastKey = null;
-  }
-
   void press(
     String key, {
     bool shift = false,
@@ -173,7 +168,7 @@ class ListboxController with ControllerNotifications {
     bool touch = false,
   }) {
     if (disabled || !_enabled.contains(key)) return;
-    _resetTyping();
+    _typeahead.reset();
     _focus(key);
     if (multiple && shift && !touch) {
       _extend(key, key, !automatic || modifier, ListboxReason.itemPress);
@@ -221,7 +216,8 @@ class ListboxController with ControllerNotifications {
     bool modifier = false,
     bool horizontal = false,
     bool rtl = false,
-    Duration elapsed = Duration.zero,
+    Duration? elapsed,
+    String Function(SelectOption option)? labelForSearch,
   }) {
     if (disabled || _enabled.isEmpty) return false;
     if (modifier && key.toLowerCase() == 'a' && !shift && multiple) {
@@ -242,7 +238,7 @@ class ListboxController with ControllerNotifications {
       _ => 0,
     };
     if (key == 'Home' || key == 'End' || delta != 0) {
-      _resetTyping();
+      _typeahead.reset();
       final raw = current + delta;
       final next = switch (key) {
         'Home' => 0,
@@ -255,26 +251,20 @@ class ListboxController with ControllerNotifications {
       _highlight(_enabled[next], shift: shift, modifier: modifier);
       return true;
     }
-    final continuing =
-        _lastKey != null &&
-        elapsed - _lastKey! < const Duration(milliseconds: 700);
-    if (!modifier && key.runes.length == 1 && (key != ' ' || continuing)) {
-      final letter = key.toLowerCase();
-      final cycle = continuing && _prefix == letter;
-      final prefix = continuing && !cycle ? _prefix + letter : letter;
-      final start = current + (continuing && !cycle ? 0 : 1);
-      for (var i = 0; i < _enabled.length; i++) {
-        final candidate = _enabled[(start + i) % _enabled.length];
-        if (options
-            .firstWhere((o) => o.value == candidate)
-            .label
-            .toLowerCase()
-            .startsWith(prefix)) {
-          _lastKey = elapsed;
-          _prefix = prefix;
-          _highlight(candidate, shift: false, modifier: false);
-          return true;
-        }
+    final now = _typeahead.time(elapsed);
+    if (!modifier &&
+        key.runes.length == 1 &&
+        (key != ' ' || _typeahead.active(now))) {
+      final match = _typeahead.search<SelectOption>(
+        key,
+        options.where((o) => !o.disabled).toList(),
+        current,
+        labelForSearch ?? (o) => o.label,
+        now,
+      );
+      if (match != null) {
+        _highlight(match.value, shift: false, modifier: false);
+        return true;
       }
     }
     if (key == 'Enter' || key == ' ') {

@@ -12,6 +12,30 @@ web.Element? elementInTree(web.Node node, String id) {
   };
 }
 
+/// The rendered label for keyboard search. Hidden shortcuts do not contribute.
+String typeaheadLabel(web.Element? element, String fallback) {
+  if (element == null) return fallback;
+  String text(web.Node node) {
+    if (node.nodeType == 3) return node.textContent ?? '';
+    if (!node.isA<web.Element>()) return '';
+    final el = node as web.Element;
+    if (el.matches('[hidden], [aria-hidden=true]')) return '';
+    if (el.firstElementChild == null) return node.textContent ?? '';
+    final result = StringBuffer();
+    for (
+      var child = node.firstChild;
+      child != null;
+      child = child.nextSibling
+    ) {
+      result.write(text(child));
+    }
+    return result.toString();
+  }
+
+  final visible = text(element).replaceAll(RegExp(r'\s+'), ' ').trim();
+  return visible.isEmpty ? element.getAttribute('aria-label') ?? '' : visible;
+}
+
 web.Element? activeElementInTree(web.Node node) {
   final root = node.getRootNode();
   return switch (root.nodeType) {

@@ -7,6 +7,42 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'typing searches visible option content and ignores keys from nested listboxes',
+    (tester) async {
+      final list = ListboxController(const [
+        SelectOption('a', 'One'),
+        SelectOption('b', 'Two'),
+      ]);
+      tester.pumpComponent(
+        SdkListbox(
+          id: 'typed',
+          label: 'Places',
+          controller: list,
+          itemBuilder: (option, _, _) => span([
+            if (option.value == 'a')
+              span(id: 'nested-list', attributes: {'role': 'listbox'}, []),
+            span(attributes: {'aria-hidden': 'true'}, [.text('Hint')]),
+            .text(option.value == 'a' ? 'Paris' : 'Zürich'),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      void key(web.Element element) => element.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'z', bubbles: true),
+        ),
+      );
+      key(web.document.getElementById('nested-list')!);
+      expect(list.active, 'a');
+      key(web.document.getElementById('typed-a')!);
+      await pumpEventQueue();
+      expect(list.active, 'b');
+      expect(web.document.activeElement?.id, 'typed-b');
+    },
+  );
+
   testClient('agent list items follow mounted options across groups', (
     tester,
   ) async {

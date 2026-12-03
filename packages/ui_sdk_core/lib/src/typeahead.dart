@@ -17,11 +17,11 @@ class Typeahead {
     _query = '';
   }
 
-  String? search(
+  T? search<T>(
     String key,
-    List<String> values,
+    List<T> values,
     int current,
-    String Function(String) label,
+    String Function(T) label,
     Duration now,
   ) {
     if (!active(now)) reset();
@@ -36,7 +36,7 @@ class Typeahead {
       _repeatedKey = null;
     }
     _query += folded;
-    String? find(String prefix, int start) {
+    T? find(String prefix, int start) {
       for (var i = 0; i < values.length; i++) {
         final value = values[(start + i) % values.length];
         if (foldText(label(value)).trim().startsWith(prefix)) return value;

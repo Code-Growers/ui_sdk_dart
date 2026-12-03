@@ -1,8 +1,9 @@
 import 'disclosure_panel.dart';
 import 'fieldset_state.dart';
-import 'dom_tree.dart' show activeElementInTree, elementInTree, hasTreeFocus;
+import 'dom_tree.dart'
+    show activeElementInTree, elementInTree, hasTreeFocus, typeaheadLabel;
 import 'dom_observation.dart'
-    show nativeAccessibleName, observationRootName, nativeObservationSections;
+    show observationRootName, nativeObservationSections;
 import 'virtual_list.dart';
 
 import 'package:jaspr/dom.dart';
@@ -53,12 +54,10 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
   String id(String v) => '${component.id}-${Uri.encodeComponent(v)}';
   String labelForSearch(String value) {
     final root = observationRoot.currentNode;
-    final label = root == null
-        ? null
-        : elementInTree(root, '${id(value)}:label') as web.HTMLElement?;
-    return label == null
-        ? c.item(value).label
-        : nativeAccessibleName(label).replaceAll(RegExp(r'\s+'), ' ');
+    return typeaheadLabel(
+      root == null ? null : elementInTree(root, '${id(value)}:label'),
+      c.item(value).label,
+    );
   }
 
   void focus() {

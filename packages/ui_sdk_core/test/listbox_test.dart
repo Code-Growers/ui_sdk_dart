@@ -10,6 +10,28 @@ const items = [
 ];
 void main() {
   test(
+    'listbox typing prefers a literal repeated prefix and falls back to activation on an unmatched space',
+    () {
+      final list = ListboxController(const [
+        SelectOption('x', 'Start'),
+        SelectOption('a', 'Almond'),
+        SelectOption('aa', ' Åarhus '),
+      ], automatic: false);
+      bool key(String value, int ms) =>
+          list.handleKey(value, elapsed: Duration(milliseconds: ms));
+      expect(key('a', 0), true);
+      expect(list.active, 'a');
+      expect(key('a', 100), true);
+      expect(list.active, 'aa');
+      expect(list.value, isEmpty);
+      expect(key(' ', 200), true);
+      expect(list.value, ['aa']);
+      expect(key('a', 800), true);
+      expect(list.active, 'a');
+    },
+  );
+
+  test(
     'listbox and select resolve a whole selection by keys and unique labels',
     () async {
       const choices = [

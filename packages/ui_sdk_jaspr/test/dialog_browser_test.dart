@@ -12,6 +12,57 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'dialog presses toggle the owning trigger and return focus to a new owner',
+    (tester) async {
+      final requests = <bool>[];
+      final c = DialogController<String, void>(
+        closeOnOutsidePress: true,
+        onOpenChange: (e) => requests.add(e.value),
+      );
+      tester.pumpComponent(
+        div([
+          SdkDialog(
+            id: 'share',
+            modal: false,
+            title: 'Details',
+            trigger: 'First',
+            controller: c,
+            payload: 'first',
+            content: (value) => button(id: 'inside', [.text(value ?? '')]),
+          ),
+          SdkDialogTrigger(
+            id: 'other',
+            dialogId: 'share',
+            controller: c,
+            label: 'Other',
+            payload: 'second',
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      web.HTMLButtonElement buttonById(String id) =>
+          web.document.getElementById(id) as web.HTMLButtonElement;
+      final first = buttonById('share-trigger'), second = buttonById('other');
+      first.click();
+      await pumpEventQueue();
+      second.click();
+      await pumpEventQueue();
+      expect(c.payload, 'second');
+      expect(second.getAttribute('aria-expanded'), 'true');
+      buttonById('inside').focus();
+      c.close();
+      await pumpEventQueue();
+      expect(web.document.activeElement, second);
+      second.click();
+      await pumpEventQueue();
+      second.click();
+      await pumpEventQueue();
+      expect(c.isOpen, isFalse);
+      expect(requests, [true, false, true, false]);
+    },
+  );
+
+  testClient(
     'kept dialog and popover content use the last payload after close',
     (tester) async {
       final dialog = DialogController<String, void>();

@@ -131,6 +131,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   DialogController<P, R> get c => widget.controller;
   void schedule() {
+    if (c.openingTrigger
+        case StatefulElement(state: final _DialogTrigger trigger)
+        when !widget.modal && !c.alert) {
+      opener = trigger.focus;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) sync();
     });
@@ -261,11 +266,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     completedOpen = null;
     sheet = popupPresentsAsSheet(context, widget.presentation);
     if (!widget.modal && !c.alert) {
-      opener = FocusManager.instance.primaryFocus;
+      opener ??= FocusManager.instance.primaryFocus;
       final entry = nonmodal = OverlayEntry(
         builder: (context) => Align(
           alignment: sheet ? Alignment.bottomCenter : widget.alignment,
           child: TapRegion(
+            groupId: c,
             onTapOutside: (_) {
               if (c.outsideCloses(modal: false))
                 c.close(reason: PopupReason.outsidePress);
@@ -501,16 +507,12 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
       if (press.inInput && !press.meta && !press.control && !press.alt ||
           !matchesShortcut(press, widget.shortcut!, apple: appleShortcuts))
         return false;
-      if (widget.controller.isOpen) {
-        widget.controller.close(reason: PopupReason.shortcut);
-      } else {
-        focus.requestFocus();
-        widget.controller.openFrom(
-          context,
-          payload: widget.payload,
-          reason: PopupReason.shortcut,
-        );
-      }
+      if (!widget.controller.isOpen) focus.requestFocus();
+      widget.controller.pressFrom(
+        context,
+        payload: widget.payload,
+        shortcut: true,
+      );
       return true;
     });
   }
@@ -543,25 +545,24 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
   @override
   Widget build(BuildContext context) => ControllerView(
     controller: widget.controller,
-    builder: () => SdkActionControl(
-      button: true,
-      focusNode: focus,
-      expanded:
-          widget.controller.isOpen &&
-          (widget.controller.openingTrigger == null ||
-              widget.controller.openingTrigger == context),
-      focusableWhenDisabled: widget.focusableWhenDisabled,
-      activate: widget.disabled
-          ? null
-          : () {
-              focus.requestFocus();
-              widget.controller.openFrom(
-                context,
-                payload: widget.payload,
-                reason: PopupReason.triggerPress,
-              );
-            },
-      child: Text(widget.label),
+    builder: () => TapRegion(
+      groupId: widget.controller,
+      child: SdkActionControl(
+        button: true,
+        focusNode: focus,
+        expanded:
+            widget.controller.isOpen &&
+            (widget.controller.openingTrigger == null ||
+                widget.controller.openingTrigger == context),
+        focusableWhenDisabled: widget.focusableWhenDisabled,
+        activate: widget.disabled
+            ? null
+            : () {
+                focus.requestFocus();
+                widget.controller.pressFrom(context, payload: widget.payload);
+              },
+        child: Text(widget.label),
+      ),
     ),
   );
 }

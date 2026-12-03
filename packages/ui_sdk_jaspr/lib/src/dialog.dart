@@ -178,7 +178,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     scrollLock.update(c.isOpen || exiting ? component.modal || c.alert : false);
     if (c.isOpen) {
       final opening = !el.open;
-      if (opening) opener = web.document.activeElement as web.HTMLElement?;
+      if (opening)
+        opener = owningButton ?? web.document.activeElement as web.HTMLElement?;
       if (component.modal || c.alert) {
         layer.show(el, [
           for (final selector in component.persistentElements)
@@ -218,7 +219,13 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     }
   }
 
+  web.HTMLButtonElement? get owningButton => switch (c.openingTrigger) {
+    final GlobalNodeKey<web.HTMLButtonElement> key => key.currentNode,
+    _ => null,
+  };
+
   void changed() {
+    opener = owningButton ?? opener;
     final changed = wasOpen != c.isOpen;
     wasOpen = c.isOpen;
     if (changed && kIsWeb) {
@@ -543,16 +550,8 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
         !matchesShortcut(press, keys, apple: appleShortcuts))
       return;
     event.preventDefault();
-    if (w.controller.isOpen)
-      w.controller.close(reason: PopupReason.shortcut);
-    else {
-      el.focus();
-      w.controller.openFrom(
-        triggerKey,
-        payload: w.payload,
-        reason: PopupReason.shortcut,
-      );
-    }
+    if (!w.controller.isOpen) el.focus();
+    w.controller.pressFrom(triggerKey, payload: w.payload, shortcut: true);
   }).toJS;
   @override
   void initState() {
@@ -618,11 +617,7 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
         },
         onClick: () {
           if (!w.disabled)
-            w.controller.openFrom(
-              triggerKey,
-              payload: w.payload,
-              reason: PopupReason.triggerPress,
-            );
+            w.controller.pressFrom(triggerKey, payload: w.payload);
         },
         [.text(w.label)],
       ),

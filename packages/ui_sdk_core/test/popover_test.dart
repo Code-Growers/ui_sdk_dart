@@ -2,6 +2,20 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('a trigger press closes a popup opened without a trigger', () async {
+    for (final c in <DialogController<String, int>>[
+      DialogController(),
+      PopoverController(),
+    ]) {
+      final result = c.open(payload: 'first');
+      c.pressFrom('trigger', payload: 'other');
+      expect(c.isOpen, isFalse);
+      expect((await result!).reason, PopupReason.triggerPress);
+      expect(c.payload, 'first');
+      c.unmount();
+    }
+  });
+
   test(
     'hover and press handovers move the anchor before proposing its payload',
     () async {

@@ -7,6 +7,61 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a detached dialog trigger takes over without an outside dismissal and toggles on its next press',
+    (tester) async {
+      final changes = <bool>[];
+      final c = DialogController<String, void>(
+        closeOnOutsidePress: true,
+        onOpenChange: (e) => changes.add(e.value),
+      );
+      final inside = FocusNode();
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => Column(
+              children: [
+                SdkDialog(
+                  controller: c,
+                  modal: false,
+                  title: 'Details',
+                  trigger: 'First',
+                  payload: 'one',
+                  content: (payload) =>
+                      Focus(focusNode: inside, child: Text(payload ?? '')),
+                ),
+                SdkDialogTrigger(
+                  controller: c,
+                  label: 'Second',
+                  payload: 'two',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('First'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Second'));
+      await tester.pumpAndSettle();
+      expect(changes, [true]);
+      expect(c.payload, 'two');
+      inside.requestFocus();
+      await tester.pump();
+      c.close();
+      await tester.pumpAndSettle();
+      expect(Focus.of(tester.element(find.text('Second'))).hasFocus, isTrue);
+      await tester.tap(find.text('Second'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Second'));
+      await tester.pumpAndSettle();
+      expect(changes, [true, false, true, false]);
+      await tester.pumpWidget(const SizedBox());
+      inside.dispose();
+    },
+  );
+
+  testWidgets(
     'a detached dialog uses the observation row of its opening trigger',
     (tester) async {
       final registry = ObservationRegistry();

@@ -313,15 +313,16 @@ class PopoverController<P, R> extends DialogController<P, R> {
     }
   }
 
+  @override
   void pressFrom(Object trigger, {P? payload, bool shortcut = false}) {
     final previous = _activeTrigger;
     final reason = shortcut ? PopupReason.shortcut : PopupReason.triggerPress;
-    if (isOpen && previous != trigger) {
+    if (isOpen && previous != null && previous != trigger) {
       cancelHover();
       _takeOver(trigger, payload, reason);
       return;
     }
-    _activeTrigger = trigger;
+    if (!isOpen) _activeTrigger = trigger;
     if (shortcut) {
       pressShortcut(payload: payload);
     } else {

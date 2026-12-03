@@ -285,6 +285,18 @@ class DialogController<P, R> with ControllerNotifications {
     }
   }
 
+  /// Pressing the current trigger toggles the popup. A different trigger takes
+  /// over the session. A dialog shortcut toggles the current opening.
+  void pressFrom(Object trigger, {P? payload, bool shortcut = false}) {
+    final reason = shortcut ? PopupReason.shortcut : PopupReason.triggerPress;
+    if (isOpen &&
+        (shortcut || openingTrigger == null || openingTrigger == trigger)) {
+      close(reason: reason);
+    } else {
+      openFrom(trigger, payload: payload, reason: reason);
+    }
+  }
+
   /// A vetoed opening returns null. Repeat opens share the active close result.
   Future<PopupResult<R>>? open({
     P? payload,

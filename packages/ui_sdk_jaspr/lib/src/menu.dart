@@ -438,6 +438,9 @@ class _Menu extends State<SdkMenu> {
   }
 
   late final scroll = ((web.Event _) => position()).toJS;
+  late final blur = ((web.Event _) {
+    if (c.open) c.setOpen(false, reason: MenuReason.windowBlur);
+  }).toJS;
   late final resize = ((web.Event _) {
     if (c.open) {
       setState(() {});
@@ -509,6 +512,7 @@ class _Menu extends State<SdkMenu> {
       web.document.addEventListener('pointerdown', outside, true.toJS);
       web.document.addEventListener('scroll', scroll, true.toJS);
       web.window.addEventListener('resize', resize);
+      web.window.addEventListener('blur', blur);
       watchPopupViewport(resize, active: true);
       if (c.open) beginTransition(true);
     }
@@ -556,6 +560,7 @@ class _Menu extends State<SdkMenu> {
       web.document.removeEventListener('pointerdown', outside, true.toJS);
       web.document.removeEventListener('scroll', scroll, true.toJS);
       web.window.removeEventListener('resize', resize);
+      web.window.removeEventListener('blur', blur);
       watchPopupViewport(resize, active: false);
     }
     super.dispose();

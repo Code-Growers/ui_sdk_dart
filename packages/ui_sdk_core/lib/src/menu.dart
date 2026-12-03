@@ -76,6 +76,7 @@ enum MenuReason {
   escape,
   outside,
   focusOut,
+  windowBlur,
   anchorHidden,
   imperative,
 }
@@ -310,7 +311,7 @@ class SdkMenuController with ControllerNotifications {
   _MenuOpeningFocus _openingFocus = _MenuOpeningFocus.first;
   bool _restoreFocusOnClose = true;
 
-  /// A held pointer released outside dismisses without refocusing the opener.
+  /// Window blur and a held release outside leave focus at its destination.
   bool get restoreFocusOnClose => _restoreFocusOnClose;
   final void Function(MenuReason)? onDismissAttempt;
   final _announcements = PendingAnnouncements();
@@ -399,9 +400,12 @@ class SdkMenuController with ControllerNotifications {
           MenuReason.escape,
           MenuReason.outside,
           MenuReason.focusOut,
+          MenuReason.windowBlur,
           MenuReason.swipe,
         }.contains(reason)) {
-      onDismissAttempt?.call(reason);
+      if (reason != MenuReason.windowBlur && reason != MenuReason.focusOut) {
+        onDismissAttempt?.call(reason);
+      }
       return false;
     }
     final change = ValueChange(value, reason);
@@ -419,7 +423,9 @@ class SdkMenuController with ControllerNotifications {
             ? _MenuOpeningFocus.last
             : _MenuOpeningFocus.first;
         _requestedFocus = value ? focus : null;
-        _restoreFocusOnClose = reason != MenuReason.triggerRelease;
+        _restoreFocusOnClose =
+            reason != MenuReason.triggerRelease &&
+            reason != MenuReason.windowBlur;
         if (!_controlled) _applyOpen(value, focus);
       },
     );

@@ -4,7 +4,7 @@ import 'control.dart';
 import 'shortcuts.dart';
 import 'primitive.dart';
 
-import 'dart:ui' show SemanticsRole;
+import 'dart:ui' show SemanticsRole, ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/gestures.dart'
     show GestureBinding, HitTestResult, kPrimaryButton, PointerDeviceKind;
@@ -119,7 +119,7 @@ void Function()? _bindMenuTrigger(
   );
 }
 
-class _Menu extends State<SdkMenu> {
+class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
   late MenuPointer pointer;
   final shortcuts = SdkShortcutRegistry();
   late void Function() unregisterItems, unregisterKeyboard;
@@ -237,9 +237,33 @@ class _Menu extends State<SdkMenu> {
     setState(() {});
   }
 
+  bool appActive = true, viewFocused = true;
+
+  void updateWindowFocus({bool? app, bool? view}) {
+    final wasActive = appActive && viewFocused;
+    appActive = app ?? appActive;
+    viewFocused = view ?? viewFocused;
+    if (wasActive && !(appActive && viewFocused) && c.open) {
+      c.setOpen(false, reason: MenuReason.windowBlur);
+    }
+  }
+
+  @override
+  void didChangeViewFocus(ViewFocusEvent event) {
+    if (event.viewId == View.of(context).viewId) {
+      updateWindowFocus(view: event.state == ViewFocusState.focused);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    updateWindowFocus(app: state == AppLifecycleState.resumed);
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     pointer = MenuPointer(c);
     bindTriggerKey();
     unregisterItems = c.registerShortcuts(shortcuts);
@@ -274,6 +298,7 @@ class _Menu extends State<SdkMenu> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     pointer.dispose();
     unregisterKeyboard();
     unregisterItems();

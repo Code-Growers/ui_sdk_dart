@@ -1,4 +1,5 @@
-import 'dart:ui' show SemanticsRole;
+import 'dart:ui'
+    show SemanticsRole, ViewFocusEvent, ViewFocusState, ViewFocusDirection;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
@@ -7,6 +8,46 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'losing the menu window requests one close while waiting for the owner',
+    (tester) async {
+      final reasons = <MenuReason>[];
+      final c = SdkMenuController(
+        const [MenuEntry('one', 'One')],
+        controlledOpen: true,
+        onOpenChange: (e) => reasons.add(e.reason),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkMenu(label: 'Tools', controller: c),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      void blur(int id) => tester.binding.handleViewFocusChanged(
+        ViewFocusEvent(
+          viewId: id,
+          state: ViewFocusState.unfocused,
+          direction: ViewFocusDirection.undefined,
+        ),
+      );
+      blur(tester.view.viewId + 1);
+      expect(reasons, isEmpty);
+      blur(tester.view.viewId);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      expect(reasons, [MenuReason.windowBlur]);
+      expect(c.open, isTrue);
+      c.syncOpen(false);
+      await tester.pumpAndSettle();
+      expect(find.text('One'), findsNothing);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    },
+  );
+
   for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus]) {
     testWidgets(
       'a ${kind.name} trigger press opens immediately and a held release selects',

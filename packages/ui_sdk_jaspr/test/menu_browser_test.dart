@@ -9,6 +9,37 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'window blur closes the open submenu tree without focusing its trigger',
+    (tester) async {
+      final reasons = <MenuReason>[];
+      final c = SdkMenuController(const [
+        MenuEntry(
+          'sub',
+          'Options',
+          kind: MenuEntryKind.submenu,
+          children: [MenuEntry('one', 'One')],
+        ),
+      ], onOpenChange: (e) => reasons.add(e.reason));
+      tester.pumpComponent(
+        SdkMenu(id: 'blur-menu', label: 'Tools', controller: c),
+      );
+      await pumpEventQueue();
+      final trigger =
+          web.document.getElementById('blur-menu-trigger') as web.HTMLElement;
+      trigger.click();
+      await pumpEventQueue();
+      c.enter('sub');
+      await pumpEventQueue();
+      web.window.dispatchEvent(web.Event('blur'));
+      await pumpEventQueue();
+      expect(reasons, [MenuReason.trigger, MenuReason.windowBlur]);
+      expect(c.open, isFalse);
+      expect(c.path, isEmpty);
+      expect(web.document.activeElement, isNot(trigger));
+    },
+  );
+
   for (final kind in ['mouse', 'pen']) {
     testClient(
       'a $kind trigger press opens immediately and selects on held release',

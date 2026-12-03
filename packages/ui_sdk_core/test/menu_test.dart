@@ -646,6 +646,8 @@ void main() {
     expect(c.open, false);
     c.syncOpen(true);
     expect(c.setOpen(false, reason: MenuReason.escape), false);
+    expect(c.setOpen(false, reason: MenuReason.focusOut), isFalse);
+    expect(c.setOpen(false, reason: MenuReason.windowBlur), isFalse);
     expect(refused, [MenuReason.escape]);
     await c.choose();
     expect(actions, 0);

@@ -12,6 +12,9 @@ import 'list_input_step.dart';
 
 enum SuggestionFilter { contains, startsWith, fuzzy, none }
 
+/// Automatic highlighting for a combobox with or without a search query.
+enum ComboboxAutoHighlight { none, whileTyping, always, selected }
+
 enum SuggestionReason {
   input,
   choose,
@@ -118,9 +121,7 @@ abstract class SuggestionsController with ControllerNotifications {
     final retained = selectedOptions;
     _options = next;
     optionsChanged(retained);
-    if (!visible.any((o) => !blocked(o) && o.value == active)) {
-      _highlight(isOpen ? _typingHighlight : null);
-    }
+    _settleHighlight(fresh: false);
     notifyListeners();
   }
 
@@ -147,15 +148,19 @@ abstract class SuggestionsController with ControllerNotifications {
   final _openRequest = ChangeRequest();
   SuggestionReason? _closeReason;
   bool? _highlightLastOnOpen;
+  bool _openFromEdit = false;
 
   void syncOpen(bool next) {
     if (!_controlledOpen) return;
     _openRequest.sync(() {
-      if (!next) _highlightLastOnOpen = null;
+      if (!next) {
+        _highlightLastOnOpen = null;
+        _openFromEdit = false;
+      }
       if (_open == next) return;
       _open = next;
       if (next) {
-        _applyTriggerHighlight();
+        _applyOpeningHighlight();
       } else {
         if (_closeReason != SuggestionReason.choose)
           _settleDismiss();
@@ -177,6 +182,7 @@ abstract class SuggestionsController with ControllerNotifications {
         return !event.cancelled;
       },
       () {
+        _openFromEdit = next && reason == SuggestionReason.input;
         _highlightLastOnOpen = next ? highlightLast : null;
         _closeReason = next ? null : reason;
         if (!_controlledOpen) _open = next;
@@ -226,7 +232,15 @@ abstract class SuggestionsController with ControllerNotifications {
       ? visible.where((o) => !blocked(o)).firstOrNull?.value
       : null;
 
-  void _highlight(String? key) {
+  void _settleHighlight({bool fresh = true}) {
+    if (fresh || !visible.any((o) => !blocked(o) && o.value == active)) {
+      _highlight(isOpen ? _typingHighlight : null);
+    }
+  }
+
+  bool _automaticallyPlaced = false;
+  void _highlight(String? key, {bool automatic = false}) {
+    if (_active != key || automatic) _automaticallyPlaced = automatic;
     if (_active == key) return;
     _active = key;
     onHighlight?.call(
@@ -263,7 +277,9 @@ abstract class SuggestionsController with ControllerNotifications {
       _query = _filterText = next;
       ownerTextChanged(next);
       _source?.setQuery(_filterText, composing: _composingFrom != null);
-      if (_composingFrom == null) _highlight(isOpen ? _typingHighlight : null);
+      if (_composingFrom == null) {
+        _settleHighlight(fresh: this is! ComboboxController);
+      }
       notifyListeners();
     });
   }
@@ -284,7 +300,7 @@ abstract class SuggestionsController with ControllerNotifications {
     _filterText = typed;
     _requestOpen(true, SuggestionReason.input);
     _source?.setQuery(typed, composing: composing);
-    if (!composing) _highlight(_typingHighlight);
+    if (!composing) _settleHighlight();
     notifyListeners();
   }
 
@@ -314,21 +330,29 @@ abstract class SuggestionsController with ControllerNotifications {
       source.setQuery(query);
   }
 
-  void _applyTriggerHighlight() {
+  bool _preferOpeningHighlight(bool? last) => false;
+
+  void _applyOpeningHighlight() {
     final last = _highlightLastOnOpen;
-    if (last == null || !isOpen) return;
+    final fromEdit = _openFromEdit;
     _highlightLastOnOpen = null;
-    _syncPopupFilter();
-    final enabled = visible.where((option) => !blocked(option));
-    _highlight((last ? enabled.lastOrNull : enabled.firstOrNull)?.value);
+    _openFromEdit = false;
+    if (!fromEdit) _syncPopupFilter();
+    if (_composingFrom != null) return;
+    if (_preferOpeningHighlight(last) || fromEdit) {
+      _settleHighlight();
+    } else if (last != null) {
+      final enabled = visible.where((option) => !blocked(option));
+      _highlight((last ? enabled.lastOrNull : enabled.firstOrNull)?.value);
+    } else {
+      _highlight(null);
+    }
   }
 
   void _show(SuggestionReason reason, {bool? highlightLast}) {
     if (_open || disabled || readOnly) return;
     if (!_requestOpen(true, reason, highlightLast: highlightLast)) return;
-    _syncPopupFilter();
-    if (highlightLast == null) _highlight(null);
-    _applyTriggerHighlight();
+    if (!_controlledOpen) _applyOpeningHighlight();
     notifyListeners();
   }
 
@@ -385,7 +409,7 @@ abstract class SuggestionsController with ControllerNotifications {
     if (!_controlsQuery) _query = text;
     _filterText = query;
     _source?.setQuery(query);
-    _highlight(isOpen ? _typingHighlight : null);
+    _settleHighlight();
     notifyListeners();
     return true;
   }
@@ -500,6 +524,10 @@ abstract class SuggestionsController with ControllerNotifications {
     );
     if (step != null) {
       if (!isOpen && (step.edge || step.delta.abs() != 1)) return false;
+      if (!isOpen && this is ComboboxController) {
+        _show(SuggestionReason.navigate, highlightLast: step.delta < 0);
+        return true;
+      }
       move(step.delta, edge: step.edge);
       return true;
     }
@@ -536,7 +564,8 @@ class ComboboxController extends SuggestionsController {
     this.controlled = false,
     String? initialQuery,
     super.controlledQuery,
-    super.autoHighlight,
+    bool autoHighlight = false,
+    ComboboxAutoHighlight? autoHighlightMode,
     super.loop,
     super.initialOpen,
     super.controlledOpen,
@@ -551,7 +580,12 @@ class ComboboxController extends SuggestionsController {
     super.readOnly,
     super.onQueryChange,
     this.onChange,
-  }) {
+  }) : _mode =
+           autoHighlightMode ??
+           (autoHighlight
+               ? ComboboxAutoHighlight.whileTyping
+               : ComboboxAutoHighlight.none),
+       super(autoHighlight: autoHighlight) {
     _selection = ListboxController(
       _knownOptions(initial),
       initial: initial,
@@ -569,7 +603,63 @@ class ComboboxController extends SuggestionsController {
     _initialOptions = List.unmodifiable(selectedOptions);
     if (!_controlsQuery) _query = initialQuery ?? textOnDismiss;
     _filterText = _controlsQuery ? query : initialQuery ?? '';
+    if (isOpen) {
+      _active = _typingHighlight;
+      _automaticallyPlaced = _active != null;
+    }
   }
+
+  ComboboxAutoHighlight _mode;
+  ComboboxAutoHighlight get autoHighlightMode => _mode;
+  set autoHighlightMode(ComboboxAutoHighlight mode) {
+    if (_mode == mode) return;
+    _mode = mode;
+    _settleHighlight(fresh: false);
+    notifyListeners();
+  }
+
+  @override
+  bool get autoHighlight => _mode != ComboboxAutoHighlight.none;
+
+  @override
+  String? get _typingHighlight {
+    if (!autoHighlight) return null;
+    final enabled = visible.where((option) => !blocked(option));
+    if (filterQuery.isNotEmpty) return enabled.firstOrNull?.value;
+    if (_mode == ComboboxAutoHighlight.whileTyping) return null;
+    final selectedValues = selected.toSet();
+    final chosen = enabled
+        .where((option) => selectedValues.contains(option.value))
+        .firstOrNull;
+    return (chosen ??
+            (_mode == ComboboxAutoHighlight.always
+                ? enabled.firstOrNull
+                : null))
+        ?.value;
+  }
+
+  @override
+  bool _preferOpeningHighlight(bool? last) =>
+      _mode == ComboboxAutoHighlight.always ||
+      (_mode == ComboboxAutoHighlight.selected && _typingHighlight != null) ||
+      (last != true && autoHighlight && filterQuery.isNotEmpty);
+
+  @override
+  void _settleHighlight({bool fresh = true}) {
+    if (!isOpen) {
+      _highlight(null);
+      return;
+    }
+    final kept =
+        active != null && visible.any((o) => o.value == active && !blocked(o));
+    final target = _typingHighlight;
+    if (target != null && (fresh || !kept || _automaticallyPlaced)) {
+      _highlight(target, automatic: true);
+    } else if (!kept) {
+      _highlight(null);
+    }
+  }
+
   Map<String, SelectOption> get _choices => {
     for (final item in [...?emptyItems, ...options]) item.value: item,
   };
@@ -826,8 +916,12 @@ class ComboboxController extends SuggestionsController {
     if (!_controlsQuery)
       _query = controlled && !multiple ? textOnDismiss : text;
     _syncPopupFilter();
-    if (!multiple) _requestOpen(false, SuggestionReason.choose);
-    _highlight(null);
+    if (multiple) {
+      _settleHighlight(fresh: false);
+    } else {
+      _requestOpen(false, SuggestionReason.choose);
+      _highlight(null);
+    }
     notifyListeners();
     return true;
   }

@@ -6,6 +6,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'opening highlights the selection before arrow navigation and Enter',
+    (tester) async {
+      final c = ComboboxController(
+        const [SelectOption('a', 'Alpha'), SelectOption('b', 'Beta')],
+        initial: ['b'],
+        autoHighlightMode: ComboboxAutoHighlight.selected,
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff222222),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 250,
+                child: SdkCombobox(
+                  label: 'City',
+                  controller: c,
+                  optionBuilder: (o, selected, active) =>
+                      Text(active ? 'Active ${o.label}' : o.label),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final field = find.byType(EditableText);
+      await tester.showKeyboard(field);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(find.text('Active Beta'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(find.text('Active Alpha'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(field).controller.text, 'Alpha');
+      expect(c.isOpen, false);
+    },
+  );
+
   testWidgets('Escape restores the deleted selection in the editor and form', (
     tester,
   ) async {

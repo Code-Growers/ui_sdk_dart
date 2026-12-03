@@ -8,6 +8,101 @@ const items = [
 ];
 void main() {
   test(
+    'combobox opens at the configured highlight and subsequent arrows move from there',
+    () {
+      const rows = [SelectOption('off', 'Disabled', disabled: true), ...items];
+      for (final mode in ComboboxAutoHighlight.values) {
+        for (final hasSelection in [false, true]) {
+          final selected = hasSelection ? ['c'] : <String>[];
+          final initial = switch (mode) {
+            ComboboxAutoHighlight.always => hasSelection ? 'c' : 'a',
+            ComboboxAutoHighlight.selected when hasSelection => 'c',
+            _ => null,
+          };
+          final c = ComboboxController(
+            rows,
+            initial: selected,
+            autoHighlightMode: mode,
+          );
+          c.show();
+          expect(c.active, initial);
+          c.dismiss();
+          c.handleKey('ArrowDown');
+          expect(c.active, initial ?? 'a');
+          c.handleKey('ArrowDown');
+          expect(c.active, (initial ?? 'a') == 'c' ? 'a' : 'c');
+          c.dismiss();
+          c.pressTrigger(highlightLast: true);
+          expect(c.active, initial ?? 'c');
+          expect(c.selected, selected);
+          expect(
+            ComboboxController(
+              rows,
+              initial: selected,
+              initialOpen: true,
+              autoHighlightMode: mode,
+            ).active,
+            initial,
+          );
+        }
+      }
+    },
+  );
+
+  test(
+    'automatic highlight follows reordered results until the user moves it',
+    () {
+      const a = SelectOption('a', 'Alpha'),
+          b = SelectOption('b', 'Albatross'),
+          c = SelectOption('c', 'Alpine');
+      final model = ComboboxController([a, b, c], autoHighlight: true)
+        ..edit('Al');
+      expect(model.active, 'a');
+      model.replaceOptions([b, a, c]);
+      expect(model.active, 'b');
+      model.handleKey('ArrowDown');
+      expect(model.active, 'a');
+      model.replaceOptions([c, b, a]);
+      expect(model.active, 'a');
+      model.replaceOptions([c, b]);
+      expect(model.active, 'c');
+      model.hover('b');
+      model.replaceOptions([a, c, b]);
+      expect(model.active, 'b');
+    },
+  );
+
+  test(
+    'mode changes, async results and controlled opens respect the current session',
+    () async {
+      const rows = [SelectOption('off', 'Disabled', disabled: true), ...items];
+      var result = rows;
+      final source = AsyncOptions<SelectOption>((_, _) => OptionsPage(result));
+      final c = ComboboxController(rows, controlledOpen: false, initial: ['c'])
+        ..bindSource(source);
+      c.autoHighlightMode = ComboboxAutoHighlight.selected;
+      c.pressTrigger(highlightLast: false);
+      expect(c.active, isNull);
+      c.syncOpen(true);
+      expect(c.active, isNull);
+      await source.reload();
+      expect(c.active, 'c');
+      c.hover('a');
+      c.autoHighlightMode = ComboboxAutoHighlight.always;
+      result = rows.reversed.toList();
+      await source.reload();
+      expect(c.active, 'a');
+      result = [items.last];
+      await source.reload();
+      expect(c.active, 'c');
+      c.syncOpen(false);
+      await source.reload();
+      expect(c.active, isNull);
+      c.dispose();
+    },
+  );
+
+  test(
     'retained multi-select queries reuse their loaded page after reopening',
     () async {
       for (final keep in [true, false]) {

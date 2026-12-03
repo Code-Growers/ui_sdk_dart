@@ -11,6 +11,38 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'opening highlights the selected row while the editor keeps DOM focus',
+    (tester) async {
+      final c = ComboboxController(
+        const [SelectOption('a', 'Alpha'), SelectOption('b', 'Beta')],
+        initial: ['b'],
+        autoHighlightMode: ComboboxAutoHighlight.selected,
+      );
+      tester.pumpComponent(
+        SdkCombobox(id: 'city', label: 'City', controller: c),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('city-input') as web.HTMLInputElement;
+      editor.focus();
+      void key(String value) => editor.dispatchEvent(
+        web.KeyboardEvent('keydown', web.KeyboardEventInit(key: value)),
+      );
+      key('ArrowDown');
+      await pumpEventQueue();
+      expect(web.document.activeElement, editor);
+      expect(editor.getAttribute('aria-activedescendant'), 'city-option-b');
+      key('ArrowDown');
+      await pumpEventQueue();
+      expect(editor.getAttribute('aria-activedescendant'), 'city-option-a');
+      expect(editor.value, 'Beta');
+      key('Enter');
+      await pumpEventQueue();
+      expect(editor.value, 'Alpha');
+    },
+  );
+
+  testClient(
     'deleting the selected label removes its form value until Escape',
     (tester) async {
       final c = ComboboxController(

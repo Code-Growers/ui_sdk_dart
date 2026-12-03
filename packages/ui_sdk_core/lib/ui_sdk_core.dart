@@ -37,6 +37,7 @@ export 'src/virtualizer.dart';
 export 'src/canvas_viewport.dart';
 export 'src/auto_scroll.dart';
 export 'src/reorder.dart';
+export 'src/transfer.dart';
 export 'src/move.dart';
 export 'src/resize.dart';
 export 'src/action.dart';

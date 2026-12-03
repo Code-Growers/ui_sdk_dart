@@ -1,8 +1,7 @@
-import 'dart:async';
-
 import 'canvas_viewport.dart';
 import 'change_request.dart';
 import 'controller.dart';
+import 'draft_move.dart';
 
 enum ReorderOrientation { horizontal, vertical, grid }
 
@@ -101,14 +100,12 @@ class ReorderController with ControllerNotifications {
   final bool controlled;
   List<String> _value;
   List<String> get value => _value;
-  List<String> get order => _draft?.order ?? _value;
-  ReorderDraft? _draft;
-  ReorderDraft? get draft => _draft;
+  List<String> get order => _moveState.current?.order ?? _value;
+  final _moveState = DraftMove<ReorderDraft>();
+  ReorderDraft? get draft => _moveState.current;
   ReorderMessage? _message;
   ReorderMessage? get message => _message;
   final _request = ChangeRequest();
-  bool _moved = false, _settling = false;
-  Timer? _timer;
 
   static List<String> _order(Iterable<String> order) {
     final copy = List<String>.unmodifiable(order);
@@ -131,22 +128,22 @@ class ReorderController with ControllerNotifications {
   }
 
   void _rebase() {
-    final current = _draft;
+    final current = _moveState.current;
     if (current == null) return;
-    if (_settling || !_value.contains(current.key)) {
-      _clear();
+    if (_moveState.settling || !_value.contains(current.key)) {
+      _moveState.clear();
       return;
     }
     final moving = current.keys.toSet();
     final keys = List<String>.unmodifiable(_value.where(moving.contains));
     final membership = _value.toSet();
-    final index = _moved
+    final index = _moveState.moved
         ? current.order
               .takeWhile((v) => v != current.keys.first)
               .where(membership.contains)
               .length
         : _before(_value, current.key, moving);
-    _draft = ReorderDraft._(
+    _moveState.current = ReorderDraft._(
       current.key,
       keys,
       _move(_value, keys, index),
@@ -154,15 +151,10 @@ class ReorderController with ControllerNotifications {
     );
   }
 
-  void _clear() {
-    _timer?.cancel();
-    _timer = null;
-    _draft = null;
-    _moved = _settling = false;
-  }
-
   bool grab(String key, {bool pointer = false}) {
-    if (_draft != null || !_value.contains(key) || disabled?.call(key) == true)
+    if (_moveState.current != null ||
+        !_value.contains(key) ||
+        disabled?.call(key) == true)
       return false;
     final groupKeys = group?.call(key).toSet() ?? {};
     final keys = List<String>.unmodifiable(
@@ -172,18 +164,23 @@ class ReorderController with ControllerNotifications {
     );
     final index = _before(_value, key, keys.toSet());
     final shown = _move(_value, keys, index);
-    _draft = ReorderDraft._(key, keys, shown, pointer);
+    _moveState.current = ReorderDraft._(key, keys, shown, pointer);
     _say(ReorderEvent.grab, key, keys.length, shown);
     return true;
   }
 
   bool moveTo(int index) {
-    final current = _draft;
-    if (current == null || _settling) return false;
+    final current = _moveState.current;
+    if (current == null || _moveState.settling) return false;
     final next = _move(current.order, current.keys, index);
     if (identical(current.order, next)) return false;
-    _moved = true;
-    _draft = ReorderDraft._(current.key, current.keys, next, current.pointer);
+    _moveState.moved = true;
+    _moveState.current = ReorderDraft._(
+      current.key,
+      current.keys,
+      next,
+      current.pointer,
+    );
     _say(ReorderEvent.move, current.key, current.keys.length, next);
     return true;
   }
@@ -221,34 +218,20 @@ class ReorderController with ControllerNotifications {
 
   /// A controlled drop keeps the preview until the owner responds or the next event turn.
   bool drop({ActionInput input = const ActionInput()}) {
-    final current = _draft;
-    if (current == null || _settling) return false;
+    final current = _moveState.current;
+    if (current == null || _moveState.settling) return false;
     final changed = !_same(current.order, _value);
-    _settling = true;
-    final bool accepted;
-    try {
-      accepted =
-          !changed ||
-          _commit(
-            current.order,
-            current.pointer ? ReorderReason.drag : ReorderReason.moveKey,
-            input,
-          );
-    } catch (_) {
-      if (identical(_draft, current)) cancel();
-      rethrow;
-    }
-    if (identical(_draft, current)) {
-      if (accepted && changed && controlled) {
-        _timer = Timer(Duration.zero, () {
-          if (!identical(_draft, current)) return;
-          _clear();
-          notifyListeners();
-        });
-      } else {
-        _clear();
-      }
-    }
+    final accepted = _moveState.drop(
+      changed: changed,
+      controlled: controlled,
+      commit: () => _commit(
+        current.order,
+        current.pointer ? ReorderReason.drag : ReorderReason.moveKey,
+        input,
+      ),
+      cancel: cancel,
+      refresh: notifyListeners,
+    );
     _say(
       accepted ? ReorderEvent.drop : ReorderEvent.cancel,
       current.key,
@@ -259,9 +242,9 @@ class ReorderController with ControllerNotifications {
   }
 
   bool cancel() {
-    final current = _draft;
+    final current = _moveState.current;
     if (current == null) return false;
-    _clear();
+    _moveState.clear();
     _say(ReorderEvent.cancel, current.key, current.keys.length, _value);
     return true;
   }
@@ -319,11 +302,11 @@ class ReorderController with ControllerNotifications {
     int columns = 1,
     ActionInput input = const ActionInput(),
   }) {
-    final current = _draft;
+    final current = _moveState.current;
     final modified = input.meta || input.control || input.alt;
     final activate = pressed == ' ' || pressed == 'Enter';
     if (current == null) return !modified && activate && grab(key);
-    if (current.pointer || _settling) return true;
+    if (current.pointer || _moveState.settling) return true;
     if (pressed == 'Tab') {
       cancel();
       return false;
@@ -344,5 +327,5 @@ class ReorderController with ControllerNotifications {
     return true;
   }
 
-  void dispose() => _clear();
+  void dispose() => _moveState.clear();
 }

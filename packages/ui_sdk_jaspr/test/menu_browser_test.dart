@@ -10,6 +10,44 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'Space continues a matching menu label and otherwise activates the command',
+    (tester) async {
+      final called = <String>[];
+      final menu = SdkMenuController(const [
+        MenuEntry('list', 'List'),
+        MenuEntry('new', 'New folder'),
+        MenuEntry('file', 'New file'),
+      ], onAction: called.add);
+      tester.pumpComponent(
+        SdkMenu(id: 'typed-menu', label: 'Files', controller: menu),
+      );
+      await pumpEventQueue();
+      (web.document.getElementById('typed-menu-trigger') as web.HTMLElement)
+          .click();
+      await pumpEventQueue();
+      Future<void> key(String text) async {
+        web.document.activeElement!.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: text, bubbles: true),
+          ),
+        );
+        await pumpEventQueue();
+      }
+
+      for (final char in 'new fi'.split('')) {
+        await key(char);
+      }
+      expect(menu.active, 'file');
+      expect(menu.open, true);
+      expect(called, isEmpty);
+      await key(' ');
+      expect(called, ['file']);
+      expect(menu.open, false);
+    },
+  );
+
+  testClient(
     'disabled menu commands take keyboard focus and refuse activation',
     (tester) async {
       var calls = 0;

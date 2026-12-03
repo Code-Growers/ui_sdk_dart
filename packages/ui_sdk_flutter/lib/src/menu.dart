@@ -194,14 +194,19 @@ class _Menu extends State<SdkMenu> {
     } else if (k ==
         (rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft)) {
       if (!c.back()) return KeyEventResult.ignored;
-    } else if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space)
-      c.choose();
-    else if (k == LogicalKeyboardKey.tab) {
+    } else if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space) {
+      if (k != LogicalKeyboardKey.space || !c.type(' ')) c.choose();
+    } else if (k == LogicalKeyboardKey.tab) {
       c.setOpen(false, reason: MenuReason.focusOut);
       return KeyEventResult.ignored;
     } else if (event.character case final String text
         when text.runes.length == 1) {
-      c.type(text);
+      final keyboard = HardwareKeyboard.instance;
+      if (keyboard.isControlPressed ||
+          keyboard.isMetaPressed ||
+          keyboard.isAltPressed ||
+          !c.type(text))
+        return KeyEventResult.ignored;
     } else {
       return KeyEventResult.ignored;
     }

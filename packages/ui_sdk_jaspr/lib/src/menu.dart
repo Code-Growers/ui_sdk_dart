@@ -398,13 +398,12 @@ class _Menu extends State<SdkMenu> {
         }
       case 'Enter':
       case ' ':
-        c.choose();
+        if (e.key != ' ' || !c.type(' ')) c.choose();
       case 'Tab':
         dismiss(MenuReason.focusOut);
         return;
       default:
-        if (e.key.runes.length != 1) return;
-        c.type(e.key);
+        if (!c.type(e.key)) return;
     }
     e.preventDefault();
     e.stopPropagation();

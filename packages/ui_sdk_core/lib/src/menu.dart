@@ -1,5 +1,5 @@
 import 'change_request.dart';
-import 'text_match.dart';
+import 'typeahead.dart';
 import 'dart:async';
 import 'action.dart';
 import 'observation.dart';
@@ -188,7 +188,7 @@ class SdkMenuController with ControllerNotifications {
     if (depth == _path.length) return true;
     _timer?.cancel();
     _path.removeRange(depth, _path.length);
-    _prefix = '';
+    _typeahead.reset();
     _active = id;
     notifyListeners();
     return true;
@@ -263,7 +263,7 @@ class SdkMenuController with ControllerNotifications {
     _open = value;
     if (!value) _payload = null;
     _path.clear();
-    _prefix = '';
+    _typeahead.reset();
     _active = value && !hover
         ? (last ? _focusable.lastOrNull : _focusable.firstOrNull)?.id
         : null;
@@ -308,26 +308,26 @@ class SdkMenuController with ControllerNotifications {
     if (e != null) highlight(e.id);
   }
 
-  String _prefix = '';
-  DateTime? _typed;
-  void type(String key, {DateTime? now}) {
-    if (!open || key.runes.length != 1) return;
-    now ??= DateTime.now();
-    if (_typed == null ||
-        now.difference(_typed!) > const Duration(milliseconds: 500))
-      _prefix = '';
-    _typed = now;
-    _prefix += foldText(key);
-    final search = _prefix.split('').toSet().length == 1 ? _prefix[0] : _prefix;
-    final items = _focusable.toList(),
-        index = items.indexWhere((e) => e.id == active);
-    for (var step = 1; step <= items.length; step++) {
-      final e = items[(index + step) % items.length];
-      if (foldText(e.label).startsWith(search)) {
-        highlight(e.id);
-        return;
-      }
+  final _typeahead = Typeahead();
+
+  /// Highlights a matching command. An unmatched space is available to activate it.
+  bool type(String key, {DateTime? now}) {
+    if (!open || key.runes.length != 1) return false;
+    final items = _focusable.toList();
+    final index = items.indexWhere((e) => e.id == active);
+    final match = _typeahead.search<MenuEntry>(
+      key,
+      items,
+      index,
+      (entry) => entry.label,
+      Duration(microseconds: (now ?? DateTime.now()).microsecondsSinceEpoch),
+    );
+    if (match == null) {
+      if (key == ' ') _typeahead.reset();
+      return false;
     }
+    highlight(match.id);
+    return true;
   }
 
   bool enter(String id) {
@@ -335,7 +335,7 @@ class SdkMenuController with ControllerNotifications {
     if (!open || e?.kind != MenuEntryKind.submenu) return false;
     _timer?.cancel();
     _path.add(id);
-    _prefix = '';
+    _typeahead.reset();
     _active = _focusable.firstOrNull?.id;
     notifyListeners();
     return true;
@@ -345,7 +345,7 @@ class SdkMenuController with ControllerNotifications {
     if (_path.isEmpty) return false;
     _timer?.cancel();
     _active = _path.removeLast();
-    _prefix = '';
+    _typeahead.reset();
     notifyListeners();
     return true;
   }

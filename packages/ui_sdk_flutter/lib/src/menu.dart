@@ -427,8 +427,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
           onTapUp: e.disabled
               ? null
               : (details) =>
-                    withChangeSource(activationSource(details.kind), () {
-                      if (c.address(depth, e.id)) c.choose(e.id);
+                    withActivationSource(activationSource(details.kind), () {
+                      if (c.address(depth, e.id))
+                        c.choose(e.id, activationInput(details));
                     }),
           child: MetaData(
             metaData: _MenuHit(c, depth: depth, item: e.id),
@@ -491,7 +492,8 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
         (rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft)) {
       if (!c.back()) return KeyEventResult.ignored;
     } else if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space) {
-      if (k != LogicalKeyboardKey.space || !c.type(' ')) c.choose();
+      if (k != LogicalKeyboardKey.space || !c.type(' '))
+        c.choose(null, activationInput(event));
     } else if (k == LogicalKeyboardKey.tab) {
       c.setOpen(false, reason: MenuReason.focusOut);
       return KeyEventResult.ignored;
@@ -579,7 +581,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
         Focus(
           focusNode: popupFocus,
           onKeyEvent: (node, event) {
-            final result = withChangeSource(
+            final result = withActivationSource(
               ChangeSource.keyboard,
               () => key(node, event),
             );
@@ -897,6 +899,7 @@ class _MenuPressTargetState extends State<_MenuPressTarget> {
         .where((hit) => hit.menu == widget.controller)
         .firstOrNull;
     gesture.release(
+      input: activationInput(event),
       time: event.timeStamp,
       point: (x: event.position.dx, y: event.position.dy),
       overTrigger: hit?.trigger == widget.trigger,

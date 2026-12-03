@@ -117,6 +117,30 @@ class InputSource {
     return source == ChangeSource.programmatic ? current : source;
   }
 
+  static ActionInput actionInput(web.Event event) {
+    if (event.isA<web.KeyboardEvent>()) {
+      final key = event as web.KeyboardEvent;
+      return ActionInput(
+        event: event,
+        control: key.ctrlKey,
+        alt: key.altKey,
+        meta: key.metaKey,
+        shift: key.shiftKey,
+      );
+    }
+    if (event.isA<web.MouseEvent>()) {
+      final mouse = event as web.MouseEvent;
+      return ActionInput(
+        event: event,
+        control: mouse.ctrlKey,
+        alt: mouse.altKey,
+        meta: mouse.metaKey,
+        shift: mouse.shiftKey,
+      );
+    }
+    return ActionInput(event: event);
+  }
+
   /// Carries the initiating event through controller callbacks and delayed work.
   static T run<T>(web.Event event, T Function() action) =>
       withChangeSource(ofEvent(event), action);

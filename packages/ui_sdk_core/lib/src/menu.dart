@@ -37,7 +37,7 @@ class MenuEntry {
   final String id, label;
   final MenuEntryKind kind;
   final bool disabled, closeOnSelect, initialChecked, destructive;
-  final FutureOr<void> Function(ValueChange<String, MenuReason>)? onSelect;
+  final FutureOr<void> Function(ActionSelection<MenuReason>)? onSelect;
   final bool? checked;
   final void Function(ValueChange<bool, MenuReason>)? onCheckedChange;
 
@@ -106,6 +106,7 @@ class SdkMenuController with ControllerNotifications {
     List<MenuEntry> entries, {
     this.loop = true,
     this.onAction,
+    this.onActionWithDetails,
     this.dismissible = true,
     this.onDismissAttempt,
     bool itemShortcuts = true,
@@ -421,6 +422,8 @@ class SdkMenuController with ControllerNotifications {
   final bool loop;
   final Duration hoverDelay;
   final FutureOr<void> Function(String id)? onAction;
+  final FutureOr<void> Function(String id, ActionDetails details)?
+  onActionWithDetails;
   final void Function(PopupOpenChange<MenuReason, Object?>)? onOpenChange;
   final void Function(String id, ValueChange<bool, MenuReason>)?
   onCheckedChange;
@@ -831,10 +834,13 @@ class SdkMenuController with ControllerNotifications {
     );
   }
 
-  Future<void> choose([String? id]) async {
+  Future<void> choose([
+    String? id,
+    ActionInput input = const ActionInput(),
+  ]) async {
     final e = _enabled.where((e) => e.id == (id ?? active)).firstOrNull;
     if (!open || e == null) return;
-    await _activate(e, MenuReason.item);
+    await _activate(e, MenuReason.item, input);
   }
 
   final _shortcutTriggers =
@@ -946,7 +952,11 @@ class SdkMenuController with ControllerNotifications {
     return detach;
   }
 
-  Future<bool> _activate(MenuEntry e, MenuReason reason) async {
+  Future<bool> _activate(
+    MenuEntry e,
+    MenuReason reason, [
+    ActionInput input = const ActionInput(),
+  ]) async {
     if (_actions[e.id]?.running == true) return false;
     final session = _session;
     switch (e.kind) {
@@ -982,15 +992,21 @@ class SdkMenuController with ControllerNotifications {
             _radio[group] = value;
         }
       case MenuEntryKind.action:
-        if (onAction != null || e.onSelect != null) {
+        if (onAction != null ||
+            onActionWithDetails != null ||
+            e.onSelect != null) {
+          final details = ActionDetails(input);
           final action = _actions.putIfAbsent(e.id, ButtonAction.new);
           var cancelled = false;
           await action.pressAll(
             (track) {
-              final selection = ValueChange(e.id, reason);
+              final selection = ActionSelection(e.id, reason, details);
               track(e.onSelect?.call(selection));
               cancelled = selection.cancelled;
-              if (!cancelled) track(onAction?.call(e.id));
+              if (!cancelled) {
+                track(onAction?.call(e.id));
+                track(onActionWithDetails?.call(e.id, details));
+              }
             },
             changed: () {
               if (!identical(_actions[e.id], action)) return;
@@ -1050,6 +1066,7 @@ class MenuTriggerPress {
   void release({
     required Duration time,
     required PointerPosition point,
+    ActionInput input = const ActionInput(),
     required bool overTrigger,
     required bool insideMenu,
     ({int depth, String id})? item,
@@ -1070,7 +1087,7 @@ class MenuTriggerPress {
           entry.kind == MenuEntryKind.group ||
           !_menu.address(item.depth, item.id))
         return;
-      withChangeSource(_source, () => unawaited(_menu.choose(item.id)));
+      withChangeSource(_source, () => unawaited(_menu.choose(item.id, input)));
     } else if (!overTrigger && !insideMenu) {
       withChangeSource(
         _source,

@@ -215,9 +215,10 @@ void main() {
         final calls = <String>[], sources = <ChangeSource>[];
         final c = SdkMenuController(
           const [MenuEntry('run', 'Run')],
-          onAction: (id) {
+          onActionWithDetails: (id, details) {
             calls.add(id);
-            sources.add(currentChangeSource);
+            expect((details.input.event as web.PointerEvent).type, 'pointerup');
+            sources.add(details.source);
           },
         );
         tester.pumpComponent(

@@ -4,6 +4,40 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('an item and its menu action share the initiating source', () async {
+    final selections = <ActionSelection<MenuReason>>[];
+    final actions = <ActionDetails>[];
+    var veto = false;
+    final c = SdkMenuController([
+      MenuEntry(
+        'run',
+        'Run',
+        shortcut: 'ctrl+r',
+        onSelect: (selection) {
+          selections.add(selection);
+          if (veto) selection.cancel();
+        },
+      ),
+    ], onActionWithDetails: (_, details) => actions.add(details));
+    final registry = SdkShortcutRegistry();
+    c.registerShortcuts(registry);
+    registry.dispatch(
+      ShortcutPress('r', control: true, event: Object()),
+      apple: false,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(actions.single, same(selections.single.details));
+    expect(actions.single.source, ChangeSource.keyboard);
+    expect(actions.single.input.event, isNull);
+    c.setOpen(true);
+    veto = true;
+    await withChangeSource(ChangeSource.agent, () => c.choose('run'));
+    expect(selections.last.source, ChangeSource.agent);
+    expect(actions, hasLength(1));
+    expect(c.open, isTrue);
+    c.dispose();
+  });
+
   test(
     'a canceled opening reports the restored menu payload with its original reason',
     () {

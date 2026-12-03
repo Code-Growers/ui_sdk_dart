@@ -184,9 +184,10 @@ void main() {
         final calls = <String>[], sources = <ChangeSource>[];
         final c = SdkMenuController(
           const [MenuEntry('run', 'Run')],
-          onAction: (id) {
+          onActionWithDetails: (id, details) {
             calls.add(id);
-            sources.add(currentChangeSource);
+            expect(details.input.event, isA<PointerUpEvent>());
+            sources.add(details.source);
           },
         );
         await tester.pumpWidget(

@@ -10,8 +10,6 @@ import 'package:universal_web/web.dart' as web;
 import 'controller_view.dart';
 import 'input_source.dart';
 
-import 'package:universal_web/js_interop.dart';
-
 class SdkCommand extends StatefulComponent {
   const SdkCommand({
     super.key,
@@ -85,21 +83,10 @@ class SdkCommand extends StatefulComponent {
             }
           },
           'mousedown': (e) => e.preventDefault(),
-          'click': (event) => InputSource.run(event, () {
-            final mouse = event.isA<web.MouseEvent>()
-                ? event as web.MouseEvent
-                : null;
-            c.run(
-              i.value,
-              ActionInput(
-                event: event,
-                control: mouse?.ctrlKey ?? false,
-                alt: mouse?.altKey ?? false,
-                shift: mouse?.shiftKey ?? false,
-                meta: mouse?.metaKey ?? false,
-              ),
-            );
-          }),
+          'click': (event) => InputSource.run(
+            event,
+            () => c.run(i.value, InputSource.actionInput(event)),
+          ),
         },
         [
           optionBuilder?.call(i, c.active == i.value, c.pending(i.value)) ??

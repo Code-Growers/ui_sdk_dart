@@ -210,6 +210,7 @@ class _MenuTriggerPressBinding {
                     menuId ||
                 composedClosest(target, '[data-slot=menu-root]')?.id == menuId);
         press?.release(
+          input: InputSource.actionInput(event),
           time: Duration(microseconds: (event.timeStamp * 1000).round()),
           point: popupPointerPosition(event),
           overTrigger: overTrigger,
@@ -692,7 +693,8 @@ class _Menu extends State<SdkMenu> {
         }
       case 'Enter':
       case ' ':
-        if (e.key != ' ' || !c.type(' ')) c.choose();
+        if (e.key != ' ' || !c.type(' '))
+          c.choose(null, InputSource.actionInput(e));
       case 'Tab':
         dismiss(MenuReason.focusOut);
         return;
@@ -1096,7 +1098,7 @@ class _Menu extends State<SdkMenu> {
         },
         'click': (event) => InputSource.run(event, () {
           if (!isPopupFormSubmitter(event) && c.address(depth, e.id))
-            c.choose(e.id);
+            c.choose(e.id, InputSource.actionInput(event));
         }),
       },
       [

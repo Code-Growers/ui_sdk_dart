@@ -522,6 +522,8 @@ class _Carousel extends State<SdkCarousel> {
     );
 
     final w = component;
+    final orientation = c.vertical ? 'vertical' : 'horizontal';
+    final contentId = '${w.id}-content';
     if (kIsWeb) context.binding.addPostFrameCallback(measure);
     if (c.disabled)
       return div([
@@ -596,6 +598,7 @@ class _Carousel extends State<SdkCarousel> {
           'aria-roledescription': 'slide',
           'id': '${w.id}-slide-$i',
           'data-slot': 'carousel-item',
+          'data-orientation': orientation,
           if (!c.includesSlide(i)) 'data-carousel-excluded': '',
           if (el?.getAttribute('hidden') case final value?) 'hidden': value,
           if (el?.getAttribute('tabindex') case final value?) 'tabindex': value,
@@ -614,6 +617,7 @@ class _Carousel extends State<SdkCarousel> {
         'aria-roledescription': 'carousel',
         'aria-label': w.label,
         'data-slot': 'carousel-root',
+        'data-orientation': orientation,
         if (c.playing) 'data-playing': '',
         if (c.paused) 'data-paused': '',
       },
@@ -635,6 +639,12 @@ class _Carousel extends State<SdkCarousel> {
         if (w.showPlay)
           button(
             type: ButtonType.button,
+            attributes: {
+              'data-slot': 'carousel-play-toggle',
+              'aria-controls': contentId,
+              if (c.playing) 'data-playing': '',
+              if (c.paused) 'data-paused': '',
+            },
             onClick: () => c.setPlaying(!c.playing),
             [.text(c.playing ? w.stopLabel : w.playLabel)],
           ),
@@ -643,6 +653,7 @@ class _Carousel extends State<SdkCarousel> {
           attributes: {
             'tabindex': '0',
             'data-slot': 'carousel-viewport',
+            'data-orientation': orientation,
             'style':
                 'overflow:${c.drag ? 'auto' : 'hidden'};scroll-snap-type:$snapType;scrollbar-width:none;${c.vertical ? 'height:${w.height ?? 200}px;' : ''}',
           },
@@ -659,9 +670,13 @@ class _Carousel extends State<SdkCarousel> {
           [
             div(
               attributes: {
+                'id': contentId,
+                'data-slot': 'carousel-content',
+                'data-orientation': orientation,
+                'aria-atomic': 'false',
                 'aria-live': c.playing ? 'off' : 'polite',
                 'style':
-                    'display:flex;flex-direction:${c.vertical ? 'column' : 'row'};height:100%',
+                    'display:var(--carousel-display,flex);flex-direction:${c.vertical ? 'column' : 'row'};height:100%',
               },
               [
                 if (c.variableSize)
@@ -691,12 +706,28 @@ class _Carousel extends State<SdkCarousel> {
         button(
           type: ButtonType.button,
           disabled: !c.canStep(-1),
+          attributes: {
+            'data-slot': 'carousel-previous',
+            'aria-controls': contentId,
+            if (!c.canStep(-1)) ...{
+              'aria-disabled': 'true',
+              'data-disabled': '',
+            },
+          },
           onClick: () => c.step(-1),
           [.text(w.previousLabel)],
         ),
         button(
           type: ButtonType.button,
           disabled: !c.canStep(1),
+          attributes: {
+            'data-slot': 'carousel-next',
+            'aria-controls': contentId,
+            if (!c.canStep(1)) ...{
+              'aria-disabled': 'true',
+              'data-disabled': '',
+            },
+          },
           onClick: () => c.step(1),
           [.text(w.nextLabel)],
         ),
@@ -713,6 +744,8 @@ class _Carousel extends State<SdkCarousel> {
                 attributes: {
                   'aria-label': 'Page ${i + 1}',
                   'role': 'tab',
+                  'data-slot': 'carousel-indicator',
+                  if (i == c.page) 'data-selected': '',
                   'id': '${w.id}-indicator-$i',
                   'tabindex': i == c.page ? '0' : '-1',
                   'aria-selected': '${i == c.page}',

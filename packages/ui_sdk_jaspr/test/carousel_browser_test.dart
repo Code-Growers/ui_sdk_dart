@@ -13,6 +13,68 @@ import 'package:universal_web/js_interop.dart';
 
 void main() {
   testClient(
+    'carousel content accepts grid styling and exposes its live region to its controls',
+    (tester) async {
+      final landed = Completer<void>();
+      final c = CarouselController(
+        slideCount: 3,
+        onPageChangeComplete: (_) => landed.complete(),
+      );
+      tester.pumpComponent(
+        div(
+          attributes: {'style': 'width:180px'},
+          [
+            SdkCarousel(
+              id: 'layout',
+              label: 'Slides',
+              controller: c,
+              slideBuilder: (i) => .text('Slide $i'),
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final root = web.document.getElementById('layout')!;
+      web.HTMLElement part(String name) =>
+          root.querySelector('[data-slot=carousel-$name]') as web.HTMLElement;
+      final content = part('content');
+      expect(web.window.getComputedStyle(content).display, 'flex');
+      expect(content.getAttribute('aria-live'), 'polite');
+      expect(content.getAttribute('aria-atomic'), 'false');
+      for (final name in ['content', 'viewport', 'item']) {
+        expect(part(name).getAttribute('data-orientation'), 'horizontal');
+      }
+      for (final name in ['previous', 'next', 'play-toggle']) {
+        expect(part(name).getAttribute('aria-controls'), content.id);
+      }
+      expect(part('previous').getAttribute('aria-disabled'), 'true');
+      final sheet = web.document.createElement('style') as web.HTMLStyleElement;
+      sheet.textContent = '#layout [data-slot=carousel-content]{--carousel-display:grid;grid-auto-flow:column;grid-auto-columns:100%}';
+      web.document.head!.appendChild(sheet);
+      addTearDown(() => sheet.remove());
+      expect(web.window.getComputedStyle(content).display, 'grid');
+      part('next').click();
+      await landed.future;
+      expect(
+        web.document
+            .getElementById('layout-slide-1')!
+            .getBoundingClientRect()
+            .left,
+        closeTo(part('viewport').getBoundingClientRect().left, 1),
+      );
+      expect(
+        root.querySelector('[data-slot=carousel-indicator][data-selected]')!.id,
+        'layout-indicator-1',
+      );
+      part('play-toggle').click();
+      await pumpEventQueue();
+      expect(content.getAttribute('aria-live'), 'off');
+      expect(part('play-toggle').hasAttribute('data-playing'), isTrue);
+      c.setPlaying(false);
+    },
+  );
+
+  testClient(
     'slide links page by keyboard and transfer focus while fields and composites keep their keys',
     (tester) async {
       final changes = <int>[];

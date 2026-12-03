@@ -9,6 +9,52 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'an external form restores the segment its controlled owner accepts',
+    (tester) async {
+      var accept = false;
+      final reasons = <RadioReason>[];
+      late RadioController<String> segments;
+      segments = RadioController(
+        ['day', 'week'],
+        controlled: true,
+        initial: 'week',
+        defaultValue: 'day',
+        onChange: (event) {
+          reasons.add(event.reason);
+          if (accept) segments.syncValue(event.value);
+        },
+      );
+      tester.pumpComponent(
+        div([
+          form(id: 'report-form', []),
+          SdkSegmentedControl(
+            id: 'report-period',
+            label: 'Period',
+            name: 'period',
+            form: 'report-form',
+            controller: segments,
+            itemBuilder: (value, _) => .text(value),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final owner =
+          web.document.getElementById('report-form') as web.HTMLFormElement;
+      String submitted() =>
+          (web.FormData(owner).get('period') as JSString).toDart;
+      expect(submitted(), 'week');
+      owner.reset();
+      await pumpEventQueue();
+      expect(submitted(), 'week');
+      accept = true;
+      owner.reset();
+      await pumpEventQueue();
+      expect(segments.value, 'day');
+      expect(submitted(), 'day');
+      expect(reasons, [RadioReason.reset, RadioReason.reset]);
+    },
+  );
+  testClient(
     'a tab indicator retains its last box while its list is hidden or the pointer passes a disabled tab',
     (tester) async {
       final tabs = TabsController(['a', 'b', 'c'], disabled: {'c'});

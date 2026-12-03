@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'controller_view.dart';
+import 'controller_form_field.dart';
 import 'field.dart' show SdkFieldSet;
 
 class SdkRadioGroup<T extends Object> extends StatefulWidget {
@@ -183,15 +184,15 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
     );
 
     final c = widget.controller;
-    return FormField<T>(
+    return ControllerFormField<T>(
       key: field,
       enabled: !disabled,
-      initialValue: c.defaultValue,
+      readValue: () => c.value,
       onSaved: (_) => widget.onSaved?.call(c.value),
       validator: (_) => widget.required && !disabled && c.value == null
           ? widget.requiredMessage
           : null,
-      onReset: () {
+      resetController: () {
         resetting = true;
         try {
           c.reset();

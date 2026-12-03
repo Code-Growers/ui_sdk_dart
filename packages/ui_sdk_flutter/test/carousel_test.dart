@@ -5,6 +5,72 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'a peeking slide leaves focus and semantics until tapped, then its own action works',
+    (tester) async {
+      final nodes = List.generate(4, (_) => FocusNode());
+      addTearDown(() {
+        for (final node in nodes) node.dispose();
+      });
+      final actions = <int>[], changes = <CarouselReason?>[];
+      final c = CarouselController(
+        slideCount: 4,
+        variableSize: true,
+        onPageChange: (event) => changes.add(event.reason),
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: SizedBox(
+              width: 200,
+              child: SdkCarousel(
+                label: 'Slides',
+                controller: c,
+                slideExtent: (_) => 165,
+                slideBuilder: (i) => Focus(
+                  focusNode: nodes[i],
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => actions.add(i),
+                    child: Text('Open $i'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final rect = tester.getRect(find.byType(SingleChildScrollView));
+      expect(nodes[0].canRequestFocus, isTrue);
+      expect(nodes[1].canRequestFocus, isFalse);
+      bool accessible(int i) => tester.semantics
+          .simulatedAccessibilityTraversal()
+          .any((node) => node.label.contains('Open $i'));
+      expect(accessible(0), isTrue);
+      expect(accessible(1), isFalse);
+      await tester.tapAt(Offset(rect.right - 12, rect.center.dy));
+      await tester.pumpAndSettle();
+      expect(changes, [CarouselReason.itemPress]);
+      expect(c.page, 1);
+      expect(actions, isEmpty);
+      expect(nodes[1].canRequestFocus, isTrue);
+      expect(accessible(1), isTrue);
+      nodes[1].requestFocus();
+      await tester.pump();
+      c.go(2);
+      await tester.pumpAndSettle();
+      expect(nodes[1].hasPrimaryFocus, isTrue);
+      expect(nodes[1].canRequestFocus, isTrue);
+      nodes[2].requestFocus();
+      await tester.pumpAndSettle();
+      expect(nodes[1].canRequestFocus, isFalse);
+      await tester.tapAt(rect.center);
+      expect(actions, [2]);
+    },
+  );
+
   for (final measured in [false, true]) {
     testWidgets(
       'desktop dragging pages without activating the pressed slide (measured=$measured)',

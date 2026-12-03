@@ -25,6 +25,14 @@ enum CarouselPause { hover, hidden, offscreen, touch, drag }
 
 typedef CarouselSlideBox = ({double start, double size});
 
+/// A slide is in view when at least half the smaller of it and the viewport is visible.
+bool carouselSlideInView(double start, double size, double viewport) {
+  final overlap = math.min(start + size, viewport) - math.max(start, 0.0);
+  return size > 0 &&
+      viewport > 0 &&
+      overlap >= math.min(size, viewport) / 2 - .5;
+}
+
 /// A page spring retargets from the current scroll offset and keeps its velocity.
 class CarouselPageSpring {
   SpringMotion? _motion;

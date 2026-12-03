@@ -120,9 +120,7 @@ class _Carousel extends State<SdkCarousel> {
         final r = entry.value.getBoundingClientRect();
         final length = c.vertical ? r.height : r.width;
         final edge = c.vertical ? r.top : r.left;
-        final overlap =
-            math.min(edge + length, start + size) - math.max(edge, start);
-        if (length > 0 && overlap >= math.min(length, size) / 2 - .5)
+        if (carouselSlideInView(edge - start, length, size))
           shown.add(entry.key);
       }
       inView = shown;

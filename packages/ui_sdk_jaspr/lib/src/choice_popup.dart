@@ -372,7 +372,7 @@ class _ChoicePopup extends State<ChoicePopup> {
         key: node,
         attributes: {
           'data-slot': 'choice-popup',
-          if (modalLayer.managed || modalLayer.showingExit) 'popover': 'manual',
+          if (modalLayer.usesPopover) 'popover': 'manual',
           if (modalLayer.showingExit ||
               component.modal &&
                   listening &&

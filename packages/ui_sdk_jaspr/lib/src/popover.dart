@@ -896,8 +896,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
             if (modal && (shown || modalLayer.showingExit)) 'open': '',
             if (c.isOpen) 'data-open': '' else 'data-closed': '',
             if (exiting) 'inert': '',
-            if (!modal || modalLayer.managed || modalLayer.showingExit)
-              'popover': 'manual',
+            if (!modal || modalLayer.usesPopover) 'popover': 'manual',
             'tabindex': '-1',
             'data-slot': w._isTooltip
                 ? 'tooltip-content'

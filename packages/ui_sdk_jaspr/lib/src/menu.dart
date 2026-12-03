@@ -867,8 +867,7 @@ class _Menu extends State<SdkMenu> {
                   id: layerId,
                   attributes: {
                     'aria-label': component.label,
-                    if (modalLayer.managed || modalLayer.showingExit)
-                      'popover': 'manual',
+                    if (modalLayer.usesPopover) 'popover': 'manual',
                     if (modalLayer.showingExit) 'inert': '',
                     if (kIsWeb &&
                         web.document

@@ -80,8 +80,9 @@ class DialogLayer {
 
   static web.MutationObserver? _observer;
   web.HTMLDialogElement? _element;
-  web.HTMLDialogElement? _exit;
+  ({web.HTMLDialogElement element, bool topLayer})? _exit;
   bool get showingExit => _exit != null;
+  bool get usesPopover => managed || _exit?.topLayer == true;
   List<web.Element> _persistent = const [];
   bool managed = false;
   bool get top => _stack.lastOrNull == this;
@@ -122,25 +123,31 @@ class DialogLayer {
     _sync();
   }
 
-  /// Keep an animated dialog visible in the top layer while releasing modality.
+  /// Keep the inert exit in the same stacking context as the open dialog.
   void close(web.HTMLDialogElement dialog, {required bool animate}) {
+    final topLayer = managed || dialog.matches(':modal');
     if (dialog.matches(':modal') && !dialog.open) dialog.open = true;
     release();
     if (dialog.open) dialog.close();
     if (!animate || !dialog.isConnected) return;
-    _exit = dialog;
+    _exit = (element: dialog, topLayer: topLayer);
     dialog.setAttribute('inert', '');
-    dialog.setAttribute('popover', 'manual');
     dialog.open = true;
-    dialog.showPopover();
+    if (topLayer) {
+      dialog.setAttribute('popover', 'manual');
+      dialog.showPopover();
+    }
   }
 
   void finishExit() {
-    final dialog = _exit;
-    if (dialog == null) return;
+    final exit = _exit;
+    if (exit == null) return;
     _exit = null;
-    if (dialog.matches(':popover-open')) dialog.hidePopover();
-    dialog.removeAttribute('popover');
+    final dialog = exit.element;
+    if (exit.topLayer) {
+      if (dialog.matches(':popover-open')) dialog.hidePopover();
+      dialog.removeAttribute('popover');
+    }
     dialog.open = false;
   }
 

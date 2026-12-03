@@ -12,14 +12,25 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
-  for (final family in ['dialog', 'drawer', 'modal popover', 'popover']) {
+  for (final family in [
+    'dialog',
+    'drawer',
+    'nonmodal dialog',
+    'modal popover',
+    'popover',
+  ]) {
     testClient(
       'a closing $family releases focus throughout its exit animation',
       (tester) async {
         final owner = DrawerController<void, void>(controlledOpen: false);
         final popover = PopoverController<void, void>(controlledOpen: false);
         final isPopover = family.endsWith('popover');
-        final modal = family != 'popover';
+        final modal = family != 'popover' && family != 'nonmodal dialog';
+        final openSelector = modal
+            ? ':modal'
+            : isPopover
+            ? ':popover-open'
+            : '[open]';
         final sync = isPopover ? popover.syncOpen : owner.syncOpen;
         final next = PopoverController<void, void>();
         final completed = <bool>[];
@@ -60,6 +71,7 @@ void main() {
               )
             else
               SdkDialog<void, void>(
+                modal: modal,
                 id: 'outgoing',
                 title: 'Edit',
                 trigger: 'Open',
@@ -83,7 +95,7 @@ void main() {
         sync(true);
         await pumpEventQueue();
         final panel = web.document.getElementById('outgoing')!;
-        expect(panel.matches(modal ? ':modal' : ':popover-open'), isTrue);
+        expect(panel.matches(openSelector), isTrue);
         sync(false);
         next.open();
         await pumpEventQueue();
@@ -103,7 +115,7 @@ void main() {
         expect(web.document.activeElement?.id, 'after');
         sync(true);
         await pumpEventQueue();
-        expect(panel.matches(modal ? ':modal' : ':popover-open'), isTrue);
+        expect(panel.matches(openSelector), isTrue);
         expect(web.document.activeElement?.id, 'inside');
         expect(completed, [true, false, true, true]);
       },

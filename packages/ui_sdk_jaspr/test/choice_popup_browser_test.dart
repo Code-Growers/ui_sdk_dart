@@ -1094,12 +1094,16 @@ void main() {
     );
     c.open();
     await pumpEventQueue();
-    expect(completed, [true]);
+    final trigger = web.document.getElementById('animate-choice-trigger')!;
+    expect(trigger.getAttribute('aria-controls'), 'animate-choice-list');
+    expect(trigger.hasAttribute('aria-activedescendant'), isTrue);
     c.dismiss();
     await pumpEventQueue();
     final popup =
         web.document.querySelector('[data-slot=choice-popup]')
             as web.HTMLElement;
+    expect(trigger.getAttribute('aria-controls'), 'animate-choice-list');
+    expect(trigger.hasAttribute('aria-activedescendant'), isFalse);
     expect(popup.hasAttribute('inert'), true);
     expect(popup.hasAttribute('hidden'), false);
     expect(completed, [true]);
@@ -1108,6 +1112,7 @@ void main() {
     }
     await pumpEventQueue();
     expect(popup.isConnected, isFalse);
+    expect(trigger.hasAttribute('aria-controls'), isFalse);
     expect(completed, [true, false]);
   });
 

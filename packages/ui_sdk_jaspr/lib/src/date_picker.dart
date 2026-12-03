@@ -337,7 +337,7 @@ class _PickerState extends State<SdkDatePicker> {
             'aria-haspopup': 'dialog',
             'aria-label': c.triggerAccessibleName(component.triggerLabel),
             'aria-expanded': '${c.isOpen}',
-            'aria-controls': '$id-popup',
+            if (c.isOpen) 'aria-controls': '$id-popup',
           },
           onClick: toggle,
           [.text(component.triggerLabel)],
@@ -354,6 +354,7 @@ class _PickerState extends State<SdkDatePicker> {
           onOpenChangeComplete: component.onOpenChangeComplete,
           container: component.container,
           anchorId: '$id-trigger',
+          controlsId: '$id-popup',
           sheet: sheet,
           label: component.label,
           onDismiss: (reason) => c.setOpen(

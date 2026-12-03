@@ -26,12 +26,16 @@ void main() {
       );
       await pumpEventQueue();
       web.Element? calendar() => web.document.getElementById('day-calendar');
+      final trigger = web.document.getElementById('day-trigger')!;
+      expect(trigger.hasAttribute('aria-controls'), isFalse);
       expect(calendar() != null, retain);
       owner.setOpen(true);
       await pumpEventQueue();
+      expect(trigger.getAttribute('aria-controls'), 'day-popup');
       final first = calendar()!;
       owner.setOpen(false);
       await pumpEventQueue();
+      expect(trigger.hasAttribute('aria-controls'), isFalse);
       expect(first.isConnected, retain);
       if (retain) expect(first.closest('[hidden]'), isNotNull);
       owner.setOpen(true);

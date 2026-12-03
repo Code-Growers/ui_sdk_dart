@@ -350,6 +350,7 @@ void main() {
       final input =
           web.document.getElementById('combo-input') as web.HTMLInputElement;
       expect(web.document.getElementById('combo-list'), isNull);
+      expect(input.hasAttribute('aria-controls'), isFalse);
       input.value = '東';
       input.dispatchEvent(
         web.InputEvent('input', web.InputEventInit(isComposing: true)),
@@ -360,6 +361,7 @@ void main() {
       await pumpEventQueue();
       expect(queries, ['東']);
       final list = web.document.getElementById('combo-list')!;
+      expect(input.getAttribute('aria-controls'), list.id);
       expect(list.getAttribute('aria-busy'), 'true');
       result.complete(OptionsPage([const SelectOption('tokyo', '東京')]));
       await pumpEventQueue();

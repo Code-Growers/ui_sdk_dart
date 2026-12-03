@@ -117,12 +117,13 @@ class SdkCombobox extends StatelessComponent {
         'role': 'combobox',
         'aria-label': label,
         'aria-expanded': '${c.isOpen}',
-        'aria-controls': '$id-list',
+        if (c.isOpen) 'aria-controls': '$id-list',
         'aria-autocomplete': c is AutocompleteController && c.inlineComplete
             ? 'both'
             : 'list',
         'autocomplete': 'off',
-        if (c.active case final v?) 'aria-activedescendant': optionId(v),
+        if (c.active case final v? when c.isOpen)
+          'aria-activedescendant': optionId(v),
         if (!mirror && form != null) 'form': form!,
         if (required) 'aria-required': 'true',
         if (!mirror && required && !c.hasValue && !c.readOnly) 'required': '',
@@ -224,6 +225,7 @@ class SdkCombobox extends StatelessComponent {
               onOpenChangeComplete: onOpenChangeComplete,
               container: container,
               anchorId: '$id-input',
+              controlsId: '$id-list',
               ownerId: id,
               sheet: sheet,
               modality: modality,

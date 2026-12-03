@@ -582,10 +582,10 @@ class _SelectState extends State<SdkSelect> {
             if (c.required) 'aria-required': 'true',
             if (c.readOnly) 'aria-readonly': 'true',
             'aria-haspopup': 'listbox',
-            'aria-controls': '$id-list',
+            if (c.isOpen) 'aria-controls': '$id-list',
             'aria-expanded': '${c.isOpen}',
             'aria-labelledby': '$id-label',
-            if (!realListFocus && c.active != null)
+            if (c.isOpen && !realListFocus && c.active != null)
               'aria-activedescendant': optionId(c.active!),
           },
           events: {
@@ -658,6 +658,7 @@ class _SelectState extends State<SdkSelect> {
           onOpenChangeComplete: component.onOpenChangeComplete,
           container: component.container,
           anchorId: '$id-trigger',
+          controlsId: '$id-list',
           ownerId: id,
           sheet: sheet,
           modality: component.modality,

@@ -19,6 +19,7 @@ import 'package:universal_web/web.dart' as web;
 class ChoicePopup extends StatefulComponent {
   const ChoicePopup({
     required this.anchorId,
+    required this.controlsId,
     this.ownerId,
     this.container,
     required this.open,
@@ -47,7 +48,7 @@ class ChoicePopup extends StatefulComponent {
     this.align = PopupAlign.start,
   });
   final PopupReturnPath? returnPath;
-  final String anchorId;
+  final String anchorId, controlsId;
   final String? ownerId;
   final String? container;
   final void Function()? returnFocus;
@@ -261,6 +262,15 @@ class _ChoicePopup extends State<ChoicePopup> {
     if (!mounted) return;
     final el = node.currentNode;
     if (component.open) component.returnPath?.bind(el);
+    // The trigger is rendered by the parent, but the popup owns the exit
+    // animation. Keep its ARIA reference until that animation completes.
+    final anchor = web.document.getElementById(component.anchorId);
+    final controls = anchor?.getAttribute('aria-controls');
+    if (exiting && controls != component.controlsId) {
+      anchor?.setAttribute('aria-controls', component.controlsId);
+    } else if (!component.open && !exiting && controls == component.controlsId) {
+      anchor?.removeAttribute('aria-controls');
+    }
     scrollLock.update(
       component.modal && (component.open || exiting),
       modal: el,

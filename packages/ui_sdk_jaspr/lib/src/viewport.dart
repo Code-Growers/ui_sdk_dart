@@ -152,12 +152,12 @@ class _KeyboardViewport {
 class PopupKeyboardViewport {
   PopupKeyboardViewport(
     this.changed, {
-    required this.sheet,
+    this.sheet,
     this.moving,
     this.animationHost,
   });
   final web.Element? Function()? animationHost;
-  final web.Element? Function() sheet;
+  final web.Element? Function()? sheet;
   final bool Function()? moving;
   web.Animation? _slide;
   ({web.Element panel, double top})? _beforeResize;
@@ -180,7 +180,7 @@ class PopupKeyboardViewport {
     _frame = web.window.requestAnimationFrame(
       ((double _) {
         _frame = null;
-        final panel = sheet(), before = _beforeResize;
+        final panel = sheet?.call(), before = _beforeResize;
         _beforeResize = null;
         if (panel == null) return;
         // A pan keeps the current slide running as the panel tracks the viewport.
@@ -215,7 +215,7 @@ class PopupKeyboardViewport {
       dispose();
       return;
     }
-    if (_slide != null && sheet() == null) {
+    if (_slide != null && sheet?.call() == null) {
       _slide!.cancel();
       _slide = null;
     }
@@ -224,7 +224,7 @@ class PopupKeyboardViewport {
     if (_stop != null || view.visualViewport == null) return;
     _stop = _KeyboardViewport.follow(view, (size, _, event) {
       final next = (inset: _inset(view, size, 0), height: size.height.round());
-      final panel = sheet(), previous = _size;
+      final panel = sheet?.call(), previous = _size;
       final insetChanged = previous != null && previous.inset != next.inset;
       if (panel != null && (event == 'focusin' || insetChanged)) {
         if (insetChanged && previous.height != next.height) {

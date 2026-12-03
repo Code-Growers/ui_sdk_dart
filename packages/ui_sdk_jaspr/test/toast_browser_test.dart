@@ -8,7 +8,61 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'viewport_fixture.dart';
+
 void main() {
+  testClient(
+    'placed toasts follow the visible bottom while top and inline regions keep their positions',
+    (tester) async {
+      final measure = overrideVisualViewport();
+      final queue = Toaster()..show('Saved', persistent: true);
+      tester.pumpComponent(
+        div([
+          SdkToastRegion(
+            id: 'top',
+            toaster: queue,
+            side: ToastSide.top,
+            placed: true,
+          ),
+          SdkToastRegion(id: 'bottom', toaster: queue, placed: true),
+          SdkToastRegion(id: 'inline', toaster: queue),
+        ]),
+      );
+      await pumpEventQueue();
+      web.HTMLElement region(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      final bottom = region('bottom'),
+          top = region('top'),
+          inline = region('inline');
+      final initial = bottom.getBoundingClientRect().bottom,
+          upper = top.getBoundingClientRect().top,
+          flow = inline.getBoundingClientRect().top;
+      for (final (height, offset, scale, inset) in [
+        (180, 0, 1.0, 180),
+        (180, 40, 1.0, 140),
+        (180, 40, 2.0, 0),
+        (0, 0, 1.0, 0),
+      ]) {
+        measure(height, offset, scale: scale);
+        await pumpEventQueue();
+        expect(
+          bottom.getBoundingClientRect().bottom,
+          closeTo(initial - inset, 1),
+        );
+        expect(top.getBoundingClientRect().top, upper);
+        expect(inline.getBoundingClientRect().top, flow);
+        for (final element in [bottom, top, inline]) {
+          expect(element.hasAttribute('data-keyboard'), inset > 0);
+          expect(
+            element.style.getPropertyValue('--keyboard-inset'),
+            '${inset}px',
+          );
+          expect(element.style.getPropertyValue('--toast-count'), '1');
+        }
+      }
+    },
+  );
+
   testClient(
     'a placed toast can receive focus over a modal and Escape does not dismiss the dialog',
     (tester) async {
@@ -33,9 +87,9 @@ void main() {
       final root = web.document.getElementById('persistent-toasts')!;
       expect(root.matches(':popover-open'), true);
       expect(panel.matches(':popover-open'), true);
-      final toast =
-          web.document.getElementById('persistent-toasts-$id')
-              as web.HTMLElement;
+      final toast = web.document.getElementById(
+        'persistent-toasts-$id',
+      ) as web.HTMLElement;
       toast.focus();
       expect(web.document.activeElement, toast);
       toast.dispatchEvent(
@@ -58,37 +112,38 @@ void main() {
     },
   );
 
-  testClient('stack measurement and inert exit follow CSS animation completion', (
-    tester,
-  ) async {
-    final q = Toaster(), first = q.show('Older', persistent: true);
-    q.show('Newer', persistent: true);
-    tester.pumpComponent(
-      div([
-        Component.element(
-          tag: 'style',
-          children: [
-            Component.text(
-              '@keyframes toast-out {from{opacity:1}to{opacity:0}} [data-toast]{height:30px} [data-leaving]{animation:toast-out 1s}',
-            ),
-          ],
-        ),
-        SdkToastRegion(id: 'alerts', toaster: q),
-      ]),
-    );
-    await pumpEventQueue();
-    final root = web.document.getElementById('alerts') as web.HTMLElement;
-    final older =
-        web.document.getElementById('alerts-$first') as web.HTMLElement;
-    expect(root.style.getPropertyValue('--toast-count'), '2');
-    expect(older.style.getPropertyValue('--toast-offset'), '30px');
-    q.dismiss(first);
-    await pumpEventQueue();
-    expect(older.isConnected, true);
-    expect(older.hasAttribute('inert'), true);
-    expect(root.style.getPropertyValue('--toast-count'), '1');
-    older.getAnimations().toDart.single.finish();
-    await Future<void>.delayed(const Duration(milliseconds: 40));
-    expect(older.isConnected, false);
-  });
+  testClient(
+    'stack measurement and inert exit follow CSS animation completion',
+    (tester) async {
+      final q = Toaster(), first = q.show('Older', persistent: true);
+      q.show('Newer', persistent: true);
+      tester.pumpComponent(
+        div([
+          Component.element(
+            tag: 'style',
+            children: [
+              Component.text(
+                '@keyframes toast-out {from{opacity:1}to{opacity:0}} [data-toast]{height:30px} [data-leaving]{animation:toast-out 1s}',
+              ),
+            ],
+          ),
+          SdkToastRegion(id: 'alerts', toaster: q),
+        ]),
+      );
+      await pumpEventQueue();
+      final root = web.document.getElementById('alerts') as web.HTMLElement;
+      final older =
+          web.document.getElementById('alerts-$first') as web.HTMLElement;
+      expect(root.style.getPropertyValue('--toast-count'), '2');
+      expect(older.style.getPropertyValue('--toast-offset'), '30px');
+      q.dismiss(first);
+      await pumpEventQueue();
+      expect(older.isConnected, true);
+      expect(older.hasAttribute('inert'), true);
+      expect(root.style.getPropertyValue('--toast-count'), '1');
+      older.getAnimations().toDart.single.finish();
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(older.isConnected, false);
+    },
+  );
 }

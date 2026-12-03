@@ -4,6 +4,7 @@ import 'dialog_layer.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'disclosure_panel.dart' show waitForExitMotion;
 import 'shortcuts.dart';
+import 'viewport.dart' show PopupKeyboardViewport;
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -39,6 +40,7 @@ class SdkToastRegion extends StatefulComponent {
 
 class _Region extends State<SdkToastRegion> {
   late ToastRegionController region;
+  late final keyboard = PopupKeyboardViewport(() => setState(() {}));
   final observation = ValueObservationBinding<List<String>>();
   void Function()? releaseLayer;
   void syncLayer() {
@@ -151,6 +153,7 @@ class _Region extends State<SdkToastRegion> {
 
   @override
   void dispose() {
+    keyboard.dispose();
     releaseLayer?.call();
     observation.dispose();
     region.dispose();
@@ -376,25 +379,34 @@ class _Region extends State<SdkToastRegion> {
       label: component.label,
     );
     final w = component, toasts = region.visible;
-    if (kIsWeb)
+    if (kIsWeb) {
+      keyboard.update(true);
       context.binding.addPostFrameCallback(() {
         syncLayer();
         observe();
       });
+    }
     return div(
       id: w.id,
       attributes: {
         'data-slot': 'toast-region',
-        if (w.placed) ...{
-          'popover': 'manual',
-          'style':
-              'position:fixed;inset:auto;margin:0;padding:0;border:0;background:transparent;${w.side.name}:0;'
-              '${switch (w.align) {
-                ToastAlign.start => "inset-inline-start:0",
-                ToastAlign.end => "inset-inline-end:0",
-                ToastAlign.center => "inset-inline:0;margin-inline:auto",
-              }}',
-        },
+        if (keyboard.covered) 'data-keyboard': '',
+        if (w.placed) 'popover': 'manual',
+        if (w.placed || keyboard.css.isNotEmpty)
+          'style': [
+            keyboard.css,
+            if (w.placed) ...[
+              'position:fixed;inset:auto;margin:0;padding:0;border:0;background:transparent;max-width:100vw',
+              w.side == ToastSide.top ? 'top:env(safe-area-inset-top,0px)' : 'bottom:calc(var(--keyboard-inset,0px) + env(safe-area-inset-bottom,0px))',
+              switch (w.align) {
+                ToastAlign.start =>
+                  'inset-inline-start:env(safe-area-inset-left,0px)',
+                ToastAlign.end =>
+                  'inset-inline-end:env(safe-area-inset-right,0px)',
+                ToastAlign.center => 'inset-inline:0;margin-inline:auto',
+              },
+            ],
+          ].join(';'),
         'data-side': w.side.name,
         'data-align': w.align.name,
         if (toasts.isNotEmpty) ...{

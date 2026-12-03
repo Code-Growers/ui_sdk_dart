@@ -11,37 +11,7 @@ import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
-@JS('Object.defineProperty')
-external JSObject _define(JSObject obj, JSString key, JSObject descriptor);
-@JS('Reflect.deleteProperty')
-external bool _remove(JSObject obj, JSString key);
-
-void Function(int, int, {double scale}) _viewportFixture() {
-  final visual = web.window.visualViewport!, height = web.window.innerHeight;
-  void measure(int covered, int offset, {double scale = 1}) {
-    for (final entry in {
-      'height': height - covered,
-      'offsetTop': offset,
-      'scale': scale,
-    }.entries) {
-      _define(
-        visual,
-        entry.key.toJS,
-        {'configurable': true, 'value': entry.value}.jsify()! as JSObject,
-      );
-    }
-    visual.dispatchEvent(web.Event('resize'));
-  }
-
-  addTearDown(() {
-    for (final key in ['height', 'offsetTop', 'scale']) {
-      _remove(visual, key.toJS);
-    }
-    visual.dispatchEvent(web.Event('resize'));
-  });
-  measure(0, 0);
-  return measure;
-}
+import 'viewport_fixture.dart';
 
 Future<void> _frame() {
   final frame = Completer<void>();
@@ -53,7 +23,7 @@ void main() {
   testClient(
     'sheet keyboard motion retargets from the drawn position and keeps running during a pan',
     (tester) async {
-      final measure = _viewportFixture();
+      final measure = overrideVisualViewport();
       final key = 'matchMedia'.toJS;
       final original = globalContext.getProperty<JSFunction>(key);
       addTearDown(() => globalContext.setProperty(key, original));
@@ -135,11 +105,7 @@ void main() {
     testClient(
       'focused fields stay visible inside a scrollable ${drawer ? "drawer" : "dialog sheet"}',
       (tester) async {
-        final visual = web.window.visualViewport!;
-        addTearDown(() {
-          _remove(visual, 'height'.toJS);
-          visual.dispatchEvent(web.Event('resize'));
-        });
+        final measure = overrideVisualViewport();
         web.HTMLElement el(String id) =>
             web.document.getElementById(id) as web.HTMLElement;
         final contents = div(
@@ -220,13 +186,7 @@ void main() {
         }
         await checkVisible();
         final before = list.scrollTop;
-        _define(
-          visual,
-          'height'.toJS,
-          {'configurable': true, 'value': web.window.innerHeight - 100}.jsify()!
-              as JSObject,
-        );
-        visual.dispatchEvent(web.Event('resize'));
+        measure(100, 0);
         await pumpEventQueue();
         await checkVisible();
         expect(list.scrollTop, greaterThan(before));
@@ -246,7 +206,7 @@ void main() {
       'the $family sheet follows the visible bottom through keyboard resize and pan',
       (tester) async {
         final height = web.window.innerHeight;
-        final measure = _viewportFixture();
+        final measure = overrideVisualViewport();
         final dialog = DialogController<void, void>();
         final popover = PopoverController<void, void>();
         final menu = SdkMenuController(const [MenuEntry('one', 'One')]);

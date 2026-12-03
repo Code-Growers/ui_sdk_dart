@@ -112,7 +112,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   bool freeScroll = false;
   bool attached = false;
   final touches = <int>{};
-  bool caughtSpring = false, draggedSpring = false;
+  bool caughtSpring = false, draggedSpring = false, userDragged = false;
 
   void startTouch(PointerDownEvent event) {
     if (event.kind != PointerDeviceKind.touch || !touches.add(event.pointer))
@@ -202,14 +202,20 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       caughtSpring = false;
       draggedSpring = true;
     }
-    if (n is ScrollStartNotification && n.dragDetails != null) {
-      spring.stop();
-      c.pause(CarouselPause.drag, true);
+    if (n is ScrollStartNotification) {
+      userDragged = n.dragDetails != null;
+      if (userDragged) {
+        spring.stop();
+        c.pause(CarouselPause.drag, true);
+      }
     }
+    if (n is ScrollUpdateNotification && n.dragDetails != null)
+      userDragged = true;
     if (n is ScrollEndNotification && !spring.moving && !caughtSpring) {
       final owner = c, revision = pageRevision;
       final interrupted = draggedSpring;
-      draggedSpring = false;
+      final reason = userDragged ? CarouselReason.swipe : CarouselReason.scroll;
+      userDragged = draggedSpring = false;
       final offset = n.metrics.pixels, extent = n.metrics.viewportDimension;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || c != owner) return;
@@ -218,13 +224,18 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
         final loop = loopMotion;
         final target =
             loop?.catchAt(offset, extent) ??
-            c.pageAfterScroll(offset, extent, interrupted: interrupted);
+            c.pageAfterScroll(
+              offset,
+              extent,
+              interrupted: interrupted,
+              reason: reason,
+            );
         final before = c.page;
         final rotated = c.offsetAfterRotation(target, offset);
         nativeSettlement = true;
         freeScroll = c.dragFree || loop != null;
         try {
-          if (target != before) c.go(target, reason: CarouselReason.drag);
+          if (target != before) c.go(target, reason: reason);
         } finally {
           nativeSettlement = freeScroll = false;
         }
@@ -564,7 +575,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     inView = null;
     focusedSlide = null;
     pendingFocus = null;
-    caughtSpring = draggedSpring = false;
+    caughtSpring = draggedSpring = userDragged = false;
     cancelLoopFrame();
     loopMotion = null;
     spring.stop();

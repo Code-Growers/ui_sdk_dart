@@ -925,10 +925,11 @@ void main() {
             }).toJS,
           );
         }
-        final completed = <int>[];
+        final completed = <int>[], reasons = <CarouselReason?>[];
         final c = CarouselController(
           slideCount: 4,
           onPageChangeComplete: completed.add,
+          onPageChange: (event) => reasons.add(event.reason),
         );
         tester.pumpComponent(
           div(
@@ -966,6 +967,14 @@ void main() {
         view.dispatchEvent(web.Event('scrollend'));
         await pumpEventQueue();
         expect(completed, [1]);
+        expect(reasons, [CarouselReason.swipe]);
+        view.scrollLeft = view.clientWidth * 3.0;
+        view.dispatchEvent(web.Event('scroll'));
+        if (native) view.dispatchEvent(web.Event('scrollend'));
+        await Future<void>.delayed(const Duration(milliseconds: 180));
+        expect(c.page, 3);
+        expect(completed, [1, 3]);
+        expect(reasons, [CarouselReason.swipe, CarouselReason.scroll]);
       },
     );
   }

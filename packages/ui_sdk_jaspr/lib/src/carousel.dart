@@ -67,12 +67,13 @@ class _Carousel extends State<SdkCarousel> {
   Timer? settled;
   bool supportsScrollEnd = false,
       touching = false,
+      touched = false,
       caughtSpring = false,
       scrolled = false,
       restMissed = false;
   void cancelSettlement() {
     settled?.cancel();
-    scrolled = restMissed = false;
+    touched = scrolled = restMissed = false;
   }
 
   int pageRevision = 0;
@@ -582,7 +583,7 @@ class _Carousel extends State<SdkCarousel> {
 
   void touchStart() {
     if (c.disabled || touching) return;
-    touching = true;
+    touched = touching = true;
     if (spring.moving) {
       caughtSpring = true;
       stopSpring();
@@ -606,6 +607,9 @@ class _Carousel extends State<SdkCarousel> {
       restMissed = true;
       return;
     }
+    final reason = touched || caughtSpring
+        ? CarouselReason.swipe
+        : CarouselReason.scroll;
     cancelSettlement();
     if (!mounted || extent == 0 || viewport == null) return;
     // A resize can scroll the track before its observer has positioned the
@@ -620,13 +624,18 @@ class _Carousel extends State<SdkCarousel> {
         : viewport!.scrollLeft.abs();
     final target =
         loopMotion?.catchAt(offset, extent) ??
-        c.pageAfterScroll(offset, extent, interrupted: caughtSpring);
+        c.pageAfterScroll(
+          offset,
+          extent,
+          interrupted: caughtSpring,
+          reason: reason,
+        );
     if (caughtSpring) {
       caughtSpring = false;
       if (target != c.page) {
         freeScroll = true;
         try {
-          c.go(target, reason: CarouselReason.drag);
+          c.go(target, reason: reason);
         } finally {
           freeScroll = false;
         }
@@ -648,7 +657,7 @@ class _Carousel extends State<SdkCarousel> {
       freeScroll = c.dragFree;
       nativeSettlement = true;
       try {
-        c.go(target, reason: CarouselReason.drag);
+        c.go(target, reason: reason);
       } finally {
         nativeSettlement = freeScroll = false;
       }
@@ -870,6 +879,9 @@ class _Carousel extends State<SdkCarousel> {
                   'click': (event) => pressEdgeSlide(event as web.MouseEvent),
                   'dragstart': (event) {
                     if (pointerDrag.pressed) event.preventDefault();
+                  },
+                  'wheel': (_) {
+                    if (!touching) touched = false;
                   },
                   'scroll': (_) => scroll(),
                   'scrollend': (_) {

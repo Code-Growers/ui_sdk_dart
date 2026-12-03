@@ -1,4 +1,4 @@
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, PointerScrollEvent;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -729,31 +729,50 @@ void main() {
         .position;
     expect(position.pixels, 210);
   });
-  testWidgets('buttons and native drag reach the matching page', (
-    tester,
-  ) async {
-    final c = CarouselController(slideCount: 3);
-    await tester.pumpWidget(
-      WidgetsApp(
-        color: const Color(0xffffffff),
-        builder: (_, __) => Center(
-          child: SizedBox(
-            width: 300,
-            child: SdkCarousel(
-              label: 'Artifacts',
-              controller: c,
-              slideBuilder: (i) => Text('Artifact $i'),
+  testWidgets(
+    'buttons, swipes and wheel scrolling report their page change reason',
+    (tester) async {
+      final reasons = <CarouselReason?>[];
+      final c = CarouselController(
+        slideCount: 3,
+        onPageChange: (event) => reasons.add(event.reason),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, __) => Center(
+            child: SizedBox(
+              width: 300,
+              child: SdkCarousel(
+                label: 'Artifacts',
+                controller: c,
+                slideBuilder: (i) => Text('Artifact $i'),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(c.page, 1);
-    await tester.drag(find.byType(PageView), const Offset(-255, 0));
-    await tester.pumpAndSettle();
-    expect(c.page, 2);
-    await tester.pumpWidget(const SizedBox());
-  });
+      );
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(c.page, 1);
+      await tester.drag(find.byType(PageView), const Offset(-255, 0));
+      await tester.pumpAndSettle();
+      expect(c.page, 2);
+      final viewport = find.byType(PageView);
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: tester.getCenter(viewport),
+          scrollDelta: const Offset(-600, 0),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(c.page, 0);
+      expect(reasons, [
+        CarouselReason.next,
+        CarouselReason.swipe,
+        CarouselReason.scroll,
+      ]);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

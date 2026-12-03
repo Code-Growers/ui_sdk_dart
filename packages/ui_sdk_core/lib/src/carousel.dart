@@ -19,6 +19,10 @@ enum CarouselReason {
   focus,
   toggle,
   imperative,
+  scroll;
+
+  /// Touch swipes and mouse or pen drags share the same page-change reason.
+  static const swipe = drag;
 }
 
 enum CarouselPause { hover, hidden, offscreen, touch, drag }
@@ -386,13 +390,15 @@ class CarouselController with ControllerNotifications {
     return (after + offset - before).clamp(0.0, track.maxScroll);
   }
 
-  /// A caught spring can rest several pages from its requested destination.
+  /// Native scrolling and interrupted springs may rest several pages away.
   int pageAfterScroll(
     double offset,
     double extent, {
     bool interrupted = false,
+    CarouselReason reason = CarouselReason.drag,
   }) {
-    final allowSkip = skipSnaps || interrupted;
+    final allowSkip =
+        skipSnaps || interrupted || reason == CarouselReason.scroll;
     if (_loopTrack case final track?) {
       final first = track.firstFor(page);
       var best = page;
@@ -408,7 +414,7 @@ class CarouselController with ControllerNotifications {
       return best;
     }
     if (!rotatesTrack)
-      return nearestPage(offset, extent, interrupted: interrupted);
+      return nearestPage(offset, extent, interrupted: allowSkip);
     final physical = extent > 0
         ? (offset / extent).round().clamp(0, pageCount - 1)
         : 1;

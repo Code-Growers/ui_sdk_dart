@@ -1,3 +1,4 @@
+import 'dart:async' show Timer;
 import 'dart:math' as math;
 
 import 'package:universal_web/js_interop.dart';
@@ -83,8 +84,8 @@ int _inset(web.Window view, _Size size, int keyboard) {
 }
 
 class _KeyboardViewport {
-  _KeyboardViewport(this.view) {
-    keyboard = _height(_measure(view));
+  _KeyboardViewport(this.view, _Size initial) {
+    keyboard = _height(initial);
     view.visualViewport?.addEventListener('resize', event);
     view.visualViewport?.addEventListener('scroll', event);
     view.addEventListener('resize', event);
@@ -125,8 +126,16 @@ class _KeyboardViewport {
     }
   }).toJS;
 
-  static void Function() follow(web.Window view, _Listener listener) {
-    final source = _windows.putIfAbsent(view, () => _KeyboardViewport(view));
+  static void Function() follow(
+    web.Window view,
+    _Listener listener, {
+    _Size? initial,
+  }) {
+    final size = initial ?? _measure(view);
+    final source = _windows.putIfAbsent(
+      view,
+      () => _KeyboardViewport(view, size),
+    );
     source.listeners.add(listener);
     void stop() {
       if (!source.listeners.remove(listener) || source.listeners.isNotEmpty)
@@ -140,13 +149,23 @@ class _KeyboardViewport {
     }
 
     try {
-      listener(_measure(view), source.keyboard, '');
+      listener(size, source.keyboard, '');
     } catch (_) {
       stop();
       rethrow;
     }
     return stop;
   }
+}
+
+final _openingViewport = Expando<_Size>();
+
+// Read before a controlled dialog renders or locks scrolling. Content in the
+// page flow can temporarily change the layout viewport during that render.
+void measureOpeningViewport(web.Window view) {
+  if (view.visualViewport == null || _openingViewport[view] != null) return;
+  _openingViewport[view] = _measure(view);
+  Timer.run(() => _openingViewport[view] = null);
 }
 
 // iPadOS desktop mode reports a Mac but still has a touch keyboard.
@@ -257,7 +276,19 @@ class PopupKeyboardViewport {
     if (_deferred && moving?.call() != true) _afterLayout();
     final view = web.window;
     if (_stop != null) return;
+    final early = _openingViewport[view];
+    // An already-covered viewport needs a fresh read: the keyboard may have
+    // moved between the open request and the first rendered panel.
+    final initial =
+        early != null &&
+            early.layoutHeight - early.offsetTop - early.height <= 1
+        ? early
+        : null;
     _stop = _KeyboardViewport.follow(view, (size, _, event) {
+      if (event == 'focusin' || event == 'focusout') {
+        if (event == 'focusin' && sheet?.call() != null) _afterLayout();
+        return;
+      }
       final inset = _inset(view, size, 0);
       final next = (
         inset: inset,
@@ -267,8 +298,8 @@ class PopupKeyboardViewport {
       );
       final panel = sheet?.call(), previous = _size;
       final insetChanged = previous != null && previous.inset != next.inset;
-      if (panel != null && (event == 'focusin' || insetChanged)) {
-        if (insetChanged && previous.height != next.height) {
+      if (panel != null && insetChanged) {
+        if (previous.height != next.height) {
           _beforeResize ??= (
             panel: panel,
             top: panel.getBoundingClientRect().top,
@@ -280,7 +311,7 @@ class PopupKeyboardViewport {
       _size = next;
       // The first measurement is synchronous within the current build.
       if (event.isNotEmpty) changed();
-    });
+    }, initial: initial);
   }
 
   void dispose() {

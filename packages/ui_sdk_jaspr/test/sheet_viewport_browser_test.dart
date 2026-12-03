@@ -25,6 +25,48 @@ external JSObject _define(JSObject obj, JSString key, JSObject descriptor);
 external bool _remove(JSObject obj, JSString key);
 
 void main() {
+  for (final initialInset in [0, 100]) {
+    testClient(
+      'controlled sheet measures the viewport before render (initial inset $initialInset)',
+      (tester) async {
+        final measure = overrideVisualViewport();
+        final height = web.window.innerHeight;
+        final visual = web.window.visualViewport!;
+        final dialog = DialogController<void, void>(controlledOpen: false);
+        tester.pumpComponent(
+          SdkDialog<void, void>(
+            id: 'measured',
+            title: 'Edit',
+            controller: dialog,
+            presentation: PopupPresentation.sheet,
+            content: (_) => input(),
+          ),
+        );
+        await pumpEventQueue();
+        measure(initialInset, 0);
+        dialog.syncOpen(true);
+        // The owner renders other content in this task, before the popup mounts.
+        _define(
+          visual,
+          'height'.toJS,
+          {'configurable': true, 'value': height - 160}.jsify()! as JSObject,
+        );
+        await pumpEventQueue();
+        final panel =
+            web.document.getElementById('measured') as web.HTMLDialogElement;
+        expect(panel.open, isTrue);
+        expect(
+          panel.style.getPropertyValue('--keyboard-inset'),
+          initialInset == 0 ? '0px' : '160px',
+        );
+        measure(140, 0);
+        await pumpEventQueue();
+        expect(panel.style.getPropertyValue('--keyboard-inset'), '140px');
+        dialog.syncOpen(false);
+      },
+    );
+  }
+
   for (final (platform, points, intercept) in [
     ('iPhone', 5, true),
     ('MacIntel', 5, true),

@@ -8,7 +8,11 @@ import 'popup_focus.dart';
 import 'dom_tree.dart';
 import 'document_scroll_lock.dart';
 import 'viewport.dart'
-    show PopupKeyboardViewport, focusSheetFieldOnTouch, usesIOSTouchFocus;
+    show
+        PopupKeyboardViewport,
+        focusSheetFieldOnTouch,
+        measureOpeningViewport,
+        usesIOSTouchFocus;
 import 'primitive.dart' show SdkObservationScope;
 
 import 'dart:async';
@@ -294,6 +298,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (changed && kIsWeb) {
       final revision = ++transition;
       if (c.isOpen) {
+        measureOpeningViewport(web.window);
         PopupFocusOrder.opened();
         exiting = false;
         presentation();
@@ -325,6 +330,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (kIsWeb)
       web.document.addEventListener('pointerdown', outsideNonmodal, true.toJS);
     if (kIsWeb && c.isOpen) {
+      measureOpeningViewport(web.window);
       PopupFocusOrder.opened();
       presentation();
       wasOpen = true;
@@ -349,7 +355,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       c.bindParent(parent);
       c.addListener(changed);
       wasOpen = c.isOpen;
-      if (kIsWeb && wasOpen) PopupFocusOrder.opened();
+      if (kIsWeb && wasOpen) {
+        measureOpeningViewport(web.window);
+        PopupFocusOrder.opened();
+      }
       context.binding.addPostFrameCallback(applyNative);
     }
   }

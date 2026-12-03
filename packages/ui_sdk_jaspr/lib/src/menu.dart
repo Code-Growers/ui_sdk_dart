@@ -10,7 +10,12 @@ import 'shortcuts.dart'
 import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
 import 'document_scroll_lock.dart';
 import 'controller_view.dart';
-import 'dom_tree.dart' show canUsePopupTrigger, composedClosest;
+import 'dom_tree.dart'
+    show
+        canUsePopupTrigger,
+        composedClosest,
+        isPopupFormSubmitter,
+        submitPopupForm;
 import 'primitive.dart';
 
 import 'package:jaspr/dom.dart';
@@ -663,6 +668,7 @@ class _Menu extends State<SdkMenu> {
   void key(web.Event event) {
     final e = event as web.KeyboardEvent;
     if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    if ((e.key == 'Enter' || e.key == ' ') && isPopupFormSubmitter(e)) return;
     final rtl =
         web.window.getComputedStyle(e.currentTarget as web.Element).direction ==
         'rtl';
@@ -916,6 +922,14 @@ class _Menu extends State<SdkMenu> {
       },
     },
     events: {
+      if (c.open)
+        'submit': (event) => submitPopupForm<String>(event, (value) {
+          if (depth == 0) {
+            c.close(value: value, reason: MenuReason.closePress);
+          } else if (depth <= c.path.length) {
+            c.address(depth - 1, c.path[depth - 1], focusOnly: true);
+          }
+        }),
       if (component.container != null)
         'focusout': (event) {
           final next = (event as web.FocusEvent).relatedTarget;
@@ -1071,7 +1085,8 @@ class _Menu extends State<SdkMenu> {
             pointer.leave(depth, id, popupPointerPosition(e));
         },
         'click': (event) => withChangeSource(buttonActivationSource(event), () {
-          if (c.address(depth, e.id)) c.choose(e.id);
+          if (!isPopupFormSubmitter(event) && c.address(depth, e.id))
+            c.choose(e.id);
         }),
       },
       [

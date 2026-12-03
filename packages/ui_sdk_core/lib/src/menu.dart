@@ -70,6 +70,7 @@ enum MenuReason {
   triggerHover,
   triggerRelease,
   contextTrigger,
+  closePress,
   swipe,
   item,
   shortcut,

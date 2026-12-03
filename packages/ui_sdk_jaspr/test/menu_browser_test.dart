@@ -10,6 +10,61 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'submitting a menu form closes its own level without activating its command',
+    (tester) async {
+      final actions = <String>[];
+      final c = SdkMenuController(const [
+        MenuEntry(
+          'sub',
+          'Options',
+          kind: MenuEntryKind.submenu,
+          children: [MenuEntry('nested', 'Nested choice')],
+        ),
+        MenuEntry('root', 'Root choice'),
+      ], onAction: actions.add);
+      tester.pumpComponent(
+        SdkMenu(
+          id: 'form-menu',
+          label: 'Choices',
+          controller: c,
+          itemBuilder: (entry, _, _) => entry.kind == MenuEntryKind.submenu
+              ? .text(entry.label)
+              : Component.element(
+                  tag: 'form',
+                  attributes: {'method': 'dialog'},
+                  children: [
+                    button(
+                      id: 'submit-${entry.id}',
+                      type: ButtonType.submit,
+                      attributes: {'value': entry.id},
+                      [.text(entry.label)],
+                    ),
+                  ],
+                ),
+        ),
+      );
+      await pumpEventQueue();
+      final result = c.show();
+      await pumpEventQueue();
+      c.enter('sub');
+      await pumpEventQueue();
+      web.HTMLButtonElement control(String id) =>
+          web.document.getElementById('submit-$id') as web.HTMLButtonElement;
+      control('nested').click();
+      await pumpEventQueue();
+      expect((c.open, c.active), (true, 'sub'));
+      expect(c.path, isEmpty);
+      expect(web.document.activeElement?.id, 'form-menu-entry-sub');
+      control('root').click();
+      await pumpEventQueue();
+      expect(c.open, isFalse);
+      final closed = await result;
+      expect((closed.reason, closed.value), (MenuReason.closePress, 'root'));
+      expect(actions, isEmpty);
+    },
+  );
+
+  testClient(
     'closing returns to the previous input and preserves focus moved by a menu item',
     (tester) async {
       web.HTMLElement el(String id) =>

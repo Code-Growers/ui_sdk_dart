@@ -64,6 +64,28 @@ web.Element? composedClosest(web.Element element, String selector) {
   return null;
 }
 
+bool _dialogMethod(web.HTMLFormElement form, web.Element? submitter) =>
+    (submitter?.getAttribute('formmethod') ?? form.getAttribute('method'))
+        ?.toLowerCase() ==
+    'dialog';
+
+/// Leaves activation of an embedded submit button to its dialog form.
+bool isPopupFormSubmitter(web.Event event) {
+  final target = event.target;
+  if (target == null || !target.isA<web.Element>()) return false;
+  final control = composedClosest(target as web.Element, 'button,input');
+  if (control == null) return false;
+  web.HTMLFormElement? form;
+  if (control.isA<web.HTMLButtonElement>()) {
+    final button = control as web.HTMLButtonElement;
+    if (button.type == 'submit') form = button.form;
+  } else {
+    final input = control as web.HTMLInputElement;
+    if (input.type == 'submit' || input.type == 'image') form = input.form;
+  }
+  return form != null && _dialogMethod(form, control);
+}
+
 /// A form with method="dialog" asks the nearest popup to close. Intercept
 /// native submission so a controlled or vetoed close keeps the same surface.
 /// Nonempty submitter values are returned when [R] accepts a string.
@@ -74,9 +96,7 @@ void submitPopupForm<R>(web.Event event, void Function(R? value) close) {
   final submitter = event.isA<web.SubmitEvent>()
       ? (event as web.SubmitEvent).submitter
       : null;
-  final method =
-      submitter?.getAttribute('formmethod') ?? form.getAttribute('method');
-  if (method?.toLowerCase() != 'dialog' ||
+  if (!_dialogMethod(form, submitter) ||
       composedClosest(form, 'dialog,[popover],[data-slot=menu-content]') !=
           event.currentTarget)
     return;

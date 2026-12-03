@@ -573,7 +573,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       if (!mounted || !top || version != revision || owner != c) return;
       final doc = web.document;
       if (inside(doc.activeElement)) return;
-      if (outsideFrameOnly && focusedPopupElement(doc)?.tagName != 'IFRAME')
+      if (outsideFrameOnly &&
+          deepFocusedElement(doc.activeElement)?.tagName != 'IFRAME')
         return;
       InputSource.run(event, () => c.close(reason: PopupReason.focusOut));
     });

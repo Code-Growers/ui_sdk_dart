@@ -179,7 +179,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (!c.isOpen || component.modal || component.trapFocus || c.alert) return;
     final el = element;
     if (el == null || !el.open || !DialogLayer.allowsInteraction(el)) return;
-    final active = focusedPopupElement(el.ownerDocument!);
+    final active = deepFocusedElement(el.ownerDocument!.activeElement);
     if (active == null) return;
     if (active.getAttribute('data-dialog-trigger') == component.id) {
       flowPopupTab(event, el, active as web.HTMLElement);

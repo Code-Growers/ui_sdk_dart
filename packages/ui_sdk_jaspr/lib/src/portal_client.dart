@@ -1,3 +1,5 @@
+import 'dom_tree.dart' show deepFocusedElement, composedParent;
+
 import 'package:jaspr/client.dart';
 import 'package:jaspr/dom.dart';
 import 'package:universal_web/js_interop.dart';
@@ -82,7 +84,12 @@ class _PortalState extends State<SdkPortal> {
     final first = root is DomRenderFragment ? root.firstChildNode : root.node;
     final last = root is DomRenderFragment ? root.lastChildNode : root.node;
     for (var node = first; node != null; node = node.nextSibling) {
-      if (node.contains(active)) return active as web.HTMLElement;
+      if (node.contains(active)) {
+        final focused = deepFocusedElement(active);
+        return focused != null && focused.isA<web.HTMLElement>()
+            ? focused as web.HTMLElement
+            : null;
+      }
       if (node == last) break;
     }
     return null;
@@ -96,12 +103,20 @@ class _PortalState extends State<SdkPortal> {
       context.binding.addPostFrameCallback(() {
         if (!mounted || renderedTarget != destination) return;
         component.onMount?.call();
-        final active = web.document.activeElement;
-        if (focus?.isConnected == true &&
-            (active == null ||
-                active == web.document.body ||
-                active != focus && active.contains(focus))) {
-          focus!.focus(web.FocusOptions(preventScroll: true));
+        if (focus?.isConnected != true) return;
+        final active = deepFocusedElement(web.document.activeElement);
+        if (active == focus) return;
+        // A popup can focus its container while moving. Respect focus that
+        // has already moved to a different control, including a shadow sibling.
+        for (
+          web.Element? node = focus;
+          node != null;
+          node = composedParent(node)
+        ) {
+          if (active == null || node == active) {
+            focus!.focus(web.FocusOptions(preventScroll: true));
+            return;
+          }
         }
       });
     }
@@ -116,7 +131,9 @@ class _PortalState extends State<SdkPortal> {
         [_RemoteRoot(destination, content)],
       );
     }
-    return content;
+    // The local parent stays in its own slot when the keyed content moves
+    // out and back across the remote root.
+    return Builder(builder: (_) => content);
   }
 }
 

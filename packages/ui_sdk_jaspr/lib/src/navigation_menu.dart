@@ -3,7 +3,7 @@ import 'disclosure_panel.dart';
 import 'portal.dart';
 import 'popup_geometry.dart';
 import 'popup_focus.dart';
-import 'dom_tree.dart' show composedClosest;
+import 'dom_tree.dart' show composedClosest, deepFocusedElement;
 import 'primitive.dart' show SdkObservationScope;
 import 'selection_indicator.dart';
 
@@ -99,7 +99,7 @@ class _Navigation extends State<SdkNavigationMenu> {
     final trigger = web.document.getElementById(id(value)) as web.HTMLElement?;
     if (trigger == null) return;
     final doc = shown.ownerDocument!;
-    final active = focusedPopupElement(doc);
+    final active = deepFocusedElement(doc.activeElement);
     final inside = popupTabStops(shown, active: active);
     if (inside.isEmpty) return;
     final scope =

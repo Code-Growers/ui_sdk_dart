@@ -105,14 +105,6 @@ List<web.HTMLElement> popupTabStops(
   ];
 }
 
-web.Element? focusedPopupElement(web.Document doc) {
-  var active = doc.activeElement;
-  while (active?.shadowRoot?.activeElement != null) {
-    active = active!.shadowRoot!.activeElement;
-  }
-  return active;
-}
-
 /// Tab events in an embedded document do not bubble out to its popup.
 class PopupFrameGuard {
   web.HTMLElement? _panel;
@@ -150,7 +142,7 @@ class PopupFrameGuard {
     final panel = _panel;
     if (panel == null) return;
     final doc = panel.ownerDocument!;
-    final active = focusedPopupElement(doc);
+    final active = deepFocusedElement(doc.activeElement);
     if (active == null ||
         !active.isA<web.HTMLIFrameElement>() ||
         active == _frame ||
@@ -219,7 +211,7 @@ bool flowPopupTab(
 ) {
   if (!_isTab(event) || trigger == null || !trigger.isConnected) return false;
   final doc = panel.ownerDocument!;
-  final active = focusedPopupElement(doc);
+  final active = deepFocusedElement(doc.activeElement);
   if (active == null) return false;
   if (active == trigger) {
     if (event.shiftKey) return false;
@@ -251,7 +243,7 @@ bool flowPopupTab(
 
 void trapPopupTab(web.KeyboardEvent event, web.HTMLElement panel) {
   if (!_isTab(event)) return;
-  final active = focusedPopupElement(panel.ownerDocument!);
+  final active = deepFocusedElement(panel.ownerDocument!.activeElement);
   if (active == null ||
       composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=
           panel)

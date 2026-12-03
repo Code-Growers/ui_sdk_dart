@@ -36,6 +36,14 @@ String typeaheadLabel(web.Element? element, String fallback) {
   return visible.isEmpty ? element.getAttribute('aria-label') ?? '' : visible;
 }
 
+/// Resolves focus inside open shadow roots, including nested custom editors.
+web.Element? deepFocusedElement(web.Element? active) {
+  while (active?.shadowRoot?.activeElement != null) {
+    active = active!.shadowRoot!.activeElement;
+  }
+  return active;
+}
+
 web.Element? activeElementInTree(web.Node node) {
   final root = node.getRootNode();
   return switch (root.nodeType) {

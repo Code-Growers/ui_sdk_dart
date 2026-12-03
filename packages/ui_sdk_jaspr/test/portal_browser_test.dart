@@ -533,6 +533,51 @@ void main() {
   );
 
   testClient(
+    'moving a portal retains the focused shadow editor unless its sibling takes focus',
+    (tester) async {
+      String? destination;
+      late void Function(String?) move;
+      web.HTMLInputElement? takeFocus;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            move = (target) => setState(() => destination = target);
+            return div([
+              div(id: 'one', []),
+              div(id: 'two', []),
+              SdkPortal(
+                container: destination,
+                onMount: () => takeFocus?.focus(),
+                child: Component.fragment([
+                  span([.text('Label')]),
+                  div(id: 'host', []),
+                ]),
+              ),
+            ]);
+          },
+        ),
+      );
+      await pumpEventQueue();
+      final host = web.document.getElementById('host')!;
+      final shadow = host.attachShadow(web.ShadowRootInit(mode: 'open'));
+      final editor = web.HTMLInputElement(), sibling = web.HTMLInputElement();
+      shadow.appendChild(editor);
+      shadow.appendChild(sibling);
+      editor.focus();
+      for (final target in ['#one', '#two', null]) {
+        move(target);
+        await pumpEventQueue();
+        expect(web.document.getElementById('host'), host);
+        expect(shadow.activeElement, editor);
+      }
+      takeFocus = sibling;
+      move('#one');
+      await pumpEventQueue();
+      expect(shadow.activeElement, sibling);
+    },
+  );
+
+  testClient(
     'a portal moves live controls between containers and removes only its own nodes',
     (tester) async {
       tester.pumpComponent(const _PortalFixture());

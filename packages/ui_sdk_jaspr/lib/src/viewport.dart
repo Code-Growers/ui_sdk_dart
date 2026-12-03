@@ -4,7 +4,8 @@ import 'dart:math' as math;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
-import 'dom_tree.dart' show composedClosest, composedParent, hasTreeFocus;
+import 'dom_tree.dart'
+    show composedClosest, composedParent, deepFocusedElement, hasTreeFocus;
 
 /// Visible viewport and on-screen keyboard measurements in CSS pixels.
 typedef ViewportState = ({
@@ -331,10 +332,7 @@ class PopupKeyboardViewport {
 // the page and a parent popup, keep their current scroll position.
 void _revealSheetFocus(web.Element sheet) {
   final view = sheet.ownerDocument?.defaultView;
-  var field = sheet.ownerDocument?.activeElement;
-  while (field?.shadowRoot?.activeElement != null) {
-    field = field!.shadowRoot!.activeElement;
-  }
+  final field = deepFocusedElement(sheet.ownerDocument?.activeElement);
   if (field == null || field == sheet || view == null) return;
   web.Element? area;
   for (web.Element? node = field; node != null; node = composedParent(node)) {

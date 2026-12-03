@@ -1,3 +1,4 @@
+import 'controller_form_field.dart';
 import 'editor_placeholder.dart';
 import 'primitive.dart' show SdkObservationScope;
 
@@ -203,9 +204,9 @@ class _InputState extends State<SdkInput> {
     final input = editorWidget(context);
     if (!widget.required && widget.validator == null && widget.onSaved == null)
       return input;
-    return FormField<String>(
+    return ControllerFormField<String>(
       key: field,
-      initialValue: widget.controller.initial,
+      readValue: () => widget.controller.value,
       enabled: !disabled,
       onSaved: (_) => widget.onSaved?.call(widget.controller.value),
       validator: (_) {
@@ -215,7 +216,7 @@ class _InputState extends State<SdkInput> {
           return widget.requiredMessage;
         return widget.validator?.call(value);
       },
-      onReset: () {
+      resetController: () {
         resetting = true;
         try {
           widget.controller.reset();
@@ -285,11 +286,11 @@ class _PasswordState extends State<SdkPasswordInput>
     final disabled = widget.disabled || SdkFieldSet.disabledOf(context);
     return ControllerView(
       controller: c,
-      builder: () => FormField<String>(
-        initialValue: c.initial,
+      builder: () => ControllerFormField<String>(
+        readValue: () => c.value,
         enabled: !disabled,
         onSaved: (_) => widget.onSaved?.call(c.value),
-        onReset: c.reset,
+        resetController: c.reset,
         validator: (_) =>
             !disabled && !widget.readOnly && widget.required && c.value.isEmpty
             ? widget.requiredMessage

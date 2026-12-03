@@ -1,3 +1,4 @@
+import 'controller_form_field.dart';
 import 'field.dart' show SdkFieldSet;
 import 'shortcuts.dart' show appleShortcuts, shortcutPress;
 import 'primitive.dart' show SdkObservationScope;
@@ -341,9 +342,9 @@ class _Editor extends State<SdkTokenInput> {
         widget.validator == null) {
       return input;
     }
-    return FormField<List<TokenInputSegment>>(
+    return ControllerFormField<List<TokenInputSegment>>(
       key: field,
-      initialValue: c.initialValue,
+      readValue: () => c.value,
       enabled: !disabled,
       onSaved: (_) => widget.onSaved?.call(c.value),
       validator: (_) => disabled
@@ -351,7 +352,7 @@ class _Editor extends State<SdkTokenInput> {
           : widget.required && !widget.readOnly && c.value.isEmpty
           ? widget.requiredMessage
           : widget.validator?.call(c.value),
-      onReset: () {
+      resetController: () {
         resetting = true;
         try {
           c.reset();

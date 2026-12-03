@@ -1,3 +1,4 @@
+import 'controller_form_field.dart';
 import 'primitive.dart';
 import 'dart:async';
 import 'package:flutter/gestures.dart';
@@ -173,9 +174,9 @@ class _NumberState extends State<SdkNumberInput> {
       locked: () => m.locked || disabled,
       label: widget.label,
     );
-    return FormField<double>(
+    return ControllerFormField<double>(
       key: field,
-      initialValue: c.defaultValue,
+      readValue: () => c.value,
       enabled: !disabled,
       onSaved: (_) => widget.onSaved?.call(c.value),
       validator: (_) => disabled
@@ -183,7 +184,7 @@ class _NumberState extends State<SdkNumberInput> {
           : widget.required && c.value == null
           ? widget.requiredMessage
           : widget.validator?.call(c.value),
-      onReset: () {
+      resetController: () {
         resetting = true;
         try {
           c.reset();

@@ -1,3 +1,4 @@
+import 'controller_form_field.dart';
 import 'control.dart';
 import 'list_results_status.dart';
 import 'option_groups.dart';
@@ -643,16 +644,16 @@ class _SelectState extends State<SdkSelect> {
                 ),
             ],
           );
-    return FormField<List<String>>(
+    return ControllerFormField<List<String>>(
       key: formKey,
       enabled: !c.disabled,
-      initialValue: c.selectedValues,
+      readValue: () => c.selectedValues,
       validator: (_) => c.disabled || c.readOnly
           ? null
           : c.invalid
           ? widget.requiredMessage
           : widget.validator?.call(c.selectedValues),
-      onReset: () {
+      resetController: () {
         resetting = true;
         try {
           c.reset();

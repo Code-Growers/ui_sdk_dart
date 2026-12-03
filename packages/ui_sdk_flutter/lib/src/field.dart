@@ -1,3 +1,4 @@
+import 'controller_form_field.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
@@ -118,9 +119,9 @@ class _FieldState extends State<SdkField> {
   Widget build(BuildContext context) {
     final w = widget;
     final disabled = w.disabled || SdkFieldSet.disabledOf(context);
-    return FormField<String>(
+    return ControllerFormField<String>(
       key: field,
-      initialValue: w.controller.initial,
+      readValue: () => w.controller.value,
       enabled: !disabled,
       autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       validator: (_) {
@@ -130,7 +131,7 @@ class _FieldState extends State<SdkField> {
         if (w.required && value.isEmpty) return w.requiredMessage;
         return w.validator?.call(value);
       },
-      onReset: () {
+      resetController: () {
         resetting = true;
         try {
           w.controller.reset();

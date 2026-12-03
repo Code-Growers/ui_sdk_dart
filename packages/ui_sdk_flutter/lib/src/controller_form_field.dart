@@ -8,6 +8,7 @@ class ControllerFormField<T> extends FormField<T> {
     required this.resetController,
     required super.builder,
     super.enabled,
+    super.autovalidateMode,
     super.onSaved,
     super.validator,
   });

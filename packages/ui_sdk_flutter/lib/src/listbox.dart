@@ -1,3 +1,4 @@
+import 'controller_form_field.dart';
 import 'option_groups.dart';
 import 'primitive.dart';
 import 'field.dart';
@@ -180,16 +181,16 @@ class _ListboxState extends State<SdkListbox> {
       locked: () => disabled || c.readOnly,
       label: widget.label,
     );
-    return FormField<List<String>>(
+    return ControllerFormField<List<String>>(
       key: field,
-      initialValue: c.value,
+      readValue: () => c.value,
       enabled: !disabled,
       onSaved: (_) => widget.onSaved?.call(c.value),
       validator: (_) =>
           !disabled && !c.readOnly && c.required && c.value.isEmpty
           ? widget.requiredMessage
           : null,
-      onReset: () {
+      resetController: () {
         resetting = true;
         try {
           c.reset();

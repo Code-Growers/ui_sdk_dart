@@ -1,3 +1,4 @@
+import 'controller_form_field.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'shortcuts.dart';
 import 'popup_layout.dart';
@@ -212,12 +213,12 @@ class _PickerState extends State<SdkDatePicker> {
       label: widget.label,
     );
     final disabled = c.calendar.disabled;
-    return FormField<List<DateTime>>(
+    return ControllerFormField<List<DateTime>>(
       key: formKey,
-      initialValue: c.value,
+      readValue: () => c.value,
       enabled: !disabled,
       validator: (_) => c.validDraft ? null : widget.invalidMessage,
-      onReset: () {
+      resetController: () {
         resetting = true;
         try {
           c.reset();

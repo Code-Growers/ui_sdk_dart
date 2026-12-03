@@ -1,3 +1,4 @@
+import 'controller_form_field.dart';
 import 'field.dart' show SdkFieldSet;
 import 'primitive.dart';
 
@@ -199,15 +200,15 @@ class _CheckState<T> extends State<_Check<T>> {
 
     final w = widget, checked = w.isChecked(model.value);
     final visual = w.visual(model.value);
-    return FormField<T>(
+    return ControllerFormField<T>(
       key: field,
-      initialValue: w.initial ?? w.supplied ?? model.value,
+      readValue: () => model.value,
       enabled: !disabled,
       onSaved: (_) => w.onSaved?.call(model.value),
       validator: (_) => !disabled && (w.required || model.required) && !checked
           ? w.requiredMessage
           : null,
-      onReset: () {
+      resetController: () {
         resetting = true;
         try {
           if (!(w.supplied != null && w.initial == null)) model.reset();
@@ -309,9 +310,9 @@ class _Group extends State<SdkCheckboxGroup> {
       resolveLabel: () => label,
       inheritedDisabled: () => disabled,
     );
-    return FormField<List<String>>(
+    return ControllerFormField<List<String>>(
       key: field,
-      initialValue: c.value,
+      readValue: () => c.value,
       enabled: !disabled,
       onSaved: (_) => widget.onSaved?.call(c.value),
       validator: (_) =>
@@ -320,7 +321,7 @@ class _Group extends State<SdkCheckboxGroup> {
               !c.items.any((i) => !i.disabled && c.checked(i.value))
           ? widget.requiredMessage
           : null,
-      onReset: () {
+      resetController: () {
         resetting = true;
         try {
           c.reset();

@@ -1,3 +1,4 @@
+import 'controller_form_field.dart';
 import 'field.dart' show SdkFieldSet;
 import 'primitive.dart' show SdkObservationScope;
 import 'dart:async';
@@ -224,9 +225,9 @@ class _FileState extends State<SdkFileInput> {
       return true;
     });
     final disabled = c.disabled || SdkFieldSet.disabledOf(context);
-    return FormField<List<SdkFile<XFile>>>(
+    return ControllerFormField<List<SdkFile<XFile>>>(
       key: field,
-      initialValue: c.initialValue,
+      readValue: () => c.value,
       enabled: !disabled,
       validator: (_) => disabled
           ? null
@@ -234,7 +235,7 @@ class _FileState extends State<SdkFileInput> {
           ? widget.requiredMessage
           : widget.validator?.call(c.value),
       onSaved: (_) => widget.onSaved?.call(c.value),
-      onReset: () {
+      resetController: () {
         resetting = true;
         try {
           c.reset();

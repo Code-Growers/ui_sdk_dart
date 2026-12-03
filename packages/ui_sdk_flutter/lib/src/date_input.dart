@@ -1,3 +1,4 @@
+import 'controller_form_field.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -35,15 +36,15 @@ class SdkDateInput extends StatelessWidget {
       locked: () => controller.disabled || controller.readOnly,
       label: label,
     ),
-    builder: () => FormField<String>(
+    builder: () => ControllerFormField<String>(
       enabled: !controller.disabled,
-      initialValue: controller.value,
+      readValue: () => controller.value,
       validator: (_) =>
           !controller.disabled && !controller.readOnly && controller.invalid
           ? invalidMessage
           : null,
       onSaved: (_) => onSaved?.call(controller.value),
-      onReset: controller.reset,
+      resetController: controller.reset,
       builder: (field) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

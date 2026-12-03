@@ -4,6 +4,47 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a controlled checkbox retains its committed value while a reset awaits its owner',
+    (tester) async {
+      final form = GlobalKey<FormState>();
+      var current = CheckState.checked;
+      var accept = false;
+      final requests = <CheckState>[];
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: StatefulBuilder(
+            builder: (_, rebuild) => Form(
+              key: form,
+              child: SdkCheckbox(
+                value: current,
+                defaultValue: CheckState.unchecked,
+                child: const Text('Consent'),
+                onChanged: (next) {
+                  requests.add(next);
+                  if (accept) rebuild(() => current = next);
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      final field = tester.state<FormFieldState<CheckState>>(
+        find.byWidgetPredicate((w) => w is FormField<CheckState>),
+      );
+      expect(field.value, CheckState.checked);
+      form.currentState!.reset();
+      await tester.pump();
+      expect(field.value, CheckState.checked);
+      expect(field.hasInteractedByUser, isFalse);
+      accept = true;
+      form.currentState!.reset();
+      await tester.pump();
+      expect(field.value, CheckState.unchecked);
+      expect(requests, [CheckState.unchecked, CheckState.unchecked]);
+    },
+  );
+  testWidgets(
     'required switch validates and a group resets to its initial enabled selections',
     (tester) async {
       final form = GlobalKey<FormState>(),

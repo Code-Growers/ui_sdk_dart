@@ -1,3 +1,4 @@
+import 'controller_form_field.dart';
 import 'editor_placeholder.dart';
 import 'shortcuts.dart' show ShortcutLayer;
 import 'primitive.dart' show SdkObservationScope;
@@ -246,12 +247,12 @@ class _ComboboxState extends State<SdkCombobox> {
       label: widget.label,
       resolvePlaceholder: () => widget.placeholder,
     );
-    return FormField<Object?>(
+    return ControllerFormField<Object?>(
       key: formField,
-      initialValue: c.formValue,
+      readValue: () => c.formValue,
       enabled: !c.disabled,
       onSaved: (_) => widget.onSaved?.call(c.formValue),
-      onReset: () {
+      resetController: () {
         resetting = true;
         try {
           c.reset();

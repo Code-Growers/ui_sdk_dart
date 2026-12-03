@@ -1,3 +1,4 @@
+import 'controller_form_field.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -162,11 +163,11 @@ class _SliderState extends State<SdkSlider> {
   }
 
   @override
-  Widget build(BuildContext context) => FormField<List<double>>(
-    initialValue: c.defaultValues,
+  Widget build(BuildContext context) => ControllerFormField<List<double>>(
+    readValue: () => c.values,
     enabled: !disabled,
     onSaved: (_) => widget.onSaved?.call(c.values),
-    onReset: c.reset,
+    resetController: c.reset,
     builder: (_) => ControllerView<List<double>>(
       controller: c,
       bindObservation: (binding, registry) => binding.bind(

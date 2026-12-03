@@ -31,11 +31,13 @@ class DirectDragSurface extends StatelessWidget {
     required this.move,
     required this.end,
     required this.child,
+    this.escapeAfterThreshold = false,
   });
   final bool Function(PointerDownEvent) start;
   final bool Function(PointerMoveEvent) move;
   final void Function(bool cancelled) end;
   final Widget child;
+  final bool escapeAfterThreshold;
 
   @override
   Widget build(BuildContext context) => RawGestureDetector(
@@ -45,6 +47,7 @@ class DirectDragSurface extends StatelessWidget {
       _DirectDrag: GestureRecognizerFactoryWithHandlers<_DirectDrag>(
         _DirectDrag.new,
         (recognizer) => recognizer
+          ..escapeAfterThreshold = escapeAfterThreshold
           ..start = start
           ..move = move
           ..end = end,
@@ -60,6 +63,7 @@ class _DirectDrag extends OneSequenceGestureRecognizer {
   late bool Function(PointerDownEvent) start;
   late bool Function(PointerMoveEvent) move;
   late void Function(bool cancelled) end;
+  bool escapeAfterThreshold = false;
   int? _pointer;
   bool _dragged = false;
 
@@ -76,7 +80,9 @@ class _DirectDrag extends OneSequenceGestureRecognizer {
   void handleNonAllowedPointer(PointerDownEvent event) {}
 
   bool _key(KeyEvent event) {
-    if (event.logicalKey != LogicalKeyboardKey.escape || event is KeyUpEvent)
+    if (event.logicalKey != LogicalKeyboardKey.escape ||
+        event is KeyUpEvent ||
+        escapeAfterThreshold && !_dragged)
       return false;
     _finish(cancelled: true);
     return true;

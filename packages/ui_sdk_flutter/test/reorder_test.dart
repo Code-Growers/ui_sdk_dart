@@ -158,6 +158,7 @@ void main() {
         final start = tester.getCenter(find.text('File a'));
         final drag = await tester.startGesture(start);
         await drag.moveBy(const Offset(0, 1));
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pump();
         expect(c.draft, isNull);
         await drag.moveTo(start + const Offset(0, 90));

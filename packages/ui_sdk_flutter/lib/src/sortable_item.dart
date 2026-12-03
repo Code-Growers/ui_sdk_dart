@@ -42,6 +42,7 @@ class SortableItem {
       child: KeyedSubtree(
         key: focus,
         child: DirectDragSurface(
+          escapeAfterThreshold: true,
           start: start,
           move: move,
           end: end,

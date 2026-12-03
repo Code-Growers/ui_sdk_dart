@@ -5,6 +5,7 @@ import 'list_results_status.dart';
 import 'list_composition.dart';
 import 'list_option_reveal.dart';
 import 'option_groups.dart';
+import 'observation_choices.dart';
 
 import 'dart:ui' show PointerDeviceKind;
 
@@ -279,6 +280,9 @@ class _SelectState extends State<SdkSelect> {
       widget.onChanged?.call(c.selected!);
   }
 
+  String labelForSearch(SelectOption option) =>
+      choiceSearchLabel(optionKeys[option.value]?.currentContext, option.label);
+
   KeyEventResult key(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     if (!c.isOpen) openedByTouch = false;
@@ -317,7 +321,8 @@ class _SelectState extends State<SdkSelect> {
       update(() => c.dismiss(reason: PopupReason.escapeKey));
     } else if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space) {
       update(() {
-        if (k == LogicalKeyboardKey.space && c.continueWithSpace(clock.elapsed))
+        if (k == LogicalKeyboardKey.space &&
+            c.continueWithSpace(clock.elapsed, labelForSearch: labelForSearch))
           return;
         if (c.isOpen) {
           c.choose(c.active);
@@ -344,7 +349,7 @@ class _SelectState extends State<SdkSelect> {
       );
     } else if (event.character case final String ch
         when ch.runes.length == 1 && ch.codeUnitAt(0) >= 32) {
-      update(() => c.type(ch, clock.elapsed));
+      update(() => c.type(ch, clock.elapsed, labelForSearch: labelForSearch));
     } else {
       return KeyEventResult.ignored;
     }
@@ -356,7 +361,10 @@ class _SelectState extends State<SdkSelect> {
     final active = item.value == c.active;
     final all = item is SelectAllOption ? item : null;
     final selected = all?.checked ?? c.isSelected(item.value);
-    final content = widget.optionBuilder(item, active, selected);
+    final content = KeyedSubtree(
+      key: optionKeys.putIfAbsent(item.value, GlobalKey.new),
+      child: widget.optionBuilder(item, active, selected),
+    );
     return ListOptionReveal(
       key: ValueKey(item.value),
       active: c.isOpen && active,
@@ -382,10 +390,7 @@ class _SelectState extends State<SdkSelect> {
                     debugLabel: 'Select option ${item.label}',
                     skipTraversal: true,
                     canRequestFocus: !item.disabled,
-                    child: KeyedSubtree(
-                      key: optionKeys.putIfAbsent(item.value, GlobalKey.new),
-                      child: content,
-                    ),
+                    child: content,
                   )
                 : content,
           ),

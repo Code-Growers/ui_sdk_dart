@@ -1,5 +1,6 @@
 import 'controller_form_field.dart';
 import 'option_groups.dart';
+import 'observation_choices.dart';
 import 'list_option_reveal.dart';
 import 'primitive.dart';
 import 'field.dart';
@@ -120,6 +121,12 @@ class _ListboxState extends State<SdkListbox> {
           horizontal: widget.horizontal,
           rtl: Directionality.of(context) == TextDirection.rtl,
           elapsed: clock.elapsed,
+          labelForSearch: widget.itemBuilder == null
+              ? null
+              : (option) => choiceSearchLabel(
+                  keys[option.value]?.currentContext,
+                  option.label,
+                ),
         ))
       return KeyEventResult.ignored;
     final itemContext = keys[c.active]?.currentContext;
@@ -148,7 +155,7 @@ class _ListboxState extends State<SdkListbox> {
     }
 
     return Focus(
-      key: keys.putIfAbsent(option.value, GlobalKey.new),
+      key: ValueKey(option.value),
       focusNode: focusNodes.putIfAbsent(option.value, FocusNode.new),
       canRequestFocus: enabled && !widget.virtualFocus,
       skipTraversal: widget.virtualFocus || !active,
@@ -165,9 +172,12 @@ class _ListboxState extends State<SdkListbox> {
               ? (details) => choose(details.kind == PointerDeviceKind.touch)
               : null,
           child: ExcludeSemantics(
-            child:
-                widget.itemBuilder?.call(option, selected, active) ??
-                Text(option.label),
+            child: KeyedSubtree(
+              key: keys.putIfAbsent(option.value, GlobalKey.new),
+              child:
+                  widget.itemBuilder?.call(option, selected, active) ??
+                  Text(option.label),
+            ),
           ),
         ),
       ),

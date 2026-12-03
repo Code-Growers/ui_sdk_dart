@@ -26,3 +26,10 @@ String mountedChoiceLabel(BuildContext context) {
   context.visitChildElements(collect);
   return words.join(' ');
 }
+
+/// Uses the mounted row's text when available, including custom option builders.
+String choiceSearchLabel(BuildContext? context, String fallback) {
+  if (context == null) return fallback;
+  final label = mountedChoiceLabel(context);
+  return label.isEmpty ? fallback : label;
+}

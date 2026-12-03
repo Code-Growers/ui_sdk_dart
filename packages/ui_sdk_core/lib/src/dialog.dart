@@ -4,6 +4,9 @@ import 'action.dart'
     show PopupOpenSignal, popupResultFuture, popupSessionResult, awaitsAction;
 import 'observation.dart';
 
+/// Bounds in viewport coordinates for an imperatively positioned popup.
+typedef AnchorBox = ({double x, double y, double width, double height});
+
 enum PopupReason {
   shortcut,
   action,
@@ -83,7 +86,7 @@ class DialogController<P, R> with ControllerNotifications {
 
   final bool _controlled;
   Completer<PopupResult<R>>? _requestedSession;
-  P? _payloadBeforeRequest;
+  ({P? payload, AnchorBox? anchor})? _beforeRequest;
   int _unmountRevision = 0;
   Object? _requestedTrigger, _trigger;
   PopupResult<R>? _requestedClose;
@@ -105,7 +108,7 @@ class DialogController<P, R> with ControllerNotifications {
       _requestedSession = null;
       _trigger = _requestedTrigger;
       _requestedTrigger = null;
-      _payloadBeforeRequest = null;
+      _beforeRequest = null;
       notifyListeners();
     } else if (!value) {
       final close = _requestedClose;
@@ -123,9 +126,11 @@ class DialogController<P, R> with ControllerNotifications {
   void _cancelOpen(PopupReason reason) {
     final pending = _requestedSession;
     if (pending == null) return;
-    final changed = _payload != _payloadBeforeRequest;
-    _payload = _payloadBeforeRequest;
-    _payloadBeforeRequest = null;
+    final previous = _beforeRequest!;
+    final changed = _payload != previous.payload || _anchor != previous.anchor;
+    _payload = previous.payload;
+    _anchor = previous.anchor;
+    _beforeRequest = null;
     _requestedSession = null;
     _requestedTrigger = null;
     pending.complete(PopupResult(reason, null));
@@ -136,6 +141,7 @@ class DialogController<P, R> with ControllerNotifications {
     bool value,
     PopupReason reason, {
     P? openingPayload,
+    AnchorBox? openingAnchor,
     R? returnValue,
   }) {
     final change = PopupOpenChange<PopupReason, R>(
@@ -144,10 +150,12 @@ class DialogController<P, R> with ControllerNotifications {
       returnValue: returnValue,
     );
     final previous = _payload;
+    final previousAnchor = _anchor;
     final revision = _unmountRevision;
     var accepted = false;
     _changing = true;
     try {
+      if (value) _anchor = openingAnchor;
       if (value && openingPayload != previous) {
         final update = ValueChange(openingPayload, reason);
         onPayloadChange?.call(update);
@@ -160,7 +168,10 @@ class DialogController<P, R> with ControllerNotifications {
     } finally {
       _changing = false;
       if (!accepted) {
-        if (value && revision == _unmountRevision) _payload = previous;
+        if (value && revision == _unmountRevision) {
+          _payload = previous;
+          _anchor = previousAnchor;
+        }
         _ownerUpdate = null;
       }
     }
@@ -225,6 +236,7 @@ class DialogController<P, R> with ControllerNotifications {
   final void Function(PopupReason reason)? onDismissAttempt;
   Completer<PopupResult<R>>? _session;
   P? _payload;
+  AnchorBox? _anchor;
   DialogController<dynamic, dynamic>? _parent;
   final _children = <DialogController<dynamic, dynamic>>{};
   bool get nested => isOpen && _parent?.isOpen == true;
@@ -261,6 +273,9 @@ class DialogController<P, R> with ControllerNotifications {
 
   /// The latest accepted payload, retained after close until the next opening.
   P? get payload => _payload;
+
+  /// The current caller-supplied bounds, retained through the exit transition.
+  AnchorBox? get anchor => _anchor;
 
   /// The renderer trigger that owns the visible session, if it has one.
   Object? get openingTrigger => _trigger;
@@ -309,6 +324,7 @@ class DialogController<P, R> with ControllerNotifications {
   /// A vetoed opening returns null. Repeat opens share the active close result.
   Future<PopupResult<R>>? open({
     P? payload,
+    AnchorBox? anchor,
     PopupOpenSignal? signal,
     PopupReason reason = PopupReason.imperative,
   }) {
@@ -318,7 +334,7 @@ class DialogController<P, R> with ControllerNotifications {
     final existing = _session;
     if (existing != null) {
       if (payload != null || trigger != null)
-        updatePayload(payload, reason, trigger: trigger);
+        updatePayload(payload, reason, trigger: trigger, anchor: anchor);
       return popupSessionResult(
         existing,
         signal: signal,
@@ -326,16 +342,18 @@ class DialogController<P, R> with ControllerNotifications {
             withChangeSource(ChangeSource.programmatic, () => close()),
       );
     }
-    final previous = _payload;
-    if (_changing || !_request(true, reason, openingPayload: payload))
+    final previous = (payload: _payload, anchor: _anchor);
+    if (_changing ||
+        !_request(true, reason, openingPayload: payload, openingAnchor: anchor))
       return null;
     final session = _requestedSession ?? Completer<PopupResult<R>>();
     if (_controlled) {
-      if (_requestedSession == null) _payloadBeforeRequest = previous;
+      if (_requestedSession == null) _beforeRequest = previous;
       _requestedSession = session;
       _requestedTrigger = trigger;
       _applyOwnerUpdate();
-      if (_requestedSession == session && previous != _payload)
+      if (_requestedSession == session &&
+          (previous.payload != _payload || previous.anchor != _anchor))
         notifyListeners();
     } else {
       prepareOpening();
@@ -355,11 +373,19 @@ class DialogController<P, R> with ControllerNotifications {
   void setPayload(P? next) => updatePayload(next, PopupReason.imperative);
 
   /// A new trigger takes ownership even when the payload callback vetoes its value.
-  bool updatePayload(P? next, PopupReason reason, {Object? trigger}) {
+  bool updatePayload(
+    P? next,
+    PopupReason reason, {
+    Object? trigger,
+    AnchorBox? anchor,
+  }) {
     final session = _session;
     if (session == null) return false;
     final moved = trigger != null && trigger != _trigger;
-    if (moved) _trigger = trigger;
+    if (moved) {
+      _trigger = trigger;
+      _anchor = anchor;
+    }
     final owner = _trigger;
     var changed = _payload != next;
     if (changed) {
@@ -367,7 +393,10 @@ class DialogController<P, R> with ControllerNotifications {
       onPayloadChange?.call(change);
       if (_session != session || _trigger != owner) return false;
       changed = !change.cancelled;
-      if (changed) _payload = next;
+      if (changed) {
+        _payload = next;
+        if (anchor != null) _anchor = anchor;
+      }
       if (!changed && !moved) return false;
     }
     if (changed || moved) notifyListeners();
@@ -431,6 +460,7 @@ class DialogController<P, R> with ControllerNotifications {
     bindParent(null);
     _cancelOpen(PopupReason.unmount);
     _payload = null;
+    _anchor = null;
     _ownerUpdate = null;
     _requestedClose = null;
     if (_session case final session?)

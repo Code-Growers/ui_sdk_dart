@@ -96,6 +96,41 @@ void main() {
   );
 
   testClient(
+    'virtual bounds position the panel through imperative payload changes',
+    (tester) async {
+      final c = PopoverController<String, void>();
+      tester.pumpComponent(
+        SdkPopover(
+          id: 'virtual-popup',
+          trigger: 'Open',
+          label: 'Details',
+          controller: c,
+          align: PopupAlign.start,
+          gap: 0,
+          content: (value) => .text(value ?? ''),
+        ),
+      );
+      await pumpEventQueue();
+      c.open(payload: 'first', anchor: (x: 120, y: 80, width: 10, height: 15));
+      await pumpEventQueue();
+      final panel =
+          web.document.getElementById('virtual-popup') as web.HTMLElement;
+      expect(panel.getBoundingClientRect().left, closeTo(120, 1));
+      expect(panel.getBoundingClientRect().top, closeTo(95, 1));
+      c.open(
+        payload: 'second',
+        anchor: (x: 150, y: 100, width: 25, height: 20),
+      );
+      await pumpEventQueue();
+      expect(panel.getBoundingClientRect().left, closeTo(150, 1));
+      expect(panel.getBoundingClientRect().top, closeTo(120, 1));
+      c.close();
+      tester.pumpComponent(div([]));
+      await pumpEventQueue();
+    },
+  );
+
+  testClient(
     'a rendered anchor reports each disappearance once and keeps its last position on veto',
     (tester) async {
       var veto = true;
@@ -116,8 +151,7 @@ void main() {
               [
                 div(
                   attributes: {
-                    'style':
-                        'position:fixed;left:80px;top:70px;width:70px;height:30px',
+                    'style': 'position:fixed;left:80px;top:70px;width:70px;height:30px',
                   },
                   [],
                 ),
@@ -171,15 +205,13 @@ void main() {
       tester.pumpComponent(
         div(
           attributes: {
-            'style':
-                'position:fixed;left:35px;top:55px;width:350px;height:250px;transform:scale(1.25);transform-origin:0 0',
+            'style': 'position:fixed;left:35px;top:55px;width:350px;height:250px;transform:scale(1.25);transform-origin:0 0',
           },
           [
             div(
               id: 'transformed-popup',
               attributes: {
-                'style':
-                    'position:fixed;width:80px;height:40px;transform-origin:14px 8px',
+                'style': 'position:fixed;width:80px;height:40px;transform-origin:14px 8px',
               },
               [],
             ),

@@ -284,7 +284,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
 
   void position() {
     final el = panel, anchor = component.anchorElement?.call() ?? trigger;
-    if (!shown || el == null || anchor == null) return;
+    if (!shown || el == null) return;
     if (sheet) {
       el.style.left = '0';
       el.style.top = 'auto';
@@ -292,7 +292,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       el.setAttribute('data-side', 'bottom');
       return;
     }
-    final bounds = anchorWatch.read(anchor);
+    final virtual = c.anchor;
+    if (virtual != null) anchorWatch.clear();
+    final bounds = virtual ?? anchorWatch.read(anchor);
     if (bounds == null) return;
     final result = positionPopup(
       el,
@@ -302,7 +304,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       gap: component.gap,
       alignOffset: component.alignOffset,
       padding: component.padding,
-      rtl: web.window.getComputedStyle(anchor).direction == 'rtl',
+      rtl: web.window.getComputedStyle(anchor ?? el).direction == 'rtl',
     );
     applyPopupArrow(
       el,

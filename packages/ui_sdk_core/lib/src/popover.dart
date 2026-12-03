@@ -2,6 +2,7 @@ import 'dart:async';
 import 'action.dart' show PopupOpenSignal;
 import 'dart:math' as math;
 import 'dialog.dart';
+export 'dialog.dart' show AnchorBox;
 import 'matches_sheet_stub.dart'
     if (dart.library.js_interop) 'matches_sheet_web.dart'
     as browser;
@@ -52,7 +53,6 @@ enum PopupAlign { start, center, end }
 
 enum PopoverFocus { auto, content, none }
 
-typedef AnchorBox = ({double x, double y, double width, double height});
 typedef PopupPlacement = ({double x, double y, PopupSide side});
 
 /// Aligns an option's center to the trigger when the whole popup still fits.
@@ -357,6 +357,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
   @override
   Future<PopupResult<R>>? open({
     P? payload,
+    AnchorBox? anchor,
     PopupOpenSignal? signal,
     PopupReason reason = PopupReason.imperative,
   }) {
@@ -364,7 +365,12 @@ class PopoverController<P, R> extends DialogController<P, R> {
     cancelHover();
     final wasOpen = isOpen;
     if (!wasOpen) _hoverOpened = reason == PopupReason.triggerHover;
-    final result = super.open(payload: payload, reason: reason, signal: signal);
+    final result = super.open(
+      payload: payload,
+      anchor: anchor,
+      reason: reason,
+      signal: signal,
+    );
     if (!isOpen && !hasPendingOpen) _hoverOpened = false;
     return result;
   }

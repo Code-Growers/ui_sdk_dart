@@ -2,6 +2,58 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  const firstBounds = (x: 40.0, y: 80.0, width: 20.0, height: 10.0);
+  const nextBounds = (x: 140.0, y: 180.0, width: 30.0, height: 15.0);
+
+  test(
+    'virtual anchors follow accepted payload changes and trigger handoff',
+    () {
+      final c = TooltipController<String>(
+        onPayloadChange: (event) {
+          if (event.value == 'refused') event.cancel();
+        },
+      );
+      final session = c.open(payload: 'first', anchor: firstBounds);
+      expect(c.anchor, firstBounds);
+      for (final payload in [null, 'first', 'refused']) {
+        expect(c.open(payload: payload, anchor: nextBounds), same(session));
+        expect(c.anchor, firstBounds);
+      }
+      c.open(payload: 'second', anchor: nextBounds);
+      expect(c.anchor, nextBounds);
+      c.enterFrom('row', payload: 'refused');
+      expect(c.anchor, isNull);
+      expect(c.activeTrigger, 'row');
+      expect(c.payload, 'second');
+      c.unmount();
+    },
+  );
+
+  test('controlled openings restore virtual bounds when refused', () {
+    var veto = false;
+    final c = PopoverController<String, void>(
+      controlledOpen: false,
+      onOpenChange: (e) {
+        if (veto) e.cancel();
+      },
+    );
+    c.open(anchor: firstBounds);
+    c.syncOpen(true);
+    c.syncOpen(false);
+    expect(c.anchor, firstBounds);
+    c.open(anchor: nextBounds);
+    expect(c.anchor, nextBounds);
+    c.syncOpen(false);
+    expect(c.anchor, firstBounds);
+    veto = true;
+    expect(c.open(anchor: nextBounds), isNull);
+    expect(c.anchor, firstBounds);
+    veto = false;
+    c.open();
+    c.syncOpen(true);
+    expect(c.anchor, isNull);
+    c.unmount();
+  });
   test('a trigger press closes a popup opened without a trigger', () async {
     for (final c in <DialogController<String, int>>[
       DialogController(),

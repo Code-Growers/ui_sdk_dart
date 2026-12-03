@@ -141,13 +141,19 @@ sealed class HoverPopupController<P> extends PopoverController<P, String> {
   @override
   Future<PopupResult<String>>? open({
     P? payload,
+    AnchorBox? anchor,
     PopupOpenSignal? signal,
     PopupReason reason = PopupReason.imperative,
   }) {
     if (signal?.cancelled == true)
       return PopupResult.cancelledOpening<String>();
     if (disabled) return null;
-    final result = super.open(payload: payload, reason: reason, signal: signal);
+    final result = super.open(
+      payload: payload,
+      anchor: anchor,
+      reason: reason,
+      signal: signal,
+    );
     if (result != null) _opener = reason;
     return result;
   }
@@ -231,13 +237,19 @@ class TooltipController<P> extends HoverPopupController<P> {
   @override
   Future<PopupResult<String>>? open({
     P? payload,
+    AnchorBox? anchor,
     PopupOpenSignal? signal,
     PopupReason reason = PopupReason.imperative,
   }) {
     if (signal?.cancelled == true)
       return PopupResult.cancelledOpening<String>();
     if (disabled || !isOpen && !group._dismissOther(this, reason)) return null;
-    return super.open(payload: payload, reason: reason, signal: signal);
+    return super.open(
+      payload: payload,
+      anchor: anchor,
+      reason: reason,
+      signal: signal,
+    );
   }
 
   @override

@@ -479,17 +479,28 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
           final box = sourceKey != null
               ? sourceKey.currentContext?.findRenderObject() as RenderBox?
               : null;
-          final anchor = box != null && box.attached && box.hasSize
-              ? MatrixUtils.transformRect(
-                  box.getTransformTo(
-                    Overlay.of(context).context.findRenderObject(),
-                  ),
-                  Offset.zero & box.size,
-                )
-              : MatrixUtils.transformRect(
-                  info.childPaintTransform,
-                  Offset.zero & info.childSize,
-                );
+          final bounds = c.anchor;
+          final Rect anchor;
+          if (bounds != null) {
+            anchor = Rect.fromLTWH(
+              bounds.x,
+              bounds.y,
+              bounds.width,
+              bounds.height,
+            );
+          } else if (box != null && box.attached && box.hasSize) {
+            anchor = MatrixUtils.transformRect(
+              box.getTransformTo(
+                Overlay.of(context).context.findRenderObject(),
+              ),
+              Offset.zero & box.size,
+            );
+          } else {
+            anchor = MatrixUtils.transformRect(
+              info.childPaintTransform,
+              Offset.zero & info.childSize,
+            );
+          }
           final overlay = Stack(
             children: [
               if (modal)

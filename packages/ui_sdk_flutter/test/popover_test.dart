@@ -88,6 +88,12 @@ void main() {
     await tester.tap(find.text('First'));
     await tester.pumpAndSettle();
     expect(row(), 'First record');
+    c.open(payload: 'virtual', anchor: (x: 120, y: 80, width: 10, height: 15));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Result virtual')),
+      const Offset(120, 95),
+    );
     await tester.tap(find.text('Second'));
     await tester.pumpAndSettle();
     expect(changes, [true]);

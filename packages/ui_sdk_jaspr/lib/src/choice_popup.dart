@@ -21,6 +21,7 @@ class ChoicePopup extends StatefulComponent {
     required this.anchorId,
     required this.controlsId,
     this.ownerId,
+    this.triggerId,
     this.container,
     required this.open,
     required this.children,
@@ -49,7 +50,7 @@ class ChoicePopup extends StatefulComponent {
   });
   final PopupReturnPath? returnPath;
   final String anchorId, controlsId;
-  final String? ownerId;
+  final String? ownerId, triggerId;
   final String? container;
   final void Function()? returnFocus;
   final Component? arrow;
@@ -264,12 +265,16 @@ class _ChoicePopup extends State<ChoicePopup> {
     if (component.open) component.returnPath?.bind(el);
     // The trigger is rendered by the parent, but the popup owns the exit
     // animation. Keep its ARIA reference until that animation completes.
-    final anchor = web.document.getElementById(component.anchorId);
-    final controls = anchor?.getAttribute('aria-controls');
-    if (exiting && controls != component.controlsId) {
-      anchor?.setAttribute('aria-controls', component.controlsId);
-    } else if (!component.open && !exiting && controls == component.controlsId) {
-      anchor?.removeAttribute('aria-controls');
+    for (final id in [component.anchorId, ?component.triggerId]) {
+      final anchor = web.document.getElementById(id);
+      final controls = anchor?.getAttribute('aria-controls');
+      if (exiting && controls != component.controlsId) {
+        anchor?.setAttribute('aria-controls', component.controlsId);
+      } else if (!component.open &&
+          !exiting &&
+          controls == component.controlsId) {
+        anchor?.removeAttribute('aria-controls');
+      }
     }
     scrollLock.update(
       component.modal && (component.open || exiting),

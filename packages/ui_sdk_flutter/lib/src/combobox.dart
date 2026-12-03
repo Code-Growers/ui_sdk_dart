@@ -18,6 +18,7 @@ class SdkCombobox extends StatefulWidget {
     super.key,
     required this.label,
     this.placeholder,
+    this.triggerLabel,
     this.side = PopupSide.bottom,
     this.gap = 4,
     this.alignOffset = 0,
@@ -48,7 +49,7 @@ class SdkCombobox extends StatefulWidget {
   final Widget? arrow, header, empty;
   final PopupAlign align;
   final String label;
-  final String? placeholder;
+  final String? placeholder, triggerLabel;
   final SuggestionsController controller;
   final Widget Function(SelectOption option, bool selected, bool highlighted)?
   optionBuilder;
@@ -73,10 +74,22 @@ class _ComboboxState extends State<SdkCombobox> {
     traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
   );
   late final focus = FocusNode(onKeyEvent: key)..addListener(focusChanged);
+  final triggerFocus = FocusNode(skipTraversal: true);
   SuggestionsController get c => widget.controller;
   bool get modal =>
       widget.modality == PopupModality.modal ||
       (widget.modality == null && sheet);
+
+  void pressTrigger({bool? highlightLast}) {
+    restoringFocus = true;
+    try {
+      focus.requestFocus();
+      FocusManager.instance.applyFocusChangesIfNeeded();
+    } finally {
+      restoringFocus = false;
+    }
+    c.pressTrigger(highlightLast: highlightLast);
+  }
 
   void focusChanged() {
     if (restoringFocus || modal && c.isOpen) return;
@@ -117,6 +130,7 @@ class _ComboboxState extends State<SdkCombobox> {
     focus.removeListener(focusChanged);
     focus.dispose();
     sheetFocus.dispose();
+    triggerFocus.dispose();
     sheetScope.dispose();
     field.removeListener(fieldChanged);
     field.dispose();
@@ -301,6 +315,15 @@ class _ComboboxState extends State<SdkCombobox> {
       label: widget.label,
       resolvePlaceholder: () => widget.placeholder,
     );
+    final anchorEditor = CompositedTransformTarget(
+      link: anchor,
+      child: Semantics(
+        label: widget.label,
+        expanded: c.isOpen,
+        enabled: !c.disabled,
+        child: Listener(onPointerUp: (_) => c.show(), child: editor(focus)),
+      ),
+    );
     return ControllerFormField<Object?>(
       key: formField,
       readValue: () => c.formValue,
@@ -467,18 +490,39 @@ class _ComboboxState extends State<SdkCombobox> {
                       ),
                   ],
                 ),
-              CompositedTransformTarget(
-                link: anchor,
-                child: Semantics(
-                  label: widget.label,
-                  expanded: c.isOpen,
-                  enabled: !c.disabled,
-                  child: Listener(
-                    onPointerUp: (_) => c.show(),
-                    child: editor(focus),
-                  ),
-                ),
-              ),
+              if (widget.triggerLabel case final text?)
+                Row(
+                  children: [
+                    Expanded(child: anchorEditor),
+                    Focus(
+                      canRequestFocus: false,
+                      onKeyEvent: (_, event) {
+                        if (c is! ComboboxController ||
+                            c.isOpen ||
+                            event is KeyUpEvent) {
+                          return KeyEventResult.ignored;
+                        }
+                        final key = event.logicalKey;
+                        if (key != LogicalKeyboardKey.arrowDown &&
+                            key != LogicalKeyboardKey.arrowUp)
+                          return KeyEventResult.ignored;
+                        pressTrigger(
+                          highlightLast: key == LogicalKeyboardKey.arrowUp,
+                        );
+                        return KeyEventResult.handled;
+                      },
+                      child: SdkActionControl(
+                        focusNode: triggerFocus,
+                        expanded: c.isOpen,
+                        button: true,
+                        activate: c.disabled ? null : pressTrigger,
+                        child: Text(text),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                anchorEditor,
             ],
           ),
         ),
@@ -492,6 +536,7 @@ class SdkAutocomplete extends SdkCombobox {
     super.key,
     required super.label,
     super.placeholder,
+    super.triggerLabel,
     super.side,
     super.gap,
     super.alignOffset,

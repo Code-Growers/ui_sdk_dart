@@ -10,6 +10,75 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final autocomplete in [false, true]) {
+    testClient(
+      'adjacent trigger toggles the editor once (autocomplete=$autocomplete)',
+      (tester) async {
+        final requests = <SuggestionReason>[];
+        var veto = true;
+        void onOpen(ValueChange<bool, SuggestionReason> event) {
+          requests.add(event.reason);
+          if (veto) event.cancel();
+        }
+
+        const items = [SelectOption('a', 'Alpha'), SelectOption('b', 'Beta')];
+        final c = autocomplete
+            ? AutocompleteController(
+                items,
+                openOnFocus: true,
+                onOpenChange: onOpen,
+              )
+            : ComboboxController(items, onOpenChange: onOpen);
+        tester.pumpComponent(
+          form([
+            SdkCombobox(
+              id: 'city',
+              label: 'City',
+              triggerLabel: 'Show cities',
+              controller: c,
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        final button = web.document.getElementById(
+          'city-trigger',
+        ) as web.HTMLButtonElement;
+        final editor = web.document.getElementById('city-input');
+        expect(button.type, 'button');
+        expect(button.tabIndex, -1);
+        expect(button.hasAttribute('aria-controls'), false);
+        button.click();
+        await pumpEventQueue();
+        expect(c.isOpen, false);
+        expect(requests, [SuggestionReason.triggerPress]);
+        expect(web.document.activeElement, editor);
+        veto = false;
+        if (autocomplete) {
+          button.click();
+        } else {
+          button.focus();
+          button.dispatchEvent(
+            web.KeyboardEvent(
+              'keydown',
+              web.KeyboardEventInit(key: 'ArrowUp', cancelable: true),
+            ),
+          );
+        }
+        await pumpEventQueue();
+        expect(c.isOpen, true);
+        expect(web.document.activeElement, editor);
+        if (!autocomplete) expect(c.active, 'b');
+        expect(button.getAttribute('aria-expanded'), 'true');
+        expect(button.getAttribute('aria-controls'), 'city-list');
+        button.click();
+        await pumpEventQueue();
+        expect(c.isOpen, false);
+        expect(button.getAttribute('aria-expanded'), 'false');
+        expect(button.hasAttribute('aria-controls'), false);
+        expect(requests, List.filled(3, SuggestionReason.triggerPress));
+      },
+    );
+  }
   testClient(
     'composition holds local suggestions and Hangul filters immediately',
     (tester) async {

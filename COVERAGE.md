@@ -60,7 +60,7 @@ See the [upstream review](docs/upstream-review.md) for changes after the catalog
 
 The [upstream catalogue](UPSTREAM.md) lists each exported primitive, its options, slots and slot properties. Regenerate it with `bun tool/upstream_catalogue.mjs /path/to/pinned/upstream > UPSTREAM.md`.
 
-Select, Combobox, Autocomplete and Date Picker remove their closed panels by default. Set `keepMounted: true` to preserve the hidden panel and its state between openings.
+Select, Combobox, Autocomplete and Date Picker remove their closed panels by default. Set `keepMounted: true` to preserve the hidden panel and its state between openings. Combobox and Autocomplete accept a `triggerLabel` to render a button beside the editor. It keeps focus in the editor and reports `SuggestionReason.triggerPress` when toggled.
 
 Both renderers support `returnFocus: false` on dialogs, drawers, popovers, menus and date pickers. This skips the SDK’s focus return, including a configured final focus target.
 

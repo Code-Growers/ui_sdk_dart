@@ -6,6 +6,81 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final autocomplete in [true, false]) {
+    testWidgets(
+      'adjacent trigger retains editor focus (autocomplete=$autocomplete)',
+      (tester) async {
+        final requests = <SuggestionReason>[];
+        var veto = true;
+        void onOpen(ValueChange<bool, SuggestionReason> event) {
+          requests.add(event.reason);
+          if (veto) event.cancel();
+        }
+
+        const items = [SelectOption('a', 'Alpha'), SelectOption('b', 'Beta')];
+        final c = autocomplete
+            ? AutocompleteController(
+                items,
+                openOnFocus: true,
+                onOpenChange: onOpen,
+              )
+            : ComboboxController(items, onOpenChange: onOpen);
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xff222222),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 250,
+                  child: SdkCombobox(
+                    label: 'City',
+                    triggerLabel: 'Show cities',
+                    controller: c,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final button = find.text('Show cities');
+        final editor = tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode;
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(editor.hasPrimaryFocus, true);
+        expect(c.isOpen, false);
+        expect(requests, [SuggestionReason.triggerPress]);
+        veto = false;
+        if (autocomplete) {
+          await tester.tap(button);
+        } else {
+          final focus = tester
+              .widget<FocusableActionDetector>(
+                find.ancestor(
+                  of: button,
+                  matching: find.byType(FocusableActionDetector),
+                ),
+              )
+              .focusNode!;
+          expect(focus.skipTraversal, true);
+          focus.requestFocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        }
+        await tester.pumpAndSettle();
+        expect(c.isOpen, true);
+        expect(editor.hasPrimaryFocus, true);
+        if (!autocomplete) expect(c.active, 'b');
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(c.isOpen, false);
+        expect(editor.hasPrimaryFocus, true);
+        expect(requests, List.filled(3, SuggestionReason.triggerPress));
+      },
+    );
+  }
   testWidgets('inline typing selects the suffix in the text editor', (
     tester,
   ) async {

@@ -18,6 +18,7 @@ enum SuggestionReason {
   navigate,
   dismiss,
   anchorHidden,
+  triggerPress,
   imperative,
 }
 
@@ -134,6 +135,7 @@ abstract class SuggestionsController with ControllerNotifications {
   final _queryRequest = ChangeRequest();
   String _query, _filterText = '';
   String? _composingFrom;
+
   /// Text currently used to filter and announce results.
   String get filterQuery => _composingFrom ?? _filterText;
   final bool _controlledOpen, dismissible;
@@ -142,13 +144,17 @@ abstract class SuggestionsController with ControllerNotifications {
   bool _open;
   final _openRequest = ChangeRequest();
   SuggestionReason? _closeReason;
+  bool? _highlightLastOnOpen;
 
   void syncOpen(bool next) {
     if (!_controlledOpen) return;
     _openRequest.sync(() {
+      if (!next) _highlightLastOnOpen = null;
       if (_open == next) return;
       _open = next;
-      if (!next) {
+      if (next) {
+        _applyTriggerHighlight();
+      } else {
         if (_closeReason != SuggestionReason.choose)
           _settleDismiss();
         else
@@ -159,7 +165,7 @@ abstract class SuggestionsController with ControllerNotifications {
     });
   }
 
-  bool _requestOpen(bool next, SuggestionReason reason) {
+  bool _requestOpen(bool next, SuggestionReason reason, {bool? highlightLast}) {
     if (isOpen == next) return true;
     if (next && (disabled || readOnly)) return false;
     return _openRequest.run(
@@ -169,6 +175,7 @@ abstract class SuggestionsController with ControllerNotifications {
         return !event.cancelled;
       },
       () {
+        _highlightLastOnOpen = next ? highlightLast : null;
         _closeReason = next ? null : reason;
         if (!_controlledOpen) _open = next;
       },
@@ -284,11 +291,35 @@ abstract class SuggestionsController with ControllerNotifications {
     if (_composingFrom != null) edit(text);
   }
 
-  void show() {
-    if (_open || disabled || readOnly) return;
-    if (!_requestOpen(true, SuggestionReason.imperative)) return;
-    _highlight(null);
+  void show() => _show(SuggestionReason.imperative);
+
+  /// Press the adjacent trigger, or open at an edge with a combobox arrow key.
+  void pressTrigger({bool? highlightLast}) {
+    if (disabled || readOnly) return;
+    if (highlightLast != null && (isOpen || this is! ComboboxController))
+      return;
+    if (isOpen) {
+      dismiss(reason: SuggestionReason.triggerPress);
+    } else {
+      _show(SuggestionReason.triggerPress, highlightLast: highlightLast);
+    }
+  }
+
+  void _applyTriggerHighlight() {
+    final last = _highlightLastOnOpen;
+    if (last == null || !isOpen) return;
+    _highlightLastOnOpen = null;
     _filterText = '';
+    final enabled = visible.where((option) => !blocked(option));
+    _highlight((last ? enabled.lastOrNull : enabled.firstOrNull)?.value);
+  }
+
+  void _show(SuggestionReason reason, {bool? highlightLast}) {
+    if (_open || disabled || readOnly) return;
+    if (!_requestOpen(true, reason, highlightLast: highlightLast)) return;
+    _filterText = '';
+    if (highlightLast == null) _highlight(null);
+    _applyTriggerHighlight();
     notifyListeners();
   }
 
@@ -301,7 +332,8 @@ abstract class SuggestionsController with ControllerNotifications {
     if (!_open) return;
     if (!dismissible &&
         !imperative &&
-        reason != SuggestionReason.anchorHidden) {
+        reason != SuggestionReason.anchorHidden &&
+        reason != SuggestionReason.triggerPress) {
       onDismissAttempt?.call(SuggestionReason.dismiss);
       return;
     }
@@ -397,6 +429,7 @@ abstract class SuggestionsController with ControllerNotifications {
   }
 
   bool choose(String value);
+
   /// Highlights a visible suggestion without taking focus or editing its text.
   void hover(String value) {
     if (!isOpen || disabled || readOnly || value == active) return;

@@ -8,6 +8,37 @@ const items = [
 ];
 void main() {
   test(
+    'trigger opening waits for its owner and skips disabled edge options',
+    () {
+      final reasons = <SuggestionReason>[];
+      var veto = true;
+      final c = ComboboxController(
+        const [SelectOption('off', 'Disabled', disabled: true), ...items],
+        controlledOpen: false,
+        dismissible: false,
+        onOpenChange: (event) {
+          reasons.add(event.reason);
+          if (veto) event.cancel();
+        },
+      );
+      c.pressTrigger(highlightLast: true);
+      expect(c.isOpen, false);
+      c.syncOpen(true);
+      expect(c.active, isNull);
+      c.syncOpen(false);
+      veto = false;
+      c.pressTrigger(highlightLast: false);
+      expect(c.active, isNull);
+      c.syncOpen(true);
+      expect(c.active, 'a');
+      c.pressTrigger();
+      expect(c.isOpen, true);
+      c.syncOpen(false);
+      expect(c.active, isNull);
+      expect(reasons, List.filled(3, SuggestionReason.triggerPress));
+    },
+  );
+  test(
     'query callbacks report composition while options and highlight retain the committed filter',
     () {
       const rows = [SelectOption('ja', '東京'), SelectOption('en', 'London')];

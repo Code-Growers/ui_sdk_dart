@@ -56,6 +56,7 @@ class SdkCombobox extends StatelessComponent {
     this.required = false,
     this.requiredMessage = 'Choose an option.',
     this.placeholder,
+    this.triggerLabel,
     this.announcement,
   });
   final String? container;
@@ -72,7 +73,7 @@ class SdkCombobox extends StatelessComponent {
   final PopupAlign align;
   final String id, label;
   final SuggestionsController controller;
-  final String? name, placeholder, form;
+  final String? name, placeholder, form, triggerLabel;
   final bool required;
   final String requiredMessage;
   final String? Function(ListResultsAnnouncement)? announcement;
@@ -100,6 +101,17 @@ class SdkCombobox extends StatelessComponent {
     }
 
     bool restoringFocus = false;
+    void pressTrigger(web.HTMLInputElement? input, {bool? highlightLast}) {
+      if (c.disabled) return;
+      restoringFocus = true;
+      try {
+        input?.focus(web.FocusOptions(preventScroll: true));
+      } finally {
+        restoringFocus = false;
+      }
+      c.pressTrigger(highlightLast: highlightLast);
+    }
+
     bool isModal(bool sheet) =>
         modality == PopupModality.modal || (modality == null && sheet);
     Component editor(
@@ -221,11 +233,44 @@ class SdkCombobox extends StatelessComponent {
                   ),
               ]),
             editor(false, sheet, key: editorKey),
+            if (triggerLabel case final text?)
+              button(
+                id: '$id-trigger',
+                type: ButtonType.button,
+                disabled: c.disabled,
+                attributes: {
+                  'tabindex': '-1',
+                  'aria-expanded': '${c.isOpen}',
+                  if (c.isOpen) 'aria-controls': '$id-list',
+                  if (c.readOnly) 'data-readonly': '',
+                  if (c.disabled) 'data-disabled': '',
+                  if (required) 'data-required': '',
+                  c.isOpen ? 'data-open' : 'data-closed': '',
+                },
+                events: {
+                  'pointerdown': (event) => event.preventDefault(),
+                  'mousedown': (event) => event.preventDefault(),
+                  'click': (_) => pressTrigger(editorKey.currentNode),
+                  if (c is ComboboxController)
+                    'keydown': (event) {
+                      final key = (event as web.KeyboardEvent).key;
+                      if (c.isOpen || (key != 'ArrowUp' && key != 'ArrowDown'))
+                        return;
+                      event.preventDefault();
+                      pressTrigger(
+                        editorKey.currentNode,
+                        highlightLast: key == 'ArrowUp',
+                      );
+                    },
+                },
+                [Component.text(text)],
+              ),
             ChoicePopup(
               onOpenChangeComplete: onOpenChangeComplete,
               container: container,
               anchorId: '$id-input',
               controlsId: '$id-list',
+              triggerId: triggerLabel == null ? null : '$id-trigger',
               ownerId: id,
               sheet: sheet,
               modality: modality,
@@ -380,6 +425,7 @@ class SdkAutocomplete extends SdkCombobox {
     super.required,
     super.requiredMessage,
     super.placeholder,
+    super.triggerLabel,
     super.announcement,
   }) : super(controller: controller);
 }

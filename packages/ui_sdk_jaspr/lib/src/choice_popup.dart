@@ -20,6 +20,7 @@ class ChoicePopup extends StatefulComponent {
   const ChoicePopup({
     required this.anchorId,
     required this.controlsId,
+    this.activeOptionId,
     this.ownerId,
     this.triggerId,
     this.container,
@@ -50,7 +51,7 @@ class ChoicePopup extends StatefulComponent {
   });
   final PopupReturnPath? returnPath;
   final String anchorId, controlsId;
-  final String? ownerId, triggerId;
+  final String? ownerId, triggerId, activeOptionId;
   final String? container;
   final void Function()? returnFocus;
   final Component? arrow;
@@ -258,6 +259,51 @@ class _ChoicePopup extends State<ChoicePopup> {
     complete(component.open, exitMotion: exitMotion);
   }
 
+  web.HTMLElement? shownOption;
+  void revealOption(web.HTMLElement? panel) {
+    final id = component.activeOptionId;
+    final row = component.open && panel != null && id != null
+        ? panel.querySelector('#${web.CSS.escape(id)}') as web.HTMLElement?
+        : null;
+    if (row == shownOption) return;
+    if (row == null) {
+      shownOption = null;
+      return;
+    }
+    // Stop at the panel. Scrolling the document would move the editor and anchor.
+    for (var el = row.parentElement; el != null; el = el.parentElement) {
+      final style = web.window.getComputedStyle(el);
+      if (el.isA<web.HTMLElement>() &&
+          (style.overflowY == 'auto' || style.overflowY == 'scroll') &&
+          el.scrollHeight > el.clientHeight) {
+        final box = el.getBoundingClientRect();
+        if (box.height <= 0) return;
+        final height = (el as web.HTMLElement).offsetHeight;
+        final scale = (height - box.height).abs() > 0.5
+            ? height / box.height
+            : 1.0;
+        final top =
+            (row.getBoundingClientRect().top - box.top) * scale -
+            el.clientTop +
+            el.scrollTop;
+        final before =
+            double.tryParse(style.scrollPaddingTop.replaceAll('px', '')) ?? 0;
+        final after =
+            double.tryParse(style.scrollPaddingBottom.replaceAll('px', '')) ??
+            0;
+        if (top - before < el.scrollTop) {
+          el.scrollTop = top - before;
+        } else if (top + row.offsetHeight + after >
+            el.scrollTop + el.clientHeight) {
+          el.scrollTop = top + row.offsetHeight + after - el.clientHeight;
+        }
+        break;
+      }
+      if (el == panel) break;
+    }
+    shownOption = row;
+  }
+
   double? swipeStart;
   void sync() {
     if (!mounted) return;
@@ -341,6 +387,7 @@ class _ChoicePopup extends State<ChoicePopup> {
       detach();
     }
     position();
+    revealOption(el);
   }
 
   void detach() {

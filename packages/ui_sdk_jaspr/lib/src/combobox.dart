@@ -232,17 +232,6 @@ class SdkCombobox extends StatelessComponent {
             if (c is AutocompleteController) {
               _syncCompletion(c, k.currentTarget as web.HTMLInputElement);
             }
-            if (c.active case final key?)
-              context.binding.addPostFrameCallback(() {
-                web.document
-                    .getElementById(optionId(key))
-                    ?.scrollIntoView(
-                      web.ScrollIntoViewOptions(
-                        block: 'nearest',
-                        inline: 'nearest',
-                      ),
-                    );
-              });
           }
         },
       },
@@ -380,6 +369,7 @@ class SdkCombobox extends StatelessComponent {
               container: container,
               anchorId: '$id-input',
               controlsId: '$id-list',
+              activeOptionId: c.active == null ? null : optionId(c.active!),
               triggerId: triggerLabel == null ? null : '$id-trigger',
               ownerId: id,
               sheet: sheet,

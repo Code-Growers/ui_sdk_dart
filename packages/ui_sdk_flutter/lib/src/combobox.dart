@@ -14,6 +14,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'control.dart';
 import 'list_results_status.dart';
 import 'list_composition.dart';
+import 'list_option_reveal.dart';
 
 class SdkCombobox extends StatefulWidget {
   const SdkCombobox({
@@ -394,21 +395,25 @@ class _ComboboxState extends State<SdkCombobox> {
       (modal && c.isOpen ? sheetFocus : focus).requestFocus();
     }
 
-    return Semantics(
-      selected: selected,
-      enabled: enabled,
-      label: o.label,
-      onTap: enabled ? choose : null,
-      child: MouseRegion(
-        onHover: (_) => c.hover(o.value),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onTap: enabled ? choose : null,
-          child: ExcludeSemantics(
-            child:
-                widget.optionBuilder?.call(o, selected, active) ??
-                Text(o.label),
+    return ListOptionReveal(
+      key: ValueKey(o.value),
+      active: c.isOpen && active,
+      child: Semantics(
+        selected: selected,
+        enabled: enabled,
+        label: o.label,
+        onTap: enabled ? choose : null,
+        child: MouseRegion(
+          onHover: (_) => c.hover(o.value),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: enabled ? choose : null,
+            child: ExcludeSemantics(
+              child:
+                  widget.optionBuilder?.call(o, selected, active) ??
+                  Text(o.label),
+            ),
           ),
         ),
       ),

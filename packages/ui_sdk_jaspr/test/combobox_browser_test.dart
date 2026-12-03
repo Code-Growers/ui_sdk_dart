@@ -11,6 +11,59 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'opening and programmatic highlights reveal their row within the popup',
+    (tester) async {
+      final c = ComboboxController(
+        [for (var i = 0; i < 100; i++) SelectOption('$i', 'Option $i')],
+        initial: ['95'],
+        autoHighlightMode: ComboboxAutoHighlight.selected,
+      );
+      tester.pumpComponent(
+        SdkCombobox(
+          id: 'city',
+          label: 'City',
+          controller: c,
+          optionBuilder: (row, _, _) =>
+              div(attributes: {'style': 'height:28px'}, [.text(row.label)]),
+        ),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('city-input') as web.HTMLInputElement;
+      editor.focus();
+      final pageOffset = web.window.scrollY;
+      c.show();
+      await pumpEventQueue();
+      final popup = web.document.querySelector(
+        '[data-slot=choice-popup]',
+      ) as web.HTMLElement;
+      void expectVisible(String key) {
+        final item = web.document
+            .getElementById('city-option-$key')!
+            .getBoundingClientRect();
+        final box = popup.getBoundingClientRect();
+        expect(item.top, greaterThanOrEqualTo(box.top - 1));
+        expect(item.bottom, lessThanOrEqualTo(box.bottom + 1));
+        expect(web.window.scrollY, pageOffset);
+        expect(web.document.activeElement, editor);
+      }
+
+      expectVisible('95');
+      expect(popup.scrollTop, greaterThan(0));
+      c.highlight('2');
+      await pumpEventQueue();
+      expectVisible('2');
+      final offset = popup.scrollTop;
+      c.highlight('3');
+      await pumpEventQueue();
+      expect(popup.scrollTop, offset);
+      c.highlight(null);
+      await pumpEventQueue();
+      expect(editor.hasAttribute('aria-activedescendant'), false);
+    },
+  );
+
+  testClient(
     'chip removal announces the configured message in its owning document',
     (tester) async {
       final c = ComboboxController(

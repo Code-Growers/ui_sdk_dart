@@ -6,6 +6,72 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'opening and programmatic highlights scroll inside the option list',
+    (tester) async {
+      final c = ComboboxController(
+        [for (var i = 0; i < 100; i++) SelectOption('$i', 'Option $i')],
+        initial: ['95'],
+        autoHighlightMode: ComboboxAutoHighlight.selected,
+      );
+      final outer = ScrollController();
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff222222),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => SingleChildScrollView(
+              controller: outer,
+              child: Column(
+                children: [
+                  const SizedBox(height: 100),
+                  SizedBox(
+                    width: 250,
+                    child: SdkCombobox(
+                      label: 'City',
+                      controller: c,
+                      optionBuilder: (row, _, _) =>
+                          SizedBox(height: 28, child: Text(row.label)),
+                    ),
+                  ),
+                  const SizedBox(height: 1200),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      final field = find.byType(EditableText);
+      await tester.showKeyboard(field);
+      c.show();
+      await tester.pumpAndSettle();
+      final target = find.text('Option 95').last;
+      final list = find
+          .ancestor(of: target, matching: find.byType(SingleChildScrollView))
+          .first;
+      void expectVisible(Finder item) {
+        final row = tester.getRect(item), box = tester.getRect(list);
+        expect(row.top, greaterThanOrEqualTo(box.top - 1));
+        expect(row.bottom, lessThanOrEqualTo(box.bottom + 1));
+        expect(outer.offset, 0);
+        expect(
+          tester.widget<EditableText>(field).focusNode.hasPrimaryFocus,
+          true,
+        );
+      }
+
+      expectVisible(target);
+      c.highlight('2');
+      await tester.pumpAndSettle();
+      expectVisible(find.text('Option 2'));
+      final y = tester.getTopLeft(find.text('Option 2')).dy;
+      c.highlight('3');
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('Option 2')).dy, y);
+      await tester.pumpWidget(const SizedBox());
+      outer.dispose();
+    },
+  );
+
   for (final modal in [false, true]) {
     testWidgets(
       'a removed chip is announced in the active semantics tree (modal=$modal)',

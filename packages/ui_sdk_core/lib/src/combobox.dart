@@ -468,13 +468,19 @@ abstract class SuggestionsController with ControllerNotifications {
 
   bool choose(String value);
 
-  /// Highlights a visible suggestion without taking focus or editing its text.
-  void hover(String value) {
-    if (!isOpen || disabled || readOnly || value == active) return;
-    if (!visible.any((option) => option.value == value && !blocked(option)))
-      return;
+  /// Sets virtual focus to a visible enabled suggestion. Null clears it.
+  bool highlight(String? value) {
+    if (!isOpen || value == active) return false;
+    if (value != null && !visible.any((o) => o.value == value && !blocked(o)))
+      return false;
     _highlight(value);
     notifyListeners();
+    return true;
+  }
+
+  /// Highlights the hovered suggestion without changing the editor text.
+  void hover(String value) {
+    if (!disabled && !readOnly) highlight(value);
   }
 
   void navigated(SelectOption option) {}

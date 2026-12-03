@@ -7,6 +7,28 @@ const items = [
   SelectOption('c', 'Charlie'),
 ];
 void main() {
+  test(
+    'imperative highlights respect visible enabled rows and preserve editor text',
+    () {
+      for (final c in <SuggestionsController>[
+        ComboboxController(items),
+        AutocompleteController(items, inlineComplete: true),
+      ]) {
+        expect(c.highlight('a'), false);
+        c.edit('Al');
+        c.highlight(null);
+        expect(c.highlight('b'), false);
+        expect(c.highlight('c'), false);
+        expect(c.highlight('unknown'), false);
+        expect(c.highlight('a'), true);
+        expect(c.query, 'Al');
+        expect(c.highlight('a'), false);
+        expect(c.highlight(null), true);
+        expect(c.highlight(null), false);
+        expect(c.active, isNull);
+      }
+    },
+  );
   test('chip removal reports retained labels only for accepted removals', () {
     var veto = true;
     final labels = <String>[];

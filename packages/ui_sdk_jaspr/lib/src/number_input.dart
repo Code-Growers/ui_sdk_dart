@@ -1,3 +1,4 @@
+import 'input_event.dart';
 import 'primitive.dart';
 import 'input_source.dart';
 import 'repeat_press.dart';
@@ -284,8 +285,8 @@ class _NumberState extends State<SdkNumberInput> {
               );
               if (!c.acceptsDraft(next)) e.preventDefault();
             },
-            'input': (_) {
-              if (!composing) c.type(el!.value);
+            'input': (event) {
+              if (!composing && !isComposingInput(event)) c.type(el!.value);
             },
             'compositionstart': (_) => composing = true,
             'compositionend': (_) {
@@ -295,7 +296,8 @@ class _NumberState extends State<SdkNumberInput> {
             'blur': (_) => c.commitText(),
             'keydown': (event) {
               final e = event as web.KeyboardEvent;
-              if (e.metaKey || e.ctrlKey || e.isComposing) return;
+              if (e.metaKey || e.ctrlKey || composing || isComposingKey(e))
+                return;
               if (c.key(e.key, shift: e.shiftKey, alt: e.altKey))
                 e.preventDefault();
             },

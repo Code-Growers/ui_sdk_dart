@@ -10,6 +10,56 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'candidate selection keys leave both numeric controls and the IME in charge of their values',
+    (tester) async {
+      final c = NumberInputController(initial: 4);
+      final slider = SliderController(initial: [4]);
+      tester.pumpComponent(
+        div([
+          SdkNumberInput(id: 'qty', label: 'Quantity', controller: c),
+          SdkSlider(
+            id: 'level',
+            controller: slider,
+            thumbLabel: (_) => 'Level',
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('qty')! as web.HTMLInputElement;
+      final thumb = web.document.querySelector('#level input[type=range]')!;
+      bool arrow(web.Element target, {bool composing = false, int code = 38}) =>
+          target.dispatchEvent(
+            web.KeyboardEvent(
+              'keydown',
+              web.KeyboardEventInit(
+                key: 'ArrowUp',
+                keyCode: code,
+                isComposing: composing,
+                cancelable: true,
+                bubbles: true,
+              ),
+            ),
+          );
+      for (final target in [editor, thumb]) {
+        expect(arrow(target, composing: true), true);
+        expect(arrow(target, code: 229), true);
+      }
+      editor.value = '２';
+      editor.dispatchEvent(
+        web.InputEvent('input', web.InputEventInit(isComposing: true)),
+      );
+      expect(c.value, 4);
+      expect(slider.values, [4]);
+      editor.dispatchEvent(web.CompositionEvent('compositionend'));
+      expect(c.value, 2);
+      expect(arrow(editor), false);
+      expect(c.value, 3);
+      expect(arrow(thumb), false);
+      expect(slider.values, [5]);
+    },
+  );
+  testClient(
     'external form reset keeps an owned draft and requests an explicit default',
     (tester) async {
       final reasons = <NumberInputReason>[];

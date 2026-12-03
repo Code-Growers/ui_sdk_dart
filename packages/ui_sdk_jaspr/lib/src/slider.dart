@@ -1,3 +1,4 @@
+import 'input_event.dart';
 import 'drag_session.dart' show DragClickGuard;
 
 import 'dart:async';
@@ -272,6 +273,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
             },
             'keydown': (e) {
               final event = e as web.KeyboardEvent;
+              if (isComposingKey(event)) return;
               if (event.key == 'Escape' && interactive && drag != null) {
                 event.preventDefault();
                 event.stopPropagation();

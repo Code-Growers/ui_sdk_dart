@@ -78,6 +78,29 @@ class _NumberState extends State<SdkNumberInput> {
       : HardwareKeyboard.instance.isAltPressed
       ? NumberStep.small
       : NumberStep.normal;
+  bool applyingEdit = false;
+
+  // EditableText runs formatters when an IME accepts a candidate even if
+  // its text stays the same and only the composing range disappears.
+  late final formatter = TextInputFormatter.withFunction((old, next) {
+    if (!next.composing.isCollapsed) return next;
+    if (c.acceptsDraft(next.text)) {
+      applyingEdit = true;
+      try {
+        c.type(next.text);
+      } finally {
+        applyingEdit = false;
+      }
+      if (c.text == next.text) return next;
+    } else if (old.composing.isCollapsed) {
+      return old;
+    }
+    return TextEditingValue(
+      text: c.text,
+      selection: TextSelection.collapsed(offset: c.text.length),
+    );
+  });
+
   void sync() {
     if (!resetting && field.currentState?.value != c.value)
       field.currentState?.didChange(c.value);
@@ -89,7 +112,7 @@ class _NumberState extends State<SdkNumberInput> {
         extentOffset: editor.text.length,
       );
     }
-    if (editor.text != c.text)
+    if (!applyingEdit && editor.text != c.text)
       editor.value = TextEditingValue(
         text: c.text,
         selection: TextSelection.collapsed(offset: c.text.length),
@@ -319,7 +342,10 @@ class _NumberState extends State<SdkNumberInput> {
                           LogicalKeyboardKey.pageUp: 'PageUp',
                           LogicalKeyboardKey.pageDown: 'PageDown',
                         }[event.logicalKey];
-                        if (name == null) return KeyEventResult.ignored;
+                        if (name == null ||
+                            !editor.value.composing.isCollapsed) {
+                          return KeyEventResult.ignored;
+                        }
                         if (event is KeyUpEvent) {
                           c.endInteraction(only: NumberInputReason.stepKey);
                           return KeyEventResult.ignored;
@@ -345,24 +371,11 @@ class _NumberState extends State<SdkNumberInput> {
                             readOnly: c.readOnly || disabled,
                             autocorrect: false,
                             enableSuggestions: false,
-                            inputFormatters: [
-                              TextInputFormatter.withFunction(
-                                (old, next) =>
-                                    !next.composing.isCollapsed ||
-                                        c.acceptsDraft(next.text)
-                                    ? next
-                                    : old,
-                              ),
-                            ],
+                            inputFormatters: [formatter],
                             keyboardType: keyboardType,
                             style: DefaultTextStyle.of(context).style,
                             cursorColor: const Color(0xff222222),
                             backgroundCursorColor: const Color(0xff777777),
-                            onChanged: (text) {
-                              if (!editor.value.composing.isValid ||
-                                  editor.value.composing.isCollapsed)
-                                c.type(text);
-                            },
                             onSubmitted: (_) => c.commitText(),
                           ),
                         ),

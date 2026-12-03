@@ -6,6 +6,10 @@ import 'package:universal_web/web.dart' as web;
 bool isComposingInput(web.Event event) =>
     event.isA<web.InputEvent>() && (event as web.InputEvent).isComposing;
 
+/// Some IMEs report the final candidate key only through keyCode 229.
+bool isComposingKey(web.KeyboardEvent event) =>
+    event.isComposing || event.keyCode == 229;
+
 bool isDeferredListInput(web.Event event) =>
     isComposingInput(event) &&
     deferListComposition(

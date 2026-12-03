@@ -7,6 +7,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'candidate arrows preserve the provisional number and ending composition alone accepts it',
+    (tester) async {
+      final changes = <double?>[];
+      final c = NumberInputController(
+        initial: 4,
+        onChange: (event) => changes.add(event.value),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          builder: (_, _) => Center(
+            child: SdkNumberInput(controller: c, label: 'Quantity'),
+          ),
+        ),
+      );
+      await tester.showKeyboard(find.byType(EditableText));
+      const draft = TextEditingValue(
+        text: '２',
+        selection: TextSelection.collapsed(offset: 1),
+        composing: TextRange(start: 0, end: 1),
+      );
+      tester.testTextInput.updateEditingValue(draft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      expect(c.value, 4);
+      expect(changes, isEmpty);
+      tester.testTextInput.updateEditingValue(
+        draft.copyWith(composing: TextRange.empty),
+      );
+      await tester.pump();
+      expect(c.value, 2);
+      expect(changes, [2]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      expect(c.value, 3);
+    },
+  );
   testWidgets('form reset saves the value accepted by the controlled owner', (
     tester,
   ) async {

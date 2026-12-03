@@ -152,10 +152,17 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   late bool sheet = component.presentation == PopupPresentation.sheet;
   double? drag;
   static final _openDialogs = <_DialogState<dynamic, dynamic>>[];
-  // A nested popup can claim Escape on the document before it reaches us.
-  static final escapeKey = ((web.KeyboardEvent event) {
-    if (event.key != 'Escape' || event.defaultPrevented || event.isComposing)
+  // Nested popups can claim keyboard events before they reach the window.
+  static final dialogKey = ((web.KeyboardEvent event) {
+    if (event.defaultPrevented || event.isComposing) return;
+    if (event.key == 'Tab') {
+      for (final dialog in _openDialogs.reversed) {
+        dialog.flowTab(event);
+        if (event.defaultPrevented) return;
+      }
       return;
+    }
+    if (event.key != 'Escape') return;
     for (final dialog in _openDialogs.reversed) {
       if (dialog.takesEscape(event.target)) {
         event.preventDefault();
@@ -167,6 +174,29 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       }
     }
   }).toJS;
+
+  void flowTab(web.KeyboardEvent event) {
+    if (!c.isOpen || component.modal || component.trapFocus || c.alert) return;
+    final el = element;
+    if (el == null || !el.open || !DialogLayer.allowsInteraction(el)) return;
+    final active = focusedPopupElement(el.ownerDocument!);
+    if (active == null) return;
+    if (active.getAttribute('data-dialog-trigger') == component.id) {
+      flowPopupTab(event, el, active as web.HTMLElement);
+    } else if (composedClosest(
+          active,
+          'dialog,[popover],[data-slot=menu-content]',
+        ) ==
+        el) {
+      final anchor =
+          owningButton ??
+          (opener?.isConnected == true && opener != web.document.body
+              ? opener
+              : web.document.getElementById('${component.id}-trigger')
+                    as web.HTMLElement?);
+      flowPopupTab(event, el, anchor);
+    }
+  }
 
   bool takesEscape(web.EventTarget? target) {
     final panel = element;
@@ -185,7 +215,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   void unregisterOpenDialog() {
     if (_openDialogs.remove(this) && _openDialogs.isEmpty) {
-      web.window.removeEventListener('keydown', escapeKey);
+      web.window.removeEventListener('keydown', dialogKey);
     }
   }
 
@@ -243,7 +273,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (c.isOpen) {
       if (!_openDialogs.contains(this)) {
         if (_openDialogs.isEmpty)
-          web.window.addEventListener('keydown', escapeKey);
+          web.window.addEventListener('keydown', dialogKey);
         _openDialogs.add(this);
       }
       final opening = !el.open;

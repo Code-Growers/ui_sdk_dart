@@ -123,6 +123,76 @@ void main() {
       );
     expect(c.isOpen, isFalse);
   });
+  for (final detached in [false, true]) {
+    testClient(
+      'portalled nonmodal dialog tabs back to its opener (detached=$detached)',
+      (tester) async {
+        final c = DialogController<void, void>();
+        tester.pumpComponent(
+          div([
+            div(id: 'portals', []),
+            SdkDialog<void, void>(
+              id: 'inspector',
+              title: 'Inspector',
+              controller: c,
+              modal: false,
+              container: '#portals',
+              content: (_) => button(id: 'field', [.text('Field')]),
+            ),
+            if (detached)
+              SdkDialogTrigger<void, void>(
+                id: 'owner',
+                dialogId: 'inspector',
+                label: 'Inspect',
+                controller: c,
+              )
+            else
+              button(id: 'owner', [.text('Selection')]),
+            button(id: 'after-owner', [.text('Following control')]),
+          ]),
+        );
+        await pumpEventQueue();
+        web.HTMLElement el(String id) =>
+            web.document.getElementById(id) as web.HTMLElement;
+        final owner = el('owner');
+        owner.focus();
+        if (detached) {
+          owner.click();
+        } else {
+          c.open();
+        }
+        await pumpEventQueue();
+        bool tab(web.HTMLElement from, {bool back = false}) {
+          final e = web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(
+              key: 'Tab',
+              shiftKey: back,
+              bubbles: true,
+              cancelable: true,
+            ),
+          );
+          from.dispatchEvent(e);
+          return e.defaultPrevented;
+        }
+
+        final first = el('field');
+        first.focus();
+        expect(tab(first, back: true), isTrue);
+        expect(web.document.activeElement, owner);
+        expect(tab(owner), detached);
+        if (detached) expect(web.document.activeElement, first);
+        final close = el(
+          'inspector',
+        ).querySelector('[data-dialog-close]') as web.HTMLElement;
+        close.focus();
+        expect(tab(close), isTrue);
+        expect(web.document.activeElement, el('after-owner'));
+        expect(c.isOpen, isTrue);
+        c.close();
+      },
+    );
+  }
   for (final (parentPortal, childPortal) in [
     (false, false),
     (true, false),

@@ -10,6 +10,41 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final virtual in [false, true]) {
+    testClient(
+      'controlled reveal focuses a nested row from outside the tree (virtual=$virtual)',
+      (tester) async {
+        final requests = <List<String>>[];
+        final tree = TreeController(
+          treeFromPaths([for (var i = 0; i < 80; i++) 'folder/row$i']),
+          controlledExpansion: true,
+          onExpand: (event) => requests.add(event.value),
+        );
+        tester.pumpComponent(
+          div([
+            button(id: 'outside-reveal', [.text('Outside')]),
+            SdkTree(
+              id: 'reveal',
+              controller: tree,
+              label: 'Files',
+              viewportExtent: virtual ? 100 : null,
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        final outside =
+            web.document.getElementById('outside-reveal') as web.HTMLElement;
+        outside.focus();
+        expect(tree.reveal('folder/row79'), true);
+        expect(web.document.activeElement, outside);
+        tree.syncExpanded(requests.single);
+        await pumpEventQueue();
+        expect(web.document.activeElement?.id, 'reveal-folder%2Frow79');
+        expect(tree.selected, isEmpty);
+      },
+    );
+  }
+
   testClient('typeahead follows rendered labels and skips hidden hints', (
     tester,
   ) async {

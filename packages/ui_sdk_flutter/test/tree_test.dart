@@ -7,6 +7,34 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'reveal scrolls a virtual row into view and gives its tree keyboard focus',
+    (tester) async {
+      final tree = TreeController(
+        treeFromPaths([for (var i = 0; i < 80; i++) 'folder/row$i']),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => Center(
+            child: SdkTree(
+              label: 'Files',
+              controller: tree,
+              viewportExtent: 100,
+            ),
+          ),
+        ),
+      );
+      expect(find.text('row79'), findsNothing);
+      tree.reveal('folder/row79');
+      await tester.pumpAndSettle();
+      expect(find.text('row79').hitTestable(), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      expect(tree.active, 'folder/row78');
+      expect(tree.selected, isEmpty);
+    },
+  );
+
+  testWidgets(
     'a disabled field set blocks tree focus, activation and observed actions',
     (tester) async {
       final tree = TreeController(

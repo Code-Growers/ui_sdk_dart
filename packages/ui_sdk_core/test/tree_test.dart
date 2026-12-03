@@ -3,6 +3,41 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'reveal waits for a controlled expansion and lands only on the latest requested item',
+    () {
+      final highlights = <(String, int)>[];
+      var veto = true;
+      final requests = <List<String>>[];
+      final tree = TreeController(
+        treeFromPaths(['a/nested/one', 'b/two']),
+        controlledExpansion: true,
+        automatic: true,
+        onExpand: (event) {
+          requests.add(event.value);
+          if (veto) event.cancel();
+        },
+        onHighlight: (value, index) => highlights.add((value, index)),
+      );
+      expect(tree.reveal('a/nested/one'), false);
+      expect(requests.single, ['a', 'a/nested']);
+      tree.syncExpanded(requests.single);
+      expect(highlights, isEmpty);
+      tree.syncExpanded([]);
+      veto = false;
+      expect(tree.reveal('a/nested/one'), true);
+      expect(tree.reveal('b/two'), true);
+      expect(tree.focusRequest, 0);
+      tree.syncExpanded(requests.last);
+      expect(highlights, [('b/two', 2)]);
+      expect(tree.active, 'b/two');
+      expect(tree.selected, isEmpty);
+      expect(tree.reveal('b/two'), true);
+      expect(tree.focusRequest, 2);
+      expect(tree.reveal('missing'), false);
+    },
+  );
+
+  test(
     'tree typeahead searches whole prefixes and gives Space back after 500 ms',
     () {
       final tree = TreeController([

@@ -66,12 +66,25 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
       (elementInTree(root, id(active)) as web.HTMLElement?)?.focus();
   }
 
+  late int lastFocusRequest;
+
   void syncActiveFocus() {
     if (!kIsWeb) return;
     final root = observationRoot.currentNode;
     if (root == null) return;
+    final controller = c, active = c.active;
+    if (lastFocusRequest != c.focusRequest) {
+      lastFocusRequest = c.focusRequest;
+      context.binding.addPostFrameCallback(() {
+        if (!mounted || controller != c || active == null || c.active != active)
+          return;
+        final row = elementInTree(root, id(active)) as web.HTMLElement?;
+        row?.focus(web.FocusOptions(preventScroll: true));
+        row?.scrollIntoView(web.ScrollIntoViewOptions(block: 'nearest'));
+      });
+      return;
+    }
     final element = activeElementInTree(root);
-    final active = c.active;
     if (element == null ||
         active == null ||
         element.id == id(active) ||
@@ -92,6 +105,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
   void initState() {
     super.initState();
     if (component.viewportExtent != null) window = TreeWindow(c);
+    lastFocusRequest = c.focusRequest;
     c.addListener(syncActiveFocus);
   }
 
@@ -105,6 +119,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
     }
     if (old.controller != c) {
       old.controller.removeListener(syncActiveFocus);
+      lastFocusRequest = c.focusRequest;
       c.addListener(syncActiveFocus);
     }
   }

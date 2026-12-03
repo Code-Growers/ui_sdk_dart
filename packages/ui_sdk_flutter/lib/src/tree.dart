@@ -43,7 +43,28 @@ class _TreeState extends State<SdkTree> {
   @override
   void initState() {
     super.initState();
+    lastFocusRequest = controller.focusRequest;
+    controller.addListener(syncReveal);
     if (widget.viewportExtent != null) window = TreeWindow(controller);
+  }
+
+  late int lastFocusRequest;
+  void syncReveal() {
+    final source = controller, active = source.active;
+    if (lastFocusRequest == source.focusRequest) return;
+    lastFocusRequest = source.focusRequest;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          controller != source ||
+          active != source.active ||
+          fieldsetDisabled)
+        return;
+      final row = rows[active]?.currentContext;
+      if (row != null) {
+        focus.requestFocus();
+        Scrollable.ensureVisible(row);
+      }
+    });
   }
 
   bool fieldsetDisabled = false;
@@ -60,6 +81,7 @@ class _TreeState extends State<SdkTree> {
 
   @override
   void dispose() {
+    controller.removeListener(syncReveal);
     window?.dispose();
     focus.dispose();
     super.dispose();
@@ -68,6 +90,11 @@ class _TreeState extends State<SdkTree> {
   @override
   void didUpdateWidget(SdkTree old) {
     super.didUpdateWidget(old);
+    if (old.controller != controller) {
+      old.controller.removeListener(syncReveal);
+      lastFocusRequest = controller.focusRequest;
+      controller.addListener(syncReveal);
+    }
     if (old.controller != controller ||
         (old.viewportExtent == null) != (widget.viewportExtent == null)) {
       window?.dispose();

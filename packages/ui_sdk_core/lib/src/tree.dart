@@ -181,6 +181,7 @@ class TreeController with ControllerNotifications {
     _roots = next;
     _items = index.items;
     _parents = index.parents;
+    if (!_items.containsKey(_pendingReveal)) _pendingReveal = null;
     if (loaded != null) _loaded.add(loaded);
     _deepRoots.removeWhere((value) => _items[value]?.branch != true);
     _selected = _ordered(_selected.where(_items.containsKey));
@@ -212,6 +213,8 @@ class TreeController with ControllerNotifications {
       }
     }
     _enterLoadedChild();
+    if (_pendingReveal != null && visible.contains(_pendingReveal))
+      _finishReveal();
     notifyListeners();
   }
 
@@ -234,11 +237,13 @@ class TreeController with ControllerNotifications {
     final next = _ordered(values).where((v) => item(v).branch).toSet();
     _expansionRequest.sync(() {
       final closed = _expanded.difference(next);
+      final changed = closed.isNotEmpty || next.length != _expanded.length;
       _deepRoots.removeAll(closed);
       if (closed.contains(_stepInto?.parent)) cancelPendingNavigation();
       _expanded = next;
       _repairFocus();
       _enterLoadedChild();
+      if (changed) _finishReveal();
       notifyListeners();
     });
   }
@@ -308,6 +313,7 @@ class TreeController with ControllerNotifications {
   Object? loadError(String value) => _failures[value];
 
   void dispose() {
+    _pendingReveal = null;
     cancelPendingNavigation();
     for (final timer in _timers.values) {
       timer.cancel();
@@ -524,6 +530,41 @@ class TreeController with ControllerNotifications {
       containsItem(value) &&
       item(value).branch &&
       setExpanded({...expanded, ..._ancestors(value), value}, reason: reason);
+
+  String? _pendingReveal;
+  int _focusRequest = 0;
+
+  /// Changes when a reveal asks the renderer to move focus and scroll the row into view.
+  int get focusRequest => _focusRequest;
+
+  /// Opens the ancestors of a known item and focuses it after expansion is accepted.
+  bool reveal(String value) {
+    _pendingReveal = null;
+    if (!containsItem(value) || !focusableWhenDisabled && isDisabled(value))
+      return false;
+    cancelPendingNavigation();
+    _pendingReveal = value;
+    final hidden = _ancestors(value).where((key) => !isExpanded(key)).toList();
+    if (hidden.isEmpty) {
+      _finishReveal();
+      notifyListeners();
+      return true;
+    }
+    if (setExpanded({..._expanded, ...hidden})) return true;
+    if (_pendingReveal == value) _pendingReveal = null;
+    return false;
+  }
+
+  void _finishReveal() {
+    final value = _pendingReveal;
+    if (value == null) return;
+    _pendingReveal = null;
+    final index = visible.indexOf(value);
+    if (index < 0 || !focusableWhenDisabled && isDisabled(value)) return;
+    _active = value;
+    _focusRequest++;
+    onHighlight?.call(value, index);
+  }
 
   final _deepRoots = <String>{};
   bool _deepAll = false;
@@ -993,7 +1034,9 @@ typedef TreeRow = ({TreeItem item, int level, int position, int siblings});
 
 /// Flattens expanded branches while preserving each row's hierarchical metadata.
 class TreeWindow {
-  TreeWindow(this.controller) : _active = controller.active {
+  TreeWindow(this.controller)
+    : _active = controller.active,
+      _focusRequest = controller.focusRequest {
     _flatten();
     layout = Virtualizer(
       keys: rows.map((r) => r.item.value),
@@ -1005,6 +1048,7 @@ class TreeWindow {
   late final Virtualizer layout;
   late List<TreeRow> rows;
   String? _active;
+  int _focusRequest;
   void _flatten() {
     final next = <TreeRow>[];
     void visit(List<TreeItem> siblings, int level) {
@@ -1030,7 +1074,9 @@ class TreeWindow {
     if (keys.length != layout.keys.length ||
         keys.indexed.any((e) => layout.keys[e.$1] != e.$2))
       layout.replaceKeys(keys);
-    if (_active != controller.active) {
+    if (_active != controller.active ||
+        _focusRequest != controller.focusRequest) {
+      _focusRequest = controller.focusRequest;
       _active = controller.active;
       final index = keys.indexOf(_active ?? '');
       if (index >= 0) layout.scrollToIndex(index);

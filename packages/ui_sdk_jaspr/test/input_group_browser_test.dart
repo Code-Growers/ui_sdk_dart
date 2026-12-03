@@ -126,5 +126,39 @@ void main() {
     );
     expect(data.has('q'), false);
     expect(field.matches(':disabled'), true);
+    final group = field.closest('[data-slot="input-group"]')!;
+    expect(group.hasAttribute('data-disabled'), true);
+    expect(group.querySelector('[data-slot="input-clear"]'), isNull);
+    web.document.getElementById('set')!.removeAttribute('disabled');
+    await pumpEventQueue();
+    expect(group.hasAttribute('data-disabled'), false);
+    expect(group.querySelector('[data-slot="input-clear"]'), isNotNull);
   });
+  testClient(
+    'input groups in a first legend still inherit an outer disabled fieldset',
+    (tester) async {
+      final c = InputController(initial: 'draft');
+      tester.pumpComponent(
+        fieldset(id: 'outer', [
+          fieldset(disabled: true, [
+            legend([
+              SdkInputGroup(
+                input: SdkInput(id: 'in-legend', controller: c),
+              ),
+            ]),
+          ]),
+        ]),
+      );
+      await pumpEventQueue();
+      final editor = web.document.getElementById('in-legend')!;
+      final group = editor.closest('[data-slot="input-group"]')!;
+      expect(group.hasAttribute('data-disabled'), false);
+      expect(group.querySelector('button'), isNotNull);
+      web.document.getElementById('outer')!.setAttribute('disabled', '');
+      await pumpEventQueue();
+      expect(group.hasAttribute('data-disabled'), true);
+      expect(group.querySelector('button'), isNull);
+      expect(c.value, 'draft');
+    },
+  );
 }

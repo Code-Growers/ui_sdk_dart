@@ -3,6 +3,7 @@ import 'input_source.dart';
 import 'input_event.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'controller_view.dart';
+import 'fieldset_state.dart';
 
 import 'dart:async';
 
@@ -305,7 +306,7 @@ class SdkPasswordInput extends StatelessComponent {
   );
 }
 
-class SdkInputGroup extends StatelessComponent {
+class SdkInputGroup extends StatefulComponent {
   const SdkInputGroup({
     super.key,
     required this.input,
@@ -317,11 +318,23 @@ class SdkInputGroup extends StatelessComponent {
   final Component? prefix, suffix;
   final String clearLabel;
   @override
+  State<SdkInputGroup> createState() => _InputGroupState();
+}
+
+class _InputGroupState extends State<SdkInputGroup>
+    with FieldsetState<SdkInputGroup> {
+  final root = GlobalNodeKey<web.HTMLElement>();
+  @override
+  web.HTMLElement? get fieldsetControl => root.currentNode;
+
+  SdkInput get input => component.input;
+
+  @override
   Component build(BuildContext context) => ControllerView(
     controller: input.controller,
     builder: () {
-      final canClear =
-          input.controller.filled && !input.readOnly && !input.disabled;
+      final disabled = input.disabled || fieldsetDisabled;
+      final canClear = input.controller.filled && !input.readOnly && !disabled;
       web.HTMLElement? field() =>
           web.document.getElementById(input.id) as web.HTMLElement?;
       void clear() {
@@ -333,11 +346,12 @@ class SdkInputGroup extends StatelessComponent {
       }
 
       return div(
+        key: root,
         attributes: {
           'data-slot': 'input-group',
           if (input.controller.filled) 'data-filled': '',
           if (input.readOnly) 'data-readonly': '',
-          if (input.disabled) 'data-disabled': '',
+          if (disabled) 'data-disabled': '',
         },
         events: {
           'keydown': (event) {
@@ -363,13 +377,16 @@ class SdkInputGroup extends StatelessComponent {
           },
         },
         [
-          ?prefix,
+          ?component.prefix,
           input,
-          ?suffix,
+          ?component.suffix,
           if (canClear)
-            button(type: ButtonType.button, onClick: clear, [
-              Component.text(clearLabel),
-            ]),
+            button(
+              type: ButtonType.button,
+              attributes: {'data-slot': 'input-clear', 'data-filled': ''},
+              onClick: clear,
+              [Component.text(component.clearLabel)],
+            ),
         ],
       );
     },

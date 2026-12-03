@@ -469,6 +469,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               'aria-describedby': '$id-description',
           },
           events: {
+            if (c.isOpen)
+              'submit': (e) => submitPopupForm<R>(
+                e,
+                (value) =>
+                    c.close(value: value, reason: PopupReason.closePress),
+              ),
             'keydown': (e) {
               final event = e as web.KeyboardEvent;
               if ((layer.managed && layer.top ||

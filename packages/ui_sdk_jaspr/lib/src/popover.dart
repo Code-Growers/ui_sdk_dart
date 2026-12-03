@@ -763,6 +763,12 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                 : 'position:fixed;inset:auto;margin:0',
           },
           events: {
+            if (c.isOpen)
+              'submit': (e) => submitPopupForm<R>(
+                e,
+                (value) =>
+                    c.close(value: value, reason: PopupReason.closePress),
+              ),
             'pointerenter': (_) {
               stopBridge();
               c.enterContent();

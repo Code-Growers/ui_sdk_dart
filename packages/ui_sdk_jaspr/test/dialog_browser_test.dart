@@ -11,6 +11,137 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final modal in [false, true]) {
+    testClient(
+      'a dialog form honors the submitting button and a close veto (modal=$modal)',
+      (tester) async {
+        var veto = true;
+        final c = DialogController<void, String>(
+          onOpenChange: (e) {
+            if (!e.value && veto) e.cancel();
+          },
+        );
+        tester.pumpComponent(
+          SdkDialog(
+            id: 'form-dialog',
+            title: 'Choose',
+            modal: modal,
+            controller: c,
+            content: (_) => Component.element(
+              tag: 'form',
+              id: 'choices',
+              attributes: {'method': 'DiAlOg'},
+              children: [
+                button(
+                  id: 'save',
+                  type: ButtonType.submit,
+                  attributes: {'value': 'save'},
+                  [.text('Save')],
+                ),
+                button(
+                  id: 'post',
+                  type: ButtonType.submit,
+                  attributes: {'formmethod': 'post'},
+                  [.text('Post')],
+                ),
+              ],
+            ),
+          ),
+        );
+        final result = c.open();
+        await pumpEventQueue();
+        final form =
+            web.document.getElementById('choices') as web.HTMLFormElement;
+        final save =
+            web.document.getElementById('save') as web.HTMLButtonElement;
+        final post =
+            web.document.getElementById('post') as web.HTMLButtonElement;
+        bool? postIntercepted;
+        final stopPost = ((web.Event event) {
+          postIntercepted = event.defaultPrevented;
+          event.preventDefault();
+        }).toJS;
+        web.document.addEventListener('submit', stopPost);
+        try {
+          form.requestSubmit(post);
+        } finally {
+          web.document.removeEventListener('submit', stopPost);
+        }
+        expect(postIntercepted, isFalse);
+        form.requestSubmit(save);
+        await pumpEventQueue();
+        expect(c.isOpen, isTrue);
+        expect(
+          (web.document.getElementById(
+            'form-dialog',
+          ) as web.HTMLDialogElement).open,
+          isTrue,
+        );
+        veto = false;
+        save.value = 'publish';
+        form.requestSubmit(save);
+        await pumpEventQueue();
+        expect(c.isOpen, isFalse);
+        final closed = await result!;
+        expect(
+          (closed.reason, closed.value),
+          (PopupReason.closePress, 'publish'),
+        );
+      },
+    );
+  }
+
+  testClient(
+    'a formmethod override in a nested popover closes only that popover',
+    (tester) async {
+      final parent = DialogController<void, String>();
+      final child = PopoverController<void, String>();
+      tester.pumpComponent(
+        SdkDialog(
+          id: 'outer-form',
+          title: 'Outer',
+          modal: false,
+          controller: parent,
+          content: (_) => SdkPopover(
+            id: 'child-form',
+            label: 'Options',
+            trigger: 'Options',
+            controller: child,
+            container: '#outer-form',
+            content: (_) => Component.element(
+              tag: 'form',
+              id: 'nested-form',
+              children: [
+                Component.element(
+                  tag: 'input',
+                  id: 'pick',
+                  attributes: {
+                    'type': 'submit',
+                    'formmethod': 'dialog',
+                    'value': 'picked',
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      parent.open();
+      await pumpEventQueue();
+      final result = child.open();
+      await pumpEventQueue();
+      final form =
+          web.document.getElementById('nested-form') as web.HTMLFormElement;
+      final pick = web.document.getElementById('pick') as web.HTMLInputElement;
+      form.requestSubmit(pick);
+      await pumpEventQueue();
+      expect((await result!).value, 'picked');
+      expect(parent.isOpen, isTrue);
+      parent.close();
+      await pumpEventQueue();
+    },
+  );
+
   testClient('dialog actions follow the live title, trigger and panel name', (
     tester,
   ) async {

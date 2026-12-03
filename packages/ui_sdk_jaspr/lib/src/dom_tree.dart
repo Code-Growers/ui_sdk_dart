@@ -64,6 +64,32 @@ web.Element? composedClosest(web.Element element, String selector) {
   return null;
 }
 
+/// A form with method="dialog" asks the nearest popup to close. Intercept
+/// native submission so a controlled or vetoed close keeps the same surface.
+/// Nonempty submitter values are returned when [R] accepts a string.
+void submitPopupForm<R>(web.Event event, void Function(R? value) close) {
+  final target = event.target;
+  if (target == null || !target.isA<web.HTMLFormElement>()) return;
+  final form = target as web.HTMLFormElement;
+  final submitter = event.isA<web.SubmitEvent>()
+      ? (event as web.SubmitEvent).submitter
+      : null;
+  final method =
+      submitter?.getAttribute('formmethod') ?? form.getAttribute('method');
+  if (method?.toLowerCase() != 'dialog' ||
+      composedClosest(form, 'dialog,[popover],[data-slot=menu-content]') !=
+          event.currentTarget)
+    return;
+  event.preventDefault();
+  String? value;
+  if (submitter != null && submitter.isA<web.HTMLButtonElement>()) {
+    value = (submitter as web.HTMLButtonElement).value;
+  } else if (submitter != null && submitter.isA<web.HTMLInputElement>()) {
+    value = (submitter as web.HTMLInputElement).value;
+  }
+  close(value != null && value.isNotEmpty && value is R ? value as R : null);
+}
+
 web.Element? _shadowHost(web.Node node) {
   final root = node.getRootNode();
   return root.isA<web.ShadowRoot>() ? (root as web.ShadowRoot).host : null;

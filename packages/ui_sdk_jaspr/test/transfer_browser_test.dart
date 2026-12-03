@@ -39,6 +39,40 @@ Future<void> frame() {
 }
 
 void main() {
+  testClient('empty default columns have independent pointer targets', (
+    tester,
+  ) async {
+    final c = TransferController(
+      initial: {
+        'a': ['card'],
+        'b': [],
+        'c': [],
+      },
+    );
+    tester.pumpComponent(
+      SdkTransferBoard(
+        id: 'board',
+        label: 'Board',
+        controller: c,
+        itemBuilder: (key) => div([.text(key)]),
+      ),
+    );
+    await frame();
+    final card = element('[data-transfer-item="card"]');
+    final from = card.getBoundingClientRect();
+    final to = element('[data-transfer-list="c"]').getBoundingClientRect();
+    expect(to.width, greaterThan(0));
+    expect(to.height, greaterThan(0));
+    pointer(card, 'pointerdown', from.left.round() + 1, from.top.round() + 1);
+    pointer(
+      web.document,
+      'pointermove',
+      to.left.round() + 2,
+      to.top.round() + 2,
+    );
+    pointer(web.document, 'pointerup', to.left.round() + 2, to.top.round() + 2);
+    expect(c.value['c'], ['card']);
+  });
   for (final usePointer in [false, true]) {
     testClient(
       'transferring a card into an empty list keeps its handle focused (pointer=$usePointer)',

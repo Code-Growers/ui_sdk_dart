@@ -192,7 +192,7 @@ class _TransferState extends State<SdkTransferBoard> {
         if (entry.value.currentNode case final el? when el.isConnected)
           entry.key: bounds(el),
     }, pointer);
-    if (to == null) return;
+    if (to == null || !c.lists.containsKey(to)) return;
     final boxes = [
       for (final other in c.lists[to]!)
         if (other != key)
@@ -275,6 +275,8 @@ class _TransferState extends State<SdkTransferBoard> {
           attributes: {
             'role': 'list',
             'data-transfer-list': list,
+            if (component.listBuilder == null)
+              'style': 'min-inline-size:48px;min-block-size:48px',
             'aria-label': component.listLabel?.call(list) ?? list,
           },
           component.listBuilder == null

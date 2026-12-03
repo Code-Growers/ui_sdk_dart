@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'change_request.dart';
 import 'controller.dart';
 import 'observation.dart';
+import 'spring.dart';
 
 enum CarouselAlign { start, center, end }
 
@@ -21,6 +22,34 @@ enum CarouselReason {
 enum CarouselPause { hover, hidden, offscreen, touch, drag }
 
 typedef CarouselSlideBox = ({double start, double size});
+
+/// A page spring retargets from the current scroll offset and keeps its velocity.
+class CarouselPageSpring {
+  SpringMotion? _motion;
+  double _start = 0;
+  bool get moving => _motion != null;
+
+  SpringMotion move(double from, double to, double now) {
+    final previous = _motion;
+    final elapsed = now - _start;
+    final velocity =
+        previous != null &&
+            elapsed >= 0 &&
+            elapsed < previous.duration.inMilliseconds
+        ? previous.velocity(elapsed)
+        : 0.0;
+    _start = now;
+    return _motion = SpringMotion(
+      from: from,
+      to: to,
+      response: .34,
+      dampingRatio: velocity.abs() >= .5 ? .88 : 1,
+      initialVelocity: velocity,
+    );
+  }
+
+  void stop() => _motion = null;
+}
 
 class CarouselPage {
   const CarouselPage(this.slides, this.position);

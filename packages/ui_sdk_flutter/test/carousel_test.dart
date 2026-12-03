@@ -3,6 +3,62 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final measured in [false, true]) {
+    testWidgets(
+      'a page spring retargets mid-flight and reduced motion settles immediately (measured=$measured)',
+      (tester) async {
+        final completed = <int>[];
+        final c = CarouselController(
+          slideCount: 5,
+          variableSize: measured,
+          onPageChangeComplete: completed.add,
+        );
+        Widget view(bool reduced) => MediaQuery(
+          data: MediaQueryData(disableAnimations: reduced),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: SizedBox(
+                width: 200,
+                child: SdkCarousel(
+                  label: 'Slides',
+                  controller: c,
+                  slideExtent: (_) => 200,
+                  slideBuilder: (i) => Text('Slide $i'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpWidget(view(false));
+        await tester.pumpAndSettle();
+        final track = measured
+            ? tester
+                  .widget<SingleChildScrollView>(
+                    find.byType(SingleChildScrollView),
+                  )
+                  .controller!
+            : tester.widget<PageView>(find.byType(PageView)).controller!;
+        c.go(3);
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 70));
+        expect(track.offset, greaterThan(0));
+        expect(track.offset, lessThan(600));
+        expect(completed, isEmpty);
+        c.go(1);
+        await tester.pumpAndSettle();
+        expect(track.offset, closeTo(200, 1));
+        expect(completed, [1]);
+        await tester.pumpWidget(view(true));
+        c.go(4);
+        await tester.pump();
+        expect(track.offset, closeTo(800, 1));
+        expect(completed, [1, 4]);
+      },
+    );
+  }
+
   testWidgets(
     'a stationary touch pauses rotation even with drag disabled and the last release resumes it',
     (tester) async {

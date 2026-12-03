@@ -149,11 +149,65 @@ class _Carousel extends State<SdkCarousel> {
     if (v == null || size == 0 || c.disabled) return;
     positionedExtent = size;
     final offset = restored ?? (c.rotatesTrack ? size : c.offsetFor(size));
-    if (c.vertical) {
-      v.scrollTop = offset;
-    } else {
-      v.scrollLeft = rtl ? -offset : offset;
+    v.scrollTo(
+      web.ScrollToOptions(
+        left: c.vertical ? v.scrollLeft : (rtl ? -offset : offset),
+        top: c.vertical ? offset : v.scrollTop,
+        behavior: 'instant',
+      ),
+    );
+  }
+
+  final spring = CarouselPageSpring();
+  int? animationFrame;
+  String get snapType => c.dragFree || spring.moving
+      ? 'none'
+      : c.vertical
+      ? 'y mandatory'
+      : 'x mandatory';
+
+  void stopSpring() {
+    if (animationFrame case final frame?)
+      web.window.cancelAnimationFrame(frame);
+    animationFrame = null;
+    if (!spring.moving) return;
+    spring.stop();
+    viewport?.style.scrollSnapType = snapType;
+  }
+
+  void movePage(int revision) {
+    final v = viewport, size = extent;
+    if (v == null || size <= 0 || c.disabled || touching) return;
+    final from = c.vertical ? v.scrollTop : v.scrollLeft.abs();
+    final to = c.rotatesTrack ? size : c.offsetFor(size);
+    if (c.rotatesTrack ||
+        c.rotatesMeasuredTrack ||
+        (from - to).abs() <= .5 ||
+        web.window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      stopSpring();
+      position();
+      c.onPageChangeComplete?.call(page);
+      return;
     }
+    if (animationFrame case final frame?)
+      web.window.cancelAnimationFrame(frame);
+    final start = web.window.performance.now();
+    final motion = spring.move(from, to, start);
+    v.style.scrollSnapType = 'none';
+    late final JSFunction tick;
+    tick = ((double now) {
+      if (!mounted || pageRevision != revision || !spring.moving) return;
+      final elapsed = math.max(0.0, now - start);
+      if (elapsed < motion.duration.inMilliseconds) {
+        position(motion.position(elapsed));
+        animationFrame = web.window.requestAnimationFrame(tick);
+      } else {
+        position();
+        stopSpring();
+        c.onPageChangeComplete?.call(page);
+      }
+    }).toJS;
+    animationFrame = web.window.requestAnimationFrame(tick);
   }
 
   void update() {
@@ -169,8 +223,11 @@ class _Carousel extends State<SdkCarousel> {
       if (kIsWeb && !freeScroll)
         context.binding.addPostFrameCallback(() {
           if (mounted && revision == pageRevision) {
-            position();
-            if (changedPage) c.onPageChangeComplete?.call(page);
+            if (changedPage) {
+              movePage(revision);
+            } else {
+              position();
+            }
           }
         });
     }
@@ -189,8 +246,13 @@ class _Carousel extends State<SdkCarousel> {
     resize = web.ResizeObserver(
       (() {
         if (mounted) {
+          final oldSize = positionedExtent, oldLayout = c.layout;
           measure();
-          position();
+          if (!spring.moving) {
+            position();
+          } else if (oldSize != extent || oldLayout != c.layout) {
+            movePage(pageRevision);
+          }
         }
       }).toJS,
     )..observe(v);
@@ -207,6 +269,7 @@ class _Carousel extends State<SdkCarousel> {
   }
 
   void cleanup() {
+    stopSpring();
     pageRevision++;
     cancelSettlement();
     touching = false;
@@ -254,7 +317,7 @@ class _Carousel extends State<SdkCarousel> {
   }
 
   void scroll() {
-    if (!c.drag || c.disabled) return;
+    if (!c.drag || c.disabled || spring.moving) return;
     scrolled = true;
     if (!supportsScrollEnd) {
       settled?.cancel();
@@ -265,7 +328,12 @@ class _Carousel extends State<SdkCarousel> {
   void touchStart() {
     if (c.disabled) return;
     touching = true;
-    restMissed = false;
+    if (spring.moving) {
+      stopSpring();
+      scrolled = restMissed = true;
+    } else {
+      restMissed = false;
+    }
     c.pause(CarouselPause.touch, true);
   }
 
@@ -453,11 +521,7 @@ class _Carousel extends State<SdkCarousel> {
             'tabindex': '0',
             'data-slot': 'carousel-viewport',
             'style':
-                'overflow:${c.drag ? 'auto' : 'hidden'};scroll-snap-type:${c.dragFree
-                    ? 'none'
-                    : c.vertical
-                    ? 'y mandatory'
-                    : 'x mandatory'};scrollbar-width:none;${c.vertical ? 'height:${w.height ?? 200}px;' : ''}',
+                'overflow:${c.drag ? 'auto' : 'hidden'};scroll-snap-type:$snapType;scrollbar-width:none;${c.vertical ? 'height:${w.height ?? 200}px;' : ''}',
           },
           events: {
             'scroll': (_) => scroll(),

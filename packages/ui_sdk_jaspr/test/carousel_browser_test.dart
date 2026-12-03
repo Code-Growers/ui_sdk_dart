@@ -1,6 +1,7 @@
 @TestOn('browser')
 library;
 
+import 'dart:async';
 import 'dart:js_interop_unsafe';
 
 import 'package:jaspr/dom.dart';
@@ -11,6 +12,70 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'programmatic motion passes through intermediate offsets, retargets, and honors reduced motion',
+    (tester) async {
+      final mediaKey = 'matchMedia'.toJS;
+      final original = globalContext.getProperty<JSFunction>(mediaKey);
+      addTearDown(() => globalContext.setProperty(mediaKey, original));
+      var reduced = false;
+      globalContext.setProperty(
+        mediaKey,
+        ((JSString query) => original.callAsFunction(
+          globalContext,
+          query.toDart == '(prefers-reduced-motion: reduce)'
+              ? (reduced ? 'all' : 'not all').toJS
+              : query,
+        )).toJS,
+      );
+      final events = <int>[], landed = Completer<void>();
+      final c = CarouselController(
+        slideCount: 5,
+        onPageChangeComplete: (page) {
+          events.add(page);
+          if (!landed.isCompleted) landed.complete();
+        },
+      );
+      tester.pumpComponent(
+        div(
+          attributes: {'style': 'width:200px'},
+          [
+            SdkCarousel(
+              id: 'spring',
+              label: 'Slides',
+              controller: c,
+              slideBuilder: (i) => .text('Slide $i'),
+            ),
+          ],
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final view =
+          web.document.getElementById('spring-viewport') as web.HTMLElement;
+      view.style.scrollBehavior = 'smooth';
+      final moving = Completer<double>();
+      final listener = ((web.Event _) {
+        if (!moving.isCompleted && view.scrollLeft > 0)
+          moving.complete(view.scrollLeft);
+      }).toJS;
+      view.addEventListener('scroll', listener);
+      addTearDown(() => view.removeEventListener('scroll', listener));
+      c.go(3);
+      expect(await moving.future, lessThan(600));
+      expect(events, isEmpty);
+      c.go(1);
+      await landed.future;
+      expect(events, [1]);
+      expect(view.scrollLeft, closeTo(200, 1));
+      expect(view.style.scrollSnapType, 'x mandatory');
+      reduced = true;
+      c.go(4);
+      await pumpEventQueue();
+      expect(view.scrollLeft, closeTo(800, 1));
+      expect(events, [1, 4]);
+    },
+  );
+
   testClient(
     'touch hold pauses autoplay with dragging disabled and releases only its own pause',
     (tester) async {
@@ -49,14 +114,21 @@ void main() {
     'only the final requested page completes and replacing the controller discards pending callbacks',
     (tester) async {
       final results = <int>[], replacementResults = <int>[];
+      final landed = Completer<void>(), replacementLanded = Completer<void>();
       final first = CarouselController(
         slideCount: 5,
-        onPageChangeComplete: results.add,
+        onPageChangeComplete: (page) {
+          results.add(page);
+          if (!landed.isCompleted) landed.complete();
+        },
       );
       final second = CarouselController(
         slideCount: 5,
         initial: 1,
-        onPageChangeComplete: replacementResults.add,
+        onPageChangeComplete: (page) {
+          replacementResults.add(page);
+          if (!replacementLanded.isCompleted) replacementLanded.complete();
+        },
       );
       final source = InputController();
       tester.pumpComponent(
@@ -79,7 +151,7 @@ void main() {
       first.go(2);
       first.go(3);
       first.go(2);
-      await pumpEventQueue();
+      await landed.future;
       expect(results, [2]);
       first.go(4);
       source.setValue('replacement');
@@ -90,7 +162,7 @@ void main() {
           web.document.getElementById('rapid-viewport') as web.HTMLElement;
       expect(track.scrollLeft, closeTo(160, 1));
       second.go(0);
-      await pumpEventQueue();
+      await replacementLanded.future;
       expect(replacementResults, [0]);
     },
   );
@@ -368,7 +440,12 @@ void main() {
   testClient(
     'unequal slides regroup on resize and indicators focus the measured page',
     (tester) async {
-      final c = CarouselController(slideCount: 4, perPage: null);
+      final landed = Completer<int>();
+      final c = CarouselController(
+        slideCount: 4,
+        perPage: null,
+        onPageChangeComplete: landed.complete,
+      );
       tester.pumpComponent(
         div(
           id: 'wrap',
@@ -399,6 +476,7 @@ void main() {
       await pumpEventQueue();
       expect(c.page, 1);
       expect(web.document.activeElement?.id, 'art-indicator-1');
+      expect(await landed.future, 1);
       expect(
         (web.document.getElementById(
           'art-viewport',

@@ -7,6 +7,44 @@ const items = [
   SelectOption('c', 'Charlie'),
 ];
 void main() {
+  test(
+    'Enter prefers an exact label and commits custom chips with the popup held closed',
+    () {
+      const rows = [
+        SelectOption('coffee', 'Café'),
+        SelectOption('locked', 'Unavailable', disabled: true),
+      ];
+      for (final allowCustom in [true, false]) {
+        final combo = ComboboxController(rows, allowCustomValue: allowCustom)
+          ..edit(' cafe ');
+        expect(combo.active, isNull);
+        expect(combo.handleKey('Enter'), true);
+        expect(combo.selected, ['coffee']);
+        expect(combo.query, 'Café');
+        combo.edit('Unavailable');
+        expect(combo.handleKey('Enter'), true);
+        expect(combo.selected, ['coffee']);
+        expect(combo.isOpen, true);
+      }
+      final chips = ComboboxController(
+        rows,
+        multiple: true,
+        controlledOpen: false,
+        allowCustomValue: true,
+        autoHighlight: true,
+      );
+      chips.edit('caf');
+      expect(chips.isOpen, false);
+      expect(chips.handleKey('Enter'), true);
+      expect(chips.selected, ['caf']);
+      chips.edit('cafe');
+      expect(chips.handleKey('Enter'), true);
+      expect(chips.selected, unorderedEquals(['caf', 'coffee']));
+      expect(chips.query, '');
+      expect(chips.isOpen, false);
+    },
+  );
+
   test('suggestion editor page and boundary keys act on an open list', () {
     final rows = [
       for (var i = 0; i < 15; i++)
@@ -268,7 +306,7 @@ void main() {
       expect(c.selected, ['first']);
       expect(c.query, '');
       c.edit('second');
-      expect(c.handleKey('Enter'), false);
+      expect(c.handleKey('Enter'), true);
       expect(c.selected, ['first']);
       final one = ComboboxController(
         [],

@@ -693,7 +693,7 @@ class ComboboxController extends SuggestionsController {
     if (!_controlsQuery)
       _query = controlled && !multiple ? textOnDismiss : text;
     _filterText = multiple ? text : '';
-    _requestOpen(multiple, SuggestionReason.choose);
+    if (!multiple) _requestOpen(false, SuggestionReason.choose);
     _highlight(null);
     notifyListeners();
     return true;
@@ -708,11 +708,28 @@ class ComboboxController extends SuggestionsController {
 
   @override
   bool _handleEditorAction(String key, {required bool alt}) {
-    if (key == 'Enter' && isOpen && active == null && _custom()) {
-      if (!multiple)
-        dismiss();
-      else
-        notifyListeners();
+    if (key == 'Enter' &&
+        (isOpen || multiple && allowCustomValue && query.trim().isNotEmpty)) {
+      final highlighted = active;
+      if (isOpen && highlighted != null) {
+        choose(highlighted);
+        return true;
+      }
+      final text = foldText(query.trim());
+      final exact = text.isEmpty
+          ? null
+          : visible
+                .where((option) => foldText(option.label) == text)
+                .firstOrNull;
+      if (exact != null) {
+        choose(exact.value);
+      } else if (_custom()) {
+        if (multiple) {
+          notifyListeners();
+        } else {
+          dismiss();
+        }
+      }
       return true;
     }
     if (key == 'Backspace' && multiple && query.isEmpty && selected.isNotEmpty)

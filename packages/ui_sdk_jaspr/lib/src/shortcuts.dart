@@ -71,6 +71,21 @@ class _ShortcutHost extends State<SdkShortcutHost> {
   ]);
 }
 
+/// Whether a mounted host can claim this key when it reaches the document.
+bool hasPageShortcut(web.KeyboardEvent event) {
+  if (event.defaultPrevented) return false;
+  final press = shortcutPress(event);
+  return _ShortcutHost._hosts.toList().reversed.any(
+    (host) =>
+        host.component.registry.match(
+          press,
+          apple: appleShortcuts,
+          available: host.available,
+        ) !=
+        null,
+  );
+}
+
 bool shortcutAnchorActive(web.Element anchor) {
   final modal =
       web.document.activeElement?.closest(':modal') ??

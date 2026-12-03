@@ -1,5 +1,5 @@
 import 'input_event.dart';
-import 'shortcuts.dart' show SdkShortcutHost, appleShortcuts;
+import 'shortcuts.dart' show SdkShortcutHost, appleShortcuts, hasPageShortcut;
 import 'list_results_status.dart';
 
 import 'package:jaspr/dom.dart';
@@ -122,6 +122,11 @@ class SdkCommand extends StatefulComponent {
               'compositionend': edit,
               'keydown': (event) {
                 final e = event as web.KeyboardEvent;
+                if (e.defaultPrevented ||
+                    e.key == 'Enter' &&
+                        (e.ctrlKey || e.metaKey || e.altKey) &&
+                        hasPageShortcut(e))
+                  return;
                 if (!e.isComposing &&
                     c.key(
                       e.key,

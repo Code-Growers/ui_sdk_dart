@@ -8,6 +8,60 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'modified Enter in command search yields to an eligible item or page shortcut',
+    (tester) async {
+      final heard = <String>[];
+      final c = CommandController(const [
+        CommandItem('copy', 'Copy'),
+        CommandItem('save', 'Save', shortcut: 'ctrl+enter'),
+      ], onAction: heard.add);
+      final registry = SdkShortcutRegistry();
+      registry.register(
+        ShortcutBinding('ctrl+shift+enter', () => heard.add('submit')),
+      );
+      registry.register(
+        ShortcutBinding(
+          'alt+enter',
+          () => heard.add('blocked'),
+          allowInInput: false,
+        ),
+      );
+      tester.pumpComponent(
+        SdkShortcutHost(
+          registry: registry,
+          child: SdkCommand(id: 'tools', label: 'Tools', controller: c),
+        ),
+      );
+      await pumpEventQueue();
+      final field =
+          web.document.getElementById('tools-search') as web.HTMLInputElement;
+      field.focus();
+      for (final (ctrl, shift, alt) in [
+        (true, false, false),
+        (true, true, false),
+        (false, false, true),
+        (false, false, false),
+      ]) {
+        final event = web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: 'Enter',
+            ctrlKey: ctrl,
+            shiftKey: shift,
+            altKey: alt,
+            bubbles: true,
+            cancelable: true,
+          ),
+        );
+        field.dispatchEvent(event);
+        await pumpEventQueue();
+        expect(event.defaultPrevented, isTrue);
+      }
+      expect(heard, ['save', 'submit', 'copy', 'copy']);
+    },
+  );
+
   testClient('mounted palettes own and release their command shortcuts', (
     tester,
   ) async {

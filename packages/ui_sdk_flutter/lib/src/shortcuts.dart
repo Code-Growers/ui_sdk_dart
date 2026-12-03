@@ -84,8 +84,10 @@ ShortcutPress shortcutPress(KeyEvent event) {
     _ => "",
   };
   return ShortcutPress(
-    event.character ??
-        (event.logicalKey == LogicalKeyboardKey.space ? ' ' : key),
+    event.logicalKey == LogicalKeyboardKey.enter
+        ? 'Enter'
+        : event.character ??
+              (event.logicalKey == LogicalKeyboardKey.space ? ' ' : key),
     code: code,
     control: keyboard.isControlPressed,
     meta: keyboard.isMetaPressed,
@@ -99,9 +101,28 @@ ShortcutPress shortcutPress(KeyEvent event) {
 }
 
 final _globalHandlers = <bool Function(KeyEvent)>[];
+
+/// Gives an editor's modified Enter to an eligible shortcut before submitting.
+bool dispatchEditorShortcut(BuildContext context, KeyEvent event) {
+  if (_handledShortcuts[event] == true) return true;
+  var handled = false;
+  context.visitAncestorElements((element) {
+    final widget = element.widget;
+    if (widget is SdkShortcutHost && shortcutLayerActive(element)) {
+      handled = dispatchShortcut(widget.registry, event);
+    }
+    return !handled;
+  });
+  return handled || _dispatchGlobal(event);
+}
+
 bool _dispatchGlobal(KeyEvent event) {
+  if (_handledShortcuts[event] == true) return true;
   for (final handler in _globalHandlers.toList().reversed) {
-    if (_globalHandlers.contains(handler) && handler(event)) return true;
+    if (_globalHandlers.contains(handler) && handler(event)) {
+      _handledShortcuts[event] = true;
+      return true;
+    }
   }
   return false;
 }

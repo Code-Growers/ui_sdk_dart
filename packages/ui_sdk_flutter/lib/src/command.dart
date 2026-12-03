@@ -12,6 +12,7 @@ import 'shortcuts.dart'
         appleShortcuts,
         registerTriggerShortcut,
         shortcutLayerActive,
+        dispatchEditorShortcut,
         dispatchShortcut;
 
 class SdkCommand extends StatefulWidget {
@@ -79,6 +80,13 @@ class _Command extends State<SdkCommand> {
       LogicalKeyboardKey.backspace => 'Backspace',
       _ => null,
     };
+    if (key == 'Enter' &&
+        (keyboard.isControlPressed ||
+            keyboard.isMetaPressed ||
+            keyboard.isAltPressed) &&
+        dispatchEditorShortcut(context, event)) {
+      return KeyEventResult.handled;
+    }
     return key != null &&
             c.key(
               key,

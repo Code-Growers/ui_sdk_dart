@@ -210,29 +210,39 @@ class SdkShortcutRegistry {
         (b.scope == null || _scopes.contains(b.scope)) &&
         (b.when?.call() ?? true),
   );
-  bool dispatch(
+
+  /// The eligible binding that would receive this press in the current scope.
+  ShortcutBinding? match(
     ShortcutPress press, {
     required bool apple,
     bool Function()? available,
-    ChangeSource source = ChangeSource.keyboard,
   }) {
-    if (press.composing) return false;
+    if (press.composing) return null;
     for (final binding in _bindings.toList().reversed) {
       if (binding.scope != null && !_scopes.contains(binding.scope)) continue;
       if (!press.allowedInInput(binding.allowInInput)) continue;
       if (matchesShortcut(press, binding.keys, apple: apple) &&
           (binding.when?.call() ?? true)) {
         if (press.repeat && !binding.repeat || available?.call() == false)
-          return false;
-        withChangeSource(
-          currentChangeSource == ChangeSource.agent
-              ? ChangeSource.agent
-              : source,
-          binding.handler,
-        );
-        return true;
+          return null;
+        return binding;
       }
     }
-    return false;
+    return null;
+  }
+
+  bool dispatch(
+    ShortcutPress press, {
+    required bool apple,
+    bool Function()? available,
+    ChangeSource source = ChangeSource.keyboard,
+  }) {
+    final binding = match(press, apple: apple, available: available);
+    if (binding == null) return false;
+    withChangeSource(
+      currentChangeSource == ChangeSource.agent ? ChangeSource.agent : source,
+      binding.handler,
+    );
+    return true;
   }
 }

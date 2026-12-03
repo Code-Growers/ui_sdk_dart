@@ -7,6 +7,56 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'modified Enter runs a matching shortcut or falls back to the highlighted command',
+    (tester) async {
+      final heard = <String>[];
+      final registry = SdkShortcutRegistry();
+      registry.register(
+        ShortcutBinding('ctrl+shift+enter', () => heard.add('submit')),
+      );
+      registry.register(
+        ShortcutBinding(
+          'alt+enter',
+          () => heard.add('blocked'),
+          allowInInput: false,
+        ),
+      );
+      final c = CommandController(const [
+        CommandItem('copy', 'Copy'),
+        CommandItem('save', 'Save', shortcut: 'ctrl+enter'),
+      ], onAction: heard.add);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => SdkShortcutHost(
+            registry: registry,
+            child: SdkCommand(label: 'Command', controller: c),
+          ),
+        ),
+      );
+      await tester.showKeyboard(find.byType(EditableText));
+      for (final modifiers in [
+        [LogicalKeyboardKey.controlLeft],
+        [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.shiftLeft],
+        [LogicalKeyboardKey.altLeft],
+        <LogicalKeyboardKey>[],
+      ]) {
+        for (final key in modifiers) {
+          await tester.sendKeyDownEvent(key);
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        for (final key in modifiers.reversed) {
+          await tester.sendKeyUpEvent(key);
+        }
+        await tester.pump();
+      }
+      expect(heard, ['save', 'submit', 'copy', 'copy']);
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+    },
+  );
+
   testWidgets('command shortcuts follow mounted data and controller changes', (
     tester,
   ) async {

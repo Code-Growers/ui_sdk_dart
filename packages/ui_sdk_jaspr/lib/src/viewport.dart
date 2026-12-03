@@ -228,3 +228,118 @@ void Function() bindViewport(
     clear();
   };
 }
+
+typedef _Translation = ({String x, double percentY, double pixelsY, String? z});
+
+final _translationParts = RegExp(r'\s+(?![^(]*\))');
+final _lengthTerms = RegExp(
+  r'([+-]?[\d.]+(?:e[+-]?\d+)?)(%|px)?',
+  caseSensitive: false,
+);
+
+_Translation _translation(web.Window view, web.HTMLElement el) {
+  final css = view.getComputedStyle(el).getPropertyValue('translate');
+  final parts = css == 'none' || css.isEmpty
+      ? <String>[]
+      : css.split(_translationParts);
+  double percent = 0, pixels = 0;
+  if (parts.length >= 2) {
+    for (final term in _lengthTerms.allMatches(parts[1].replaceAll(' ', ''))) {
+      final number = double.parse(term[1]!);
+      if (term[2] == '%') {
+        percent += number;
+      } else {
+        pixels += number;
+      }
+    }
+  }
+  return (
+    x: parts.firstOrNull ?? '0px',
+    percentY: percent,
+    pixelsY: pixels,
+    z: parts.length >= 3 ? parts[2] : null,
+  );
+}
+
+/// Lift [element] by the portion the open keyboard covers. Retains the
+/// element's own translate and follows scrolling ancestors until cleanup.
+void Function() bindAvoidKeyboard(web.HTMLElement element) {
+  final doc = element.ownerDocument, view = doc?.defaultView;
+  final visual = view?.visualViewport;
+  if (doc == null || doc.body == null || view == null || visual == null)
+    return () {};
+  final own = element.style.getPropertyValue('translate'),
+      priority = element.style.getPropertyPriority('translate');
+  final rest = _translation(view, element);
+  final origin = doc.createElement('div') as web.HTMLElement;
+  origin.setAttribute('aria-hidden', 'true');
+  origin.setAttribute('data-viewport-origin', '');
+  origin.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none';
+  doc.body!.appendChild(origin);
+  int keyboard = 0, lifted = 0, frame = 0;
+  int covered() {
+    final box = element.getBoundingClientRect();
+    final now = _translation(view, element);
+    // Convert visual-viewport coordinates to layout coordinates. The current
+    // translate can be mid-transition, so undo its measured shift.
+    final shift =
+        now.pixelsY -
+        rest.pixelsY +
+        (now.percentY - rest.percentY) * box.height / 100 +
+        origin.getBoundingClientRect().top;
+    if (box.top - shift >= view.innerHeight) return 0;
+    final bottom = math.min(box.bottom - shift, view.innerHeight);
+    return math.max(0, bottom - visual.offsetTop - visual.height).round();
+  }
+
+  void update() {
+    element.toggleAttribute('data-keyboard', keyboard > 0);
+    final next = keyboard > 0 ? covered() : 0;
+    if (next == lifted) return;
+    lifted = next;
+    final px = rest.pixelsY - lifted;
+    final y = rest.percentY == 0
+        ? '${px}px'
+        : 'calc(${rest.percentY}% ${px < 0 ? '-' : '+'} ${px.abs()}px)';
+    element.style.setProperty(
+      'translate',
+      lifted == 0 ? own : [rest.x, y, ?rest.z].join(' '),
+      priority,
+    );
+  }
+
+  final tick = ((double _) {
+    frame = 0;
+    update();
+  }).toJS;
+  void scroll() {
+    if (frame == 0 && (keyboard > 0 || lifted > 0))
+      frame = view.requestAnimationFrame(tick);
+  }
+
+  final scrolled = ((web.Event _) => scroll()).toJS;
+  final stop = _KeyboardViewport.follow(view, (_, height, event) {
+    keyboard = height;
+    if (event == 'scroll') {
+      scroll();
+    } else {
+      update();
+    }
+  });
+  view.addEventListener(
+    'scroll',
+    scrolled,
+    web.AddEventListenerOptions(capture: true, passive: true),
+  );
+  var active = true;
+  return () {
+    if (!active) return;
+    active = false;
+    stop();
+    view.removeEventListener('scroll', scrolled, true.toJS);
+    view.cancelAnimationFrame(frame);
+    origin.remove();
+    element.style.setProperty('translate', own, priority);
+    element.removeAttribute('data-keyboard');
+  };
+}

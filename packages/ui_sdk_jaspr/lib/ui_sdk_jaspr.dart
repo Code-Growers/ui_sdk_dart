@@ -2,7 +2,7 @@ export 'src/announce.dart';
 export 'src/resize.dart';
 export 'src/move.dart';
 export 'src/canvas_viewport.dart';
-export 'src/viewport.dart' show bindViewport, ViewportState;
+export 'src/viewport.dart' show bindAvoidKeyboard, bindViewport, ViewportState;
 export 'src/overlay_host.dart';
 export 'src/portal.dart';
 import 'src/disclosure_panel.dart';

@@ -123,6 +123,41 @@ void main() {
     expect(host.hasAttribute('data-keyboard'), isFalse);
   });
 
+  test('keyboard avoidance lifts only covered elements and restores the authored translate', () async {
+    size();
+    host.style.cssText = 'position:fixed;top:650px;height:100px;width:40px;translate:-50% calc(-50% + 10px) 2px';
+    final own = host.style.getPropertyValue('translate');
+    final field = doc.createElement('input') as web.HTMLElement;
+    doc.body!.appendChild(field);
+    final stop = bindAvoidKeyboard(host);
+    addTearDown(stop);
+    expect(host.getBoundingClientRect().bottom, closeTo(710, .1));
+    field.focus();
+    size(height: 500);
+    expect(host.hasAttribute('data-keyboard'), isTrue);
+    expect(host.getBoundingClientRect().bottom, closeTo(500, .1));
+    expect(host.style.getPropertyValue('translate'), contains('-50%'));
+    expect(host.style.getPropertyValue('translate'), endsWith('2px'));
+    size(height: 500, top: 50, event: 'scroll');
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(host.getBoundingClientRect().bottom, closeTo(550, .1));
+    // A scroll event inside a container doesn't bubble.
+    host.style.top = '870px';
+    doc.body!.dispatchEvent(web.Event('scroll'));
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(host.style.getPropertyValue('translate'), own);
+    host.style.top = '650px';
+    doc.body!.dispatchEvent(web.Event('scroll'));
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(host.getBoundingClientRect().bottom, closeTo(550, .1));
+    stop();
+    expect(host.style.getPropertyValue('translate'), own);
+    expect(doc.querySelector('[data-viewport-origin]'), isNull);
+    expect(host.hasAttribute('data-keyboard'), isFalse);
+    size(height: 420);
+    expect(host.getBoundingClientRect().bottom, closeTo(710, .1));
+  });
+
   test('falls back to the window when the visual viewport is unavailable', () {
     _property(view, 'visualViewport', null);
     final states = <ViewportState>[];

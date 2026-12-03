@@ -11,6 +11,52 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient('popover dismisses when focus enters an outside frame', (
+    tester,
+  ) async {
+    final c = PopoverController<void, void>();
+    Component frame(String id) => Component.element(
+      tag: 'iframe',
+      id: id,
+      attributes: {'title': id},
+      children: [],
+    );
+    tester.pumpComponent(
+      div([
+        SdkPopover<void, void>(
+          id: 'preview',
+          label: 'Preview',
+          trigger: 'Open',
+          controller: c,
+          initialFocus: PopoverFocus.content,
+          content: (_) => frame('inside-frame'),
+        ),
+        frame('outside-frame'),
+      ]),
+    );
+    final result = c.open();
+    await pumpEventQueue();
+    web.window.dispatchEvent(web.Event('blur'));
+    await pumpEventQueue();
+    expect(c.isOpen, isTrue);
+    Future<void> focusFrame(String id) async {
+      final child = web.document.getElementById(id) as web.HTMLIFrameElement;
+      final doc = child.contentDocument!;
+      final field = doc.createElement('input') as web.HTMLInputElement;
+      doc.body!.appendChild(field);
+      field.focus();
+      expect(web.document.activeElement, child);
+      web.window.dispatchEvent(web.Event('blur'));
+      await pumpEventQueue();
+    }
+
+    await focusFrame('inside-frame');
+    expect(c.isOpen, isTrue);
+    await focusFrame('outside-frame');
+    expect(c.isOpen, isFalse);
+    expect((await result)?.reason, PopupReason.focusOut);
+    expect(web.document.activeElement?.id, 'outside-frame');
+  });
   for (final modal in [false, true]) {
     testClient(
       'trapped popover follows positive tab order and wraps at a shadow button (modal=$modal)',

@@ -544,8 +544,22 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     position();
   }).toJS;
   late final blur = ((web.Event event) {
-    if (top)
+    if (!top) return;
+    if (component._isTooltip || component._href != null) {
       InputSource.run(event, () => c.close(reason: PopupReason.windowBlur));
+      return;
+    }
+    // A click in another document does not reach the page. Browsers can
+    // update activeElement after blur, so inspect it on the next task.
+    final version = revision, owner = c;
+    Future<void>.delayed(Duration.zero, () {
+      if (!mounted || !top || version != revision || owner != c) return;
+      final doc = web.document;
+      if (focusedPopupElement(doc)?.tagName == 'IFRAME' &&
+          !inside(doc.activeElement)) {
+        InputSource.run(event, () => c.close(reason: PopupReason.focusOut));
+      }
+    });
   }).toJS;
   @override
   void initState() {

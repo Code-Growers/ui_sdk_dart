@@ -97,6 +97,14 @@ List<web.HTMLElement> popupTabStops(
   ];
 }
 
+web.Element? focusedPopupElement(web.Document doc) {
+  var active = doc.activeElement;
+  while (active?.shadowRoot?.activeElement != null) {
+    active = active!.shadowRoot!.activeElement;
+  }
+  return active;
+}
+
 void trapPopupTab(web.KeyboardEvent event, web.HTMLElement panel) {
   if (event.key != 'Tab' ||
       event.defaultPrevented ||
@@ -105,10 +113,7 @@ void trapPopupTab(web.KeyboardEvent event, web.HTMLElement panel) {
       event.altKey ||
       event.metaKey)
     return;
-  var active = panel.ownerDocument?.activeElement;
-  while (active?.shadowRoot?.activeElement != null) {
-    active = active!.shadowRoot!.activeElement;
-  }
+  final active = focusedPopupElement(panel.ownerDocument!);
   if (active == null ||
       composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=
           panel)

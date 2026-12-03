@@ -12,6 +12,44 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'scripted presses preserve a caller source through an async close',
+    (tester) async {
+      final gate = Completer<void>();
+      final sources = <ChangeSource>[];
+      final c = DialogController<void, String>(
+        onOpenChange: (e) => sources.add(e.source),
+      );
+      tester.pumpComponent(
+        SdkDialog(
+          id: 'source-dialog',
+          title: 'Choose',
+          trigger: 'Open',
+          controller: c,
+          closeAction: () => gate.future,
+          closeValue: 'done',
+          content: (_) => .text('Body'),
+        ),
+      );
+      await pumpEventQueue();
+      (web.document.getElementById(
+        'source-dialog-trigger',
+      ) as web.HTMLButtonElement).click();
+      await pumpEventQueue();
+      final pending = c.open();
+      final close = web.document.querySelector(
+        '[data-dialog-close]',
+      ) as web.HTMLButtonElement;
+      // The element dispatches a synthetic click for an agent action.
+      withChangeSource(ChangeSource.agent, () => close.click());
+      gate.complete();
+      final result = await pending!;
+      expect((result.value, result.source), ('done', ChangeSource.agent));
+      expect(sources, [ChangeSource.programmatic, ChangeSource.agent]);
+      await pumpEventQueue();
+    },
+  );
+
+  testClient(
     'dialog presses toggle the owning trigger and return focus to a new owner',
     (tester) async {
       final requests = <bool>[];

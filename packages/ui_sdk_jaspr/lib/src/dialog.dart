@@ -1,3 +1,4 @@
+import 'input_source.dart';
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
 import 'observation_names.dart' show primitiveObservationName;
@@ -83,6 +84,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   final observationRoot = GlobalNodeKey<web.HTMLElement>();
   final observationTitle = GlobalNodeKey<web.HTMLElement>();
   final layer = DialogLayer();
+  final input = InputSource();
   final scrollLock = DocumentScrollLock();
   final observation = ValueObservationBinding<bool>();
 
@@ -136,7 +138,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       final target = event.target as web.Element?;
       if (target != null && DialogLayer.isPersistent(target)) {
         event.preventDefault();
-        c.close(reason: PopupReason.escapeKey);
+        InputSource.run(event, () => c.close(reason: PopupReason.escapeKey));
       }
     }
   }).toJS;
@@ -149,7 +151,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           target != null &&
           element?.contains(target) != true &&
           !DialogLayer.isPersistent(target)) {
-        c.close(reason: PopupReason.outsidePress);
+        InputSource.run(e, () => c.close(reason: PopupReason.outsidePress));
       }
       return;
     }
@@ -158,7 +160,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         element?.contains(target) != true &&
         target.closest('[aria-controls]')?.getAttribute('aria-controls') !=
             component.id)
-      c.close(reason: PopupReason.outsidePress);
+      InputSource.run(e, () => c.close(reason: PopupReason.outsidePress));
   }).toJS;
   void presentation() {
     sheet = component.presentation.resolvesToSheet;
@@ -255,6 +257,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   void initState() {
     super.initState();
     c.addListener(changed);
+    if (kIsWeb) input.attach();
     if (kIsWeb) web.document.addEventListener('keydown', persistentKey);
     if (kIsWeb)
       web.document.addEventListener('pointerdown', outsideNonmodal, true.toJS);
@@ -288,6 +291,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   @override
   void dispose() {
+    if (kIsWeb) input.dispose();
     if (kIsWeb) layer.release();
     scrollLock.release();
     observation.dispose();
@@ -401,7 +405,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                     (e as web.PointerEvent).clientY - start,
                     element!.offsetHeight.toDouble(),
                   ))
-                c.close(reason: PopupReason.swipe);
+                InputSource.run(e, () => c.close(reason: PopupReason.swipe));
             },
             'pointercancel': (_) => drag = null,
           },
@@ -422,10 +426,15 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           },
           if (c.actionError('close') != null) 'data-error': '',
         },
-        onClick: () => c.pressClose(
-          value: component.closeValue,
-          action: component.closeAction,
-        ),
+        events: {
+          'click': (event) => InputSource.run(
+            event,
+            () => c.pressClose(
+              value: component.closeValue,
+              action: component.closeAction,
+            ),
+          ),
+        },
         [.text(component.closeLabel)],
       ),
       if (c.announcePending)
@@ -473,8 +482,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             if (c.isOpen)
               'submit': (e) => submitPopupForm<R>(
                 e,
-                (value) =>
-                    c.close(value: value, reason: PopupReason.closePress),
+                (value) => InputSource.run(
+                  e,
+                  () => c.close(value: value, reason: PopupReason.closePress),
+                ),
               ),
             'keydown': (e) {
               final event = e as web.KeyboardEvent;
@@ -483,17 +494,23 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                   event.key == 'Escape' &&
                   !event.defaultPrevented) {
                 event.preventDefault();
-                c.close(reason: PopupReason.escapeKey);
+                InputSource.run(
+                  event,
+                  () => c.close(reason: PopupReason.escapeKey),
+                );
               }
             },
             'cancel': (e) {
               e.preventDefault();
-              c.close(reason: PopupReason.escapeKey);
+              InputSource.run(e, () => c.close(reason: PopupReason.escapeKey));
             },
             'pointerdown': (e) => backdropDown = outside(e as web.MouseEvent),
             'click': (e) {
               if (backdropDown && outside(e as web.MouseEvent))
-                c.close(reason: PopupReason.outsidePress);
+                InputSource.run(
+                  e,
+                  () => c.close(reason: PopupReason.outsidePress),
+                );
               backdropDown = false;
             },
             'close': (_) {
@@ -551,7 +568,14 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
       return;
     event.preventDefault();
     if (!w.controller.isOpen) el.focus();
-    w.controller.pressFrom(triggerKey, payload: w.payload, shortcut: true);
+    InputSource.run(
+      event,
+      () => w.controller.pressFrom(
+        triggerKey,
+        payload: w.payload,
+        shortcut: true,
+      ),
+    );
   }).toJS;
   @override
   void initState() {
@@ -614,10 +638,13 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
                 reason: PopupReason.imperative,
               );
           }),
-        },
-        onClick: () {
-          if (!w.disabled)
-            w.controller.pressFrom(triggerKey, payload: w.payload);
+          'click': (event) {
+            if (!w.disabled)
+              InputSource.run(
+                event,
+                () => w.controller.pressFrom(triggerKey, payload: w.payload),
+              );
+          },
         },
         [.text(w.label)],
       ),
@@ -673,10 +700,15 @@ class _ConfirmHost extends State<SdkConfirmHost> {
           initialFocusSelector: '[data-dialog-close]',
           content: (question) => button(
             type: ButtonType.button,
-            onClick: () => controller.close(
-              value: 'confirm',
-              reason: PopupReason.closePress,
-            ),
+            events: {
+              'click': (event) => InputSource.run(
+                event,
+                () => controller.close(
+                  value: 'confirm',
+                  reason: PopupReason.closePress,
+                ),
+              ),
+            },
             [.text(question!.confirmLabel)],
           ),
         );

@@ -224,7 +224,7 @@ class _InputState extends State<SdkInput> {
     final composing = isComposingInput(event);
     composingDraft = null;
     if (!w.disabled && !w.readOnly) {
-      source.run(
+      InputSource.run(
         event,
         () => c.setValue(text, reason: InputReason.input, composing: composing),
       );

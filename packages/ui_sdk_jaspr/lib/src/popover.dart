@@ -1,3 +1,4 @@
+import 'input_source.dart';
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
 import 'observation_names.dart'
@@ -238,9 +239,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     ];
   }
 
+  final input = InputSource();
   final bridge = PopupHoverBridge();
   web.HTMLElement? bridgeTarget;
-  late final crossing = ((web.PointerEvent e) {
+  late final crossing = ((web.PointerEvent e) => InputSource.run(e, () {
     final rect = bridgeTarget?.getBoundingClientRect();
     if (rect == null ||
         !bridge.move(
@@ -252,7 +254,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           onRest: leaveBridge,
         ))
       leaveBridge();
-  }).toJS;
+  })).toJS;
   void stopBridge() {
     bridge.stop();
     bridgeTarget = null;
@@ -458,7 +460,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         !(target != null &&
             target.isA<web.Element>() &&
             DialogLayer.isPersistent(target))) {
-      c.close(reason: PopupReason.outsidePress);
+      InputSource.run(event, () => c.close(reason: PopupReason.outsidePress));
     }
   }).toJS;
   late final focusOut = ((web.Event event) {
@@ -472,7 +474,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     if (modal || component.trapFocus) {
       (stops.firstOrNull ?? panel)?.focus();
     } else {
-      c.close(reason: PopupReason.focusOut);
+      InputSource.run(event, () => c.close(reason: PopupReason.focusOut));
     }
   }).toJS;
   late final key = ((web.KeyboardEvent e) {
@@ -493,10 +495,13 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           (!press.inInput || press.meta || press.control || press.alt) &&
           matchesShortcut(press, binding, apple: appleShortcuts)) {
         e.preventDefault();
-        c.pressFrom(
-          '${component.id}-trigger',
-          payload: component.payload,
-          shortcut: true,
+        InputSource.run(
+          e,
+          () => c.pressFrom(
+            '${component.id}-trigger',
+            payload: component.payload,
+            shortcut: true,
+          ),
         );
         return;
       }
@@ -505,7 +510,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     if (e.key == 'Escape') {
       e.preventDefault();
       e.stopImmediatePropagation();
-      c.close(reason: PopupReason.escapeKey);
+      InputSource.run(e, () => c.close(reason: PopupReason.escapeKey));
     }
     if (e.key == 'Tab' && (modal || component.trapFocus)) {
       final s = stops;
@@ -526,8 +531,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   late final layout = ((web.Event _) {
     position();
   }).toJS;
-  late final blur = ((web.Event _) {
-    if (top) c.close(reason: PopupReason.windowBlur);
+  late final blur = ((web.Event event) {
+    if (top)
+      InputSource.run(event, () => c.close(reason: PopupReason.windowBlur));
   }).toJS;
   @override
   void initState() {
@@ -536,6 +542,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     if (c case final TooltipController<P> tip when kIsWeb) tip.joinGroup();
     c.addListener(update);
     if (kIsWeb) {
+      input.attach();
       web.document.addEventListener('pointerdown', outside, true.toJS);
       web.document.addEventListener('focusin', focusOut, true.toJS);
       web.document.addEventListener('keydown', key);
@@ -576,6 +583,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     _hoverPeers.remove(c);
     c.unmount();
     if (kIsWeb) {
+      input.dispose();
       web.document.removeEventListener('pointerdown', outside, true.toJS);
       web.document.removeEventListener('focusin', focusOut, true.toJS);
       web.document.removeEventListener('keydown', key);
@@ -676,30 +684,39 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {
             if (!w.disabled) c.pressFrom('${w.id}-trigger', payload: w.payload);
           }),
-          'click': (_) {
+          'click': (event) => InputSource.run(event, () {
             if (!w.disabled) {
               c.pressFrom('${w.id}-trigger', payload: w.payload);
               w._activation?.call();
             }
-          },
+          }),
           'focus': (event) {
             if (c case final HoverPopupController<P> hover
                 when (event.currentTarget as web.Element).matches(
                   ':focus-visible',
                 ))
-              hover.focusFrom('${w.id}-trigger', payload: w.payload);
+              InputSource.run(
+                event,
+                () => hover.focusFrom('${w.id}-trigger', payload: w.payload),
+              );
           },
           'blur': (event) {
             if (c case final HoverPopupController<P> hover
                 when !inside((event as web.FocusEvent).relatedTarget))
-              hover.blur();
+              InputSource.run(event, hover.blur);
           },
           'pointerenter': (e) {
             stopBridge();
             if (!w.disabled && (e as web.PointerEvent).pointerType != 'touch')
-              c.enterFrom('${w.id}-trigger', payload: w.payload);
+              InputSource.run(
+                e,
+                () => c.enterFrom('${w.id}-trigger', payload: w.payload),
+              );
           },
-          'pointerleave': (e) => startBridge(e as web.PointerEvent, panel),
+          'pointerleave': (e) => InputSource.run(
+            e,
+            () => startBridge(e as web.PointerEvent, panel),
+          ),
           if (w._href != null)
             'keydown': (event) {
               final e = event as web.KeyboardEvent;
@@ -764,17 +781,22 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
             if (c.isOpen)
               'submit': (e) => submitPopupForm<R>(
                 e,
-                (value) =>
-                    c.close(value: value, reason: PopupReason.closePress),
+                (value) => InputSource.run(
+                  e,
+                  () => c.close(value: value, reason: PopupReason.closePress),
+                ),
               ),
             'pointerenter': (_) {
               stopBridge();
               c.enterContent();
             },
-            'pointerleave': (e) => startBridge(e as web.PointerEvent, trigger),
+            'pointerleave': (e) => InputSource.run(
+              e,
+              () => startBridge(e as web.PointerEvent, trigger),
+            ),
             'cancel': (e) {
               e.preventDefault();
-              c.close(reason: PopupReason.escapeKey);
+              InputSource.run(e, () => c.close(reason: PopupReason.escapeKey));
             },
             if (modal)
               'pointerdown': (event) {
@@ -785,7 +807,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                         e.clientX > b.right ||
                         e.clientY < b.top ||
                         e.clientY > b.bottom))
-                  c.close(reason: PopupReason.outsidePress);
+                  InputSource.run(
+                    event,
+                    () => c.close(reason: PopupReason.outsidePress),
+                  );
               },
           },
           children: [
@@ -824,14 +849,21 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                       delta,
                       panel?.getBoundingClientRect().height ?? 0,
                     ))
-                      c.close(reason: PopupReason.swipe);
+                      InputSource.run(
+                        e,
+                        () => c.close(reason: PopupReason.swipe),
+                      );
                   },
                   'pointercancel': (_) {
                     dragStart = null;
                     panel?.style.removeProperty('transform');
                   },
                   'click': (e) {
-                    if (dragOffset < 4) c.close(reason: PopupReason.closePress);
+                    if (dragOffset < 4)
+                      InputSource.run(
+                        e,
+                        () => c.close(reason: PopupReason.closePress),
+                      );
                     dragOffset = 0;
                   },
                 },
@@ -870,7 +902,12 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
               button(
                 type: ButtonType.button,
                 attributes: {'data-slot': 'popover-close'},
-                onClick: () => c.close(reason: PopupReason.closePress),
+                events: {
+                  'click': (event) => InputSource.run(
+                    event,
+                    () => c.close(reason: PopupReason.closePress),
+                  ),
+                },
                 [.text(w.closeLabel)],
               ),
             if (w._isTooltip && w.showShortcut && w._shortcut != null)
@@ -948,15 +985,21 @@ class SdkPopoverTrigger<P, R> extends StatelessComponent {
             event.preventDefault();
             return;
           }
-          controller.pressFrom(id, payload: payload);
-          onActivate?.call();
+          InputSource.run(event, () {
+            controller.pressFrom(id, payload: payload);
+            onActivate?.call();
+          });
         },
         'pointerenter': (event) {
           if (!disabled && (event as web.PointerEvent).pointerType != 'touch')
-            controller.enterFrom(id, payload: payload);
+            InputSource.run(
+              event,
+              () => controller.enterFrom(id, payload: payload),
+            );
         },
-        'pointerleave': (_) {
-          if (controller.activeTrigger == id) controller.leave();
+        'pointerleave': (event) {
+          if (controller.activeTrigger == id)
+            InputSource.run(event, controller.leave);
         },
         'focus': (event) {
           if (controller case final HoverPopupController<P> hover
@@ -964,7 +1007,7 @@ class SdkPopoverTrigger<P, R> extends StatelessComponent {
                   (event.currentTarget as web.Element).matches(
                     ':focus-visible',
                   ))
-            hover.focusFrom(id, payload: payload);
+            InputSource.run(event, () => hover.focusFrom(id, payload: payload));
         },
         'blur': (event) {
           final next = (event as web.FocusEvent).relatedTarget;
@@ -979,7 +1022,7 @@ class SdkPopoverTrigger<P, R> extends StatelessComponent {
           }
           if (controller case final HoverPopupController<P> hover
               when controller.activeTrigger == id)
-            hover.blur();
+            InputSource.run(event, hover.blur);
         },
       },
       children: [child],

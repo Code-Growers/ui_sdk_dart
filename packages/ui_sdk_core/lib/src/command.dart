@@ -27,7 +27,7 @@ class CommandItem {
   final bool disabled;
   final List<CommandItem>? children;
   final String? shortcut, group;
-  final void Function(ValueChange<String, CommandReason>)? onSelect;
+  final FutureOr<void> Function(ValueChange<String, CommandReason>)? onSelect;
 }
 
 enum CommandFilter { fuzzy, contains, startsWith, none }
@@ -517,47 +517,72 @@ class CommandController with ControllerNotifications {
     final item =
         results.where((i) => i.value == key).firstOrNull ??
         _walk(items).where((i) => i.value == key).firstOrNull;
-    if (_disposed || item == null || item.disabled || pending(item.value))
-      return false;
-    bool select() {
-      final selection = ValueChange(item.value, reason);
-      item.onSelect?.call(selection);
-      return !selection.cancelled;
-    }
+    if (_disposed || item == null || item.disabled) return false;
+    final action = _actions.putIfAbsent(item.value, ButtonAction.new);
+    if (action.running) return false;
+    var accepted = false;
+    await action.press(
+      () {
+        final work = <Future<void>>[];
+        void track(FutureOr<void> result) {
+          if (result is Future<void> && awaitsAction(result)) work.add(result);
+        }
 
-    if (item.children != null) {
-      final next = [...pages, item.value];
-      final accepted = _pagesRequest.run(
-        () {
-          if (!select()) return false;
-          final change = ValueChange(List<String>.unmodifiable(next), reason);
-          onPagesChange?.call(change);
-          return !change.cancelled;
-        },
-        () {
-          if (controlledPages) return;
-          _stack.add((item, query));
-          _composingFrom = null;
-          if (!controlledQuery) _query = '';
-          if (!controlledValue) _settle();
-          notifyListeners();
-        },
-      );
-      return accepted && (!controlledPages || pages.lastOrNull == item.value);
-    }
-    if (!select()) return false;
-    if (onAction != null) {
-      final action = _actions.putIfAbsent(item.value, ButtonAction.new);
-      await action.press(
-        () => onAction!(item.value),
-        changed: () {
-          if (_disposed) return;
-          _announcements.update(item.value, action.pending, notifyListeners);
-          notifyListeners();
-        },
-      );
-    }
-    return error(item.value) == null;
+        bool select() {
+          final selection = ValueChange(item.value, reason);
+          track(item.onSelect?.call(selection));
+          return !selection.cancelled;
+        }
+
+        try {
+          if (item.children != null) {
+            accepted = _enterPage(item, reason, select);
+          } else if (select()) {
+            accepted = true;
+            track(onAction?.call(item.value));
+          }
+        } catch (error, stack) {
+          if (work.isEmpty) rethrow;
+          // Observe the earlier callback even when the next one throws.
+          work.add(Future<void>.error(error, stack));
+        }
+        if (work.length == 1) return work.single;
+        if (work.isNotEmpty) {
+          return Future.wait(work, eagerError: true).then<void>((_) {});
+        }
+      },
+      changed: () {
+        if (_disposed) return;
+        _announcements.update(item.value, action.pending, notifyListeners);
+        notifyListeners();
+      },
+    );
+    return accepted && action.error == null;
+  }
+
+  bool _enterPage(
+    CommandItem item,
+    CommandReason reason,
+    bool Function() select,
+  ) {
+    final next = [...pages, item.value];
+    final accepted = _pagesRequest.run(
+      () {
+        if (!select()) return false;
+        final change = ValueChange(List<String>.unmodifiable(next), reason);
+        onPagesChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (controlledPages) return;
+        _stack.add((item, query));
+        _composingFrom = null;
+        if (!controlledQuery) _query = '';
+        if (!controlledValue) _settle();
+        notifyListeners();
+      },
+    );
+    return accepted && (!controlledPages || pages.lastOrNull == item.value);
   }
 
   bool key(

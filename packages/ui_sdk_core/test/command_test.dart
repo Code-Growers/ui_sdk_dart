@@ -429,6 +429,80 @@ void main() {
     },
   );
   test(
+    'pending command waits for item selection and root action together',
+    () async {
+      final selected = Completer<void>(), executed = Completer<void>();
+      final c = CommandController([
+        CommandItem('save', 'Save', onSelect: (_) => selected.future),
+      ], onAction: (_) => executed.future);
+      final run = c.runAction('save');
+      expect(c.pending('save'), isTrue);
+      executed.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.pending('save'), isTrue);
+      expect(await c.runAction('save'), isFalse);
+      selected.complete();
+      expect(await run, isTrue);
+      expect(c.pending('save'), isFalse);
+      c.dispose();
+    },
+  );
+
+  test(
+    'page selection can veto, fail and retry while other commands run',
+    () async {
+      var selecting = Completer<void>();
+      var veto = true;
+      final actions = <String>[];
+      final c = CommandController([
+        CommandItem(
+          'page',
+          'Tools',
+          children: const [CommandItem('nested', 'Nested')],
+          onSelect: (change) {
+            if (veto) change.cancel();
+            return selecting.future;
+          },
+        ),
+        const CommandItem('other', 'Other'),
+      ], onAction: actions.add);
+      final cancelled = c.runAction('page');
+      expect(c.pages, isEmpty);
+      expect(c.pending('page'), isTrue);
+      expect(await c.runAction('other'), isTrue);
+      selecting.completeError(StateError('failed selection'));
+      expect(await cancelled, isFalse);
+      expect(c.error('page'), isA<StateError>());
+      selecting = Completer<void>();
+      veto = false;
+      final retried = c.runAction('page');
+      expect(c.pages, ['page']);
+      expect(c.pending('page'), isTrue);
+      expect(c.error('page'), isNull);
+      selecting.complete();
+      expect(await retried, isTrue);
+      expect(actions, ['other']);
+      c.dispose();
+    },
+  );
+
+  test(
+    'a synchronous root failure releases a still-pending item selection',
+    () async {
+      final selected = Completer<void>();
+      final c = CommandController([
+        CommandItem('save', 'Save', onSelect: (_) => selected.future),
+      ], onAction: (_) => throw StateError('failed root'));
+      expect(await c.runAction('save'), isFalse);
+      expect(c.pending('save'), isFalse);
+      expect(c.error('save').toString(), contains('failed root'));
+      selected.completeError(StateError('late item failure'));
+      await Future<void>.delayed(Duration.zero);
+      c.dispose();
+    },
+  );
+
+  test(
     'a pending command rejects reentry and becomes retryable after failure',
     () async {
       final f = Completer<void>();

@@ -1,6 +1,7 @@
 export 'src/overlays.dart';
 export 'src/field.dart';
 export 'src/spring.dart';
+export 'src/pointer_velocity.dart';
 export 'src/primitive_schema.dart';
 export 'src/css_color.dart';
 export 'src/shortcuts.dart';

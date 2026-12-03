@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
+
 import 'dialog.dart';
 
 enum DrawerDriver { auto, pointer, scrollSnap }
@@ -71,7 +73,8 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
     if (host?.contains(e.target as web.Node?) == true) e.preventDefault();
   }).toJS;
   int? pointer;
-  double last = 0, lastTime = 0, speed = 0;
+  double last = 0;
+  final velocity = PointerVelocity();
   web.ResizeObserver? observer;
   final observed = <web.Element>{};
   bool get scrollSnap =>
@@ -88,11 +91,9 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
         !c.isOpen ||
         !c.points.any((p) => p.unit == DrawerSnapUnit.content))
       return;
-    final frame =
-        web.document.getElementById(
-              scrollSnap ? '${component.id}-surface' : component.id,
-            )
-            as web.HTMLElement?;
+    final frame = web.document.getElementById(
+      scrollSnap ? '${component.id}-surface' : component.id,
+    ) as web.HTMLElement?;
     if (frame == null || frame.offsetWidth == 0) return;
     final children = frame.children,
         parts = <web.HTMLElement>{
@@ -302,9 +303,10 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
                 if (scrollSnap || pointer != null || e.button != 0) return;
                 pointer = e.pointerId;
                 moved = false;
-                lastTime = e.timeStamp;
-                speed = 0;
                 last = (c.vertical ? e.clientY : e.clientX).toDouble();
+                velocity
+                  ..reset()
+                  ..add(e.timeStamp, last);
                 (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
                 c.startDrag();
               },
@@ -312,11 +314,9 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
                 final e = event as web.PointerEvent;
                 if (pointer != e.pointerId) return;
                 final pos = c.vertical ? e.clientY : e.clientX;
+                velocity.add(e.timeStamp, pos.toDouble());
                 if ((pos - last).abs() < 3 && !moved) return;
                 moved = true;
-                if (e.timeStamp > lastTime)
-                  speed = (pos - last) / (e.timeStamp - lastTime);
-                lastTime = e.timeStamp;
                 c.dragBy(pos - last, rtl: rtl);
                 last = pos.toDouble();
               },
@@ -325,7 +325,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
                 pointer = null;
                 c.endDrag(
                   cancel: !moved,
-                  velocity: event.timeStamp - lastTime <= 70 ? speed : 0,
+                  velocity: velocity.velocity(event.timeStamp),
                   rtl: rtl,
                 );
               },

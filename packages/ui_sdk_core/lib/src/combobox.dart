@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'action.dart';
 import 'agent_string_list.dart';
 import 'async_options.dart';
 import 'change_request.dart';
@@ -145,8 +146,15 @@ abstract class SuggestionsController with ControllerNotifications {
   final void Function(ValueChange<bool, SuggestionReason>)? onOpenChange;
   final void Function(SuggestionReason)? onDismissAttempt;
   bool _open;
+  int _closeRevision = 0;
+  void _applyOpen(bool next) {
+    if (_open && !next) _closeRevision++;
+    _open = next;
+  }
+
   final _openRequest = ChangeRequest();
   SuggestionReason? _closeReason;
+  bool _restoreOnChoose = false;
   bool? _highlightLastOnOpen;
   bool _openFromEdit = false;
 
@@ -158,11 +166,11 @@ abstract class SuggestionsController with ControllerNotifications {
         _openFromEdit = false;
       }
       if (_open == next) return;
-      _open = next;
+      _applyOpen(next);
       if (next) {
         _applyOpeningHighlight();
       } else {
-        if (_closeReason != SuggestionReason.choose)
+        if (_closeReason != SuggestionReason.choose || _restoreOnChoose)
           _settleDismiss();
         else
           _highlight(null);
@@ -172,7 +180,12 @@ abstract class SuggestionsController with ControllerNotifications {
     });
   }
 
-  bool _requestOpen(bool next, SuggestionReason reason, {bool? highlightLast}) {
+  bool _requestOpen(
+    bool next,
+    SuggestionReason reason, {
+    bool? highlightLast,
+    bool restoreOnChoose = false,
+  }) {
     if (isOpen == next) return true;
     if (next && (disabled || readOnly)) return false;
     return _openRequest.run(
@@ -185,7 +198,8 @@ abstract class SuggestionsController with ControllerNotifications {
         _openFromEdit = next && reason == SuggestionReason.input;
         _highlightLastOnOpen = next ? highlightLast : null;
         _closeReason = next ? null : reason;
-        if (!_controlledOpen) _open = next;
+        _restoreOnChoose = restoreOnChoose;
+        if (!_controlledOpen) _applyOpen(next);
       },
     );
   }
@@ -372,7 +386,8 @@ abstract class SuggestionsController with ControllerNotifications {
     if (!dismissible &&
         !imperative &&
         reason != SuggestionReason.anchorHidden &&
-        reason != SuggestionReason.triggerPress) {
+        reason != SuggestionReason.triggerPress &&
+        reason != SuggestionReason.choose) {
       onDismissAttempt?.call(SuggestionReason.dismiss);
       return;
     }
@@ -381,7 +396,8 @@ abstract class SuggestionsController with ControllerNotifications {
         : escape
         ? SuggestionReason.escapeKey
         : reason;
-    if (!_requestOpen(false, closeReason) || isOpen) return;
+    if (!_requestOpen(false, closeReason, restoreOnChoose: true) || isOpen)
+      return;
     if (!_controlledOpen) {
       _settleDismiss();
       notifyListeners();
@@ -590,6 +606,20 @@ int comboboxChipsThatFit({
 /// Committed selection and its display text for a combobox value part.
 typedef ComboboxValue = ({Object? value, List<String> labels, String label});
 
+/// A command row for creating an item from the current editor text.
+class ComboboxCreateOption extends SelectOption {
+  ComboboxCreateOption._(
+    super.value,
+    super.label,
+    this.query,
+    this.error, {
+    required this.pending,
+  }) : super(disabled: pending);
+  final String query;
+  final bool pending;
+  final Object? error;
+}
+
 class ComboboxController extends SuggestionsController {
   ComboboxController(
     super.options, {
@@ -600,6 +630,9 @@ class ComboboxController extends SuggestionsController {
     this.groupSelectAllLabel,
     this.keepQuery = false,
     this.allowCustomValue = false,
+    this.onCreate,
+    this.createLabel,
+    this.createMinLength = 1,
     this.controlled = false,
     String? initialQuery,
     super.controlledQuery,
@@ -664,7 +697,9 @@ class ComboboxController extends SuggestionsController {
   String? get _typingHighlight {
     if (!autoHighlight) return null;
     final enabled = visible.where((option) => !blocked(option));
-    if (filterQuery.isNotEmpty) return enabled.firstOrNull?.value;
+    if (filterQuery.isNotEmpty)
+      return enabled.firstOrNull?.value ??
+          (!createPending ? createOption?.value : null);
     if (_mode == ComboboxAutoHighlight.whileTyping) return null;
     final selectedValues = selected.toSet();
     final chosen = enabled
@@ -855,17 +890,88 @@ class ComboboxController extends SuggestionsController {
   final String? selectAllLabel;
   final String Function(String group)? groupSelectAllLabel;
 
+  /// Enables a create row. The owner can add and select the new option in this callback.
+  final FutureOr<void> Function(String query)? onCreate;
+  final String Function(String query)? createLabel;
+  final int createMinLength;
+  final _creation = ButtonAction();
+  final _pendingAnnouncements = PendingAnnouncements();
+  bool _disposed = false;
+  bool get createPending => _creation.pending;
+  Object? get createError => _creation.error;
+  bool get announceCreatePending => _pendingAnnouncements.active;
+
+  ComboboxCreateOption? get createOption {
+    if ((onCreate == null && createLabel == null) ||
+        disabled ||
+        readOnly ||
+        _composingFrom != null ||
+        (!multiple && !_dirty))
+      return null;
+    final text = query.trim();
+    if (text.isEmpty || text.length < createMinLength) return null;
+    final term = foldText(text);
+    if (options.any((o) => foldText(o.label) == term)) return null;
+    var key = '__create__';
+    final used = _selection.options.map((o) => o.value).toSet();
+    while (used.contains(key)) {
+      key += '~';
+    }
+    return ComboboxCreateOption._(
+      key,
+      createLabel?.call(text) ?? 'Create “$text”',
+      text,
+      createError,
+      pending: createPending,
+    );
+  }
+
+  /// Requests creation once. The current text and popup session are captured
+  /// so a delayed result cannot erase a newer edit or close a reopened popup.
+  bool create() {
+    final row = createOption;
+    if (row == null || _creation.running || _disposed) return false;
+    final requested = query, session = _closeRevision;
+    void finish() {
+      if (_disposed) return;
+      if (!multiple) {
+        if (session == _closeRevision) dismiss(reason: SuggestionReason.choose);
+      } else if (!keepQuery && query == requested) {
+        _setQuery('', SuggestionReason.choose);
+      }
+    }
+
+    _creation.press(
+      () {
+        final result = onCreate?.call(row.query);
+        if (result is Future<void>) return result.then((_) => finish());
+        finish();
+      },
+      changed: () {
+        if (_disposed) return;
+        _pendingAnnouncements.update('create', createPending, notifyListeners);
+        notifyListeners();
+      },
+    );
+    return true;
+  }
+
   @override
-  List<SelectOption> get listRows => multiple
-      ? buildSelectRows(
-          visible,
-          selected: selected,
-          optionKeys: _selection.options.map((o) => o.value),
-          selectAllLabel: selectAllLabel,
-          groupSelectAllLabel: groupSelectAllLabel,
-          maxSelected: maxSelected,
-        )
-      : visible;
+  List<SelectOption> get listRows {
+    final matches = visible;
+    final rows = multiple
+        ? buildSelectRows(
+            matches,
+            selected: selected,
+            optionKeys: _selection.options.map((o) => o.value),
+            selectAllLabel: selectAllLabel,
+            groupSelectAllLabel: groupSelectAllLabel,
+            maxSelected: maxSelected,
+          )
+        : matches;
+    final create = createOption;
+    return create == null ? rows : [...rows, create];
+  }
 
   @override
   List<String> get selected => _selection.value;
@@ -877,6 +983,7 @@ class ComboboxController extends SuggestionsController {
   bool blocked(SelectOption o) =>
       super.blocked(o) ||
       o is! SelectAllOption &&
+          o is! ComboboxCreateOption &&
           multiple &&
           maxSelected != null &&
           selected.length >= maxSelected! &&
@@ -979,6 +1086,7 @@ class ComboboxController extends SuggestionsController {
   bool choose(String value) {
     final option = listRows.where((o) => o.value == value).firstOrNull;
     if (option == null || blocked(option) || readOnly) return false;
+    if (option is ComboboxCreateOption) return create();
     if (option is SelectAllOption) {
       final accepted = _selection.setValue(
         option.toggledValues(selected),
@@ -1023,6 +1131,8 @@ class ComboboxController extends SuggestionsController {
 
   @override
   void dispose() {
+    _disposed = true;
+    _pendingAnnouncements.clear();
     _removalListeners.clear();
     super.dispose();
   }
@@ -1103,7 +1213,10 @@ class ComboboxController extends SuggestionsController {
     required bool shift,
   }) {
     if (key == 'Enter' &&
-        (isOpen || multiple && allowCustomValue && query.trim().isNotEmpty)) {
+        (isOpen ||
+            multiple &&
+                (allowCustomValue || onCreate != null || createLabel != null) &&
+                query.trim().isNotEmpty)) {
       final highlighted = active;
       if (isOpen && highlighted != null) {
         choose(highlighted);
@@ -1117,6 +1230,8 @@ class ComboboxController extends SuggestionsController {
                 .firstOrNull;
       if (exact != null) {
         choose(exact.value);
+      } else if (onCreate != null || createLabel != null) {
+        create();
       } else if (_custom()) {
         if (multiple) {
           notifyListeners();

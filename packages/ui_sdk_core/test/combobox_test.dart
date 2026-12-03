@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
@@ -7,6 +9,111 @@ const items = [
   SelectOption('c', 'Charlie'),
 ];
 void main() {
+  test(
+    'create rows use trimmed text, preserve exact matches and wait for IME commit',
+    () {
+      final called = <String>[];
+      final c = ComboboxController(
+        const [SelectOption('__create__', 'Café')],
+        multiple: true,
+        createMinLength: 2,
+        onCreate: called.add,
+        autoHighlight: true,
+      );
+      c.edit(' a ');
+      expect(c.createOption, isNull);
+      c.edit(' CAFE ');
+      expect(c.createOption, isNull);
+      c.handleKey('Enter');
+      expect(c.selected, ['__create__']);
+      c.edit(' XY ', composing: true);
+      expect(c.createOption, isNull);
+      c.endComposition(' XY ');
+      final row = c.createOption!;
+      expect(row.value, isNot('__create__'));
+      expect(row.label, 'Create “XY”');
+      expect(c.active, row.value);
+      expect(c.visible, isEmpty);
+      c.handleKey('Enter');
+      expect(called, ['XY']);
+      expect(c.query, '');
+      expect(c.selected, ['__create__']);
+      expect(c.isOpen, true);
+    },
+  );
+
+  test(
+    'pending creation preserves newer edits and allows retry after failure',
+    () async {
+      var save = Completer<void>();
+      final called = <String>[];
+      final c = ComboboxController(
+        const [],
+        multiple: true,
+        onCreate: (text) {
+          called.add(text);
+          return save.future;
+        },
+      )..edit('One');
+      expect(c.create(), true);
+      expect(c.createOption!.pending, true);
+      expect(c.create(), false);
+      c.edit('Two');
+      save.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.query, 'Two');
+      expect(c.createPending, false);
+      save = Completer<void>();
+      c.handleKey('Enter');
+      final error = StateError('unavailable');
+      save.completeError(error);
+      await Future<void>.delayed(Duration.zero);
+      expect(c.createOption!.error, same(error));
+      expect(c.query, 'Two');
+      save = Completer<void>();
+      c.handleKey('Enter');
+      expect(c.createError, isNull);
+      save.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(called, ['One', 'Two', 'Two']);
+      expect(c.query, '');
+      c.dispose();
+    },
+  );
+
+  for (final controlled in [true, false]) {
+    test(
+      'single create completion respects the popup session (controlled=$controlled)',
+      () async {
+        var save = Completer<void>();
+        late ComboboxController c;
+        c = ComboboxController(
+          const [],
+          controlledOpen: controlled ? false : null,
+          onOpenChange: (event) {
+            if (controlled) c.syncOpen(event.value);
+          },
+          onCreate: (_) => save.future,
+        );
+        c.edit('One');
+        c.handleKey('Enter');
+        c.dismiss();
+        c.show();
+        save.complete();
+        await Future<void>.delayed(Duration.zero);
+        expect(c.isOpen, true);
+        save = Completer<void>();
+        c.edit('Two');
+        c.handleKey('Enter');
+        save.complete();
+        await Future<void>.delayed(Duration.zero);
+        expect(c.isOpen, false);
+        expect(c.query, '');
+        c.dispose();
+      },
+    );
+  }
+
   test('automatic highlights prefer results while arrows reach select-all', () {
     final c = ComboboxController(
       items,

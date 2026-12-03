@@ -339,6 +339,7 @@ class _Menu extends State<SdkMenu> {
     final preserveMovedFocus = c.closeReason == MenuReason.item;
     exiting = false;
     if (open) {
+      PopupFocusOrder.opened();
       for (final panel in panels) {
         panel.removeAttribute('inert');
         panel.removeAttribute('data-closed');
@@ -352,6 +353,9 @@ class _Menu extends State<SdkMenu> {
           component.onOpenChangeComplete?.call(true);
       });
     } else {
+      final owner = c;
+      // A direct syncOpen(false) has no requested close reason.
+      final focusOrder = c.closeReason == null ? PopupFocusOrder.current : null;
       final closing = panels;
       for (final panel in closing) {
         panel.removeAttribute('data-open');
@@ -368,6 +372,7 @@ class _Menu extends State<SdkMenu> {
             web.document.getElementById(layerId) as web.HTMLDialogElement?;
         if (layer?.open == true) {
           final restore =
+              focusOrder == null &&
               restoreId != null &&
               !groupHasOpenMenu &&
               (!preserveMovedFocus || canRestoreFocus(restoreId));
@@ -378,6 +383,17 @@ class _Menu extends State<SdkMenu> {
           exiting = false;
           visiblePanels = const [];
         });
+        if (focusOrder != null && restoreId != null) {
+          PopupFocusOrder.restore(context, focusOrder, () {
+            if (mounted &&
+                owner == c &&
+                revision == version &&
+                !c.open &&
+                !groupHasOpenMenu) {
+              finalFocus(restoreId)?.focus();
+            }
+          });
+        }
         component.onOpenChangeComplete?.call(false);
       });
     }
@@ -562,6 +578,7 @@ class _Menu extends State<SdkMenu> {
         returnFocus &&
         (component.shouldRestoreFocus?.call() ?? true);
     final opener = activeId;
+    final restoreAfterRender = restore && c.closeReason != null;
     final preserveMovedFocus = c.closeReason == MenuReason.item;
     if (!c.open) _clearAnchors();
     if (kIsWeb && wasOpen != c.open)
@@ -583,7 +600,7 @@ class _Menu extends State<SdkMenu> {
             ? c.active == null || target == MenuFocus.popup
                   ? popupId(c.path.length)
                   : entryId(c.active!)
-            : restore
+            : restoreAfterRender
             ? opener
             : null;
         if (id != null && (c.open || !groupHasOpenMenu)) {
@@ -641,7 +658,10 @@ class _Menu extends State<SdkMenu> {
       old.controller.removeListener(update);
       c.addListener(update);
       wasOpen = c.open;
-      if (wasOpen) resolvePresentation();
+      if (wasOpen) {
+        if (kIsWeb) PopupFocusOrder.opened();
+        resolvePresentation();
+      }
     }
   }
 

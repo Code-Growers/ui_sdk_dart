@@ -104,6 +104,11 @@ class DialogController<P, R> with ControllerNotifications {
   PopupResult<R>? _requestedClose;
   bool _changing = false;
   bool? _ownerUpdate;
+  bool _closedByOwner = false;
+
+  /// Whether the owner closed the last session directly through [syncOpen].
+  /// Renderers can wait for the focus target from the same owner update.
+  bool get closedByOwner => !isOpen && _closedByOwner;
 
   /// Apply owner state without firing another change request. An update made
   /// inside onOpenChange commits only after the callback has had a chance to veto.
@@ -127,7 +132,11 @@ class DialogController<P, R> with ControllerNotifications {
       final close = _requestedClose;
       _requestedClose = null;
       if (_session case final session?) {
-        _finish(session, close ?? PopupResult<R>(PopupReason.imperative, null));
+        _finish(
+          session,
+          close ?? PopupResult<R>(PopupReason.imperative, null),
+          byOwner: close == null,
+        );
       } else {
         _cancelOpen(PopupReason.imperative);
       }
@@ -487,7 +496,12 @@ class DialogController<P, R> with ControllerNotifications {
     return true;
   }
 
-  void _finish(Completer<PopupResult<R>> session, PopupResult<R> result) {
+  void _finish(
+    Completer<PopupResult<R>> session,
+    PopupResult<R> result, {
+    bool byOwner = false,
+  }) {
+    _closedByOwner = byOwner;
     _pendingAction = null;
     _announcement?.cancel();
     announcePending = false;

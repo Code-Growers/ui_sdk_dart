@@ -9,6 +9,59 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final modal in [false, true]) {
+    testClient(
+      'an owner-closed menu yields focus to a newly opened popover (modal=$modal)',
+      (tester) async {
+        final menu = SdkMenuController(const [
+          MenuEntry('one', 'One'),
+        ], controlledOpen: false);
+        final next = PopoverController<void, void>();
+        var restored = false;
+        tester.pumpComponent(
+          div([
+            button(
+              id: 'destination',
+              events: {'focus': (_) => restored = true},
+              [.text('Destination')],
+            ),
+            SdkMenu(
+              id: 'owned-menu',
+              label: 'Options',
+              controller: menu,
+              modality: modal ? MenuModality.modal : MenuModality.nonmodal,
+              finalFocusSelector: '#destination',
+            ),
+            SdkPopover<void, void>(
+              id: 'next-popup',
+              label: 'Next',
+              trigger: 'More',
+              controller: next,
+              initialFocusSelector: '#next-action',
+              content: (_) => button(id: 'next-action', [.text('Action')]),
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        menu.syncOpen(true);
+        await pumpEventQueue();
+        expect(web.document.activeElement?.id, 'owned-menu-entry-one');
+        menu.syncOpen(false);
+        next.open();
+        await pumpEventQueue();
+        expect(restored, isFalse);
+        expect(web.document.activeElement?.id, 'next-action');
+        next.close();
+        await pumpEventQueue();
+        menu.syncOpen(true);
+        await pumpEventQueue();
+        menu.syncOpen(false);
+        await pumpEventQueue();
+        expect(web.document.activeElement?.id, 'destination');
+      },
+    );
+  }
+
   testClient(
     'submitting a menu form closes its own level without activating its command',
     (tester) async {

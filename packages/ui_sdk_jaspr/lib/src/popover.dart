@@ -1,3 +1,5 @@
+import 'dart:async' show scheduleMicrotask;
+
 import 'input_source.dart';
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
@@ -188,6 +190,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   ) as web.HTMLElement?;
   bool shown = false, restore = false, exiting = false, desiredOpen = false;
   int revision = 0;
+  int? focusOrder;
 
   Future<void> completed(bool open, int version, Future<void>? motion) async {
     await motion;
@@ -376,7 +379,6 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       final focused = web.document.activeElement;
       final shouldRestore =
           restore &&
-          component.returnFocus &&
           (focused == null ||
               focused == web.document.body ||
               focused == trigger ||
@@ -387,22 +389,37 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       } else {
         el.hidePopover();
       }
-      if (shouldRestore ||
-          component.returnFocus && component.finalFocusSelector != null) {
+      final version = revision, owner = c;
+      final anchor = observedAnchor ?? trigger;
+      PopupFocusOrder.restore(context, focusOrder, () {
+        if (!mounted || owner != c || revision != version || c.isOpen) return;
+        if (!component.returnFocus ||
+            !shouldRestore && component.finalFocusSelector == null)
+          return;
         final selector = component.finalFocusSelector;
         final target = selector == null
             ? null
             : web.document.querySelector(selector) as web.HTMLElement?;
-        final opener = target ?? observedAnchor ?? trigger;
+        final opener = target ?? anchor;
+        final order = PopupFocusOrder.current;
         opener?.focus();
         // Native dialog focus restoration may run after close().
-        context.binding.addPostFrameCallback(() {
+        void retry() {
           if (mounted &&
+              PopupFocusOrder.current == order &&
+              owner == c &&
+              revision == version &&
               !c.isOpen &&
               web.document.activeElement == web.document.body)
             opener?.focus();
-        });
-      }
+        }
+
+        if (focusOrder == null) {
+          context.binding.addPostFrameCallback(retry);
+        } else {
+          scheduleMicrotask(retry);
+        }
+      });
       restore = false;
     } else if (shown) {
       if (c.isOpen) observedAnchor = trigger;
@@ -428,6 +445,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       desiredOpen = c.isOpen;
       final version = ++revision;
       if (desiredOpen) {
+        if (kIsWeb) PopupFocusOrder.opened();
         exiting = false;
         resolvePresentation();
         if (kIsWeb)
@@ -438,6 +456,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
               completed(true, version, waitForElementMotion(el));
           });
       } else {
+        focusOrder = c.closedByOwner ? PopupFocusOrder.current : null;
         dragStart = null;
         dragOffset = 0;
         stopBridge();

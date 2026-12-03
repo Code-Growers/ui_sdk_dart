@@ -21,6 +21,7 @@ void main() {
       inner.bindParent(parent);
       await Future<void>.delayed(Duration.zero);
       child.syncOpen(false);
+      expect(child.closedByOwner, isTrue);
       sibling.close();
       inner.unmount();
       await Future<void>.delayed(Duration.zero);
@@ -48,6 +49,7 @@ void main() {
         () => parent.close(reason: PopupReason.escapeKey, value: 12),
       );
       withChangeSource(ChangeSource.touch, () => parent.syncOpen(false));
+      expect(parent.closedByOwner, isFalse);
       final result = await closed!;
       expect((result.value, result.source), (12, ChangeSource.keyboard));
       final nestedResult = await nested!;

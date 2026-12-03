@@ -94,6 +94,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   web.HTMLElement? opener;
   bool wasOpen = false, backdropDown = false, exiting = false;
   int transition = 0;
+  int? focusOrder;
 
   Future<void> opened(int revision) async {
     if (!mounted || transition != revision || !c.isOpen) return;
@@ -209,16 +210,22 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           ? opener
           : web.document.getElementById('${component.id}-trigger')
                 as web.HTMLElement?;
-      final chosen = component.finalFocusSelector == null
-          ? null
-          : web.document.querySelector(component.finalFocusSelector!)
-                as web.HTMLElement?;
-      if (chosen != null ||
-          component.modal ||
-          c.alert ||
-          web.document.activeElement == web.document.body ||
-          el.contains(web.document.activeElement))
-        (chosen ?? target)?.focus();
+      final revision = transition;
+      final owner = c;
+      PopupFocusOrder.restore(context, focusOrder, () {
+        if (!mounted || owner != c || revision != transition || c.isOpen)
+          return;
+        final chosen = component.finalFocusSelector == null
+            ? null
+            : web.document.querySelector(component.finalFocusSelector!)
+                  as web.HTMLElement?;
+        if (chosen != null ||
+            component.modal ||
+            c.alert ||
+            web.document.activeElement == web.document.body ||
+            el.contains(web.document.activeElement))
+          (chosen ?? target)?.focus();
+      });
       opener = null;
     }
   }
@@ -235,10 +242,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (changed && kIsWeb) {
       final revision = ++transition;
       if (c.isOpen) {
+        PopupFocusOrder.opened();
         exiting = false;
         presentation();
         context.binding.addPostFrameCallback(() => opened(revision));
       } else {
+        focusOrder = c.closedByOwner ? PopupFocusOrder.current : null;
         closing(revision);
       }
     }
@@ -264,6 +273,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (kIsWeb)
       web.document.addEventListener('pointerdown', outsideNonmodal, true.toJS);
     if (kIsWeb && c.isOpen) {
+      PopupFocusOrder.opened();
       presentation();
       wasOpen = true;
       final revision = ++transition;
@@ -287,6 +297,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       c.bindParent(parent);
       c.addListener(changed);
       wasOpen = c.isOpen;
+      if (kIsWeb && wasOpen) PopupFocusOrder.opened();
       context.binding.addPostFrameCallback(applyNative);
     }
   }

@@ -177,6 +177,7 @@ class _ChoicePopup extends State<ChoicePopup> {
 
   void complete(bool open, {Future<void>? exitMotion}) {
     final version = ++revision;
+    if (open) PopupFocusOrder.opened();
     // The build already schedules placement. Only an opening-complete
     // listener needs the end of the entrance animation.
     if (open && component.onOpenChangeComplete == null) return;

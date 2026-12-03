@@ -1,5 +1,32 @@
+import 'dart:async';
+
+import 'package:jaspr/jaspr.dart' show BuildContext;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
+
+/// A newer popup takes priority over a focus return queued by the previous one.
+class PopupFocusOrder {
+  static int _opening = 0;
+  static void opened() => _opening++;
+  static int get current => _opening;
+
+  static void restore(
+    BuildContext context,
+    int? afterOwnerUpdate,
+    void Function() callback,
+  ) {
+    if (afterOwnerUpdate == null) {
+      callback();
+    } else {
+      // Initially open siblings may attach their layer in a post-frame callback.
+      context.binding.addPostFrameCallback(
+        () => scheduleMicrotask(() {
+          if (_opening == afterOwnerUpdate) callback();
+        }),
+      );
+    }
+  }
+}
 
 /// Native modal dialogs make everything outside their subtree inert. When a
 /// consumer exempts external controls, use the popover top layer and isolate

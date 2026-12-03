@@ -11,6 +11,86 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final popover in [false, true]) {
+    for (final openNext in [false, true]) {
+      testClient(
+        'owner close reads the new focus target unless another popup opens '
+        '(popover=$popover, next=$openNext)',
+        (tester) async {
+          final first = PopoverController<void, void>(controlledOpen: false);
+          final next = PopoverController<void, void>();
+          var selector = '#old-target';
+          final visits = <String>[];
+          tester.pumpComponent(
+            StatefulBuilder(
+              builder: (_, setState) {
+                Component content(void _) => button(
+                  id: 'finish',
+                  onClick: () {
+                    first.syncOpen(false);
+                    setState(() => selector = '#new-target');
+                    if (openNext) next.open();
+                  },
+                  [.text('Finish')],
+                );
+                return div([
+                  for (final id in ['old-target', 'new-target'])
+                    button(
+                      id: id,
+                      events: {'focus': (_) => visits.add(id)},
+                      [.text(id)],
+                    ),
+                  if (popover)
+                    SdkPopover<void, void>(
+                      id: 'first',
+                      label: 'First',
+                      trigger: 'Open',
+                      controller: first,
+                      initialFocusSelector: '#finish',
+                      finalFocusSelector: selector,
+                      content: content,
+                    )
+                  else
+                    SdkDialog<void, void>(
+                      id: 'first',
+                      title: 'First',
+                      controller: first,
+                      initialFocusSelector: '#finish',
+                      finalFocusSelector: selector,
+                      content: content,
+                    ),
+                  SdkPopover<void, void>(
+                    id: 'second',
+                    label: 'Second',
+                    trigger: 'Next',
+                    controller: next,
+                    initialFocusSelector: '#next-focus',
+                    content: (_) =>
+                        button(id: 'next-focus', [.text('Next action')]),
+                  ),
+                ]);
+              },
+            ),
+          );
+          await pumpEventQueue();
+          first.syncOpen(true);
+          await pumpEventQueue();
+          final finish =
+              web.document.getElementById('finish') as web.HTMLElement;
+          finish.focus();
+          finish.click();
+          await pumpEventQueue();
+          expect(
+            web.document.activeElement?.id,
+            openNext ? 'next-focus' : 'new-target',
+          );
+          expect(visits, isNot(contains('old-target')));
+          if (openNext) expect(visits, isEmpty);
+        },
+      );
+    }
+  }
+
   testClient(
     'scripted presses preserve a caller source through an async close',
     (tester) async {

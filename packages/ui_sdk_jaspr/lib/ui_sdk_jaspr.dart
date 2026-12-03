@@ -1,4 +1,5 @@
 export 'src/reorder.dart';
+export 'src/transfer.dart';
 export 'src/drag_preview.dart';
 export 'src/auto_scroll.dart';
 export 'src/announce.dart';

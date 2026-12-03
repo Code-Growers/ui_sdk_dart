@@ -9,7 +9,7 @@ import 'auto_scroll.dart';
 import 'dom_tree.dart' show typeaheadLabel;
 import 'drag_preview.dart';
 import 'drag_session.dart';
-import 'focusable_descendants.dart';
+import 'drag_focus.dart';
 import 'input_source.dart';
 
 /// Render a sortable list or wrapping grid. Space or Enter picks up and drops
@@ -48,7 +48,6 @@ class _ReorderState extends State<SdkReorderList> {
   ReorderController get c => component.controller;
   final rows = <String, GlobalNodeKey<web.HTMLElement>>{};
   web.HTMLElement? row(String key) => rows[key]?.currentNode;
-  static const focusables = FocusableDescendants.focusables;
   String? focused, pressed;
   ReorderController? dragOwner;
   late CanvasPoint origin, pointer, offset;
@@ -100,31 +99,12 @@ class _ReorderState extends State<SdkReorderList> {
   }
 
   void retainFocus(String key, web.HTMLElement el) {
-    final active = el.ownerDocument?.activeElement;
-    if (active == null || !el.contains(active)) return;
-    final children = el.querySelectorAll(focusables);
-    var index = -1;
-    for (var i = 0; i < children.length; i++) {
-      if (children.item(i) == active) {
-        index = i;
-        break;
-      }
+    final restore = keepDragFocus(el, () => row(key));
+    if (restore != null) {
+      context.binding.addPostFrameCallback(() {
+        if (mounted) restore();
+      });
     }
-    context.binding.addPostFrameCallback(() {
-      if (!mounted) return;
-      final node = row(key);
-      if (node == null) return;
-      final doc = node.ownerDocument!, now = doc.activeElement;
-      if (now == active ||
-          now != null && now != doc.body && now != doc.documentElement)
-        return;
-      final child = index < 0
-          ? null
-          : node.querySelectorAll(focusables).item(index) as web.HTMLElement?;
-      (child != null && !child.matches(':disabled') ? child : node).focus(
-        web.FocusOptions(preventScroll: true),
-      );
-    });
   }
 
   void keyDown(String key, web.KeyboardEvent event) {

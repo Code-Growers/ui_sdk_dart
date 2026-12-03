@@ -132,18 +132,24 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   late bool sheet = component.presentation == PopupPresentation.sheet;
   double? drag;
-  late final persistentKey = ((web.KeyboardEvent event) {
-    if (c.isOpen &&
-        layer.managed &&
-        layer.top &&
-        event.key == 'Escape' &&
-        !event.defaultPrevented) {
-      final target = event.target as web.Element?;
-      if (target != null && DialogLayer.isPersistent(target)) {
-        event.preventDefault();
-        InputSource.run(event, () => c.close(reason: PopupReason.escapeKey));
-      }
-    }
+  // Nested popups can claim Escape on the document. Handle it at the window
+  // before the browser issues a native close request to the dialog stack.
+  late final escapeKey = ((web.KeyboardEvent event) {
+    if (!c.isOpen ||
+        event.key != 'Escape' ||
+        event.defaultPrevented ||
+        event.isComposing)
+      return;
+    if ((component.modal || c.alert) && !layer.top) return;
+    final target = event.target;
+    if (target == null || !target.isA<web.Element>()) return;
+    final panel = element;
+    if (panel == null || !panel.open) return;
+    if (composedClosest(target as web.Element, 'dialog') != panel &&
+        !(layer.managed && layer.top && DialogLayer.isPersistent(target)))
+      return;
+    event.preventDefault();
+    InputSource.run(event, () => c.close(reason: PopupReason.escapeKey));
   }).toJS;
   late final outsideNonmodal = ((web.PointerEvent e) {
     if (!c.isOpen) return;
@@ -269,7 +275,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     super.initState();
     c.addListener(changed);
     if (kIsWeb) input.attach();
-    if (kIsWeb) web.document.addEventListener('keydown', persistentKey);
+    if (kIsWeb) web.window.addEventListener('keydown', escapeKey);
     if (kIsWeb)
       web.document.addEventListener('pointerdown', outsideNonmodal, true.toJS);
     if (kIsWeb && c.isOpen) {
@@ -308,7 +314,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (kIsWeb) layer.release();
     scrollLock.release();
     observation.dispose();
-    if (kIsWeb) web.document.removeEventListener('keydown', persistentKey);
+    if (kIsWeb) web.window.removeEventListener('keydown', escapeKey);
     if (kIsWeb)
       web.document.removeEventListener(
         'pointerdown',
@@ -505,21 +511,6 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                   () => c.close(value: value, reason: PopupReason.closePress),
                 ),
               ),
-            'keydown': (e) {
-              final event = e as web.KeyboardEvent;
-              // One native close request can cancel several dialogs opened in
-              // the same render. Let the top dialog claim its Escape first.
-              if ((layer.top || !component.modal && !c.alert) &&
-                  !event.isComposing &&
-                  event.key == 'Escape' &&
-                  !event.defaultPrevented) {
-                event.preventDefault();
-                InputSource.run(
-                  event,
-                  () => c.close(reason: PopupReason.escapeKey),
-                );
-              }
-            },
             'cancel': (e) {
               e.preventDefault();
               InputSource.run(e, () => c.close(reason: PopupReason.escapeKey));

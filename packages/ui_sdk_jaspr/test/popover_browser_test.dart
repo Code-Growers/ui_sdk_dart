@@ -11,6 +11,67 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final onTrigger in [false, true]) {
+    testClient(
+      'Escape closes the nested popover before its dialog (on trigger=$onTrigger)',
+      (tester) async {
+        final dialog = DialogController<void, void>(initialOpen: true);
+        var veto = true;
+        final popover = PopoverController<void, void>(
+          onOpenChange: (change) {
+            if (veto && !change.value) change.cancel();
+          },
+        );
+        tester.pumpComponent(
+          SdkDialog(
+            id: 'parent-panel',
+            title: 'Parent',
+            controller: dialog,
+            content: (_) => SdkPopover<void, void>(
+              id: 'inner-popup',
+              label: 'Details',
+              trigger: 'Show',
+              controller: popover,
+              initialFocus: onTrigger ? PopoverFocus.none : PopoverFocus.auto,
+              content: (_) => button(id: 'inside-popup', [.text('Inside')]),
+            ),
+          ),
+        );
+        await pumpEventQueue();
+        final trigger = web.document.getElementById(
+          'inner-popup-trigger',
+        ) as web.HTMLElement;
+        trigger.focus();
+        trigger.click();
+        await pumpEventQueue();
+        expect(
+          web.document.activeElement?.id,
+          onTrigger ? 'inner-popup-trigger' : 'inside-popup',
+        );
+        void escape() => web.document.activeElement!.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(
+              key: 'Escape',
+              bubbles: true,
+              cancelable: true,
+            ),
+          ),
+        );
+        escape();
+        await pumpEventQueue();
+        expect((dialog.isOpen, popover.isOpen), (true, true));
+        veto = false;
+        escape();
+        await pumpEventQueue();
+        expect((dialog.isOpen, popover.isOpen), (true, false));
+        escape();
+        await pumpEventQueue();
+        expect(dialog.isOpen, isFalse);
+      },
+    );
+  }
+
   for (final chosen in [false, true]) {
     testClient(
       'popover focus follows the opener and honors an explicit touch target (chosen=$chosen)',

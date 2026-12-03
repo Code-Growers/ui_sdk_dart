@@ -11,8 +11,47 @@ import 'observation_choices.dart';
 
 /// Render a reorderable column, row or wrapping grid. Supply [itemWithHandle]
 /// to limit pointer and keyboard pickup to a handle within each row.
-class SdkReorderList extends StatefulWidget {
+class SdkReorderList extends _SortableList<ReorderMessage, ReorderController> {
   const SdkReorderList({
+    super.key,
+    required super.label,
+    required super.controller,
+    super.itemBuilder,
+    super.itemWithHandle,
+    super.layoutBuilder,
+    super.itemLabel,
+    super.message,
+    super.preview,
+    super.autoScroll,
+    super.scrollInset,
+  });
+}
+
+/// A sortable outline with a drag handle or whole-row pickup. Moving a row
+/// carries its descendants and sideways dragging changes its nesting level.
+class SdkReorderTree
+    extends _SortableList<TreeReorderMessage, TreeReorderController> {
+  const SdkReorderTree({
+    super.key,
+    required super.label,
+    required super.controller,
+    super.itemBuilder,
+    super.itemWithHandle,
+    super.layoutBuilder,
+    super.itemLabel,
+    super.message,
+    super.preview,
+    super.autoScroll,
+    super.scrollInset,
+  });
+}
+
+abstract class _SortableList<
+  M extends SortableMessage,
+  C extends SortableController<M>
+>
+    extends StatefulWidget {
+  const _SortableList({
     super.key,
     required this.label,
     required this.controller,
@@ -27,24 +66,25 @@ class SdkReorderList extends StatefulWidget {
   }) : assert((itemBuilder == null) != (itemWithHandle == null));
 
   final String label;
-  final ReorderController controller;
+  final C controller;
   final Widget Function(String key)? itemBuilder;
   final Widget Function(String key, Widget Function(Widget) handle)?
   itemWithHandle;
   final Widget Function(List<Widget> rows)? layoutBuilder;
   final String Function(String key)? itemLabel;
-  final String Function(ReorderMessage message, String label)? message;
+  final String Function(M message, String label)? message;
   final bool preview, autoScroll;
   final ViewportPadding? Function(ScrollPosition scroller)? scrollInset;
   @override
-  State<SdkReorderList> createState() => _ReorderState();
+  State<_SortableList<M, C>> createState() => _ReorderState<M, C>();
 }
 
-class _ReorderState extends State<SdkReorderList> {
-  ReorderController get c => widget.controller;
+class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
+    extends State<_SortableList<M, C>> {
+  C get c => widget.controller;
   final rows = <String, SortableItem>{};
   String? focused, pressed;
-  ReorderController? dragOwner;
+  C? dragOwner;
   Offset origin = Offset.zero,
       pointer = Offset.zero,
       startTop = Offset.zero,
@@ -53,7 +93,7 @@ class _ReorderState extends State<SdkReorderList> {
   PointerMoveEvent? lastMove;
   SdkDragAutoScroller? scroll;
   DragPreview? preview;
-  ReorderMessage? heard;
+  M? heard;
   String announcement = '';
 
   Rect? bounds(String key) => sortableBounds(rows[key]?.boundary);
@@ -81,16 +121,21 @@ class _ReorderState extends State<SdkReorderList> {
     final event = c.message;
     if (event != null && !identical(event, heard)) {
       heard = event;
-      final name =
-          widget.itemLabel?.call(event.key) ??
-          choiceSearchLabel(rows[event.key]?.label.currentContext, event.key);
-      announcement = widget.message?.call(event, name) ?? event.describe(name);
+      String name(String key) =>
+          widget.itemLabel?.call(key) ??
+          choiceSearchLabel(rows[key]?.label.currentContext, key);
+      final label = name(event.key);
+      final parent = event is TreeReorderMessage ? event.parent : null;
+      final description = event is TreeReorderMessage && parent != null
+          ? event.describe(label, name(parent))
+          : event.describe(label);
+      announcement = widget.message?.call(event, label) ?? description;
     }
     setState(() {});
   }
 
   @override
-  void didUpdateWidget(SdkReorderList old) {
+  void didUpdateWidget(_SortableList<M, C> old) {
     super.didUpdateWidget(old);
     if (old.controller != c) {
       old.controller.removeListener(changed);
@@ -187,15 +232,18 @@ class _ReorderState extends State<SdkReorderList> {
 
   void place(String key) {
     if (!started || pressed != key || c.draft?.key != key) return;
-    c.moveTo(
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    c.placePointer(
       reorderDropIndex(
         boxes(stationary: true),
         (x: pointer.dx, y: pointer.dy),
         c.orientation,
-        rtl: Directionality.of(context) == TextDirection.rtl,
+        rtl: rtl,
       ),
+      pointer.dx - origin.dx,
+      rtl: rtl,
     );
-    if (preview != null) return;
+    if (preview != null || c is TreeReorderController) return;
     void follow() {
       if (!mounted || !started || pressed != key) return;
       final r = bounds(key);
@@ -235,7 +283,7 @@ class _ReorderState extends State<SdkReorderList> {
     }
   }
 
-  Widget row(String key) => rows
+  Widget row(String key, double? indent, TreeRowPosition? position) => rows
       .putIfAbsent(key, SortableItem.new)
       .build(
         key,
@@ -244,6 +292,11 @@ class _ReorderState extends State<SdkReorderList> {
         itemWithHandle: widget.itemWithHandle,
         semanticLabel: widget.itemLabel?.call(key),
         skipTraversal: focused != key,
+        indent: indent,
+        expanded: position?.expanded,
+        semanticValue: position == null
+            ? null
+            : 'Level ${position.depth + 1}, position ${position.position} of ${position.total}',
         translation: pressed == key ? translation : Offset.zero,
         onFocusChange: (v) {
           if (v && mounted && !disposing && focused != key)
@@ -264,7 +317,16 @@ class _ReorderState extends State<SdkReorderList> {
           .where((key) => c.disabled?.call(key) != true)
           .firstOrNull;
     }
-    final items = c.order.map(row).toList();
+    final tree = c is TreeReorderController ? c as TreeReorderController : null;
+    final positions = tree?.positions;
+    final items = [
+      for (final key in c.order)
+        row(
+          key,
+          tree == null ? null : positions![key]!.depth * tree.indent,
+          positions?[key],
+        ),
+    ];
     final layout =
         widget.layoutBuilder?.call(items) ??
         switch (c.orientation) {

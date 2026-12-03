@@ -29,6 +29,9 @@ class SortableItem {
     String? semanticLabel,
     bool skipTraversal = false,
     ValueChanged<bool>? onFocusChange,
+    double? indent,
+    bool? expanded,
+    String? semanticValue,
     Offset translation = Offset.zero,
   }) {
     Widget handle(Widget child) => Focus(
@@ -64,7 +67,14 @@ class SortableItem {
             role: SemanticsRole.listItem,
             enabled: enabled,
             label: semanticLabel,
-            child: content,
+            expanded: expanded,
+            value: semanticValue,
+            child: indent == null
+                ? content
+                : Padding(
+                    padding: EdgeInsetsDirectional.only(start: indent),
+                    child: content,
+                  ),
           ),
         ),
       ),

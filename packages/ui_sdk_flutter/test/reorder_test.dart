@@ -4,6 +4,73 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final pointer in [false, true]) {
+    testWidgets(
+      'a branch nests under the previous parent with its descendants (pointer=$pointer)',
+      (tester) async {
+        final changes = <TreeReorderChange>[];
+        final c = TreeReorderController(
+          initial: [
+            (key: 'parent', depth: 0),
+            (key: 'branch', depth: 0),
+            (key: 'child', depth: 1),
+          ],
+          onChange: changes.add,
+        );
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xff333333),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Center(
+                child: SdkReorderTree(
+                  controller: c,
+                  label: 'Outline',
+                  preview: pointer,
+                  itemWithHandle: (key, handle) => SizedBox(
+                    width: 120,
+                    height: 40,
+                    child: handle(Text('Move $key')),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final item = find.text('Move branch');
+        Focus.of(tester.element(item)).requestFocus();
+        await tester.pump();
+        final start = tester.getCenter(item);
+        if (pointer) {
+          final drag = await tester.startGesture(start);
+          await drag.moveTo(start + const Offset(26, 0));
+          await tester.pump();
+          expect(find.byType(RawImage), findsOneWidget);
+          await drag.up();
+        } else {
+          await tester.sendKeyEvent(LogicalKeyboardKey.space);
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+          await tester.pump();
+          expect(
+            find.bySemanticsLabel(
+              'Move branch, level 2 in Move parent, position 1 of 1.',
+            ),
+            findsOneWidget,
+          );
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        }
+        await tester.pumpAndSettle();
+        expect(changes.single.place, (parent: 'parent', index: 0));
+        expect(
+          changes.single.reason,
+          pointer ? ReorderReason.drag : ReorderReason.moveKey,
+        );
+        expect(c.rows.last.depth, 2);
+        expect(tester.getCenter(item).dx, greaterThan(start.dx));
+        expect(Focus.of(tester.element(item)).hasPrimaryFocus, true);
+      },
+    );
+  }
   testWidgets(
     'a keyboard grab groups items, announces moves and keeps focus on its handle',
     (tester) async {

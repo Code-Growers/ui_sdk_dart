@@ -27,6 +27,7 @@ class SdkCombobox extends StatefulWidget {
     this.chipsOverflowLabel,
     this.placeholder,
     this.triggerLabel,
+    this.inputInPopup = false,
     this.clearLabel,
     this.keepClearMounted = false,
     this.side = PopupSide.bottom,
@@ -70,6 +71,7 @@ class SdkCombobox extends StatefulWidget {
   final double chipEditorMinWidth;
   final String Function(List<String> hiddenLabels)? chipsOverflowLabel;
   final String? placeholder, triggerLabel, clearLabel;
+  final bool inputInPopup;
   final bool keepClearMounted;
   final SuggestionsController controller;
   final Widget Function(ComboboxValue)? valueBuilder;
@@ -107,7 +109,8 @@ class _ComboboxState extends State<SdkCombobox> {
   final triggerFocus = FocusNode(skipTraversal: true);
   final clearFocus = FocusNode();
   int? fittedChips;
-  int? get visibleChipCount => widget.collapseChips ? fittedChips : null;
+  int? get visibleChipCount =>
+      widget.collapseChips && !popupEditor ? fittedChips : null;
 
   void reportChipFit(int count) {
     if (!mounted || !widget.collapseChips) return;
@@ -137,6 +140,11 @@ class _ComboboxState extends State<SdkCombobox> {
   }
 
   SuggestionsController get c => widget.controller;
+  bool get popupEditor => widget.inputInPopup && c is ComboboxController;
+  FocusNode get restingFocus => popupEditor ? triggerFocus : focus;
+  FocusNode get editorOrTrigger =>
+      c.isOpen && (modal || popupEditor) ? sheetFocus : restingFocus;
+
   bool get modal =>
       widget.modality == PopupModality.modal ||
       (widget.modality == null && sheet);
@@ -144,7 +152,7 @@ class _ComboboxState extends State<SdkCombobox> {
   void pressTrigger({bool? highlightLast}) {
     restoringFocus = true;
     try {
-      focus.requestFocus();
+      restingFocus.requestFocus();
       FocusManager.instance.applyFocusChangesIfNeeded();
     } finally {
       restoringFocus = false;
@@ -185,7 +193,17 @@ class _ComboboxState extends State<SdkCombobox> {
       old.controller.removeListener(refresh);
       c.addListener(refresh);
     }
-    if (old.controller != c || old.keepMounted != widget.keepMounted) sync();
+    if (old.inputInPopup != widget.inputInPopup &&
+        c.isOpen &&
+        (focus.hasFocus || sheetFocus.hasFocus)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && c.isOpen) editorOrTrigger.requestFocus();
+      });
+    }
+    if (old.controller != c ||
+        old.keepMounted != widget.keepMounted ||
+        old.inputInPopup != widget.inputInPopup)
+      sync();
   }
 
   @override
@@ -242,6 +260,7 @@ class _ComboboxState extends State<SdkCombobox> {
   (String, int?)? _lastCompletion;
   void sync() {
     focus.canRequestFocus = !c.disabled;
+    triggerFocus.skipTraversal = !popupEditor;
     clearFocus.skipTraversal = c is AutocompleteController;
     final model = c;
     final start = model is AutocompleteController
@@ -264,14 +283,14 @@ class _ComboboxState extends State<SdkCombobox> {
         sheet = popupPresentsAsSheet(context, widget.presentation);
         PopupFocusOrder.opened();
         completeDisclosure(true);
-        if (modal)
+        if (modal || popupEditor)
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && c.isOpen) sheetFocus.requestFocus();
           });
       } else {
-        if (modal) {
+        if (modal || popupEditor && sheetFocus.hasFocus) {
           restoringFocus = true;
-          focus.requestFocus();
+          restingFocus.requestFocus();
           WidgetsBinding.instance.addPostFrameCallback((_) {
             restoringFocus = false;
           });
@@ -310,7 +329,7 @@ class _ComboboxState extends State<SdkCombobox> {
     }[e.logicalKey];
     final model = c;
     if (model is ComboboxController &&
-        !(modal && c.isOpen) &&
+        !((modal || popupEditor) && c.isOpen) &&
         (k == 'ArrowLeft' || k == 'ArrowRight')) {
       final chip = model.chipFromEditor(
         k!,
@@ -339,7 +358,7 @@ class _ComboboxState extends State<SdkCombobox> {
 
   void focusChip(String? value) {
     final chip = chipKeys[value]?.currentContext;
-    (chip == null ? focus : Focus.of(chip)).requestFocus();
+    (chip == null ? editorOrTrigger : Focus.of(chip)).requestFocus();
   }
 
   Widget removalStatus() => Semantics(
@@ -431,7 +450,7 @@ class _ComboboxState extends State<SdkCombobox> {
         enabled = !c.blocked(o);
     void choose() {
       c.choose(o.value);
-      (modal && c.isOpen ? sheetFocus : focus).requestFocus();
+      editorOrTrigger.requestFocus();
     }
 
     return ListOptionReveal(
@@ -481,7 +500,10 @@ class _ComboboxState extends State<SdkCombobox> {
     );
     final model = c;
     final compact =
-        model is ComboboxController && model.multiple && widget.collapseChips;
+        model is ComboboxController &&
+        model.multiple &&
+        widget.collapseChips &&
+        !popupEditor;
     Widget inputSurface = anchorEditor;
     if (compact) {
       final options = model.selectedOptions;
@@ -510,6 +532,49 @@ class _ComboboxState extends State<SdkCombobox> {
         ),
       );
     }
+    final value =
+        model is ComboboxController &&
+            (popupEditor || widget.valueBuilder != null)
+        ? model.describeValue(
+            maxLabels: widget.maxLabels,
+            getMoreLabel: widget.getMoreLabel,
+            formatList: widget.formatList,
+          )
+        : null;
+    final valueContent = value == null
+        ? null
+        : widget.valueBuilder?.call(value);
+    final triggerText = popupEditor
+        ? (value!.labels.isEmpty
+              ? widget.placeholder ?? widget.triggerLabel ?? widget.label
+              : value.label)
+        : widget.triggerLabel;
+    final trigger = triggerText == null
+        ? null
+        : Focus(
+            canRequestFocus: false,
+            onKeyEvent: (_, event) {
+              if (c is! ComboboxController || c.isOpen || event is KeyUpEvent) {
+                return KeyEventResult.ignored;
+              }
+              final key = event.logicalKey;
+              if (key != LogicalKeyboardKey.arrowDown &&
+                  key != LogicalKeyboardKey.arrowUp)
+                return KeyEventResult.ignored;
+              pressTrigger(highlightLast: key == LogicalKeyboardKey.arrowUp);
+              return KeyEventResult.handled;
+            },
+            child: SdkActionControl(
+              focusNode: triggerFocus,
+              label: popupEditor ? widget.triggerLabel ?? widget.label : null,
+              expanded: c.isOpen,
+              button: true,
+              activate: c.disabled ? null : pressTrigger,
+              child: popupEditor && valueContent != null
+                  ? valueContent
+                  : Text(triggerText),
+            ),
+          );
     return ControllerFormField<Object?>(
       key: formField,
       readValue: () => c.formValue,
@@ -596,7 +661,7 @@ class _ComboboxState extends State<SdkCombobox> {
                                 width: double.infinity,
                               ),
                             ),
-                          if (modal)
+                          if (modal || popupEditor)
                             Semantics(
                               label: widget.label,
                               child: editor(sheetFocus),
@@ -688,17 +753,7 @@ class _ComboboxState extends State<SdkCombobox> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if ((widget.valueBuilder, c) case (
-                  final buildValue?,
-                  final ComboboxController model,
-                ))
-                  buildValue(
-                    model.describeValue(
-                      maxLabels: widget.maxLabels,
-                      getMoreLabel: widget.getMoreLabel,
-                      formatList: widget.formatList,
-                    ),
-                  ),
+                if (!popupEditor && valueContent != null) valueContent,
                 if (c case final ComboboxController model
                     when model.multiple && !compact)
                   TextFieldTapRegion(
@@ -713,38 +768,16 @@ class _ComboboxState extends State<SdkCombobox> {
                       ),
                     ),
                   ),
-                if (widget.triggerLabel != null || widget.clearLabel != null)
+                if (triggerText != null || widget.clearLabel != null)
                   TextFieldTapRegion(
                     child: Row(
                       children: [
-                        Expanded(child: inputSurface),
-                        if (widget.triggerLabel case final text?)
-                          Focus(
-                            canRequestFocus: false,
-                            onKeyEvent: (_, event) {
-                              if (c is! ComboboxController ||
-                                  c.isOpen ||
-                                  event is KeyUpEvent) {
-                                return KeyEventResult.ignored;
-                              }
-                              final key = event.logicalKey;
-                              if (key != LogicalKeyboardKey.arrowDown &&
-                                  key != LogicalKeyboardKey.arrowUp)
-                                return KeyEventResult.ignored;
-                              pressTrigger(
-                                highlightLast:
-                                    key == LogicalKeyboardKey.arrowUp,
-                              );
-                              return KeyEventResult.handled;
-                            },
-                            child: SdkActionControl(
-                              focusNode: triggerFocus,
-                              expanded: c.isOpen,
-                              button: true,
-                              activate: c.disabled ? null : pressTrigger,
-                              child: Text(text),
-                            ),
-                          ),
+                        if (!popupEditor) Expanded(child: inputSurface),
+                        if (trigger != null)
+                          if (popupEditor)
+                            Expanded(child: trigger)
+                          else
+                            trigger,
                         if (widget.clearLabel != null &&
                             (widget.keepClearMounted || c.showClearButton))
                           SdkActionControl(
@@ -754,7 +787,7 @@ class _ComboboxState extends State<SdkCombobox> {
                                 ? null
                                 : () {
                                     c.pressClear();
-                                    focus.requestFocus();
+                                    editorOrTrigger.requestFocus();
                                   },
                             child: Text(widget.clearLabel!),
                           ),

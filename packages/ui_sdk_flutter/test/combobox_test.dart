@@ -7,6 +7,71 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final presentation in [
+    PopupPresentation.popover,
+    PopupPresentation.sheet,
+  ]) {
+    testWidgets(
+      'a trigger opens a popup-only editor and regains focus on selection ($presentation)',
+      (tester) async {
+        final c = ComboboxController(
+          const [SelectOption('a', 'Almond'), SelectOption('b', 'Brazil')],
+          initial: ['b'],
+        );
+        final saved = <Object?>[];
+        final form = GlobalKey<FormState>();
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xff333333),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Form(
+                key: form,
+                child: Align(
+                  child: SdkCombobox(
+                    controller: c,
+                    label: 'Nuts',
+                    triggerLabel: 'Choose nuts',
+                    inputInPopup: true,
+                    presentation: presentation,
+                    onSaved: saved.add,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final field = find.byType(EditableText);
+        expect(field, findsNothing);
+        expect(find.text('Brazil'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(c.isOpen, true);
+        expect(
+          tester.widget<EditableText>(field).focusNode.hasPrimaryFocus,
+          true,
+        );
+        await tester.enterText(field, 'Al');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Almond'));
+        await tester.pumpAndSettle();
+        expect(c.isOpen, false);
+        expect(field, findsNothing);
+        expect(find.text('Almond'), findsOneWidget);
+        form.currentState!.save();
+        expect(saved, ['a']);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pumpAndSettle();
+        expect(c.isOpen, true);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(c.isOpen, false);
+      },
+    );
+  }
+
   testWidgets(
     'popup header focus stays inside and a focus-out close can be vetoed',
     (tester) async {

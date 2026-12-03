@@ -136,6 +136,7 @@ class DialogLayer {
       final children = parent.children;
       for (var i = 0; i < children.length; i++) {
         final child = children.item(i)!;
+        if (parent == web.document.body && child.hasAttribute('data-ui-sdk-announcer')) continue;
         if (allowed.any((el) => child.contains(el))) {
           visit(child);
         } else {

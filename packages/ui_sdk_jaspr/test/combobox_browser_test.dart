@@ -10,6 +10,36 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'deleting the selected label removes its form value until Escape',
+    (tester) async {
+      final c = ComboboxController(
+        const [SelectOption('a', 'Alpha')],
+        initial: ['a'],
+      );
+      tester.pumpComponent(
+        form(id: 'city-form', [
+          SdkCombobox(id: 'city', label: 'City', controller: c, name: 'city'),
+        ]),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('city-input') as web.HTMLInputElement;
+      final owner =
+          web.document.getElementById('city-form') as web.HTMLFormElement;
+      editor.focus();
+      editor.value = '';
+      editor.dispatchEvent(web.Event('input'));
+      await pumpEventQueue();
+      expect(web.FormData(owner).has('city'), false);
+      editor.dispatchEvent(
+        web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'Escape')),
+      );
+      await pumpEventQueue();
+      expect(editor.value, 'Alpha');
+      expect(web.FormData(owner).get('city')?.dartify(), 'a');
+    },
+  );
   for (final autocomplete in [true, false]) {
     testClient(
       'clear button empties the editor and form (autocomplete=$autocomplete)',

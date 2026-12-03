@@ -5,7 +5,15 @@ import 'observation.dart';
 import 'select.dart';
 import 'typeahead.dart';
 
-enum ListboxReason { itemPress, navigation, reset, imperative, clearPress }
+enum ListboxReason {
+  itemPress,
+  navigation,
+  reset,
+  imperative,
+  clearPress,
+  inputChange,
+  escapeKey,
+}
 
 class ListboxController with ControllerNotifications {
   ListboxController(

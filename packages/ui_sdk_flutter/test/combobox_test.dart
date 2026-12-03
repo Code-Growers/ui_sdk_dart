@@ -6,6 +6,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('Escape restores the deleted selection in the editor and form', (
+    tester,
+  ) async {
+    final c = ComboboxController(
+      const [SelectOption('a', 'Alpha')],
+      initial: ['a'],
+    );
+    final form = GlobalKey<FormState>();
+    Object? saved;
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff222222),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => Form(
+            key: form,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 250,
+                child: SdkCombobox(
+                  label: 'City',
+                  controller: c,
+                  onSaved: (value) => saved = value,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final field = find.byType(EditableText);
+    await tester.enterText(field, '');
+    await tester.pumpAndSettle();
+    form.currentState!.save();
+    expect(saved, isNull);
+    expect(c.selected, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    form.currentState!.save();
+    expect(saved, 'a');
+    expect(tester.widget<EditableText>(field).controller.text, 'Alpha');
+  });
   for (final autocomplete in [true, false]) {
     testWidgets(
       'clear button keeps the editor focused and mounted (autocomplete=$autocomplete)',

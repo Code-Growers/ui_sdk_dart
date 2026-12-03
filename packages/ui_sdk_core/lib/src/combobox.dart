@@ -18,9 +18,10 @@ enum SuggestionReason {
   navigate,
   dismiss,
   anchorHidden,
+  imperative,
   triggerPress,
   clearPress,
-  imperative,
+  escapeKey,
 }
 
 /// Shared query filtering and virtual focus. The two controls differ in what
@@ -338,12 +339,12 @@ abstract class SuggestionsController with ControllerNotifications {
       onDismissAttempt?.call(SuggestionReason.dismiss);
       return;
     }
-    if (!_requestOpen(
-          false,
-          imperative ? SuggestionReason.imperative : reason,
-        ) ||
-        isOpen)
-      return;
+    final closeReason = imperative
+        ? SuggestionReason.imperative
+        : escape
+        ? SuggestionReason.escapeKey
+        : reason;
+    if (!_requestOpen(false, closeReason) || isOpen) return;
     if (!_controlledOpen) {
       _settleDismiss();
       notifyListeners();
@@ -353,8 +354,10 @@ abstract class SuggestionsController with ControllerNotifications {
   void _settleDismiss() {
     afterDismiss();
     final text = textOnDismiss;
-    if (_acceptText(text, SuggestionReason.dismiss) && !_controlsQuery)
-      _query = text;
+    final reason = _closeReason == SuggestionReason.escapeKey
+        ? SuggestionReason.escapeKey
+        : SuggestionReason.dismiss;
+    if (_acceptText(text, reason) && !_controlsQuery) _query = text;
     _highlight(null);
     _filterText = '';
   }
@@ -586,6 +589,9 @@ class ComboboxController extends SuggestionsController {
   @override
   void optionsChanged(List<SelectOption> retained) {
     final byValue = _choices;
+    if (_deletedSelection case final option?) {
+      byValue.putIfAbsent(option.value, () => option);
+    }
     final initial = selected;
     // Keep committed labels and values while a different result page is shown.
     for (final o in retained) {
@@ -613,6 +619,7 @@ class ComboboxController extends SuggestionsController {
   final bool multiple;
   final bool keepQuery, allowCustomValue, controlled;
   bool _dirty = false;
+  SelectOption? _deletedSelection;
   late final List<String> _initial;
   late final List<SelectOption> _initialOptions;
   @override
@@ -643,6 +650,7 @@ class ComboboxController extends SuggestionsController {
       }
     }
     _dirty = false;
+    _deletedSelection = null;
     final cleared = _setQuery('', reason);
     if (selected && !cleared) notifyListeners();
     return selected || cleared;
@@ -650,6 +658,7 @@ class ComboboxController extends SuggestionsController {
 
   @override
   void reset() {
+    _deletedSelection = null;
     _dirty = false;
     final known = {for (final o in _selection.options) o.value: o};
     for (final initial in _initialOptions) {
@@ -720,6 +729,7 @@ class ComboboxController extends SuggestionsController {
     if (disabled || readOnly || !_validSize(values) || !_remember(values))
       return false;
     if (!_selection.setValue(values)) return false;
+    _deletedSelection = null;
     if (!_controlsQuery && !multiple) _query = textOnDismiss;
     notifyListeners();
     return true;
@@ -730,6 +740,7 @@ class ComboboxController extends SuggestionsController {
     if (!_validSize(values) || !_remember(values))
       throw ArgumentError.value(values);
     _selection.syncValue(values);
+    if (values.isNotEmpty) _deletedSelection = null;
     if (!_controlsQuery && !multiple && !_dirty) _query = textOnDismiss;
     notifyListeners();
   }
@@ -741,6 +752,17 @@ class ComboboxController extends SuggestionsController {
     if (super.edit(text, composing: composing)) return true;
     _dirty = before;
     return false;
+  }
+
+  @override
+  void _finishEdit(String typed, bool composing) {
+    if (!multiple && typed.isEmpty && hasValue) {
+      final option = selectedOptions.first;
+      if (_selection.setValue([], reason: ListboxReason.inputChange)) {
+        _deletedSelection = option;
+      }
+    }
+    super._finishEdit(typed, composing);
   }
 
   bool _custom() {
@@ -763,7 +785,17 @@ class ComboboxController extends SuggestionsController {
 
   @override
   void afterDismiss() {
-    if (!multiple) _custom();
+    final deleted = _deletedSelection;
+    _deletedSelection = null;
+    if (!multiple &&
+        !_custom() &&
+        _dirty &&
+        !hasValue &&
+        _closeReason == SuggestionReason.escapeKey &&
+        deleted != null &&
+        _remember([deleted.value])) {
+      _selection.setValue([deleted.value], reason: ListboxReason.escapeKey);
+    }
     _dirty = false;
   }
 
@@ -781,6 +813,7 @@ class ComboboxController extends SuggestionsController {
     if ((multiple || !selected.contains(value)) &&
         !_selection.setValue(next, reason: ListboxReason.itemPress))
       return false;
+    _deletedSelection = null;
     _dirty = false;
     if (!_controlsQuery)
       _query = controlled && !multiple ? textOnDismiss : text;

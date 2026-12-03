@@ -7,6 +7,83 @@ const items = [
   SelectOption('c', 'Charlie'),
 ];
 void main() {
+  test(
+    'deleting a single label clears its value and only Escape restores it',
+    () {
+      final changes = <ListboxReason>[];
+      final c = ComboboxController(
+        items,
+        initial: ['a'],
+        onChange: (event) => changes.add(event.reason),
+      );
+      c.edit('');
+      expect(c.selected, isEmpty);
+      expect(c.isOpen, true);
+      c.replaceOptions([items.last]);
+      c.handleKey('Escape');
+      expect(c.selected, ['a']);
+      expect(c.query, 'Alpha');
+      expect(changes, [ListboxReason.inputChange, ListboxReason.escapeKey]);
+      c.edit('');
+      c.dismiss();
+      expect(c.selected, isEmpty);
+      expect(c.query, '');
+      c.show();
+      c.handleKey('Escape');
+      expect(c.selected, isEmpty);
+    },
+  );
+
+  test('controlled close restores a deleted value only on accepted Escape', () {
+    var veto = true;
+    late ComboboxController c;
+    c = ComboboxController(
+      items,
+      initial: ['a'],
+      controlled: true,
+      controlledOpen: true,
+      onChange: (event) => c.syncValue(event.value),
+      onOpenChange: (event) {
+        expect(event.reason, SuggestionReason.escapeKey);
+        if (veto) event.cancel();
+      },
+    );
+    c.edit('');
+    c.handleKey('Escape');
+    expect(c.isOpen, true);
+    expect(c.selected, isEmpty);
+    veto = false;
+    c.handleKey('Escape');
+    expect(c.selected, isEmpty);
+    c.syncOpen(false);
+    expect(c.query, 'Alpha');
+    expect(c.selected, ['a']);
+  });
+
+  test(
+    'an explicit clear, a replacement value, and multiple selections survive Escape',
+    () {
+      final c = ComboboxController(items, initial: ['a']);
+      c.edit('');
+      c.pressClear();
+      c.handleKey('Escape');
+      expect(c.selected, isEmpty);
+      c.setValue(['a']);
+      c.edit('');
+      c.setValue(['c']);
+      c.handleKey('Escape');
+      expect(c.selected, ['c']);
+      final multiple = ComboboxController(
+        items,
+        initial: ['a', 'c'],
+        multiple: true,
+      );
+      multiple.edit('a');
+      multiple.edit('');
+      multiple.handleKey('Escape');
+      expect(multiple.selected, ['a', 'c']);
+    },
+  );
   test('clear press respects independent selection and query vetoes', () {
     var refuseSelection = true, refuseQuery = true;
     final values = <ListboxReason>[];

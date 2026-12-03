@@ -275,7 +275,8 @@ class SdkMenuController with ControllerNotifications {
   final _shortcutUpdates = <void Function()>{},
       _shortcutCleanup = <void Function()>{};
   bool _open;
-  bool _pendingHover = false, _hoverOpened = false;
+  ({bool hover, bool last})? _requestedFocus;
+  bool _hoverOpened = false;
   final void Function(MenuReason)? onDismissAttempt;
   final _announcements = PendingAnnouncements();
   bool get announcePending => _announcements.active;
@@ -374,24 +375,29 @@ class SdkMenuController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        _pendingHover = value && reason == MenuReason.triggerHover;
+        _requestedFocus = value
+            ? (hover: reason == MenuReason.triggerHover, last: last)
+            : null;
         if (!_controlled) _applyOpen(value, last);
       },
     );
     return requested && (_controlled || _open == value);
   }
 
-  void syncOpen(bool value, {bool last = false}) {
+  /// Applies the owner's open state, preserving the trigger's requested focus
+  /// unless the owner explicitly chooses an edge with [last].
+  void syncOpen(bool value, {bool? last}) {
     if (_controlled)
       _disclosureRequest.sync(() {
-        if (_open != value) _applyOpen(value, last);
-        if (!value) _pendingHover = false;
+        if (_open != value)
+          _applyOpen(value, last ?? _requestedFocus?.last ?? false);
+        if (!value) _requestedFocus = null;
       });
   }
 
   void _applyOpen(bool value, bool last) {
-    final hover = value && _pendingHover;
-    _pendingHover = false;
+    final hover = value && (_requestedFocus?.hover ?? false);
+    _requestedFocus = null;
     if (value && !_open && !_openingGuards.toList().every((guard) => guard()))
       return;
     _hoverOpened = hover;

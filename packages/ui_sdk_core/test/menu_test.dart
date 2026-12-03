@@ -371,6 +371,43 @@ void main() {
   );
 
   test(
+    'controlled menus preserve the requested keyboard edge until opening',
+    () {
+      late SdkMenuController c;
+      var immediate = false, veto = false;
+      c = SdkMenuController(
+        const [MenuEntry('one', 'First'), MenuEntry('two', 'Last')],
+        controlledOpen: false,
+        onOpenChange: (event) {
+          if (immediate) c.syncOpen(event.value);
+          if (veto) event.cancel();
+        },
+      );
+      c.triggerFrom('keyboard', last: true);
+      expect(c.open, isFalse);
+      c.syncOpen(true);
+      expect(c.active, 'two');
+      c.syncOpen(false);
+      immediate = true;
+      c.triggerFrom('keyboard', last: true);
+      expect(c.active, 'two');
+      c.syncOpen(false);
+      veto = true;
+      c.triggerFrom('keyboard', last: true);
+      expect(c.open, isFalse);
+      c.syncOpen(true);
+      expect(c.active, 'one');
+      c.syncOpen(false);
+      veto = false;
+      immediate = false;
+      c.triggerFrom('keyboard', last: true);
+      c.syncOpen(true, last: false);
+      expect(c.active, 'one');
+      c.dispose();
+    },
+  );
+
+  test(
     'owner acknowledgment preserves hover focus and a trigger press adopts the open menu',
     () {
       final reasons = <MenuReason>[];

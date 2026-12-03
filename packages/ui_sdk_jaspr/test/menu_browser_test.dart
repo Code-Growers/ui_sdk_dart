@@ -126,6 +126,10 @@ void main() {
       expect(c.open, isFalse);
       press();
       expect(calls, ['save']);
+      c.replaceEntries(const [MenuEntry('again', 'Again', shortcut: 'ctrl+s')]);
+      c.itemShortcuts = true;
+      press();
+      expect(calls, ['save', 'again']);
     },
   );
 

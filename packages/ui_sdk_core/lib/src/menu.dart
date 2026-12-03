@@ -55,7 +55,7 @@ class SdkMenuController with ControllerNotifications {
     this.onAction,
     this.dismissible = true,
     this.onDismissAttempt,
-    this.itemShortcuts = true,
+    bool itemShortcuts = true,
     bool initialOpen = false,
     bool? controlledOpen,
     this.onOpenChange,
@@ -63,28 +63,73 @@ class SdkMenuController with ControllerNotifications {
     this.onCheckedChange,
     this.onRadioChange,
     this.hoverDelay = const Duration(milliseconds: 100),
-  }) : entries = List.unmodifiable(entries),
+  }) : _itemShortcuts = itemShortcuts,
        _controlled = controlledOpen != null,
        _open = controlledOpen ?? initialOpen {
-    void register(List<MenuEntry> entries) {
-      for (final e in entries) {
-        if (_byId.containsKey(e.id))
-          throw ArgumentError('Duplicate menu id ${e.id}');
-        _byId[e.id] = e;
-        if (e.kind == MenuEntryKind.checkbox && e.initialChecked)
-          _checks.add(e.id);
-        if (e.kind == MenuEntryKind.radio) {
-          if (e.group == null)
-            throw ArgumentError('Radio items require a group');
-          if (e.initialChecked) _radio[e.group!] = e.id;
+    replaceEntries(entries);
+  }
+
+  /// Updates a data menu and all shortcut registries attached to it.
+  void replaceEntries(Iterable<MenuEntry> entries) {
+    final next = List<MenuEntry>.unmodifiable(entries);
+    final indexed = <String, MenuEntry>{};
+    void index(List<MenuEntry> level) {
+      for (final item in level) {
+        if (indexed.containsKey(item.id))
+          throw ArgumentError('Duplicate menu id ${item.id}');
+        if (item.kind == MenuEntryKind.radio && item.group == null) {
+          throw ArgumentError('Radio items require a group');
         }
-        register(e.children);
+        indexed[item.id] = item;
+        index(item.children);
       }
     }
 
-    register(entries);
-    if (open) _active = _focusable.firstOrNull?.id;
+    index(next);
+    _checks.removeWhere((id) => indexed[id]?.kind != MenuEntryKind.checkbox);
+    _radio.removeWhere(
+      (group, id) =>
+          indexed[id]?.kind != MenuEntryKind.radio ||
+          indexed[id]?.group != group,
+    );
+    final keptGroups = _radio.keys.toSet();
+    for (final item in indexed.values.where((item) => item.initialChecked)) {
+      final old = _byId[item.id];
+      if (item.kind == MenuEntryKind.checkbox && old?.kind != item.kind)
+        _checks.add(item.id);
+      if (item.kind == MenuEntryKind.radio &&
+          !keptGroups.contains(item.group) &&
+          (old?.kind != item.kind || old?.group != item.group))
+        _radio[item.group!] = item.id;
+    }
+    _actions.removeWhere((id, _) {
+      if (indexed[id]?.kind == MenuEntryKind.action) return false;
+      _announcements.update(id, false, notifyListeners);
+      return true;
+    });
+
+    _entries = next;
+    _byId = indexed;
+    var level = next;
+    for (var depth = 0; depth < _path.length; depth++) {
+      final page = level.where((item) => item.id == _path[depth]).firstOrNull;
+      if (page == null || page.disabled || page.kind != MenuEntryKind.submenu) {
+        _path.removeRange(depth, _path.length);
+        break;
+      }
+      level = page.children;
+    }
+    if (open &&
+        !_focusable.any((item) => item.id == active) &&
+        (!_hoverOpened || active != null)) {
+      _active = _focusable.firstOrNull?.id;
+    }
+    _timer?.cancel();
+    _typeahead.reset();
+    for (final update in _shortcutUpdates.toList()) update();
+    notifyListeners();
   }
+
   Object? _activeTrigger, _payload;
   Object? get activeTrigger => _activeTrigger;
   Object? get payload => _payload;
@@ -147,7 +192,8 @@ class SdkMenuController with ControllerNotifications {
     return true;
   }
 
-  final List<MenuEntry> entries;
+  late List<MenuEntry> _entries;
+  List<MenuEntry> get entries => _entries;
   final bool loop;
   final Duration hoverDelay;
   final FutureOr<void> Function(String id)? onAction;
@@ -156,12 +202,22 @@ class SdkMenuController with ControllerNotifications {
   onCheckedChange;
   final void Function(String group, ValueChange<String, MenuReason>)?
   onRadioChange;
-  final _byId = <String, MenuEntry>{},
-      _checks = <String>{},
+  var _byId = <String, MenuEntry>{};
+  final _checks = <String>{},
       _radio = <String, String>{},
       _actions = <String, ButtonAction>{};
   final _path = <String>[];
-  final bool _controlled, dismissible, itemShortcuts;
+  final bool _controlled, dismissible;
+  bool _itemShortcuts;
+  bool get itemShortcuts => _itemShortcuts;
+  set itemShortcuts(bool value) {
+    if (_itemShortcuts == value) return;
+    _itemShortcuts = value;
+    notifyListeners();
+  }
+
+  final _shortcutUpdates = <void Function()>{},
+      _shortcutCleanup = <void Function()>{};
   bool _open;
   bool _pendingHover = false, _hoverOpened = false;
   final void Function(MenuReason)? onDismissAttempt;
@@ -444,13 +500,25 @@ class SdkMenuController with ControllerNotifications {
       }
     }
 
-    visit(entries);
-    return () {
+    void refresh() {
+      for (final remove in removers) remove();
+      removers.clear();
+      visit(entries);
+    }
+
+    refresh();
+    _shortcutUpdates.add(refresh);
+    void detach() {
+      _shortcutUpdates.remove(refresh);
+      _shortcutCleanup.remove(detach);
       for (final remove in removers) {
         remove();
       }
       removers.clear();
-    };
+    }
+
+    _shortcutCleanup.add(detach);
+    return detach;
   }
 
   Future<bool> _activate(MenuEntry e, MenuReason reason) async {
@@ -494,6 +562,7 @@ class SdkMenuController with ControllerNotifications {
                 return Future.wait(futures).then<void>((_) {});
             },
             changed: () {
+              if (!identical(_actions[e.id], action)) return;
               if (session != _session) {
                 notifyListeners();
                 return;
@@ -502,7 +571,8 @@ class SdkMenuController with ControllerNotifications {
               notifyListeners();
             },
           );
-          if (selection.cancelled ||
+          if (!identical(_actions[e.id], action) ||
+              selection.cancelled ||
               action.error != null ||
               session != _session)
             return false;
@@ -517,6 +587,7 @@ class SdkMenuController with ControllerNotifications {
 
   void dispose() {
     _agentTriggers.clear();
+    for (final remove in _shortcutCleanup.toList()) remove();
     _clearAnnouncements();
     _timer?.cancel();
     _session++;

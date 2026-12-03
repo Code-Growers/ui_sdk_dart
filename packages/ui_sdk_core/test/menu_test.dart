@@ -5,6 +5,94 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'data updates retain menu choices and replace shortcuts atomically',
+    () async {
+      final calls = <String>[];
+      const check = MenuEntry(
+        'check',
+        'Check',
+        kind: MenuEntryKind.checkbox,
+        closeOnSelect: false,
+      );
+      const radio = MenuEntry(
+        'radio',
+        'Radio',
+        kind: MenuEntryKind.radio,
+        group: 'test',
+        closeOnSelect: false,
+      );
+      List<MenuEntry> tree(String value) => [
+        MenuEntry(
+          'page',
+          'Page',
+          kind: MenuEntryKind.submenu,
+          children: [
+            check,
+            radio,
+            MenuEntry(value, value, shortcut: value, closeOnSelect: false),
+          ],
+        ),
+      ];
+      final menu = SdkMenuController(
+        tree('a'),
+        onAction: calls.add,
+        initialOpen: true,
+      );
+      final registry = SdkShortcutRegistry();
+      final detach = menu.registerShortcuts(registry);
+      bool press(String key) =>
+          registry.dispatch(ShortcutPress(key), apple: false);
+      expect(menu.enter('page'), isTrue);
+      await menu.choose('check');
+      await menu.choose('radio');
+      menu.highlight('a');
+      menu.replaceEntries(tree('b'));
+      expect(menu.path, ['page']);
+      expect(menu.active, 'check');
+      expect(menu.checked(check), isTrue);
+      expect(menu.checked(radio), isTrue);
+      expect(press('a'), isFalse);
+      expect(press('b'), isTrue);
+      expect(() => menu.replaceEntries([check, check]), throwsArgumentError);
+      expect(menu.path, ['page']);
+      expect(press('b'), isTrue);
+      menu.replaceEntries(const [MenuEntry('root', 'Root', shortcut: 'r')]);
+      expect(menu.path, isEmpty);
+      expect(menu.active, 'root');
+      expect(press('b'), isFalse);
+      menu.setOpen(false);
+      menu.itemShortcuts = false;
+      expect(press('r'), isFalse);
+      menu.itemShortcuts = true;
+      expect(press('r'), isTrue);
+      expect(calls, ['b', 'b', 'root']);
+      menu.dispose();
+      expect(press('r'), isFalse);
+      detach();
+    },
+  );
+
+  test(
+    'an action removed during execution cannot close the replacement menu',
+    () async {
+      final done = Completer<void>();
+      final menu = SdkMenuController([
+        MenuEntry('run', 'Run', onSelect: (_) => done.future),
+      ], initialOpen: true);
+      final press = menu.choose('run');
+      expect(menu.pending('run'), isTrue);
+      menu.replaceEntries(const []);
+      menu.replaceEntries(const [MenuEntry('run', 'Retry')]);
+      expect(menu.pending('run'), isFalse);
+      done.complete();
+      await press;
+      expect(menu.open, isTrue);
+      expect(menu.error('run'), isNull);
+      menu.dispose();
+    },
+  );
+
+  test(
     'owner acknowledgment preserves hover focus and a trigger press adopts the open menu',
     () {
       final reasons = <MenuReason>[];

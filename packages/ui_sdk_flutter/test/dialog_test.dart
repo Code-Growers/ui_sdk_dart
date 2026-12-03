@@ -7,6 +7,54 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final modal in [false, true]) {
+    testWidgets(
+      'a touch-opened dialog takes panel focus unless an editor is selected (modal=$modal)',
+      (tester) async {
+        final c = DialogController<void, void>(controlledOpen: false);
+        final editor = FocusNode();
+        final text = TextEditingController();
+        addTearDown(editor.dispose);
+        addTearDown(text.dispose);
+        for (final chosen in [false, true]) {
+          await tester.pumpWidget(
+            WidgetsApp(
+              color: const Color(0xffffffff),
+              home: SdkDialog<void, void>(
+                title: 'Preview',
+                trigger: 'Open',
+                controller: c,
+                modal: modal,
+                initialFocus: chosen ? editor : null,
+                content: (_) => EditableText(
+                  controller: text,
+                  focusNode: editor,
+                  autofocus: true,
+                  style: const TextStyle(),
+                  cursorColor: const Color(0xff000000),
+                  backgroundCursorColor: const Color(0xffffffff),
+                ),
+              ),
+              pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
+                settings: settings,
+                pageBuilder: (context, _, _) => builder(context),
+              ),
+            ),
+          );
+          await tester.tap(find.text('Open'));
+          c.syncOpen(true);
+          await tester.pumpAndSettle();
+          final expected = chosen
+              ? editor
+              : Focus.of(tester.element(find.text('Preview')));
+          expect(expected.hasPrimaryFocus, isTrue);
+          expect(tester.testTextInput.isVisible, chosen);
+          c.syncOpen(false);
+          await tester.pumpAndSettle();
+        }
+      },
+    );
+  }
   for (final outerModal in [true, false]) {
     for (final childKind in ['nonmodal dialog', 'modal dialog', 'popover']) {
       testWidgets(

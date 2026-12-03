@@ -210,6 +210,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   int? visibleSession;
   Widget Function(BuildContext) createPanel(int session) {
     Widget? lastFrame;
+    final focusPanelOnTouch =
+        widget.initialFocus == null &&
+        c.openingReason == PopupReason.triggerPress &&
+        c.openingSource == ChangeSource.touch;
     return (BuildContext context) => ControllerView(
       controller: c,
       builder: () {
@@ -258,7 +262,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                   child: widget.content(c.payload),
                 ),
               SdkActionControl(
-                autofocus: widget.initialFocus == null,
+                autofocus: widget.initialFocus == null && !focusPanelOnTouch,
                 button: true,
                 focusableWhenDisabled: true,
                 activate: c.pendingAction != null
@@ -277,7 +281,15 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             ],
           ),
         );
-        return lastFrame = widget.frame?.call(context, panel) ?? panel;
+        final framed = widget.frame?.call(context, panel) ?? panel;
+        return lastFrame = focusPanelOnTouch
+            ? Focus(
+                autofocus: true,
+                skipTraversal: true,
+                includeSemantics: false,
+                child: framed,
+              )
+            : framed;
       },
     );
   }

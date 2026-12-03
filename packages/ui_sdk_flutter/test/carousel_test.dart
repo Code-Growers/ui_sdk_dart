@@ -188,6 +188,7 @@ void main() {
         expect(completed, [2]);
         expect(intermediate, greaterThan(5));
         expect(distance, closeTo(7, .03));
+        expect(c.progress, closeTo(2 / 5, .001));
         expect(backward, lessThan(.10));
       },
     );
@@ -301,6 +302,9 @@ void main() {
         await tester.pump();
         expect(track.offset, closeTo(800, 1));
         expect(completed, [1, 4]);
+        expect(c.progress, 1);
+        await tester.pumpWidget(const SizedBox());
+        expect(c.progress, 0);
       },
     );
   }

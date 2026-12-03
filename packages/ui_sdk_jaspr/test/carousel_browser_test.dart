@@ -14,6 +14,58 @@ import 'package:universal_web/js_interop.dart';
 void main() {
   for (final loop in [false, true]) {
     testClient(
+      'progress follows the viewport between pages and updates item CSS (loop=$loop)',
+      (tester) async {
+        final c = CarouselController(slideCount: 5, dragFree: true, loop: loop);
+        tester.pumpComponent(
+          div(
+            attributes: {'style': 'width:200px'},
+            [
+              SdkCarousel(
+                id: 'progress',
+                label: 'Slides',
+                controller: c,
+                slideExtent: (_) => 200,
+                slideBuilder: (i) => .text('Slide $i'),
+              ),
+            ],
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        web.HTMLElement el(String id) =>
+            web.document.getElementById(id) as web.HTMLElement;
+        final v = el('progress-viewport'), root = el('progress');
+        expect(c.progress, closeTo(0, .001));
+        expect(root.style.getPropertyValue('--carousel-progress'), '0.0000');
+        expect(root.style.getPropertyValue('--carousel-interval'), '5000ms');
+        v.scrollLeft += 100;
+        v.dispatchEvent(web.Event('scroll'));
+        expect(c.progress, closeTo(loop ? .1 : .125, .001));
+        expect(
+          root.style.getPropertyValue('--carousel-progress'),
+          loop ? '0.1000' : '0.1250',
+        );
+        expect(
+          el('progress-slide-0').style
+              .getPropertyValue('--carousel-item-progress'),
+          '-0.5000',
+        );
+        expect(
+          el('progress-slide-1').style
+              .getPropertyValue('--carousel-item-progress'),
+          '0.5000',
+        );
+        expect(
+          el('progress-slide-2').style
+              .getPropertyValue('--carousel-item-progress'),
+          '1.0000',
+        );
+      },
+    );
+  }
+
+  for (final loop in [false, true]) {
+    testClient(
       'a reverse RTL drag crosses the loop seam or stretches a bounded edge (loop=$loop)',
       (tester) async {
         final done = Completer<int>();

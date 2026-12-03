@@ -319,6 +319,18 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   late int visibleCount;
   void attach() {
     c.attach(
+      readProgress: () {
+        if (!track.hasClients || !track.position.hasContentDimensions) return 0;
+        final position = track.position;
+        return c
+            .progressAt(
+              position.pixels,
+              position.viewportDimension,
+              position.maxScrollExtent,
+              origin: loopMotion?.originPage,
+            )
+            .value;
+      },
       reducedMotion: MediaQuery.maybeOf(context)?.disableAnimations ?? false,
     );
     attached = true;

@@ -405,6 +405,56 @@ class CarouselController with ControllerNotifications {
     return logicalIndex(allowSkip ? physical : physical.clamp(0, 2));
   }
 
+  List<({int page, double at})> _visualSnaps(double extent, int? origin) {
+    final count = pageCount;
+    if (count == 0) return [];
+    final track = _loopTrack;
+    final first =
+        track?.firstFor(origin ?? page) ?? logicalIndex(0, origin: origin);
+    return List.generate(count, (i) {
+      final logical = (first + i) % count;
+      final at = track != null
+          ? track.position(logical, first)
+          : (_layout == null ? i * extent : _layout![logical].position);
+      return (page: logical, at: at);
+    });
+  }
+
+  /// Fraction along the track and each page's signed distance from the viewport.
+  ({double value, List<double> pages}) progressAt(
+    double offset,
+    double extent,
+    double maxScroll, {
+    int? origin,
+  }) {
+    if (disabled || variableSize && _layout == null)
+      return (value: 0.0, pages: const <double>[]);
+    final snaps = _visualSnaps(extent, origin);
+    if (extent <= 0 || snaps.isEmpty)
+      return (value: 0.0, pages: const <double>[]);
+    var value = maxScroll > 0 ? (offset / maxScroll).clamp(0.0, 1.0) : 0.0;
+    final distances = List.filled(snaps.length, 0.0);
+    for (var i = 0; i < snaps.length; i++) {
+      final snap = snaps[i];
+      final before = i == 0 ? null : snap.at - snaps[i - 1].at;
+      final after = i + 1 == snaps.length ? null : snaps[i + 1].at - snap.at;
+      final delta = snap.at - offset;
+      final gap = (delta > 0 ? before ?? after : after ?? before) ?? extent;
+      distances[snap.page] = (delta / (gap > 0 ? gap : extent)).clamp(
+        -1.0,
+        1.0,
+      );
+      if ((rotatesTrack || rotatesMeasuredTrack) &&
+          (i == 0 || snap.at <= offset + .5)) {
+        final fraction = after != null && after > 0
+            ? (-delta / after).clamp(0.0, 1.0)
+            : 0.0;
+        value = ((snap.page + fraction) / snaps.length) % 1;
+      }
+    }
+    return (value: value, pages: distances);
+  }
+
   /// Resolve a pointer release against the snap offsets in their current visual order.
   int pageAfterPointerDrag(
     double offset,
@@ -412,17 +462,8 @@ class CarouselController with ControllerNotifications {
     double velocity, {
     int? origin,
   }) {
-    if (pageCount == 0) return 0;
-    double offsetOf(int i) {
-      if (_loopTrack case final track?)
-        return track.position(i, track.firstFor(origin ?? page));
-      if (_layout case final layout?) return layout[i].position;
-      return trackIndex(i, origin: origin) * extent;
-    }
-
-    final snaps = [
-      for (var i = 0; i < pageCount; i++) (page: i, at: offsetOf(i)),
-    ]..sort((a, b) => a.at.compareTo(b.at));
+    final snaps = _visualSnaps(extent, origin);
+    if (snaps.isEmpty) return 0;
     final index = DrawerPhysics(
       skipSnapPoints: skipSnaps,
     ).target([for (final snap in snaps) snap.at], offset, velocity);
@@ -562,15 +603,19 @@ class CarouselController with ControllerNotifications {
   late Duration _remaining;
   Timer? _timer;
   bool _attached = false;
-  void attach({bool reducedMotion = false}) {
+  double Function()? _readProgress;
+  double get progress => _readProgress?.call() ?? 0;
+  void attach({bool reducedMotion = false, double Function()? readProgress}) {
     if (_attached) return;
     _attached = true;
+    _readProgress = readProgress;
     if (reducedMotion && !controlledPlaying) _playing = false;
     _restart();
   }
 
   void detach() {
     _attached = false;
+    _readProgress = null;
     _timer?.cancel();
     _clock.stop();
     _pauses.clear();

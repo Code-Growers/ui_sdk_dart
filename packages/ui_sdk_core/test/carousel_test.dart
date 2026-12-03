@@ -3,6 +3,36 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'unequal page spans produce signed progress in each direction and continuous progress at the loop seam',
+    () {
+      final c = CarouselController(
+        slideCount: 5,
+        variableSize: true,
+        loop: true,
+      );
+      c.measure(
+        [
+          (start: 0, size: 100),
+          (start: 100, size: 110),
+          (start: 210, size: 120),
+          (start: 330, size: 90),
+          (start: 420, size: 110),
+        ],
+        viewport: 120,
+        maxScroll: 410,
+      );
+      final offset = c.offsetFor(120);
+      final before = c.progressAt(offset - 55, 120, 410);
+      expect(before.value, closeTo(.9, .001));
+      expect(before.pages[0], .5);
+      expect(before.pages[4], -.5);
+      final after = c.progressAt(offset + 25, 120, 410);
+      expect(after.value, .05);
+      expect(after.pages[0], -.25);
+      expect(after.pages[1], .75);
+    },
+  );
+  test(
     'loop motion carries pixels across both seams with grouped, centered slides',
     () {
       final c = CarouselController(

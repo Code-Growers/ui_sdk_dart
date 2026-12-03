@@ -76,6 +76,34 @@ class _Carousel extends State<SdkCarousel> {
   Set<int>? inView;
   int? focusedSlide;
 
+  ({double value, List<double> pages}) scrollProgress(web.HTMLElement v) =>
+      c.progressAt(
+        c.vertical ? v.scrollTop : v.scrollLeft.abs(),
+        extent,
+        (c.vertical ? v.scrollHeight : v.scrollWidth) - extent,
+        origin: loopMotion?.originPage,
+      );
+
+  void writeProgress(web.HTMLElement v) {
+    final progress = scrollProgress(v);
+    void write(web.HTMLElement? el, String name, double value) {
+      final formatted = ((value * 10000).round() / 10000).toStringAsFixed(4);
+      if (el != null && el.style.getPropertyValue(name) != formatted)
+        el.style.setProperty(name, formatted);
+    }
+
+    write(
+      web.document.getElementById(component.id) as web.HTMLElement?,
+      '--carousel-progress',
+      progress.value,
+    );
+    for (final (page, distance) in progress.pages.indexed) {
+      for (final i in c.slidesOnPage(page)) {
+        write(slideNodes[i], '--carousel-item-progress', distance);
+      }
+    }
+  }
+
   void syncVisibility({bool measure = true, web.Element? focus}) {
     final v = viewport;
     if (v == null || slideNodes.isEmpty) return;
@@ -155,7 +183,10 @@ class _Carousel extends State<SdkCarousel> {
     }
     c.setSlidesWithoutLayout(omitted);
     syncVisibility();
-    if (!c.variableSize || extent <= 0) return;
+    if (!c.variableSize || extent <= 0) {
+      writeProgress(v);
+      return;
+    }
     final origin = v.getBoundingClientRect();
     final scroll = c.vertical ? v.scrollTop : v.scrollLeft.abs();
     final measured = <CarouselSlideBox>[
@@ -190,6 +221,7 @@ class _Carousel extends State<SdkCarousel> {
       viewport: extent,
       maxScroll: (c.vertical ? v.scrollHeight : v.scrollWidth) - extent,
     );
+    writeProgress(v);
   }
 
   late int page;
@@ -291,6 +323,7 @@ class _Carousel extends State<SdkCarousel> {
       loopMotion = null;
       stopSpring();
       v.style.scrollSnapType = snapType;
+      writeProgress(v);
       c.onPageChangeComplete?.call(page);
       return;
     }
@@ -315,6 +348,7 @@ class _Carousel extends State<SdkCarousel> {
         positionMotion(to);
         loopMotion = null;
         stopSpring();
+        writeProgress(v);
         c.onPageChangeComplete?.call(page);
       }
     }).toJS;
@@ -361,6 +395,8 @@ class _Carousel extends State<SdkCarousel> {
   void setup() {
     if (!mounted || !kIsWeb || resize != null) return;
     c.attach(
+      readProgress: () =>
+          viewport == null ? 0 : scrollProgress(viewport!).value,
       reducedMotion: web.window
           .matchMedia('(prefers-reduced-motion: reduce)')
           .matches,
@@ -488,6 +524,7 @@ class _Carousel extends State<SdkCarousel> {
 
   void scroll() {
     syncVisibility();
+    if (viewport case final v?) writeProgress(v);
     if (!c.drag || c.disabled || spring.moving || pointerDrag.dragging) return;
     scrolled = true;
     if (!supportsScrollEnd) {
@@ -700,6 +737,7 @@ class _Carousel extends State<SdkCarousel> {
         'aria-roledescription': 'carousel',
         'aria-label': w.label,
         'data-slot': 'carousel-root',
+        'style': '--carousel-interval:${c.interval.inMilliseconds}ms',
         'data-orientation': orientation,
         if (c.playing) 'data-playing': '',
         if (c.paused) 'data-paused': '',

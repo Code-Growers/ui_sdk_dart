@@ -4,6 +4,7 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 import 'dom_tree.dart';
+import 'dialog_layer.dart' show DialogLayer, PopupFocusOrder;
 
 const _candidates =
     'a[href],area[href],button,input:not([type=hidden]),select,textarea,'
@@ -105,11 +106,11 @@ List<web.HTMLElement> popupTabStops(
   ];
 }
 
-/// Tab events in an embedded document do not bubble out to its popup.
-class PopupFrameGuard {
+/// Keeps keyboard traversal inside the current popup, including embedded frames.
+class PopupFocusTrap {
   web.HTMLElement? _panel;
   web.HTMLElement? _frame, _before, _after;
-  Timer? _pending;
+  Timer? _pending, _afterTab;
 
   void update(web.HTMLElement? panel) {
     final old = _panel;
@@ -120,6 +121,7 @@ class PopupFrameGuard {
       doc.removeEventListener('focusout', _focusLeft);
       doc.removeEventListener('focusin', _focusEntered);
       _pending?.cancel();
+      _afterTab?.cancel();
       _clear();
     }
     _panel = panel;
@@ -191,6 +193,53 @@ class PopupFrameGuard {
     final next = index < 0 ? panel : stops[(index + step) % stops.length];
     next.focus(web.FocusOptions(preventScroll: true));
   }).toJS;
+
+  void tab(web.KeyboardEvent event) {
+    final panel = _panel;
+    if (panel == null || !_isTab(event)) return;
+    _afterTab?.cancel();
+    final active = deepFocusedElement(panel.ownerDocument!.activeElement);
+    if (active == null ||
+        composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=
+            panel)
+      return;
+    final stops = popupTabStops(panel, active: active);
+    final index = stops.indexWhere((node) => node == active);
+    final backwards = event.shiftKey;
+    final next = stops.isEmpty
+        ? panel
+        : index < 0
+        ? (backwards ? stops.last : stops.first)
+        : stops[(index + (backwards ? -1 : 1)) % stops.length];
+    // Leave native traversal between ordinary stops, including embedded frames.
+    final edge = backwards ? index <= 0 : index == stops.length - 1;
+    if (!edge &&
+        active != panel &&
+        (active as web.HTMLElement).tabIndex <= 0 &&
+        next.tabIndex <= 0 &&
+        !next.matches('input[type=radio]')) {
+      // With limited keyboard navigation, WebKit can skip every remaining
+      // button and move to the page body or an outside text field.
+      final order = PopupFocusOrder.current;
+      _afterTab = Timer(Duration.zero, () {
+        if (event.defaultPrevented ||
+            order != PopupFocusOrder.current ||
+            !panel.isConnected)
+          return;
+        final focused = panel.ownerDocument!.activeElement;
+        if (panel.contains(focused) || DialogLayer.isPersistent(focused))
+          return;
+        final current = popupTabStops(panel);
+        final destination = backwards
+            ? current.lastOrNull
+            : current.firstOrNull;
+        (destination ?? panel).focus(web.FocusOptions(preventScroll: true));
+      });
+      return;
+    }
+    event.preventDefault();
+    next.focus(web.FocusOptions(preventScroll: true));
+  }
 }
 
 bool _isTab(web.KeyboardEvent event) =>
@@ -239,31 +288,4 @@ bool flowPopupTab(
     outside[index + 1].focus();
   }
   return !event.defaultPrevented;
-}
-
-void trapPopupTab(web.KeyboardEvent event, web.HTMLElement panel) {
-  if (!_isTab(event)) return;
-  final active = deepFocusedElement(panel.ownerDocument!.activeElement);
-  if (active == null ||
-      composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=
-          panel)
-    return;
-  final stops = popupTabStops(panel, active: active);
-  final index = stops.indexWhere((node) => node == active);
-  final backwards = event.shiftKey;
-  final next = stops.isEmpty
-      ? panel
-      : index < 0
-      ? (backwards ? stops.last : stops.first)
-      : stops[(index + (backwards ? -1 : 1)) % stops.length];
-  // Leave native traversal between ordinary stops, including embedded frames.
-  final edge = backwards ? index <= 0 : index == stops.length - 1;
-  if (!edge &&
-      active != panel &&
-      (active as web.HTMLElement).tabIndex <= 0 &&
-      next.tabIndex <= 0 &&
-      !next.matches('input[type=radio]'))
-    return;
-  event.preventDefault();
-  next.focus(web.FocusOptions(preventScroll: true));
 }

@@ -12,6 +12,51 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('a trap recovers when native Tab skips the remaining controls', (
+    tester,
+  ) async {
+    final c = DialogController<void, void>(initialOpen: true);
+    tester.pumpComponent(
+      SdkDialog<void, void>(
+        id: 'wrap',
+        title: 'Dialog',
+        controller: c,
+        modal: false,
+        trapFocus: true,
+        content: (_) => div([input(id: 'first'), input(id: 'middle')]),
+      ),
+    );
+    await pumpEventQueue();
+    final panel = web.document.getElementById('wrap')!;
+    final middle = panel.querySelector('#middle') as web.HTMLElement;
+    final first = panel.querySelector('#first');
+    final last = panel.querySelector('[data-dialog-close]');
+    void skippedTab({bool backwards = false}) {
+      middle.focus();
+      final e = web.KeyboardEvent(
+        'keydown',
+        web.KeyboardEventInit(
+          key: 'Tab',
+          shiftKey: backwards,
+          bubbles: true,
+          cancelable: true,
+        ),
+      );
+      middle.dispatchEvent(e);
+      expect(e.defaultPrevented, isFalse);
+      middle.blur();
+    }
+
+    for (final backwards in [false, true]) {
+      skippedTab(backwards: backwards);
+      await pumpEventQueue();
+      expect(web.document.activeElement, backwards ? last : first);
+    }
+    skippedTab();
+    c.close();
+    await pumpEventQueue();
+    expect(panel.contains(web.document.activeElement), isFalse);
+  });
   testClient(
     'native modal dialog wraps Tab before focus reaches the browser chrome',
     (tester) async {

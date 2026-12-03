@@ -181,7 +181,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   final observationTitle = GlobalNodeKey<web.HTMLElement>();
   final modalLayer = DialogLayer();
   final scrollLock = DocumentScrollLock();
-  final frameGuard = PopupFrameGuard();
+  final focusTrap = PopupFocusTrap();
   late final keyboard = PopupKeyboardViewport(
     () => setState(() {}),
     sheet: () => sheet && c.isOpen ? panel : null,
@@ -340,7 +340,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   void apply() {
     if (!mounted || !kIsWeb) return;
     final el = panel;
-    frameGuard.update(c.isOpen && (modal || component.trapFocus) ? el : null);
+    focusTrap.update(c.isOpen && (modal || component.trapFocus) ? el : null);
     if (el == null) return;
     scrollLock.update(modal && (c.isOpen || exiting), modal: el);
     if (c.isOpen && !shown) {
@@ -460,7 +460,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
               completed(true, version, waitForElementMotion(el));
           });
       } else {
-        frameGuard.update(null);
+        focusTrap.update(null);
         focusOrder = c.closedByOwner ? PopupFocusOrder.current : null;
         dragStart = null;
         dragOffset = 0;
@@ -547,7 +547,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       final el = panel;
       if (el == null) return;
       if (modal || component.trapFocus) {
-        trapPopupTab(e, el);
+        focusTrap.tab(e);
       } else if (!component._isTooltip) {
         tabbing = flowPopupTab(e, el, anchor);
       }
@@ -617,7 +617,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
 
   @override
   void dispose() {
-    frameGuard.update(null);
+    focusTrap.update(null);
     keyboard.dispose();
     anchorWatch.clear();
     scrollLock.release();

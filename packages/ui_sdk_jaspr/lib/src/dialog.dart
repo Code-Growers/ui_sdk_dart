@@ -98,7 +98,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   final layer = DialogLayer();
   final input = InputSource();
   final scrollLock = DocumentScrollLock();
-  final frameGuard = PopupFrameGuard();
+  final focusTrap = PopupFocusTrap();
   late final keyboard = PopupKeyboardViewport(
     () => setState(() {}),
     sheet: () => sheet && c.isOpen ? element : null,
@@ -124,7 +124,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   }
 
   void closing(int revision) {
-    frameGuard.update(null);
+    focusTrap.update(null);
     final el = element;
     Future<void>? motion;
     if (el != null) {
@@ -181,11 +181,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (el == null || !el.open || !DialogLayer.allowsInteraction(el)) return;
     if (component.modal || c.alert) {
       // Managed dialogs allow traversal to their persistent external controls.
-      if (layer.top && !layer.managed) trapPopupTab(event, el);
+      if (layer.top && !layer.managed) focusTrap.tab(event);
       return;
     }
     if (component.trapFocus) {
-      trapPopupTab(event, el);
+      focusTrap.tab(event);
       return;
     }
     final active = deepFocusedElement(el.ownerDocument!.activeElement);
@@ -269,7 +269,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   void applyNative() {
     if (!mounted || !kIsWeb) return;
     final el = element;
-    frameGuard.update(
+    focusTrap.update(
       c.isOpen && (component.modal || component.trapFocus || c.alert)
           ? el
           : null,
@@ -418,7 +418,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   @override
   void dispose() {
-    frameGuard.update(null);
+    focusTrap.update(null);
     keyboard.dispose();
     if (kIsWeb) input.dispose();
     if (kIsWeb) layer.release();

@@ -2,6 +2,9 @@ import 'controller_view.dart';
 import 'popup_layout.dart'
     show
         PopupFocusOrder,
+        PopupFocusNeighbours,
+        returnPopupFocus,
+        popupAnchorBox,
         popupArrowOffset,
         popupOverlayMedia,
         popupPresentsAsSheet;
@@ -211,6 +214,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
   }
 
   FocusNode? beforeOpen;
+  var neighbours = PopupFocusNeighbours();
   bool wasOpen = false, sheet = false;
   int revision = 0, focusRevision = -1;
   void update() {
@@ -223,6 +227,11 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
       });
     }
     final opening = c.open && !anchor.isOpen;
+    if (opening) neighbours = PopupFocusNeighbours();
+    if (c.open) {
+      final owner = c.activeTrigger;
+      neighbours.remember(owner is _MenuTriggerState ? owner.focus : trigger);
+    }
     if (opening) {
       PopupFocusOrder.opened();
       beforeOpen = FocusManager.instance.primaryFocus;
@@ -259,8 +268,18 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
               before.canRequestFocus
           ? before
           : null;
-      FocusNode destination() =>
-          widget.finalFocus ?? (active == null ? previous : null) ?? opener;
+      final path = neighbours;
+      void restoreFocus() => returnPopupFocus(
+        [
+          widget.finalFocus,
+          if (active == null) previous,
+          path.anchor ?? opener,
+          if (active != null) previous,
+        ],
+        path: path,
+        exclude: popupFocus,
+        fallback: trigger,
+      );
       bool canRestore() {
         final focused = FocusManager.instance.primaryFocus;
         return focused == null ||
@@ -285,12 +304,10 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
               order != PopupFocusOrder.current)
             return;
           FocusManager.instance.applyFocusChangesIfNeeded();
-          final node = destination();
-          if ((ownerClose || canRestore()) && node.context != null)
-            node.requestFocus();
+          if (ownerClose || canRestore()) restoreFocus();
         });
       } else if (restore) {
-        destination().requestFocus();
+        restoreFocus();
       }
     }
     setState(() {});
@@ -559,9 +576,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final active = c.activeTrigger;
     final box =
-        widget.anchorKey?.currentContext?.findRenderObject() ??
+        popupAnchorBox(widget.anchorKey?.currentContext) ??
         (active is _MenuTriggerState && active.mounted
-            ? active.context.findRenderObject()
+            ? popupAnchorBox(active.context)
             : null);
     final point = active == this ? contextPoint : null;
     final bounds =
@@ -571,7 +588,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
       root = Rect.fromLTWH(bounds.x, bounds.y, bounds.width, bounds.height);
     } else if (point != null) {
       root = (anchorRect.topLeft + point) & Size.zero;
-    } else if (box is RenderBox && box.attached && box.hasSize) {
+    } else if (box != null) {
       root = MatrixUtils.transformRect(
         box.getTransformTo(Overlay.of(context).context.findRenderObject()),
         Offset.zero & box.size,

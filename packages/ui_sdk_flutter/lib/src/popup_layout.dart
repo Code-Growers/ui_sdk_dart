@@ -17,11 +17,109 @@ FocusNode? popupInvocationFocus(PopupReason? reason) {
   return node is FocusScopeNode ? null : node;
 }
 
-void returnPopupFocus(Iterable<FocusNode?> candidates) {
-  for (final node in candidates.nonNulls) {
-    if (node.context?.mounted == true && node.canRequestFocus) {
+void returnPopupFocus(
+  Iterable<FocusNode?> candidates, {
+  PopupFocusNeighbours? path,
+  FocusNode? exclude,
+  FocusNode? fallback,
+}) {
+  Iterable<FocusNode> targets() sync* {
+    yield* candidates.nonNulls;
+    if (path != null) yield* path.candidates(exclude: exclude);
+    if (fallback != null) yield fallback;
+  }
+
+  for (final node in targets()) {
+    if (node.parent != null &&
+        node.context?.mounted == true &&
+        node.canRequestFocus) {
       node.requestFocus();
       return;
+    }
+  }
+}
+
+typedef _FocusStep = ({
+  FocusNode node,
+  FocusNode parent,
+  FocusNode? next,
+  FocusNode? previous,
+});
+
+/// A GlobalKey can still point at an inactive element during overlay layout.
+RenderBox? popupAnchorBox(BuildContext? context) {
+  final renderObject = context is Element ? context.renderObject : null;
+  return renderObject is RenderBox &&
+          renderObject.attached &&
+          renderObject.hasSize
+      ? renderObject
+      : null;
+}
+
+/// Saves sibling positions in the opening focus scope. At close, surviving
+/// branches contribute their current focusable controls.
+class PopupFocusNeighbours {
+  FocusNode? anchor;
+  final _steps = <_FocusStep>[];
+
+  void remember(FocusNode? trigger) {
+    if (trigger == null ||
+        trigger is FocusScopeNode ||
+        trigger.parent == null ||
+        anchor == trigger)
+      return;
+    anchor = trigger;
+    _steps.clear();
+    var node = trigger;
+    while (node.parent != null) {
+      final parent = node.parent!;
+      final siblings = parent.children.toList();
+      final i = siblings.indexOf(node);
+      if (i < 0) break;
+      _steps.add((
+        node: node,
+        parent: parent,
+        next: siblings.elementAtOrNull(i + 1),
+        previous: i > 0 ? siblings[i - 1] : null,
+      ));
+      if (parent is FocusScopeNode) break;
+      node = parent;
+    }
+  }
+
+  Iterable<FocusNode> candidates({FocusNode? exclude}) sync* {
+    Iterable<FocusNode> stops(FocusNode branch) sync* {
+      if (branch == exclude || branch.context?.mounted != true) return;
+      if (branch is! FocusScopeNode &&
+          branch.canRequestFocus &&
+          !branch.skipTraversal)
+        yield branch;
+      for (final child in branch.children) {
+        yield* stops(child);
+      }
+    }
+
+    for (final step in _steps) {
+      final parent = step.parent;
+      if (parent.parent == null || parent.context?.mounted != true) continue;
+      final siblings = parent.children.toList();
+      final index = siblings.indexOf(step.node);
+      final next = step.next == null ? -1 : siblings.indexOf(step.next!),
+          previous = step.previous == null
+              ? -1
+              : siblings.indexOf(step.previous!);
+      final split = index >= 0
+          ? index + 1
+          : next >= 0
+          ? next
+          : previous + 1;
+      for (final branch in siblings.skip(split)) {
+        yield* stops(branch);
+      }
+      for (final branch
+          in siblings.take(index >= 0 ? index : split).toList().reversed) {
+        yield* stops(branch).toList().reversed;
+      }
     }
   }
 }

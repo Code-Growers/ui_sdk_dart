@@ -2,6 +2,7 @@ import 'popup_back.dart';
 import 'popup_layout.dart'
     show
         PopupFocusOrder,
+        PopupFocusNeighbours,
         PopupTabFlow,
         popupPresentsAsSheet,
         popupInvocationFocus,
@@ -156,6 +157,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   }
 
   FocusNode? opener, invocationFocus;
+  var neighbours = PopupFocusNeighbours();
   Object? openingOwner;
   final contentFocus = FocusScopeNode(
     traversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
@@ -184,6 +186,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       wasOpen = c.isOpen;
       if (wasOpen) {
         PopupFocusOrder.opened();
+        neighbours = PopupFocusNeighbours();
+        opener = null;
         openingOwner = c.openingTrigger;
         invocationFocus = popupInvocationFocus(c.openingReason);
       } else {
@@ -191,10 +195,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         closeOrder = c.closedByOwner ? PopupFocusOrder.current : null;
       }
     }
-    if (c.openingTrigger
-        case StatefulElement(state: final _DialogTrigger trigger)
-        when !widget.modal && !c.alert) {
+    if (c.openingTrigger case StatefulElement(
+      state: final _DialogTrigger trigger,
+    )) {
       opener = trigger.focus;
+      neighbours.remember(opener);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) sync();
@@ -281,18 +286,24 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         final revision = ++transition;
         completedOpen = null;
         final order = closeOrder;
+        final wasCurrent = old?.isCurrent == true;
+        final origin = invocationFocus, button = opener, path = neighbours;
+        final openingOrder = PopupFocusOrder.current;
         bool canRestore() => order == null || order == PopupFocusOrder.current;
         void restore() {
           if (!mounted || !canRestore()) return;
-          final focus = widget.finalFocus;
-          if (revision == transition &&
-              !c.isOpen &&
-              focus?.context?.mounted == true) {
-            focus!.requestFocus();
+          if (revision != transition ||
+              c.isOpen ||
+              openingOrder != PopupFocusOrder.current)
+            return;
+          if (wasCurrent) {
+            returnPopupFocus([widget.finalFocus, origin, button], path: path);
+          } else {
+            returnPopupFocus([widget.finalFocus]);
           }
         }
 
-        if (old?.isCurrent == true) {
+        if (wasCurrent) {
           route = null;
           old!.navigator?.pop();
           old.completed.then((_) {
@@ -333,6 +344,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         }
       });
     }
+    neighbours.remember(opener ?? invocationFocus);
     final panel = createPanel(c.sessionNumber);
     completedOpen = null;
     sheet = popupPresentsAsSheet(context, widget.presentation);
@@ -472,7 +484,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     entry.remove();
     entry.dispose();
     if (restoreFocus && restore) {
-      returnPopupFocus([widget.finalFocus, invocationFocus, opener]);
+      returnPopupFocus(
+        [widget.finalFocus, invocationFocus, opener],
+        path: neighbours,
+        exclude: contentFocus,
+      );
     }
     invocationFocus = null;
     opener = null;

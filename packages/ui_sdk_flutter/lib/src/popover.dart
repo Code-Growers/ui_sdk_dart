@@ -172,6 +172,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
   int revision = 0;
   Object? exitAnchor, openingOwner;
   FocusNode? invocationFocus;
+  var neighbours = PopupFocusNeighbours();
   void animate(bool open) {
     final version = ++revision;
     animation.duration = MediaQuery.disableAnimationsOf(context)
@@ -223,7 +224,12 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
 
     if (!c.isOpen) stopBridge();
     if (!mounted) return;
-    if (c.isOpen && c.activeTrigger != openingOwner) invocationFocus = null;
+    if (c.isOpen) {
+      final active = c.activeTrigger;
+      if (!shown) neighbours = PopupFocusNeighbours();
+      if (active != openingOwner) invocationFocus = null;
+      neighbours.remember(active is _ExternalAnchor ? active.focus : button);
+    }
     if (shown != c.isOpen) {
       shown = c.isOpen;
       if (shown) {
@@ -254,20 +260,22 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
           }
         });
       } else {
-        final hadFocus = content.hasFocus, origin = invocationFocus;
+        final hadFocus = content.hasFocus,
+            origin = invocationFocus,
+            path = neighbours;
         openingOwner = null;
         invocationFocus = null;
-        final trigger = exitAnchor = c.activeTrigger;
+        exitAnchor = c.activeTrigger;
         animate(false);
         void restore() {
           if (widget.returnFocus &&
               (hadFocus || widget.finalFocusNode != null)) {
-            returnPopupFocus([
-              widget.finalFocusNode,
-              origin,
-              if (trigger is _ExternalAnchor) trigger.focus,
-              button,
-            ]);
+            returnPopupFocus(
+              [widget.finalFocusNode, origin, path.anchor],
+              path: path,
+              exclude: content,
+              fallback: button,
+            );
           }
         }
 
@@ -524,9 +532,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
           final active = c.isOpen ? c.activeTrigger : exitAnchor;
           final sourceKey =
               w.anchorKey ?? (active is _ExternalAnchor ? active.key : null);
-          final box = sourceKey != null
-              ? sourceKey.currentContext?.findRenderObject() as RenderBox?
-              : null;
+          final box = popupAnchorBox(sourceKey?.currentContext);
           final bounds = c.anchor;
           final Rect anchor;
           if (bounds != null) {
@@ -536,7 +542,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
               bounds.width,
               bounds.height,
             );
-          } else if (box != null && box.attached && box.hasSize) {
+          } else if (box != null) {
             anchor = MatrixUtils.transformRect(
               box.getTransformTo(
                 Overlay.of(context).context.findRenderObject(),

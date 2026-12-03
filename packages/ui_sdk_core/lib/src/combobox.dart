@@ -563,6 +563,28 @@ abstract class SuggestionsController with ControllerNotifications {
   }
 }
 
+/// Number of leading chips that fit beside an editor and its overflow label.
+int comboboxChipsThatFit({
+  required double available,
+  required List<double?> widths,
+  required double overflow,
+  required double reserve,
+  double gap = 0,
+}) {
+  var used = 0.0, fits = 0;
+  for (var index = 0; index < widths.length; index++) {
+    final width = widths[index];
+    // Expose an unmeasured chip only after every preceding chip fits.
+    if (width == null) return fits == index ? index + 1 : fits;
+    used += (index == 0 ? 0 : gap) + width;
+    if (fits == index && used + gap + overflow + gap + reserve <= available) {
+      fits++;
+    }
+  }
+  final allFit = widths.isEmpty || used + gap + reserve <= available;
+  return allFit ? widths.length : fits;
+}
+
 /// Committed selection and its display text for a combobox value part.
 typedef ComboboxValue = ({Object? value, List<String> labels, String label});
 
@@ -997,13 +1019,16 @@ class ComboboxController extends SuggestionsController {
     String key, {
     required bool rtl,
     required bool atStart,
+    int? visibleCount,
   }) {
     if (disabled ||
         !multiple ||
         !atStart ||
         key != (rtl ? 'ArrowRight' : 'ArrowLeft'))
       return null;
-    return selected.lastOrNull;
+    final chips = selected;
+    final count = (visibleCount ?? chips.length).clamp(0, chips.length);
+    return count == 0 ? null : chips[count - 1];
   }
 
   /// Moves focus among selected chips. A null destination denotes the editor.
@@ -1012,12 +1037,14 @@ class ComboboxController extends SuggestionsController {
     String key, {
     required bool rtl,
     required void Function(String?) focus,
+    int? visibleCount,
   }) {
     final chips = selected;
+    final count = (visibleCount ?? chips.length).clamp(0, chips.length);
     final index = chips.indexOf(value);
-    if (!multiple || disabled || index < 0) return false;
+    if (!multiple || disabled || index < 0 || index >= count) return false;
     final previous = index > 0 ? chips[index - 1] : null;
-    final next = index + 1 < chips.length ? chips[index + 1] : null;
+    final next = index + 1 < count ? chips[index + 1] : null;
     switch (key) {
       case 'ArrowLeft':
       case 'ArrowRight':

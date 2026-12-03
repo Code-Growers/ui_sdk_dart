@@ -7,6 +7,78 @@ const items = [
   SelectOption('c', 'Charlie'),
 ];
 void main() {
+  test(
+    'chip overflow reserves the editor and only reserves the label if needed',
+    () {
+      int count(double width, List<double?> chips) => comboboxChipsThatFit(
+        available: width,
+        widths: chips,
+        gap: 5,
+        reserve: 30,
+        overflow: 20,
+      );
+      expect(count(120, [25, 25, 25]), 3);
+      expect(count(119, [25, 25, 25]), 2);
+      expect(count(114, [25, 25, 25]), 1);
+      expect(count(84, [25, 25]), 0);
+      expect(count(90, [25, 25]), 2);
+      expect(count(0, []), 0);
+      expect(count(100, [25, null, 25]), 2);
+      expect(count(50, [25, null]), 0);
+    },
+  );
+  test(
+    'arrow navigation skips collapsed chips while editor Backspace removes the last selection',
+    () {
+      final c = ComboboxController(
+        [
+          for (final key in ['a', 'b', 'c']) SelectOption(key, key),
+        ],
+        multiple: true,
+        initial: ['a', 'b', 'c'],
+      );
+      expect(
+        c.chipFromEditor(
+          'ArrowLeft',
+          rtl: false,
+          atStart: true,
+          visibleCount: 2,
+        ),
+        'b',
+      );
+      expect(
+        c.chipFromEditor(
+          'ArrowLeft',
+          rtl: false,
+          atStart: true,
+          visibleCount: 0,
+        ),
+        isNull,
+      );
+      final targets = <String?>[];
+      c.handleChipKey(
+        'b',
+        'ArrowRight',
+        rtl: false,
+        visibleCount: 2,
+        focus: targets.add,
+      );
+      expect(targets, [null]);
+      expect(
+        c.handleChipKey(
+          'c',
+          'Delete',
+          rtl: false,
+          visibleCount: 2,
+          focus: targets.add,
+        ),
+        false,
+      );
+      c.handleKey('Backspace');
+      expect(c.selected, ['a', 'b']);
+    },
+  );
+
   test('combobox value describes all selected labels in commitment order', () {
     final c = ComboboxController(items, multiple: true, initial: ['c', 'a']);
     final value = c.describeValue(

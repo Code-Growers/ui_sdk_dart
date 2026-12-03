@@ -20,14 +20,23 @@ class SdkTree extends StatefulComponent {
     this.labelledBy,
     this.rowBuilder,
     this.keepMounted = false,
+    this.keepGroupMounted,
     this.viewportExtent,
     this.hiddenUntilFound = false,
+    this.findGroupInPage,
   });
+
+  /// Overrides [keepMounted] for a nested branch. Null uses the tree default.
+  final bool? Function(String value)? keepGroupMounted;
+
   final double? viewportExtent;
   final TreeController controller;
   final String id, label;
   final String? labelledBy;
   final bool keepMounted, hiddenUntilFound;
+
+  /// Overrides [hiddenUntilFound] for a nested branch. Null uses the tree default.
+  final bool? Function(String value)? findGroupInPage;
   final Component Function(TreeItem)? rowBuilder;
   @override
   State<SdkTree> createState() => _TreeState();
@@ -235,8 +244,11 @@ class _TreeState extends State<SdkTree> {
             slot: 'tree-group',
             attributes: const {'role': 'group'},
             open: c.isExpanded(v),
-            keepMounted: component.keepMounted,
-            hiddenUntilFound: component.hiddenUntilFound,
+            keepMounted:
+                component.keepGroupMounted?.call(v) ?? component.keepMounted,
+            hiddenUntilFound:
+                component.findGroupInPage?.call(v) ??
+                component.hiddenUntilFound,
             animateOnToggle: true,
             focusTrigger: () =>
                 (web.document.getElementById(id(v)) as web.HTMLElement?)?.focus(

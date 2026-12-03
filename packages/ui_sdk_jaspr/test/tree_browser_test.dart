@@ -10,6 +10,39 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient('closed groups can inherit or override mounting and page search', (
+    tester,
+  ) async {
+    final tree = TreeController(treeFromPaths(['a/one', 'b/two', 'c/three']));
+    tester.pumpComponent(
+      SdkTree(
+        id: 'group-options',
+        label: 'Files',
+        controller: tree,
+        keepMounted: true,
+        hiddenUntilFound: true,
+        keepGroupMounted: (value) => value == 'c' ? false : null,
+        findGroupInPage: (value) => value == 'a' ? null : false,
+      ),
+    );
+    await pumpEventQueue();
+    web.Element? group(String v) =>
+        web.document.getElementById('group-options-$v:group');
+    final searchable = group('a')!, retained = group('b')!;
+    expect(searchable.getAttribute('hidden'), 'until-found');
+    expect(retained.getAttribute('hidden'), '');
+    expect(group('c'), isNull);
+    searchable.dispatchEvent(web.Event('beforematch'));
+    await pumpEventQueue();
+    expect(tree.expanded, ['a']);
+    expect(group('a'), searchable);
+    expect(searchable.hasAttribute('hidden'), false);
+    expect(group('b'), retained);
+    tree.setExpanded(['c']);
+    await pumpEventQueue();
+    expect(group('c')!.hasAttribute('hidden'), false);
+  });
+
   testClient('row parts expose local state and name each item from its label', (
     tester,
   ) async {

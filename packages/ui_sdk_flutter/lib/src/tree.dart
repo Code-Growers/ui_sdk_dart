@@ -17,9 +17,14 @@ class SdkTree extends StatefulWidget {
     required this.label,
     this.rowBuilder,
     this.keepMounted = false,
+    this.keepGroupMounted,
     this.duration = Duration.zero,
     this.viewportExtent,
   });
+
+  /// Overrides [keepMounted] for a nested branch. Null uses the tree default.
+  final bool? Function(String value)? keepGroupMounted;
+
   final double? viewportExtent;
   final TreeController controller;
   final bool keepMounted;
@@ -210,7 +215,8 @@ class _TreeState extends State<SdkTree> {
           DisclosurePanel(
             key: ValueKey(value),
             open: controller.isExpanded(value),
-            keepMounted: widget.keepMounted,
+            keepMounted:
+                widget.keepGroupMounted?.call(value) ?? widget.keepMounted,
             duration: widget.duration,
             focusTrigger: focus.requestFocus,
             builder: (_) => Column(

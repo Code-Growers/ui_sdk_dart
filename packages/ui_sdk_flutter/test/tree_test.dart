@@ -7,6 +7,37 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a nested group can override the default that retains closed rows',
+    (tester) async {
+      final tree = TreeController(treeFromPaths(['a/one', 'b/two']));
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => Center(
+            child: SdkTree(
+              label: 'Files',
+              controller: tree,
+              keepMounted: true,
+              keepGroupMounted: (value) => value == 'b' ? false : null,
+            ),
+          ),
+        ),
+      );
+      final retained = find.text('one', skipOffstage: false);
+      final original = tester.element(retained);
+      expect(find.text('two', skipOffstage: false), findsNothing);
+      tree.setExpanded(['a', 'b']);
+      await tester.pumpAndSettle();
+      expect(tester.element(find.text('one')), original);
+      expect(find.text('two'), findsOneWidget);
+      tree.setExpanded([]);
+      await tester.pumpAndSettle();
+      expect(tester.element(retained), original);
+      expect(find.text('two', skipOffstage: false), findsNothing);
+    },
+  );
+
+  testWidgets(
     'a second forward arrow selects the first lazy child when it arrives',
     (tester) async {
       final result = Completer<List<TreeItem>>();

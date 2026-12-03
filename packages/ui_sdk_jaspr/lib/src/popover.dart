@@ -215,6 +215,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     await motion;
     if (!mounted || version != revision || c.isOpen != open) return;
     if (!open) {
+      final el = panel;
+      if (exiting && !modal && el != null && el.matches(':popover-open')) {
+        el.hidePopover();
+      }
       exiting = false;
       apply();
       setState(() {});
@@ -353,6 +357,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     focusTrap.update(c.isOpen && (modal || component.trapFocus) ? el : null);
     if (el == null) return;
     scrollLock.update(modal && (c.isOpen || exiting), modal: el);
+    if (!exiting) modalLayer.finishExit();
     if (c.isOpen) {
       returnPath.bind(el);
       returnPath.remember(trigger);
@@ -362,7 +367,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       _openPopovers.add(this);
       if (modal) {
         modalLayer.show(el as web.HTMLDialogElement, const []);
-      } else {
+      } else if (!el.matches(':popover-open')) {
         el.showPopover();
       }
       resize = web.ResizeObserver(
@@ -396,7 +401,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       } else if (focus == PopoverFocus.content) {
         el.focus();
       }
-    } else if (!c.isOpen && shown && !exiting) {
+    } else if (!c.isOpen && shown) {
       stopBridge();
       shown = false;
       _openPopovers.remove(this);
@@ -411,9 +416,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
               focused == trigger ||
               el.contains(focused));
       if (modal) {
-        modalLayer.release();
-        (el as web.HTMLDialogElement).close();
-      } else {
+        modalLayer.close(el as web.HTMLDialogElement, animate: exiting);
+      } else if (!exiting) {
         el.hidePopover();
       }
       final version = revision, owner = c;
@@ -525,10 +529,11 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           restore = modal || el.contains(web.document.activeElement);
           el.removeAttribute('data-open');
           el.setAttribute('data-closed', '');
-          final motion = waitForExitMotion(el);
+          var motion = waitForExitMotion(el);
           exiting = motion != null;
           if (exiting) el.setAttribute('inert', '');
-          if (!exiting) apply();
+          apply();
+          if (modalLayer.showingExit) motion = waitForExitMotion(el) ?? motion;
           completed(false, version, motion);
         }
       }
@@ -888,10 +893,11 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
             if (c case TooltipController(instant: true) when w._isTooltip)
               'data-instant': '',
             if (modal) 'aria-modal': 'true',
-            if (modal && shown && (c.isOpen || exiting)) 'open': '',
+            if (modal && (shown || modalLayer.showingExit)) 'open': '',
             if (c.isOpen) 'data-open': '' else 'data-closed': '',
             if (exiting) 'inert': '',
-            if (!modal || modalLayer.managed) 'popover': 'manual',
+            if (!modal || modalLayer.managed || modalLayer.showingExit)
+              'popover': 'manual',
             'tabindex': '-1',
             'data-slot': w._isTooltip
                 ? 'tooltip-content'

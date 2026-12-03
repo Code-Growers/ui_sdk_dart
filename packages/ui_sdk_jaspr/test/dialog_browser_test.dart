@@ -12,11 +12,15 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
-  for (final drawer in [false, true]) {
+  for (final family in ['dialog', 'drawer', 'modal popover', 'popover']) {
     testClient(
-      'a closing modal releases focus throughout its exit animation (drawer=$drawer)',
+      'a closing $family releases focus throughout its exit animation',
       (tester) async {
         final owner = DrawerController<void, void>(controlledOpen: false);
+        final popover = PopoverController<void, void>(controlledOpen: false);
+        final isPopover = family.endsWith('popover');
+        final modal = family != 'popover';
+        final sync = isPopover ? popover.syncOpen : owner.syncOpen;
         final next = PopoverController<void, void>();
         final completed = <bool>[];
         Component editor(void _) => input(id: 'inside');
@@ -26,12 +30,24 @@ void main() {
               tag: 'style',
               children: [
                 .text(
-                  '@keyframes sdkExit {to{opacity:0}} #outgoing[open][data-closed]{animation:sdkExit 10s linear}',
+                  '@keyframes sdkExit {to{opacity:0}} #outgoing:is([open],:popover-open)[data-closed]{animation:sdkExit 10s linear}',
                 ),
               ],
             ),
             button(id: 'after', [.text('Next step')]),
-            if (drawer)
+            if (isPopover)
+              SdkPopover<void, void>(
+                id: 'outgoing',
+                label: 'Edit',
+                trigger: 'Open',
+                controller: popover,
+                modal: modal,
+                initialFocusSelector: '#inside',
+                finalFocusSelector: '#after',
+                onOpenChangeComplete: completed.add,
+                content: editor,
+              )
+            else if (family == 'drawer')
               SdkDrawer<void, void>(
                 id: 'outgoing',
                 title: 'Edit',
@@ -64,12 +80,11 @@ void main() {
           ]),
         );
         await pumpEventQueue();
-        owner.syncOpen(true);
+        sync(true);
         await pumpEventQueue();
-        final panel =
-            web.document.getElementById('outgoing') as web.HTMLDialogElement;
-        expect(panel.matches(':modal'), isTrue);
-        owner.syncOpen(false);
+        final panel = web.document.getElementById('outgoing')!;
+        expect(panel.matches(modal ? ':modal' : ':popover-open'), isTrue);
+        sync(false);
         next.open();
         await pumpEventQueue();
         expect(panel.hasAttribute('inert'), isTrue);
@@ -78,17 +93,17 @@ void main() {
         panel.getAnimations().toDart.single.finish();
         await pumpEventQueue();
         expect(completed, [true, false]);
-        expect(panel.open, isFalse);
+        expect(panel.matches('[open],:popover-open'), isFalse);
         expect(web.document.activeElement?.id, 'action');
         next.close();
-        owner.syncOpen(true);
+        sync(true);
         await pumpEventQueue();
-        owner.syncOpen(false);
+        sync(false);
         await pumpEventQueue();
         expect(web.document.activeElement?.id, 'after');
-        owner.syncOpen(true);
+        sync(true);
         await pumpEventQueue();
-        expect(panel.matches(':modal'), isTrue);
+        expect(panel.matches(modal ? ':modal' : ':popover-open'), isTrue);
         expect(web.document.activeElement?.id, 'inside');
         expect(completed, [true, false, true, true]);
       },

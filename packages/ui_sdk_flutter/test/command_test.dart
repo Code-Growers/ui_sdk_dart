@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -67,9 +68,10 @@ void main() {
   testWidgets('command editor pages its highlight while retaining focus', (
     tester,
   ) async {
+    final reasons = <CommandReason>[];
     final command = CommandController([
       for (var i = 0; i < 13; i++) CommandItem('$i', 'Item $i'),
-    ]);
+    ], onValueChange: (event) => reasons.add(event.reason));
     await tester.pumpWidget(
       WidgetsApp(
         color: const Color(0xffffffff),
@@ -86,6 +88,13 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     expect(command.active, '0');
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    await mouse.moveTo(tester.getCenter(find.text('Item 2')));
+    await tester.pump();
+    expect(command.active, '2');
+    expect(reasons.last, CommandReason.hover);
+    await mouse.removePointer();
     expect(
       tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
       isTrue,

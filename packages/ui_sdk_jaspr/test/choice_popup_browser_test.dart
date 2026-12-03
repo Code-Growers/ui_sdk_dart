@@ -11,6 +11,74 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'command ignores touch hover and reports the pointer highlight reason',
+    (tester) async {
+      final reasons = <CommandReason>[];
+      final c = CommandController(const [
+        CommandItem('a', 'A'),
+        CommandItem('b', 'B'),
+      ], onValueChange: (event) => reasons.add(event.reason));
+      tester.pumpComponent(
+        SdkCommand(id: 'tools', label: 'Commands', controller: c),
+      );
+      await pumpEventQueue();
+      final option = web.document.getElementById('tools-command-b')!;
+      void move(String kind) => option.dispatchEvent(
+        web.PointerEvent(
+          'pointermove',
+          web.PointerEventInit(pointerType: kind, bubbles: true),
+        ),
+      );
+      move('touch');
+      expect(c.active, 'a');
+      move('pen');
+      move('mouse');
+      expect(c.active, 'b');
+      expect(reasons, [CommandReason.hover]);
+    },
+  );
+
+  testClient(
+    'select keeps its highlight when scrolling moves rows under a stationary pointer',
+    (tester) async {
+      final c = SelectController(const [
+        SelectOption('a', 'A'),
+        SelectOption('b', 'B'),
+      ]);
+      tester.pumpComponent(
+        SdkSelect(
+          id: 'letters',
+          label: 'Letters',
+          placeholder: 'Choose',
+          controller: c,
+          optionBuilder: (option, _, _) => Component.text(option.label),
+        ),
+      );
+      c.open();
+      await pumpEventQueue();
+      void move(String id, int x, String kind) => web.document
+          .getElementById('letters-option-$id')!
+          .dispatchEvent(
+            web.PointerEvent(
+              'pointermove',
+              web.PointerEventInit(
+                pointerType: kind,
+                clientX: x,
+                bubbles: true,
+              ),
+            ),
+          );
+      move('b', 20, 'mouse');
+      expect(c.active, 'b');
+      move('a', 20, 'mouse');
+      move('a', 45, 'touch');
+      expect(c.active, 'b');
+      move('a', 21, 'mouse');
+      expect(c.active, 'a');
+    },
+  );
+
   testClient('controlled command highlight only references a rendered result', (
     tester,
   ) async {

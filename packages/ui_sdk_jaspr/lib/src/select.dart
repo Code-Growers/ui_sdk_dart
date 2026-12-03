@@ -88,6 +88,7 @@ class _SelectState extends State<SdkSelect> {
   final observation = ValueObservationBinding<List<String>>();
 
   bool wasOpen = false;
+  (double, double)? lastHoverPosition;
   bool sheet = false;
   bool openedByTouch = false;
   bool listHasFocus = false;
@@ -725,7 +726,17 @@ class _SelectState extends State<SdkSelect> {
                     if (option.value == c.active) 'data-active': '',
                   },
                   events: {
-                    'pointermove': (_) => c.highlight(option.value),
+                    'pointermove': (event) {
+                      final pointer = event as web.PointerEvent;
+                      if (pointer.pointerType == 'touch') return;
+                      final position = (
+                        pointer.clientX.toDouble(),
+                        pointer.clientY.toDouble(),
+                      );
+                      final moved = position != lastHoverPosition;
+                      lastHoverPosition = position;
+                      if (moved || c.active == null) c.highlight(option.value);
+                    },
                     'mousedown': (e) => e.preventDefault(),
                     if (realListFocus) ...{
                       'focus': (_) => c.highlight(option.value),

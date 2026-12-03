@@ -140,7 +140,7 @@ class _Command extends State<SdkCommand> {
 
   Widget option(CommandItem i) => ExcludeFocus(
     child: MouseRegion(
-      onEnter: (_) => c.highlight(i.value),
+      onHover: (_) => c.highlight(i.value, reason: CommandReason.hover),
       child: SdkActionControl(
         hint: i.shortcut == null
             ? null

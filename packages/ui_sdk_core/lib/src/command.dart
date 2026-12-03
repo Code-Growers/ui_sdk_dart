@@ -40,6 +40,7 @@ enum CommandReason {
   escape,
   imperative,
   shortcut,
+  hover,
 }
 
 double commandScore(String label, String query) => fuzzyScore(label, query);
@@ -354,10 +355,13 @@ class CommandController with ControllerNotifications {
     if (_composingFrom != null || text != query) search(text);
   }
 
-  bool highlight(String? value) {
+  bool highlight(
+    String? value, {
+    CommandReason reason = CommandReason.navigation,
+  }) {
     if (value != null && !results.any((i) => i.value == value && !i.disabled))
       return false;
-    return _requestHighlight(value, CommandReason.navigation);
+    return _requestHighlight(value, reason);
   }
 
   bool _requestHighlight(String? value, CommandReason reason) {

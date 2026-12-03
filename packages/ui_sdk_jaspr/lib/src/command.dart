@@ -76,7 +76,11 @@ class SdkCommand extends StatefulComponent {
             'aria-keyshortcuts': ariaKeyshortcuts(keys, apple: appleShortcuts),
         },
         events: {
-          'pointermove': (_) => c.highlight(i.value),
+          'pointermove': (event) {
+            if ((event as web.PointerEvent).pointerType != 'touch') {
+              c.highlight(i.value, reason: CommandReason.hover);
+            }
+          },
           'mousedown': (e) => e.preventDefault(),
           'click': (_) => c.run(i.value),
         },

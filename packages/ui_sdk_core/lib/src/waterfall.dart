@@ -191,7 +191,7 @@ class WaterfallController with ControllerNotifications {
       label: label,
       read: () => selected,
       items: _tree.observationItems,
-      dataPreviewLimit: 10,
+      dataPreviewLimit: agentDataPreviewLimit,
       normalizeValue: (input) {
         if (input == null || input is String && _tree.containsItem(input))
           return input;

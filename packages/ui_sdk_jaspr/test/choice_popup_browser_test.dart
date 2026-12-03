@@ -12,6 +12,40 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'large Select snapshots report an option count and expose the options through queries',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final list = SelectController([
+        for (var i = 0; i < 11; i++) SelectOption('p$i', 'Place $i'),
+      ]);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkSelect(
+            id: 'listed-select',
+            label: 'Places',
+            placeholder: 'Choose',
+            controller: list,
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(registry.snapshot().single.items, isEmpty);
+      expect(registry.snapshot().single.moreItems, 11);
+      expect(
+        registry
+            .query(within: 'Places', text: 'Place 10')
+            .single
+            .items
+            .single
+            .value,
+        'p10',
+      );
+      expect(list.isOpen, false);
+    },
+  );
+
+  testClient(
     'Select searches mounted option labels and leaves unmatched keys available',
     (tester) async {
       final select = SelectController(const [

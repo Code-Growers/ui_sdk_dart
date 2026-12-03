@@ -81,6 +81,9 @@ class AgentRevealPath {
   final FutureOr<void> Function()? settled;
 }
 
+/// Maximum number of data-only choices shown inline in the upstream page snapshot.
+const agentDataPreviewLimit = 10;
+
 class AgentItem {
   const AgentItem(this.value, this.label, {this.disabled = false});
   final String value, label;

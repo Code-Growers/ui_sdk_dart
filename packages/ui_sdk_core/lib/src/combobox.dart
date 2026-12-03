@@ -338,6 +338,7 @@ abstract class SuggestionsController with ControllerNotifications {
       registry,
       this,
       component: this is AutocompleteController ? 'autocomplete' : 'combobox',
+      dataPreviewLimit: agentDataPreviewLimit,
       key: 'value',
       items: () => {
         for (final option in [...?emptyItems, ...options])

@@ -368,6 +368,7 @@ class _SelectState extends State<SdkSelect> {
       m,
       items: () => m.formOptions.map((option) => option.agentItem),
       component: 'select',
+      dataPreviewLimit: agentDataPreviewLimit,
       extraActions: m.observationActions,
       key: 'value',
       action: 'setValue',

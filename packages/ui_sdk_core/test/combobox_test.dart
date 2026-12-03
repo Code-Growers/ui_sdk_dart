@@ -8,6 +8,40 @@ const items = [
 ];
 void main() {
   test(
+    'large suggestion lists report a count while queries page through every known option',
+    () {
+      final options = [
+        for (var i = 0; i < 10; i++) SelectOption('id$i', 'Item $i'),
+      ];
+      const recent = [SelectOption('recent', 'Recent item')];
+      for (final model in [
+        ComboboxController(options, emptyItems: recent),
+        AutocompleteController(options, emptyItems: recent),
+      ]) {
+        final registry = ObservationRegistry();
+        final binding = ValueObservationBinding<Object?>();
+        model.bindObservation(binding, registry, label: 'Choices');
+        final page = registry.snapshot().single;
+        expect(page.items, isEmpty);
+        expect(page.moreItems, 11);
+        expect(
+          registry
+              .query(within: 'Choices', from: 9)
+              .single
+              .items
+              .map((row) => row.value),
+          ['id8', 'id9'],
+        );
+        model.replaceOptions(options.take(9));
+        expect(registry.snapshot().single.items, hasLength(10));
+        expect(model.isOpen, false);
+        binding.dispose();
+        model.dispose();
+      }
+    },
+  );
+
+  test(
     'agent labels resolve before custom values and preserve retained option keys',
     () async {
       const choices = [

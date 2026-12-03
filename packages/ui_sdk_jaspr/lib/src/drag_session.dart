@@ -59,7 +59,15 @@ class DragClickGuard {
 /// Follows a primary pointer outside its item, preserving clicks below the
 /// drag threshold and cancelling an in-progress edit on Escape or blur.
 class DomDragSession {
-  DomDragSession({required this.move, required this.end});
+  DomDragSession({
+    required this.move,
+    required this.end,
+    this.thresholded = false,
+  });
+
+  /// A thresholded gesture starts when [move] first returns true. Until then,
+  /// Escape belongs to the surrounding UI.
+  final bool thresholded;
   final bool Function(web.PointerEvent e) move;
   final void Function(bool cancelled) end;
   final _click = DragClickGuard();
@@ -86,7 +94,12 @@ class DomDragSession {
   }
 
   late final _move = ((web.PointerEvent e) {
-    if (_pointer == e.pointerId) _dragged |= move(e);
+    if (_pointer != e.pointerId) return;
+    if (thresholded && e.pointerType == 'mouse' && e.buttons == 0) {
+      _finish(false);
+      return;
+    }
+    _dragged |= move(e);
   }).toJS;
   late final _up = ((web.PointerEvent e) {
     if (_pointer != e.pointerId) return;
@@ -94,7 +107,7 @@ class DomDragSession {
     _finish(e.type == 'pointercancel');
   }).toJS;
   late final _key = ((web.KeyboardEvent e) {
-    if (e.key != 'Escape') return;
+    if (e.key != 'Escape' || thresholded && !_dragged) return;
     e.preventDefault();
     e.stopPropagation();
     if (_dragged) _click.arm(pointer: _pointer, untilRelease: true);

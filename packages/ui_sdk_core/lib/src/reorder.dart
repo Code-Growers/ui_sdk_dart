@@ -275,6 +275,42 @@ class ReorderController with ControllerNotifications {
     return true;
   }
 
+  int? _keyIndex(String pressed, int index, int last, bool rtl, int columns) {
+    final stride = orientation == ReorderOrientation.grid && columns > 0
+        ? columns
+        : 1;
+    return switch (pressed) {
+      'Home' => 0,
+      'End' => last,
+      'ArrowDown' when orientation != ReorderOrientation.horizontal =>
+        index + stride,
+      'ArrowUp' when orientation != ReorderOrientation.horizontal =>
+        index - stride,
+      'ArrowRight' when orientation != ReorderOrientation.vertical =>
+        index + (rtl ? -1 : 1),
+      'ArrowLeft' when orientation != ReorderOrientation.vertical =>
+        index + (rtl ? 1 : -1),
+      _ => null,
+    };
+  }
+
+  /// Roving focus for adapters that own their list's tab stop.
+  String? focusTarget(
+    String key,
+    String pressed, {
+    bool rtl = false,
+    int columns = 1,
+  }) {
+    final enabled = order
+        .where((value) => disabled?.call(value) != true)
+        .toList();
+    final index = enabled.indexOf(key);
+    if (index < 0) return null;
+    final target = _keyIndex(pressed, index, enabled.length - 1, rtl, columns);
+    if (target == null) return null;
+    return enabled[target.clamp(0, enabled.length - 1)];
+  }
+
   /// Tab cancels and returns false to let normal focus traversal continue.
   bool handleKey(
     String key,
@@ -303,22 +339,7 @@ class ReorderController with ControllerNotifications {
     if (modified) return true;
     final index = current.order.indexOf(current.keys.first),
         last = order.length - current.keys.length;
-    final stride = orientation == ReorderOrientation.grid && columns > 0
-        ? columns
-        : 1;
-    final target = switch (pressed) {
-      'Home' => 0,
-      'End' => last,
-      'ArrowDown' when orientation != ReorderOrientation.horizontal =>
-        index + stride,
-      'ArrowUp' when orientation != ReorderOrientation.horizontal =>
-        index - stride,
-      'ArrowRight' when orientation != ReorderOrientation.vertical =>
-        index + (rtl ? -1 : 1),
-      'ArrowLeft' when orientation != ReorderOrientation.vertical =>
-        index + (rtl ? 1 : -1),
-      _ => null,
-    };
+    final target = _keyIndex(pressed, index, last, rtl, columns);
     if (target != null && target >= 0 && target <= last) moveTo(target);
     return true;
   }

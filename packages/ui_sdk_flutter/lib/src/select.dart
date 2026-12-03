@@ -1,5 +1,6 @@
 import 'controller_form_field.dart';
 import 'control.dart';
+import 'select_scroll_viewport.dart';
 import 'list_results_status.dart';
 import 'list_composition.dart';
 import 'list_option_reveal.dart';
@@ -32,6 +33,8 @@ class SdkSelect extends StatefulWidget {
     this.align = PopupAlign.start,
     this.alignItemWithTrigger = false,
     this.arrow,
+    this.scrollUpArrow,
+    this.scrollDownArrow,
     this.arrowPadding = 6,
     this.header,
     this.empty,
@@ -61,7 +64,7 @@ class SdkSelect extends StatefulWidget {
   final ValueChanged<bool>? onOpenChangeComplete;
   final PopupSide side;
   final double gap, alignOffset, collisionPadding, arrowPadding;
-  final Widget? arrow, header, empty;
+  final Widget? arrow, header, empty, scrollUpArrow, scrollDownArrow;
   final PopupAlign align;
   final bool alignItemWithTrigger, keepClearMounted;
 
@@ -432,6 +435,18 @@ class _SelectState extends State<SdkSelect> {
       );
     }
 
+    Widget viewport(Widget child) {
+      if (widget.scrollUpArrow == null && widget.scrollDownArrow == null) {
+        return SingleChildScrollView(child: child);
+      }
+      return SelectScrollViewport(
+        open: c.isOpen,
+        upArrow: widget.scrollUpArrow,
+        downArrow: widget.scrollDownArrow,
+        child: child,
+      );
+    }
+
     final popup = OverlayPortal.overlayChildLayoutBuilder(
       controller: overlay,
       overlayChildBuilder: (context, info) {
@@ -479,8 +494,8 @@ class _SelectState extends State<SdkSelect> {
                       c.loadMore();
                     return false;
                   },
-                  child: SingleChildScrollView(
-                    child: Column(
+                  child: viewport(
+                    Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

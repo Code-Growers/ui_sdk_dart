@@ -439,12 +439,16 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
           row.closest('[role=tree]') != root ||
           !visibleObservationChoice(row))
         continue;
-      final label =
-          elementInTree(row, '${id(value)}:label') as web.HTMLElement?;
+      var label = c.item(value).label;
+      if (label.isEmpty || label == value) {
+        final node =
+            elementInTree(row, '${id(value)}:label') as web.HTMLElement?;
+        if (node != null) label = nativeAccessibleName(node);
+      }
       items.add(
         AgentItem(
           value,
-          label == null ? c.item(value).label : nativeAccessibleName(label),
+          label,
           disabled: c.isDisabled(value) || disabledObservationChoice(row),
         ),
       );

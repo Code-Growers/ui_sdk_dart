@@ -16,7 +16,7 @@ void main() {
       final registry = ObservationRegistry();
       final tree = TreeController([
         TreeItem('a', 'Folder', children: [TreeItem('file', 'Résumé')]),
-        TreeItem('b', 'Locked', disabled: true),
+        TreeItem('b', 'b', disabled: true),
       ]);
       tester.pumpComponent(
         SdkObservationScope(
@@ -35,7 +35,7 @@ void main() {
           b = web.document.getElementById('listed-tree-b')!;
       a.parentElement!.insertBefore(b, a);
       final snapshot = registry.snapshot(itemLimit: 1).single;
-      expect(snapshot.items.single.label, 'Row Locked');
+      expect(snapshot.items.single.label, 'Row b');
       expect(snapshot.items.single.disabled, true);
       expect(snapshot.moreItems, 1);
       expect(
@@ -54,7 +54,7 @@ void main() {
       await pumpEventQueue();
       expect(
         registry.snapshot().single.items.map((row) => row.label),
-        contains('Row Résumé'),
+        contains('Résumé'),
       );
     },
   );

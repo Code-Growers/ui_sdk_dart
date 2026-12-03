@@ -10,6 +10,63 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'checked menu roles reflect the supplied selection across data updates',
+    (tester) async {
+      final values = <String>[];
+      List<MenuEntry> data(bool checked, String? value) => [
+        MenuEntry(
+          'pin',
+          'Pin',
+          kind: MenuEntryKind.checkbox,
+          checked: checked,
+          closeOnSelect: false,
+        ),
+        MenuRadioGroup(
+          'size',
+          'Size',
+          controlled: true,
+          value: value,
+          children: const [
+            MenuEntry(
+              'small',
+              'Small',
+              kind: MenuEntryKind.radio,
+              closeOnSelect: false,
+            ),
+          ],
+        ),
+      ];
+      final c = SdkMenuController(
+        data(false, null),
+        onRadioChange: (_, e) => values.add(e.value),
+      );
+      tester.pumpComponent(
+        SdkMenu(id: 'commands', label: 'Commands', controller: c),
+      );
+      await pumpEventQueue();
+      (web.document.getElementById('commands-trigger') as web.HTMLElement)
+          .click();
+      await pumpEventQueue();
+      web.HTMLElement row(String id) =>
+          web.document.getElementById('commands-entry-$id') as web.HTMLElement;
+      row('small').click();
+      await pumpEventQueue();
+      expect(values, ['small']);
+      expect(row('small').getAttribute('aria-checked'), 'false');
+      c.replaceEntries(data(true, 'small'));
+      await pumpEventQueue();
+      expect(row('pin').getAttribute('aria-checked'), 'true');
+      expect(row('small').getAttribute('aria-checked'), 'true');
+      expect(
+        row('small')
+            .closest('[data-slot=menu-radio-group]')!
+            .getAttribute('aria-labelledby'),
+        'commands-label-size',
+      );
+    },
+  );
+
+  testClient(
     'named and unnamed groups keep menu commands in one keyboard sequence',
     (tester) async {
       final calls = <String>[];

@@ -23,6 +23,9 @@ class MenuEntry {
     this.destructive = false,
     this.onSelect,
     this.initialChecked = false,
+    this.checked,
+    this.onCheckedChange,
+    this.radioValue,
     this.group,
     this.shortcut,
     this.children = const [],
@@ -31,8 +34,32 @@ class MenuEntry {
   final MenuEntryKind kind;
   final bool disabled, closeOnSelect, initialChecked, destructive;
   final FutureOr<void> Function(ValueChange<String, MenuReason>)? onSelect;
+  final bool? checked;
+  final void Function(ValueChange<bool, MenuReason>)? onCheckedChange;
+
+  /// The value reported by a radio item. Defaults to its menu item id.
+  final String? radioValue;
   final String? group, shortcut;
   final List<MenuEntry> children;
+}
+
+class MenuRadioGroup extends MenuEntry {
+  const MenuRadioGroup(
+    super.id,
+    super.label, {
+    required super.children,
+    this.initialValue,
+    this.value,
+    this.controlled = false,
+    this.onValueChange,
+  }) : super(kind: MenuEntryKind.group);
+
+  final String? initialValue, value;
+
+  /// Set this to hold an explicitly empty selection. A non-null [value] also controls the group.
+  final bool controlled;
+  final void Function(ValueChange<String, MenuReason>)? onValueChange;
+  bool get _controlled => controlled || value != null;
 }
 
 enum MenuReason {
@@ -74,35 +101,57 @@ class SdkMenuController with ControllerNotifications {
   void replaceEntries(Iterable<MenuEntry> entries) {
     final next = List<MenuEntry>.unmodifiable(entries);
     final indexed = <String, MenuEntry>{};
-    void index(List<MenuEntry> level) {
+    final groups = <String, String>{};
+    void index(List<MenuEntry> level, [String? enclosingGroup]) {
       for (final item in level) {
         if (indexed.containsKey(item.id))
           throw ArgumentError('Duplicate menu id ${item.id}');
-        if (item.kind == MenuEntryKind.radio && item.group == null) {
-          throw ArgumentError('Radio items require a group');
+        if (item.kind == MenuEntryKind.radio) {
+          final group = item.group ?? enclosingGroup;
+          if (group == null) throw ArgumentError('Radio items require a group');
+          groups[item.id] = group;
         }
         indexed[item.id] = item;
-        index(item.children);
+        index(
+          item.children,
+          item is MenuRadioGroup
+              ? item.id
+              : item.kind == MenuEntryKind.group
+              ? enclosingGroup
+              : null,
+        );
       }
     }
 
     index(next);
+    final validValues = <String, Set<String>>{};
+    for (final entry in groups.entries) {
+      final value = indexed[entry.key]!.radioValue ?? entry.key;
+      if (!(validValues[entry.value] ??= {}).add(value)) {
+        throw ArgumentError(
+          'Duplicate radio value $value in group ${entry.value}',
+        );
+      }
+    }
     _checks.removeWhere((id) => indexed[id]?.kind != MenuEntryKind.checkbox);
     _radio.removeWhere(
-      (group, id) =>
-          indexed[id]?.kind != MenuEntryKind.radio ||
-          indexed[id]?.group != group,
+      (group, value) => validValues[group]?.contains(value) != true,
     );
     final keptGroups = _radio.keys.toSet();
     for (final item in indexed.values.where((item) => item.initialChecked)) {
       final old = _byId[item.id];
-      if (item.kind == MenuEntryKind.checkbox && old?.kind != item.kind)
+      if (item.kind == MenuEntryKind.checkbox && old?.kind != item.kind) {
         _checks.add(item.id);
-      if (item.kind == MenuEntryKind.radio &&
-          !keptGroups.contains(item.group) &&
-          (old?.kind != item.kind || old?.group != item.group))
-        _radio[item.group!] = item.id;
+      }
+      final group = groups[item.id];
+      if (group != null &&
+          !keptGroups.contains(group) &&
+          (_radioGroups[item.id] != group ||
+              old?.radioValue != item.radioValue)) {
+        _radio[group] = item.radioValue ?? item.id;
+      }
     }
+    _radioGroups = groups;
     _actions.removeWhere((id, _) {
       if (indexed[id]?.kind == MenuEntryKind.action) return false;
       _announcements.update(id, false, notifyListeners);
@@ -206,6 +255,7 @@ class SdkMenuController with ControllerNotifications {
   final void Function(String group, ValueChange<String, MenuReason>)?
   onRadioChange;
   var _byId = <String, MenuEntry>{};
+  var _radioGroups = <String, String>{};
   final _checks = <String>{},
       _radio = <String, String>{},
       _actions = <String, ButtonAction>{};
@@ -267,9 +317,21 @@ class SdkMenuController with ControllerNotifications {
     return true;
   }
 
-  bool checked(MenuEntry e) => e.kind == MenuEntryKind.radio
-      ? _radio[e.group] == e.id
-      : _checks.contains(e.id);
+  bool checked(MenuEntry entry) {
+    final item = _byId[entry.id];
+    if (item == null) return false;
+    if (item.kind == MenuEntryKind.checkbox)
+      return item.checked ?? _checks.contains(item.id);
+    if (item.kind != MenuEntryKind.radio) return false;
+    final group = _radioGroups[item.id]!;
+    final config = _byId[group];
+    final value = config is MenuRadioGroup && config._controlled
+        ? config.value
+        : _radio[group] ??
+              (config is MenuRadioGroup ? config.initialValue : null);
+    return value == (item.radioValue ?? item.id);
+  }
+
   bool pending(String id) => _actions[id]?.pending ?? false;
   Object? error(String id) => _actions[id]?.error;
   Iterable<MenuEntry> get _focusable =>
@@ -609,19 +671,29 @@ class SdkMenuController with ControllerNotifications {
         return false;
       case MenuEntryKind.checkbox:
         final change = ValueChange(!checked(e), reason);
-        onCheckedChange?.call(e.id, change);
+        e.onCheckedChange?.call(change);
         if (change.cancelled) return false;
-        if (change.value) {
-          _checks.add(e.id);
-        } else {
-          _checks.remove(e.id);
+        onCheckedChange?.call(e.id, change);
+        if (change.cancelled || _byId[e.id]?.kind != e.kind) return false;
+        if (e.checked == null) {
+          if (change.value) {
+            _checks.add(e.id);
+          } else {
+            _checks.remove(e.id);
+          }
         }
       case MenuEntryKind.radio:
         if (!checked(e)) {
-          final change = ValueChange(e.id, reason);
-          onRadioChange?.call(e.group!, change);
+          final group = _radioGroups[e.id]!;
+          final config = _byId[group];
+          final value = e.radioValue ?? e.id;
+          final change = ValueChange(value, reason);
+          if (config is MenuRadioGroup) config.onValueChange?.call(change);
           if (change.cancelled) return false;
-          _radio[e.group!] = e.id;
+          onRadioChange?.call(group, change);
+          if (change.cancelled || _radioGroups[e.id] != group) return false;
+          if (config is! MenuRadioGroup || !config._controlled)
+            _radio[group] = value;
         }
       case MenuEntryKind.action:
         if (onAction != null || e.onSelect != null) {

@@ -7,6 +7,58 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('radio menu semantics follow the app supplied group value', (
+    tester,
+  ) async {
+    const row = MenuEntry(
+      'small',
+      'Small',
+      kind: MenuEntryKind.radio,
+      closeOnSelect: false,
+    );
+    MenuRadioGroup group(String? value) => MenuRadioGroup(
+      'size',
+      'Size',
+      controlled: true,
+      value: value,
+      children: const [row],
+    );
+    final values = <String>[];
+    final c = SdkMenuController([
+      group(null),
+    ], onRadioChange: (_, e) => values.add(e.value));
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => Center(
+            child: SdkMenu(label: 'Commands', controller: c),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Commands'));
+    await tester.pumpAndSettle();
+    bool? checked() => tester
+        .widget<Semantics>(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Semantics &&
+                w.properties.role == SemanticsRole.menuItemRadio,
+          ),
+        )
+        .properties
+        .checked;
+    expect(checked(), isFalse);
+    await tester.tap(find.text('Small'));
+    await tester.pumpAndSettle();
+    expect(values, ['small']);
+    expect(checked(), isFalse);
+    c.replaceEntries([group('small')]);
+    await tester.pump();
+    expect(checked(), isTrue);
+  });
+
   testWidgets(
     'group labels name a semantic container and keyboard navigation skips them',
     (tester) async {

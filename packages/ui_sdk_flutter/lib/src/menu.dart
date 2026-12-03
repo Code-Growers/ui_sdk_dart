@@ -258,6 +258,7 @@ class _Menu extends State<SdkMenu> {
     if (e.kind == MenuEntryKind.separator) return const SizedBox(height: 1);
     if (e.kind == MenuEntryKind.group) {
       return Semantics(
+        role: e is MenuRadioGroup ? SemanticsRole.radioGroup : null,
         container: true,
         explicitChildNodes: true,
         label: e.label.isEmpty ? null : e.label,

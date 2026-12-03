@@ -5,6 +5,97 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'checkbox and radio changes honor local vetoes and controlled owners',
+    () async {
+      final events = <String>[];
+      bool localVeto = true, rootVeto = false;
+      const compact = MenuEntry(
+        'size-small',
+        'Small',
+        kind: MenuEntryKind.radio,
+        radioValue: 'small',
+        closeOnSelect: false,
+      );
+      const roomy = MenuEntry(
+        'size-large',
+        'Large',
+        kind: MenuEntryKind.radio,
+        radioValue: 'large',
+        closeOnSelect: false,
+      );
+      const other = MenuEntry(
+        'other-small',
+        'Small',
+        kind: MenuEntryKind.radio,
+        radioValue: 'small',
+        closeOnSelect: false,
+      );
+      List<MenuEntry> data(bool checked, String? size) => [
+        MenuEntry(
+          'pin',
+          'Pin',
+          kind: MenuEntryKind.checkbox,
+          checked: checked,
+          closeOnSelect: false,
+          onCheckedChange: (e) {
+            events.add('item ${e.value}');
+            if (localVeto) e.cancel();
+          },
+        ),
+        MenuRadioGroup(
+          'size',
+          'Size',
+          controlled: true,
+          value: size,
+          children: const [compact, roomy],
+          onValueChange: (e) {
+            events.add('group ${e.value}');
+            if (localVeto) e.cancel();
+          },
+        ),
+        const MenuRadioGroup(
+          'other',
+          'Other',
+          initialValue: 'small',
+          children: [other],
+        ),
+      ];
+      final c = SdkMenuController(
+        data(false, null),
+        initialOpen: true,
+        onCheckedChange: (id, e) {
+          events.add('$id ${e.value}');
+          if (rootVeto) e.cancel();
+        },
+        onRadioChange: (group, e) {
+          events.add('$group ${e.value}');
+          if (rootVeto) e.cancel();
+        },
+      );
+      expect(c.checked(other), isTrue);
+      await c.choose('pin');
+      await c.choose(compact.id);
+      expect(events, ['item true', 'group small']);
+      localVeto = false;
+      for (final veto in [true, false]) {
+        rootVeto = veto;
+        events.clear();
+        await c.choose('pin');
+        await c.choose(compact.id);
+        expect(events, ['item true', 'pin true', 'group small', 'size small']);
+        expect(c.checked(c.entries.first), isFalse);
+        expect(c.checked(compact), isFalse);
+      }
+      c.replaceEntries(data(true, 'small'));
+      expect(c.checked(c.entries.first), isTrue);
+      expect(c.checked(compact), isTrue);
+      expect(c.checked(roomy), isFalse);
+      expect(c.checked(other), isTrue);
+      c.dispose();
+    },
+  );
+
+  test(
     'groups preserve panel order, shortcut scope and submenu paths on replacement',
     () async {
       const file = MenuEntry(

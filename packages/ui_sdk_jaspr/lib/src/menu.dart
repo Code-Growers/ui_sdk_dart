@@ -742,7 +742,7 @@ class _Menu extends State<SdkMenu> {
       final labelId = '${component.id}-label-${Uri.encodeComponent(e.id)}';
       return div(
         attributes: {
-          'data-slot': 'menu-group',
+          'data-slot': e is MenuRadioGroup ? 'menu-radio-group' : 'menu-group',
           'role': 'group',
           if (e.label.isNotEmpty) 'aria-labelledby': labelId,
         },

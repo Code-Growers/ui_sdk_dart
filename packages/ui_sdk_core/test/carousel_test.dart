@@ -3,6 +3,27 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'navigation availability follows pages, visibility, looping and disabled state',
+    () {
+      final c = CarouselController(slideCount: 3);
+      final states = <(bool, bool)>[];
+      c.addListener(() => states.add((c.canPrevious, c.canNext)));
+      expect((c.canPrevious, c.canNext), (false, true));
+      c.step(1);
+      c.step(1);
+      c.setVisibleSlides([2]);
+      expect(states, [(true, true), (true, false), (false, false)]);
+      final loop = CarouselController(slideCount: 2, loop: true);
+      expect((loop.canPrevious, loop.canNext), (true, true));
+      loop.setDisabled(true);
+      expect((loop.canPrevious, loop.canNext), (false, false));
+      loop.setDisabled(false);
+      loop.setCount(0);
+      expect((loop.canPrevious, loop.canNext), (false, false));
+    },
+  );
+
+  test(
     'disabling releases gestures and remeasures around the selected slide',
     () {
       final c = CarouselController(slideCount: 6, perPage: null, playing: true);

@@ -766,6 +766,11 @@ class CarouselController with ControllerNotifications {
     reason:
         reason ?? (delta < 0 ? CarouselReason.previous : CarouselReason.next),
   );
+
+  /// Whether navigation can move one page backward or forward.
+  bool get canPrevious => canStep(-1);
+  bool get canNext => canStep(1);
+
   bool canStep(int delta) =>
       !disabled &&
       pageCount > 1 &&

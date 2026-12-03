@@ -828,11 +828,11 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                 children: [
                   button(
                     widget.previousLabel,
-                    c.canStep(-1) ? () => c.step(-1) : null,
+                    c.canPrevious ? () => c.step(-1) : null,
                   ),
                   button(
                     widget.nextLabel,
-                    c.canStep(1) ? () => c.step(1) : null,
+                    c.canNext ? () => c.step(1) : null,
                   ),
                   for (var i = 0; i < c.pageCount; i++) indicator(i),
                 ],

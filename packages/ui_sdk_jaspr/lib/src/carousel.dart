@@ -947,12 +947,12 @@ class _Carousel extends State<SdkCarousel> {
             'data-slot': 'carousel-previous',
             if (!enabled) 'hidden': '',
             'aria-controls': contentId,
-            if (!c.canStep(-1)) ...{
+            if (!c.canPrevious) ...{
               'aria-disabled': 'true',
               'data-disabled': '',
             },
           },
-          onClick: c.canStep(-1) ? () => c.step(-1) : null,
+          onClick: c.canPrevious ? () => c.step(-1) : null,
           [.text(w.previousLabel)],
         ),
         button(
@@ -961,12 +961,12 @@ class _Carousel extends State<SdkCarousel> {
             'data-slot': 'carousel-next',
             if (!enabled) 'hidden': '',
             'aria-controls': contentId,
-            if (!c.canStep(1)) ...{
+            if (!c.canNext) ...{
               'aria-disabled': 'true',
               'data-disabled': '',
             },
           },
-          onClick: c.canStep(1) ? () => c.step(1) : null,
+          onClick: c.canNext ? () => c.step(1) : null,
           [.text(w.nextLabel)],
         ),
         div(

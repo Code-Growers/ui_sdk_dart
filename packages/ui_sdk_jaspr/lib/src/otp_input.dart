@@ -121,12 +121,17 @@ class _OtpState extends State<SdkOtpInput> {
       c.select(input.selectionStart ?? 0, input.selectionEnd ?? 0);
   }
 
-  void edit(OtpReason reason) {
+  void edit(OtpReason reason, {bool deleting = false}) {
     final input = el;
     if (input == null || composing) return;
     final text = input.value;
     if (text != c.value &&
-        !c.edit(text, input.selectionStart ?? text.length, reason: reason) &&
+        !c.edit(
+          text,
+          input.selectionStart ?? text.length,
+          reason: reason,
+          deleting: deleting,
+        ) &&
         text.length >= c.length &&
         text != c.value) {
       final code = c.normalizeInsertion(text);
@@ -350,7 +355,7 @@ class _OtpState extends State<SdkOtpInput> {
                 'historyUndo' => OtpReason.undo,
                 'historyRedo' => OtpReason.redo,
                 _ => OtpReason.input,
-              });
+              }, deleting: type?.startsWith('delete') ?? false);
             },
             'paste': (event) {
               final text = (event as web.ClipboardEvent).clipboardData?.getData(

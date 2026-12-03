@@ -8,6 +8,40 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'typing after deleting a middle OTP digit inserts before its neighbor',
+    (tester) async {
+      final c = OtpController(initial: '123456');
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => Center(
+            child: SdkOtpInput(controller: c, label: 'Code'),
+          ),
+        ),
+      );
+      await tester.showKeyboard(find.byType(EditableText));
+      c.pressSlot(2);
+      await tester.pump();
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '12456',
+          selection: TextSelection.collapsed(offset: 2),
+        ),
+      );
+      await tester.pump();
+      expect(c.selection, (start: 2, end: 2));
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '129456',
+          selection: TextSelection.collapsed(offset: 3),
+        ),
+      );
+      await tester.pump();
+      expect(c.value, '129456');
+      expect(c.selection, (start: 3, end: 4));
+    },
+  );
+  testWidgets(
     'OTP form validation, save and reset follow the committed code and fieldset',
     (tester) async {
       final form = GlobalKey<FormState>();

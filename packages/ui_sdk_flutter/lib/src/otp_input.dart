@@ -145,7 +145,15 @@ class _OtpState extends State<SdkOtpInput>
                 normalized.length == c.length) {
               c.edit(normalized, normalized.length, reason: reason);
             } else {
-              c.edit(edit.text, edit.selection.extentOffset, reason: reason);
+              c.edit(
+                edit.text,
+                edit.selection.extentOffset,
+                reason: reason,
+                deleting:
+                    reason == OtpReason.input &&
+                    edit.text.length < c.value.length &&
+                    edit.selection.isCollapsed,
+              );
             }
           }
         }

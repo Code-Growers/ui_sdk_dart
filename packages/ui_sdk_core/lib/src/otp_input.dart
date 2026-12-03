@@ -139,7 +139,12 @@ class OtpController with ControllerNotifications {
       _write(_clean(next), reason);
   bool clear() => setValue('');
   bool reset() => setValue(_initial, reason: OtpReason.reset);
-  bool edit(String text, int caret, {OtpReason reason = OtpReason.input}) {
+  bool edit(
+    String text,
+    int caret, {
+    OtpReason reason = OtpReason.input,
+    bool deleting = false,
+  }) {
     if (disabled ||
         readOnly ||
         text.length > length ||
@@ -148,7 +153,8 @@ class OtpController with ControllerNotifications {
     final changed = _write(text, reason);
     if (changed && value == text) {
       final i = caret.clamp(0, _end.start);
-      select(i, (i + 1).clamp(0, value.length));
+      // Typing after deletion inserts into the gap instead of overwriting its neighbor.
+      select(i, deleting ? i : (i + 1).clamp(0, value.length));
     }
     return changed;
   }

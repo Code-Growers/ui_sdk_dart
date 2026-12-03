@@ -20,6 +20,28 @@ void main() {
     input.dispatchEvent(event);
   }
 
+  testClient(
+    'deleting and retyping a middle digit preserves the rest of the code',
+    (tester) async {
+      final c = OtpController(initial: '123456');
+      tester.pumpComponent(
+        SdkOtpInput(id: 'middle', label: 'Code', controller: c),
+      );
+      await pumpEventQueue();
+      final input =
+          web.document.getElementById('middle') as web.HTMLInputElement;
+      input.focus();
+      if (!web.document.hasFocus())
+        input.dispatchEvent(web.FocusEvent('focus'));
+      c.pressSlot(2);
+      expect(web.document.execCommand('delete'), true);
+      expect(input.value, '12456');
+      expect((input.selectionStart, input.selectionEnd), (2, 2));
+      expect(web.document.execCommand('insertText', false, '9'), true);
+      expect(c.value, '129456');
+      expect((input.selectionStart, input.selectionEnd), (3, 4));
+    },
+  );
   for (final custom in [false, true]) {
     testClient(
       'incomplete defaults block submission and typed OTPs report only tooShort (custom=$custom)',

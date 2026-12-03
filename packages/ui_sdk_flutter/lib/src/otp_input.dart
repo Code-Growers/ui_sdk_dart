@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'controller_form_field.dart';
+import 'field.dart' show SdkFieldSet;
 import 'primitive.dart' show SdkObservationScope;
 
 import 'package:flutter/services.dart';
@@ -16,10 +18,19 @@ class SdkOtpInput extends StatefulWidget {
     required this.label,
     this.slotBuilder,
     this.keyboardType,
+    this.required = false,
+    this.requiredMessage = 'Enter a code.',
+    this.incompleteMessage,
+    this.validator,
+    this.onSaved,
     this.autofillHints = const [AutofillHints.oneTimeCode],
   });
   final OtpController controller;
-  final String label;
+  final String label, requiredMessage;
+  final String? incompleteMessage;
+  final bool required;
+  final FormFieldValidator<String>? validator;
+  final FormFieldSetter<String>? onSaved;
   final Widget Function(BuildContext, int, OtpSlot)? slotBuilder;
   final TextInputType? keyboardType;
   final List<String> autofillHints;
@@ -29,19 +40,29 @@ class SdkOtpInput extends StatefulWidget {
 
 class _OtpState extends State<SdkOtpInput>
     implements TextSelectionGestureDetectorBuilderDelegate {
+  final field = GlobalKey<FormFieldState<String>>();
+  bool inheritedDisabled = false, resetting = false;
+  bool get disabled => c.disabled || inheritedDisabled;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    inheritedDisabled = SdkFieldSet.disabledOf(context);
+  }
+
   @override
   final editableTextKey = GlobalKey<EditableTextState>();
   @override
   bool get forcePressEnabled => false;
   @override
-  bool get selectionEnabled => !c.disabled;
+  bool get selectionEnabled => !disabled;
   final slotsKey = GlobalKey();
   late final gestures = _SlotGestures(this);
   int? initialSlot;
 
   int? slotAt(Offset position) {
     final row = slotsKey.currentContext?.findRenderObject();
-    if (row is! RenderFlex || c.disabled) return null;
+    if (row is! RenderFlex || disabled) return null;
     var index = 0;
     for (var box = row.firstChild; box != null; box = row.childAfter(box)) {
       if (box.size.contains(box.globalToLocal(position))) return index;
@@ -74,6 +95,10 @@ class _OtpState extends State<SdkOtpInput>
         request = c.focusRequest;
         node.requestFocus();
       }
+      final formState = field.currentState;
+      if (!resetting && formState != null && formState.value != c.value) {
+        formState.didChange(c.value);
+      }
       editor.value = TextEditingValue(
         text: c.value,
         selection: TextSelection(
@@ -91,6 +116,10 @@ class _OtpState extends State<SdkOtpInput>
     if (writing ||
         editor.value.composing.isValid && !editor.value.composing.isCollapsed)
       return;
+    if (disabled) {
+      update();
+      return;
+    }
     writing = true;
     try {
       final edit = editor.value;
@@ -183,9 +212,9 @@ class _OtpState extends State<SdkOtpInput>
     );
 
     final slots = c.slots;
-    return Semantics(
+    final input = Semantics(
       label: widget.label,
-      enabled: !c.disabled,
+      enabled: !disabled,
       child: Stack(
         children: [
           ExcludeSemantics(
@@ -214,9 +243,9 @@ class _OtpState extends State<SdkOtpInput>
               opacity: 0,
               alwaysIncludeSemantics: true,
               child: ExcludeFocus(
-                excluding: c.disabled,
+                excluding: disabled,
                 child: IgnorePointer(
-                  ignoring: c.disabled,
+                  ignoring: disabled,
                   child: Focus(
                     canRequestFocus: false,
                     onKeyEvent: (_, event) {
@@ -268,7 +297,7 @@ class _OtpState extends State<SdkOtpInput>
                           rendererIgnoresPointer: true,
                           controller: editor,
                           focusNode: node,
-                          readOnly: c.disabled || c.readOnly,
+                          readOnly: disabled || c.readOnly,
                           style: DefaultTextStyle.of(context).style,
                           cursorColor: const Color(0xff000000),
                           backgroundCursorColor: const Color(0xff777777),
@@ -289,6 +318,44 @@ class _OtpState extends State<SdkOtpInput>
               ),
             ),
           ),
+        ],
+      ),
+    );
+    if (Form.maybeOf(context) == null &&
+        !widget.required &&
+        widget.validator == null &&
+        widget.onSaved == null)
+      return input;
+    return ControllerFormField<String>(
+      key: field,
+      readValue: () => c.value,
+      enabled: !disabled,
+      validator: (_) {
+        if (disabled || c.readOnly) return null;
+        if (widget.required && c.value.isEmpty) return widget.requiredMessage;
+        if (c.value.isNotEmpty && !c.complete) {
+          return widget.incompleteMessage ??
+              'Enter all ${c.length} characters.';
+        }
+        return widget.validator?.call(c.value);
+      },
+      onSaved: (_) {
+        if (!disabled) widget.onSaved?.call(c.value);
+      },
+      resetController: () {
+        resetting = true;
+        try {
+          c.reset();
+        } finally {
+          resetting = false;
+        }
+      },
+      builder: (state) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          input,
+          if (state.errorText case final error?)
+            Semantics(liveRegion: true, child: Text(error)),
         ],
       ),
     );

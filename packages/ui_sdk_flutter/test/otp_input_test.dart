@@ -7,6 +7,80 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'OTP form validation, save and reset follow the committed code and fieldset',
+    (tester) async {
+      final form = GlobalKey<FormState>();
+      final reasons = <OtpReason?>[], saved = <String?>[];
+      var vetoReset = false;
+      final c = OtpController(
+        length: 4,
+        initial: '12',
+        onChange: (event) {
+          reasons.add(event.reason);
+          if (vetoReset && event.reason == OtpReason.reset) event.cancel();
+        },
+      );
+      Widget scene({bool required = true, bool disabled = false}) => WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, _) => Form(
+          key: form,
+          child: SdkFieldSet(
+            disabled: disabled,
+            legend: 'Verify',
+            children: [
+              SdkOtpInput(
+                label: 'Code',
+                controller: c,
+                required: required,
+                onSaved: saved.add,
+                requiredMessage: 'Missing code',
+                incompleteMessage: 'Finish the code',
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpWidget(scene());
+      expect(form.currentState!.validate(), false);
+      await tester.pump();
+      expect(find.text('Finish the code'), findsOneWidget);
+      c.clear();
+      expect(form.currentState!.validate(), false);
+      await tester.pump();
+      expect(find.text('Missing code'), findsOneWidget);
+      await tester.pumpWidget(scene(required: false));
+      expect(form.currentState!.validate(), true);
+      await tester.enterText(find.byType(EditableText), '1234');
+      expect(form.currentState!.validate(), true);
+      form.currentState!.save();
+      expect(saved, ['1234']);
+      vetoReset = true;
+      form.currentState!.reset();
+      expect(c.value, '1234');
+      vetoReset = false;
+      form.currentState!.reset();
+      await tester.pump();
+      expect(c.value, '12');
+      expect(reasons.last, OtpReason.reset);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        '12',
+      );
+      await tester.pumpWidget(scene(disabled: true));
+      expect(form.currentState!.validate(), true);
+      form.currentState!.save();
+      expect(saved, ['1234']);
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .canRequestFocus,
+        false,
+      );
+    },
+  );
+
   for (final kind in [
     PointerDeviceKind.touch,
     PointerDeviceKind.stylus,

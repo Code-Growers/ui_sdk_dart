@@ -1,0 +1,327 @@
+import 'dart:async';
+
+import 'canvas_viewport.dart';
+import 'change_request.dart';
+import 'controller.dart';
+
+enum ReorderOrientation { horizontal, vertical, grid }
+
+enum ReorderReason { drag, moveKey, imperative }
+
+enum ReorderEvent { grab, move, drop, cancel }
+
+class ReorderMessage {
+  const ReorderMessage(
+    this.type,
+    this.key,
+    this.count,
+    this.position,
+    this.total,
+  );
+  final ReorderEvent type;
+  final String key;
+  final int count, position, total;
+
+  String describe(String label) {
+    final subject = count > 1 ? '$count items' : label;
+    final at = 'position $position of $total';
+    return switch (type) {
+      ReorderEvent.grab => 'Picked up $subject, $at.',
+      ReorderEvent.move => '$subject, $at.',
+      ReorderEvent.drop => 'Dropped $subject at $at.',
+      ReorderEvent.cancel => 'Moved $subject back to $at.',
+    };
+  }
+}
+
+class ReorderChange extends ValueChange<List<String>, ReorderReason> {
+  ReorderChange(super.value, super.reason, ActionInput input)
+    : details = ActionDetails(input);
+  final ActionDetails details;
+}
+
+class ReorderDraft {
+  const ReorderDraft._(this.key, this.keys, this.order, this.pointer);
+  final String key;
+  final List<String> keys, order;
+  final bool pointer;
+}
+
+/// Insertion index among the stationary rows. Supply their boxes in list order.
+int reorderDropIndex(
+  Iterable<CanvasRect> boxes,
+  CanvasPoint point,
+  ReorderOrientation orientation, {
+  bool rtl = false,
+}) {
+  return boxes.where((box) {
+    if (orientation == ReorderOrientation.vertical)
+      return point.y > (box.top + box.bottom) / 2;
+    final middle = (box.left + box.right) / 2;
+    final passed = rtl ? point.x < middle : point.x > middle;
+    if (orientation == ReorderOrientation.horizontal) return passed;
+    return point.y > box.bottom || point.y >= box.top && passed;
+  }).length;
+}
+
+int reorderGridColumns(Iterable<CanvasRect> boxes) {
+  final top = boxes.firstOrNull?.top;
+  if (top == null) return 1;
+  return boxes.takeWhile((box) => (box.top - top).abs() < 1).length;
+}
+
+bool _same(List<String> a, List<String> b) =>
+    identical(a, b) ||
+    a.length == b.length && a.indexed.every((entry) => b[entry.$1] == entry.$2);
+
+/// Moves keys as a block in their source order. The index counts stationary items.
+List<String> _move(List<String> order, List<String> keys, int index) {
+  final to = index.clamp(0, order.length - keys.length);
+  if (keys.indexed.every((e) => order[to + e.$1] == e.$2)) return order;
+  final moving = keys.toSet();
+  return List.unmodifiable(
+    order.where((k) => !moving.contains(k)).toList()..insertAll(to, keys),
+  );
+}
+
+class ReorderController with ControllerNotifications {
+  ReorderController({
+    required Iterable<String> initial,
+    this.orientation = ReorderOrientation.vertical,
+    this.group,
+    this.disabled,
+    this.onChange,
+    this.controlled = false,
+  }) : _value = _order(initial);
+
+  final ReorderOrientation orientation;
+  final Iterable<String> Function(String key)? group;
+  final bool Function(String key)? disabled;
+  final void Function(ReorderChange change)? onChange;
+  final bool controlled;
+  List<String> _value;
+  List<String> get value => _value;
+  List<String> get order => _draft?.order ?? _value;
+  ReorderDraft? _draft;
+  ReorderDraft? get draft => _draft;
+  ReorderMessage? _message;
+  ReorderMessage? get message => _message;
+  final _request = ChangeRequest();
+  bool _moved = false, _settling = false;
+  Timer? _timer;
+
+  static List<String> _order(Iterable<String> order) {
+    final copy = List<String>.unmodifiable(order);
+    if (copy.length != copy.toSet().length)
+      throw ArgumentError('Reorder item keys must be unique.');
+    return copy;
+  }
+
+  static int _before(List<String> order, String key, Set<String> moving) =>
+      order.takeWhile((v) => v != key).where((v) => !moving.contains(v)).length;
+
+  void syncOrder(Iterable<String> order) {
+    final next = _order(order);
+    _request.sync(() {
+      if (_same(_value, next)) return;
+      _value = next;
+      _rebase();
+      notifyListeners();
+    });
+  }
+
+  void _rebase() {
+    final current = _draft;
+    if (current == null) return;
+    if (_settling || !_value.contains(current.key)) {
+      _clear();
+      return;
+    }
+    final moving = current.keys.toSet();
+    final keys = List<String>.unmodifiable(_value.where(moving.contains));
+    final membership = _value.toSet();
+    final index = _moved
+        ? current.order
+              .takeWhile((v) => v != current.keys.first)
+              .where(membership.contains)
+              .length
+        : _before(_value, current.key, moving);
+    _draft = ReorderDraft._(
+      current.key,
+      keys,
+      _move(_value, keys, index),
+      current.pointer,
+    );
+  }
+
+  void _clear() {
+    _timer?.cancel();
+    _timer = null;
+    _draft = null;
+    _moved = _settling = false;
+  }
+
+  bool grab(String key, {bool pointer = false}) {
+    if (_draft != null || !_value.contains(key) || disabled?.call(key) == true)
+      return false;
+    final groupKeys = group?.call(key).toSet() ?? {};
+    final keys = List<String>.unmodifiable(
+      _value.where(
+        (v) => v == key || groupKeys.contains(v) && disabled?.call(v) != true,
+      ),
+    );
+    final index = _before(_value, key, keys.toSet());
+    final shown = _move(_value, keys, index);
+    _draft = ReorderDraft._(key, keys, shown, pointer);
+    _say(ReorderEvent.grab, key, keys.length, shown);
+    return true;
+  }
+
+  bool moveTo(int index) {
+    final current = _draft;
+    if (current == null || _settling) return false;
+    final next = _move(current.order, current.keys, index);
+    if (identical(current.order, next)) return false;
+    _moved = true;
+    _draft = ReorderDraft._(current.key, current.keys, next, current.pointer);
+    _say(ReorderEvent.move, current.key, current.keys.length, next);
+    return true;
+  }
+
+  void _say(ReorderEvent type, String key, int count, List<String> order) {
+    _message = ReorderMessage(
+      type,
+      key,
+      count,
+      order.indexOf(key) + 1,
+      order.length,
+    );
+    notifyListeners();
+  }
+
+  bool _commit(
+    List<String> next,
+    ReorderReason reason, [
+    ActionInput input = const ActionInput(),
+  ]) {
+    final change = ReorderChange(next, reason, input);
+    return _request.run(
+      () {
+        onChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (!controlled) {
+          _value = next;
+          _rebase();
+        }
+      },
+    );
+  }
+
+  /// A controlled drop keeps the preview until the owner responds or the next event turn.
+  bool drop({ActionInput input = const ActionInput()}) {
+    final current = _draft;
+    if (current == null || _settling) return false;
+    final changed = !_same(current.order, _value);
+    _settling = true;
+    final bool accepted;
+    try {
+      accepted =
+          !changed ||
+          _commit(
+            current.order,
+            current.pointer ? ReorderReason.drag : ReorderReason.moveKey,
+            input,
+          );
+    } catch (_) {
+      if (identical(_draft, current)) cancel();
+      rethrow;
+    }
+    if (identical(_draft, current)) {
+      if (accepted && changed && controlled) {
+        _timer = Timer(Duration.zero, () {
+          if (!identical(_draft, current)) return;
+          _clear();
+          notifyListeners();
+        });
+      } else {
+        _clear();
+      }
+    }
+    _say(
+      accepted ? ReorderEvent.drop : ReorderEvent.cancel,
+      current.key,
+      current.keys.length,
+      accepted ? current.order : _value,
+    );
+    return accepted;
+  }
+
+  bool cancel() {
+    final current = _draft;
+    if (current == null) return false;
+    _clear();
+    _say(ReorderEvent.cancel, current.key, current.keys.length, _value);
+    return true;
+  }
+
+  bool move(String key, int index) {
+    if (!_value.contains(key)) return false;
+    final next = _move(_value, [key], index);
+    if (identical(next, _value) || !_commit(next, ReorderReason.imperative))
+      return false;
+    _say(ReorderEvent.drop, key, 1, next);
+    return true;
+  }
+
+  /// Tab cancels and returns false to let normal focus traversal continue.
+  bool handleKey(
+    String key,
+    String pressed, {
+    bool rtl = false,
+    int columns = 1,
+    ActionInput input = const ActionInput(),
+  }) {
+    final current = _draft;
+    final modified = input.meta || input.control || input.alt;
+    final activate = pressed == ' ' || pressed == 'Enter';
+    if (current == null) return !modified && activate && grab(key);
+    if (current.pointer || _settling) return true;
+    if (pressed == 'Tab') {
+      cancel();
+      return false;
+    }
+    if (activate) {
+      drop(input: input);
+      return true;
+    }
+    if (pressed == 'Escape') {
+      cancel();
+      return true;
+    }
+    if (modified) return true;
+    final index = current.order.indexOf(current.keys.first),
+        last = order.length - current.keys.length;
+    final stride = orientation == ReorderOrientation.grid && columns > 0
+        ? columns
+        : 1;
+    final target = switch (pressed) {
+      'Home' => 0,
+      'End' => last,
+      'ArrowDown' when orientation != ReorderOrientation.horizontal =>
+        index + stride,
+      'ArrowUp' when orientation != ReorderOrientation.horizontal =>
+        index - stride,
+      'ArrowRight' when orientation != ReorderOrientation.vertical =>
+        index + (rtl ? -1 : 1),
+      'ArrowLeft' when orientation != ReorderOrientation.vertical =>
+        index + (rtl ? 1 : -1),
+      _ => null,
+    };
+    if (target != null && target >= 0 && target <= last) moveTo(target);
+    return true;
+  }
+
+  void dispose() => _clear();
+}

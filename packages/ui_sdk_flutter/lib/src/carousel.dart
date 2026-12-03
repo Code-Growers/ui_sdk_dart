@@ -44,7 +44,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   final scroll = ScrollController();
   final slideKeys = <int, GlobalKey>{};
   final indicators = <int, FocusNode>{};
-  final viewportFocus = FocusNode();
+  late final viewportFocus = _ViewportFocusNode(slideFocus);
   final slideFocus = <int, FocusNode>{};
   Set<int>? inView;
   int? focusedSlide;
@@ -642,6 +642,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       SdkActionControl(
         button: true,
         activate: action,
+        focusableWhenDisabled: true,
         selected: selected,
         child: Text(label),
       );
@@ -727,6 +728,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                 ),
               Focus(
                 focusNode: viewportFocus,
+                skipTraversal: false,
                 onKeyEvent: viewportKey,
                 child: NotificationListener<ScrollMetricsNotification>(
                   onNotification: (event) {
@@ -804,6 +806,20 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       ),
     );
   }
+}
+
+/// Evaluate at traversal time so a slide can add or disable its own controls.
+class _ViewportFocusNode extends FocusNode {
+  _ViewportFocusNode(this.slides);
+  final Map<int, FocusNode> slides;
+
+  @override
+  bool get skipTraversal =>
+      super.skipTraversal ||
+      slides.values.any(
+        (slide) =>
+            slide.parent != null && slide.traversalDescendants.isNotEmpty,
+      );
 }
 
 class _PageSpringCurve extends Curve {

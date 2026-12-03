@@ -1,4 +1,5 @@
 import 'primitive.dart';
+import 'focusable_descendants.dart';
 import 'drag_session.dart';
 
 import 'dart:async';
@@ -56,6 +57,7 @@ class _Carousel extends State<SdkCarousel> {
       (c.vertical ? viewport?.clientHeight : viewport?.clientWidth)
           ?.toDouble() ??
       0;
+  late final focusables = FocusableDescendants(() => setState(() {}));
   web.ResizeObserver? resize;
   web.IntersectionObserver? intersection;
   late final hidden = ((web.Event _) => c.pause(
@@ -415,6 +417,7 @@ class _Carousel extends State<SdkCarousel> {
     );
     final v = viewport;
     if (c.disabled || v == null) return;
+    focusables.watch(v);
     supportsScrollEnd = _hasProperty(v, 'onscrollend');
     resize = web.ResizeObserver(
       (() {
@@ -453,6 +456,7 @@ class _Carousel extends State<SdkCarousel> {
     pageRevision++;
     cancelSettlement();
     touching = caughtSpring = false;
+    focusables.stop();
     resize?.disconnect();
     resize = null;
     positionedExtent = null;
@@ -838,7 +842,7 @@ class _Carousel extends State<SdkCarousel> {
           attributes: {
             'data-slot': 'carousel-viewport',
             if (enabled) ...{
-              'tabindex': '0',
+              'tabindex': focusables.hasTabStop ? '-1' : '0',
               if (pointerDrag.dragging) 'data-dragging': '',
               'data-orientation': orientation,
               'style':
@@ -916,7 +920,6 @@ class _Carousel extends State<SdkCarousel> {
         ),
         button(
           type: ButtonType.button,
-          disabled: !c.canStep(-1),
           attributes: {
             'data-slot': 'carousel-previous',
             if (!enabled) 'hidden': '',
@@ -926,12 +929,11 @@ class _Carousel extends State<SdkCarousel> {
               'data-disabled': '',
             },
           },
-          onClick: () => c.step(-1),
+          onClick: c.canStep(-1) ? () => c.step(-1) : null,
           [.text(w.previousLabel)],
         ),
         button(
           type: ButtonType.button,
-          disabled: !c.canStep(1),
           attributes: {
             'data-slot': 'carousel-next',
             if (!enabled) 'hidden': '',
@@ -941,7 +943,7 @@ class _Carousel extends State<SdkCarousel> {
               'data-disabled': '',
             },
           },
-          onClick: () => c.step(1),
+          onClick: c.canStep(1) ? () => c.step(1) : null,
           [.text(w.nextLabel)],
         ),
         div(

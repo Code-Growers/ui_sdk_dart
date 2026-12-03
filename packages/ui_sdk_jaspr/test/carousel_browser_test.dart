@@ -12,6 +12,63 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'viewport Tab stop follows focusable slide content and boundary buttons remain reachable',
+    (tester) async {
+      final changes = <int>[];
+      final c = CarouselController(
+        slideCount: 2,
+        onPageChange: (e) => changes.add(e.value),
+      );
+      tester.pumpComponent(
+        div(
+          attributes: {'style': 'width:200px'},
+          [
+            SdkCarousel(
+              id: 'stops',
+              label: 'Slides',
+              controller: c,
+              showPlay: false,
+              slideBuilder: (i) => i == 0
+                  ? div(id: 'first-content', [])
+                  : button([.text('Offscreen')]),
+            ),
+          ],
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      final view = el('stops-viewport');
+      expect(view.tabIndex, 0);
+      final first =
+          web.document.createElement('button') as web.HTMLButtonElement;
+      el('first-content').appendChild(first);
+      await pumpEventQueue();
+      expect(view.tabIndex, -1);
+      first.disabled = true;
+      await pumpEventQueue();
+      expect(view.tabIndex, 0);
+      first.disabled = false;
+      await pumpEventQueue();
+      expect(view.tabIndex, -1);
+      final previous = web.document.querySelector(
+        '[data-slot="carousel-previous"]',
+      ) as web.HTMLButtonElement;
+      previous.focus();
+      expect(web.document.activeElement, previous);
+      expect(previous.getAttribute('aria-disabled'), 'true');
+      c.setPlaying(true);
+      previous.click();
+      expect(changes, isEmpty);
+      expect(c.playing, true);
+      c.setPlaying(false);
+      first.remove();
+      await pumpEventQueue();
+      expect(view.tabIndex, 0);
+    },
+  );
+
   for (final measured in [false, true]) {
     testClient(
       'a responsive static carousel retains slide nodes and resumes after a held touch (measured=$measured)',

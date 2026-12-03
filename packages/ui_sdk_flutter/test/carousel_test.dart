@@ -5,6 +5,72 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'Tab enters the visible slide and visits disabled boundary controls',
+    (tester) async {
+      final before = FocusNode(), link = FocusNode();
+      addTearDown(before.dispose);
+      addTearDown(link.dispose);
+      final changes = <int>[];
+      final c = CarouselController(
+        slideCount: 2,
+        onPageChange: (e) => changes.add(e.value),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff000000),
+          builder: (_, _) => Column(
+            children: [
+              Focus(focusNode: before, child: const Text('Before')),
+              SdkCarousel(
+                label: 'Slides',
+                controller: c,
+                showPlay: false,
+                slideBuilder: (i) => Focus(
+                  focusNode: i == 0 ? link : null,
+                  child: Text('Link $i'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      before.requestFocus();
+      await tester.pump();
+      Future<void> tab() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+
+      await tab();
+      expect(link.hasPrimaryFocus, true);
+      await tab();
+      expect(
+        Focus.of(tester.element(find.text('Previous'))).hasPrimaryFocus,
+        true,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(changes, isEmpty);
+      await tab();
+      expect(Focus.of(tester.element(find.text('Next'))).hasPrimaryFocus, true);
+      await tab();
+      expect(
+        Focus.of(tester.element(find.text('Page 1'))).hasPrimaryFocus,
+        true,
+      );
+      link.canRequestFocus = false;
+      before.requestFocus();
+      await tester.pump();
+      await tab();
+      final viewport = Focus.of(tester.element(find.byType(PageView)));
+      expect(viewport.hasPrimaryFocus, true);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(changes, [1]);
+    },
+  );
+
   for (final measured in [false, true]) {
     testWidgets(
       'crossing a layout breakpoint retains slide content and releases a held touch (measured=$measured)',

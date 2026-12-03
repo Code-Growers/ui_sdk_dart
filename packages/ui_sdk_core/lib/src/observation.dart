@@ -455,6 +455,13 @@ class ObservationRegistry {
     if (expectation) return control._expect(step.arguments);
     if (!control._methods.containsKey(step.action))
       return AgentStatus.unavailable;
+    if (control.component == 'command' &&
+        step.action == 'run' &&
+        control._items != null) {
+      final run = control._commandRun(step);
+      if (run == null) return AgentStatus.refused;
+      step = run;
+    }
     if (control.confirm != null && allow == null)
       return AgentStatus.confirmationRequired;
     if (allow != null) {
@@ -586,6 +593,23 @@ class ObservedControl {
     final replace = _actions?.call()['setValue'];
     if (replace == null) return const {};
     return {'setValue': (args) => guard() ? replace(args) : false};
+  }
+
+  // Resolve the command before asking the app to approve it. A moving highlight
+  // or a renamed item must never redirect an approved run.
+  AgentStep? _commandRun(AgentStep step) {
+    if (step.arguments.length > 1) return null;
+    final input = step.arguments.firstOrNull;
+    final target = input ?? _read?.call()['value'];
+    if (target is! String) return null;
+    final items = _items?.call() ?? const <AgentItem>[];
+    final match = AgentItem.resolve(items, target);
+    if (match == null ||
+        match.disabled ||
+        input == null && match.value != target) {
+      return null;
+    }
+    return AgentStep(step.ref, step.action, [match.value]);
   }
 
   ({List<AgentItem> items, int more}) _itemPage({

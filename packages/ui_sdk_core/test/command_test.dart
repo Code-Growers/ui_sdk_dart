@@ -5,6 +5,85 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'runs resolve visible commands before approval and recheck the key',
+    () async {
+      const commands = [
+        CommandItem('a', 'Résumé'),
+        CommandItem('b', 'Other'),
+        CommandItem('c', 'Other'),
+        CommandItem('Other', 'Exact key'),
+        CommandItem('off', 'Disabled', disabled: true),
+        CommandItem(
+          'page',
+          'Page',
+          children: [CommandItem('nested', 'Nested')],
+        ),
+      ];
+      final ran = <String>[];
+      final command = CommandController(commands, onAction: ran.add);
+      final registry = ObservationRegistry();
+      command.bindObservation(
+        ValueObservationBinding<String?>(),
+        registry,
+        label: 'Tools',
+      );
+      Future<AgentStatus> act(String action, List<Object?> args) async =>
+          (await registry.act([AgentStep('Tools', action, args)])).status;
+      expect(await act('setValue', ['exact KEY']), AgentStatus.completed);
+      expect(command.active, 'Other');
+      for (final args in [
+        <Object?>[],
+        [null],
+        ['Other'],
+        ['resume'],
+      ]) {
+        final allow = Completer<bool>();
+        final expected = args.firstOrNull == 'resume' ? 'a' : 'Other';
+        command.highlight('Other');
+        final pending = registry.act(
+          [AgentStep('Tools', 'run', args)],
+          allow: (_, step) {
+            expect(step.arguments, [expected]);
+            return allow.future;
+          },
+        );
+        command.highlight('b');
+        allow.complete(true);
+        expect((await pending).status, AgentStatus.completed);
+        expect(ran.last, expected);
+      }
+      for (final input in [
+        'OTHER',
+        'Disabled',
+        'Nested',
+        'nested',
+        2,
+        ['a'],
+      ]) {
+        expect(await act('run', [input]), AgentStatus.refused);
+      }
+      for (final change in [
+        () => command.search('other'),
+        () => command.replaceItems([
+          const CommandItem('a', 'Disabled now', disabled: true),
+        ]),
+        () => command.replaceItems([const CommandItem('replacement', 'a')]),
+      ]) {
+        command.replaceItems(commands);
+        command.search('');
+        final allow = Completer<bool>();
+        final pending = registry.act([
+          AgentStep('Tools', 'run', ['resume']),
+        ], allow: (_, _) => allow.future);
+        change();
+        allow.complete(true);
+        expect((await pending).status, AgentStatus.refused);
+      }
+      expect(ran, ['Other', 'Other', 'Other', 'a']);
+    },
+  );
+
+  test(
     'agent setPages accepts one page and refuses malformed paths atomically',
     () async {
       final changes = <List<String>>[];

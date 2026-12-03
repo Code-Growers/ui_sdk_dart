@@ -6,6 +6,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('an observed command runs only while its result is shown', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    final selected = <String>[];
+    final command = CommandController(const [
+      CommandItem('new', 'New file'),
+      CommandItem('save', 'Save file'),
+    ], onAction: selected.add);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, _) => SdkObservationScope(
+          registry: registry,
+          child: SdkCommand(label: 'Tools', controller: command),
+        ),
+      ),
+    );
+    final step = AgentStep('Tools', 'run', ['NEW FILE']);
+    expect((await registry.act([step])).status, AgentStatus.completed);
+    command.search('save');
+    expect((await registry.act([step])).status, AgentStatus.refused);
+    expect(selected, ['new']);
+  });
+
   testWidgets('a visible empty message owns the live region during search', (
     tester,
   ) async {

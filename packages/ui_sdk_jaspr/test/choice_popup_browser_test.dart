@@ -11,6 +11,29 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('an observed command runs only while its result is shown', (
+    tester,
+  ) async {
+    final registry = ObservationRegistry();
+    final selected = <String>[];
+    final command = CommandController(const [
+      CommandItem('new', 'New file'),
+      CommandItem('save', 'Save file'),
+    ], onAction: selected.add);
+    tester.pumpComponent(
+      SdkObservationScope(
+        registry: registry,
+        child: SdkCommand(id: 'tools', label: 'Tools', controller: command),
+      ),
+    );
+    await pumpEventQueue();
+    final step = AgentStep('Tools', 'run', ['NEW FILE']);
+    expect((await registry.act([step])).status, AgentStatus.completed);
+    command.search('save');
+    expect((await registry.act([step])).status, AgentStatus.refused);
+    expect(selected, ['new']);
+  });
+
   testClient(
     'large Select snapshots report an option count and expose the options through queries',
     (tester) async {

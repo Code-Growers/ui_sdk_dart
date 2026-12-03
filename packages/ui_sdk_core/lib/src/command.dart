@@ -322,13 +322,24 @@ class CommandController with ControllerNotifications {
     ObservationRegistry? registry, {
     required String label,
   }) {
+    Iterable<AgentItem> choices() => results.map(
+      (item) => AgentItem(item.value, item.label, disabled: item.disabled),
+    );
     binding.bind(
       registry,
       this,
       component: 'command',
-      items: () => results.map(
-        (item) => AgentItem(item.value, item.label, disabled: item.disabled),
-      ),
+      items: choices,
+      normalizeValue: (input) {
+        if (input == null || input == active) return input;
+        if (input is String) {
+          final match = AgentItem.resolve(choices(), input);
+          if (match != null) return match.value;
+        }
+        throw const FormatException(
+          'Expected a command value or unique label.',
+        );
+      },
       key: 'value',
       action: 'setValue',
       read: () => active,
@@ -336,11 +347,14 @@ class CommandController with ControllerNotifications {
       label: label,
       locked: () => false,
       extraActions: () => {
-        'run': (args) => args.isEmpty
-            ? runAction()
-            : args.length == 1 && args.single is String
-            ? runAction(args.single as String)
-            : false,
+        'run': (args) {
+          final value = args.single;
+          if (value is! String ||
+              !results.any((item) => item.value == value && !item.disabled)) {
+            return false;
+          }
+          return runAction(value);
+        },
         'setQuery': (args) =>
             args.length == 1 &&
             args.single is String &&

@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:jaspr_test/client_test.dart';
@@ -9,6 +10,114 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'inline typing selects only the suffix and accepts caret navigation',
+    (tester) async {
+      final c = AutocompleteController(const [
+        SelectOption('id', 'Bravo'),
+        SelectOption('2', 'Brisk'),
+      ], inlineComplete: true);
+      tester.pumpComponent(
+        SdkAutocomplete(id: 'search', label: 'Search', controller: c),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('search-input') as web.HTMLInputElement;
+      editor.focus();
+      void edit(
+        String text,
+        String kind, {
+        int? caret,
+        bool composing = false,
+      }) {
+        editor.value = text;
+        editor.setSelectionRange(caret ?? text.length, caret ?? text.length);
+        editor.dispatchEvent(
+          web.InputEvent(
+            'input',
+            web.InputEventInit(
+              inputType: kind,
+              isComposing: composing,
+              bubbles: true,
+            ),
+          ),
+        );
+      }
+
+      void press(String key) => editor.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+        ),
+      );
+      edit('br', 'insertText');
+      await pumpEventQueue();
+      expect(editor.value, 'bravo');
+      expect([editor.selectionStart, editor.selectionEnd], [2, 5]);
+      press('ArrowDown');
+      await pumpEventQueue();
+      expect(editor.value, 'Brisk');
+      expect([editor.selectionStart, editor.selectionEnd], [2, 5]);
+      press('End');
+      press('Escape');
+      await pumpEventQueue();
+      expect(editor.value, 'Brisk');
+      for (final kind in ['deleteContentBackward', 'insertReplacementText']) {
+        edit('br', kind);
+        expect(editor.value, 'br');
+      }
+      edit('br', 'insertText', caret: 1);
+      expect(editor.value, 'br');
+      edit('br', 'insertCompositionText', composing: true);
+      expect(editor.value, 'br');
+      edit('b', 'insertText');
+      press('Escape');
+      await pumpEventQueue();
+      expect(editor.value, 'b');
+    },
+  );
+
+  testClient(
+    'controlled sheet selects the suffix when the owner accepts the text',
+    (tester) async {
+      String? requested;
+      final c = AutocompleteController(
+        const [SelectOption('one', 'Bravo')],
+        controlledValue: '',
+        inlineComplete: true,
+        openOnFocus: true,
+        onQueryChange: (event) => requested = event.value,
+      );
+      tester.pumpComponent(
+        SdkAutocomplete(
+          id: 'controlled',
+          label: 'Search',
+          controller: c,
+          presentation: PopupPresentation.sheet,
+        ),
+      );
+      await pumpEventQueue();
+      c.show();
+      await pumpEventQueue();
+      final editor = web.document.getElementById(
+        'controlled-sheet-input',
+      ) as web.HTMLInputElement;
+      editor.value = 'b';
+      editor.setSelectionRange(1, 1);
+      editor.dispatchEvent(
+        web.InputEvent(
+          'input',
+          web.InputEventInit(inputType: 'insertText', bubbles: true),
+        ),
+      );
+      expect(editor.value, '');
+      expect(requested, 'bravo');
+      c.syncValue(requested!);
+      await pumpEventQueue();
+      expect(editor.value, 'bravo');
+      expect([editor.selectionStart, editor.selectionEnd], [1, 5]);
+    },
+  );
   for (final presentation in [
     PopupPresentation.sheet,
     PopupPresentation.popover,

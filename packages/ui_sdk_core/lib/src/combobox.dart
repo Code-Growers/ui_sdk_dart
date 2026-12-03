@@ -115,11 +115,7 @@ abstract class SuggestionsController with ControllerNotifications {
     _options = next;
     optionsChanged(retained);
     if (!visible.any((o) => !blocked(o) && o.value == active)) {
-      _highlight(
-        isOpen && autoHighlight
-            ? visible.where((o) => !blocked(o)).firstOrNull?.value
-            : null,
-      );
+      _highlight(isOpen ? _typingHighlight : null);
     }
     notifyListeners();
   }
@@ -213,6 +209,10 @@ abstract class SuggestionsController with ControllerNotifications {
         .toList(growable: false);
   }
 
+  String? get _typingHighlight => autoHighlight
+      ? visible.where((o) => !blocked(o)).firstOrNull?.value
+      : null;
+
   void _highlight(String? key) {
     if (_active == key) return;
     _active = key;
@@ -236,12 +236,8 @@ abstract class SuggestionsController with ControllerNotifications {
     _queryRequest.sync(() {
       _query = _filterText = next;
       ownerTextChanged(next);
-      _source?.setQuery(next, composing: composing);
-      _highlight(
-        isOpen && autoHighlight
-            ? visible.where((o) => !blocked(o)).firstOrNull?.value
-            : null,
-      );
+      _source?.setQuery(_filterText, composing: composing);
+      _highlight(isOpen ? _typingHighlight : null);
       notifyListeners();
     });
   }
@@ -252,16 +248,16 @@ abstract class SuggestionsController with ControllerNotifications {
     if (disabled || readOnly || !_acceptText(text, SuggestionReason.input))
       return false;
     if (!_controlsQuery) _query = text;
-    _filterText = query;
-    _requestOpen(true, SuggestionReason.input);
-    _source?.setQuery(query, composing: composing);
-    _highlight(
-      autoHighlight
-          ? visible.where((o) => !blocked(o)).firstOrNull?.value
-          : null,
-    );
-    notifyListeners();
+    _finishEdit(query, composing);
     return true;
+  }
+
+  void _finishEdit(String typed, bool composing) {
+    _filterText = typed;
+    _requestOpen(true, SuggestionReason.input);
+    _source?.setQuery(typed, composing: composing);
+    _highlight(_typingHighlight);
+    notifyListeners();
   }
 
   void show() {
@@ -319,11 +315,7 @@ abstract class SuggestionsController with ControllerNotifications {
     if (!_controlsQuery) _query = text;
     _filterText = query;
     _source?.setQuery(query);
-    _highlight(
-      isOpen && autoHighlight
-          ? visible.where((o) => !blocked(o)).firstOrNull?.value
-          : null,
-    );
+    _highlight(isOpen ? _typingHighlight : null);
     notifyListeners();
     return true;
   }
@@ -431,13 +423,17 @@ abstract class SuggestionsController with ControllerNotifications {
       move(step.delta, edge: step.edge);
       return true;
     }
-    return _handleEditorAction(key, alt: alt);
+    return _handleEditorAction(key, alt: alt, shift: shift);
   }
 
-  bool _handleEditorAction(String key, {required bool alt}) {
+  bool _handleEditorAction(
+    String key, {
+    required bool alt,
+    required bool shift,
+  }) {
     if (!isOpen) return false;
     if (key == 'Escape' || alt && key == 'ArrowUp') {
-      dismiss(escape: true);
+      dismiss(escape: key == 'Escape');
       return true;
     }
     if (key == 'Tab') {
@@ -712,7 +708,11 @@ class ComboboxController extends SuggestionsController {
   }
 
   @override
-  bool _handleEditorAction(String key, {required bool alt}) {
+  bool _handleEditorAction(
+    String key, {
+    required bool alt,
+    required bool shift,
+  }) {
     if (key == 'Enter' &&
         (isOpen || multiple && allowCustomValue && query.trim().isNotEmpty)) {
       final highlighted = active;
@@ -739,7 +739,7 @@ class ComboboxController extends SuggestionsController {
     }
     if (key == 'Backspace' && multiple && query.isEmpty && selected.isNotEmpty)
       return remove(selected.last);
-    return super._handleEditorAction(key, alt: alt);
+    return super._handleEditorAction(key, alt: alt, shift: shift);
   }
 }
 
@@ -777,18 +777,21 @@ class AutocompleteController extends SuggestionsController {
   final void Function(String text)? onSubmit;
   late final String _initial;
   @override
-  Object? get formValue => _typed;
+  String get formValue => query;
   @override
-  bool get hasValue => _typed.isNotEmpty;
+  bool get hasValue => query.isNotEmpty;
   @override
   bool applyValue(Object? next) =>
-      next is String && (next == _typed || setQuery(next) && _typed == next);
+      next is String && (next == query || setQuery(next) && query == next);
   @override
   bool setQuery(String text) {
-    final before = _typed;
+    final previousRequest = _requestedCompletion;
+    final previousText = _typed;
+    _requestedCompletion = null;
     if (!_controlsQuery) _typed = text;
     if (super.setQuery(text)) return true;
-    _typed = before;
+    _requestedCompletion = previousRequest;
+    _typed = previousText;
     return false;
   }
 
@@ -800,30 +803,102 @@ class AutocompleteController extends SuggestionsController {
   }
 
   @override
-  void ownerTextChanged(String next) => _typed = next;
+  void ownerTextChanged(String next) {
+    final request = _requestedCompletion;
+    _typed = request != null && request.value == next ? request.prefix : next;
+    _filterText = _typed;
+    if (request?.value != next) _requestedCompletion = null;
+  }
+
   void syncValue(String next) => syncQuery(next);
   String _typed = '';
+  ({String value, String prefix})? _requestedCompletion;
+
+  /// UTF-16 offset where the suggested suffix begins in the displayed value.
+  int? get completionStart {
+    if (!isOpen || !inlineComplete || query == _typed) return null;
+    return foldText(query).startsWith(foldText(_typed))
+        ? _typed.length.clamp(0, query.length)
+        : query.length;
+  }
+
+  SelectOption? _prefixMatch(String text, Iterable<SelectOption> rows) {
+    final prefix = foldText(text);
+    if (prefix.isEmpty) return null;
+    return rows
+        .where((o) => !blocked(o) && foldText(o.label).startsWith(prefix))
+        .firstOrNull;
+  }
+
+  @override
+  String? get _typingHighlight {
+    if (_filterText.isEmpty) return null;
+    if (!inlineComplete) return super._typingHighlight;
+    final rows = visible;
+    return (_prefixMatch(_filterText, rows) ??
+            rows.where((o) => !blocked(o)).firstOrNull)
+        ?.value;
+  }
+
+  bool _setEditorValue(String value, String prefix, SuggestionReason reason) {
+    final before = _requestedCompletion;
+    _requestedCompletion = (value: value, prefix: prefix);
+    if (!_acceptText(value, reason)) {
+      _requestedCompletion = before;
+      return false;
+    }
+    if (!_controlsQuery) _query = value;
+    if (query == value) _typed = prefix;
+    return true;
+  }
+
   @override
   List<String> get selected => const [];
   @override
-  String get textOnDismiss => _typed;
+  String get textOnDismiss => query;
   @override
-  bool edit(String text, {bool composing = false}) {
-    final before = _typed;
-    if (!_controlsQuery) _typed = text;
-    if (!super.edit(text, composing: composing)) {
-      _typed = before;
-      return false;
+  void dismiss({
+    bool escape = false,
+    bool imperative = false,
+    SuggestionReason reason = SuggestionReason.dismiss,
+  }) {
+    if (escape &&
+        isOpen &&
+        query != _typed &&
+        _setEditorValue(_typed, _typed, SuggestionReason.dismiss)) {
+      notifyListeners();
     }
+    super.dismiss(escape: escape, imperative: imperative, reason: reason);
+  }
+
+  @override
+  void afterDismiss() {
+    _typed = query;
+    _requestedCompletion = null;
+  }
+
+  @override
+  bool edit(
+    String text, {
+    bool composing = false,
+    bool insertionAtEnd = false,
+  }) {
+    if (disabled || readOnly) return false;
+    final match = inlineComplete && insertionAtEnd && !composing
+        ? _prefixMatch(text, visible)
+        : null;
+    final value = match != null && match.label.length > text.length
+        ? text + match.label.substring(text.length)
+        : text;
+    if (!_setEditorValue(value, text, SuggestionReason.input)) return false;
+    _finishEdit(_typed, composing);
     return true;
   }
 
   @override
   void navigated(SelectOption option) {
-    if (inlineComplete &&
-        _acceptText(option.label, SuggestionReason.navigate) &&
-        !_controlsQuery)
-      _query = option.label;
+    if (inlineComplete)
+      _setEditorValue(option.label, _typed, SuggestionReason.navigate);
   }
 
   @override
@@ -832,27 +907,41 @@ class AutocompleteController extends SuggestionsController {
     if (option == null ||
         blocked(option) ||
         readOnly ||
-        !_acceptText(option.label, SuggestionReason.choose))
+        !_setEditorValue(option.label, option.label, SuggestionReason.choose))
       return false;
-    if (!_controlsQuery) _typed = _query = option.label;
     _highlight(null);
     _requestOpen(false, SuggestionReason.choose);
     _filterText = '';
     if (submitOnSelect) {
       _submitRequest++;
-      onSubmit?.call(_typed);
+      onSubmit?.call(query);
     }
     notifyListeners();
     return true;
   }
 
   @override
-  bool _handleEditorAction(String key, {required bool alt}) {
+  bool _handleEditorAction(
+    String key, {
+    required bool alt,
+    required bool shift,
+  }) {
+    if (isOpen &&
+        inlineComplete &&
+        _typed != query &&
+        !shift &&
+        (key == 'ArrowRight' || key == 'End')) {
+      _requestedCompletion = null;
+      _typed = _filterText = query;
+      _source?.setQuery(query);
+      _highlight(_typingHighlight);
+      notifyListeners();
+    }
     if (!disabled && !readOnly && key == 'Enter' && active == null) {
       dismiss();
       onSubmit?.call(query);
       return onSubmit != null;
     }
-    return super._handleEditorAction(key, alt: alt);
+    return super._handleEditorAction(key, alt: alt, shift: shift);
   }
 }

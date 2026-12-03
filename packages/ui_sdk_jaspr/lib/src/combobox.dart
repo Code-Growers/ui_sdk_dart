@@ -19,6 +19,16 @@ import 'package:universal_web/web.dart' as web;
 import 'controller_view.dart';
 import 'primitive.dart' show SdkObservationScope;
 
+void _syncCompletion(
+  AutocompleteController controller,
+  web.HTMLInputElement input,
+) {
+  if (input.value != controller.query) input.value = controller.query;
+  if (controller.completionStart case final start?) {
+    input.setSelectionRange(start, controller.query.length);
+  }
+}
+
 class SdkCombobox extends StatelessComponent {
   const SdkCombobox({
     super.key,
@@ -122,8 +132,23 @@ class SdkCombobox extends StatelessComponent {
       events: {
         'input': (e) {
           final input = e.currentTarget as web.HTMLInputElement;
-          c.edit(input.value, composing: isComposingInput(e));
-          if (input.value != c.query) input.value = c.query;
+          if (c is AutocompleteController) {
+            final kind = e.isA<web.InputEvent>()
+                ? (e as web.InputEvent).inputType
+                : '';
+            c.edit(
+              input.value,
+              composing: isComposingInput(e),
+              insertionAtEnd:
+                  kind.startsWith('insert') &&
+                  kind != 'insertReplacementText' &&
+                  input.selectionEnd == input.value.length,
+            );
+            _syncCompletion(c, input);
+          } else {
+            c.edit(input.value, composing: isComposingInput(e));
+            if (input.value != c.query) input.value = c.query;
+          }
         },
         'compositionend': (e) =>
             c.edit((e.currentTarget as web.HTMLInputElement).value),
@@ -151,6 +176,9 @@ class SdkCombobox extends StatelessComponent {
           )) {
             k.preventDefault();
             k.stopPropagation();
+            if (c is AutocompleteController) {
+              _syncCompletion(c, k.currentTarget as web.HTMLInputElement);
+            }
             if (c.active case final key?)
               context.binding.addPostFrameCallback(() {
                 web.document
@@ -175,7 +203,7 @@ class SdkCombobox extends StatelessComponent {
         required: required,
         requiredMessage: requiredMessage,
         presentation: presentation,
-        builder: (sheet, editorKey) => div(
+        builder: (sheet, editorKey, mirrorKey) => div(
           id: id,
           attributes: {'data-suggestions': ''},
           [
@@ -201,6 +229,7 @@ class SdkCombobox extends StatelessComponent {
               keepMounted: keepMounted,
               label: label,
               onDismiss: (reason) => c.dismiss(
+                escape: reason == PopupReason.escapeKey,
                 reason: reason == PopupReason.anchorHidden
                     ? SuggestionReason.anchorHidden
                     : SuggestionReason.dismiss,
@@ -226,7 +255,8 @@ class SdkCombobox extends StatelessComponent {
               arrowPadding: arrowPadding,
               children: [
                 if (header case final head?) head,
-                if (isModal(sheet) && c.isOpen) editor(true, sheet),
+                if (isModal(sheet) && c.isOpen)
+                  editor(true, sheet, key: mirrorKey),
                 div(
                   id: '$id-list',
                   attributes: {
@@ -362,6 +392,7 @@ class _SuggestionForm extends StatefulComponent {
   final Component Function(
     bool sheet,
     GlobalNodeKey<web.HTMLInputElement> editorKey,
+    GlobalNodeKey<web.HTMLInputElement> mirrorKey,
   )
   builder;
   final PopupPresentation presentation;
@@ -371,6 +402,8 @@ class _SuggestionForm extends StatefulComponent {
 
 class _SuggestionFormState extends State<_SuggestionForm> {
   final editorKey = GlobalNodeKey<web.HTMLInputElement>();
+  final mirrorKey = GlobalNodeKey<web.HTMLInputElement>();
+  (web.HTMLInputElement?, web.HTMLInputElement?, String, int?)? _completion;
   final observation = ValueObservationBinding<Object?>();
   bool wasOpen = false;
   late bool sheet = component.presentation == PopupPresentation.sheet;
@@ -392,9 +425,20 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   }
 
   web.HTMLInputElement? get input => editorKey.currentNode;
-  void validity() {
+  void syncEditors() {
     if (!mounted) return;
     final c = component.controller;
+    if (c is AutocompleteController && c.inlineComplete) {
+      final mirror = mirrorKey.currentNode;
+      final next = (input, mirror, c.query, c.completionStart);
+      if (_completion != next) {
+        _completion = next;
+        if (c.completionStart != null) {
+          if (input case final anchor?) _syncCompletion(c, anchor);
+          if (mirror != null) _syncCompletion(c, mirror);
+        }
+      }
+    }
     input?.setCustomValidity(
       component.required && !c.hasValue && !c.disabled && !c.readOnly
           ? component.requiredMessage
@@ -409,7 +453,7 @@ class _SuggestionFormState extends State<_SuggestionForm> {
       final c = component.controller;
       c.reset();
       input?.value = c.query;
-      validity();
+      syncEditors();
     });
   }).toJS;
   @override
@@ -430,7 +474,7 @@ class _SuggestionFormState extends State<_SuggestionForm> {
 
   @override
   Component build(BuildContext context) {
-    if (kIsWeb) context.binding.addPostFrameCallback(validity);
+    if (kIsWeb) context.binding.addPostFrameCallback(syncEditors);
     component.controller.bindObservation(
       observation,
       SdkObservationScope.of(context, placement: observation),
@@ -441,6 +485,6 @@ class _SuggestionFormState extends State<_SuggestionForm> {
       resolveSections: () => nativeObservationSections(input),
       unavailable: () => kIsWeb && !canUsePopupTrigger(input),
     );
-    return component.builder(sheet, editorKey);
+    return component.builder(sheet, editorKey, mirrorKey);
   }
 }

@@ -4,6 +4,61 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('inline typing selects the suffix in the text editor', (
+    tester,
+  ) async {
+    final c = AutocompleteController(const [
+      SelectOption('one', 'Bravo'),
+      SelectOption('two', 'Brisk'),
+    ], inlineComplete: true);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff222222),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 250,
+              child: SdkAutocomplete(label: 'Search', controller: c),
+            ),
+          ),
+        ),
+      ),
+    );
+    final field = find.byType(EditableText);
+    await tester.showKeyboard(field);
+    void edit(String text) => tester.testTextInput.updateEditingValue(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      ),
+    );
+    edit('br');
+    await tester.pumpAndSettle();
+    final editor = tester.widget<EditableText>(field).controller;
+    expect(editor.text, 'bravo');
+    expect(
+      editor.selection,
+      const TextSelection(baseOffset: 2, extentOffset: 5),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(editor.text, 'Brisk');
+    expect(
+      editor.selection,
+      const TextSelection(baseOffset: 2, extentOffset: 5),
+    );
+    edit('br');
+    await tester.pump();
+    expect(editor.text, 'br');
+    edit('bri');
+    await tester.pump();
+    expect(editor.text, 'brisk');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(editor.text, 'bri');
+  });
+
   for (final presentation in [
     PopupPresentation.sheet,
     PopupPresentation.popover,

@@ -121,6 +121,20 @@ class _ComboboxState extends State<SdkCombobox> {
   }
 
   bool wasComposing = false;
+  bool insertionAtEnd = false;
+  late final completionFormatter = TextInputFormatter.withFunction((old, next) {
+    final selection = old.selection;
+    insertionAtEnd =
+        next.composing.isCollapsed &&
+        old.composing.isCollapsed &&
+        next.selection.isCollapsed &&
+        next.selection.end == next.text.length &&
+        selection.isValid &&
+        selection.end == old.text.length &&
+        next.text.length > selection.start &&
+        next.text.startsWith(old.text.substring(0, selection.start));
+    return next;
+  });
   void fieldChanged() {
     final range = field.value.composing;
     final composing = range.isValid && !range.isCollapsed;
@@ -139,13 +153,25 @@ class _ComboboxState extends State<SdkCombobox> {
     });
   }
 
+  (String, int?)? _lastCompletion;
   void sync() {
     focus.canRequestFocus = !c.disabled;
-    if (field.text != c.query)
-      field.value = TextEditingValue(
-        text: c.query,
-        selection: TextSelection.collapsed(offset: c.query.length),
-      );
+    final model = c;
+    final start = model is AutocompleteController
+        ? model.completionStart
+        : null;
+    final selection = TextSelection(
+      baseOffset: start ?? c.query.length,
+      extentOffset: c.query.length,
+    );
+    final completion = (c.query, start);
+    if (field.text != c.query ||
+        start != null &&
+            completion != _lastCompletion &&
+            field.selection != selection) {
+      field.value = TextEditingValue(text: c.query, selection: selection);
+    }
+    _lastCompletion = completion;
     if (c.isOpen != portal.isShowing) {
       if (c.isOpen) {
         sheet = popupPresentsAsSheet(context, widget.presentation);
@@ -182,6 +208,8 @@ class _ComboboxState extends State<SdkCombobox> {
         field.value.composing.isValid && !field.value.composing.isCollapsed)
       return KeyEventResult.ignored;
     final k = {
+      LogicalKeyboardKey.arrowRight: 'ArrowRight',
+      LogicalKeyboardKey.end: 'End',
       LogicalKeyboardKey.pageUp: 'PageUp',
       LogicalKeyboardKey.pageDown: 'PageDown',
       LogicalKeyboardKey.keyN: 'n',
@@ -215,8 +243,19 @@ class _ComboboxState extends State<SdkCombobox> {
       cursorColor: const Color(0xff222222),
       backgroundCursorColor: const Color(0xff888888),
       readOnly: c.readOnly || c.disabled,
+      inputFormatters: c is AutocompleteController
+          ? [completionFormatter]
+          : null,
       onChanged: (s) {
-        if (!c.edit(s, composing: wasComposing)) sync();
+        final model = c;
+        final accepted = model is AutocompleteController
+            ? model.edit(
+                s,
+                composing: wasComposing,
+                insertionAtEnd: insertionAtEnd,
+              )
+            : model.edit(s, composing: wasComposing);
+        if (!accepted) sync();
       },
       onSubmitted: (_) => c.handleKey('Enter'),
     );

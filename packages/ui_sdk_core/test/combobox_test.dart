@@ -8,6 +8,66 @@ const items = [
 ];
 void main() {
   test(
+    'inline edits retain the typed prefix for search and select the suffix',
+    () {
+      final c = AutocompleteController(const [
+        SelectOption('x', 'X café'),
+        SelectOption('off', 'Cannot', disabled: true),
+        SelectOption('c', 'Café'),
+        SelectOption('ca', 'Camera'),
+      ], inlineComplete: true);
+      c.edit('ca', insertionAtEnd: true);
+      expect(c.query, 'café');
+      expect(c.formValue, 'café');
+      expect(c.completionStart, 2);
+      expect(c.active, 'c');
+      expect(c.visible.map((o) => o.value), ['x', 'off', 'c', 'ca']);
+      c.handleKey('ArrowDown');
+      expect(c.query, 'Camera');
+      expect(c.completionStart, 2);
+      c.handleKey('End', shift: true);
+      c.handleKey('Escape');
+      expect(c.query, 'ca');
+      expect(c.completionStart, null);
+      c.edit('ca', insertionAtEnd: true);
+      expect(c.handleKey('ArrowRight'), false);
+      c.handleKey('Escape');
+      expect(c.query, 'café');
+      c.edit('ca', composing: true, insertionAtEnd: true);
+      expect(c.query, 'ca');
+      c.edit('c', insertionAtEnd: false);
+      expect(c.query, 'c');
+      c.edit('ca', insertionAtEnd: true);
+      c.dismiss();
+      expect(c.query, 'café');
+    },
+  );
+
+  test('an inline completion follows controlled acceptance and veto', () {
+    late AutocompleteController c;
+    var veto = true;
+    c = AutocompleteController(
+      const [SelectOption('id', 'Bravo')],
+      controlledValue: '',
+      inlineComplete: true,
+      onQueryChange: (event) {
+        c.syncValue(event.value);
+        if (veto) event.cancel();
+      },
+    );
+    expect(c.edit('br', insertionAtEnd: true), false);
+    expect(c.query, '');
+    expect(c.isOpen, false);
+    veto = false;
+    c.edit('br', insertionAtEnd: true);
+    expect(c.query, 'bravo');
+    expect(c.completionStart, 2);
+    c.syncValue('owner');
+    expect(c.completionStart, null);
+    expect(c.visible, isEmpty);
+  });
+
+  test(
     'chip order survives source replacement and determines Backspace and form values',
     () {
       const rows = [

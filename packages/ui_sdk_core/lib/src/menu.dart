@@ -295,49 +295,57 @@ class SdkMenuController with ControllerNotifications {
 
   /// Opens the menu and shares one close result across callers. A supplied
   /// payload can also update an existing opening without changing its trigger.
+  /// A cancelled [signal] skips the request. Cancelling it while open requests
+  /// an imperative close, which the owner can veto.
   Future<MenuResult> show({
     Object? payload = _MenuPayload.absent,
     AnchorBox? anchor,
+    PopupOpenSignal? signal,
     MenuFocus? focus,
     bool last = false,
     bool focusPopup = false,
   }) {
-    if (_disposed) {
+    if (_disposed || signal?.cancelled == true) {
       return popupResultFuture(
         Future.value((
-          reason: MenuReason.unmount,
-          source: currentChangeSource,
+          reason: _disposed ? MenuReason.unmount : MenuReason.imperative,
+          source: _disposed ? currentChangeSource : ChangeSource.programmatic,
           value: null,
         )),
       );
     }
     final session = _closeResult ??= Completer<MenuResult>();
-    final future = popupResultFuture(session.future);
-    if (_disclosureRequest.isRequesting) return future;
-    final target = _menuFocus(focus, last, focusPopup);
-    if (open || _requestedFocus != null) {
-      if (!identical(payload, _MenuPayload.absent) &&
-          _changePayload(payload, MenuReason.imperative) &&
-          anchor != null) {
-        _anchor = anchor;
-      }
-      if (open) {
-        _hoverOpened = false;
-        _requestFocus(target);
+    if (!_disclosureRequest.isRequesting) {
+      final target = _menuFocus(focus, last, focusPopup);
+      if (open || _requestedFocus != null) {
+        if (!identical(payload, _MenuPayload.absent) &&
+            _changePayload(payload, MenuReason.imperative) &&
+            anchor != null) {
+          _anchor = anchor;
+        }
+        if (open) {
+          _hoverOpened = false;
+          _requestFocus(target);
+        } else {
+          _requestedFocus = (target: target, hover: false);
+        }
+        notifyListeners();
       } else {
-        _requestedFocus = (target: target, hover: false);
+        _requestOpenChange(
+          true,
+          reason: MenuReason.imperative,
+          focus: target,
+          anchor: anchor,
+          payload: identical(payload, _MenuPayload.absent) ? null : payload,
+        );
       }
-      notifyListeners();
-      return future;
     }
-    _requestOpenChange(
-      true,
-      reason: MenuReason.imperative,
-      focus: target,
-      anchor: anchor,
-      payload: identical(payload, _MenuPayload.absent) ? null : payload,
+    return popupSessionResult(
+      session,
+      signal: signal,
+      requestClose: () =>
+          withChangeSource(ChangeSource.programmatic, () => close()),
     );
-    return future;
   }
 
   /// Supplies a return value to callers awaiting [show].

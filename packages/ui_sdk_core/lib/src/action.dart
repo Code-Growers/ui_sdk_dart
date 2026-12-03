@@ -7,6 +7,43 @@ Future<T> popupResultFuture<T>(Future<T> result) {
   return result;
 }
 
+/// A one-shot cancellation signal for imperative popup openings.
+class PopupOpenSignal {
+  final _requests = <Object, void Function()>{};
+  bool _cancelled = false;
+  bool get cancelled => _cancelled;
+
+  /// Requests a close from each opening still using this signal.
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    final requests = _requests.values.toList();
+    _requests.clear();
+    for (final request in requests) {
+      request();
+    }
+  }
+
+  void _watch<T>(Completer<T> session, void Function() requestClose) {
+    if (_cancelled || session.isCompleted || _requests.containsKey(session))
+      return;
+    _requests[session] = Zone.current.bindCallbackGuarded(() {
+      if (!session.isCompleted) requestClose();
+    });
+    session.future.then<void>((_) => _requests.remove(session));
+  }
+}
+
+/// Associates cancellation with the shared result of this particular opening.
+Future<T> popupSessionResult<T>(
+  Completer<T> session, {
+  required PopupOpenSignal? signal,
+  required void Function() requestClose,
+}) {
+  signal?._watch(session, requestClose);
+  return popupResultFuture(session.future);
+}
+
 /// A popup result settles when the user closes a surface opened by the
 /// action. A button stays available while that surface is open.
 bool awaitsAction(Object? result) =>

@@ -5,6 +5,79 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'cancelled menu requests leave focus, payload and other openings alone',
+    () async {
+      final requests = <bool>[];
+      final c = SdkMenuController(const [
+        MenuEntry('a', 'A'),
+        MenuEntry('b', 'B'),
+      ], onOpenChange: (e) => requests.add(e.value));
+      final expired = PopupOpenSignal()..cancel();
+      expect((await c.show(signal: expired)).reason, MenuReason.imperative);
+      expect(requests, isEmpty);
+      final old = PopupOpenSignal();
+      final first = c.show(signal: old, payload: 'first');
+      c.close();
+      final live = PopupOpenSignal();
+      final next = withChangeSource(
+        ChangeSource.keyboard,
+        () => c.show(signal: live, payload: 'second'),
+      );
+      old.cancel();
+      final skipped = c.show(
+        signal: expired,
+        focus: MenuFocus.last,
+        payload: 'ignored',
+      );
+      expect(skipped, isNot(same(next)));
+      expect((c.open, c.active, c.payload), (true, 'a', 'second'));
+      expect(awaitsAction(next), isFalse);
+      live.cancel();
+      expect(c.open, isFalse);
+      expect(await next, (
+        reason: MenuReason.imperative,
+        source: ChangeSource.programmatic,
+        value: null,
+      ));
+      expect((await first).reason, MenuReason.imperative);
+      expect(requests, [true, false, true, false]);
+      c.dispose();
+    },
+  );
+
+  test(
+    'menu opening signals share a session and go through the owner on close',
+    () async {
+      var veto = true;
+      final requests = <bool>[];
+      final c = SdkMenuController(
+        const [],
+        controlledOpen: false,
+        onOpenChange: (e) {
+          requests.add(e.value);
+          if (!e.value && veto) e.cancel();
+        },
+      );
+      final first = PopupOpenSignal(), second = PopupOpenSignal();
+      final result = c.show(signal: first);
+      c.syncOpen(true);
+      expect(c.show(signal: first), same(result));
+      expect(c.show(signal: second), same(result));
+      first.cancel();
+      first.cancel();
+      expect(requests, [true, false]);
+      expect(c.open, isTrue);
+      veto = false;
+      second.cancel();
+      expect(requests, [true, false, false]);
+      expect(c.open, isTrue);
+      c.syncOpen(false);
+      expect((await result).reason, MenuReason.imperative);
+      c.dispose();
+    },
+  );
+
+  test(
     'an open menu moves only for an accepted payload or trigger takeover',
     () async {
       const AnchorBox first = (x: 10, y: 20, width: 30, height: 40);

@@ -10,6 +10,49 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'disabled menu commands take keyboard focus and refuse activation',
+    (tester) async {
+      var calls = 0;
+      final menu = SdkMenuController(const [
+        MenuEntry('undo', 'Undo'),
+        MenuEntry('divider', '', kind: MenuEntryKind.separator),
+        MenuEntry('redo', 'Redo', disabled: true, kind: MenuEntryKind.checkbox),
+        MenuEntry('next', 'Next'),
+      ], onAction: (_) => calls++);
+      tester.pumpComponent(
+        SdkMenu(id: 'commands', label: 'Edit', controller: menu),
+      );
+      await pumpEventQueue();
+      (web.document.getElementById('commands-trigger') as web.HTMLElement)
+          .click();
+      await pumpEventQueue();
+      Future<void> key(String name) async {
+        web.document.activeElement!.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: name, bubbles: true),
+          ),
+        );
+        await pumpEventQueue();
+      }
+
+      await key('ArrowDown');
+      final redo = web.document.activeElement!;
+      expect(redo.textContent, 'Redo');
+      expect(redo.getAttribute('aria-disabled'), 'true');
+      expect(redo.hasAttribute('data-disabled'), isTrue);
+      await key('Enter');
+      (redo as web.HTMLElement).click();
+      await pumpEventQueue();
+      expect(menu.open, isTrue);
+      expect(menu.checked(menu.items[2]), isFalse);
+      expect(calls, 0);
+      await key('ArrowDown');
+      expect(web.document.activeElement?.textContent, 'Next');
+    },
+  );
+
+  testClient(
     'crossing a sibling trigger toward the popup preserves the menu until the pointer rests',
     (tester) async {
       final bar = MenubarController([

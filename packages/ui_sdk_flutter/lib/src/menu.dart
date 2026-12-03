@@ -372,7 +372,11 @@ class _Menu extends State<SdkMenu> {
                                           ),
                                           onEnter: (_) {
                                             if (!c.path.contains(e.id) &&
-                                                c.address(depth, e.id))
+                                                c.address(
+                                                  depth,
+                                                  e.id,
+                                                  focusOnly: true,
+                                                ))
                                               c.hover(e.id);
                                           },
                                           onExit: (_) => c.cancelHover(),

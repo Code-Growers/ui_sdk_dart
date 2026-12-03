@@ -83,7 +83,7 @@ class SdkMenuController with ControllerNotifications {
     }
 
     register(entries);
-    if (open) _active = _enabled.firstOrNull?.id;
+    if (open) _active = _focusable.firstOrNull?.id;
   }
   Object? _activeTrigger, _payload;
   Object? get activeTrigger => _activeTrigger;
@@ -178,10 +178,12 @@ class SdkMenuController with ControllerNotifications {
       depth == 0 ? entries : _byId[_path[depth - 1]]!.children;
 
   /// Restores the addressed ancestor level before interacting with a sibling.
-  bool address(int depth, String id) {
+  bool address(int depth, String id, {bool focusOnly = false}) {
     if (!open || depth < 0 || depth > _path.length) return false;
     final item = itemsAt(depth).where((entry) => entry.id == id).firstOrNull;
-    if (item == null || item.disabled || item.kind == MenuEntryKind.separator)
+    if (item == null ||
+        item.disabled && !focusOnly ||
+        item.kind == MenuEntryKind.separator)
       return false;
     if (depth == _path.length) return true;
     _timer?.cancel();
@@ -197,8 +199,10 @@ class SdkMenuController with ControllerNotifications {
       : _checks.contains(e.id);
   bool pending(String id) => _actions[id]?.pending ?? false;
   Object? error(String id) => _actions[id]?.error;
+  Iterable<MenuEntry> get _focusable =>
+      items.where((entry) => entry.kind != MenuEntryKind.separator);
   Iterable<MenuEntry> get _enabled =>
-      items.where((e) => e.kind != MenuEntryKind.separator && !e.disabled);
+      _focusable.where((entry) => !entry.disabled);
   final _disclosureRequest = ChangeRequest();
   final _openingGuards = <bool Function()>{};
 
@@ -261,14 +265,14 @@ class SdkMenuController with ControllerNotifications {
     _path.clear();
     _prefix = '';
     _active = value && !hover
-        ? (last ? _enabled.lastOrNull : _enabled.firstOrNull)?.id
+        ? (last ? _focusable.lastOrNull : _focusable.firstOrNull)?.id
         : null;
     notifyListeners();
     if (!value && !_open) _activeTrigger = null;
   }
 
   void highlight(String id) {
-    if (!open || _active == id || !_enabled.any((e) => e.id == id)) return;
+    if (!open || _active == id || !_focusable.any((e) => e.id == id)) return;
     _timer?.cancel();
     _active = id;
     notifyListeners();
@@ -278,13 +282,15 @@ class SdkMenuController with ControllerNotifications {
   void hover(String id) {
     highlight(id);
     _timer?.cancel();
-    if (_active == id && _byId[id]?.kind == MenuEntryKind.submenu)
+    if (_active == id &&
+        _byId[id]?.kind == MenuEntryKind.submenu &&
+        !_byId[id]!.disabled)
       _timer = Timer(hoverDelay, () => enter(id));
   }
 
   void cancelHover() => _timer?.cancel();
   void move(int delta) {
-    final items = _enabled.toList();
+    final items = _focusable.toList();
     if (!open || items.isEmpty) return;
     final current = items.indexWhere((e) => e.id == active);
     if (current < 0) {
@@ -298,7 +304,7 @@ class SdkMenuController with ControllerNotifications {
   }
 
   void edge(bool last) {
-    final e = last ? _enabled.lastOrNull : _enabled.firstOrNull;
+    final e = last ? _focusable.lastOrNull : _focusable.firstOrNull;
     if (e != null) highlight(e.id);
   }
 
@@ -313,8 +319,8 @@ class SdkMenuController with ControllerNotifications {
     _typed = now;
     _prefix += foldText(key);
     final search = _prefix.split('').toSet().length == 1 ? _prefix[0] : _prefix;
-    final items = _enabled.toList(),
-        index = _enabled.toList().indexWhere((e) => e.id == active);
+    final items = _focusable.toList(),
+        index = items.indexWhere((e) => e.id == active);
     for (var step = 1; step <= items.length; step++) {
       final e = items[(index + step) % items.length];
       if (foldText(e.label).startsWith(search)) {
@@ -330,7 +336,7 @@ class SdkMenuController with ControllerNotifications {
     _timer?.cancel();
     _path.add(id);
     _prefix = '';
-    _active = _enabled.firstOrNull?.id;
+    _active = _focusable.firstOrNull?.id;
     notifyListeners();
     return true;
   }

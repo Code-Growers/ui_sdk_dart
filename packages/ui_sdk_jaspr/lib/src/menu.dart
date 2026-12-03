@@ -669,6 +669,7 @@ class _Menu extends State<SdkMenu> {
               },
               'tabindex': '-1',
               'aria-disabled': (e.disabled || c.pending(e.id)).toString(),
+              if (e.disabled) 'data-disabled': '',
               if (e.kind == MenuEntryKind.checkbox ||
                   e.kind == MenuEntryKind.radio)
                 'aria-checked': c.checked(e).toString(),
@@ -684,7 +685,8 @@ class _Menu extends State<SdkMenu> {
             },
             events: {
               'pointerenter': (_) {
-                if (!c.path.contains(e.id) && c.address(depth, e.id))
+                if (!c.path.contains(e.id) &&
+                    c.address(depth, e.id, focusOnly: true))
                   c.hover(e.id);
               },
               'click': (_) {

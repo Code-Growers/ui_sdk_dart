@@ -182,6 +182,11 @@ void main() {
         },
       );
       c.setOpen(true);
+      expect(c.active, 'off');
+      await c.choose();
+      expect(c.open, isTrue);
+      expect(c.path, isEmpty);
+      c.move(1);
       expect(c.active, 'more');
       await c.choose();
       expect(c.active, 'check');

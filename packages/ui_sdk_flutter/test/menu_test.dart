@@ -8,6 +8,44 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'disabled menu commands stay in keyboard traversal without running',
+    (tester) async {
+      var calls = 0;
+      final menu = SdkMenuController(const [
+        MenuEntry('undo', 'Undo'),
+        MenuEntry('divider', '', kind: MenuEntryKind.separator),
+        MenuEntry('redo', 'Redo', disabled: true, kind: MenuEntryKind.checkbox),
+        MenuEntry('next', 'Next'),
+      ], onAction: (_) => calls++);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkMenu(label: 'Edit', controller: menu),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(menu.active, 'redo');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.tap(find.text('Redo'));
+      await tester.pumpAndSettle();
+      expect(menu.open, isTrue);
+      expect(menu.checked(menu.items[2]), isFalse);
+      expect(calls, 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(menu.active, 'next');
+    },
+  );
+
+  testWidgets(
     'a menubar trigger crossed on the way to the panel opens only after pointer rest',
     (tester) async {
       final bar = MenubarController([

@@ -2,7 +2,7 @@ import 'disclosure_panel.dart';
 import 'fieldset_state.dart';
 import 'dom_tree.dart' show activeElementInTree, elementInTree, hasTreeFocus;
 import 'dom_observation.dart'
-    show observationRootName, nativeObservationSections;
+    show nativeAccessibleName, observationRootName, nativeObservationSections;
 import 'virtual_list.dart';
 
 import 'package:jaspr/dom.dart';
@@ -51,6 +51,16 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
   final clock = Stopwatch()..start();
   TreeController get c => component.controller;
   String id(String v) => '${component.id}-${Uri.encodeComponent(v)}';
+  String labelForSearch(String value) {
+    final root = observationRoot.currentNode;
+    final label = root == null
+        ? null
+        : elementInTree(root, '${id(value)}:label') as web.HTMLElement?;
+    return label == null
+        ? c.item(value).label
+        : nativeAccessibleName(label).replaceAll(RegExp(r'\s+'), ' ');
+  }
+
   void focus() {
     final active = c.active, root = observationRoot.currentNode;
     if (active != null && root != null)
@@ -182,6 +192,9 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
             modifier: k.ctrlKey || k.metaKey,
             rtl: web.window.getComputedStyle(root).direction == 'rtl',
             elapsed: clock.elapsed,
+            labelForSearch: component.rowBuilder == null
+                ? null
+                : labelForSearch,
           )) {
             k.preventDefault();
             k.stopPropagation();

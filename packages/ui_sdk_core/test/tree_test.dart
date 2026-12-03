@@ -3,6 +3,35 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'tree typeahead searches whole prefixes and gives Space back after 500 ms',
+    () {
+      final tree = TreeController([
+        TreeItem('c', 'Current'),
+        TreeItem('apple', 'Apple'),
+        TreeItem('aa', ' Åarhus '),
+        TreeItem('j', 'New Jersey'),
+        TreeItem('y', 'New York'),
+      ], checkable: true);
+      for (final (ms, key, active) in [
+        (0, 'a', 'apple'),
+        (10, 'a', 'aa'),
+        (20, 'a', 'apple'),
+        (600, 'n', 'j'),
+        (610, 'e', 'j'),
+        (620, 'w', 'j'),
+        (630, ' ', 'j'),
+        (640, 'y', 'y'),
+      ]) {
+        expect(tree.key(key, elapsed: Duration(milliseconds: ms)), true);
+        expect(tree.active, active);
+      }
+      expect(tree.checked, isEmpty);
+      tree.key(' ', elapsed: const Duration(milliseconds: 1140));
+      expect(tree.checked, ['y']);
+    },
+  );
+
+  test(
     'recursive expansion preserves sibling branches, follows new children and honors vetoes',
     () {
       final changes = <TreeReason>[];

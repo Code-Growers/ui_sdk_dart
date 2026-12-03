@@ -10,6 +10,38 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient('typeahead follows rendered labels and skips hidden hints', (
+    tester,
+  ) async {
+    final tree = TreeController([
+      TreeItem('a', 'First'),
+      TreeItem('b', 'Second'),
+    ]);
+    tester.pumpComponent(
+      SdkTree(
+        id: 'search-tree',
+        label: 'Places',
+        controller: tree,
+        rowBuilder: (node) => span([
+          span(attributes: {'aria-hidden': 'true'}, [.text('Shortcut')]),
+          .text(node.value == 'a' ? 'Paris' : 'Zürich'),
+        ]),
+      ),
+    );
+    await pumpEventQueue();
+    final row = web.document.getElementById('search-tree-a') as web.HTMLElement;
+    row.focus();
+    row.dispatchEvent(
+      web.KeyboardEvent(
+        'keydown',
+        web.KeyboardEventInit(key: 'z', bubbles: true),
+      ),
+    );
+    await pumpEventQueue();
+    expect(tree.active, 'b');
+    expect(web.document.activeElement?.id, 'search-tree-b');
+  });
+
   testClient(
     'disabled fieldsets preserve optional row focus and exempt the first legend',
     (tester) async {

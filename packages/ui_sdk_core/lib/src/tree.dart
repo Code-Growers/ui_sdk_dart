@@ -1,5 +1,5 @@
 import 'agent_string_list.dart';
-import 'text_match.dart';
+import 'typeahead.dart';
 import 'virtualizer.dart';
 import 'dart:async';
 import 'change_request.dart';
@@ -358,8 +358,7 @@ class TreeController with ControllerNotifications {
   Map<String, CheckState> _states = {};
   String? _active, _current, _anchor;
   Set<String>? _rangeBase;
-  String _prefix = '';
-  Duration? _lastKey;
+  final _typeahead = Typeahead();
   String? get active => _active;
   String? get current => _current;
   List<String> get selected => List.unmodifiable(_selected);
@@ -870,7 +869,8 @@ class TreeController with ControllerNotifications {
     bool Function()? stillFocused,
     bool shift = false,
     bool modifier = false,
-    Duration elapsed = Duration.zero,
+    Duration? elapsed,
+    String Function(String value)? labelForSearch,
   }) {
     final v = active;
     final inactive = disabled || fieldsetDisabled;
@@ -889,6 +889,7 @@ class TreeController with ControllerNotifications {
     }
     if (modifier && (key == forward || key == backward)) return false;
     final stops = _stops, at = stops.indexOf(v);
+    final now = _typeahead.time(elapsed);
     String? target;
     if (key == 'ArrowUp' || key == 'ArrowDown') {
       target =
@@ -919,7 +920,10 @@ class TreeController with ControllerNotifications {
       }
       target = _ancestors(v).where(stops.contains).firstOrNull;
     } else if (inactive &&
-        (key == '*' || key == 'Enter' || key == ' ' || modifier)) {
+        (key == '*' ||
+            key == 'Enter' ||
+            key == ' ' && !_typeahead.active(now) ||
+            modifier)) {
       return false;
     } else if (key == '*') {
       setExpanded({
@@ -935,7 +939,7 @@ class TreeController with ControllerNotifications {
     } else if (key == 'Enter' && !modifier) {
       press(v, shift: shift, modifier: modifier);
       return true;
-    } else if (key == ' ') {
+    } else if (key == ' ' && !_typeahead.active(now)) {
       if (checkable) {
         toggleCheck(v);
       } else if (mode != TreeMode.none) {
@@ -955,21 +959,13 @@ class TreeController with ControllerNotifications {
       );
       return true;
     } else if (!modifier && key.runes.length == 1) {
-      final letter = foldText(key),
-          continuing =
-              _lastKey != null &&
-              elapsed - _lastKey! < const Duration(milliseconds: 700);
-      final cycle = continuing && _prefix == letter;
-      _prefix = continuing && !cycle ? _prefix + letter : letter;
-      _lastKey = elapsed;
-      for (var i = 0; i < stops.length; i++) {
-        final k =
-            stops[(at + (continuing && !cycle ? 0 : 1) + i) % stops.length];
-        if (foldText(item(k).label).startsWith(_prefix)) {
-          target = k;
-          break;
-        }
-      }
+      target = _typeahead.search(
+        key,
+        stops,
+        at,
+        labelForSearch ?? (v) => item(v).label,
+        now,
+      );
     } else {
       return false;
     }

@@ -1,0 +1,230 @@
+import 'dart:math' as math;
+
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+/// Visible viewport and on-screen keyboard measurements in CSS pixels.
+typedef ViewportState = ({
+  int keyboard,
+  int keyboardInset,
+  int width,
+  int height,
+  int offsetTop,
+  int offsetLeft,
+  double scale,
+  ({int top, int right, int bottom, int left}) safeArea,
+});
+
+typedef _Size = ({
+  double width,
+  double height,
+  double offsetTop,
+  double offsetLeft,
+  double scale,
+  int layoutHeight,
+});
+typedef _Listener = void Function(_Size size, int keyboard, String event);
+
+_Size _measure(web.Window view) {
+  final visual = view.visualViewport;
+  return (
+    width: visual?.width ?? view.innerWidth.toDouble(),
+    height: visual?.height ?? view.innerHeight.toDouble(),
+    offsetTop: visual?.offsetTop ?? 0,
+    offsetLeft: visual?.offsetLeft ?? 0,
+    scale: visual?.scale ?? 1,
+    layoutHeight: view.innerHeight,
+  );
+}
+
+// DOM constructors belong to their window. A field in an iframe still counts.
+extension type _FocusTarget(JSObject _) implements JSObject {
+  external String? get tagName;
+}
+
+bool _keyboardField(web.EventTarget? target) {
+  if (target == null || _FocusTarget(target).tagName == null) return false;
+  var element = target as web.HTMLElement;
+  while (element.shadowRoot?.activeElement != null) {
+    element = element.shadowRoot!.activeElement! as web.HTMLElement;
+  }
+  if (element.isContentEditable || element.matches('textarea,iframe'))
+    return true;
+  if (element.tagName != 'INPUT') return false;
+  return !const {
+    'button',
+    'checkbox',
+    'color',
+    'file',
+    'hidden',
+    'image',
+    'radio',
+    'range',
+    'reset',
+    'submit',
+  }.contains((element as web.HTMLInputElement).type);
+}
+
+final _pageZoom = Expando<double>();
+
+int _inset(web.Window view, _Size size, int keyboard) {
+  final covered = math.max(
+    0.0,
+    size.layoutHeight - size.offsetTop - size.height,
+  );
+  if ((size.height - size.layoutHeight).abs() <= 1)
+    _pageZoom[view] = size.scale;
+  if (keyboard > 0) return math.min(covered, keyboard).round();
+  return size.scale > (_pageZoom[view] ?? 1) + .01 ? 0 : covered.round();
+}
+
+class _KeyboardViewport {
+  _KeyboardViewport(this.view) {
+    keyboard = _height(_measure(view));
+    view.visualViewport?.addEventListener('resize', event);
+    view.visualViewport?.addEventListener('scroll', event);
+    view.addEventListener('resize', event);
+    view.document.addEventListener('focusin', event);
+    view.document.addEventListener('focusout', event);
+  }
+
+  static final _windows = <web.Window, _KeyboardViewport>{};
+  final web.Window view;
+  final listeners = <_Listener>{};
+  late int keyboard;
+  double beforeWidth = 0, beforeHeight = 0;
+
+  int _height(_Size now, [web.Event? event]) {
+    final width = now.width * now.scale, height = now.height * now.scale;
+    final moving =
+        event?.type == 'focusout' &&
+        _keyboardField((event as web.FocusEvent).relatedTarget);
+    if (!moving && !_keyboardField(view.document.activeElement)) {
+      if (event?.type.startsWith('focus') != true) {
+        beforeWidth = width;
+        beforeHeight = height;
+      }
+      return 0;
+    }
+    if ((width - beforeWidth).abs() > 1) {
+      beforeWidth = width;
+      beforeHeight = now.layoutHeight * now.scale;
+    }
+    return math.max(0, ((beforeHeight - height) / now.scale).round());
+  }
+
+  late final event = ((web.Event e) {
+    final size = _measure(view);
+    keyboard = _height(size, e);
+    for (final notify in listeners.toList()) {
+      if (listeners.contains(notify)) notify(size, keyboard, e.type);
+    }
+  }).toJS;
+
+  static void Function() follow(web.Window view, _Listener listener) {
+    final source = _windows.putIfAbsent(view, () => _KeyboardViewport(view));
+    source.listeners.add(listener);
+    void stop() {
+      if (!source.listeners.remove(listener) || source.listeners.isNotEmpty)
+        return;
+      _windows.remove(view);
+      view.visualViewport?.removeEventListener('resize', source.event);
+      view.visualViewport?.removeEventListener('scroll', source.event);
+      view.removeEventListener('resize', source.event);
+      view.document.removeEventListener('focusin', source.event);
+      view.document.removeEventListener('focusout', source.event);
+    }
+
+    try {
+      listener(_measure(view), source.keyboard, '');
+    } catch (_) {
+      stop();
+      rethrow;
+    }
+    return stop;
+  }
+}
+
+/// Follow the visual viewport on [element]. Writes CSS viewport variables and
+/// calls [onChange] initially and whenever the measured state changes.
+/// Call the returned function to release the binding.
+void Function() bindViewport(
+  web.HTMLElement element, {
+  void Function(ViewportState state)? onChange,
+}) {
+  final doc = element.ownerDocument, view = doc?.defaultView;
+  if (doc == null || view == null || doc.body == null) return () {};
+  final probe = doc.createElement('div') as web.HTMLElement;
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.cssText =
+      'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;'
+      'padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+  doc.body!.appendChild(probe);
+  ({int top, int right, int bottom, int left}) readSafeArea() {
+    final style = view.getComputedStyle(probe);
+    int pixels(String css) =>
+        (double.tryParse(css.replaceFirst('px', '')) ?? 0).round();
+    return (
+      top: pixels(style.paddingTop),
+      right: pixels(style.paddingRight),
+      bottom: pixels(style.paddingBottom),
+      left: pixels(style.paddingLeft),
+    );
+  }
+
+  var safe = readSafeArea();
+  ViewportState? previous;
+  void write(String key, int px) {
+    final value = '${px}px';
+    if (element.style.getPropertyValue(key) != value)
+      element.style.setProperty(key, value);
+  }
+
+  void clear() {
+    probe.remove();
+    for (final key in [
+      '--keyboard-inset',
+      '--visual-viewport-width',
+      '--visual-viewport-height',
+      '--visual-viewport-top',
+    ]) {
+      element.style.removeProperty(key);
+    }
+    element.removeAttribute('data-keyboard');
+  }
+
+  late final void Function() stop;
+  try {
+    stop = _KeyboardViewport.follow(view, (size, keyboard, event) {
+      if (event == 'resize') safe = readSafeArea();
+      final state = (
+        keyboard: keyboard,
+        keyboardInset: _inset(view, size, keyboard),
+        width: size.width.round(),
+        height: size.height.round(),
+        offsetTop: size.offsetTop.round(),
+        offsetLeft: size.offsetLeft.round(),
+        scale: size.scale,
+        safeArea: safe,
+      );
+      write('--keyboard-inset', state.keyboardInset);
+      write('--visual-viewport-width', state.width);
+      write('--visual-viewport-height', state.height);
+      write('--visual-viewport-top', state.offsetTop);
+      element.toggleAttribute('data-keyboard', keyboard > 0);
+      if (state == previous) return;
+      previous = state;
+      onChange?.call(state);
+    });
+  } catch (_) {
+    clear();
+    rethrow;
+  }
+  var active = true;
+  return () {
+    if (!active) return;
+    active = false;
+    stop();
+    clear();
+  };
+}

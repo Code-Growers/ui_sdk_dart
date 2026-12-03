@@ -8,6 +8,76 @@ const items = [
 ];
 void main() {
   test(
+    'retained multi-select queries reuse their loaded page after reopening',
+    () async {
+      for (final keep in [true, false]) {
+        final requests = <String>[];
+        final source = AsyncOptions<SelectOption>((text, _) {
+          requests.add(text);
+          return OptionsPage(items);
+        }, debounce: Duration.zero);
+        final c = ComboboxController(items, multiple: true, keepQuery: keep)
+          ..bindSource(source);
+        c.edit('Ch');
+        await Future<void>.delayed(Duration.zero);
+        c.choose('c');
+        c.dismiss();
+        c.show();
+        await Future<void>.delayed(Duration.zero);
+        expect(requests, keep ? ['Ch'] : ['Ch', '']);
+        expect(source.query, c.filterQuery);
+        c.dispose();
+      }
+    },
+  );
+  test(
+    'multiple combobox retains its query and matching rows across a close',
+    () {
+      for (final keep in [false, true]) {
+        final c = ComboboxController(items, multiple: true, keepQuery: keep);
+        c.edit('Al');
+        c.choose('a');
+        expect(c.query, keep ? 'Al' : '');
+        c.edit('Ch');
+        c.dismiss();
+        expect(c.query, keep ? 'Ch' : '');
+        c.pressTrigger(highlightLast: false);
+        expect(
+          c.visible.map((row) => row.value),
+          keep ? ['c'] : ['a', 'b', 'c'],
+        );
+        expect(c.active, keep ? 'c' : 'a');
+        c.handleKey('Escape');
+        c.show();
+        expect(c.filterQuery, keep ? 'Ch' : '');
+        c.reset();
+        expect(c.query, isEmpty);
+        expect(c.filterQuery, isEmpty);
+      }
+    },
+  );
+
+  test(
+    'a controlled multiple query remains the filter until its owner clears it',
+    () {
+      final changes = <String>[];
+      final c = ComboboxController(
+        items,
+        multiple: true,
+        controlledQuery: 'Ch',
+        onQueryChange: (event) => changes.add(event.value),
+      );
+      c.show();
+      expect(c.visible.single.value, 'c');
+      c.dismiss();
+      expect(changes, ['']);
+      c.show();
+      expect(c.visible.single.value, 'c');
+      c.syncQuery('');
+      expect(c.visible, items);
+    },
+  );
+  test(
     'deleting a single label clears its value and only Escape restores it',
     () {
       final changes = <ListboxReason>[];

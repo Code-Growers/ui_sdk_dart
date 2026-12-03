@@ -307,11 +307,18 @@ abstract class SuggestionsController with ControllerNotifications {
     }
   }
 
+  void _syncPopupFilter() {
+    _filterText = multiple ? query : '';
+    final source = _source;
+    if (multiple && source != null && source.query != query)
+      source.setQuery(query);
+  }
+
   void _applyTriggerHighlight() {
     final last = _highlightLastOnOpen;
     if (last == null || !isOpen) return;
     _highlightLastOnOpen = null;
-    _filterText = '';
+    _syncPopupFilter();
     final enabled = visible.where((option) => !blocked(option));
     _highlight((last ? enabled.lastOrNull : enabled.firstOrNull)?.value);
   }
@@ -319,7 +326,7 @@ abstract class SuggestionsController with ControllerNotifications {
   void _show(SuggestionReason reason, {bool? highlightLast}) {
     if (_open || disabled || readOnly) return;
     if (!_requestOpen(true, reason, highlightLast: highlightLast)) return;
-    _filterText = '';
+    _syncPopupFilter();
     if (highlightLast == null) _highlight(null);
     _applyTriggerHighlight();
     notifyListeners();
@@ -359,7 +366,7 @@ abstract class SuggestionsController with ControllerNotifications {
         : SuggestionReason.dismiss;
     if (_acceptText(text, reason) && !_controlsQuery) _query = text;
     _highlight(null);
-    _filterText = '';
+    _syncPopupFilter();
   }
 
   void afterDismiss() {}
@@ -667,8 +674,8 @@ class ComboboxController extends SuggestionsController {
     if (known.length != _selection.options.length)
       _selection.replaceOptions(known.values);
     setValue(_initial);
-    if (!_controlsQuery) _query = textOnDismiss;
-    _filterText = '';
+    if (!_controlsQuery) _query = multiple ? '' : textOnDismiss;
+    _syncPopupFilter();
     _highlight(null);
     notifyListeners();
   }
@@ -696,8 +703,9 @@ class ComboboxController extends SuggestionsController {
   @override
   List<String> get selected => _selection.value;
   @override
-  String get textOnDismiss =>
-      multiple ? '' : selectedOptions.firstOrNull?.label ?? '';
+  String get textOnDismiss => multiple
+      ? (keepQuery ? query : '')
+      : selectedOptions.firstOrNull?.label ?? '';
   @override
   bool blocked(SelectOption o) =>
       super.blocked(o) ||
@@ -778,7 +786,7 @@ class ComboboxController extends SuggestionsController {
     final visibleText = multiple && keepQuery ? query : textOnDismiss;
     if (_acceptText(visibleText, SuggestionReason.choose) && !_controlsQuery)
       _query = visibleText;
-    _filterText = multiple ? _query : '';
+    _syncPopupFilter();
     _highlight(null);
     return true;
   }
@@ -817,7 +825,7 @@ class ComboboxController extends SuggestionsController {
     _dirty = false;
     if (!_controlsQuery)
       _query = controlled && !multiple ? textOnDismiss : text;
-    _filterText = multiple ? text : '';
+    _syncPopupFilter();
     if (!multiple) _requestOpen(false, SuggestionReason.choose);
     _highlight(null);
     notifyListeners();

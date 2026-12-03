@@ -42,6 +42,67 @@ Future<void> nextFrame() {
 }
 
 void main() {
+  for (final usePointer in [false, true]) {
+    testClient(
+      'outline supports nesting a branch below a collapsed row (pointer=$usePointer)',
+      (tester) async {
+        final changes = <TreeReorderChange>[];
+        final c = TreeReorderController(
+          initial: [
+            (key: 'parent', depth: 0),
+            (key: 'hidden', depth: 1),
+            (key: 'branch', depth: 0),
+            (key: 'child', depth: 1),
+          ],
+          visible: (k) => k != 'hidden',
+          onChange: changes.add,
+        );
+        tester.pumpComponent(
+          SdkReorderTree(
+            id: 'outline',
+            label: 'Outline',
+            controller: c,
+            preview: usePointer,
+            itemBuilder: (k) =>
+                div(attributes: {'style': 'height:40px'}, [.text(k)]),
+          ),
+        );
+        await nextFrame();
+        expect(row('parent').getAttribute('aria-expanded'), 'false');
+        expect(
+          web.document.querySelector('[data-reorder-item="hidden"]'),
+          isNull,
+        );
+        final el = row('branch')..focus();
+        if (usePointer) {
+          final r = el.getBoundingClientRect();
+          final x = r.left.round() + 4, y = r.top.round() + 8;
+          pointer(el, 'pointerdown', x, y);
+          pointer(web.document, 'pointermove', x + 26, y);
+          await nextFrame();
+          expect(
+            web.document
+                .querySelector('[data-drag-preview]')
+                ?.getAttribute('data-drag-count'),
+            '2',
+          );
+          pointer(web.document, 'pointerup', x + 26, y);
+        } else {
+          press(el, ' ');
+          press(el, 'ArrowRight');
+          press(el, 'Enter');
+        }
+        await nextFrame();
+        expect(changes.single.place, (parent: 'parent', index: 1));
+        expect(row('branch').getAttribute('aria-level'), '2');
+        expect(row('child').getAttribute('aria-level'), '3');
+        expect(row('branch').getAttribute('aria-setsize'), '2');
+        expect(row('branch').getAttribute('aria-posinset'), '2');
+        expect(row('branch').style.paddingInlineStart, '24px');
+        expect(web.document.activeElement, row('branch'));
+      },
+    );
+  }
   testClient(
     'keyboard and imperative group moves retain focus on their originating control',
     (tester) async {

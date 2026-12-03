@@ -8,6 +8,13 @@ import 'reorder.dart';
 typedef TreeReorderRow = ({String key, int depth});
 typedef TreePlace = ({String? parent, int index});
 
+typedef TreeRowPosition = ({
+  int depth,
+  int position,
+  int total,
+  bool? expanded,
+});
+
 /// Returns the first index after the entire branch rooted at [index].
 int subtreeEnd(List<TreeReorderRow> rows, int index) {
   final depth = rows[index].depth;
@@ -28,7 +35,7 @@ TreePlace treePlaceOf(List<TreeReorderRow> rows, int index) {
   return (parent: null, index: sibling);
 }
 
-class TreeReorderDraft {
+class TreeReorderDraft implements SortableDraft {
   const TreeReorderDraft._(this.key, this.keys, this.rows, this.pointer);
   final String key;
   final List<String> keys;
@@ -50,7 +57,7 @@ class TreeReorderChange
   final ActionDetails details;
 }
 
-class TreeReorderMessage {
+class TreeReorderMessage implements SortableMessage {
   const TreeReorderMessage(
     this.type,
     this.key,
@@ -157,16 +164,63 @@ _Anchor? _anchor(
 
 /// Reorders a flat, pre-order outline. Depth is zero at the root.
 /// Pass [visible] when the renderer omits descendants of collapsed branches.
-class TreeReorderController with ControllerNotifications {
+class TreeReorderController extends SortableController<TreeReorderMessage> {
   TreeReorderController({
     required Iterable<TreeReorderRow> initial,
     this.maxDepth,
+    this.indent = 24,
     this.visible,
     this.disabled,
     this.onChange,
     this.controlled = false,
-  }) : _value = _snapshot(initial);
+  }) : assert(indent > 0 && indent < double.infinity),
+       _value = _snapshot(initial);
   final int Function()? maxDepth;
+  final double indent;
+  @override
+  ReorderOrientation get orientation => ReorderOrientation.vertical;
+  @override
+  List<String> get order => [
+    for (final row in rows)
+      if (visible?.call(row.key) != false) row.key,
+  ];
+
+  /// Positions among siblings and disclosure state for rendered outline rows.
+  Map<String, TreeRowPosition> get positions {
+    final path = <String>[];
+    final counts = <String?, int>{};
+    final parentOf = <String, String?>{}, positionOf = <String, int>{};
+    final expanded = <String, bool>{};
+    for (final row in rows) {
+      path.length = row.depth;
+      final parent = path.lastOrNull;
+      parentOf[row.key] = parent;
+      positionOf[row.key] = counts.update(
+        parent,
+        (n) => n + 1,
+        ifAbsent: () => 1,
+      );
+      if (parent != null)
+        expanded[parent] =
+            expanded[parent] == true || visible?.call(row.key) != false;
+      path.add(row.key);
+    }
+    return {
+      for (final row in rows)
+        row.key: (
+          depth: row.depth,
+          position: positionOf[row.key]!,
+          total: counts[parentOf[row.key]]!,
+          expanded: expanded[row.key],
+        ),
+    };
+  }
+
+  @override
+  bool placePointer(int slot, double sideways, {bool rtl = false}) => place(
+    slot,
+    _aim + (((rtl ? -sideways : sideways) / indent) + 0.5).floor(),
+  );
   final bool Function(String key)? visible, disabled;
   final void Function(TreeReorderChange change)? onChange;
   final bool controlled;
@@ -383,6 +437,7 @@ class TreeReorderController with ControllerNotifications {
     String key,
     String pressed, {
     bool rtl = false,
+    int columns = 1,
     ActionInput input = const ActionInput(),
   }) {
     final held = draft;

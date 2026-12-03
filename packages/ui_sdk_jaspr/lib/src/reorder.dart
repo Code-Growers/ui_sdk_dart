@@ -14,8 +14,49 @@ import 'input_source.dart';
 
 /// Render a sortable list or wrapping grid. Space or Enter picks up and drops
 /// a row. Arrow keys move the held block, and Escape puts it back.
-class SdkReorderList extends StatefulComponent {
+class SdkReorderList extends _SortableList<ReorderMessage, ReorderController> {
   const SdkReorderList({
+    super.key,
+    required super.id,
+    required super.label,
+    required super.controller,
+    required super.itemBuilder,
+    super.handleSelector,
+    super.layoutBuilder,
+    super.itemLabel,
+    super.message,
+    super.preview,
+    super.autoScroll,
+    super.scrollInset,
+  });
+}
+
+/// A sortable outline with a drag handle or whole-row pickup. Moving a row
+/// carries its descendants and sideways dragging changes its nesting level.
+class SdkReorderTree
+    extends _SortableList<TreeReorderMessage, TreeReorderController> {
+  const SdkReorderTree({
+    super.key,
+    required super.id,
+    required super.label,
+    required super.controller,
+    required super.itemBuilder,
+    super.handleSelector,
+    super.layoutBuilder,
+    super.itemLabel,
+    super.message,
+    super.preview,
+    super.autoScroll,
+    super.scrollInset,
+  });
+}
+
+abstract class _SortableList<
+  M extends SortableMessage,
+  C extends SortableController<M>
+>
+    extends StatefulComponent {
+  const _SortableList({
     super.key,
     required this.id,
     required this.label,
@@ -30,33 +71,34 @@ class SdkReorderList extends StatefulComponent {
     this.scrollInset,
   });
   final String id, label;
-  final ReorderController controller;
+  final C controller;
   final Component Function(String key) itemBuilder;
   final Component Function(List<Component> rows)? layoutBuilder;
   final String Function(String key)? itemLabel;
-  final String Function(ReorderMessage message, String label)? message;
+  final String Function(M message, String label)? message;
 
   /// Restricts drag initiation to descendants matching this CSS selector.
   final String? handleSelector;
   final bool preview, autoScroll;
   final ViewportPadding? Function(web.Element scroller)? scrollInset;
   @override
-  State<SdkReorderList> createState() => _ReorderState();
+  State<_SortableList<M, C>> createState() => _ReorderState<M, C>();
 }
 
-class _ReorderState extends State<SdkReorderList> {
-  ReorderController get c => component.controller;
+class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
+    extends State<_SortableList<M, C>> {
+  C get c => component.controller;
   final rows = <String, GlobalNodeKey<web.HTMLElement>>{};
   web.HTMLElement? row(String key) => rows[key]?.currentNode;
   String? focused, pressed;
-  ReorderController? dragOwner;
+  C? dragOwner;
   late CanvasPoint origin, pointer, offset;
   web.PointerEvent? lastMove;
   DragPreview? preview;
   SdkDragAutoScroller? scroll;
   int? frame;
   bool started = false, tabbing = false;
-  ReorderMessage? heard;
+  M? heard;
   late final drag = DomDragSession(move: move, end: end, thresholded: true);
 
   Iterable<CanvasRect> boxes({bool stationary = false}) sync* {
@@ -83,11 +125,15 @@ class _ReorderState extends State<SdkReorderList> {
       if (event != null && !identical(event, heard)) {
         heard = event;
         final el = row(event.key);
-        final label =
-            component.itemLabel?.call(event.key) ??
-            typeaheadLabel(el, event.key);
+        String name(String key) =>
+            component.itemLabel?.call(key) ?? typeaheadLabel(row(key), key);
+        final label = name(event.key);
+        final parent = event is TreeReorderMessage ? event.parent : null;
+        final description = event is TreeReorderMessage && parent != null
+            ? event.describe(label, name(parent))
+            : event.describe(label);
         announce(
-          component.message?.call(event, label) ?? event.describe(label),
+          component.message?.call(event, label) ?? description,
           priority: AnnouncePriority.assertive,
           document: el?.ownerDocument,
         );
@@ -206,15 +252,17 @@ class _ReorderState extends State<SdkReorderList> {
     final node = pressed == null ? null : row(pressed!);
     if (node == null || !started || c.draft?.key != pressed) return;
     final rtl = web.window.getComputedStyle(node).direction == 'rtl';
-    c.moveTo(
+    c.placePointer(
       reorderDropIndex(
         boxes(stationary: true),
         pointer,
         c.orientation,
         rtl: rtl,
       ),
+      pointer.x - origin.x,
+      rtl: rtl,
     );
-    if (preview == null) {
+    if (preview == null && c is! TreeReorderController) {
       void translate() {
         final el = row(pressed ?? '');
         if (!started || el == null) return;
@@ -275,7 +323,7 @@ class _ReorderState extends State<SdkReorderList> {
   }
 
   @override
-  void didUpdateComponent(SdkReorderList old) {
+  void didUpdateComponent(_SortableList<M, C> old) {
     super.didUpdateComponent(old);
     if (old.controller != c) {
       old.controller.removeListener(changed);
@@ -302,12 +350,21 @@ class _ReorderState extends State<SdkReorderList> {
     if (!present.contains(focused) || c.disabled?.call(focused!) == true) {
       focused = order.where((key) => c.disabled?.call(key) != true).firstOrNull;
     }
+    final tree = c is TreeReorderController ? c as TreeReorderController : null;
+    final positions = tree?.positions;
     final items = [
       for (final key in order)
         div(
           key: rows.putIfAbsent(key, GlobalNodeKey.new),
           attributes: {
-            'role': 'listitem',
+            'role': tree == null ? 'listitem' : 'treeitem',
+            if (positions?[key] case final position?) ...{
+              'aria-level': '${position.depth + 1}',
+              'aria-posinset': '${position.position}',
+              'aria-setsize': '${position.total}',
+              if (position.expanded != null)
+                'aria-expanded': '${position.expanded}',
+            },
             'data-reorder-item': key,
             'tabindex': focused == key ? '0' : '-1',
             if (c.disabled?.call(key) == true) 'aria-disabled': 'true',
@@ -317,7 +374,7 @@ class _ReorderState extends State<SdkReorderList> {
             if (component.itemLabel != null)
               'aria-label': component.itemLabel!(key),
             'style':
-                '${component.handleSelector == null ? 'touch-action:none;' : ''}translate:var(--drag-x,0px) var(--drag-y,0px)',
+                '${component.handleSelector == null ? 'touch-action:none;' : ''}${tree == null ? '' : 'padding-inline-start:${positions![key]!.depth * tree.indent}px;'}translate:var(--drag-x,0px) var(--drag-y,0px)',
           },
           events: {
             'focusin': (_) {
@@ -332,7 +389,7 @@ class _ReorderState extends State<SdkReorderList> {
     return div(
       id: component.id,
       attributes: {
-        'role': 'list',
+        'role': tree == null ? 'list' : 'tree',
         'aria-label': component.label,
         if (component.layoutBuilder == null &&
             c.orientation != ReorderOrientation.vertical)

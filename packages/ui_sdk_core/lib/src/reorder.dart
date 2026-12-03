@@ -9,7 +9,75 @@ enum ReorderReason { drag, moveKey, imperative }
 
 enum ReorderEvent { grab, move, drop, cancel }
 
-class ReorderMessage {
+abstract interface class SortableMessage {
+  String get key;
+  String describe(String label);
+}
+
+abstract interface class SortableDraft {
+  String get key;
+  List<String> get keys;
+  bool get pointer;
+}
+
+/// Shared renderer contract for list, grid and outline reorder gestures.
+abstract class SortableController<M extends SortableMessage>
+    with ControllerNotifications {
+  List<String> get order;
+  ReorderOrientation get orientation;
+  bool Function(String key)? get disabled;
+  SortableDraft? get draft;
+  M? get message;
+  bool grab(String key, {bool pointer = false});
+  bool drop({ActionInput input = const ActionInput()});
+  bool cancel();
+  bool handleKey(
+    String key,
+    String pressed, {
+    bool rtl = false,
+    int columns = 1,
+    ActionInput input = const ActionInput(),
+  });
+  bool placePointer(int slot, double sideways, {bool rtl = false});
+
+  int? _keyIndex(String pressed, int index, int last, bool rtl, int columns) {
+    final stride = orientation == ReorderOrientation.grid && columns > 0
+        ? columns
+        : 1;
+    return switch (pressed) {
+      'Home' => 0,
+      'End' => last,
+      'ArrowDown' when orientation != ReorderOrientation.horizontal =>
+        index + stride,
+      'ArrowUp' when orientation != ReorderOrientation.horizontal =>
+        index - stride,
+      'ArrowRight' when orientation != ReorderOrientation.vertical =>
+        index + (rtl ? -1 : 1),
+      'ArrowLeft' when orientation != ReorderOrientation.vertical =>
+        index + (rtl ? 1 : -1),
+      _ => null,
+    };
+  }
+
+  /// Roving focus for adapters that own their list's tab stop.
+  String? focusTarget(
+    String key,
+    String pressed, {
+    bool rtl = false,
+    int columns = 1,
+  }) {
+    final enabled = order
+        .where((value) => disabled?.call(value) != true)
+        .toList();
+    final index = enabled.indexOf(key);
+    if (index < 0) return null;
+    final target = _keyIndex(pressed, index, enabled.length - 1, rtl, columns);
+    if (target == null) return null;
+    return enabled[target.clamp(0, enabled.length - 1)];
+  }
+}
+
+class ReorderMessage implements SortableMessage {
   const ReorderMessage(
     this.type,
     this.key,
@@ -39,7 +107,7 @@ class ReorderChange extends ValueChange<List<String>, ReorderReason> {
   final ActionDetails details;
 }
 
-class ReorderDraft {
+class ReorderDraft implements SortableDraft {
   const ReorderDraft._(this.key, this.keys, this.order, this.pointer);
   final String key;
   final List<String> keys, order;
@@ -83,7 +151,7 @@ List<String> _move(List<String> order, List<String> keys, int index) {
   );
 }
 
-class ReorderController with ControllerNotifications {
+class ReorderController extends SortableController<ReorderMessage> {
   ReorderController({
     required Iterable<String> initial,
     this.orientation = ReorderOrientation.vertical,
@@ -258,41 +326,9 @@ class ReorderController with ControllerNotifications {
     return true;
   }
 
-  int? _keyIndex(String pressed, int index, int last, bool rtl, int columns) {
-    final stride = orientation == ReorderOrientation.grid && columns > 0
-        ? columns
-        : 1;
-    return switch (pressed) {
-      'Home' => 0,
-      'End' => last,
-      'ArrowDown' when orientation != ReorderOrientation.horizontal =>
-        index + stride,
-      'ArrowUp' when orientation != ReorderOrientation.horizontal =>
-        index - stride,
-      'ArrowRight' when orientation != ReorderOrientation.vertical =>
-        index + (rtl ? -1 : 1),
-      'ArrowLeft' when orientation != ReorderOrientation.vertical =>
-        index + (rtl ? 1 : -1),
-      _ => null,
-    };
-  }
-
-  /// Roving focus for adapters that own their list's tab stop.
-  String? focusTarget(
-    String key,
-    String pressed, {
-    bool rtl = false,
-    int columns = 1,
-  }) {
-    final enabled = order
-        .where((value) => disabled?.call(value) != true)
-        .toList();
-    final index = enabled.indexOf(key);
-    if (index < 0) return null;
-    final target = _keyIndex(pressed, index, enabled.length - 1, rtl, columns);
-    if (target == null) return null;
-    return enabled[target.clamp(0, enabled.length - 1)];
-  }
+  @override
+  bool placePointer(int slot, double sideways, {bool rtl = false}) =>
+      moveTo(slot);
 
   /// Tab cancels and returns false to let normal focus traversal continue.
   bool handleKey(

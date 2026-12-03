@@ -4,6 +4,67 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final lock in ['read-only', 'disabled', 'fieldset']) {
+    testWidgets('becoming $lock settles a drag before release', (tester) async {
+      final commits = <SliderChange>[];
+      late StateSetter update;
+      var locked = false;
+      final c = SliderController(
+        initial: [20],
+        onCommit: (event) {
+          update(() => commits.add(event));
+        },
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: StatefulBuilder(
+            builder: (_, setState) {
+              update = setState;
+              return Center(
+                child: SdkFieldSet(
+                  legend: 'Settings',
+                  disabled: locked && lock == 'fieldset',
+                  children: [
+                    SizedBox(
+                      width: 200,
+                      height: 40,
+                      child: SdkSlider(
+                        controller: c,
+                        thumbLabel: (_) => 'Level',
+                        readOnly: locked && lock == 'read-only',
+                        disabled: locked && lock == 'disabled',
+                        thumbBuilder: (_, _, _) =>
+                            const SizedBox(width: 10, height: 10),
+                        track: const SizedBox.expand(),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      final center = tester.getCenter(find.byType(SdkSlider));
+      final drag = await tester.startGesture(center);
+      await drag.moveTo(center + const Offset(20, 0));
+      update(() => locked = true);
+      await tester.pump();
+      expect(commits.single.value, [60]);
+      expect(commits.single.reason, SliderReason.drag);
+      update(() => locked = false);
+      await tester.pump();
+      await drag.moveTo(center + const Offset(50, 0));
+      await drag.up();
+      expect(c.values, [60]);
+      expect(commits, hasLength(1));
+      await tester.tapAt(center);
+      expect(commits.last.value, [50]);
+      expect(commits, hasLength(2));
+    });
+  }
+
   for (final alignment in SliderThumbAlignment.values) {
     for (final direction in ['ltr', 'rtl', 'vertical']) {
       testWidgets('$direction slider with ${alignment.name} thumb alignment', (

@@ -269,10 +269,19 @@ class SliderDrag {
     if (controller.move(thumb, target, reason)) _changed = reason;
   }
 
-  void finish() {
+  /// Ends the gesture now. Renderers rebuilding a locked slider can deliver
+  /// its captured commit after the frame, when owners may rebuild again.
+  void finish({void Function(void Function())? scheduleCommit}) {
     if (_ended) return;
     _ended = true;
-    if (_changed case final reason? when !controller.matches(_start))
-      controller.commit(index!, reason);
+    final notify = controller.onCommit;
+    if (notify == null || _changed == null || controller.matches(_start))
+      return;
+    final change = SliderChange(controller.values, _changed!, index);
+    if (scheduleCommit == null) {
+      notify(change);
+    } else {
+      scheduleCommit(() => notify(change));
+    }
   }
 }

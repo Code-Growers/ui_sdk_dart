@@ -2,6 +2,21 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('a deferred drag commit captures the value at the end of the drag', () {
+    final commits = <SliderChange>[];
+    final c = SliderController(initial: [20], onCommit: commits.add);
+    final drag = SliderDrag(c, 60);
+    late void Function() deliver;
+    drag.finish(scheduleCommit: (notify) => deliver = notify);
+    c.syncValues([80]);
+    drag.update(90);
+    drag.finish();
+    expect(commits, isEmpty);
+    deliver();
+    expect(commits.single.value, [60]);
+    expect(c.values, [80]);
+  });
+
   test('setValues snaps and spaces the proposed range in one change', () {
     final changes = <SliderChange>[];
     final c = SliderController(

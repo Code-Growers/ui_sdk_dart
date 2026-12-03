@@ -9,6 +9,7 @@ import 'package:universal_web/web.dart' as web;
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'controller_view.dart';
+import 'fieldset_state.dart';
 
 class SdkSlider extends StatefulComponent {
   const SdkSlider({
@@ -41,9 +42,10 @@ class SdkSlider extends StatefulComponent {
   State<SdkSlider> createState() => _SliderState();
 }
 
-class _SliderState extends State<SdkSlider> {
+class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
   final clickGuard = DragClickGuard();
   SliderDrag? drag;
+  web.Element? captureTarget;
   late SliderTravel travel;
   int? pointer, keyThumb;
   SliderController get c => component.controller;
@@ -53,6 +55,25 @@ class _SliderState extends State<SdkSlider> {
       (i == 0 ? component.thumbInputId : null) ?? '${component.id}-thumb-$i';
   web.HTMLInputElement? inputAt(int i) =>
       web.document.getElementById(thumbId(i)) as web.HTMLInputElement?;
+  @override
+  web.HTMLElement? get fieldsetControl => inputAt(0);
+
+  @override
+  void onFieldsetDisabledChanged(bool disabled) {
+    if (disabled) detachDrag()?.finish();
+  }
+
+  SliderDrag? detachDrag() {
+    final session = drag, id = pointer, root = captureTarget;
+    drag = null;
+    pointer = null;
+    captureTarget = null;
+    if (id != null && root?.hasPointerCapture(id) == true) {
+      root!.releasePointerCapture(id);
+    }
+    return session;
+  }
+
   bool get interactive => editable && inputAt(0)?.matches(':disabled') != true;
   String format(double v) =>
       component.format?.call(v) ??
@@ -89,8 +110,9 @@ class _SliderState extends State<SdkSlider> {
   void didUpdateComponent(SdkSlider old) {
     super.didUpdateComponent(old);
     if (old.controller != c || !editable) {
-      pointer = null;
-      drag = null;
+      final session = detachDrag();
+      if (old.controller == c)
+        session?.finish(scheduleCommit: scheduleMicrotask);
       keyStart = null;
       keyThumb = null;
     }
@@ -99,6 +121,7 @@ class _SliderState extends State<SdkSlider> {
   @override
   void dispose() {
     if (kIsWeb) {
+      detachDrag();
       clickGuard.clear();
       web.document.removeEventListener('reset', reset, true.toJS);
     }
@@ -125,7 +148,10 @@ class _SliderState extends State<SdkSlider> {
     if (e.type == 'pointerdown') {
       if (!interactive || pointer != null || e.button != 0) return;
       e.preventDefault();
-      if (e.isTrusted) el.setPointerCapture(e.pointerId);
+      if (e.isTrusted) {
+        el.setPointerCapture(e.pointerId);
+        captureTarget = el;
+      }
       pointer = e.pointerId;
       final thumb = (e.target as web.Element?)?.closest(
         '[data-slot="slider-thumb"]',
@@ -163,10 +189,8 @@ class _SliderState extends State<SdkSlider> {
         final old = drag?.index;
         drag?.update(target());
         if (old != drag?.index) focus(drag?.index);
-      } else if (e.type != 'pointermove') {
-        pointer = null;
-        drag?.finish();
-        drag = null;
+      } else {
+        detachDrag()?.finish();
       }
     }
   }
@@ -227,12 +251,7 @@ class _SliderState extends State<SdkSlider> {
               if (event.key == 'Escape' && interactive && drag != null) {
                 event.preventDefault();
                 event.stopPropagation();
-                final session = drag!, id = pointer!;
-                drag = null;
-                pointer = null;
-                final root = web.document.getElementById(component.id);
-                if (root?.hasPointerCapture(id) == true)
-                  root!.releasePointerCapture(id);
+                final id = pointer!, session = detachDrag()!;
                 clickGuard.arm(pointer: id, untilRelease: true);
                 session.cancel();
                 syncInputs();

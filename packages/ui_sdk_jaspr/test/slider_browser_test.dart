@@ -2,11 +2,83 @@
 library;
 
 import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart' show StatefulBuilder, StateSetter;
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final lock in ['read-only', 'disabled', 'fieldset']) {
+    testClient('becoming $lock settles a drag before release', (tester) async {
+      final commits = <SliderChange>[];
+      final c = SliderController(initial: [20], onCommit: commits.add);
+      late StateSetter update;
+      var locked = false;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return fieldset(id: 'controls', [
+              div(
+                attributes: {'style': 'width:200px'},
+                [
+                  SdkSlider(
+                    id: 'level',
+                    controller: c,
+                    thumbLabel: (_) => 'Level',
+                    disabled: locked && lock == 'disabled',
+                    readOnly: locked && lock == 'read-only',
+                  ),
+                ],
+              ),
+            ]);
+          },
+        ),
+      );
+      await pumpEventQueue();
+      final root = web.document.getElementById('level')!;
+      final rect = root.getBoundingClientRect();
+      void send(String type, int offset) => root.dispatchEvent(
+        web.PointerEvent(
+          type,
+          web.PointerEventInit(
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            pointerId: 5,
+            clientX: rect.left.round() + offset,
+          ),
+        ),
+      );
+      void setLock(bool enabled) {
+        if (lock == 'fieldset') {
+          web.document
+              .getElementById('controls')!
+              .toggleAttribute('disabled', enabled);
+        } else {
+          update(() => locked = enabled);
+        }
+      }
+
+      send('pointerdown', 100);
+      send('pointermove', 120);
+      setLock(true);
+      await pumpEventQueue();
+      expect(commits.single.value, [60]);
+      expect(commits.single.reason, SliderReason.drag);
+      setLock(false);
+      await pumpEventQueue();
+      send('pointermove', 150);
+      send('pointerup', 150);
+      expect(c.values, [60]);
+      expect(commits, hasLength(1));
+      send('pointerdown', 100);
+      send('pointerup', 100);
+      expect(commits.last.value, [50]);
+      expect(commits, hasLength(2));
+    });
+  }
+
   for (final alignment in SliderThumbAlignment.values) {
     for (final direction in ['ltr', 'rtl', 'vertical']) {
       testClient('$direction slider with ${alignment.name} thumb alignment', (

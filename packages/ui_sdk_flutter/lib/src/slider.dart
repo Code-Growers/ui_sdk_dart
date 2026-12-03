@@ -55,10 +55,29 @@ class _SliderState extends State<SdkSlider> {
       drag = null;
       pointer = null;
       keyThumb = null;
+      keyStart = null;
       for (final i in nodes.keys.where((i) => i >= c.length).toList()) {
         nodes.remove(i)!.dispose();
       }
     }
+    finishIfLocked();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    finishIfLocked();
+  }
+
+  void finishIfLocked() {
+    if (drag == null || editable) return;
+    final session = drag!;
+    drag = null;
+    pointer = null;
+    session.finish(
+      scheduleCommit: (notify) =>
+          WidgetsBinding.instance.addPostFrameCallback((_) => notify()),
+    );
   }
 
   @override
@@ -201,8 +220,9 @@ class _SliderState extends State<SdkSlider> {
   void finish(int id) {
     if (pointer == id) {
       pointer = null;
-      drag?.finish();
+      final session = drag;
       drag = null;
+      session?.finish();
     }
   }
 

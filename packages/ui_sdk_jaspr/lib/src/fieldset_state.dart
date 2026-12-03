@@ -11,6 +11,8 @@ mixin FieldsetState<T extends StatefulComponent> on State<T> {
   web.MutationObserver? _observer;
   bool fieldsetDisabled = false;
 
+  void onFieldsetDisabledChanged(bool disabled) {}
+
   bool get useLegendName => false;
   String? _writtenLegend;
   static int _legendSequence = 0;
@@ -73,8 +75,10 @@ mixin FieldsetState<T extends StatefulComponent> on State<T> {
             set.hasAttribute('disabled') &&
             set.querySelector(':scope > legend')?.contains(control) != true,
       );
-      if (mounted && fieldsetDisabled != disabled)
+      if (mounted && fieldsetDisabled != disabled) {
         setState(() => fieldsetDisabled = disabled);
+        onFieldsetDisabledChanged(disabled);
+      }
     }
 
     if (ancestors.isNotEmpty || useLegendName) {

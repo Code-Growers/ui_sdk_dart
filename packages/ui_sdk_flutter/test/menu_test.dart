@@ -7,6 +7,120 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('menu item shortcuts follow mounted triggers across routes', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    final menu = SdkMenuController(const [
+      MenuEntry(
+        'tools',
+        'Tools',
+        kind: MenuEntryKind.submenu,
+        children: [MenuEntry('save', 'Save', shortcut: 'ctrl+s')],
+      ),
+    ], onAction: calls.add);
+    final nav = GlobalKey<NavigatorState>();
+    final attached = ValueNotifier(false);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        navigatorKey: nav,
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => Center(
+            child: SdkMenu(label: 'Commands', controller: menu),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> press() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+    }
+
+    await press();
+    expect(menu.open, isFalse);
+    expect(calls, ['save']);
+    nav.currentState!.push(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, _, _) => ValueListenableBuilder<bool>(
+          valueListenable: attached,
+          builder: (_, present, _) => present
+              ? Center(
+                  child: SdkMenuTrigger(
+                    controller: menu,
+                    child: const Text('More'),
+                  ),
+                )
+              : const SizedBox(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await press();
+    expect(calls, ['save']);
+    attached.value = true;
+    await tester.pumpAndSettle();
+    await press();
+    attached.value = false;
+    await tester.pumpAndSettle();
+    await press();
+    expect(calls, ['save', 'save']);
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    await press();
+    await tester.pumpWidget(const SizedBox());
+    await press();
+    expect(calls, ['save', 'save', 'save']);
+    attached.dispose();
+    menu.dispose();
+  });
+
+  testWidgets(
+    'open modal menu handles an opted-out shortcut with a visible hint',
+    (tester) async {
+      final calls = <String>[];
+      final c = SdkMenuController(
+        const [MenuEntry('save', 'Save', shortcut: 'ctrl+s')],
+        itemShortcuts: false,
+        onAction: calls.add,
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkMenu(
+                label: 'Commands',
+                controller: c,
+                modality: MenuModality.modal,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> press() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+      }
+
+      await press();
+      expect(calls, isEmpty);
+      await tester.tap(find.text('Commands'));
+      await tester.pumpAndSettle();
+      expect(find.text(formatShortcut('ctrl+s', apple: false)), findsOneWidget);
+      await press();
+      expect(c.open, isFalse);
+      await press();
+      expect(calls, ['save']);
+    },
+  );
+
   testWidgets(
     'disabled menu commands stay in keyboard traversal without running',
     (tester) async {

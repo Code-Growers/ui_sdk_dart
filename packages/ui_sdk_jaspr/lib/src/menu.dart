@@ -3,6 +3,7 @@ import 'dom_observation.dart'
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
 import 'portal.dart';
+import 'shortcuts.dart' show SdkShortcutHost, appleShortcuts;
 import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
 import 'document_scroll_lock.dart';
 import 'controller_view.dart';
@@ -72,6 +73,21 @@ class SdkMenu extends StatefulComponent {
 }
 
 class _Menu extends State<SdkMenu> {
+  final shortcuts = SdkShortcutRegistry();
+  void Function()? unregisterShortcuts;
+  Iterable<web.Element> shortcutAnchors() sync* {
+    if (c.open) yield* panels.where(canUsePopupTrigger);
+    final primary = web.document.getElementById(triggerId);
+    if (primary != null && canUsePopupTrigger(primary)) yield primary;
+    for (final key
+        in c
+            .mountedTriggerAnchors(owner: component.id)
+            .whereType<GlobalNodeKey<web.HTMLElement>>()) {
+      final node = key.currentNode;
+      if (node != null && canUsePopupTrigger(node)) yield node;
+    }
+  }
+
   final observationRoot = GlobalNodeKey<web.HTMLElement>();
   final observation = ValueObservationBinding<bool>();
 
@@ -338,6 +354,7 @@ class _Menu extends State<SdkMenu> {
     if (wasOpen) resolvePresentation();
     c.addListener(update);
     if (kIsWeb) {
+      unregisterShortcuts = c.registerShortcuts(shortcuts);
       web.document.addEventListener('pointerdown', outside, true.toJS);
       web.document.addEventListener('scroll', scroll, true.toJS);
       web.window.addEventListener('resize', resize);
@@ -350,6 +367,8 @@ class _Menu extends State<SdkMenu> {
   void didUpdateComponent(SdkMenu old) {
     super.didUpdateComponent(old);
     if (old.controller != c) {
+      unregisterShortcuts?.call();
+      if (kIsWeb) unregisterShortcuts = c.registerShortcuts(shortcuts);
       old.controller.removeListener(update);
       c.addListener(update);
       wasOpen = c.open;
@@ -359,6 +378,7 @@ class _Menu extends State<SdkMenu> {
 
   @override
   void dispose() {
+    unregisterShortcuts?.call();
     _clearAnchors();
     scrollLock.release();
     if (kIsWeb) modalLayer.release();
@@ -460,6 +480,7 @@ class _Menu extends State<SdkMenu> {
         },
       },
       [
+        SdkShortcutHost(registry: shortcuts, anchors: shortcutAnchors),
         button(
           id: triggerId,
           type: ButtonType.button,
@@ -660,6 +681,11 @@ class _Menu extends State<SdkMenu> {
             id: entryId(e.id),
             attributes: {
               'data-slot': 'menu-item',
+              if (e.shortcut case final keys? when keys.isNotEmpty)
+                'aria-keyshortcuts': ariaKeyshortcuts(
+                  keys,
+                  apple: appleShortcuts,
+                ),
               if (component.itemBuilder != null) 'aria-label': e.label,
               'role': switch (e.kind) {
                 MenuEntryKind.radio => 'menuitemradio',
@@ -695,6 +721,14 @@ class _Menu extends State<SdkMenu> {
             [
               component.itemBuilder?.call(e, c.active == e.id, c.checked(e)) ??
                   Component.text(e.label),
+              if (e.shortcut case final keys? when keys.isNotEmpty)
+                span(
+                  attributes: {
+                    'data-slot': 'menu-shortcut',
+                    'aria-hidden': 'true',
+                  },
+                  [Component.text(formatShortcut(keys, apple: appleShortcuts))],
+                ),
             ],
           ),
     ],

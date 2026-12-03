@@ -47,9 +47,17 @@ class SdkShortcutHost extends StatelessWidget {
 final _handledShortcuts = Expando<bool>();
 
 /// Focus handlers and global bindings may receive the same physical key event.
-bool dispatchShortcut(SdkShortcutRegistry registry, KeyEvent event) {
+bool dispatchShortcut(
+  SdkShortcutRegistry registry,
+  KeyEvent event, {
+  bool Function()? available,
+}) {
   if (_handledShortcuts[event] == true) return true;
-  if (!registry.dispatch(shortcutPress(event), apple: appleShortcuts))
+  if (!registry.dispatch(
+    shortcutPress(event),
+    apple: appleShortcuts,
+    available: available,
+  ))
     return false;
   _handledShortcuts[event] = true;
   return true;

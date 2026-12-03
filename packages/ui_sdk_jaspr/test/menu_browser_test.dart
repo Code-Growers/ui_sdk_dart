@@ -10,6 +10,126 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'menu item shortcuts resolve mounted triggers in the active layer',
+    (tester) async {
+      final calls = <String>[];
+      final menu = SdkMenuController(const [
+        MenuEntry(
+          'tools',
+          'Tools',
+          kind: MenuEntryKind.submenu,
+          children: [MenuEntry('save', 'Save', shortcut: 'ctrl+s')],
+        ),
+      ], onAction: calls.add);
+      var attached = false;
+      late StateSetter update;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return div([
+              SdkMenu(id: 'commands', label: 'Commands', controller: menu),
+              Component.element(
+                tag: 'dialog',
+                id: 'modal',
+                children: [
+                  if (attached)
+                    SdkMenuTrigger(
+                      id: 'extra',
+                      menuId: 'commands',
+                      controller: menu,
+                      child: .text('More'),
+                    ),
+                ],
+              ),
+            ]);
+          },
+        ),
+      );
+      await pumpEventQueue();
+      bool press() {
+        final event = web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: 's',
+            ctrlKey: true,
+            cancelable: true,
+            bubbles: true,
+          ),
+        );
+        web.document.activeElement!.dispatchEvent(event);
+        return event.defaultPrevented;
+      }
+
+      expect(press(), isTrue);
+      expect(menu.open, isFalse);
+      final modal =
+          web.document.getElementById('modal') as web.HTMLDialogElement;
+      modal.showModal();
+      expect(press(), isFalse);
+      update(() => attached = true);
+      await pumpEventQueue();
+      expect(press(), isTrue);
+      update(() => attached = false);
+      await pumpEventQueue();
+      expect(press(), isFalse);
+      modal.close();
+      expect(press(), isTrue);
+      expect(calls, ['save', 'save', 'save']);
+    },
+  );
+
+  testClient(
+    'open menu exposes shortcut hints and honors the closed-menu opt-out',
+    (tester) async {
+      final calls = <String>[];
+      final c = SdkMenuController(
+        const [MenuEntry('save', 'Save', shortcut: 'ctrl+s')],
+        itemShortcuts: false,
+        onAction: calls.add,
+      );
+      tester.pumpComponent(
+        SdkMenu(
+          id: 'keys',
+          label: 'Keys',
+          controller: c,
+          modality: MenuModality.modal,
+        ),
+      );
+      await pumpEventQueue();
+      void press() => web.document.activeElement!.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: 's',
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+          ),
+        ),
+      );
+      press();
+      expect(calls, isEmpty);
+      (web.document.getElementById('keys-trigger') as web.HTMLElement).click();
+      await pumpEventQueue();
+      final item = web.document.getElementById('keys-entry-save')!;
+      expect(item.getAttribute('aria-keyshortcuts'), 'Control+S');
+      expect(
+        item
+            .querySelector('[data-slot=menu-shortcut]')!
+            .getAttribute('aria-hidden'),
+        'true',
+      );
+      press();
+      await pumpEventQueue();
+      expect(calls, ['save']);
+      expect(c.open, isFalse);
+      press();
+      expect(calls, ['save']);
+    },
+  );
+
+  testClient(
     'Space continues a matching menu label and otherwise activates the command',
     (tester) async {
       final called = <String>[];

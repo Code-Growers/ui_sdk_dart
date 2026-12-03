@@ -208,12 +208,17 @@ class SdkShortcutRegistry {
         (b.scope == null || _scopes.contains(b.scope)) &&
         (b.when?.call() ?? true),
   );
-  bool dispatch(ShortcutPress press, {required bool apple}) {
+  bool dispatch(
+    ShortcutPress press, {
+    required bool apple,
+    bool Function()? available,
+  }) {
     if (press.composing) return false;
     for (final binding in active.toList().reversed) {
       if (!press.allowedInInput(binding.allowInInput)) continue;
       if (matchesShortcut(press, binding.keys, apple: apple)) {
-        if (press.repeat && !binding.repeat) return false;
+        if (press.repeat && !binding.repeat || available?.call() == false)
+          return false;
         binding.handler();
         return true;
       }

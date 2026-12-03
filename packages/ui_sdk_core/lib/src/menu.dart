@@ -430,7 +430,10 @@ class SdkMenuController with ControllerNotifications {
             registry.register(
               ShortcutBinding(
                 keys,
-                () => unawaited(_activate(item, MenuReason.shortcut)),
+                () => withChangeSource(
+                  ChangeSource.keyboard,
+                  () => unawaited(_activate(item, MenuReason.shortcut)),
+                ),
                 description: item.label,
                 scope: scope,
                 when: () => (open || itemShortcuts) && !pending(item.id),

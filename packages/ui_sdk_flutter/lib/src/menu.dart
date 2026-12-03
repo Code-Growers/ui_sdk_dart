@@ -1,7 +1,7 @@
 import 'controller_view.dart';
 import 'popup_layout.dart' show popupArrowOffset, popupPresentsAsSheet;
 import 'control.dart';
-import 'shortcuts.dart' show ShortcutLayer;
+import 'shortcuts.dart';
 import 'primitive.dart';
 
 import 'dart:ui' show SemanticsRole;
@@ -70,6 +70,21 @@ class SdkMenu extends StatefulWidget {
 }
 
 class _Menu extends State<SdkMenu> {
+  final shortcuts = SdkShortcutRegistry();
+  late void Function() unregisterItems, unregisterKeyboard;
+
+  bool shortcutsAvailable() {
+    final panel = popupFocus.context;
+    if (c.open && panel != null && shortcutLayerActive(panel)) return true;
+    if (!widget.disabled &&
+        trigger.canRequestFocus &&
+        shortcutLayerActive(context))
+      return true;
+    return c.mountedTriggerAnchors().whereType<_MenuTriggerState>().any(
+      (entry) => entry.resolve() != null && shortcutLayerActive(entry.context),
+    );
+  }
+
   final observation = ValueObservationBinding<bool>();
 
   SdkMenuController get c => widget.controller;
@@ -150,6 +165,12 @@ class _Menu extends State<SdkMenu> {
   @override
   void initState() {
     super.initState();
+    unregisterItems = c.registerShortcuts(shortcuts);
+    unregisterKeyboard = registerTriggerShortcut(
+      (event) =>
+          event is KeyDownEvent &&
+          dispatchShortcut(shortcuts, event, available: shortcutsAvailable),
+    );
     c.addListener(update);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && c.open) update();
@@ -160,6 +181,8 @@ class _Menu extends State<SdkMenu> {
   void didUpdateWidget(SdkMenu old) {
     super.didUpdateWidget(old);
     if (old.controller != c) {
+      unregisterItems();
+      unregisterItems = c.registerShortcuts(shortcuts);
       old.controller.removeListener(update);
       c.addListener(update);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -170,12 +193,34 @@ class _Menu extends State<SdkMenu> {
 
   @override
   void dispose() {
+    unregisterKeyboard();
+    unregisterItems();
     observation.dispose();
     c.cancelHover();
     c.removeListener(update);
     ownFocus.dispose();
     popupFocus.dispose();
     super.dispose();
+  }
+
+  Widget itemContent(MenuEntry item) {
+    final label =
+        widget.itemBuilder?.call(item, c.active == item.id, c.checked(item)) ??
+        Text(item.label);
+    final keys = item.shortcut;
+    if (keys == null || keys.isEmpty) return label;
+    final hint = formatShortcut(keys, apple: appleShortcuts);
+    return Semantics(
+      hint: hint,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: label),
+          const SizedBox(width: 8),
+          ExcludeSemantics(child: Text(hint)),
+        ],
+      ),
+    );
   }
 
   KeyEventResult key(FocusNode focus, KeyEvent event) {
@@ -417,13 +462,7 @@ class _Menu extends State<SdkMenu> {
                                                       ))
                                                         c.choose(e.id);
                                                     },
-                                              child:
-                                                  widget.itemBuilder?.call(
-                                                    e,
-                                                    c.active == e.id,
-                                                    c.checked(e),
-                                                  ) ??
-                                                  Text(e.label),
+                                              child: itemContent(e),
                                             ),
                                           ),
                                         ),

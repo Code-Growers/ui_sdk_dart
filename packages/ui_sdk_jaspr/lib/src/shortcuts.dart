@@ -7,9 +7,17 @@ import 'package:universal_web/web.dart' as web;
 import 'dom_tree.dart';
 
 class SdkShortcutHost extends StatefulComponent {
-  const SdkShortcutHost({super.key, required this.registry, this.child});
+  const SdkShortcutHost({
+    super.key,
+    required this.registry,
+    this.child,
+    this.anchors,
+  });
   final SdkShortcutRegistry registry;
   final Component? child;
+
+  /// Elements that own these bindings, including detached popup triggers.
+  final Iterable<web.Element> Function()? anchors;
   @override
   State<SdkShortcutHost> createState() => _ShortcutHost();
 }
@@ -20,23 +28,32 @@ class _ShortcutHost extends State<SdkShortcutHost> {
   static final keydown = ((web.KeyboardEvent event) {
     if (event.defaultPrevented || event.isComposing) return;
     final press = shortcutPress(event);
-    final modal =
-        web.document.activeElement?.closest(':modal') ??
-        web.document.querySelector(':modal');
     for (final host in _hosts.toList().reversed) {
-      final anchor = host.owner.currentNode?.parentElement;
-      if (anchor == null ||
-          !anchor.isConnected ||
-          composedClosest(anchor, 'dialog:not([open]),[inert],[hidden]') !=
-              null ||
-          (modal != null && composedClosest(anchor, ':modal') != modal))
-        continue;
-      if (host.component.registry.dispatch(press, apple: appleShortcuts)) {
+      if (host.component.registry.dispatch(
+        press,
+        apple: appleShortcuts,
+        available: host.available,
+      )) {
         event.preventDefault();
         return;
       }
     }
   }).toJS;
+
+  bool available() {
+    final modal =
+        web.document.activeElement?.closest(':modal') ??
+        web.document.querySelector(':modal');
+    final anchors =
+        component.anchors?.call() ?? [?owner.currentNode?.parentElement];
+    return anchors.any(
+      (anchor) =>
+          anchor.isConnected &&
+          composedClosest(anchor, 'dialog:not([open]),[inert],[hidden]') ==
+              null &&
+          (modal == null || composedClosest(anchor, ':modal') == modal),
+    );
+  }
 
   @override
   void initState() {

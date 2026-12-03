@@ -19,6 +19,7 @@ enum SuggestionReason {
   dismiss,
   anchorHidden,
   triggerPress,
+  clearPress,
   imperative,
 }
 
@@ -361,13 +362,16 @@ abstract class SuggestionsController with ControllerNotifications {
   void afterDismiss() {}
   Object? get formValue;
   bool get hasValue;
+  bool get showClearButton =>
+      !disabled && !readOnly && (hasValue || query.isNotEmpty);
   bool clear();
+  bool pressClear() => clear();
   void reset();
   bool applyValue(Object? next);
   bool _applyAgentValue(Object? input) => applyValue(input);
-  bool setQuery(String text) {
-    if (disabled || readOnly || !_acceptText(text, SuggestionReason.imperative))
-      return false;
+  bool setQuery(String text) => _setQuery(text, SuggestionReason.imperative);
+  bool _setQuery(String text, SuggestionReason reason) {
+    if (disabled || readOnly || !_acceptText(text, reason)) return false;
     if (!_controlsQuery) _query = text;
     _filterText = query;
     _source?.setQuery(query);
@@ -616,11 +620,32 @@ class ComboboxController extends SuggestionsController {
   @override
   bool get hasValue => selected.isNotEmpty;
   @override
-  bool clear() {
+  bool clear() => _clear(SuggestionReason.imperative);
+  @override
+  bool pressClear() => _clear(SuggestionReason.clearPress);
+
+  bool _clear(SuggestionReason reason) {
     if (disabled || readOnly) return false;
-    if (hasValue && (!setValue([]) || hasValue)) return false;
+    final selected = hasValue;
+    if (selected) {
+      final dirty = _dirty;
+      // The clear request owns the editor change, including its reason and veto.
+      _dirty = true;
+      final accepted = _selection.setValue(
+        [],
+        reason: reason == SuggestionReason.clearPress
+            ? ListboxReason.clearPress
+            : ListboxReason.imperative,
+      );
+      if (!accepted || hasValue) {
+        _dirty = dirty;
+        return false;
+      }
+    }
     _dirty = false;
-    return query.isEmpty || setQuery('');
+    final cleared = _setQuery('', reason);
+    if (selected && !cleared) notifyListeners();
+    return selected || cleared;
   }
 
   @override
@@ -850,19 +875,24 @@ class AutocompleteController extends SuggestionsController {
   bool applyValue(Object? next) =>
       next is String && (next == query || setQuery(next) && query == next);
   @override
-  bool setQuery(String text) {
+  bool _setQuery(String text, SuggestionReason reason) {
     final previousRequest = _requestedCompletion;
     final previousText = _typed;
     _requestedCompletion = null;
     if (!_controlsQuery) _typed = text;
-    if (super.setQuery(text)) return true;
+    if (super._setQuery(text, reason)) return true;
     _requestedCompletion = previousRequest;
     _typed = previousText;
     return false;
   }
 
   @override
-  bool clear() => applyValue('');
+  bool clear() => _clear(SuggestionReason.imperative);
+  @override
+  bool pressClear() => _clear(SuggestionReason.clearPress);
+
+  bool _clear(SuggestionReason reason) =>
+      query.isEmpty || _setQuery('', reason) && query.isEmpty;
   @override
   void reset() {
     applyValue(_initial);

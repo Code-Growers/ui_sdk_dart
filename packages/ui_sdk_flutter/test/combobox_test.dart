@@ -8,6 +8,56 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 void main() {
   for (final autocomplete in [true, false]) {
     testWidgets(
+      'clear button keeps the editor focused and mounted (autocomplete=$autocomplete)',
+      (tester) async {
+        final reasons = <SuggestionReason>[];
+        void onQuery(QueryChange<SuggestionReason> event) =>
+            reasons.add(event.reason);
+        const rows = [SelectOption('a', 'Alpha')];
+        final c = autocomplete
+            ? AutocompleteController(
+                rows,
+                initial: 'Alpha',
+                onQueryChange: onQuery,
+              )
+            : ComboboxController(rows, initial: ['a'], onQueryChange: onQuery);
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xff222222),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 250,
+                  child: SdkCombobox(
+                    label: 'City',
+                    clearLabel: 'Clear city',
+                    controller: c,
+                    keepClearMounted: autocomplete,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final button = find.text('Clear city');
+        final editor = tester.widget<EditableText>(find.byType(EditableText));
+        await tester.tap(find.byType(EditableText));
+        await tester.pumpAndSettle();
+        expect(c.isOpen, true);
+        await tester.tap(button, kind: PointerDeviceKind.mouse);
+        await tester.pumpAndSettle();
+        expect(editor.focusNode.hasPrimaryFocus, true);
+        expect(c.isOpen, true);
+        expect(c.hasValue, false);
+        expect(editor.controller.text, isEmpty);
+        expect(reasons, [SuggestionReason.clearPress]);
+        expect(button, autocomplete ? findsOneWidget : findsNothing);
+      },
+    );
+  }
+  for (final autocomplete in [true, false]) {
+    testWidgets(
       'adjacent trigger retains editor focus (autocomplete=$autocomplete)',
       (tester) async {
         final requests = <SuggestionReason>[];

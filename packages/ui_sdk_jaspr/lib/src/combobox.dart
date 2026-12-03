@@ -57,6 +57,8 @@ class SdkCombobox extends StatelessComponent {
     this.requiredMessage = 'Choose an option.',
     this.placeholder,
     this.triggerLabel,
+    this.clearLabel,
+    this.keepClearMounted = false,
     this.announcement,
   });
   final String? container;
@@ -73,7 +75,8 @@ class SdkCombobox extends StatelessComponent {
   final PopupAlign align;
   final String id, label;
   final SuggestionsController controller;
-  final String? name, placeholder, form, triggerLabel;
+  final String? name, placeholder, form, triggerLabel, clearLabel;
+  final bool keepClearMounted;
   final bool required;
   final String requiredMessage;
   final String? Function(ListResultsAnnouncement)? announcement;
@@ -265,6 +268,28 @@ class SdkCombobox extends StatelessComponent {
                 },
                 [Component.text(text)],
               ),
+            if (clearLabel != null && (keepClearMounted || c.showClearButton))
+              button(
+                id: '$id-clear',
+                type: ButtonType.button,
+                disabled: c.disabled,
+                attributes: {
+                  if (c is AutocompleteController) 'tabindex': '-1',
+                  if (c.readOnly || c.disabled) 'data-disabled': '',
+                },
+                events: {
+                  'pointerdown': (event) => event.preventDefault(),
+                  'mousedown': (event) => event.preventDefault(),
+                  'click': (_) {
+                    if (c.disabled) return;
+                    c.pressClear();
+                    editorKey.currentNode?.focus(
+                      web.FocusOptions(preventScroll: true),
+                    );
+                  },
+                },
+                [Component.text(clearLabel!)],
+              ),
             ChoicePopup(
               onOpenChangeComplete: onOpenChangeComplete,
               container: container,
@@ -426,6 +451,8 @@ class SdkAutocomplete extends SdkCombobox {
     super.requiredMessage,
     super.placeholder,
     super.triggerLabel,
+    super.clearLabel,
+    super.keepClearMounted,
     super.announcement,
   }) : super(controller: controller);
 }

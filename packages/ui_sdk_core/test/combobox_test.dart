@@ -7,6 +7,36 @@ const items = [
   SelectOption('c', 'Charlie'),
 ];
 void main() {
+  test('clear press respects independent selection and query vetoes', () {
+    var refuseSelection = true, refuseQuery = true;
+    final values = <ListboxReason>[];
+    final queries = <SuggestionReason>[];
+    final c = ComboboxController(
+      items,
+      initial: ['a'],
+      onChange: (event) {
+        values.add(event.reason);
+        if (refuseSelection) event.cancel();
+      },
+      onQueryChange: (event) {
+        queries.add(event.reason);
+        if (refuseQuery) event.cancel();
+      },
+    );
+    expect(c.pressClear(), false);
+    expect(c.selected, ['a']);
+    expect(c.query, 'Alpha');
+    expect(queries, isEmpty);
+    refuseSelection = false;
+    expect(c.pressClear(), true);
+    expect(c.selected, isEmpty);
+    expect(c.query, 'Alpha');
+    refuseQuery = false;
+    expect(c.pressClear(), true);
+    expect(c.query, isEmpty);
+    expect(values, List.filled(2, ListboxReason.clearPress));
+    expect(queries, List.filled(2, SuggestionReason.clearPress));
+  });
   test(
     'trigger opening waits for its owner and skips disabled edge options',
     () {

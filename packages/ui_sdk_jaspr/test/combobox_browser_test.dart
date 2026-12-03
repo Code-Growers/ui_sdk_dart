@@ -10,6 +10,56 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final autocomplete in [true, false]) {
+    testClient(
+      'clear button empties the editor and form (autocomplete=$autocomplete)',
+      (tester) async {
+        final reasons = <SuggestionReason>[];
+        void onQuery(QueryChange<SuggestionReason> event) =>
+            reasons.add(event.reason);
+        const rows = [SelectOption('a', 'Alpha')];
+        final c = autocomplete
+            ? AutocompleteController(
+                rows,
+                initial: 'Alpha',
+                onQueryChange: onQuery,
+              )
+            : ComboboxController(rows, initial: ['a'], onQueryChange: onQuery);
+        tester.pumpComponent(
+          form(id: 'city-form', [
+            SdkCombobox(
+              id: 'city',
+              label: 'City',
+              clearLabel: 'Clear city',
+              controller: c,
+              name: 'city',
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        final button =
+            web.document.getElementById('city-clear') as web.HTMLButtonElement;
+        expect(button.type, 'button');
+        expect(button.tabIndex, autocomplete ? -1 : 0);
+        button.click();
+        await pumpEventQueue();
+        expect(
+          web.document.activeElement,
+          web.document.getElementById('city-input'),
+        );
+        expect(web.document.getElementById('city-clear'), isNull);
+        final formElement =
+            web.document.getElementById('city-form') as web.HTMLFormElement;
+        expect(
+          web.FormData(formElement).get('city')?.dartify(),
+          autocomplete ? '' : null,
+        );
+        expect(c.query, isEmpty);
+        expect(c.hasValue, false);
+        expect(reasons, [SuggestionReason.clearPress]);
+      },
+    );
+  }
   for (final autocomplete in [false, true]) {
     testClient(
       'adjacent trigger toggles the editor once (autocomplete=$autocomplete)',

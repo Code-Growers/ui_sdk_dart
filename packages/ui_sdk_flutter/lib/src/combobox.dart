@@ -19,6 +19,8 @@ class SdkCombobox extends StatefulWidget {
     required this.label,
     this.placeholder,
     this.triggerLabel,
+    this.clearLabel,
+    this.keepClearMounted = false,
     this.side = PopupSide.bottom,
     this.gap = 4,
     this.alignOffset = 0,
@@ -49,7 +51,8 @@ class SdkCombobox extends StatefulWidget {
   final Widget? arrow, header, empty;
   final PopupAlign align;
   final String label;
-  final String? placeholder, triggerLabel;
+  final String? placeholder, triggerLabel, clearLabel;
+  final bool keepClearMounted;
   final SuggestionsController controller;
   final Widget Function(SelectOption option, bool selected, bool highlighted)?
   optionBuilder;
@@ -75,6 +78,7 @@ class _ComboboxState extends State<SdkCombobox> {
   );
   late final focus = FocusNode(onKeyEvent: key)..addListener(focusChanged);
   final triggerFocus = FocusNode(skipTraversal: true);
+  final clearFocus = FocusNode();
   SuggestionsController get c => widget.controller;
   bool get modal =>
       widget.modality == PopupModality.modal ||
@@ -131,6 +135,7 @@ class _ComboboxState extends State<SdkCombobox> {
     focus.dispose();
     sheetFocus.dispose();
     triggerFocus.dispose();
+    clearFocus.dispose();
     sheetScope.dispose();
     field.removeListener(fieldChanged);
     field.dispose();
@@ -172,6 +177,7 @@ class _ComboboxState extends State<SdkCombobox> {
   (String, int?)? _lastCompletion;
   void sync() {
     focus.canRequestFocus = !c.disabled;
+    clearFocus.skipTraversal = c is AutocompleteController;
     final model = c;
     final start = model is AutocompleteController
         ? model.completionStart
@@ -490,36 +496,52 @@ class _ComboboxState extends State<SdkCombobox> {
                       ),
                   ],
                 ),
-              if (widget.triggerLabel case final text?)
-                Row(
-                  children: [
-                    Expanded(child: anchorEditor),
-                    Focus(
-                      canRequestFocus: false,
-                      onKeyEvent: (_, event) {
-                        if (c is! ComboboxController ||
-                            c.isOpen ||
-                            event is KeyUpEvent) {
-                          return KeyEventResult.ignored;
-                        }
-                        final key = event.logicalKey;
-                        if (key != LogicalKeyboardKey.arrowDown &&
-                            key != LogicalKeyboardKey.arrowUp)
-                          return KeyEventResult.ignored;
-                        pressTrigger(
-                          highlightLast: key == LogicalKeyboardKey.arrowUp,
-                        );
-                        return KeyEventResult.handled;
-                      },
-                      child: SdkActionControl(
-                        focusNode: triggerFocus,
-                        expanded: c.isOpen,
-                        button: true,
-                        activate: c.disabled ? null : pressTrigger,
-                        child: Text(text),
-                      ),
-                    ),
-                  ],
+              if (widget.triggerLabel != null || widget.clearLabel != null)
+                TextFieldTapRegion(
+                  child: Row(
+                    children: [
+                      Expanded(child: anchorEditor),
+                      if (widget.triggerLabel case final text?)
+                        Focus(
+                          canRequestFocus: false,
+                          onKeyEvent: (_, event) {
+                            if (c is! ComboboxController ||
+                                c.isOpen ||
+                                event is KeyUpEvent) {
+                              return KeyEventResult.ignored;
+                            }
+                            final key = event.logicalKey;
+                            if (key != LogicalKeyboardKey.arrowDown &&
+                                key != LogicalKeyboardKey.arrowUp)
+                              return KeyEventResult.ignored;
+                            pressTrigger(
+                              highlightLast: key == LogicalKeyboardKey.arrowUp,
+                            );
+                            return KeyEventResult.handled;
+                          },
+                          child: SdkActionControl(
+                            focusNode: triggerFocus,
+                            expanded: c.isOpen,
+                            button: true,
+                            activate: c.disabled ? null : pressTrigger,
+                            child: Text(text),
+                          ),
+                        ),
+                      if (widget.clearLabel != null &&
+                          (widget.keepClearMounted || c.showClearButton))
+                        SdkActionControl(
+                          button: true,
+                          focusNode: clearFocus,
+                          activate: c.disabled || c.readOnly
+                              ? null
+                              : () {
+                                  c.pressClear();
+                                  focus.requestFocus();
+                                },
+                          child: Text(widget.clearLabel!),
+                        ),
+                    ],
+                  ),
                 )
               else
                 anchorEditor,
@@ -537,6 +559,8 @@ class SdkAutocomplete extends SdkCombobox {
     required super.label,
     super.placeholder,
     super.triggerLabel,
+    super.clearLabel,
+    super.keepClearMounted,
     super.side,
     super.gap,
     super.alignOffset,

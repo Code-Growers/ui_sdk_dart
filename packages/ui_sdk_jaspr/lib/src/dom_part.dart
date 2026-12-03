@@ -1,44 +1,7 @@
 import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
-const _backdropReset = 'data-ui-sdk-backdrop-reset';
-
-void _installBackdropReset(web.Element element) {
-  final tree = element.getRootNode();
-  final doc = element.ownerDocument;
-  if (doc == null) return;
-  final web.Node container;
-  if (tree.nodeType == 11) {
-    final fragment = tree as web.DocumentFragment;
-    if (fragment.querySelector('style[$_backdropReset]') != null) return;
-    container = fragment;
-  } else {
-    final head = doc.head;
-    if (head == null || head.querySelector('style[$_backdropReset]') != null)
-      return;
-    container = head;
-  }
-  final style = doc.createElement('style')..setAttribute(_backdropReset, '');
-  style.textContent = r'''
-@layer ui-sdk {
-  :where([data-slot="backdrop"][popover], [data-slot$="-backdrop"][popover]) {
-    position: fixed;
-    inset: 0;
-    width: auto;
-    height: auto;
-    max-width: none;
-    max-height: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    overflow: visible;
-    background: none;
-    color: inherit;
-  }
-}
-''';
-  container.appendChild(style);
-}
+import 'part_styles.dart';
 
 /// Renders a primitive part during SSR and binds its element after mounting.
 /// [bind] may return a cleanup for observers, event listeners or measurements.
@@ -83,9 +46,10 @@ class _DomPartState extends State<SdkDomPart> {
     detach();
     bound = node;
     if (node != null) {
+      ensureHiddenPartsStyle(node);
       final slot = component.slot;
       if (slot == 'backdrop' || slot.endsWith('-backdrop'))
-        _installBackdropReset(node);
+        ensureBackdropStyle(node);
       cleanup = component.bind?.call(node);
     }
   }

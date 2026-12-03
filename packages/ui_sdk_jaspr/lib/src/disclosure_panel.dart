@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'part_styles.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/js_interop.dart';
@@ -305,6 +307,7 @@ class _PanelState extends State<DisclosurePanel> {
       observer = null;
       hiddenObserver?.disconnect();
       observed = panel;
+      ensureHiddenPartsStyle(panel);
       hiddenObserver = web.MutationObserver(restoreHiddenState.toJS)
         ..observe(
           panel,

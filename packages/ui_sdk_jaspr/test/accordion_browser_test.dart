@@ -7,6 +7,42 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('a display utility cannot expose a hidden accordion panel', (
+    tester,
+  ) async {
+    final css = web.HTMLStyleElement()
+      ..textContent = '[data-slot="accordion-panel"] { display:flex }';
+    web.document.head!.append(css);
+    addTearDown(() => css.remove());
+    final c = AccordionController(['a', 'b', 'find']);
+    tester.pumpComponent(
+      SdkAccordion(
+        id: 'styled',
+        controller: c,
+        keepMounted: true,
+        findItemInPage: (v) => v == 'find',
+        triggerBuilder: (v, _) => .text(v),
+        panelBuilder: (v) => .text('Details for $v'),
+      ),
+    );
+    await pumpEventQueue();
+    web.Element panel(String v) =>
+        web.document.getElementById('styled-$v-panel')!;
+    String display(String v) => web.window.getComputedStyle(panel(v)).display;
+    expect(display('a'), 'none');
+    expect(display('b'), 'none');
+    expect(display('find'), 'flex');
+    expect(panel('find').getAttribute('hidden'), 'until-found');
+    c.open('a');
+    await pumpEventQueue();
+    expect(display('a'), 'flex');
+    expect(display('b'), 'none');
+    expect(
+      web.document.head!.querySelectorAll('style[data-ui-sdk-hidden]').length,
+      1,
+    );
+  });
+
   testClient(
     'accordion choices follow trigger labels, order, and availability',
     (tester) async {
@@ -100,12 +136,12 @@ void main() {
         ]),
       );
       await pumpEventQueue();
-      final a =
-          web.document.getElementById('sections-a-trigger')
-              as web.HTMLButtonElement;
-      final b =
-          web.document.getElementById('sections-b-trigger')
-              as web.HTMLButtonElement;
+      final a = web.document.getElementById(
+        'sections-a-trigger',
+      ) as web.HTMLButtonElement;
+      final b = web.document.getElementById(
+        'sections-b-trigger',
+      ) as web.HTMLButtonElement;
       c.focus('a');
       expect(web.document.activeElement, a);
       a.click();

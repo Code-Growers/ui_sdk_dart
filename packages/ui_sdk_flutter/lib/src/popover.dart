@@ -353,6 +353,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
       detachTrigger();
       detachTrigger = c.registerTrigger(anchorKey);
       stopBridge();
+      PopupTabFlow.bind(old.controller, content, open: false);
       old.controller.removeListener(update);
       _hoverPeers.remove(old.controller);
       old.controller.unmount();
@@ -423,6 +424,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     c.removeListener(update);
     _hoverPeers.remove(c);
     c.unmount();
+    PopupTabFlow.bind(c, content, open: false);
     content.dispose();
     button.dispose();
     super.dispose();
@@ -493,6 +495,11 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
       );
     }
 
+    PopupTabFlow.bind(
+      c,
+      content,
+      open: c.isOpen && !modal && !w.trapFocus && !w._isTooltip,
+    );
     content.traversalEdgeBehavior = modal || w.trapFocus
         ? TraversalEdgeBehavior.closedLoop
         : TraversalEdgeBehavior.parentScope;
@@ -575,7 +582,19 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                       ),
                       child: FocusScope(
                         node: content,
-                        onKeyEvent: escape,
+                        onKeyEvent: (node, event) {
+                          final anchor = c.activeTrigger;
+                          if (c.isOpen &&
+                              PopupTabFlow.leave(
+                                c,
+                                event,
+                                anchor is _ExternalAnchor
+                                    ? anchor.focus
+                                    : button,
+                              ))
+                            return KeyEventResult.handled;
+                          return escape(node, event);
+                        },
                         child: Semantics(
                           container: true,
                           role: w._isTooltip || w._href != null
@@ -712,13 +731,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                 focusNode: button,
                 canRequestFocus: !w.disabled || w.focusableWhenDisabled,
                 onKeyEvent: (n, e) {
-                  if (e is KeyDownEvent &&
-                      c.isOpen &&
-                      w._href != null &&
-                      e.logicalKey == LogicalKeyboardKey.tab &&
-                      !HardwareKeyboard.instance.isShiftPressed) {
-                    if (content.nextFocus()) return KeyEventResult.handled;
-                  }
+                  if (c.isOpen && PopupTabFlow.enter(c, e))
+                    return KeyEventResult.handled;
                   if (e is KeyDownEvent &&
                       (w._href == null &&
                               e.logicalKey == LogicalKeyboardKey.space ||
@@ -867,6 +881,9 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
             }
           },
           onKeyEvent: (_, e) {
+            if (widget.controller.isOpen &&
+                PopupTabFlow.enter(widget.controller, e))
+              return KeyEventResult.handled;
             if (e is KeyDownEvent &&
                 e.logicalKey == LogicalKeyboardKey.escape &&
                 widget.controller.isOpen) {

@@ -4,6 +4,88 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final detached in [false, true]) {
+    testWidgets(
+      'Tab follows the popover opener across its overlay (detached=$detached)',
+      (tester) async {
+        final c = PopoverController<void, void>();
+        final first = FocusNode(debugLabel: 'first'),
+            last = FocusNode(debugLabel: 'last');
+        final after = FocusNode(debugLabel: 'after');
+        for (final node in [first, last, after]) {
+          addTearDown(node.dispose);
+        }
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SdkPopover<void, void>(
+                      controller: c,
+                      trigger: 'Built in',
+                      label: 'Preview',
+                      initialFocus: PopoverFocus.none,
+                      content: (_) => Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Focus(focusNode: first, child: const Text('First')),
+                          Focus(focusNode: last, child: const Text('Last')),
+                        ],
+                      ),
+                    ),
+                    if (detached)
+                      SdkPopoverTrigger<void, void>(
+                        controller: c,
+                        child: const Text('Detached'),
+                      ),
+                    Focus(focusNode: after, child: const Text('After')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final trigger = find.text(detached ? 'Detached' : 'Built in');
+        final owner = Focus.of(tester.element(trigger));
+        owner.requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(c.isOpen, isTrue);
+        expect(owner.hasPrimaryFocus, isTrue);
+        Future<void> tab({bool back = false}) async {
+          if (back) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          if (back) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.pumpAndSettle();
+        }
+
+        await tab();
+        expect(first.hasPrimaryFocus, isTrue, reason: 'trigger enters popup');
+        await tab(back: true);
+        expect(
+          owner.hasPrimaryFocus,
+          isTrue,
+          reason: 'first control returns to trigger',
+        );
+        expect(c.isOpen, isTrue);
+        await tab();
+        await tab();
+        expect(last.hasPrimaryFocus, isTrue, reason: 'interior tab order');
+        await tab();
+        expect(
+          after.hasPrimaryFocus,
+          isTrue,
+          reason: 'last control resumes after opener',
+        );
+        expect(c.isOpen, isFalse);
+      },
+    );
+  }
   for (final kind in ['popover', 'popover with arrow', 'menu with arrow']) {
     testWidgets(
       '$kind flips above its anchor when the keyboard covers the preferred side',

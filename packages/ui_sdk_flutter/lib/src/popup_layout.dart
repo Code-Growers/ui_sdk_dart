@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 /// Tracks which popup most recently claimed keyboard focus in this app.
@@ -7,6 +8,79 @@ class PopupFocusOrder {
   static int _opening = 0;
   static void opened() => _opening++;
   static int get current => _opening;
+}
+
+/// Connects a nonmodal overlay's focus scope to its opening control.
+class PopupTabFlow {
+  static final _content = Expando<FocusScopeNode>();
+  static void bind(
+    Object controller,
+    FocusScopeNode scope, {
+    required bool open,
+  }) {
+    if (open) {
+      _content[controller] = scope;
+    } else if (_content[controller] == scope) {
+      _content[controller] = null;
+    }
+  }
+
+  static bool _isTab(KeyEvent event) {
+    final keys = HardwareKeyboard.instance;
+    return (event is KeyDownEvent || event is KeyRepeatEvent) &&
+        event.logicalKey == LogicalKeyboardKey.tab &&
+        !keys.isAltPressed &&
+        !keys.isControlPressed &&
+        !keys.isMetaPressed;
+  }
+
+  static bool enter(Object controller, KeyEvent event) {
+    final scope = _content[controller];
+    if (scope == null ||
+        scope.context == null ||
+        !_isTab(event) ||
+        HardwareKeyboard.instance.isShiftPressed)
+      return false;
+    final policy = FocusTraversalGroup.maybeOfNode(scope);
+    final first = policy?.findFirstFocus(scope, ignoreCurrentFocus: true);
+    if (first == null || first == scope) {
+      scope.requestScopeFocus();
+    } else {
+      first.requestFocus();
+    }
+    return true;
+  }
+
+  static bool leave(Object controller, KeyEvent event, FocusNode? opener) {
+    final scope = _content[controller];
+    if (scope == null ||
+        !_isTab(event) ||
+        opener?.context == null ||
+        !opener!.canRequestFocus)
+      return false;
+    final active = FocusManager.instance.primaryFocus;
+    if (active == null || active.nearestScope != scope) return false;
+    final policy = FocusTraversalGroup.maybeOfNode(scope);
+    if (policy == null) return false;
+    final backwards = HardwareKeyboard.instance.isShiftPressed;
+    final edge = backwards
+        ? policy.findFirstFocus(scope, ignoreCurrentFocus: true)
+        : policy.findLastFocus(scope, ignoreCurrentFocus: true);
+    if (active != edge && !(backwards && active == scope)) return false;
+    opener.requestFocus();
+    if (!backwards) {
+      // The overlay may paint next to its opener. Exclude its scope while
+      // asking the page's traversal policy for the following control.
+      final skip = scope.skipTraversal;
+      scope.skipTraversal = true;
+      try {
+        opener.nextFocus();
+      } finally {
+        scope.skipTraversal = skip;
+      }
+    }
+    return true;
+  }
 }
 
 // A portal inherits the trigger's MediaQuery, even though its panel is laid

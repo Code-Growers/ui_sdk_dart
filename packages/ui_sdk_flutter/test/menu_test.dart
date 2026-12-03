@@ -72,6 +72,14 @@ void main() {
       cross();
       await tester.pump(const Duration(milliseconds: 300));
       expect(bar.open, 'Edit');
+      expect(bar.entries.last.menu.active, isNull);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect((bar.open, bar.entries.last.menu.active), ('Edit', null));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(bar.entries.last.menu.active, 'item');
       bar.dispose();
     },
   );

@@ -5,6 +5,36 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'owner acknowledgment preserves hover focus and a trigger press adopts the open menu',
+    () {
+      final reasons = <MenuReason>[];
+      final edit = SdkMenuController(
+        const [MenuEntry('one', 'First'), MenuEntry('two', 'Last')],
+        controlledOpen: false,
+        onOpenChange: (event) => reasons.add(event.reason),
+      );
+      final bar = MenubarController([
+        MenubarEntry('file', 'File', SdkMenuController([], initialOpen: true)),
+        MenubarEntry('edit', 'Edit', edit),
+      ]);
+      bar.pointAt('edit');
+      expect(reasons, [MenuReason.triggerHover]);
+      expect(bar.open, 'file');
+      edit.syncOpen(true);
+      expect((bar.open, edit.active), ('edit', null));
+      expect(edit.triggerFrom('edit-button', keepHovered: true), isTrue);
+      expect((edit.open, edit.active), (true, null));
+      edit.move(-1);
+      expect(edit.active, 'two');
+      edit.syncOpen(false);
+      edit.setOpen(true);
+      edit.syncOpen(true);
+      expect(edit.active, 'one');
+      bar.dispose();
+    },
+  );
+
+  test(
     'vertical menubar uses the facing panel edge and cancels pending switches on close',
     () {
       fakeAsync((clock) {

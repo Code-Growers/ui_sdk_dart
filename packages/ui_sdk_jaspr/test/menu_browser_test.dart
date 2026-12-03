@@ -54,6 +54,21 @@ void main() {
       expect(bar.open, 'File');
       await Future<void>.delayed(const Duration(milliseconds: 350));
       expect(bar.open, 'Edit');
+      await pumpEventQueue();
+      expect(web.document.activeElement, el('Edit-popup'));
+      el('Edit-trigger').focus();
+      el('Edit-trigger').click();
+      await pumpEventQueue();
+      expect(bar.open, 'Edit');
+      expect(web.document.activeElement, el('Edit-popup'));
+      el('Edit-popup').dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'ArrowDown', bubbles: true),
+        ),
+      );
+      await pumpEventQueue();
+      expect(web.document.activeElement?.textContent, 'Edit item');
       bar.dispose();
     },
   );

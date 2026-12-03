@@ -36,6 +36,7 @@ class MenuEntry {
 
 enum MenuReason {
   trigger,
+  triggerHover,
   contextTrigger,
   swipe,
   item,
@@ -116,6 +117,7 @@ class SdkMenuController with ControllerNotifications {
     Object? payload,
     bool last = false,
     bool toggle = true,
+    bool keepHovered = false,
     MenuReason reason = MenuReason.trigger,
   }) {
     final same = _activeTrigger == trigger;
@@ -135,7 +137,13 @@ class SdkMenuController with ControllerNotifications {
       _payload = oldPayload;
       return false;
     }
-    _applyOpen(true, last);
+    if (keepHovered && _hoverOpened && previous == null) {
+      _hoverOpened = false;
+      _active = null;
+      notifyListeners();
+    } else {
+      _applyOpen(true, last);
+    }
     return true;
   }
 
@@ -155,6 +163,7 @@ class SdkMenuController with ControllerNotifications {
   final _path = <String>[];
   final bool _controlled, dismissible, itemShortcuts;
   bool _open;
+  bool _pendingHover = false, _hoverOpened = false;
   final void Function(MenuReason)? onDismissAttempt;
   final _announcements = PendingAnnouncements();
   bool get announcePending => _announcements.active;
@@ -223,6 +232,7 @@ class SdkMenuController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
+        _pendingHover = value && reason == MenuReason.triggerHover;
         if (!_controlled) _applyOpen(value, last);
       },
     );
@@ -233,12 +243,16 @@ class SdkMenuController with ControllerNotifications {
     if (_controlled)
       _disclosureRequest.sync(() {
         if (_open != value) _applyOpen(value, last);
+        if (!value) _pendingHover = false;
       });
   }
 
   void _applyOpen(bool value, bool last) {
+    final hover = value && _pendingHover;
+    _pendingHover = false;
     if (value && !_open && !_openingGuards.toList().every((guard) => guard()))
       return;
+    _hoverOpened = hover;
     _timer?.cancel();
     _clearAnnouncements();
     _session++;
@@ -246,7 +260,7 @@ class SdkMenuController with ControllerNotifications {
     if (!value) _payload = null;
     _path.clear();
     _prefix = '';
-    _active = value
+    _active = value && !hover
         ? (last ? _enabled.lastOrNull : _enabled.firstOrNull)?.id
         : null;
     notifyListeners();
@@ -272,7 +286,12 @@ class SdkMenuController with ControllerNotifications {
   void move(int delta) {
     final items = _enabled.toList();
     if (!open || items.isEmpty) return;
-    final index = items.indexWhere((e) => e.id == active) + delta;
+    final current = items.indexWhere((e) => e.id == active);
+    if (current < 0) {
+      edge(delta < 0);
+      return;
+    }
+    final index = current + delta;
     highlight(
       items[loop ? index % items.length : index.clamp(0, items.length - 1)].id,
     );

@@ -99,7 +99,7 @@ class MenubarController with ControllerNotifications {
     final entry = entries.where((e) => e.id == id).firstOrNull;
     if (entry == null) return false;
     if (!entry.disabled) {
-      activate(entry.id, openMenu: true);
+      entry.menu.setOpen(true, reason: MenuReason.triggerHover);
       return false;
     }
     final current = entries.where((e) => e.id == _open).firstOrNull;

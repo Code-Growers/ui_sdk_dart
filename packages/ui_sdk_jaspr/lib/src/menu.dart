@@ -473,7 +473,11 @@ class _Menu extends State<SdkMenu> {
           },
           onClick: component.contextTrigger
               ? null
-              : () => c.triggerFrom(triggerId, payload: component.payload),
+              : () => c.triggerFrom(
+                  triggerId,
+                  payload: component.payload,
+                  keepHovered: component.modalGroupId != null,
+                ),
           events: {
             if (component.contextTrigger)
               'contextmenu': (event) {

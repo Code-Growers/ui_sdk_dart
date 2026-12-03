@@ -495,7 +495,16 @@ class _Menu extends State<SdkMenu> {
                   : null,
               onTap: widget.disabled || widget.contextTrigger
                   ? null
-                  : () => c.triggerFrom(this, payload: widget.payload),
+                  : () {
+                      if (c.triggerFrom(
+                            this,
+                            payload: widget.payload,
+                            keepHovered: widget.modalGroup != null,
+                          ) &&
+                          c.open &&
+                          c.active == null)
+                        popupFocus.requestFocus();
+                    },
               child: Text(widget.label),
             ),
           ),

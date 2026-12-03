@@ -2,6 +2,28 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('only an accepted thumb change takes stacking priority', () {
+    var veto = true;
+    final c = SliderController(
+      controlled: true,
+      initial: [40, 50],
+      onChange: (event) {
+        if (veto) event.cancel();
+      },
+    );
+    var notifications = 0;
+    c.addListener(() => notifications++);
+    c.key(1, SliderKey.right);
+    expect(c.lastChangedThumb, isNull);
+    veto = false;
+    c.key(1, SliderKey.right);
+    expect(c.lastChangedThumb, 1);
+    expect(c.values, [40, 50]);
+    expect(notifications, 1);
+    c.syncValues([40]);
+    expect(c.lastChangedThumb, isNull);
+  });
+
   test('a deferred drag commit captures the value at the end of the drag', () {
     final commits = <SliderChange>[];
     final c = SliderController(initial: [20], onCommit: commits.add);

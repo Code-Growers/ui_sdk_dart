@@ -222,6 +222,11 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
     final shift = component.thumbAlignment == SliderThumbAlignment.edge
         ? percent
         : 50.0;
+    final layer = drag?.focusedIndex == i
+        ? ';z-index:2'
+        : c.lastChangedThumb == i
+        ? ';z-index:1'
+        : '';
     final placement = component.vertical
         ? 'left:50%;translate:-50% $shift%'
         : 'top:50%;translate:${component.rtl ? shift : -shift}% -50%';
@@ -232,7 +237,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
         'data-index': '$i',
         ...slotState(thumb: i),
         'style':
-            'position:absolute;$anchor:$percent%;$placement;--slider-thumb-position:$percent%',
+            'position:absolute;$anchor:$percent%;$placement;--slider-thumb-position:$percent%$layer',
       },
       [
         input(

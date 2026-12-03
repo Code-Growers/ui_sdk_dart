@@ -8,6 +8,59 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'stacked thumbs follow the active and last changed thumb in paint order',
+    (tester) async {
+      final c = SliderController(initial: [50, 50]);
+      final css = web.HTMLStyleElement()
+        ..textContent = """
+      #range {width:200px}
+      #range [data-slot="slider-track"] {height:40px}
+      #range [data-thumb] {width:20px;height:20px}
+    """;
+      web.document.head!.append(css);
+      addTearDown(() => css.remove());
+      tester.pumpComponent(
+        SdkSlider(id: 'range', controller: c, thumbLabel: (i) => 'Level $i'),
+      );
+      await pumpEventQueue();
+      final rect = web.document
+          .getElementById('range')!
+          .getBoundingClientRect();
+      final x = rect.left.round() + 100, y = rect.top.round() + 20;
+      web.Element top() => web.document.elementFromPoint(x, y)!;
+      void send(String type, int dx) => top().dispatchEvent(
+        web.PointerEvent(
+          type,
+          web.PointerEventInit(
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            pointerId: 3,
+            clientX: x + dx,
+            clientY: y,
+          ),
+        ),
+      );
+      expect(top().getAttribute('data-index'), '1');
+      send('pointerdown', 0);
+      await pumpEventQueue();
+      expect(top().getAttribute('data-index'), '0');
+      expect(top().hasAttribute('data-dragging'), isTrue);
+      send('pointermove', -20);
+      send('pointermove', 0);
+      send('pointerup', 0);
+      await pumpEventQueue();
+      expect(c.values, [50, 50]);
+      expect(top().getAttribute('data-index'), '0');
+      expect(top().hasAttribute('data-dragging'), isFalse);
+      expect(
+        web.document.querySelector('[data-index]')!.getAttribute('data-index'),
+        '0',
+      );
+    },
+  );
+
   for (final lock in ['read-only', 'disabled', 'fieldset']) {
     testClient('becoming $lock settles a drag before release', (tester) async {
       final commits = <SliderChange>[];

@@ -87,6 +87,9 @@ class SliderController with ControllerNotifications {
   late final List<double> _initial;
   List<double> get defaultValues => _initial;
   int get length => _values.length;
+  int? _lastChangedThumb;
+  int? get lastChangedThumb => _lastChangedThumb;
+
   List<double> _normalize(List<double> input) {
     if (input.isEmpty || input.any((x) => !x.isFinite)) {
       throw ArgumentError.value(input, 'values');
@@ -102,6 +105,7 @@ class SliderController with ControllerNotifications {
     _changeRequest.sync(() {
       if (matches(next)) return;
       _values = next;
+      if ((_lastChangedThumb ?? -1) >= length) _lastChangedThumb = null;
       notifyListeners();
     });
   }
@@ -149,15 +153,21 @@ class SliderController with ControllerNotifications {
   bool _write(List<double> next, SliderReason reason, int? index) {
     if (matches(next)) return false;
     final change = SliderChange(List.unmodifiable(next), reason, index);
-    return _changeRequest.run(
+    final before = _values;
+    final changedThumb = index != null && index != _lastChangedThumb;
+    final accepted = _changeRequest.run(
       () {
         onChange?.call(change);
         return !change.cancelled;
       },
       () {
+        if (changedThumb) _lastChangedThumb = index;
         if (!controlled) syncValues(next);
       },
     );
+    if (accepted && changedThumb && identical(before, _values))
+      notifyListeners();
+    return accepted;
   }
 
   bool setValues(

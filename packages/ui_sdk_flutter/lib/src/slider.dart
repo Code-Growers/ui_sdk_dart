@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart' show GestureBinding;
 import 'controller_form_field.dart';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
@@ -109,6 +110,7 @@ class _SliderState extends State<SdkSlider> {
     final value = target(box.globalToLocal(event.position));
     drag = SliderDrag(c, value, thumb: thumb);
     pointer = event.pointer;
+    setState(() {});
     nodes[drag!.focusedIndex]?.requestFocus();
   }
 
@@ -152,6 +154,7 @@ class _SliderState extends State<SdkSlider> {
         alignment: centered ? Alignment.center : alignment,
         child: Semantics(
           slider: true,
+          sortKey: OrdinalSortKey(i.toDouble()),
           enabled: !disabled,
           readOnly: widget.readOnly,
           label: widget.thumbLabel(i),
@@ -175,6 +178,7 @@ class _SliderState extends State<SdkSlider> {
                 final session = drag!, id = pointer!;
                 drag = null;
                 pointer = null;
+                setState(() {});
                 GestureBinding.instance.cancelPointer(id);
                 session.cancel();
                 return KeyEventResult.handled;
@@ -217,11 +221,21 @@ class _SliderState extends State<SdkSlider> {
     );
   }
 
+  Iterable<int> get thumbPaintOrder sync* {
+    final active = drag?.focusedIndex, last = c.lastChangedThumb;
+    for (var i = 0; i < c.length; i++) {
+      if (i != active && i != last) yield i;
+    }
+    if (last != null && last != active) yield last;
+    if (active != null && active < c.length) yield active;
+  }
+
   void finish(int id) {
     if (pointer == id) {
       pointer = null;
       final session = drag;
       drag = null;
+      setState(() {});
       session?.finish();
     }
   }
@@ -261,14 +275,28 @@ class _SliderState extends State<SdkSlider> {
           if (pointer != e.pointer || !editable) return;
           final old = drag?.index;
           drag?.update(target(e.localPosition));
-          if (old != drag?.index) nodes[drag?.focusedIndex]?.requestFocus();
+          if (old != drag?.index) {
+            setState(() {});
+            nodes[drag?.focusedIndex]?.requestFocus();
+          }
         },
         onPointerUp: (e) => finish(e.pointer),
         onPointerCancel: (e) => finish(e.pointer),
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [widget.track, for (var i = 0; i < c.length; i++) thumb(i)],
+        child: FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              widget.track,
+              for (final i in thumbPaintOrder)
+                FocusTraversalOrder(
+                  key: ValueKey(i),
+                  order: NumericFocusOrder(i.toDouble()),
+                  child: thumb(i),
+                ),
+            ],
+          ),
         ),
       ),
     ),

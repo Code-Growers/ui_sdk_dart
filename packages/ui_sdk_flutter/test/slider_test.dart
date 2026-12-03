@@ -4,6 +4,54 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'stacking follows the active and last changed thumb while Tab follows index',
+    (tester) async {
+      final c = SliderController(initial: [50, 50]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => Center(
+            child: SizedBox(
+              width: 200,
+              height: 40,
+              child: SdkSlider(
+                controller: c,
+                track: const SizedBox.expand(),
+                thumbLabel: (i) => 'Handle $i',
+                thumbBuilder: (i, _, _) => SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: ColoredBox(
+                    key: ValueKey('handle-$i'),
+                    color: const Color(0xff000000),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      Finder handle(int i) => find.byKey(ValueKey('handle-$i'));
+      final center = tester.getCenter(handle(1));
+      expect(handle(1).hitTestable(), findsOneWidget);
+      final drag = await tester.startGesture(center);
+      await tester.pump();
+      expect(handle(0).hitTestable(), findsOneWidget);
+      expect(handle(1).hitTestable(), findsNothing);
+      await drag.moveTo(center - const Offset(20, 0));
+      await drag.moveTo(center);
+      await drag.up();
+      await tester.pump();
+      expect(c.values, [50, 50]);
+      expect(handle(0).hitTestable(), findsOneWidget);
+      expect(Focus.of(tester.element(handle(0))).hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(Focus.of(tester.element(handle(1))).hasFocus, isTrue);
+    },
+  );
+
   for (final lock in ['read-only', 'disabled', 'fieldset']) {
     testWidgets('becoming $lock settles a drag before release', (tester) async {
       final commits = <SliderChange>[];

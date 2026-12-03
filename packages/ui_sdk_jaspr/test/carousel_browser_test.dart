@@ -12,6 +12,80 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'slide links page by keyboard and transfer focus while fields and composites keep their keys',
+    (tester) async {
+      final changes = <int>[];
+      final c = CarouselController(
+        slideCount: 3,
+        onPageChange: (e) => changes.add(e.value),
+      );
+      tester.pumpComponent(
+        div(
+          attributes: {'style': 'width:200px'},
+          [
+            SdkCarousel(
+              id: 'key-pages',
+              label: 'Slides',
+              controller: c,
+              slideBuilder: (i) => div([
+                a(id: 'key-link-$i', href: '#slide-$i', [
+                  .text('Read slide $i'),
+                ]),
+                input(id: 'key-input-$i'),
+                div(
+                  attributes: {'role': 'toolbar'},
+                  [
+                    button(id: 'key-tool-$i', [.text('Tool')]),
+                  ],
+                ),
+              ]),
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      bool press(
+        web.HTMLElement target,
+        String key, {
+        bool shift = false,
+        bool prevented = false,
+      }) {
+        final event = web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: key,
+            bubbles: true,
+            cancelable: true,
+            shiftKey: shift,
+          ),
+        );
+        if (prevented) event.preventDefault();
+        target.dispatchEvent(event);
+        return event.defaultPrevented;
+      }
+
+      final link = el('key-link-0');
+      link.focus();
+      expect(press(link, 'ArrowLeft'), isTrue);
+      expect(press(link, 'ArrowRight', shift: true), isFalse);
+      press(link, 'ArrowRight', prevented: true);
+      expect(press(el('key-input-0'), 'End'), isFalse);
+      expect(press(el('key-tool-0'), 'ArrowRight'), isFalse);
+      expect(changes, isEmpty);
+      expect(press(link, 'ArrowRight'), isTrue);
+      await pumpEventQueue();
+      expect(changes, [1]);
+      expect(web.document.activeElement, el('key-pages-slide-1'));
+      expect(press(el('key-pages-slide-1'), 'Home'), isTrue);
+      await pumpEventQueue();
+      expect(web.document.activeElement, el('key-pages-slide-0'));
+      expect(changes, [1, 0]);
+    },
+  );
+
   for (final measured in [false, true]) {
     testClient(
       'seven Next presses animate forward around five slides (measured=$measured)',

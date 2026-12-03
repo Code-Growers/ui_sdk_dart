@@ -681,24 +681,27 @@ class CarouselController with ControllerNotifications {
     });
   }
 
-  bool key(String key, {bool rtl = false}) {
-    if (key == 'Home' || key == 'End')
-      return go(
-        key == 'Home' ? 0 : pageCount - 1,
-        reason: CarouselReason.keyboard,
-      );
+  int? viewportKeyTarget(String key, {bool rtl = false}) {
+    if (disabled || pageCount == 0) return null;
+    if (key == 'Home') return 0;
+    if (key == 'End') return pageCount - 1;
     final next = vertical
-            ? 'ArrowDown'
-            : rtl
-            ? 'ArrowLeft'
-            : 'ArrowRight',
-        prev = vertical
-            ? 'ArrowUp'
-            : rtl
-            ? 'ArrowRight'
-            : 'ArrowLeft';
-    return key == next || key == prev
-        ? step(key == next ? 1 : -1, reason: CarouselReason.keyboard)
-        : false;
+        ? 'ArrowDown'
+        : rtl
+        ? 'ArrowLeft'
+        : 'ArrowRight';
+    final previous = vertical
+        ? 'ArrowUp'
+        : rtl
+        ? 'ArrowRight'
+        : 'ArrowLeft';
+    if (key != next && key != previous) return null;
+    final target = page + (key == next ? 1 : -1);
+    return loop ? target % pageCount : target.clamp(0, pageCount - 1);
+  }
+
+  bool key(String key, {bool rtl = false}) {
+    final target = viewportKeyTarget(key, rtl: rtl);
+    return target != null && go(target, reason: CarouselReason.keyboard);
   }
 }

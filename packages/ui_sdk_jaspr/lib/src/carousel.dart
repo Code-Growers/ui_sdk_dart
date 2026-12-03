@@ -374,6 +374,41 @@ class _Carousel extends State<SdkCarousel> {
     super.dispose();
   }
 
+  void viewportKey(web.KeyboardEvent event) {
+    if (event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey)
+      return;
+    final target = event.target as web.Element;
+    if (target.closest('[data-slot=carousel-viewport]') != viewport ||
+        target.closest(
+              'input, textarea, select, [contenteditable]:not([contenteditable="false"]), '
+              '[role=slider], [role=spinbutton], [role=listbox], [role=grid], [role=tablist], '
+              '[role=menu], [role=menubar], [role=radiogroup], [role=tree], [role=toolbar]',
+            ) !=
+            null)
+      return;
+    final next = c.viewportKeyTarget(event.key, rtl: rtl);
+    if (next == null) return;
+    event.preventDefault();
+    final before = c.page, slide = target.closest('[data-slot=carousel-item]');
+    if (!c.go(next, reason: CarouselReason.keyboard) ||
+        c.page == before ||
+        slide == null)
+      return;
+    final first = c.slidesOnPage(c.page).first;
+    final item = web.document.getElementById(
+      '${component.id}-slide-$first',
+    ) as web.HTMLElement?;
+    if (item == null || item == slide) return;
+    // The old render still marks this page inert until the next build.
+    item.removeAttribute('inert');
+    if (!item.hasAttribute('tabindex')) item.tabIndex = -1;
+    item.focus(web.FocusOptions(preventScroll: true));
+  }
+
   void scroll() {
     if (!c.drag || c.disabled || spring.moving) return;
     scrolled = true;
@@ -563,6 +598,7 @@ class _Carousel extends State<SdkCarousel> {
           'data-slot': 'carousel-item',
           if (!c.includesSlide(i)) 'data-carousel-excluded': '',
           if (el?.getAttribute('hidden') case final value?) 'hidden': value,
+          if (el?.getAttribute('tabindex') case final value?) 'tabindex': value,
           if (visible) 'aria-label': '${ordinal + 1} of ${c.visibleSlideCount}',
           if (active) 'data-active': '',
           if (!c.variableSize && !active) 'inert': '',
@@ -618,11 +654,7 @@ class _Carousel extends State<SdkCarousel> {
             'touchstart': (_) => touchStart(),
             'touchend': (e) => touchEnd(e as web.TouchEvent),
             'touchcancel': (e) => touchEnd(e as web.TouchEvent),
-            'keydown': (event) {
-              final e = event as web.KeyboardEvent;
-              if (e.target == e.currentTarget && c.key(e.key, rtl: rtl))
-                e.preventDefault();
-            },
+            'keydown': (event) => viewportKey(event as web.KeyboardEvent),
           },
           [
             div(

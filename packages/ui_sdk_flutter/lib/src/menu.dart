@@ -1,6 +1,10 @@
 import 'controller_view.dart';
 import 'popup_layout.dart'
-    show PopupFocusOrder, popupArrowOffset, popupPresentsAsSheet;
+    show
+        PopupFocusOrder,
+        popupArrowOffset,
+        popupOverlayMedia,
+        popupPresentsAsSheet;
 import 'control.dart';
 import 'shortcuts.dart';
 import 'primitive.dart';
@@ -607,7 +611,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
               rtl,
               sheet,
               widget,
-              MediaQuery.viewInsetsOf(context).bottom,
+              popupOverlayMedia(context).viewInsets.bottom,
             ),
             children: [
               for (var depth = 0; depth <= c.path.length; depth++)

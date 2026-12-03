@@ -1,3 +1,6 @@
+// Exercise the SDK's bundled Material Scaffold without requiring a Material dependency.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' show MaterialApp, Scaffold;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
@@ -95,6 +98,76 @@ void main() {
       expect(tester.getBottomLeft(surface).dy, closeTo(bottom, 1));
       if (kind == 'drawer') expect(drawer.extent, 422);
     });
+  }
+
+  for (final kind in ['popover', 'menu', 'drawer']) {
+    for (final nested in [false, true]) {
+      testWidgets(
+        '$kind sheet stays above the keyboard when the trigger scaffold resizes its body (nested navigator=$nested)',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = const Size(390, 844);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetViewInsets);
+          final popup = PopoverController<void, void>();
+          final drawer = DrawerController<void, void>(
+            points: const [DrawerSnap.fraction(.5)],
+          );
+          final widget = switch (kind) {
+            'menu' => SdkMenu(
+              label: 'Open',
+              controller: SdkMenuController(const [
+                MenuEntry('item', 'Measured'),
+              ]),
+              presentation: PopupPresentation.sheet,
+            ),
+            'drawer' => SdkDrawer(
+              title: 'Details',
+              trigger: 'Open',
+              controller: drawer,
+              content: (_) => const Text('Measured'),
+            ),
+            _ => SdkPopover(
+              label: 'Details',
+              trigger: 'Open',
+              controller: popup,
+              content: (_) => const Text('Measured'),
+              presentation: PopupPresentation.sheet,
+            ),
+          };
+          final trigger = Align(alignment: Alignment.topLeft, child: widget);
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: nested
+                    ? Navigator(
+                        onGenerateRoute: (_) => PageRouteBuilder<void>(
+                          pageBuilder: (_, _, _) => trigger,
+                        ),
+                      )
+                    : trigger,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Open'));
+          await tester.pumpAndSettle();
+          final surface = kind == 'drawer'
+              ? find.byType(AnimatedContainer)
+              : find.text('Measured');
+          final before = tester.getBottomLeft(surface).dy;
+          tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+          await tester.pumpAndSettle();
+          expect(tester.getBottomLeft(surface).dy, closeTo(before - 240, 1));
+          if (kind == 'drawer') expect(drawer.extent, 302);
+          tester.view.resetViewInsets();
+          await tester.pumpAndSettle();
+          expect(tester.getBottomLeft(surface).dy, closeTo(before, 1));
+          if (kind == 'drawer') expect(drawer.extent, 422);
+        },
+      );
+    }
   }
 
   for (final parentIsDialog in [true, false]) {

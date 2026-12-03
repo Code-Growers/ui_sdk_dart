@@ -9,6 +9,16 @@ class PopupFocusOrder {
   static int get current => _opening;
 }
 
+// A portal inherits the trigger's MediaQuery, even though its panel is laid
+// out by the overlay. A Scaffold body may already have consumed the keyboard.
+MediaQueryData popupOverlayMedia(BuildContext context, [OverlayState? host]) {
+  final overlay = host ?? Overlay.maybeOf(context);
+  final media = overlay?.context
+      .getElementForInheritedWidgetOfExactType<MediaQuery>();
+  if (media == null) return MediaQuery.of(context);
+  return (context.dependOnInheritedElement(media) as MediaQuery).data;
+}
+
 bool popupPresentsAsSheet(
   BuildContext context,
   PopupPresentation presentation,
@@ -141,7 +151,9 @@ class PopupSurfaceLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.only(
+        bottom: popupOverlayMedia(context).viewInsets.bottom,
+      ),
       child: layout.sheet || arrow == null
           ? CustomSingleChildLayout(delegate: layout, child: child)
           : CustomMultiChildLayout(

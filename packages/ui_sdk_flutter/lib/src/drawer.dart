@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'dialog.dart';
+import 'popup_layout.dart' show popupOverlayMedia;
 import 'control.dart';
 
 class SdkDrawer<P, R> extends StatefulWidget {
@@ -91,13 +92,19 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
   DrawerController<P, R> get c => widget.controller;
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context),
-        screen = c.vertical
-            ? size.height - MediaQuery.viewInsetsOf(context).bottom
-            : size.width,
-        limit = math.min(screen, widget.maxExtent ?? screen);
+    // Before opening, resolve the initial snap and modality against the host
+    // overlay. The mounted drawer measures its own route constraints below.
+    final host = modal
+        ? Navigator.maybeOf(context)?.overlay
+        : Overlay.maybeOf(context);
+    final media = popupOverlayMedia(context, host);
+    final initialSize = c.vertical
+        ? media.size.height - media.viewInsets.bottom
+        : media.size.width;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) c.measure(screen, limit);
+      if (!mounted) return;
+      final screen = c.isOpen ? c.viewport : initialSize;
+      c.measure(screen, math.min(screen, widget.maxExtent ?? screen));
     });
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final align = switch (c.physical(rtl)) {
@@ -167,56 +174,64 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
       closeLabel: widget.closeLabel,
       onOpenChangeComplete: widget.onOpenChangeComplete,
       alignment: align,
-      frame: (_, panel) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => measureBody());
-        final motion = c.motion;
-        final animated =
-            motion != null &&
-            motion.to == c.extent &&
-            !c.dragging &&
-            !MediaQuery.disableAnimationsOf(context);
-        return AnimatedContainer(
-          duration: animated ? motion.duration : Duration.zero,
-          curve: animated ? _DrawerCurve(motion) : Curves.linear,
-          height: c.vertical ? c.extent : double.infinity,
-          width: c.vertical ? double.infinity : c.extent,
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (n) {
-              if (n is ScrollUpdateNotification &&
-                  n.dragDetails != null &&
-                  c.expandOnScroll &&
-                  (n.scrollDelta ?? 0) > 0) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) c.expandFromScroll(n.scrollDelta!);
-                });
-              }
-              return false;
-            },
-            child: SingleChildScrollView(
-              scrollDirection: c.vertical ? Axis.vertical : Axis.horizontal,
-              child: NotificationListener<SizeChangedLayoutNotification>(
-                onNotification: (_) {
-                  WidgetsBinding.instance.addPostFrameCallback(
-                    (_) => measureBody(),
-                  );
-                  return false;
-                },
-                child: SizeChangedLayoutNotifier(
-                  child: KeyedSubtree(
-                    key: bodyKey,
-                    child: c.vertical
-                        ? panel
-                        : ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: limit),
-                            child: SingleChildScrollView(child: panel),
-                          ),
+      frame: (_, panel) => LayoutBuilder(
+        builder: (context, bounds) {
+          final screen = c.vertical ? bounds.maxHeight : bounds.maxWidth;
+          final limit = math.min(screen, widget.maxExtent ?? screen);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || !c.isOpen) return;
+            c.measure(screen, limit);
+            measureBody();
+          });
+          final motion = c.motion;
+          final animated =
+              motion != null &&
+              motion.to == c.extent &&
+              !c.dragging &&
+              !MediaQuery.disableAnimationsOf(context);
+          return AnimatedContainer(
+            duration: animated ? motion.duration : Duration.zero,
+            curve: animated ? _DrawerCurve(motion) : Curves.linear,
+            height: c.vertical ? c.extent : double.infinity,
+            width: c.vertical ? double.infinity : c.extent,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n is ScrollUpdateNotification &&
+                    n.dragDetails != null &&
+                    c.expandOnScroll &&
+                    (n.scrollDelta ?? 0) > 0) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) c.expandFromScroll(n.scrollDelta!);
+                  });
+                }
+                return false;
+              },
+              child: SingleChildScrollView(
+                scrollDirection: c.vertical ? Axis.vertical : Axis.horizontal,
+                child: NotificationListener<SizeChangedLayoutNotification>(
+                  onNotification: (_) {
+                    WidgetsBinding.instance.addPostFrameCallback(
+                      (_) => measureBody(),
+                    );
+                    return false;
+                  },
+                  child: SizeChangedLayoutNotifier(
+                    child: KeyedSubtree(
+                      key: bodyKey,
+                      child: c.vertical
+                          ? panel
+                          : ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: limit),
+                              child: SingleChildScrollView(child: panel),
+                            ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

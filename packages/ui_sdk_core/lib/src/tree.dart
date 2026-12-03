@@ -928,9 +928,15 @@ class TreeController with ControllerNotifications {
     }
   }
 
-  void press(String v, {bool shift = false, bool modifier = false}) {
+  void press(
+    String v, {
+    bool shift = false,
+    bool modifier = false,
+    void Function()? requestFocus,
+  }) {
     final from = active;
     focus(v);
+    if (active == v) requestFocus?.call();
     if (isDisabled(v) || pending(v)) return;
     _select(
       v,

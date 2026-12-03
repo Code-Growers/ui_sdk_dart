@@ -11,6 +11,57 @@ import 'package:universal_web/js_interop.dart';
 
 void main() {
   testClient(
+    'row presses preserve inline editors and leave nested trees their own keyboard and pointer events',
+    (tester) async {
+      final outer = TreeController([
+        TreeItem('edit', 'Rename'),
+        TreeItem('nested', 'Nested'),
+      ], mode: TreeMode.multiple);
+      final inner = TreeController([
+        TreeItem('child', 'Child'),
+      ], mode: TreeMode.none);
+      tester.pumpComponent(
+        SdkTree(
+          id: 'outer-tree',
+          label: 'Outer',
+          controller: outer,
+          rowBuilder: (node) => node.value == 'edit'
+              ? input(id: 'rename', type: InputType.text)
+              : SdkTree(id: 'inner-tree', label: 'Inner', controller: inner),
+        ),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('rename') as web.HTMLInputElement;
+      editor.focus();
+      editor.click();
+      expect(web.document.activeElement, editor);
+      expect(outer.selected, ['edit']);
+      web.KeyboardEvent key(web.Element target, String name) {
+        final event = web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: name, cancelable: true, bubbles: true),
+        );
+        target.dispatchEvent(event);
+        return event;
+      }
+
+      expect(key(editor, 'ArrowDown').defaultPrevented, false);
+      expect(outer.active, 'edit');
+      final child =
+          web.document.getElementById('inner-tree-child') as web.HTMLElement;
+      child.focus();
+      (child.querySelector('[data-slot=tree-label]') as web.HTMLElement)
+          .click();
+      expect(key(child, ' ').defaultPrevented, false);
+      await pumpEventQueue();
+      expect(web.document.activeElement, child);
+      expect(outer.active, 'edit');
+      expect(outer.selected, ['edit']);
+    },
+  );
+
+  testClient(
     'tree announces loading and failure with the rendered branch label and allows silencing retries',
     (tester) async {
       final loads = <Completer<List<TreeItem>>>[],

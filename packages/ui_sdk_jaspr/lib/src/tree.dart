@@ -1,5 +1,5 @@
 import 'announce.dart';
-import 'shortcuts.dart' show appleShortcuts;
+import 'shortcuts.dart' show appleShortcuts, isTypingTarget;
 import 'disclosure_panel.dart';
 import 'fieldset_state.dart';
 import 'dom_tree.dart'
@@ -12,6 +12,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
+import 'package:universal_web/js_interop.dart';
 
 import 'controller_view.dart';
 
@@ -216,6 +217,15 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
           final k = e as web.KeyboardEvent;
           if (k.defaultPrevented || k.isComposing) return;
           final root = k.currentTarget as web.HTMLElement;
+          final target = k.target;
+          if (target != null && target.isA<web.Element>()) {
+            final origin = target as web.Element;
+            if (origin.closest('[role=treeitem]') != root ||
+                origin != root &&
+                    origin.isA<web.HTMLElement>() &&
+                    isTypingTarget(origin as web.HTMLElement))
+              return;
+          }
           final requestingController = c;
           if (requestingController.key(
             k.key,
@@ -244,16 +254,38 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
           attributes: {'data-tree-row': ''},
           events: {
             'click': (e) {
+              final row =
+                  (e.currentTarget as web.Element).parentElement!
+                      as web.HTMLElement;
+              final target = e.target;
+              if (target != null &&
+                  target.isA<web.Element>() &&
+                  (target as web.Element).closest('[role=treeitem]') != row)
+                return;
+              final active = activeElementInTree(row);
+              final editing =
+                  active != null &&
+                  row.contains(active) &&
+                  active.isA<web.HTMLElement>() &&
+                  isTypingTarget(active as web.HTMLElement);
+              void focusRow() {
+                if (!editing) row.focus(web.FocusOptions(preventScroll: true));
+              }
+
               if (disabled) {
                 if (c.focusableWhenDisabled) {
                   c.focus(v);
-                  focus();
+                  focusRow();
                 }
                 return;
               }
               final k = e as web.MouseEvent;
-              c.press(v, shift: k.shiftKey, modifier: k.metaKey || k.ctrlKey);
-              focus();
+              c.press(
+                v,
+                shift: k.shiftKey,
+                modifier: k.metaKey || k.ctrlKey,
+                requestFocus: focusRow,
+              );
             },
           },
           [

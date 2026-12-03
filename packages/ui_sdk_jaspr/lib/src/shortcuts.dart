@@ -63,7 +63,7 @@ ShortcutPress shortcutPress(web.KeyboardEvent event) {
   final editor =
       target != null &&
       target.isA<web.HTMLElement>() &&
-      _typingTarget(target as web.HTMLElement);
+      isTypingTarget(target as web.HTMLElement);
   return ShortcutPress(
     event.key,
     code: event.code,
@@ -77,7 +77,7 @@ ShortcutPress shortcutPress(web.KeyboardEvent event) {
   );
 }
 
-bool _typingTarget(web.HTMLElement el) {
+bool isTypingTarget(web.HTMLElement el) {
   if (el.isContentEditable || el.matches('textarea,select')) return true;
   if (!el.isA<web.HTMLInputElement>()) return false;
   return !const {

@@ -4,6 +4,58 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'bulk expansion follows new branches until collapseAll and leaves lazy rows unloaded',
+    () {
+      final requests = <List<String>>[];
+      final initial = treeFromPaths(['a/one', 'empty/']);
+      final tree = TreeController(
+        initial,
+        onExpand: (event) => requests.add(event.value),
+        loadChildren: (_, _) => fail('Bulk expansion triggered a load'),
+      );
+      expect(tree.expandAll(), true);
+      expect(tree.expanded, ['a']);
+      final more = [
+        ...initial,
+        ...treeFromPaths(['b/nested/two']),
+      ];
+      tree.replaceItems(more);
+      expect(requests, [
+        ['a'],
+        ['a', 'b', 'b/nested'],
+      ]);
+      expect(tree.collapseAll(), true);
+      tree.replaceItems([
+        ...more,
+        ...treeFromPaths(['c/three']),
+      ]);
+      expect(tree.expanded, isEmpty);
+      expect(tree.expand('b'), true);
+      expect(tree.expand('b'), false);
+      expect(tree.collapse('b'), true);
+      expect(tree.expand('a/one'), false);
+    },
+  );
+
+  test('vetoing bulk expansion does not enroll future branches', () {
+    final roots = treeFromPaths(['a/one']);
+    var veto = true;
+    final tree = TreeController(
+      roots,
+      onExpand: (event) {
+        if (veto) event.cancel();
+      },
+    );
+    expect(tree.expandAll(), false);
+    veto = false;
+    tree.replaceItems([
+      ...roots,
+      ...treeFromPaths(['b/two']),
+    ]);
+    expect(tree.expanded, isEmpty);
+  });
+
   test('sibling expansion skips disabled and unloaded branches', () {
     final tree = TreeController([
       TreeItem('a', 'A', children: [TreeItem('a1', 'A1')]),

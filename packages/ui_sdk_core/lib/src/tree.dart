@@ -527,6 +527,7 @@ class TreeController with ControllerNotifications {
       setExpanded({...expanded, ..._ancestors(value), value}, reason: reason);
 
   final _deepRoots = <String>{};
+  bool _deepAll = false;
   TreeReason _deepReason = TreeReason.imperative;
 
   bool _needsLoad(TreeItem node) =>
@@ -544,6 +545,9 @@ class TreeController with ControllerNotifications {
   }
 
   Set<String> _knownDeepBranches() => {
+    if (_deepAll)
+      for (final item in _items.values)
+        if (item.branch && !_needsLoad(item)) item.value,
     for (final root in _deepRoots)
       if (_items[root] case final node?)
         for (final branch in _branches(node))
@@ -591,27 +595,62 @@ class TreeController with ControllerNotifications {
   }) {
     if (!containsItem(v) || isDisabled(v) || !item(v).branch) return false;
     if (recursive) return _setSubtree(v, !isExpanded(v), reason);
-    if (!isExpanded(v) && _needsLoad(item(v))) {
-      final current = _loading.remove(v);
-      if (current != null) {
-        current._cancel.complete();
-        _deepRoots.remove(v);
-        if (_stepInto?.parent == v) cancelPendingNavigation();
-        notifyListeners();
-        return true;
-      }
+    if (isExpanded(v) || loading(v)) return collapse(v, reason: reason);
+    return expand(v, reason: reason);
+  }
+
+  /// Opens a known branch, loading its children on demand.
+  bool expand(String v, {TreeReason reason = TreeReason.imperative}) {
+    if (!containsItem(v) || !item(v).branch || isExpanded(v)) return false;
+    if (_needsLoad(item(v))) {
+      if (loading(v)) return collapse(v, reason: reason);
       final request = _loading[v] = TreeLoadRequest();
       _failures.remove(v);
       notifyListeners();
       if (!request.cancelled) unawaited(_load(v, request, reason));
       return true;
     }
-    final closing = isExpanded(v);
-    final changed = setExpanded(
-      closing ? _expanded.where((key) => key != v) : [..._expanded, v],
-      reason: reason,
-    );
-    if (changed && closing) _deepRoots.remove(v);
+    return setExpanded({..._expanded, v}, reason: reason);
+  }
+
+  /// Closes a branch or cancels an outstanding request to open it.
+  bool collapse(String v, {TreeReason reason = TreeReason.imperative}) {
+    if (!containsItem(v) || !item(v).branch) return false;
+    final changed = isExpanded(v);
+    if (changed &&
+        !setExpanded(_expanded.where((key) => key != v), reason: reason)) {
+      return false;
+    }
+    _deepRoots.remove(v);
+    if (_stepInto?.parent == v) cancelPendingNavigation();
+    final pending = _loading.remove(v);
+    if (pending != null) {
+      pending._cancel.complete();
+      notifyListeners();
+    }
+    return changed || pending != null;
+  }
+
+  /// Opens loaded branches and follows branches supplied by later item updates.
+  bool expandAll({TreeReason reason = TreeReason.imperative}) {
+    final next = {
+      ..._expanded,
+      for (final item in _items.values)
+        if (item.branch && !_needsLoad(item)) item.value,
+    };
+    final changed = next.length != _expanded.length;
+    if (changed && !setExpanded(next, reason: reason)) return false;
+    _deepAll = true;
+    _deepReason = reason;
+    return changed;
+  }
+
+  /// Closes all branches and ends recursive expansion for later items.
+  bool collapseAll({TreeReason reason = TreeReason.imperative}) {
+    final changed = _expanded.isNotEmpty;
+    if (changed && !setExpanded([], reason: reason)) return false;
+    _deepAll = false;
+    _deepRoots.clear();
     return changed;
   }
 

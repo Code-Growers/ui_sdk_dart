@@ -182,6 +182,7 @@ class _ChoicePopup extends State<ChoicePopup> {
     component.onDismiss?.call(PopupReason.outsidePress);
   }).toJS;
   bool listening = false, exiting = false;
+  bool showingExit = false;
   int revision = 0;
   List<Component>? closingChildren;
 
@@ -226,6 +227,7 @@ class _ChoicePopup extends State<ChoicePopup> {
     super.didUpdateComponent(old);
     if (!kIsWeb) return;
     if (old.modal != component.modal) {
+      showingExit = false;
       modalLayer.release();
       if (dialogNode.currentNode case final dialog?
           when old.modal && dialog.open)
@@ -246,9 +248,14 @@ class _ChoicePopup extends State<ChoicePopup> {
       exiting = !component.keepMounted || exitMotion != null;
       if (exiting) closingChildren = old.children;
     }
-    complete(component.open, exitMotion: exitMotion);
     // Release native modality before a successor focuses its content after layout.
-    if (!component.open && component.modal && !exiting) sync();
+    if (!component.open && component.modal) {
+      sync();
+      // Changing top layers can restart a CSS animation in Chromium.
+      if (showingExit && el != null)
+        exitMotion = waitForExitMotion(el) ?? exitMotion;
+    }
+    complete(component.open, exitMotion: exitMotion);
   }
 
   double? swipeStart;
@@ -262,6 +269,12 @@ class _ChoicePopup extends State<ChoicePopup> {
     );
     if (component.modal && el != null && el.isConnected) {
       final dialog = el as web.HTMLDialogElement;
+      if (showingExit && (!exiting || component.open)) {
+        showingExit = false;
+        if (dialog.matches(':popover-open')) dialog.hidePopover();
+        dialog.removeAttribute('popover');
+        dialog.open = false;
+      }
       if (component.open &&
           !(modalLayer.managed
               ? dialog.matches(':popover-open')
@@ -272,7 +285,9 @@ class _ChoicePopup extends State<ChoicePopup> {
                         dialog.querySelector('[role=listbox]'))
                     as web.HTMLElement?)
             ?.focus();
-      } else if (!component.open && !exiting && (dialog.open || listening)) {
+      } else if (!component.open &&
+          !showingExit &&
+          (dialog.open || listening)) {
         void restore(void Function() callback) {
           final wrap = component.onRestoreFocus;
           if (wrap != null)
@@ -299,6 +314,14 @@ class _ChoicePopup extends State<ChoicePopup> {
           if (dialog.matches(':modal') && !dialog.open) dialog.open = true;
           modalLayer.release();
           if (dialog.open) dialog.close();
+          if (exiting) {
+            // Keep the inert exit in the top layer without making the next popup inert.
+            showingExit = true;
+            dialog.setAttribute('inert', '');
+            dialog.setAttribute('popover', 'manual');
+            dialog.open = true;
+            dialog.showPopover();
+          }
           returnFocus();
         });
         scheduleMicrotask(() {
@@ -366,11 +389,12 @@ class _ChoicePopup extends State<ChoicePopup> {
         key: node,
         attributes: {
           'data-slot': 'choice-popup',
-          if (modalLayer.managed) 'popover': 'manual',
-          if (component.modal &&
-              listening &&
-              (node.currentNode?.matches(':modal') == true ||
-                  modalLayer.managed))
+          if (modalLayer.managed || showingExit) 'popover': 'manual',
+          if (showingExit ||
+              component.modal &&
+                  listening &&
+                  (node.currentNode?.matches(':modal') == true ||
+                      modalLayer.managed))
             'open': '',
           'data-anchor-owner': component.anchorId,
           'data-presentation': component.sheet ? 'sheet' : 'popover',

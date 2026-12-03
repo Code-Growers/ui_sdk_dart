@@ -2,11 +2,78 @@
 library;
 
 import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
+import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'a closing date sheet can animate while the next popover takes focus',
+    (tester) async {
+      final picker = DatePickerController(controlledOpen: false);
+      final next = PopoverController<void, void>();
+      final completed = <bool>[];
+      tester.pumpComponent(
+        div([
+          Component.element(
+            tag: 'style',
+            children: [
+              .text(
+                '@keyframes sdkDateExit {to{opacity:0}} [data-slot=choice-popup][data-closed]:not([hidden]){animation:sdkDateExit 10s linear}',
+              ),
+            ],
+          ),
+          SdkDatePicker(
+            id: 'date',
+            label: 'Date',
+            controller: picker,
+            presentation: PopupPresentation.sheet,
+            onOpenChangeComplete: completed.add,
+          ),
+          SdkPopover<void, void>(
+            id: 'next',
+            label: 'Next',
+            trigger: 'More',
+            controller: next,
+            initialFocusSelector: '#action',
+            content: (_) => input(id: 'action'),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      picker.syncOpen(true);
+      await pumpEventQueue();
+      final panel = web.document.querySelector(
+        '[data-slot=choice-popup]',
+      ) as web.HTMLDialogElement;
+      expect(panel.matches(':modal'), isTrue);
+      picker.syncOpen(false);
+      next.open();
+      await pumpEventQueue();
+      expect(panel.hasAttribute('inert'), isTrue);
+      expect(panel.hasAttribute('hidden'), isFalse);
+      expect(completed, [true]);
+      expect(web.document.activeElement?.id, 'action');
+      panel.getAnimations().toDart.single.finish();
+      await pumpEventQueue();
+      expect(panel.hasAttribute('hidden'), isTrue);
+      expect(completed, [true, false]);
+      expect(web.document.activeElement?.id, 'action');
+      next.close();
+      picker.syncOpen(true);
+      await pumpEventQueue();
+      picker.syncOpen(false);
+      await pumpEventQueue();
+      expect(panel.matches(':popover-open'), isTrue);
+      picker.syncOpen(true);
+      await pumpEventQueue();
+      expect(panel.matches(':modal'), isTrue);
+      expect(panel.hasAttribute('inert'), isFalse);
+      expect(completed, [true, false, true, true]);
+    },
+  );
   for (final sheet in [false, true]) {
     testClient(
       'owner-closed date picker yields focus to the next popup (sheet=$sheet)',

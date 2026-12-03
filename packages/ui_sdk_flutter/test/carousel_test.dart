@@ -5,6 +5,64 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 void main() {
   for (final measured in [false, true]) {
     testWidgets(
+      'touch catches a page spring and settles on release (measured=$measured)',
+      (tester) async {
+        final completed = <int>[];
+        final c = CarouselController(
+          slideCount: 6,
+          variableSize: measured,
+          onPageChangeComplete: completed.add,
+        );
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: SizedBox(
+                width: 200,
+                child: SdkCarousel(
+                  label: 'Slides',
+                  controller: c,
+                  slideExtent: (_) => 200,
+                  slideBuilder: (i) => Text('Slide $i'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final viewport = measured
+            ? find.byType(SingleChildScrollView)
+            : find.byType(PageView);
+        final track = measured
+            ? tester.widget<SingleChildScrollView>(viewport).controller!
+            : tester.widget<PageView>(viewport).controller!;
+        c.go(5);
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 70));
+        final offset = track.offset;
+        expect(offset, inExclusiveRange(10, 900));
+        final first = await tester.startGesture(tester.getCenter(viewport));
+        final second = await tester.startGesture(
+          tester.getCenter(viewport) + const Offset(10, 0),
+        );
+        await tester.pump(const Duration(milliseconds: 1000));
+        expect(track.offset, closeTo(offset, 1));
+        expect(completed, isEmpty);
+        await first.up();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(track.offset, closeTo(offset, 1));
+        expect(completed, isEmpty);
+        await second.cancel();
+        await tester.pumpAndSettle();
+        final nearest = (offset / 200).round();
+        expect(c.page, nearest);
+        expect(track.offset, closeTo(nearest * 200, 1));
+        expect(completed, [nearest]);
+      },
+    );
+
+    testWidgets(
       'a page spring retargets mid-flight and reduced motion settles immediately (measured=$measured)',
       (tester) async {
         final completed = <int>[];

@@ -12,6 +12,67 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient('touch catches a moving page until the last release', (
+    tester,
+  ) async {
+    final completed = <int>[], landed = Completer<void>();
+    final c = CarouselController(
+      slideCount: 6,
+      onPageChangeComplete: (page) {
+        completed.add(page);
+        if (!landed.isCompleted) landed.complete();
+      },
+    );
+    tester.pumpComponent(
+      div(
+        attributes: {'style': 'width:200px'},
+        [
+          SdkCarousel(
+            id: 'catch-page',
+            label: 'Slides',
+            controller: c,
+            slideBuilder: (i) => .text('Slide $i'),
+          ),
+        ],
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    final view =
+        web.document.getElementById('catch-page-viewport') as web.HTMLElement;
+    final caught = Completer<double>();
+    final listener = ((web.Event _) {
+      if (!caught.isCompleted &&
+          view.scrollLeft > 10 &&
+          view.scrollLeft < 900) {
+        final offset = view.scrollLeft;
+        view.dispatchEvent(web.Event('touchstart'));
+        caught.complete(offset);
+      }
+    }).toJS;
+    view.addEventListener('scroll', listener);
+    addTearDown(() => view.removeEventListener('scroll', listener));
+    c.go(5);
+    final offset = await caught.future;
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(view.scrollLeft, closeTo(offset, 1));
+    expect(view.style.scrollSnapType, 'none');
+    expect(completed, isEmpty);
+    view.dispatchEvent(web.Event('touchstart'));
+    final end = web.Event('touchend');
+    end.setProperty('touches'.toJS, [JSObject()].toJS);
+    view.dispatchEvent(end);
+    expect(completed, isEmpty);
+    final release = web.Event('touchcancel');
+    release.setProperty('touches'.toJS, <JSObject>[].toJS);
+    view.dispatchEvent(release);
+    await landed.future;
+    final nearest = (offset / 200).round();
+    expect(completed, [nearest]);
+    expect(c.page, nearest);
+    expect(view.scrollLeft, closeTo(nearest * 200, 1));
+    expect(view.style.scrollSnapType, 'x mandatory');
+  });
+
   testClient(
     'programmatic motion passes through intermediate offsets, retargets, and honors reduced motion',
     (tester) async {

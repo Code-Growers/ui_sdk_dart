@@ -44,9 +44,49 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   bool freeScroll = false;
   bool attached = false;
   final touches = <int>{};
+  bool caughtSpring = false, draggedSpring = false;
+
+  void startTouch(PointerDownEvent event) {
+    if (event.kind != PointerDeviceKind.touch || !touches.add(event.pointer))
+      return;
+    if (spring.moving) {
+      caughtSpring = true;
+      spring.stop();
+      if (!c.drag && track.position is ScrollPositionWithSingleContext) {
+        (track.position as ScrollPositionWithSingleContext).goIdle();
+      }
+    }
+    c.pause(CarouselPause.touch, true);
+  }
+
   void endTouch(PointerEvent event) {
-    if (touches.remove(event.pointer) && touches.isEmpty)
-      c.pause(CarouselPause.touch, false);
+    if (!touches.remove(event.pointer) || touches.isNotEmpty) return;
+    c.pause(CarouselPause.touch, false);
+    if (!caughtSpring || !track.hasClients) return;
+    if (track.position case final ScrollPositionWithSingleContext position) {
+      position.goIdle();
+    }
+    caughtSpring = false;
+    c.pause(CarouselPause.drag, false);
+    final target = c.pageAfterScroll(
+      track.offset,
+      track.position.viewportDimension,
+      interrupted: true,
+    );
+    freeScroll = true;
+    try {
+      if (target != c.page) c.go(target, reason: CarouselReason.drag);
+    } finally {
+      freeScroll = false;
+    }
+    if (!c.dragFree || c.page != target) {
+      final revision = pageRevision;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && revision == pageRevision) movePage(revision);
+      });
+    } else {
+      c.onPageChangeComplete?.call(c.page);
+    }
   }
 
   void measure() {
@@ -74,6 +114,61 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     if (!identical(old, c.layout)) position();
   }
 
+  bool onScroll(ScrollNotification n) {
+    if (n.depth != 0) return false;
+    if (caughtSpring &&
+        n is ScrollUpdateNotification &&
+        n.dragDetails != null &&
+        n.scrollDelta != 0) {
+      caughtSpring = false;
+      draggedSpring = true;
+    }
+    if (n is ScrollStartNotification && n.dragDetails != null) {
+      spring.stop();
+      c.pause(CarouselPause.drag, true);
+    }
+    if (n is ScrollEndNotification && !spring.moving && !caughtSpring) {
+      final owner = c, revision = pageRevision;
+      final interrupted = draggedSpring;
+      draggedSpring = false;
+      final offset = n.metrics.pixels, extent = n.metrics.viewportDimension;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || c != owner) return;
+        c.pause(CarouselPause.drag, false);
+        if (revision != pageRevision) return;
+        final target = c.pageAfterScroll(
+          offset,
+          extent,
+          interrupted: interrupted,
+        );
+        final before = c.page;
+        final rotated = c.offsetAfterRotation(target, offset);
+        freeScroll = c.dragFree;
+        try {
+          if (target != before) c.go(target, reason: CarouselReason.drag);
+        } finally {
+          freeScroll = false;
+        }
+        if (!c.dragFree || c.page != target) {
+          if (c.variableSize || before != target) position();
+        } else if (c.page != before) {
+          if (c.rotatesMeasuredTrack) {
+            final rotation = pageRevision;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted || pageRevision != rotation || c.page != target)
+                return;
+              position(rotated);
+              c.onPageChangeComplete?.call(target);
+            });
+          } else {
+            c.onPageChangeComplete?.call(target);
+          }
+        }
+      });
+    }
+    return false;
+  }
+
   Widget measuredViewport() {
     WidgetsBinding.instance.addPostFrameCallback((_) => measure());
     slideKeys.removeWhere((key, _) => key >= c.slideCount);
@@ -83,49 +178,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
         return false;
       },
       child: NotificationListener<ScrollNotification>(
-        onNotification: (n) {
-          if (n is ScrollStartNotification && n.dragDetails != null) {
-            spring.stop();
-            c.pause(CarouselPause.drag, true);
-          }
-          if (n is ScrollEndNotification && !spring.moving) {
-            final owner = c, revision = pageRevision;
-            final offset = n.metrics.pixels,
-                extent = n.metrics.viewportDimension;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted || c != owner || !c.variableSize) return;
-              c.pause(CarouselPause.drag, false);
-              if (revision != pageRevision) return;
-              final target = c.pageAfterScroll(offset, extent);
-              final before = c.page;
-              final rotated = c.offsetAfterRotation(target, offset);
-              freeScroll = c.dragFree;
-              try {
-                if (target != before) c.go(target, reason: CarouselReason.drag);
-              } finally {
-                freeScroll = false;
-              }
-              if (!c.dragFree || c.page != target) {
-                position();
-              } else if (c.page != before) {
-                if (c.rotatesMeasuredTrack) {
-                  final rotation = pageRevision;
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!mounted ||
-                        pageRevision != rotation ||
-                        c.page != target)
-                      return;
-                    position(rotated);
-                    c.onPageChangeComplete?.call(target);
-                  });
-                } else {
-                  c.onPageChangeComplete?.call(target);
-                }
-              }
-            });
-          }
-          return false;
-        },
+        onNotification: onScroll,
         child: SingleChildScrollView(
           controller: scroll,
           scrollDirection: c.vertical ? Axis.vertical : Axis.horizontal,
@@ -191,6 +244,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       old.controller.removeListener(update);
       old.controller.detach();
       touches.clear();
+      caughtSpring = draggedSpring = false;
       spring.stop();
       final revision = ++pageRevision;
       lastPage = c.page;
@@ -388,11 +442,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                 ),
               Listener(
                 behavior: HitTestBehavior.translucent,
-                onPointerDown: (event) {
-                  if (event.kind == PointerDeviceKind.touch &&
-                      touches.add(event.pointer))
-                    c.pause(CarouselPause.touch, true);
-                },
+                onPointerDown: startTouch,
                 onPointerUp: endTouch,
                 onPointerCancel: endTouch,
                 child: SizedBox(
@@ -400,32 +450,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                   child: c.variableSize
                       ? measuredViewport()
                       : NotificationListener<ScrollNotification>(
-                          onNotification: (n) {
-                            if (n is ScrollStartNotification &&
-                                n.dragDetails != null) {
-                              spring.stop();
-                              c.pause(CarouselPause.drag, true);
-                            }
-                            if (n is ScrollEndNotification && !spring.moving) {
-                              final owner = c, revision = pageRevision;
-                              final next = pages.hasClients
-                                  ? c.pageAfterScroll(
-                                      pages.offset,
-                                      pages.position.viewportDimension,
-                                    )
-                                  : null;
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                if (!mounted || c != owner) return;
-                                c.pause(CarouselPause.drag, false);
-                                if (revision != pageRevision) return;
-                                if (next != null && next != c.page) {
-                                  c.go(next, reason: CarouselReason.drag);
-                                  position();
-                                }
-                              });
-                            }
-                            return false;
-                          },
+                          onNotification: onScroll,
                           child: PageView.builder(
                             controller: pages,
                             scrollDirection: c.vertical

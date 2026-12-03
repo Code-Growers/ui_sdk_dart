@@ -292,12 +292,18 @@ class CarouselController with ControllerNotifications {
     return (after + offset - before).clamp(0.0, track.maxScroll);
   }
 
-  int pageAfterScroll(double offset, double extent) {
+  /// A caught spring can rest several pages from its requested destination.
+  int pageAfterScroll(
+    double offset,
+    double extent, {
+    bool interrupted = false,
+  }) {
+    final allowSkip = skipSnaps || interrupted;
     if (_loopTrack case final track?) {
       final first = track.firstFor(page);
       var best = page;
       for (var i = 0; i < pageCount; i++) {
-        if (!skipSnaps &&
+        if (!allowSkip &&
             i != (page + 1) % pageCount &&
             i != (page - 1) % pageCount)
           continue;
@@ -307,11 +313,12 @@ class CarouselController with ControllerNotifications {
       }
       return best;
     }
-    if (!rotatesTrack) return nearestPage(offset, extent);
+    if (!rotatesTrack)
+      return nearestPage(offset, extent, interrupted: interrupted);
     final physical = extent > 0
         ? (offset / extent).round().clamp(0, pageCount - 1)
         : 1;
-    return logicalIndex(skipSnaps ? physical : physical.clamp(0, 2));
+    return logicalIndex(allowSkip ? physical : physical.clamp(0, 2));
   }
 
   double offsetFor(double extent) => _loopTrack != null
@@ -319,7 +326,7 @@ class CarouselController with ControllerNotifications {
       : _layout != null && page < _layout!.length
       ? _layout![page].position
       : extent * page;
-  int nearestPage(double offset, double extent) {
+  int nearestPage(double offset, double extent, {bool interrupted = false}) {
     final pages = _layout;
     var target = 0;
     if (pages == null) {
@@ -330,7 +337,7 @@ class CarouselController with ControllerNotifications {
             (pages[target].position - offset).abs())
           target = i;
     }
-    return skipSnaps ? target : target.clamp(page - 1, page + 1);
+    return skipSnaps || interrupted ? target : target.clamp(page - 1, page + 1);
   }
 
   final bool loop, vertical, drag, disabled, controlled, controlledPlaying;

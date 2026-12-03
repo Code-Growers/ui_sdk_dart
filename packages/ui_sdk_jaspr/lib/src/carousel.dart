@@ -58,6 +58,7 @@ class _Carousel extends State<SdkCarousel> {
   Timer? settled;
   bool supportsScrollEnd = false,
       touching = false,
+      caughtSpring = false,
       scrolled = false,
       restMissed = false;
   void cancelSettlement() {
@@ -160,7 +161,7 @@ class _Carousel extends State<SdkCarousel> {
 
   final spring = CarouselPageSpring();
   int? animationFrame;
-  String get snapType => c.dragFree || spring.moving
+  String get snapType => c.dragFree || spring.moving || caughtSpring
       ? 'none'
       : c.vertical
       ? 'y mandatory'
@@ -248,6 +249,7 @@ class _Carousel extends State<SdkCarousel> {
         if (mounted) {
           final oldSize = positionedExtent, oldLayout = c.layout;
           measure();
+          if (touching || caughtSpring) return;
           if (!spring.moving) {
             position();
           } else if (oldSize != extent || oldLayout != c.layout) {
@@ -272,7 +274,7 @@ class _Carousel extends State<SdkCarousel> {
     stopSpring();
     pageRevision++;
     cancelSettlement();
-    touching = false;
+    touching = caughtSpring = false;
     resize?.disconnect();
     resize = null;
     positionedExtent = null;
@@ -326,9 +328,10 @@ class _Carousel extends State<SdkCarousel> {
   }
 
   void touchStart() {
-    if (c.disabled) return;
+    if (c.disabled || touching) return;
     touching = true;
     if (spring.moving) {
+      caughtSpring = true;
       stopSpring();
       scrolled = restMissed = true;
     } else {
@@ -362,7 +365,24 @@ class _Carousel extends State<SdkCarousel> {
     final offset = c.vertical
         ? viewport!.scrollTop
         : viewport!.scrollLeft.abs();
-    final target = c.pageAfterScroll(offset, extent);
+    final target = c.pageAfterScroll(offset, extent, interrupted: caughtSpring);
+    if (caughtSpring) {
+      caughtSpring = false;
+      if (target != c.page) {
+        freeScroll = true;
+        try {
+          c.go(target, reason: CarouselReason.drag);
+        } finally {
+          freeScroll = false;
+        }
+      }
+      if (!c.dragFree || c.page != target) {
+        movePage(pageRevision);
+      } else {
+        c.onPageChangeComplete?.call(c.page);
+      }
+      return;
+    }
     if (target != c.page) {
       final rotated = c.offsetAfterRotation(target, offset);
       freeScroll = c.dragFree;

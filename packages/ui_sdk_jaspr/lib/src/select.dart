@@ -663,9 +663,9 @@ class _SelectState extends State<SdkSelect> {
                 events: {
                   'input': (e) => c.setQuery(
                     (e.currentTarget as web.HTMLInputElement).value,
-                    composing: isComposingInput(e),
+                    composing: isDeferredListInput(e),
                   ),
-                  'compositionend': (e) => c.setQuery(
+                  'compositionend': (e) => c.endComposition(
                     (e.currentTarget as web.HTMLInputElement).value,
                   ),
                   'keydown': (e) {
@@ -758,7 +758,7 @@ class _SelectState extends State<SdkSelect> {
                 attributes: {
                   if (c.status == AsyncOptionsStatus.error ||
                       component.searchLabel == null ||
-                      c.query.trim().isEmpty)
+                      c.filterQuery.trim().isEmpty)
                     'role': 'status',
                 },
                 [
@@ -773,7 +773,7 @@ class _SelectState extends State<SdkSelect> {
               ListResultsStatus(
                 c.isOpen && c.status != AsyncOptionsStatus.error
                     ? (
-                        query: c.query,
+                        query: c.filterQuery,
                         count: c.visible.length,
                         loading: c.status == AsyncOptionsStatus.loading,
                       )

@@ -30,6 +30,7 @@ export 'src/collapsible.dart';
 export 'src/text_match.dart';
 export 'src/accordion.dart';
 export 'src/controller.dart';
+export 'src/list_composition.dart';
 export 'src/async_options.dart' hide ExternalOptionState;
 export 'src/list_results_announcement.dart';
 export 'src/virtualizer.dart';

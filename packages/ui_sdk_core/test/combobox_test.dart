@@ -8,6 +8,89 @@ const items = [
 ];
 void main() {
   test(
+    'query callbacks report composition while options and highlight retain the committed filter',
+    () {
+      const rows = [SelectOption('ja', '東京'), SelectOption('en', 'London')];
+      for (final controlled in [false, true]) {
+        final changes = <(String, bool)>[];
+        late SelectController select;
+        select = SelectController(
+          rows,
+          controlledQuery: controlled ? '' : null,
+          onQueryChange: (event) {
+            changes.add((event.value, event.composing));
+            if (controlled) select.syncQuery(event.value);
+          },
+        )..open();
+        void verify(
+          String Function() query,
+          List<SelectOption> Function() visible,
+          String? Function() active,
+          void Function(String, bool) edit,
+        ) {
+          changes.clear();
+          edit('Lon', false);
+          expect(active(), 'en');
+          edit('と', true);
+          edit('東京', true);
+          expect(query(), '東京');
+          expect(visible().single.value, 'en');
+          expect(active(), 'en');
+          edit('東京', false);
+          expect(visible().single.value, 'ja');
+          expect(active(), 'ja');
+          edit('東京', false);
+          expect(changes, [
+            ('Lon', false),
+            ('と', true),
+            ('東京', true),
+            ('東京', false),
+          ]);
+        }
+
+        verify(
+          () => select.query,
+          () => select.visible,
+          () => select.active,
+          (s, held) => select.setQuery(s, composing: held),
+        );
+        for (final autocomplete in [true, false]) {
+          late SuggestionsController model;
+          void change(QueryChange<SuggestionReason> event) {
+            changes.add((event.value, event.composing));
+            if (controlled) model.syncQuery(event.value);
+          }
+
+          model = autocomplete
+              ? AutocompleteController(
+                  rows,
+                  controlledValue: controlled ? '' : null,
+                  autoHighlight: true,
+                  onQueryChange: change,
+                )
+              : ComboboxController(
+                  rows,
+                  controlledQuery: controlled ? '' : null,
+                  autoHighlight: true,
+                  onQueryChange: change,
+                );
+          verify(
+            () => model.query,
+            () => model.visible,
+            () => model.active,
+            (s, held) => model.edit(s, composing: held),
+          );
+        }
+      }
+      expect(deferListComposition('とう', android: false), true);
+      for (final text in ['ㄱ', 'ᄀ', '가']) {
+        expect(deferListComposition(text, android: false), false);
+      }
+      expect(deferListComposition('word', android: true), false);
+    },
+  );
+
+  test(
     'inline edits retain the typed prefix for search and select the suffix',
     () {
       final c = AutocompleteController(const [

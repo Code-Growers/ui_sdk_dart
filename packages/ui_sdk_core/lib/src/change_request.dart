@@ -1,6 +1,7 @@
 /// Defers a synchronous owner update until all change callbacks can veto it.
 class ChangeRequest {
   bool _requesting = false;
+  bool get isRequesting => _requesting;
   void Function()? _pending;
 
   bool run(bool Function() request, void Function() accepted) {

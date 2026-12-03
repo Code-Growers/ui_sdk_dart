@@ -5,6 +5,7 @@ import 'change_request.dart';
 import 'observation.dart';
 import 'text_match.dart';
 import 'controller.dart';
+import 'list_composition.dart';
 import 'select.dart';
 import 'listbox.dart';
 import 'list_input_step.dart';
@@ -128,10 +129,13 @@ abstract class SuggestionsController with ControllerNotifications {
   final void Function(String? value, int index)? onHighlight;
   final SuggestionFilter filter;
   final bool autoHighlight, disabled, readOnly;
-  final void Function(ValueChange<String, SuggestionReason>)? onQueryChange;
+  final void Function(QueryChange<SuggestionReason>)? onQueryChange;
   final bool _controlsQuery;
   final _queryRequest = ChangeRequest();
   String _query, _filterText = '';
+  String? _composingFrom;
+  /// Text currently used to filter and announce results.
+  String get filterQuery => _composingFrom ?? _filterText;
   final bool _controlledOpen, dismissible;
   final void Function(ValueChange<bool, SuggestionReason>)? onOpenChange;
   final void Function(SuggestionReason)? onDismissAttempt;
@@ -179,13 +183,13 @@ abstract class SuggestionsController with ControllerNotifications {
   bool get multiple => false;
   bool blocked(SelectOption o) => o.disabled || disabled;
   List<SelectOption> get visible {
-    final text = _filterText.trim(), term = foldText(text);
+    final text = filterQuery.trim(), term = foldText(text);
     if (text.isEmpty) return emptyItems ?? options;
     if (score != null || filter == SuggestionFilter.fuzzy) {
       return rankOptions(
         options,
         (option) =>
-            score?.call(option, _filterText) ??
+            score?.call(option, filterQuery) ??
             fuzzyItemScore(option.label, option.keywords, text),
       );
     }
@@ -222,22 +226,35 @@ abstract class SuggestionsController with ControllerNotifications {
     );
   }
 
-  bool _acceptText(String text, SuggestionReason reason) {
-    if (text == _query) return true;
-    return _queryRequest.run(() {
-      final change = ValueChange(text, reason);
+  bool _acceptText(
+    String text,
+    SuggestionReason reason, {
+    bool composing = false,
+  }) {
+    final held = _composingFrom;
+    final commit =
+        reason == SuggestionReason.input && held != null && !composing;
+    _composingFrom = composing ? held ?? _filterText : null;
+    if (text == _query && !commit) return true;
+    final accepted = _queryRequest.run(() {
+      final change = QueryChange(text, reason, composing: composing);
       onQueryChange?.call(change);
-      return !change.cancelled;
+      return !change.cancelled || commit && text == _query;
     }, () {});
+    if (!accepted) _composingFrom = held;
+    return accepted;
   }
 
   void syncQuery(String next, {bool composing = false}) {
     if (!_controlsQuery) return;
+    final hold =
+        composing || _queryRequest.isRequesting && _composingFrom != null;
     _queryRequest.sync(() {
+      _composingFrom = hold ? _composingFrom ?? _filterText : null;
       _query = _filterText = next;
       ownerTextChanged(next);
-      _source?.setQuery(_filterText, composing: composing);
-      _highlight(isOpen ? _typingHighlight : null);
+      _source?.setQuery(_filterText, composing: _composingFrom != null);
+      if (_composingFrom == null) _highlight(isOpen ? _typingHighlight : null);
       notifyListeners();
     });
   }
@@ -245,7 +262,9 @@ abstract class SuggestionsController with ControllerNotifications {
   void ownerTextChanged(String next) {}
 
   bool edit(String text, {bool composing = false}) {
-    if (disabled || readOnly || !_acceptText(text, SuggestionReason.input))
+    if (disabled ||
+        readOnly ||
+        !_acceptText(text, SuggestionReason.input, composing: composing))
       return false;
     if (!_controlsQuery) _query = text;
     _finishEdit(query, composing);
@@ -256,8 +275,13 @@ abstract class SuggestionsController with ControllerNotifications {
     _filterText = typed;
     _requestOpen(true, SuggestionReason.input);
     _source?.setQuery(typed, composing: composing);
-    _highlight(_typingHighlight);
+    if (!composing) _highlight(_typingHighlight);
     notifyListeners();
+  }
+
+  /// Releases the held search when the IME commits without another text edit.
+  void endComposition(String text) {
+    if (_composingFrom != null) edit(text);
   }
 
   void show() {
@@ -832,18 +856,23 @@ class AutocompleteController extends SuggestionsController {
 
   @override
   String? get _typingHighlight {
-    if (_filterText.isEmpty) return null;
+    if (filterQuery.isEmpty) return null;
     if (!inlineComplete) return super._typingHighlight;
     final rows = visible;
-    return (_prefixMatch(_filterText, rows) ??
+    return (_prefixMatch(filterQuery, rows) ??
             rows.where((o) => !blocked(o)).firstOrNull)
         ?.value;
   }
 
-  bool _setEditorValue(String value, String prefix, SuggestionReason reason) {
+  bool _setEditorValue(
+    String value,
+    String prefix,
+    SuggestionReason reason, {
+    bool composing = false,
+  }) {
     final before = _requestedCompletion;
     _requestedCompletion = (value: value, prefix: prefix);
-    if (!_acceptText(value, reason)) {
+    if (!_acceptText(value, reason, composing: composing)) {
       _requestedCompletion = before;
       return false;
     }
@@ -890,7 +919,13 @@ class AutocompleteController extends SuggestionsController {
     final value = match != null && match.label.length > text.length
         ? text + match.label.substring(text.length)
         : text;
-    if (!_setEditorValue(value, text, SuggestionReason.input)) return false;
+    if (!_setEditorValue(
+      value,
+      text,
+      SuggestionReason.input,
+      composing: composing,
+    ))
+      return false;
     _finishEdit(_typed, composing);
     return true;
   }

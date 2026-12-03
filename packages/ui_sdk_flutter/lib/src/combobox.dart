@@ -11,6 +11,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'control.dart';
 import 'list_results_status.dart';
+import 'list_composition.dart';
 
 class SdkCombobox extends StatefulWidget {
   const SdkCombobox({
@@ -136,11 +137,10 @@ class _ComboboxState extends State<SdkCombobox> {
     return next;
   });
   void fieldChanged() {
-    final range = field.value.composing;
-    final composing = range.isValid && !range.isCollapsed;
+    final composing = isDeferredListEdit(field.value);
     final committed = wasComposing && !composing;
     wasComposing = composing;
-    if (committed && field.text == c.query) c.edit(field.text);
+    if (committed && field.text == c.query) c.endComposition(field.text);
   }
 
   int disclosureRevision = 0;
@@ -395,7 +395,7 @@ class _ComboboxState extends State<SdkCombobox> {
                             liveRegion:
                                 c.status == AsyncOptionsStatus.error ||
                                 c.status == AsyncOptionsStatus.loading &&
-                                    c.query.trim().isEmpty,
+                                    c.filterQuery.trim().isEmpty,
                             child: Text(switch (c.status) {
                               AsyncOptionsStatus.loading => 'Loading',
                               AsyncOptionsStatus.error =>
@@ -406,7 +406,7 @@ class _ComboboxState extends State<SdkCombobox> {
                           ListResultsStatus(
                             c.status != AsyncOptionsStatus.error
                                 ? (
-                                    query: c.query,
+                                    query: c.filterQuery,
                                     count: c.visible.length,
                                     loading:
                                         c.status == AsyncOptionsStatus.loading,

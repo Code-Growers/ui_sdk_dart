@@ -11,6 +11,57 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'composition holds local suggestions and Hangul filters immediately',
+    (tester) async {
+      final changes = <(String, bool)>[];
+      final c = AutocompleteController(const [
+        SelectOption('ja', '東京'),
+        SelectOption('ko', '가방'),
+        SelectOption('en', 'London'),
+      ], onQueryChange: (event) => changes.add((event.value, event.composing)));
+      tester.pumpComponent(
+        SdkAutocomplete(id: 'ime', label: 'Search', controller: c),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('ime-input') as web.HTMLInputElement;
+      void edit(String text, {bool composing = false}) {
+        editor.value = text;
+        editor.dispatchEvent(
+          web.InputEvent(
+            'input',
+            web.InputEventInit(
+              data: text,
+              inputType: composing ? 'insertCompositionText' : 'insertText',
+              isComposing: composing,
+            ),
+          ),
+        );
+      }
+
+      edit('Lon');
+      edit('東', composing: true);
+      await pumpEventQueue();
+      expect(editor.value, '東');
+      expect(web.document.getElementById('ime-option-en'), isNotNull);
+      expect(web.document.getElementById('ime-option-ja'), isNull);
+      editor.dispatchEvent(web.Event('compositionend'));
+      await pumpEventQueue();
+      expect(web.document.getElementById('ime-option-ja'), isNotNull);
+      edit('가', composing: true);
+      await pumpEventQueue();
+      expect(web.document.getElementById('ime-option-ko'), isNotNull);
+      editor.dispatchEvent(web.Event('compositionend'));
+      expect(changes, [
+        ('Lon', false),
+        ('東', true),
+        ('東', false),
+        ('가', false),
+      ]);
+    },
+  );
+
+  testClient(
     'inline typing selects only the suffix and accepts caret navigation',
     (tester) async {
       final c = AutocompleteController(const [

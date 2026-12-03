@@ -138,20 +138,21 @@ class SdkCombobox extends StatelessComponent {
                 : '';
             c.edit(
               input.value,
-              composing: isComposingInput(e),
+              composing: isDeferredListInput(e),
               insertionAtEnd:
+                  !isComposingInput(e) &&
                   kind.startsWith('insert') &&
                   kind != 'insertReplacementText' &&
                   input.selectionEnd == input.value.length,
             );
             _syncCompletion(c, input);
           } else {
-            c.edit(input.value, composing: isComposingInput(e));
+            c.edit(input.value, composing: isDeferredListInput(e));
             if (input.value != c.query) input.value = c.query;
           }
         },
         'compositionend': (e) =>
-            c.edit((e.currentTarget as web.HTMLInputElement).value),
+            c.endComposition((e.currentTarget as web.HTMLInputElement).value),
         if (c is AutocompleteController && c.openOnFocus)
           'focus': (_) {
             if (!mirror && !restoringFocus) c.show();
@@ -304,7 +305,7 @@ class SdkCombobox extends StatelessComponent {
                     attributes: {
                       if (c.status == AsyncOptionsStatus.error ||
                           c.status == AsyncOptionsStatus.loading &&
-                              c.query.trim().isEmpty)
+                              c.filterQuery.trim().isEmpty)
                         'role': 'status',
                     },
                     [
@@ -318,7 +319,7 @@ class SdkCombobox extends StatelessComponent {
                 ListResultsStatus(
                   c.isOpen && c.status != AsyncOptionsStatus.error
                       ? (
-                          query: c.query,
+                          query: c.filterQuery,
                           count: c.visible.length,
                           loading: c.status == AsyncOptionsStatus.loading,
                         )

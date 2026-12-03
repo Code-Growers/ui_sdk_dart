@@ -1,11 +1,15 @@
 import 'controller_form_field.dart';
 import 'control.dart';
 import 'list_results_status.dart';
+import 'list_composition.dart';
 import 'option_groups.dart';
+
 import 'dart:ui' show PointerDeviceKind;
+
 import 'popup_layout.dart';
 import 'shortcuts.dart';
 import 'primitive.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -132,6 +136,14 @@ class _SelectState extends State<SdkSelect> {
   }
 
   final filterText = TextEditingController();
+  bool _heldComposition = false;
+  void _compositionChanged() {
+    final held = isDeferredListEdit(filterText.value);
+    final commit = _heldComposition && !held;
+    _heldComposition = held;
+    if (commit && c.query == filterText.text) c.endComposition(filterText.text);
+  }
+
   late final searchFocus = FocusNode(
     onKeyEvent: (node, event) {
       if (filterText.value.composing.isValid &&
@@ -215,6 +227,7 @@ class _SelectState extends State<SdkSelect> {
   void initState() {
     super.initState();
     previousValues = c.selectedValues;
+    filterText.addListener(_compositionChanged);
     widget.controller.addListener(refresh);
     if (c.isOpen)
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -472,9 +485,9 @@ class _SelectState extends State<SdkSelect> {
                                 backgroundCursorColor: const Color(0xff888888),
                                 onChanged: (text) => c.setQuery(
                                   text,
-                                  composing:
-                                      filterText.value.composing.isValid &&
-                                      !filterText.value.composing.isCollapsed,
+                                  composing: isDeferredListEdit(
+                                    filterText.value,
+                                  ),
                                 ),
                               ),
                             ),
@@ -489,7 +502,7 @@ class _SelectState extends State<SdkSelect> {
                             liveRegion:
                                 c.status == AsyncOptionsStatus.error ||
                                 widget.searchLabel == null ||
-                                c.query.trim().isEmpty,
+                                c.filterQuery.trim().isEmpty,
                             child: Text(
                               c.status == AsyncOptionsStatus.loading
                                   ? widget.loadingLabel
@@ -500,7 +513,7 @@ class _SelectState extends State<SdkSelect> {
                           ListResultsStatus(
                             c.status != AsyncOptionsStatus.error
                                 ? (
-                                    query: c.query,
+                                    query: c.filterQuery,
                                     count: c.visible.length,
                                     loading:
                                         c.status == AsyncOptionsStatus.loading,

@@ -3,6 +3,7 @@ import 'agent_string_list.dart';
 import 'change_request.dart';
 import 'async_options.dart';
 import 'controller.dart';
+import 'list_composition.dart';
 import 'observation.dart';
 import 'dialog.dart';
 import 'text_match.dart';
@@ -172,11 +173,13 @@ class SelectController with ControllerNotifications {
   /// Overrides [filter] with an app-defined search ranking. Positive scores match.
   final num Function(SelectOption, String)? score;
   final void Function(ValueChange<bool, PopupReason>)? onOpenChange;
-  final void Function(ValueChange<String, SelectReason>)? onQueryChange;
+  final void Function(QueryChange<SelectReason>)? onQueryChange;
   final void Function(String? value, int index)? onHighlight;
   final void Function(PopupReason)? onDismissAttempt;
   String _query;
+  String? _composingFrom;
   String get query => _query;
+  String get filterQuery => _composingFrom ?? query;
   AsyncOptions<SelectOption>? _source;
   List<SelectOption>? _lastItems;
   final _external = ExternalOptionState();
@@ -226,15 +229,16 @@ class SelectController with ControllerNotifications {
   }
 
   List<SelectOption> get visible {
-    if (query.trim().isEmpty) return isOpen ? _emptyItems ?? options : options;
+    final text = filterQuery;
+    if (text.trim().isEmpty) return isOpen ? _emptyItems ?? options : options;
     if (_source != null) return options;
     if (score case final custom?)
-      return rankOptions(options, (o) => custom(o, query));
-    final needle = foldText(query.trim());
+      return rankOptions(options, (o) => custom(o, text));
+    final needle = foldText(text.trim());
     return options
         .where(
           (o) =>
-              filter?.call(o, query) ??
+              filter?.call(o, text) ??
               itemMatchesNeedle(o.label, o.keywords, needle),
         )
         .toList();
@@ -245,37 +249,52 @@ class SelectController with ControllerNotifications {
   final _queryRequest = ChangeRequest(), _valueRequest = ChangeRequest();
 
   void setQuery(String query, {bool composing = false}) {
-    if (_query == query) {
-      _applyQuery(query, composing);
-      return;
-    }
-    final event = ValueChange(query, SelectReason.input);
-    _queryRequest.run(
+    final held = _composingFrom;
+    final commit = held != null && !composing;
+    if (_query == query && !commit) return;
+    final event = QueryChange(query, SelectReason.input, composing: composing);
+    _composingFrom = composing ? held ?? _query : null;
+    final accepted = _queryRequest.run(
       () {
         onQueryChange?.call(event);
-        return !event.cancelled;
+        return !event.cancelled || commit && query == _query;
       },
       () {
-        if (!_controlsQuery) _applyQuery(query, composing);
+        if (!_controlsQuery || commit && _query == query) {
+          _applyQuery(query, composing, commit: commit);
+        }
       },
     );
-    if (_controlsQuery || event.cancelled) notifyListeners();
+    if (!accepted) _composingFrom = held;
+    if (_controlsQuery || !accepted) notifyListeners();
+  }
+
+  void endComposition(String text) {
+    if (_composingFrom != null) setQuery(text);
   }
 
   void syncQuery(String query, {bool composing = false}) {
-    if (_controlsQuery) _queryRequest.sync(() => _applyQuery(query, composing));
+    if (!_controlsQuery) return;
+    final hold =
+        composing || _queryRequest.isRequesting && _composingFrom != null;
+    _queryRequest.sync(() {
+      final commit = _composingFrom != null && !hold;
+      _composingFrom = hold ? _composingFrom ?? _query : null;
+      _applyQuery(query, hold, commit: commit);
+    });
   }
 
-  void _applyQuery(String query, bool composing) {
+  void _applyQuery(String query, bool composing, {bool commit = false}) {
     final changed = _query != query;
-    if (changed) {
-      _query = query;
-      _searchPlacedHighlight = isOpen;
+    _query = query;
+    if (!composing) {
+      if (_source?.query != query) _source?.setQuery(query);
+      if (changed || commit) {
+        _searchPlacedHighlight = isOpen;
+        _repairActive();
+      }
     }
-    if (!composing && _source?.query != query) _source?.setQuery(query);
-    if (!changed) return;
-    _repairActive();
-    notifyListeners();
+    if (changed || commit) notifyListeners();
   }
 
   void _repairActive() {
@@ -397,6 +416,7 @@ class SelectController with ControllerNotifications {
 
   void _applyOpen(bool next) {
     _typeahead.reset();
+    _composingFrom = null;
     _open = next;
     _searchPlacedHighlight = next && query.isNotEmpty;
     if (next) {
@@ -410,7 +430,7 @@ class SelectController with ControllerNotifications {
     } else {
       _highlight(null);
       if (_query.isNotEmpty) {
-        final event = ValueChange('', SelectReason.reset);
+        final event = QueryChange('', SelectReason.reset);
         onQueryChange?.call(event);
         if (!event.cancelled && !_controlsQuery) _query = '';
       }

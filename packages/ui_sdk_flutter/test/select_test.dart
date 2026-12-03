@@ -1,10 +1,59 @@
 import 'package:flutter/widgets.dart';
+
 import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'a desktop Select commits IME filtering when the composing range clears',
+    (tester) async {
+      final changes = <(String, bool)>[];
+      final c = SelectController(const [
+        SelectOption('ja', '東京'),
+        SelectOption('en', 'London'),
+      ], onQueryChange: (event) => changes.add((event.value, event.composing)));
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkSelect(
+                controller: c,
+                label: 'Cities',
+                searchLabel: 'Search',
+                triggerBuilder: (_, _, _) => const Text('Open'),
+                optionBuilder: (o, _, _) => Text(o.label),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final editor = find.byType(EditableText);
+      await tester.enterText(editor, 'Lon');
+      const provisional = TextEditingValue(
+        text: '東',
+        selection: TextSelection.collapsed(offset: 1),
+        composing: TextRange(start: 0, end: 1),
+      );
+      tester.testTextInput.updateEditingValue(provisional);
+      await tester.pumpAndSettle();
+      expect(find.text('London'), findsOneWidget);
+      expect(find.text('東京'), findsNothing);
+      tester.testTextInput.updateEditingValue(
+        provisional.copyWith(composing: TextRange.empty),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('東京'), findsOneWidget);
+      expect(changes, [('Lon', false), ('東', true), ('東', false)]);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
   for (final modality in PopupModality.values) {
     testWidgets('outside press follows ${modality.name} select policy', (
       tester,

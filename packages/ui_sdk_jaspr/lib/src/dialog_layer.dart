@@ -80,6 +80,8 @@ class DialogLayer {
 
   static web.MutationObserver? _observer;
   web.HTMLDialogElement? _element;
+  web.HTMLDialogElement? _exit;
+  bool get showingExit => _exit != null;
   List<web.Element> _persistent = const [];
   bool managed = false;
   bool get top => _stack.lastOrNull == this;
@@ -111,12 +113,35 @@ class DialogLayer {
   }
 
   void release() {
+    finishExit();
     if (!_stack.remove(this)) return;
     if (managed) _hidePopover();
     managed = false;
     _element = null;
     _persistent = const [];
     _sync();
+  }
+
+  /// Keep an animated dialog visible in the top layer while releasing modality.
+  void close(web.HTMLDialogElement dialog, {required bool animate}) {
+    if (dialog.matches(':modal') && !dialog.open) dialog.open = true;
+    release();
+    if (dialog.open) dialog.close();
+    if (!animate || !dialog.isConnected) return;
+    _exit = dialog;
+    dialog.setAttribute('inert', '');
+    dialog.setAttribute('popover', 'manual');
+    dialog.open = true;
+    dialog.showPopover();
+  }
+
+  void finishExit() {
+    final dialog = _exit;
+    if (dialog == null) return;
+    _exit = null;
+    if (dialog.matches(':popover-open')) dialog.hidePopover();
+    dialog.removeAttribute('popover');
+    dialog.open = false;
   }
 
   void _hidePopover() {

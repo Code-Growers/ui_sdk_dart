@@ -151,6 +151,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
     if (motion != null && el != null) {
       el.setAttribute('inert', '');
+      if (component.modal || c.alert) {
+        applyNative();
+        // Moving from the modal layer to a popover can restart CSS animations.
+        motion = waitForExitMotion(el) ?? motion;
+      }
       motion.then((_) => finish());
     } else {
       finish();
@@ -311,6 +316,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           : null,
     );
     if (el == null) return;
+    if (!exiting || c.isOpen) layer.finishExit();
     scrollLock.update(
       (c.isOpen || exiting) && (component.modal || c.alert),
       modal: el,
@@ -360,11 +366,13 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               ? null
               : el.querySelector(selector) as web.HTMLElement?);
       initial?.focus();
-    } else if (!c.isOpen && !exiting) {
+    } else if (!layer.showingExit && (!exiting || component.modal || c.alert)) {
       unregisterOpenDialog();
-      layer.release();
-      if (!el.open) return;
-      el.close();
+      if (!el.open && !el.matches(':modal')) {
+        layer.release();
+        return;
+      }
+      layer.close(el, animate: exiting);
       final target = opener != web.document.body ? opener : null;
       final primary = web.document.getElementById(
         '${component.id}-trigger',
@@ -716,7 +724,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             // Preserve the browser-owned attribute when Jaspr patches a resized modal.
             if (c.isOpen) 'data-open': '' else 'data-closed': '',
             if (exiting) 'inert': '',
-            if (layer.managed) 'popover': 'manual',
+            if (layer.managed || layer.showingExit) 'popover': 'manual',
             if (kIsWeb && (c.isOpen || exiting) && element?.open == true)
               'open': '',
             'aria-labelledby': '$id-title',

@@ -12,6 +12,88 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final drawer in [false, true]) {
+    testClient(
+      'a closing modal releases focus throughout its exit animation (drawer=$drawer)',
+      (tester) async {
+        final owner = DrawerController<void, void>(controlledOpen: false);
+        final next = PopoverController<void, void>();
+        final completed = <bool>[];
+        Component editor(void _) => input(id: 'inside');
+        tester.pumpComponent(
+          div([
+            Component.element(
+              tag: 'style',
+              children: [
+                .text(
+                  '@keyframes sdkExit {to{opacity:0}} #outgoing[open][data-closed]{animation:sdkExit 10s linear}',
+                ),
+              ],
+            ),
+            button(id: 'after', [.text('Next step')]),
+            if (drawer)
+              SdkDrawer<void, void>(
+                id: 'outgoing',
+                title: 'Edit',
+                trigger: 'Open',
+                controller: owner,
+                finalFocusSelector: '#after',
+                initialFocusSelector: '#inside',
+                onOpenChangeComplete: completed.add,
+                content: editor,
+              )
+            else
+              SdkDialog<void, void>(
+                id: 'outgoing',
+                title: 'Edit',
+                trigger: 'Open',
+                controller: owner,
+                finalFocusSelector: '#after',
+                initialFocusSelector: '#inside',
+                onOpenChangeComplete: completed.add,
+                content: editor,
+              ),
+            SdkPopover<void, void>(
+              id: 'next',
+              label: 'More',
+              trigger: 'Continue',
+              controller: next,
+              initialFocusSelector: '#action',
+              content: (_) => input(id: 'action'),
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        owner.syncOpen(true);
+        await pumpEventQueue();
+        final panel =
+            web.document.getElementById('outgoing') as web.HTMLDialogElement;
+        expect(panel.matches(':modal'), isTrue);
+        owner.syncOpen(false);
+        next.open();
+        await pumpEventQueue();
+        expect(panel.hasAttribute('inert'), isTrue);
+        expect(web.document.activeElement?.id, 'action');
+        expect(completed, [true]);
+        panel.getAnimations().toDart.single.finish();
+        await pumpEventQueue();
+        expect(completed, [true, false]);
+        expect(panel.open, isFalse);
+        expect(web.document.activeElement?.id, 'action');
+        next.close();
+        owner.syncOpen(true);
+        await pumpEventQueue();
+        owner.syncOpen(false);
+        await pumpEventQueue();
+        expect(web.document.activeElement?.id, 'after');
+        owner.syncOpen(true);
+        await pumpEventQueue();
+        expect(panel.matches(':modal'), isTrue);
+        expect(web.document.activeElement?.id, 'inside');
+        expect(completed, [true, false, true, true]);
+      },
+    );
+  }
   for (final chosen in [false, true]) {
     testClient(
       'controlled dialog remembers a touch opener (explicit editor=$chosen)',

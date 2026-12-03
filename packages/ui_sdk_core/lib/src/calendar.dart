@@ -13,7 +13,19 @@ enum CalendarPageBy { month, page }
 
 enum CalendarChoice { month, year }
 
-enum CalendarNameFormat { narrow, short, long }
+/// Weekday headings also accept the standard month and weekday name widths.
+final class CalendarWeekdayFormat {
+  const CalendarWeekdayFormat._();
+
+  static const narrow = CalendarNameFormat.narrow;
+  static const short = CalendarNameFormat.short;
+  static const long = CalendarNameFormat.long;
+
+  /// Use two grapheme clusters, keeping short names if any headings would repeat.
+  static const twoLetter = CalendarWeekdayFormat._();
+}
+
+enum CalendarNameFormat implements CalendarWeekdayFormat { narrow, short, long }
 
 enum CalendarMode { single, multiple, range }
 
@@ -125,7 +137,8 @@ class CalendarController with ControllerNotifications {
   onAnchorChange;
   final int months;
   final String? locale;
-  final CalendarNameFormat monthFormat, weekdayFormat;
+  final CalendarNameFormat monthFormat;
+  final CalendarWeekdayFormat weekdayFormat;
   final CalendarPageBy pageBy;
   final DateTime today;
   final DateTime? min, max;
@@ -675,7 +688,7 @@ class CalendarLabels {
   factory CalendarLabels.localized(
     String locale, {
     CalendarNameFormat monthFormat = CalendarNameFormat.long,
-    CalendarNameFormat weekdayFormat = CalendarNameFormat.short,
+    CalendarWeekdayFormat weekdayFormat = CalendarNameFormat.short,
     String previous = 'Previous month',
     String next = 'Next month',
   }) {

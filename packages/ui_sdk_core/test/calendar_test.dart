@@ -4,6 +4,35 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 DateTime day(int month, int day) => DateTime.utc(2024, month, day);
 void main() {
   test(
+    'two-letter weekdays preserve whole characters and distinct headings',
+    () {
+      const compact = CalendarWeekdayFormat.twoLetter;
+      final en = CalendarController(
+        locale: 'en-US',
+        weekdayFormat: compact,
+      ).labels;
+      expect(en.weekdays, ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']);
+      expect(en.weekdayName(1), 'Monday');
+      final picker = DatePickerController(
+        locale: 'de-DE',
+        weekdayFormat: compact,
+      );
+      expect(picker.calendar.labels.weekdays[1], 'Mo');
+      final ar = DateTextFormat('ar');
+      expect(
+        ar.weekdayNames(compact),
+        ar.weekdayNames(CalendarNameFormat.short),
+      );
+      final ml = DateTextFormat('ml');
+      final short = ml.weekdayNames(CalendarNameFormat.short);
+      for (final (index, label) in ml.weekdayNames(compact).indexed) {
+        expect(short[index].startsWith(label), isTrue);
+        expect(label.endsWith('്'), isFalse);
+      }
+    },
+  );
+
+  test(
     'interval headings share fields and preserve distinct era and year names',
     () {
       String heading(String locale, int year, int month, int length) =>

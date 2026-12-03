@@ -1,7 +1,9 @@
+import 'package:characters/characters.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/locale.dart' as intl;
 
-import 'calendar.dart' show CalendarNameFormat, isoDay, parseCivilDate;
+import 'calendar.dart'
+    show CalendarNameFormat, CalendarWeekdayFormat, isoDay, parseCivilDate;
 
 part 'date_locale_data.dart';
 
@@ -98,12 +100,25 @@ class DateTextFormat {
   }
 
   /// The seven weekday headings, beginning on Sunday.
-  List<String> weekdayNames(CalendarNameFormat width) =>
-      _dateLongNames[switch (width) {
-        CalendarNameFormat.narrow => _longRules.narrowWeekdays,
-        CalendarNameFormat.short => _longRules.shortWeekdays,
-        CalendarNameFormat.long => _longRules.longWeekdays,
-      }];
+  List<String> weekdayNames(CalendarWeekdayFormat width) {
+    final names =
+        _dateLongNames[switch (width) {
+          CalendarNameFormat.narrow => _longRules.narrowWeekdays,
+          CalendarNameFormat.long => _longRules.longWeekdays,
+          _ => _longRules.shortWeekdays,
+        }];
+    if (width != CalendarWeekdayFormat.twoLetter) return names;
+    final abbreviated = [
+      for (final name in names)
+        (name.endsWith('.') ? name.substring(0, name.length - 1) : name)
+            .characters
+            .take(2)
+            .toString(),
+    ];
+    return abbreviated.toSet().length == names.length
+        ? List.unmodifiable(abbreviated)
+        : names;
+  }
 
   /// Standalone month names used by the month selector, starting in January.
   List<String> monthNames(CalendarNameFormat width) {

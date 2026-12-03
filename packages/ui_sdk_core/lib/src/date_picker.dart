@@ -55,7 +55,7 @@ class DatePickerController with ControllerNotifications {
     CalendarPageBy pageBy = CalendarPageBy.month,
     String? locale,
     CalendarNameFormat monthFormat = CalendarNameFormat.long,
-    CalendarNameFormat weekdayFormat = CalendarNameFormat.short,
+    CalendarWeekdayFormat weekdayFormat = CalendarNameFormat.short,
     int? weekStartsOn,
     Iterable<DateTime> initial = const [],
     DateTime? min,

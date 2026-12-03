@@ -7,6 +7,22 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('two-letter weekdays keep full accessible names in week order', (
+    tester,
+  ) async {
+    final calendar = CalendarController(
+      locale: 'en-GB',
+      weekdayFormat: CalendarWeekdayFormat.twoLetter,
+    );
+    tester.pumpComponent(SdkCalendar(id: 'compact', controller: calendar));
+    await pumpEventQueue();
+    final headings = web.document.querySelectorAll('#compact thead th');
+    final first = headings.item(0) as web.Element;
+    expect(first.textContent, 'Mo');
+    expect(first.getAttribute('aria-label'), 'Monday');
+    expect(headings.item(6)!.textContent, 'Su');
+  });
+
   testClient(
     'range heading crosses a Japanese era and each month keeps its own grid name',
     (tester) async {

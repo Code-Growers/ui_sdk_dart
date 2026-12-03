@@ -6,6 +6,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('two-letter weekdays keep full accessible names in week order', (
+    tester,
+  ) async {
+    final calendar = CalendarController(
+      locale: 'en-GB',
+      weekdayFormat: CalendarWeekdayFormat.twoLetter,
+    );
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(child: SdkCalendar(controller: calendar)),
+      ),
+    );
+    final monday = tester.widget<Text>(find.text('Mo'));
+    expect(monday.semanticsLabel, 'Monday');
+    expect(
+      tester.getCenter(find.text('Mo')).dx,
+      lessThan(tester.getCenter(find.text('Su')).dx),
+    );
+  });
+
   testWidgets('a two-month heading updates when paging across a year', (
     tester,
   ) async {

@@ -4,10 +4,11 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 Iterable<({web.Animation animation, double remainingMs})> _timedMotion(
-  web.HTMLElement element,
-) sync* {
+  web.HTMLElement element, {
+  bool subtree = true,
+}) sync* {
   final animations = element.getAnimations(
-    web.GetAnimationsOptions(subtree: true),
+    web.GetAnimationsOptions(subtree: subtree),
   );
   for (final animation in animations.toDart) {
     final timing = animation.effect?.getComputedTiming();
@@ -66,12 +67,13 @@ class DisclosurePanel extends StatefulComponent {
     required this.hiddenUntilFound,
     required this.builder,
     this.attributes = const {},
+    this.animateOnMount = true,
     this.onReveal,
     this.focusTrigger,
     this.onComplete,
   });
   final String id, slot;
-  final bool open, keepMounted, hiddenUntilFound;
+  final bool open, keepMounted, hiddenUntilFound, animateOnMount;
   final Component Function() builder;
   final Map<String, String> attributes;
   final void Function()? onReveal, focusTrigger;
@@ -87,6 +89,7 @@ class _PanelState extends State<DisclosurePanel> {
   web.HTMLElement? observed;
   bool changing = false;
   int revision = 0;
+  int? initialFrame;
   ({String height, String width})? exitSize;
   ({int height, int width})? previousContent;
 
@@ -118,6 +121,23 @@ class _PanelState extends State<DisclosurePanel> {
   void writeSize(web.HTMLElement panel, String height, String width) {
     panel.style.setProperty('--${component.slot}-height', height);
     panel.style.setProperty('--${component.slot}-width', width);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (!kIsWeb || !component.open || component.animateOnMount) return;
+    initialFrame = web.window.requestAnimationFrame(
+      ((num _) {
+        initialFrame = null;
+        if (!mounted || revision != 0) return;
+        final panel = node.currentNode;
+        if (panel == null) return;
+        for (final motion in _timedMotion(panel, subtree: false)) {
+          if (motion.animation.playbackRate != 0) motion.animation.finish();
+        }
+      }).toJS,
+    );
   }
 
   @override
@@ -215,6 +235,7 @@ class _PanelState extends State<DisclosurePanel> {
 
   @override
   void dispose() {
+    if (initialFrame case final frame?) web.window.cancelAnimationFrame(frame);
     stopWatchingInert?.call();
     observer?.disconnect();
     hiddenObserver?.disconnect();

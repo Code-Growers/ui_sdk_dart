@@ -1,6 +1,8 @@
 @TestOn('browser')
 library;
 
+import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
@@ -9,6 +11,77 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final accordion in [false, true]) {
+    testClient(
+      'an initially open panel skips its opening animation and a later opening plays it (accordion=$accordion)',
+      (tester) async {
+        final collapse = CollapsibleController();
+        final section = AccordionController(['a'], initial: ['a']);
+        final completed = <bool>[];
+        final css = web.HTMLStyleElement()
+          ..textContent = """
+        @keyframes mount-expand { from {opacity:0} to {opacity:1} }
+        [data-slot="accordion-panel"][data-open], [data-slot="collapsible-panel"][data-open] {animation:mount-expand 15s linear both}
+      """;
+        web.document.head!.append(css);
+        addTearDown(() => css.remove());
+        tester.pumpComponent(
+          accordion
+              ? SdkAccordion(
+                  id: 'initial',
+                  controller: section,
+                  triggerBuilder: (_, _) => .text('Details'),
+                  panelBuilder: (_) => .text('Body'),
+                  onItemChangeComplete: (_, open) => completed.add(open),
+                )
+              : SdkCollapsible(
+                  id: 'initial',
+                  defaultOpen: true,
+                  controller: collapse,
+                  onOpenChangeComplete: completed.add,
+                  trigger: .text('Details'),
+                  content: .text('Body'),
+                ),
+        );
+        final firstFrame = Completer<void>();
+        web.window.requestAnimationFrame(
+          ((num _) => firstFrame.complete()).toJS,
+        );
+        await firstFrame.future;
+        await pumpEventQueue();
+        web.Element panel() => web.document.getElementById(
+          accordion ? 'initial-a-panel' : 'initial',
+        )!;
+        expect(
+          panel().getAnimations().toDart.every(
+            (a) => a.playState == 'finished',
+          ),
+          true,
+        );
+        expect(web.window.getComputedStyle(panel()).opacity, '1');
+        expect(completed, isEmpty);
+        if (accordion) {
+          section.close('a');
+        } else {
+          collapse.close();
+        }
+        await pumpEventQueue();
+        if (accordion) {
+          section.open('a');
+        } else {
+          collapse.open();
+        }
+        await pumpEventQueue();
+        expect(completed, [false]);
+        final animation = panel().getAnimations().toDart.single;
+        expect(animation.playState, 'running');
+        animation.finish();
+        await pumpEventQueue();
+        expect(completed, [false, true]);
+      },
+    );
+  }
+
   testClient(
     'closing releases only the inert attribute supplied by the panel',
     (tester) async {

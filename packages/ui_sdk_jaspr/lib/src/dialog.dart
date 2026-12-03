@@ -4,6 +4,7 @@ import 'dom_observation.dart'
 import 'observation_names.dart' show primitiveObservationName;
 import 'portal.dart';
 import 'dialog_layer.dart';
+import 'dialog_focus.dart';
 import 'dom_tree.dart';
 import 'document_scroll_lock.dart';
 import 'primitive.dart' show SdkObservationScope;
@@ -29,7 +30,8 @@ class SdkDialog<P, R> extends StatefulComponent {
     required this.title,
     this.trigger,
     this.triggerShortcut,
-    this.modal = true,
+    bool? modal,
+    this.trapFocus = false,
     this.presentation = PopupPresentation.popover,
     this.finalFocusSelector,
     this.keepMounted = false,
@@ -47,7 +49,7 @@ class SdkDialog<P, R> extends StatefulComponent {
     this.initialFocusSelector,
     this.persistentElements = const [],
     this.resolvePersistentElements,
-  });
+  }) : modal = modal ?? !trapFocus;
 
   /// CSS selectors evaluated on opening. Use [resolvePersistentElements] for
   /// elements held by another component or returned by an integration.
@@ -58,6 +60,10 @@ class SdkDialog<P, R> extends StatefulComponent {
   final String? container;
   final String id, title, closeLabel;
   final String? trigger, triggerShortcut;
+
+  /// Keep Tab and Shift+Tab inside the dialog while the page remains interactive.
+  /// Passing [modal] as true still requests full modal behavior.
+  final bool trapFocus;
   final bool modal, keepMounted;
   final void Function(bool open)? onOpenChangeComplete;
   final PopupPresentation presentation;
@@ -132,25 +138,44 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   late bool sheet = component.presentation == PopupPresentation.sheet;
   double? drag;
-  // Nested popups can claim Escape on the document. Handle it at the window
-  // before the browser issues a native close request to the dialog stack.
-  late final escapeKey = ((web.KeyboardEvent event) {
-    if (!c.isOpen ||
-        event.key != 'Escape' ||
-        event.defaultPrevented ||
-        event.isComposing)
+  static final _openDialogs = <_DialogState<dynamic, dynamic>>[];
+  // A nested popup can claim Escape on the document before it reaches us.
+  static final escapeKey = ((web.KeyboardEvent event) {
+    if (event.key != 'Escape' || event.defaultPrevented || event.isComposing)
       return;
-    if ((component.modal || c.alert) && !layer.top) return;
-    final target = event.target;
-    if (target == null || !target.isA<web.Element>()) return;
-    final panel = element;
-    if (panel == null || !panel.open) return;
-    if (composedClosest(target as web.Element, 'dialog') != panel &&
-        !(layer.managed && layer.top && DialogLayer.isPersistent(target)))
-      return;
-    event.preventDefault();
-    InputSource.run(event, () => c.close(reason: PopupReason.escapeKey));
+    for (final dialog in _openDialogs.reversed) {
+      if (dialog.takesEscape(event.target)) {
+        event.preventDefault();
+        InputSource.run(
+          event,
+          () => dialog.c.close(reason: PopupReason.escapeKey),
+        );
+        return;
+      }
+    }
   }).toJS;
+
+  bool takesEscape(web.EventTarget? target) {
+    final panel = element;
+    if (!c.isOpen || panel == null || !panel.open) return false;
+    final inside =
+        target != null &&
+        target.isA<web.Element>() &&
+        composedClosest(target as web.Element, 'dialog') == panel;
+    if (component.modal || c.alert) {
+      return layer.top &&
+          (inside || layer.managed && DialogLayer.isPersistent(target));
+    }
+    return DialogLayer.allowsInteraction(panel) &&
+        (component.trapFocus || inside);
+  }
+
+  void unregisterOpenDialog() {
+    if (_openDialogs.remove(this) && _openDialogs.isEmpty) {
+      web.window.removeEventListener('keydown', escapeKey);
+    }
+  }
+
   late final outsideNonmodal = ((web.PointerEvent e) {
     if (!c.isOpen) return;
     final target = e.target as web.Element?;
@@ -164,7 +189,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       }
       return;
     }
-    if (!c.outsideCloses(modal: false)) return;
+    if (_openDialogs.lastOrNull != this ||
+        !DialogLayer.allowsInteraction(element) ||
+        DialogLayer.isPersistent(target) ||
+        !c.outsideCloses(modal: component.trapFocus))
+      return;
     if (target != null &&
         element?.contains(target) != true &&
         target.closest('[aria-controls]')?.getAttribute('aria-controls') !=
@@ -188,6 +217,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (el == null) return;
     scrollLock.update(c.isOpen || exiting ? component.modal || c.alert : false);
     if (c.isOpen) {
+      if (!_openDialogs.contains(this)) {
+        if (_openDialogs.isEmpty)
+          web.window.addEventListener('keydown', escapeKey);
+        _openDialogs.add(this);
+      }
       final opening = !el.open;
       if (opening)
         opener = owningButton ?? web.document.activeElement as web.HTMLElement?;
@@ -209,6 +243,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       if (selector != null)
         (el.querySelector(selector) as web.HTMLElement?)?.focus();
     } else if (!c.isOpen && !exiting) {
+      unregisterOpenDialog();
       layer.release();
       if (!el.open) return;
       el.close();
@@ -253,6 +288,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         presentation();
         context.binding.addPostFrameCallback(() => opened(revision));
       } else {
+        unregisterOpenDialog();
         focusOrder = c.closedByOwner ? PopupFocusOrder.current : null;
         closing(revision);
       }
@@ -275,7 +311,6 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     super.initState();
     c.addListener(changed);
     if (kIsWeb) input.attach();
-    if (kIsWeb) web.window.addEventListener('keydown', escapeKey);
     if (kIsWeb)
       web.document.addEventListener('pointerdown', outsideNonmodal, true.toJS);
     if (kIsWeb && c.isOpen) {
@@ -314,7 +349,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (kIsWeb) layer.release();
     scrollLock.release();
     observation.dispose();
-    if (kIsWeb) web.window.removeEventListener('keydown', escapeKey);
+    if (kIsWeb) unregisterOpenDialog();
     if (kIsWeb)
       web.document.removeEventListener(
         'pointerdown',
@@ -511,6 +546,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                   () => c.close(value: value, reason: PopupReason.closePress),
                 ),
               ),
+            if (component.trapFocus && !component.modal && !c.alert && c.isOpen)
+              'keydown': (event) =>
+                  trapDialogTab(event as web.KeyboardEvent, element!),
             'cancel': (e) {
               e.preventDefault();
               InputSource.run(e, () => c.close(reason: PopupReason.escapeKey));

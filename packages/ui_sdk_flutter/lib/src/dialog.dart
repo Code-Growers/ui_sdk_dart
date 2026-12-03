@@ -22,7 +22,8 @@ class SdkDialog<P, R> extends StatefulWidget {
     required this.title,
     this.trigger,
     this.triggerShortcut,
-    this.modal = true,
+    bool? modal,
+    this.trapFocus = false,
     this.presentation = PopupPresentation.popover,
     required this.controller,
     required this.content,
@@ -38,8 +39,12 @@ class SdkDialog<P, R> extends StatefulWidget {
     this.initialFocus,
     this.finalFocus,
     this.onOpenChangeComplete,
-  });
+  }) : modal = modal ?? !trapFocus;
   final ValueChanged<bool>? onOpenChangeComplete;
+
+  /// Keep Tab and Shift+Tab inside the dialog while the page remains interactive.
+  /// Passing [modal] as true still requests full modal behavior.
+  final bool trapFocus;
   final bool modal;
   final PopupPresentation presentation;
   final AlignmentGeometry alignment;
@@ -79,6 +84,25 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   RawDialogRoute<void>? route;
   OverlayEntry? nonmodal;
+  static final _nonmodalDialogs = <_DialogState<dynamic, dynamic>>[];
+  static KeyEventResult outsideEscape(KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
+      for (final dialog in _nonmodalDialogs.reversed) {
+        if (dialog.c.isOpen &&
+            dialog.widget.trapFocus &&
+            shortcutLayerActive(dialog.context)) {
+          withActivationSource(
+            ChangeSource.keyboard,
+            () => dialog.c.close(reason: PopupReason.escapeKey),
+          );
+          return KeyEventResult.handled;
+        }
+      }
+    }
+    return KeyEventResult.ignored;
+  }
+
   OverlayEntry? persistent;
   OverlayState? persistentHost;
   void Function(OverlayState)? raiseParent;
@@ -113,7 +137,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   }
 
   FocusNode? opener;
-  final contentFocus = FocusNode();
+  final contentFocus = FocusScopeNode(
+    traversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
+  );
   bool sheet = false;
   bool? completedOpen;
   int transition = 0;
@@ -278,21 +304,29 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     completedOpen = null;
     sheet = popupPresentsAsSheet(context, widget.presentation);
     if (!widget.modal && !c.alert) {
+      contentFocus.traversalEdgeBehavior = widget.trapFocus
+          ? TraversalEdgeBehavior.closedLoop
+          : TraversalEdgeBehavior.parentScope;
       opener ??= FocusManager.instance.primaryFocus;
+      if (_nonmodalDialogs.isEmpty)
+        FocusManager.instance.addLateKeyEventHandler(outsideEscape);
+      _nonmodalDialogs.add(this);
       final entry = nonmodal = OverlayEntry(
         builder: (context) => Align(
           alignment: sheet ? Alignment.bottomCenter : widget.alignment,
           child: TapRegion(
             groupId: c,
             onTapOutside: (event) {
-              if (c.outsideCloses(modal: false))
+              if (_nonmodalDialogs.lastOrNull == this &&
+                  ModalRoute.of(this.context)?.isCurrent != false &&
+                  c.outsideCloses(modal: widget.trapFocus))
                 withActivationSource(
                   activationSource(event.kind),
                   () => c.close(reason: PopupReason.outsidePress),
                 );
             },
-            child: Focus(
-              focusNode: contentFocus,
+            child: FocusScope(
+              node: contentFocus,
               onKeyEvent: (_, event) {
                 if (event is KeyDownEvent &&
                     event.logicalKey == LogicalKeyboardKey.escape) {
@@ -396,6 +430,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     final entry = nonmodal;
     if (entry == null) return;
     nonmodal = null;
+    _nonmodalDialogs.remove(this);
+    if (_nonmodalDialogs.isEmpty)
+      FocusManager.instance.removeLateKeyEventHandler(outsideEscape);
     final restore = contentFocus.hasFocus;
     entry.remove();
     entry.dispose();
@@ -433,6 +470,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   void didUpdateWidget(SdkDialog<P, R> old) {
     super.didUpdateWidget(old);
     if (old.modal != widget.modal && c.isOpen) schedule();
+    if (old.trapFocus != widget.trapFocus && nonmodal != null) {
+      contentFocus.traversalEdgeBehavior = widget.trapFocus
+          ? TraversalEdgeBehavior.closedLoop
+          : TraversalEdgeBehavior.parentScope;
+    }
     if (old.persistentContent != widget.persistentContent && c.isOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !c.isOpen) return;

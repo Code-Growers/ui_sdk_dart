@@ -11,6 +11,136 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'focus-only dialog wraps Tab, updates live and delivers outside presses',
+    (tester) async {
+      final c = DialogController<void, void>();
+      var trap = true, presses = 0;
+      late void Function() toggle;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            toggle = () => setState(() => trap = !trap);
+            return div([
+              button(id: 'outside', onClick: () => presses++, [
+                .text('Outside'),
+              ]),
+              SdkDialog<void, void>(
+                id: 'trap',
+                title: 'Focus',
+                controller: c,
+                modal: false,
+                trapFocus: trap,
+                content: (_) => div([
+                  button(
+                    id: 'later',
+                    attributes: {'tabindex': '2'},
+                    [.text('Later')],
+                  ),
+                  button(
+                    id: 'first',
+                    attributes: {'tabindex': '1'},
+                    [.text('First')],
+                  ),
+                  button(disabled: true, [.text('Disabled')]),
+                  button(id: 'normal', [.text('Normal')]),
+                ]),
+              ),
+            ]);
+          },
+        ),
+      );
+      final session = c.open();
+      await pumpEventQueue();
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      final panel = el('trap');
+      expect(panel.matches(':modal,[aria-modal]'), isFalse);
+      expect(
+        web.document.documentElement!.getAttribute('style') ?? '',
+        isNot(contains('overflow: hidden')),
+      );
+      final last =
+          panel.querySelector('[data-dialog-close]') as web.HTMLElement;
+      bool tab({bool back = false}) {
+        final event = web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: 'Tab',
+            shiftKey: back,
+            bubbles: true,
+            cancelable: true,
+          ),
+        );
+        web.document.activeElement!.dispatchEvent(event);
+        return event.defaultPrevented;
+      }
+
+      last.focus();
+      expect(tab(), isTrue);
+      expect(web.document.activeElement, el('first'));
+      expect(tab(), isTrue);
+      expect(web.document.activeElement, el('later'));
+      el('first').focus();
+      expect(tab(back: true), isTrue);
+      expect(web.document.activeElement, last);
+      toggle();
+      await pumpEventQueue();
+      expect(tab(), isFalse);
+      toggle();
+      await pumpEventQueue();
+      expect(c.isOpen, isTrue);
+      final outside = el('outside');
+      outside.dispatchEvent(
+        web.PointerEvent(
+          'pointerdown',
+          web.PointerEventInit(bubbles: true, cancelable: true),
+        ),
+      );
+      outside.click();
+      expect(presses, 1);
+      expect((await session!).reason, PopupReason.outsidePress);
+    },
+  );
+
+  testClient(
+    'a focus-only dialog can keep outside clicks and takes Escape from the page',
+    (tester) async {
+      final c = DialogController<void, void>(
+        initialOpen: true,
+        closeOnOutsidePress: false,
+      );
+      tester.pumpComponent(
+        div([
+          button(id: 'background', [.text('Page')]),
+          SdkDialog<void, void>(
+            id: 'trap-only',
+            title: 'Dialog',
+            trapFocus: true,
+            controller: c,
+            content: (_) => .text('Panel'),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final outside =
+          web.document.getElementById('background') as web.HTMLElement;
+      outside.dispatchEvent(
+        web.PointerEvent('pointerdown', web.PointerEventInit(bubbles: true)),
+      );
+      outside.focus();
+      expect(web.document.activeElement, outside);
+      expect(c.isOpen, isTrue);
+      outside.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true),
+        ),
+      );
+      expect(c.isOpen, isFalse);
+    },
+  );
+
   for (final popover in [false, true]) {
     for (final openNext in [false, true]) {
       testClient(

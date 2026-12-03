@@ -6,6 +6,97 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final keepOpen in [false, true]) {
+    testWidgets(
+      'focus-only dialog wraps Tab and leaves the page interactive (keep open=$keepOpen)',
+      (tester) async {
+        final c = DialogController<void, void>(
+          closeOnOutsidePress: keepOpen ? false : null,
+        );
+        final first = FocusNode(), outside = FocusNode();
+        var taps = 0, trap = true;
+        late StateSetter update;
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, __, ___) => StatefulBuilder(
+                builder: (_, setState) {
+                  update = setState;
+                  return Column(
+                    children: [
+                      Focus(
+                        focusNode: outside,
+                        child: GestureDetector(
+                          onTap: () {
+                            taps++;
+                            outside.requestFocus();
+                          },
+                          child: const Text('Outside'),
+                        ),
+                      ),
+                      SdkDialog<void, void>(
+                        title: 'Panel',
+                        controller: c,
+                        modal: false,
+                        trapFocus: trap,
+                        initialFocus: first,
+                        content: (_) => Focus(
+                          focusNode: first,
+                          child: const Text('Inside'),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        final session = c.open();
+        await tester.pumpAndSettle();
+        expect(first.hasPrimaryFocus, isTrue);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pump();
+        expect(Focus.of(tester.element(find.text('Close'))).hasFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(first.hasPrimaryFocus, isTrue);
+        update(() => trap = false);
+        await tester.pumpAndSettle();
+        expect(
+          first.nearestScope!.traversalEdgeBehavior,
+          TraversalEdgeBehavior.parentScope,
+        );
+        update(() => trap = true);
+        await tester.pumpAndSettle();
+        expect(
+          first.nearestScope!.traversalEdgeBehavior,
+          TraversalEdgeBehavior.closedLoop,
+        );
+        await tester.tap(find.text('Outside'));
+        await tester.pumpAndSettle();
+        expect(taps, 1);
+        expect(c.isOpen, keepOpen);
+        if (keepOpen) {
+          expect(outside.hasPrimaryFocus, isTrue);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(c.isOpen, isFalse);
+        }
+        expect(
+          (await session!).reason,
+          keepOpen ? PopupReason.escapeKey : PopupReason.outsidePress,
+        );
+        await tester.pumpWidget(const SizedBox());
+        first.dispose();
+        outside.dispose();
+      },
+    );
+  }
+
   for (final family in ['menu', 'dialog', 'nonmodal dialog', 'popover']) {
     for (final openNext in [false, true]) {
       testWidgets('owner close uses current focus unless a second popup opens '

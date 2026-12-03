@@ -9,7 +9,8 @@ import 'shortcuts.dart'
     show SdkShortcutHost, appleShortcuts, shortcutAnchorActive;
 import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 import 'document_scroll_lock.dart';
-import 'viewport.dart' show PopupKeyboardViewport;
+import 'viewport.dart'
+    show PopupKeyboardViewport, focusSheetFieldOnTouch, usesIOSTouchFocus;
 import 'controller_view.dart';
 import 'dom_tree.dart'
     show
@@ -1018,6 +1019,8 @@ class _Menu extends State<SdkMenu> {
               event,
               () => c.setOpen(false, reason: MenuReason.swipe),
             );
+          else if (c.open && usesIOSTouchFocus)
+            focusSheetFieldOnTouch(event);
         },
     },
     [

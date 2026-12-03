@@ -4,7 +4,8 @@ import 'dialog_layer.dart';
 import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 import 'portal.dart';
 import 'document_scroll_lock.dart';
-import 'viewport.dart' show PopupKeyboardViewport;
+import 'viewport.dart'
+    show PopupKeyboardViewport, focusSheetFieldOnTouch, usesIOSTouchFocus;
 
 import 'dart:async';
 
@@ -366,6 +367,10 @@ class _ChoicePopup extends State<ChoicePopup> {
               : 'position:fixed;z-index:1;inset:auto;margin:0;max-width:calc(100vw - 8px);max-height:50dvh;overflow:auto;box-sizing:border-box',
         },
         events: {
+          if (kIsWeb && component.open && component.sheet && usesIOSTouchFocus)
+            'touchend': (event) {
+              if (swipeStart == null) focusSheetFieldOnTouch(event);
+            },
           if (component.modal) ...{
             'cancel': (e) {
               e.preventDefault();

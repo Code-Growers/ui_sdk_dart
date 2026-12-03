@@ -11,7 +11,8 @@ import 'dialog_layer.dart';
 import 'dom_tree.dart';
 import 'portal.dart';
 import 'document_scroll_lock.dart';
-import 'viewport.dart' show PopupKeyboardViewport;
+import 'viewport.dart'
+    show PopupKeyboardViewport, focusSheetFieldOnTouch, usesIOSTouchFocus;
 import 'primitive.dart' show SdkObservationScope;
 import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 
@@ -793,6 +794,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                 : 'position:fixed;inset:auto;margin:0',
           },
           events: {
+            if (kIsWeb && c.isOpen && sheet && usesIOSTouchFocus)
+              'touchend': (event) {
+                if (dragStart == null) focusSheetFieldOnTouch(event);
+              },
             if (c.isOpen)
               'submit': (e) => submitPopupForm<R>(
                 e,

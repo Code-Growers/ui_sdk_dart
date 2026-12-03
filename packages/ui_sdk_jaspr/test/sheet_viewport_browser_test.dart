@@ -19,7 +19,81 @@ Future<void> _frame() {
   return frame.future;
 }
 
+@JS('Object.defineProperty')
+external JSObject _define(JSObject obj, JSString key, JSObject descriptor);
+@JS('Reflect.deleteProperty')
+external bool _remove(JSObject obj, JSString key);
+
 void main() {
+  for (final (platform, points, intercept) in [
+    ('iPhone', 5, true),
+    ('MacIntel', 5, true),
+    ('MacIntel', 0, false),
+  ]) {
+    testClient(
+      'sheet touches focus fields without page scrolling on $platform with $points touch points',
+      (tester) async {
+        final navigator = web.window.navigator;
+        for (final entry in {
+          'platform': platform,
+          'maxTouchPoints': points,
+        }.entries) {
+          _define(
+            navigator,
+            entry.key.toJS,
+            {'configurable': true, 'value': entry.value}.jsify()! as JSObject,
+          );
+          addTearDown(() => _remove(navigator, entry.key.toJS));
+        }
+        final c = DrawerController<void, void>(
+          points: const [DrawerSnap.pixels(220)],
+        );
+        tester.pumpComponent(
+          SdkDrawer<void, void>(
+            id: 'ios-sheet',
+            title: 'Search',
+            trigger: 'Open',
+            controller: c,
+            driver: DrawerDriver.pointer,
+            initialFocusSelector: '[data-drawer-start]',
+            content: (_) => div([
+              button(attributes: {'data-drawer-start': ''}, [.text('Start')]),
+              input(id: 'field'),
+              input(id: 'switch', type: InputType.checkbox),
+            ]),
+          ),
+        );
+        c.open();
+        await pumpEventQueue();
+        final field = web.document.getElementById('field') as web.HTMLElement;
+        bool touch({bool cancelable = true}) {
+          final e = web.Event(
+            'touchend',
+            web.EventInit(bubbles: true, cancelable: cancelable),
+          );
+          field.dispatchEvent(e);
+          return e.defaultPrevented;
+        }
+
+        final toggle = web.document.getElementById('switch')!;
+        final toggleTap = web.Event(
+          'touchend',
+          web.EventInit(bubbles: true, cancelable: true),
+        );
+        toggle.dispatchEvent(toggleTap);
+        expect(toggleTap.defaultPrevented, isFalse);
+        expect(touch(cancelable: false), isFalse);
+        c.startDrag();
+        expect(touch(), isFalse);
+        c.endDrag(cancel: true);
+        expect(touch(), intercept);
+        expect(web.document.activeElement == field, intercept);
+        expect(touch(), isFalse);
+        c.close();
+      },
+    );
+  }
+
   testClient(
     'sheet keyboard motion retargets from the drawn position and keeps running during a pan',
     (tester) async {

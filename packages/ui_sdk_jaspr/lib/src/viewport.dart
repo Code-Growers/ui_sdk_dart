@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
-import 'dom_tree.dart' show composedParent;
+import 'dom_tree.dart' show composedClosest, composedParent, hasTreeFocus;
 
 /// Visible viewport and on-screen keyboard measurements in CSS pixels.
 typedef ViewportState = ({
@@ -145,6 +145,33 @@ class _KeyboardViewport {
     }
     return stop;
   }
+}
+
+// iPadOS desktop mode reports a Mac but still has a touch keyboard.
+bool get usesIOSTouchFocus {
+  final nav = web.window.navigator;
+  return RegExp('iP(hone|ad|od)').hasMatch(nav.platform) ||
+      nav.platform == 'MacIntel' && nav.maxTouchPoints > 1;
+}
+
+// Let the keyboard move the sheet and the sheet scroll its field. Safari's
+// default tap can also scroll the page behind a fixed panel.
+void focusSheetFieldOnTouch(web.Event event) {
+  if (!event.cancelable || event.defaultPrevented) return;
+  final target = event.composedPath().toDart.firstOrNull;
+  if (target == null || !target.isA<web.HTMLElement>()) return;
+  final field = target as web.HTMLElement;
+  if (!field.matches('input:not(:disabled), textarea:not(:disabled)') ||
+      !_keyboardField(field) ||
+      hasTreeFocus(field) ||
+      composedClosest(
+            field,
+            'dialog,[popover],[data-slot=choice-popup],[data-slot=menu-content]',
+          ) !=
+          event.currentTarget)
+    return;
+  event.preventDefault();
+  field.focus(web.FocusOptions(preventScroll: true));
 }
 
 /// Measurements rendered on open popup panels. Updating the attributes in

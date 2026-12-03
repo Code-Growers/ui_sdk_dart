@@ -7,7 +7,8 @@ import 'dialog_layer.dart';
 import 'popup_focus.dart';
 import 'dom_tree.dart';
 import 'document_scroll_lock.dart';
-import 'viewport.dart' show PopupKeyboardViewport;
+import 'viewport.dart'
+    show PopupKeyboardViewport, focusSheetFieldOnTouch, usesIOSTouchFocus;
 import 'primitive.dart' show SdkObservationScope;
 
 import 'dart:async';
@@ -558,6 +559,16 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               'aria-describedby': '$id-description',
           },
           events: {
+            if (kIsWeb &&
+                c.isOpen &&
+                (sheet ||
+                    component.dialogAttributes['data-slot'] ==
+                        'drawer-content') &&
+                usesIOSTouchFocus)
+              'touchend': (event) {
+                if (c case DrawerController(dragging: true)) return;
+                if (drag == null) focusSheetFieldOnTouch(event);
+              },
             if (c.isOpen)
               'submit': (e) => submitPopupForm<R>(
                 e,

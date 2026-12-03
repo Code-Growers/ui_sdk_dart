@@ -20,6 +20,7 @@ class SdkCombobox extends StatefulWidget {
   const SdkCombobox({
     super.key,
     required this.label,
+    this.chipsLabel,
     this.placeholder,
     this.triggerLabel,
     this.clearLabel,
@@ -55,6 +56,7 @@ class SdkCombobox extends StatefulWidget {
   final Widget? arrow, header, empty;
   final PopupAlign align;
   final String label;
+  final String? chipsLabel;
   final String? placeholder, triggerLabel, clearLabel;
   final bool keepClearMounted;
   final SuggestionsController controller;
@@ -598,10 +600,15 @@ class _ComboboxState extends State<SdkCombobox> {
               children: [
                 if (c case final ComboboxController model when model.multiple)
                   TextFieldTapRegion(
-                    child: Wrap(
-                      children: [
-                        for (final o in model.selectedOptions) chip(model, o),
-                      ],
+                    child: Semantics(
+                      container: true,
+                      explicitChildNodes: true,
+                      label: widget.chipsLabel ?? widget.label,
+                      child: Wrap(
+                        children: [
+                          for (final o in model.selectedOptions) chip(model, o),
+                        ],
+                      ),
                     ),
                   ),
                 if (widget.triggerLabel != null || widget.clearLabel != null)

@@ -11,6 +11,56 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'chip toolbars follow field label changes and preserve an authored name',
+    (tester) async {
+      final c = ComboboxController(
+        const [SelectOption('a', 'Alpha')],
+        multiple: true,
+        initial: ['a'],
+      );
+      tester.pumpComponent(
+        div([
+          span(id: 'field-name', [.text('Recipients')]),
+          span(id: 'chip-name', [.text('Selected recipients')]),
+          for (final id in ['inherited', 'text', 'reference'])
+            SdkCombobox(
+              id: id,
+              label: 'Names',
+              controller: c,
+              labelledBy: 'field-name',
+              chipsLabel: id == 'text' ? 'Selection' : null,
+              chipsLabelledBy: id == 'reference' ? 'chip-name' : null,
+            ),
+        ]),
+      );
+      await pumpEventQueue();
+      web.Element toolbar(String id) =>
+          web.document.querySelector('#$id [role=toolbar]')!;
+      expect(
+        toolbar('inherited').getAttribute('aria-orientation'),
+        'horizontal',
+      );
+      expect(
+        toolbar('inherited').getAttribute('aria-labelledby'),
+        'field-name',
+      );
+      expect(toolbar('text').getAttribute('aria-label'), 'Selection');
+      expect(toolbar('text').hasAttribute('aria-labelledby'), false);
+      expect(toolbar('reference').getAttribute('aria-labelledby'), 'chip-name');
+      for (final id in ['inherited', 'text', 'reference']) {
+        web.document.getElementById('$id-input')!
+          ..setAttribute('aria-label', 'People')
+          ..removeAttribute('aria-labelledby');
+      }
+      await pumpEventQueue();
+      expect(toolbar('inherited').hasAttribute('aria-labelledby'), false);
+      expect(toolbar('inherited').getAttribute('aria-label'), 'People');
+      expect(toolbar('text').getAttribute('aria-label'), 'Selection');
+      expect(toolbar('reference').getAttribute('aria-labelledby'), 'chip-name');
+    },
+  );
+
+  testClient(
     'opening and programmatic highlights reveal their row within the popup',
     (tester) async {
       final c = ComboboxController(

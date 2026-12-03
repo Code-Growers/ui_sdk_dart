@@ -7,6 +7,32 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a named chip group exposes each selected value and remove action',
+    (tester) async {
+      final c = ComboboxController(
+        const [SelectOption('a', 'Alpha')],
+        multiple: true,
+        initial: ['a'],
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => SdkCombobox(
+              label: 'Recipients',
+              chipsLabel: 'Selected recipients',
+              controller: c,
+            ),
+          ),
+        ),
+      );
+      expect(find.bySemanticsLabel('Selected recipients'), findsOneWidget);
+      expect(find.bySemanticsLabel('Alpha'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Remove Alpha')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'opening and programmatic highlights scroll inside the option list',
     (tester) async {
       final c = ComboboxController(

@@ -37,6 +37,9 @@ class SdkCombobox extends StatelessComponent {
     this.container,
     this.onOpenChangeComplete,
     required this.label,
+    this.labelledBy,
+    this.chipsLabel,
+    this.chipsLabelledBy,
     this.side = PopupSide.bottom,
     this.gap = 4,
     this.alignOffset = 0,
@@ -76,6 +79,7 @@ class SdkCombobox extends StatelessComponent {
   final web.HTMLElement? Function()? anchorElement;
   final PopupAlign align;
   final String id, label;
+  final String? labelledBy, chipsLabel, chipsLabelledBy;
   final SuggestionsController controller;
   final String? name, placeholder, form, triggerLabel, clearLabel;
   final bool keepClearMounted;
@@ -154,6 +158,7 @@ class SdkCombobox extends StatelessComponent {
       attributes: {
         'role': 'combobox',
         'aria-label': label,
+        if (labelledBy != null) 'aria-labelledby': labelledBy!,
         'aria-expanded': '${c.isOpen}',
         if (c.isOpen) 'aria-controls': '$id-list',
         'aria-autocomplete': c is AutocompleteController && c.inlineComplete
@@ -251,62 +256,69 @@ class SdkCombobox extends StatelessComponent {
           attributes: {'data-suggestions': ''},
           [
             if (c is ComboboxController && c.multiple)
-              div([
-                for (final o in c.selectedOptions)
-                  div(
-                    key: ValueKey(o.value),
-                    id: chipId(o.value),
-                    attributes: {
-                      'role': 'group',
-                      'aria-label': o.label,
-                      'tabindex': '-1',
-                      'data-value': o.value,
-                      if (c.disabled) 'aria-disabled': 'true',
-                      if (c.disabled || c.readOnly) 'data-disabled': '',
-                    },
-                    events: {
-                      'focusout': (event) => leaveField(event, sheet),
-                      'keydown': (event) {
-                        final key = event as web.KeyboardEvent;
-                        if (!key.isComposing &&
-                            c.handleChipKey(
-                              o.value,
-                              key.key,
-                              rtl:
-                                  web.window
-                                      .getComputedStyle(
-                                        key.currentTarget as web.Element,
-                                      )
-                                      .direction ==
-                                  'rtl',
-                              focus: focusChip,
-                            )) {
-                          key.preventDefault();
-                          key.stopPropagation();
-                        }
+              _ChipToolbar(
+                editor: editorKey,
+                fieldLabel: label,
+                fieldLabelledBy: labelledBy,
+                label: chipsLabel,
+                labelledBy: chipsLabelledBy,
+                children: [
+                  for (final o in c.selectedOptions)
+                    div(
+                      key: ValueKey(o.value),
+                      id: chipId(o.value),
+                      attributes: {
+                        'role': 'group',
+                        'aria-label': o.label,
+                        'tabindex': '-1',
+                        'data-value': o.value,
+                        if (c.disabled) 'aria-disabled': 'true',
+                        if (c.disabled || c.readOnly) 'data-disabled': '',
                       },
-                    },
-                    [
-                      button(
-                        type: ButtonType.button,
-                        disabled: c.disabled || c.readOnly,
-                        attributes: {
-                          'aria-label': 'Remove ${o.label}',
-                          'tabindex': '-1',
+                      events: {
+                        'focusout': (event) => leaveField(event, sheet),
+                        'keydown': (event) {
+                          final key = event as web.KeyboardEvent;
+                          if (!key.isComposing &&
+                              c.handleChipKey(
+                                o.value,
+                                key.key,
+                                rtl:
+                                    web.window
+                                        .getComputedStyle(
+                                          key.currentTarget as web.Element,
+                                        )
+                                        .direction ==
+                                    'rtl',
+                                focus: focusChip,
+                              )) {
+                            key.preventDefault();
+                            key.stopPropagation();
+                          }
                         },
-                        events: {
-                          'pointerdown': (event) => event.preventDefault(),
-                          'mousedown': (event) => event.preventDefault(),
-                          'click': (_) {
-                            c.remove(o.value);
-                            focusChip(null);
+                      },
+                      [
+                        button(
+                          type: ButtonType.button,
+                          disabled: c.disabled || c.readOnly,
+                          attributes: {
+                            'aria-label': 'Remove ${o.label}',
+                            'tabindex': '-1',
                           },
-                        },
-                        [.text(o.label)],
-                      ),
-                    ],
-                  ),
-              ]),
+                          events: {
+                            'pointerdown': (event) => event.preventDefault(),
+                            'mousedown': (event) => event.preventDefault(),
+                            'click': (_) {
+                              c.remove(o.value);
+                              focusChip(null);
+                            },
+                          },
+                          [.text(o.label)],
+                        ),
+                      ],
+                    ),
+                ],
+              ),
             editor(false, sheet, key: editorKey),
             if (triggerLabel case final text?)
               button(
@@ -503,6 +515,7 @@ class SdkAutocomplete extends SdkCombobox {
     super.key,
     required super.id,
     required super.label,
+    super.labelledBy,
     super.side,
     super.gap,
     super.alignOffset,
@@ -530,6 +543,82 @@ class SdkAutocomplete extends SdkCombobox {
     super.keepClearMounted,
     super.announcement,
   }) : super(controller: controller);
+}
+
+class _ChipToolbar extends StatefulComponent {
+  const _ChipToolbar({
+    required this.editor,
+    required this.fieldLabel,
+    this.fieldLabelledBy,
+    this.label,
+    this.labelledBy,
+    required this.children,
+  });
+  final GlobalNodeKey<web.HTMLInputElement> editor;
+  final String fieldLabel;
+  final String? fieldLabelledBy, label, labelledBy;
+  final List<Component> children;
+
+  @override
+  State<_ChipToolbar> createState() => _ChipToolbarState();
+}
+
+class _ChipToolbarState extends State<_ChipToolbar> {
+  web.HTMLInputElement? observed;
+  web.MutationObserver? observer;
+  (String?, String?)? fieldName;
+
+  void readName() {
+    if (!mounted) return;
+    final next = (
+      observed?.getAttribute('aria-label'),
+      observed?.getAttribute('aria-labelledby'),
+    );
+    if (fieldName != next) setState(() => fieldName = next);
+  }
+
+  void bind() {
+    if (!mounted) return;
+    final editor = component.editor.currentNode;
+    if (editor == observed) return;
+    observer?.disconnect();
+    observed = editor;
+    if (editor != null) {
+      observer ??= web.MutationObserver((() => readName()).toJS);
+      observer!.observe(
+        editor,
+        web.MutationObserverInit(
+          attributes: true,
+          attributeFilter: ['aria-label'.toJS, 'aria-labelledby'.toJS].toJS,
+        ),
+      );
+    }
+    readName();
+  }
+
+  @override
+  Component build(BuildContext context) {
+    if (kIsWeb) context.binding.addPostFrameCallback(bind);
+    final field =
+        fieldName ?? (component.fieldLabel, component.fieldLabelledBy);
+    final ids =
+        component.labelledBy ?? (component.label == null ? field.$2 : null);
+    return div(
+      attributes: {
+        'role': 'toolbar',
+        'aria-orientation': 'horizontal',
+        'aria-label': component.label ?? field.$1 ?? component.fieldLabel,
+        if (ids != null) 'aria-labelledby': ids,
+      },
+      component.children,
+    );
+  }
+
+  @override
+  void dispose() {
+    observer?.disconnect();
+    super.dispose();
+  }
 }
 
 class _SuggestionForm extends StatefulComponent {

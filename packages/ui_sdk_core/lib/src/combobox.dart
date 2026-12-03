@@ -927,9 +927,59 @@ class ComboboxController extends SuggestionsController {
   }
 
   bool remove(String value) {
-    if (!multiple || !_selection.setValue(selected.where((v) => v != value)))
+    if (!multiple ||
+        !_selection.setValue(
+          selected.where((v) => v != value),
+          reason: ListboxReason.removePress,
+        ))
       return false;
     notifyListeners();
+    return true;
+  }
+
+  /// The chip reached by pressing toward the chips from the start of the editor.
+  String? chipFromEditor(
+    String key, {
+    required bool rtl,
+    required bool atStart,
+  }) {
+    if (disabled ||
+        !multiple ||
+        !atStart ||
+        key != (rtl ? 'ArrowRight' : 'ArrowLeft'))
+      return null;
+    return selected.lastOrNull;
+  }
+
+  /// Moves focus among selected chips. A null destination denotes the editor.
+  bool handleChipKey(
+    String value,
+    String key, {
+    required bool rtl,
+    required void Function(String?) focus,
+  }) {
+    final chips = selected;
+    final index = chips.indexOf(value);
+    if (!multiple || disabled || index < 0) return false;
+    final previous = index > 0 ? chips[index - 1] : null;
+    final next = index + 1 < chips.length ? chips[index + 1] : null;
+    switch (key) {
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        if ((key == 'ArrowLeft') != rtl) {
+          if (previous != null) focus(previous);
+        } else {
+          focus(next);
+        }
+      case 'Backspace':
+      case 'Delete':
+        remove(value);
+        focus(previous ?? next);
+      case 'Escape':
+        focus(null);
+      default:
+        return false;
+    }
     return true;
   }
 

@@ -115,8 +115,26 @@ class SdkCombobox extends StatelessComponent {
       c.pressTrigger(highlightLast: highlightLast);
     }
 
+    String chipId(String value) => '$id-chip-${Uri.encodeComponent(value)}';
+    void focusChip(String? value) {
+      final target = web.document.getElementById(
+        value == null ? '$id-input' : chipId(value),
+      ) as web.HTMLElement?;
+      target?.focus(web.FocusOptions(preventScroll: true));
+    }
+
     bool isModal(bool sheet) =>
         modality == PopupModality.modal || (modality == null && sheet);
+    void leaveField(web.Event event, bool sheet) {
+      if (isModal(sheet)) return;
+      final next = (event as web.FocusEvent).relatedTarget;
+      if (next != null &&
+          next.isA<web.Node>() &&
+          web.document.getElementById(id)?.contains(next as web.Node) == true)
+        return;
+      c.dismiss();
+    }
+
     Component editor(
       bool mirror,
       bool sheet, {
@@ -174,12 +192,25 @@ class SdkCombobox extends StatelessComponent {
             if (!mirror && !restoringFocus) c.show();
           },
         'click': (_) => c.show(),
-        'blur': (_) {
-          if (!isModal(sheet)) c.dismiss();
-        },
+        'blur': (event) => leaveField(event, sheet),
         'keydown': (e) {
           final k = e as web.KeyboardEvent;
           if (k.isComposing) return;
+          if (!mirror &&
+              c is ComboboxController &&
+              (k.key == 'ArrowLeft' || k.key == 'ArrowRight')) {
+            final input = k.currentTarget as web.HTMLInputElement;
+            final chip = c.chipFromEditor(
+              k.key,
+              rtl: web.window.getComputedStyle(input).direction == 'rtl',
+              atStart: input.selectionStart == 0 && input.selectionEnd == 0,
+            );
+            if (chip != null) {
+              k.preventDefault();
+              focusChip(chip);
+              return;
+            }
+          }
           if (k.key == 'Tab' && c.isOpen && isModal(sheet)) return;
           if (handle(
             () => c.handleKey(
@@ -224,15 +255,61 @@ class SdkCombobox extends StatelessComponent {
           id: id,
           attributes: {'data-suggestions': ''},
           [
-            if (c.multiple)
+            if (c is ComboboxController && c.multiple)
               div([
                 for (final o in c.selectedOptions)
-                  button(
-                    type: ButtonType.button,
-                    disabled: c.disabled || c.readOnly,
-                    attributes: {'aria-label': 'Remove ${o.label}'},
-                    onClick: () => (c as ComboboxController).remove(o.value),
-                    [.text(o.label)],
+                  div(
+                    key: ValueKey(o.value),
+                    id: chipId(o.value),
+                    attributes: {
+                      'role': 'group',
+                      'aria-label': o.label,
+                      'tabindex': '-1',
+                      'data-value': o.value,
+                      if (c.disabled) 'aria-disabled': 'true',
+                      if (c.disabled || c.readOnly) 'data-disabled': '',
+                    },
+                    events: {
+                      'focusout': (event) => leaveField(event, sheet),
+                      'keydown': (event) {
+                        final key = event as web.KeyboardEvent;
+                        if (!key.isComposing &&
+                            c.handleChipKey(
+                              o.value,
+                              key.key,
+                              rtl:
+                                  web.window
+                                      .getComputedStyle(
+                                        key.currentTarget as web.Element,
+                                      )
+                                      .direction ==
+                                  'rtl',
+                              focus: focusChip,
+                            )) {
+                          key.preventDefault();
+                          key.stopPropagation();
+                        }
+                      },
+                    },
+                    [
+                      button(
+                        type: ButtonType.button,
+                        disabled: c.disabled || c.readOnly,
+                        attributes: {
+                          'aria-label': 'Remove ${o.label}',
+                          'tabindex': '-1',
+                        },
+                        events: {
+                          'pointerdown': (event) => event.preventDefault(),
+                          'mousedown': (event) => event.preventDefault(),
+                          'click': (_) {
+                            c.remove(o.value);
+                            focusChip(null);
+                          },
+                        },
+                        [.text(o.label)],
+                      ),
+                    ],
                   ),
               ]),
             editor(false, sheet, key: editorKey),
@@ -251,6 +328,7 @@ class SdkCombobox extends StatelessComponent {
                   c.isOpen ? 'data-open' : 'data-closed': '',
                 },
                 events: {
+                  'focusout': (event) => leaveField(event, sheet),
                   'pointerdown': (event) => event.preventDefault(),
                   'mousedown': (event) => event.preventDefault(),
                   'click': (_) => pressTrigger(editorKey.currentNode),
@@ -278,6 +356,7 @@ class SdkCombobox extends StatelessComponent {
                   if (c.readOnly || c.disabled) 'data-disabled': '',
                 },
                 events: {
+                  'focusout': (event) => leaveField(event, sheet),
                   'pointerdown': (event) => event.preventDefault(),
                   'mousedown': (event) => event.preventDefault(),
                   'click': (_) {

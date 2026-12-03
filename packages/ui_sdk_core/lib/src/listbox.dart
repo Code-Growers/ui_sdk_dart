@@ -13,6 +13,7 @@ enum ListboxReason {
   clearPress,
   inputChange,
   escapeKey,
+  removePress,
 }
 
 class ListboxController with ControllerNotifications {

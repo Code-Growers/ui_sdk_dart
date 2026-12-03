@@ -6,6 +6,75 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final rtl in [true, false]) {
+    testWidgets('caret and arrows navigate selected chips (rtl=$rtl)', (
+      tester,
+    ) async {
+      final c = ComboboxController(
+        const [SelectOption('a', 'Alpha'), SelectOption('b', 'Beta')],
+        multiple: true,
+        initial: ['a', 'b'],
+        initialQuery: 'ab',
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff222222),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Directionality(
+              textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 250,
+                  child: SdkCombobox(label: 'City', controller: c),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final field = find.byType(EditableText);
+      await tester.showKeyboard(field);
+      final editor = tester.widget<EditableText>(field);
+      c.show();
+      await tester.pumpAndSettle();
+      final back = rtl
+          ? LogicalKeyboardKey.arrowRight
+          : LogicalKeyboardKey.arrowLeft;
+      final forward = rtl
+          ? LogicalKeyboardKey.arrowLeft
+          : LogicalKeyboardKey.arrowRight;
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      editor.controller.selection = const TextSelection(
+        baseOffset: 0,
+        extentOffset: 1,
+      );
+      await press(back);
+      expect(editor.focusNode.hasPrimaryFocus, true);
+      editor.controller.selection = const TextSelection.collapsed(offset: 0);
+      await press(back);
+      expect(editor.focusNode.hasPrimaryFocus, false);
+      expect(c.isOpen, true);
+      await press(back);
+      await press(LogicalKeyboardKey.delete);
+      expect(c.selected, ['b']);
+      await press(forward);
+      expect(editor.focusNode.hasPrimaryFocus, true);
+      await press(back);
+      await press(LogicalKeyboardKey.escape);
+      expect(editor.focusNode.hasPrimaryFocus, true);
+      expect(c.isOpen, true);
+      await press(back);
+      await press(LogicalKeyboardKey.backspace);
+      expect(c.selected, isEmpty);
+      expect(editor.focusNode.hasPrimaryFocus, true);
+    });
+  }
+
   testWidgets(
     'opening highlights the selection before arrow navigation and Enter',
     (tester) async {

@@ -10,6 +10,89 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final rtl in [true, false]) {
+    testClient(
+      'chip navigation follows the caret and reading direction (rtl=$rtl)',
+      (tester) async {
+        final requests = <ListboxReason>[];
+        var veto = true;
+        final c = ComboboxController(
+          const [SelectOption('a', 'Alpha'), SelectOption('b', 'Beta')],
+          multiple: true,
+          initial: ['a', 'b'],
+          initialQuery: 'ab',
+          onChange: (event) {
+            requests.add(event.reason);
+            if (veto) event.cancel();
+          },
+        );
+        tester.pumpComponent(
+          div(
+            attributes: {'dir': rtl ? 'rtl' : 'ltr'},
+            [
+              SdkCombobox(id: 'city', label: 'City', controller: c),
+              input(id: 'outside'),
+            ],
+          ),
+        );
+        await pumpEventQueue();
+        final editor =
+            web.document.getElementById('city-input') as web.HTMLInputElement;
+        final back = rtl ? 'ArrowRight' : 'ArrowLeft',
+            forward = rtl ? 'ArrowLeft' : 'ArrowRight';
+        void press(String key) => web.document.activeElement!.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+          ),
+        );
+        editor.focus();
+        c.show();
+        editor.setSelectionRange(0, 1);
+        press(back);
+        expect(web.document.activeElement, editor);
+        editor.setSelectionRange(0, 0);
+        press(back);
+        expect(web.document.activeElement?.id, 'city-chip-b');
+        expect(c.isOpen, true);
+        press(back);
+        expect(web.document.activeElement?.id, 'city-chip-a');
+        press('Delete');
+        expect(c.selected, ['a', 'b']);
+        expect(web.document.activeElement?.id, 'city-chip-b');
+        press(forward);
+        expect(web.document.activeElement, editor);
+        press(back);
+        veto = false;
+        press('Backspace');
+        await pumpEventQueue();
+        expect(c.selected, ['a']);
+        expect(web.document.activeElement?.id, 'city-chip-a');
+        press('Escape');
+        expect(web.document.activeElement, editor);
+        expect(c.isOpen, true);
+        press(back);
+        (web.document.getElementById('outside') as web.HTMLInputElement)
+            .focus();
+        if (c.isOpen && !web.document.hasFocus()) {
+          web.document
+              .getElementById('city-chip-a')!
+              .dispatchEvent(
+                web.FocusEvent(
+                  'focusout',
+                  web.FocusEventInit(
+                    relatedTarget: web.document.getElementById('outside'),
+                    bubbles: true,
+                  ),
+                ),
+              );
+        }
+        expect(c.isOpen, false);
+        expect(requests, List.filled(2, ListboxReason.removePress));
+      },
+    );
+  }
+
   testClient(
     'opening highlights the selected row while the editor keeps DOM focus',
     (tester) async {

@@ -351,15 +351,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         if (wasCurrent) {
           route = null;
           old!.navigator?.pop();
-          old.completed.then((_) {
-            restore();
-            complete(false, revision);
-          });
+          old.completed.then((_) => complete(false, revision));
         } else {
           removeRoute(restoreFocus: canRestore());
-          WidgetsBinding.instance.addPostFrameCallback((_) => restore());
           complete(false, revision);
         }
+        WidgetsBinding.instance.addPostFrameCallback((_) => restore());
       }
       return;
     }

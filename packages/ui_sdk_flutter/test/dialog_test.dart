@@ -847,15 +847,25 @@ void main() {
     tester,
   ) async {
     final c = DialogController<void, void>(), completed = <bool>[];
+    final destination = FocusNode(), editor = FocusNode();
+    addTearDown(destination.dispose);
+    addTearDown(editor.dispose);
     await tester.pumpWidget(
       WidgetsApp(
         color: const Color(0xffffffff),
         onGenerateRoute: (_) => PageRouteBuilder<void>(
-          pageBuilder: (_, __, ___) => SdkDialog(
-            controller: c,
-            title: 'Details',
-            onOpenChangeComplete: completed.add,
-            content: (_) => const Text('Report'),
+          pageBuilder: (_, __, ___) => Column(
+            children: [
+              Focus(focusNode: destination, child: const Text('Next step')),
+              Focus(focusNode: editor, child: const Text('Editor')),
+              SdkDialog(
+                controller: c,
+                title: 'Details',
+                finalFocus: destination,
+                onOpenChangeComplete: completed.add,
+                content: (_) => const Text('Report'),
+              ),
+            ],
           ),
         ),
       ),
@@ -867,9 +877,13 @@ void main() {
     expect(completed, [true]);
     c.close();
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
     expect(completed, [true]);
+    expect(destination.hasPrimaryFocus, isTrue);
+    editor.requestFocus();
     await tester.pumpAndSettle();
     expect(completed, [true, false]);
+    expect(editor.hasPrimaryFocus, isTrue);
   });
   testWidgets('confirm host queues two questions and honors cancel', (
     tester,

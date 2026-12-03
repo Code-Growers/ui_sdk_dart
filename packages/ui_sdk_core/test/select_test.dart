@@ -20,7 +20,8 @@ void main() {
         selectAllLabel: 'All matches',
         groupSelectAllLabel: (name) => 'All in $name',
       )..open();
-      select.setQuery('a');
+      expect(select.active, '__select-all__');
+    select.setQuery('a');
       List<SelectAllOption> actions() =>
           select.listRows.whereType<SelectAllOption>().toList();
       expect(select.visible.length, 4);

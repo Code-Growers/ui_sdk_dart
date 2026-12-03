@@ -539,11 +539,11 @@ class SelectController with ControllerNotifications {
     if (next) {
       if (_source case final source? when source.query != _query)
         source.setQuery(_query);
-      _highlight(
-        !_searchPlacedHighlight && _enabled.any((o) => o.value == selected)
-            ? selected
-            : _enabled.firstOrNull?.value,
-      );
+      final items = _enabled.where((option) => option is! SelectAllOption);
+      final chosen = _searchPlacedHighlight
+          ? null
+          : items.where((option) => isSelected(option.value)).firstOrNull;
+      _highlight((chosen ?? items.firstOrNull)?.value);
     } else {
       _highlight(null);
       if (_query.isNotEmpty) {

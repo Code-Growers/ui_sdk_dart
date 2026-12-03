@@ -663,7 +663,7 @@ class ComboboxController extends SuggestionsController {
   @override
   String? get _typingHighlight {
     if (!autoHighlight) return null;
-    final enabled = listRows.where((option) => !blocked(option));
+    final enabled = visible.where((option) => !blocked(option));
     if (filterQuery.isNotEmpty) return enabled.firstOrNull?.value;
     if (_mode == ComboboxAutoHighlight.whileTyping) return null;
     final selectedValues = selected.toSet();

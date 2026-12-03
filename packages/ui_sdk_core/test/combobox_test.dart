@@ -7,6 +7,19 @@ const items = [
   SelectOption('c', 'Charlie'),
 ];
 void main() {
+  test('automatic highlights prefer results while arrows reach select-all', () {
+    final c = ComboboxController(
+      items,
+      multiple: true,
+      selectAllLabel: 'All',
+      autoHighlightMode: ComboboxAutoHighlight.always,
+    )..show();
+    expect(c.active, 'a');
+    c.edit('Al');
+    expect(c.active, 'a');
+    c.move(-1);
+    expect(c.active, (c.listRows.first as SelectAllOption).value);
+  });
   test('bulk choices respect limits, owner veto and the current search', () {
     var veto = true;
     final c = ComboboxController(

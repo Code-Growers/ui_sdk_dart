@@ -8,6 +8,53 @@ const items = [
 ];
 void main() {
   test(
+    'recent suggestions change independently of the search data and committed values',
+    () {
+      const recent = SelectOption('recent', 'Last choice', group: 'Recent');
+      const other = SelectOption('other', 'Newest choice', group: 'Recent');
+      for (final c in <SuggestionsController>[
+        ComboboxController(
+          items,
+          emptyItems: [recent],
+          initial: ['recent'],
+          autoHighlightMode: ComboboxAutoHighlight.selected,
+        ),
+        AutocompleteController(items, emptyItems: [recent]),
+      ]) {
+        c.show();
+        c.highlight('recent');
+        c.replaceEmptyOptions([other, recent]);
+        expect(c.visible, [other, recent]);
+        expect(c.active, 'recent');
+        expect(
+          () => c.replaceEmptyOptions([other, other]),
+          throwsArgumentError,
+        );
+        expect(c.visible, [other, recent]);
+        c.edit('Ch');
+        c.replaceEmptyOptions([other]);
+        expect(c.visible, [items.last]);
+        if (c is AutocompleteController) c.edit('');
+        c.dismiss();
+        c.show();
+        expect(c.visible, [other]);
+        expect(c.active, isNull);
+        c.replaceOptions([items.first]);
+        expect(c.visible, [other]);
+        c.replaceEmptyOptions([]);
+        expect(c.visible, isEmpty);
+        c.replaceEmptyOptions(null);
+        expect(c.visible, [items.first]);
+        if (c is ComboboxController) {
+          expect(c.selectedOptions, [recent]);
+          c.dismiss();
+          expect(c.query, 'Last choice');
+        }
+      }
+    },
+  );
+
+  test(
     'imperative highlights respect visible enabled rows and preserve editor text',
     () {
       for (final c in <SuggestionsController>[

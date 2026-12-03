@@ -23,6 +23,15 @@ class SelectOption {
   final List<String> keywords;
   final bool disabled;
 
+  /// Copies an option collection and checks that every value is nonempty and unique.
+  static List<SelectOption> validatedList(Iterable<SelectOption> items) {
+    final list = List<SelectOption>.unmodifiable(items);
+    final keys = list.map((o) => o.value).toSet();
+    if (keys.length != list.length || keys.contains(''))
+      throw ArgumentError('Expected unique, nonempty option values.');
+    return list;
+  }
+
   AgentItem get agentItem => AgentItem(value, label, disabled: disabled);
 }
 
@@ -150,8 +159,10 @@ class SelectController with ControllerNotifications {
     this.onHighlight,
     this.dismissible = true,
     this.onDismissAttempt,
-  }) : _options = _validateOptions(items),
-       _emptyItems = emptyItems == null ? null : _validateOptions(emptyItems),
+  }) : _options = SelectOption.validatedList(items),
+       _emptyItems = emptyItems == null
+           ? null
+           : SelectOption.validatedList(emptyItems),
        _controlsOpen = controlledOpen != null,
        _controlsQuery = controlledQuery != null,
        _query = controlledQuery ?? initialQuery {
@@ -308,23 +319,15 @@ class SelectController with ControllerNotifications {
 
   /// Keeps committed labels and the initial form value available across pages.
   void replaceOptions(Iterable<SelectOption> items) {
-    _options = _validateOptions(items);
+    _options = SelectOption.validatedList(items);
     _syncOptions();
   }
 
   /// Supplies a separate list, such as recent choices, while the open search
   /// is empty. Pass null to resume showing the main collection.
   void replaceEmptyOptions(Iterable<SelectOption>? items) {
-    _emptyItems = items == null ? null : _validateOptions(items);
+    _emptyItems = items == null ? null : SelectOption.validatedList(items);
     _syncOptions();
-  }
-
-  static List<SelectOption> _validateOptions(Iterable<SelectOption> items) {
-    final list = List<SelectOption>.unmodifiable(items);
-    final keys = list.map((o) => o.value).toSet();
-    if (keys.length != list.length || keys.contains(''))
-      throw ArgumentError('Expected unique, nonempty option values.');
-    return list;
   }
 
   Map<String, SelectOption> _optionLookup() => {

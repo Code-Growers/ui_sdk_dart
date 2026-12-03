@@ -51,15 +51,12 @@ abstract class SuggestionsController with ControllerNotifications {
        _query = controlledQuery ?? '',
        _open = controlledOpen ?? initialOpen,
        _controlledOpen = controlledOpen != null,
-       emptyItems = emptyItems == null ? null : List.unmodifiable(emptyItems),
-       _options = List.unmodifiable(options) {
-    if ([this.options, ?this.emptyItems].any(
-      (list) =>
-          list.any((o) => o.value.isEmpty) ||
-          list.map((o) => o.value).toSet().length != list.length,
-    ))
-      throw ArgumentError('Duplicate option value.');
-  }
+       _emptyItems = emptyItems == null
+           ? null
+           : SelectOption.validatedList(emptyItems),
+       _options = SelectOption.validatedList(options);
+  List<SelectOption>? _emptyItems;
+  List<SelectOption>? get emptyItems => _emptyItems;
   List<SelectOption> _options;
   List<SelectOption> get options => _options;
   List<SelectOption> get selectedOptions => const [];
@@ -113,21 +110,24 @@ abstract class SuggestionsController with ControllerNotifications {
   }
 
   void replaceOptions(Iterable<SelectOption> items) {
-    final next = List<SelectOption>.unmodifiable(items);
-    if (next.any((o) => o.value.isEmpty) ||
-        next.map((o) => o.value).toSet().length != next.length) {
-      throw ArgumentError('Expected unique nonempty option values.');
-    }
-    final retained = selectedOptions;
-    _options = next;
-    optionsChanged(retained);
+    _options = SelectOption.validatedList(items);
+    _syncOptions();
+  }
+
+  /// Changes the suggestions shown for an empty query. Null restores the main list.
+  void replaceEmptyOptions(Iterable<SelectOption>? items) {
+    _emptyItems = items == null ? null : SelectOption.validatedList(items);
+    _syncOptions();
+  }
+
+  void _syncOptions() {
+    optionsChanged(selectedOptions);
     _settleHighlight(fresh: false);
     notifyListeners();
   }
 
   void optionsChanged(List<SelectOption> retained) {}
 
-  final List<SelectOption>? emptyItems;
   final bool loop;
   final double Function(SelectOption, String)? score;
   final void Function(String? value, int index)? onHighlight;
@@ -698,10 +698,13 @@ class ComboboxController extends SuggestionsController {
     final initial = selected;
     // Keep committed labels and values while a different result page is shown.
     for (final o in retained) {
-      if (byValue[o.value]?.disabled != false) {
+      final option = byValue.putIfAbsent(o.value, () => o);
+      if (option.disabled) {
         byValue[o.value] = SelectOption(
           o.value,
-          byValue[o.value]?.label ?? o.label,
+          option.label,
+          group: option.group,
+          keywords: option.keywords,
         );
       }
     }

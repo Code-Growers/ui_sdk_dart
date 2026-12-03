@@ -1,6 +1,27 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+/// Scrolls only the row's own viewport and preserves the surrounding page position.
+void revealListOption(BuildContext context) {
+  final row = context.findRenderObject();
+  final position = Scrollable.maybeOf(context)?.position;
+  if (row == null || position == null || !position.hasContentDimensions) return;
+  final viewport = RenderAbstractViewport.of(row);
+  final start = viewport.getOffsetToReveal(row, 0).offset;
+  final end = viewport.getOffsetToReveal(row, 1).offset;
+  final pixels = position.pixels;
+  final target = pixels > start
+      ? start
+      : pixels < end
+      ? end
+      : pixels;
+  final offset = target.clamp(
+    position.minScrollExtent,
+    position.maxScrollExtent,
+  );
+  if (offset != pixels) position.jumpTo(offset);
+}
+
 /// Reveals virtual focus inside the nearest list viewport after its row is laid out.
 class ListOptionReveal extends StatefulWidget {
   const ListOptionReveal({
@@ -20,18 +41,7 @@ class _ListOptionRevealState extends State<ListOptionReveal> {
   void reveal() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !widget.active) return;
-      final row = context.findRenderObject();
-      final position = Scrollable.maybeOf(context)?.position;
-      if (row == null || position == null || !position.hasContentDimensions)
-        return;
-      final viewport = RenderAbstractViewport.of(row);
-      final start = viewport.getOffsetToReveal(row, 0).offset;
-      position.ensureVisible(
-        row,
-        alignmentPolicy: position.pixels > start
-            ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
-            : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      );
+      revealListOption(context);
     });
   }
 

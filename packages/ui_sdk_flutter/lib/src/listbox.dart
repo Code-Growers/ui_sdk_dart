@@ -1,8 +1,11 @@
 import 'controller_form_field.dart';
 import 'option_groups.dart';
+import 'list_option_reveal.dart';
 import 'primitive.dart';
 import 'field.dart';
+
 import 'dart:ui' show PointerDeviceKind, SemanticsRole;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -34,7 +37,19 @@ class _ListboxState extends State<SdkListbox> {
   final observation = ValueObservationBinding<List<String>>();
   final field = GlobalKey<FormFieldState<List<String>>>();
   final focusNodes = <String, FocusNode>{};
-  bool resetting = false;
+  bool resetting = false, initialRowShown = false;
+  void revealInitialRow() {
+    if (!mounted || initialRowShown || widget.controller.options.isEmpty)
+      return;
+    final value = widget.controller.value.firstOrNull;
+    if (widget.keepInView && value != null) {
+      final row = keys[value]?.currentContext;
+      if (row == null) return;
+      revealListOption(row);
+    }
+    initialRowShown = true;
+  }
+
   bool get disabled =>
       widget.controller.disabled || SdkFieldSet.disabledOf(context);
   void changed() {
@@ -55,6 +70,7 @@ class _ListboxState extends State<SdkListbox> {
   void didUpdateWidget(SdkListbox old) {
     super.didUpdateWidget(old);
     if (old.controller != widget.controller) {
+      initialRowShown = false;
       old.controller.removeListener(changed);
       widget.controller.addListener(changed);
       keys.removeWhere(
@@ -108,11 +124,7 @@ class _ListboxState extends State<SdkListbox> {
       return KeyEventResult.ignored;
     final itemContext = keys[c.active]?.currentContext;
     if (!widget.virtualFocus) focusNodes[c.active]?.requestFocus();
-    if (widget.keepInView && itemContext != null)
-      Scrollable.ensureVisible(
-        itemContext,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      );
+    if (widget.keepInView && itemContext != null) revealListOption(itemContext);
     return KeyEventResult.handled;
   }
 
@@ -165,6 +177,8 @@ class _ListboxState extends State<SdkListbox> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    if (!initialRowShown)
+      WidgetsBinding.instance.addPostFrameCallback((_) => revealInitialRow());
     observation.bind(
       SdkObservationScope.of(context, placement: observation),
       c,
@@ -198,22 +212,33 @@ class _ListboxState extends State<SdkListbox> {
       builder: (state) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Focus(
-            focusNode: node,
-            canRequestFocus: !disabled && widget.virtualFocus,
-            onKeyEvent: key,
-            child: Semantics(
-              role: SemanticsRole.list,
-              label: widget.label,
-              explicitChildNodes: true,
-              child: Flex(
-                mainAxisSize: MainAxisSize.min,
-                direction: widget.horizontal ? Axis.horizontal : Axis.vertical,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: renderOptionGroups(
-                  c.options,
-                  item,
-                  axis: widget.horizontal ? Axis.horizontal : Axis.vertical,
+          Flexible(
+            child: Focus(
+              focusNode: node,
+              canRequestFocus: !disabled && widget.virtualFocus,
+              onKeyEvent: key,
+              child: SingleChildScrollView(
+                primary: false,
+                scrollDirection: widget.horizontal
+                    ? Axis.horizontal
+                    : Axis.vertical,
+                child: Semantics(
+                  role: SemanticsRole.list,
+                  container: true,
+                  label: widget.label,
+                  explicitChildNodes: true,
+                  child: Flex(
+                    mainAxisSize: MainAxisSize.min,
+                    direction: widget.horizontal
+                        ? Axis.horizontal
+                        : Axis.vertical,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: renderOptionGroups(
+                      c.options,
+                      item,
+                      axis: widget.horizontal ? Axis.horizontal : Axis.vertical,
+                    ),
+                  ),
                 ),
               ),
             ),

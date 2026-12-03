@@ -12,6 +12,38 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final chosen in [false, true]) {
+    testClient(
+      'controlled dialog remembers a touch opener (explicit editor=$chosen)',
+      (tester) async {
+        final c = DialogController<void, void>(controlledOpen: false);
+        tester.pumpComponent(
+          SdkDialog<void, void>(
+            id: 'preview',
+            title: 'Preview',
+            trigger: 'Open',
+            controller: c,
+            initialFocusSelector: chosen ? '#entry' : null,
+            content: (_) => input(id: 'entry'),
+          ),
+        );
+        await pumpEventQueue();
+        final trigger =
+            web.document.getElementById('preview-trigger') as web.HTMLElement;
+        for (final source in [ChangeSource.touch, ChangeSource.keyboard]) {
+          withChangeSource(source, () => trigger.click());
+          c.syncOpen(true);
+          await pumpEventQueue();
+          expect(
+            web.document.activeElement?.id,
+            source == ChangeSource.touch && !chosen ? 'preview' : 'entry',
+          );
+          c.syncOpen(false);
+          await pumpEventQueue();
+        }
+      },
+    );
+  }
   for (final drawer in [false, true]) {
     testClient(
       'dialog focus targets work on close and unmount (drawer=$drawer)',

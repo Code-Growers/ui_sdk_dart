@@ -289,6 +289,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     sheet = component.presentation.resolvesToSheet;
   }
 
+  bool get focusPanelOnTouch =>
+      c.openingReason == PopupReason.triggerPress &&
+      c.openingSource == ChangeSource.touch &&
+      component.initialFocusTarget == null &&
+      component.initialFocusSelector == null;
+
   Iterable<web.Element> _matches(String selector) sync* {
     final nodes = web.document.querySelectorAll(selector);
     for (var i = 0; i < nodes.length; i++) {
@@ -341,6 +347,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       }
       syncBack();
       if (!opening) return;
+      if (focusPanelOnTouch) {
+        el.focus();
+        return;
+      }
       final selector =
           component.initialFocusSelector ??
           (c.alert ? '[data-dialog-close]' : null);
@@ -687,6 +697,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           id: id,
           attributes: {
             ...component.dialogAttributes,
+            // Let the native opening focus the panel before it considers editors.
+            if (focusPanelOnTouch) 'autofocus': '',
             'data-presentation': sheet ? 'sheet' : 'dialog',
             if (c.nested) 'data-nested': '',
             if (depth > 0) 'data-nested-open': '',

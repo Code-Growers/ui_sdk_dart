@@ -73,6 +73,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
           )
         : null,
     moving: () => c.dragging,
+    animationHost: () => web.document.getElementById(component.id),
   );
   late final edgeTouch = ((web.TouchEvent e) {
     if (!c.isOpen || !component.preventEdgeSwipe || !e.cancelable) return;

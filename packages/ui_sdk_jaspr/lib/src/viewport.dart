@@ -150,9 +150,17 @@ class _KeyboardViewport {
 /// Measurements rendered on open popup panels. Updating the attributes in
 /// Jaspr's build keeps the variables alongside the caller's inline styles.
 class PopupKeyboardViewport {
-  PopupKeyboardViewport(this.changed, {required this.sheet, this.moving});
+  PopupKeyboardViewport(
+    this.changed, {
+    required this.sheet,
+    this.moving,
+    this.animationHost,
+  });
+  final web.Element? Function()? animationHost;
   final web.Element? Function() sheet;
   final bool Function()? moving;
+  web.Animation? _slide;
+  ({web.Element panel, double top})? _beforeResize;
   int? _frame;
   bool _deferred = false;
   final void Function() changed;
@@ -167,15 +175,37 @@ class PopupKeyboardViewport {
     null => '',
   };
 
-  void _scheduleReveal() {
+  void _afterLayout() {
     if (_frame != null) return;
     _frame = web.window.requestAnimationFrame(
       ((double _) {
         _frame = null;
-        final panel = sheet();
+        final panel = sheet(), before = _beforeResize;
+        _beforeResize = null;
         if (panel == null) return;
+        // A pan keeps the current slide running as the panel tracks the viewport.
+        if (before != null) {
+          _slide?.cancel();
+          _slide = null;
+        }
         _deferred = moving?.call() == true;
         if (!_deferred) _revealSheetFocus(panel);
+        if (before == null || before.panel != panel) return;
+        final shift = before.top - panel.getBoundingClientRect().top;
+        if (shift.abs() < 1 ||
+            web.window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+          return;
+        _slide = (animationHost?.call() ?? panel).animate(
+          {
+                'translate': ['0 ${shift}px', '0 0'],
+              }.jsify()!
+              as JSObject,
+          {
+            'duration': 250,
+            'easing': 'cubic-bezier(0.38, 0.7, 0.125, 1)',
+            'composite': 'add',
+          }.jsify()!,
+        );
       }).toJS,
     );
   }
@@ -185,15 +215,25 @@ class PopupKeyboardViewport {
       dispose();
       return;
     }
-    if (_deferred && moving?.call() != true) _scheduleReveal();
+    if (_slide != null && sheet() == null) {
+      _slide!.cancel();
+      _slide = null;
+    }
+    if (_deferred && moving?.call() != true) _afterLayout();
     final view = web.window;
     if (_stop != null || view.visualViewport == null) return;
     _stop = _KeyboardViewport.follow(view, (size, _, event) {
       final next = (inset: _inset(view, size, 0), height: size.height.round());
-      if (sheet() != null &&
-          (event == 'focusin' ||
-              event.isNotEmpty && next.inset != _size?.inset)) {
-        _scheduleReveal();
+      final panel = sheet(), previous = _size;
+      final insetChanged = previous != null && previous.inset != next.inset;
+      if (panel != null && (event == 'focusin' || insetChanged)) {
+        if (insetChanged && previous.height != next.height) {
+          _beforeResize ??= (
+            panel: panel,
+            top: panel.getBoundingClientRect().top,
+          );
+        }
+        _afterLayout();
       }
       if (next == _size) return;
       _size = next;
@@ -209,6 +249,9 @@ class PopupKeyboardViewport {
     if (_frame case final frame?) web.window.cancelAnimationFrame(frame);
     _frame = null;
     _deferred = false;
+    _slide?.cancel();
+    _slide = null;
+    _beforeResize = null;
   }
 }
 

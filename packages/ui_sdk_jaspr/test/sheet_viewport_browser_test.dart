@@ -1,7 +1,9 @@
 @TestOn('browser')
 library;
 
+import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -14,7 +16,121 @@ external JSObject _define(JSObject obj, JSString key, JSObject descriptor);
 @JS('Reflect.deleteProperty')
 external bool _remove(JSObject obj, JSString key);
 
+void Function(int, int, {double scale}) _viewportFixture() {
+  final visual = web.window.visualViewport!, height = web.window.innerHeight;
+  void measure(int covered, int offset, {double scale = 1}) {
+    for (final entry in {
+      'height': height - covered,
+      'offsetTop': offset,
+      'scale': scale,
+    }.entries) {
+      _define(
+        visual,
+        entry.key.toJS,
+        {'configurable': true, 'value': entry.value}.jsify()! as JSObject,
+      );
+    }
+    visual.dispatchEvent(web.Event('resize'));
+  }
+
+  addTearDown(() {
+    for (final key in ['height', 'offsetTop', 'scale']) {
+      _remove(visual, key.toJS);
+    }
+    visual.dispatchEvent(web.Event('resize'));
+  });
+  measure(0, 0);
+  return measure;
+}
+
+Future<void> _frame() {
+  final frame = Completer<void>();
+  web.window.requestAnimationFrame(((double _) => frame.complete()).toJS);
+  return frame.future;
+}
+
 void main() {
+  testClient(
+    'sheet keyboard motion retargets from the drawn position and keeps running during a pan',
+    (tester) async {
+      final measure = _viewportFixture();
+      final key = 'matchMedia'.toJS;
+      final original = globalContext.getProperty<JSFunction>(key);
+      addTearDown(() => globalContext.setProperty(key, original));
+      var reduced = false;
+      globalContext.setProperty(
+        key,
+        ((JSString query) => original.callAsFunction(
+          globalContext,
+          query.toDart == '(prefers-reduced-motion: reduce)'
+              ? (reduced ? 'all' : 'not all').toJS
+              : query,
+        )).toJS,
+      );
+      final controller = DialogController<void, void>();
+      tester.pumpComponent(
+        SdkDialog<void, void>(
+          id: 'moving-sheet',
+          controller: controller,
+          title: 'Details',
+          presentation: PopupPresentation.sheet,
+          keepMounted: true,
+          dialogAttributes: const {'style': 'translate: 3px -7px'},
+          content: (_) => input(),
+        ),
+      );
+      controller.open();
+      await pumpEventQueue();
+      final panel =
+          web.document.getElementById('moving-sheet') as web.HTMLElement;
+      double top() => panel.getBoundingClientRect().top;
+      final origin = top(), left = panel.getBoundingClientRect().left;
+      Future<web.Animation> start(int covered, int offset) async {
+        measure(covered, offset);
+        await _frame();
+        final animation = panel.getAnimations().toDart.single;
+        animation.pause();
+        animation.currentTime = 0.toJS;
+        expect(
+          (animation.effect!.getTiming().duration as JSNumber).toDartDouble,
+          250,
+        );
+        return animation;
+      }
+
+      final opening = await start(120, 0);
+      expect(top(), closeTo(origin, 1));
+      expect(panel.getBoundingClientRect().left, closeTo(left, 1));
+      opening.currentTime = 80.toJS;
+      final midway = top();
+      expect(midway, inExclusiveRange(origin - 120, origin));
+      measure(120, 25);
+      await _frame();
+      expect(panel.getAnimations().toDart.single, opening);
+      expect(top(), closeTo(midway + 25, 1));
+      final from = top(), replacement = await start(180, 25);
+      expect(opening.playState, 'idle');
+      expect(top(), closeTo(from, 1));
+      replacement.finish();
+      expect(top(), closeTo(origin - 155, 1));
+      final closing = await start(0, 0);
+      expect(top(), closeTo(origin - 155, 1));
+      closing.finish();
+      expect(top(), closeTo(origin, 1));
+
+      reduced = true;
+      measure(90, 0);
+      await _frame();
+      expect(panel.getAnimations().toDart, isEmpty);
+      expect(top(), closeTo(origin - 90, 1));
+      reduced = false;
+      final interrupted = await start(180, 0);
+      controller.close();
+      await pumpEventQueue();
+      expect(interrupted.playState, 'idle');
+    },
+  );
+
   for (final drawer in [false, true]) {
     testClient(
       'focused fields stay visible inside a scrollable ${drawer ? "drawer" : "dialog sheet"}',
@@ -129,30 +245,8 @@ void main() {
     testClient(
       'the $family sheet follows the visible bottom through keyboard resize and pan',
       (tester) async {
-        final visual = web.window.visualViewport!,
-            height = web.window.innerHeight;
-        void measure(int covered, int offset, {double scale = 1}) {
-          for (final entry in {
-            'height': height - covered,
-            'offsetTop': offset,
-            'scale': scale,
-          }.entries) {
-            _define(
-              visual,
-              entry.key.toJS,
-              {'configurable': true, 'value': entry.value}.jsify()! as JSObject,
-            );
-          }
-          visual.dispatchEvent(web.Event('resize'));
-        }
-
-        addTearDown(() {
-          for (final key in ['height', 'offsetTop', 'scale']) {
-            _remove(visual, key.toJS);
-          }
-          visual.dispatchEvent(web.Event('resize'));
-        });
-        measure(0, 0);
+        final height = web.window.innerHeight;
+        final measure = _viewportFixture();
         final dialog = DialogController<void, void>();
         final popover = PopoverController<void, void>();
         final menu = SdkMenuController(const [MenuEntry('one', 'One')]);
@@ -227,6 +321,13 @@ void main() {
         final original = panel.getBoundingClientRect().bottom;
         expect(panel.style.getPropertyValue('--keyboard-inset'), '0px');
         measure(120, 15);
+        await _frame();
+        for (final motion
+            in panel
+                .getAnimations(web.GetAnimationsOptions(subtree: true))
+                .toDart) {
+          motion.finish();
+        }
         await pumpEventQueue();
         expect(panel.style.getPropertyValue('--keyboard-inset'), '105px');
         expect(panel.hasAttribute('data-keyboard'), isTrue);

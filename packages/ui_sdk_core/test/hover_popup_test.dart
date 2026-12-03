@@ -3,6 +3,31 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'only committed opens warm a group and unmounting clears the current tooltip',
+    () {
+      final group = TooltipGroup();
+      final pending = TooltipController<void>(
+        controlledOpen: false,
+        group: group,
+      );
+      final vetoed = TooltipController<void>(
+        group: group,
+        onOpenChange: (event) => event.cancel(),
+      );
+      expect(vetoed.open(), isNull);
+      expect(group.warm, isFalse);
+      pending.open();
+      expect(pending.isOpen, isFalse);
+      expect(group.warm, isFalse);
+      pending.syncOpen(true);
+      expect(group.warm, isTrue);
+      pending.unmount();
+      expect(group.warm, isFalse);
+      vetoed.unmount();
+    },
+  );
+
+  test(
     'focus opens at once, a warm neighbor takes over, and press pins hover',
     () async {
       final group = TooltipGroup(), reasons = <PopupReason>[];

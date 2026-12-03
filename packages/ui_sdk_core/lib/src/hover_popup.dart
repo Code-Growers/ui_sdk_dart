@@ -14,27 +14,27 @@ class TooltipGroup {
   bool get warm =>
       _current != null ||
       (_closedAt != null && _clock.elapsed - _closedAt! < warmDuration);
-  bool _claim(TooltipController<dynamic> next, PopupReason reason) {
+  bool _dismissOther(TooltipController<dynamic> next, PopupReason reason) {
     final old = _current;
     if (old != null &&
         old != next &&
         !old.close(
           reason: switch (reason) {
             PopupReason.triggerFocus => PopupReason.focusOut,
-            PopupReason.triggerPress => PopupReason.outsidePress,
+            PopupReason.triggerPress ||
+            PopupReason.imperative => PopupReason.outsidePress,
             _ => reason,
           },
         ))
       return false;
     if (old != null && old != next && old.isOpen) return false;
-    _current = next;
     return true;
   }
 
-  void _release(TooltipController<dynamic> c) {
+  void _release(TooltipController<dynamic> c, {bool rememberClose = true}) {
     if (_current == c) {
       _current = null;
-      _closedAt = _clock.elapsed;
+      if (rememberClose) _closedAt = _clock.elapsed;
     }
   }
 }
@@ -210,19 +210,27 @@ class TooltipController<P> extends HoverPopupController<P> {
   Duration get focusDelay => Duration.zero;
   @override
   Duration get hoverDelay => group.warm ? Duration.zero : delay;
+
+  /// Register an initially open tooltip once its renderer mounts.
+  void joinGroup() {
+    if (isOpen) group._current ??= this;
+  }
+
+  @override
+  void prepareOpening() {
+    super.prepareOpening();
+    instant = group.warm;
+    if (group._dismissOther(this, PopupReason.imperative))
+      group._current = this;
+  }
+
   @override
   Future<PopupResult<String>>? open({
     P? payload,
     PopupReason reason = PopupReason.imperative,
   }) {
-    if (disabled) return null;
-    if (!isOpen) {
-      instant = group.warm;
-      if (!group._claim(this, reason)) return null;
-    }
-    final result = super.open(payload: payload, reason: reason);
-    if (result == null) group._release(this);
-    return result;
+    if (disabled || !isOpen && !group._dismissOther(this, reason)) return null;
+    return super.open(payload: payload, reason: reason);
   }
 
   @override
@@ -250,7 +258,7 @@ class TooltipController<P> extends HoverPopupController<P> {
 
   @override
   void unmount() {
-    group._release(this);
+    group._release(this, rememberClose: false);
     super.unmount();
   }
 }

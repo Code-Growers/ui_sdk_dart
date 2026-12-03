@@ -46,6 +46,56 @@ class _FixtureState extends State<_PortalFixture> {
 
 void main() {
   testClient(
+    'an initially visible tooltip warms its neighbor and a separate group stays cold',
+    (tester) async {
+      final group = TooltipGroup();
+      final initial = TooltipController<void>(group: group, initialOpen: true);
+      final neighbor = TooltipController<void>(
+        group: group,
+        delay: const Duration(seconds: 10),
+      );
+      final separate = TooltipController<void>(
+        group: TooltipGroup(),
+        delay: const Duration(seconds: 10),
+      );
+      tester.pumpComponent(
+        div([
+          for (final (name, controller) in [
+            ('one', initial),
+            ('two', neighbor),
+            ('three', separate),
+          ])
+            SdkTooltip(
+              id: name,
+              trigger: name,
+              message: 'Hint $name',
+              controller: controller,
+            ),
+        ]),
+      );
+      await pumpEventQueue();
+      void pointer(String id, String type) => web.document
+          .getElementById('$id-trigger')!
+          .dispatchEvent(
+            web.PointerEvent(type, web.PointerEventInit(pointerType: 'mouse')),
+          );
+      pointer('two', 'pointerenter');
+      expect(neighbor.isOpen, isTrue);
+      expect(initial.isOpen, isFalse);
+      await pumpEventQueue();
+      expect(
+        web.document.getElementById('two')!.hasAttribute('data-instant'),
+        isTrue,
+      );
+      pointer('three', 'pointerenter');
+      expect(separate.isOpen, isFalse);
+      pointer('three', 'pointerleave');
+      tester.pumpComponent(div([]));
+      await pumpEventQueue();
+    },
+  );
+
+  testClient(
     'a rendered anchor reports each disappearance once and keeps its last position on veto',
     (tester) async {
       var veto = true;

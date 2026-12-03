@@ -287,6 +287,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
   void initState() {
     super.initState();
     detachTrigger = c.registerTrigger(anchorKey);
+    if (c case final TooltipController<P> tip) tip.joinGroup();
     c.addListener(update);
     bindShortcut();
     FocusManager.instance.addListener(focusChanged);
@@ -306,6 +307,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
       stopBridge();
       old.controller.removeListener(update);
       old.controller.unmount();
+      if (c case final TooltipController<P> tip) tip.joinGroup();
       c.addListener(update);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) update();

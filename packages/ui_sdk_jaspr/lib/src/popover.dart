@@ -518,6 +518,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       lastPayload = c.payload;
       resolvePresentation();
     }
+    if (c case final TooltipController<P> tip when kIsWeb) tip.joinGroup();
     c.addListener(update);
     if (kIsWeb) {
       web.document.addEventListener('pointerdown', outside, true.toJS);
@@ -540,6 +541,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       stopBridge();
       old.controller.removeListener(update);
       old.controller.unmount();
+      if (c case final TooltipController<P> tip when kIsWeb) tip.joinGroup();
       c.addListener(update);
     }
     if (kIsWeb) context.binding.addPostFrameCallback(apply);
@@ -723,6 +725,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                 c is TooltipController &&
                 (c as TooltipController).pressedOpen)
               'aria-live': 'polite',
+            if (c case TooltipController(instant: true) when w._isTooltip)
+              'data-instant': '',
             if (modal) 'aria-modal': 'true',
             if (modal && shown && (c.isOpen || exiting)) 'open': '',
             if (c.isOpen) 'data-open': '' else 'data-closed': '',

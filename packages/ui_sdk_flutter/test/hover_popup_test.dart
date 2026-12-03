@@ -1,10 +1,71 @@
 import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'pointer travel between tooltips observes group boundaries and cancels abandoned opens',
+    (tester) async {
+      final group = TooltipGroup();
+      final initial = TooltipController<void>(group: group, initialOpen: true);
+      final neighbor = TooltipController<void>(
+        group: group,
+        delay: const Duration(seconds: 2),
+      );
+      final separate = TooltipController<void>(
+        group: TooltipGroup(),
+        delay: const Duration(seconds: 2),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (name, controller) in [
+                    ('First', initial),
+                    ('Next', neighbor),
+                    ('Separate', separate),
+                  ])
+                    SdkTooltip(
+                      trigger: name,
+                      message: 'Hint $name',
+                      controller: controller,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await mouse.moveTo(tester.getCenter(find.text('Next')));
+      await tester.pump();
+      expect(initial.isOpen, isFalse);
+      expect(neighbor.isOpen, isTrue);
+      expect(neighbor.instant, isTrue);
+      await mouse.moveTo(tester.getCenter(find.text('Separate')));
+      await tester.pump(const Duration(seconds: 1));
+      expect(separate.isOpen, isFalse);
+      await mouse.moveTo(Offset.zero);
+      await tester.pump(const Duration(seconds: 2));
+      expect(separate.isOpen, isFalse);
+      await mouse.moveTo(tester.getCenter(find.text('Separate')));
+      await tester.pump(const Duration(seconds: 2));
+      expect(separate.isOpen, isTrue);
+      expect(separate.instant, isFalse);
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets(
     'external hover anchor opens its payload and preserves the link action',
     (tester) async {

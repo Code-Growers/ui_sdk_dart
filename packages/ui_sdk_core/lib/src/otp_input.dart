@@ -1,4 +1,5 @@
 import 'controller.dart';
+import 'change_request.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 enum OtpPattern { digits, letters, alphanumeric }
@@ -32,6 +33,7 @@ class OtpController with ControllerNotifications {
   final void Function(ValueChange<String, OtpReason>)? onChange;
   final void Function(String, OtpReason)? onCommit;
   late final String _initial;
+  final _request = ChangeRequest();
   late String _value;
   late OtpSelection _selection;
   bool _focused = false;
@@ -114,20 +116,27 @@ class OtpController with ControllerNotifications {
     return true;
   }
 
-  void syncValue(String next) {
-    next = _clean(next);
-    if (next == value) return;
-    _value = next;
+  void syncValue(String next) => _request.sync(() {
+    final cleaned = _clean(next);
+    if (cleaned == value) return;
+    _value = cleaned;
     _selection = _end;
     notifyListeners();
-  }
+  });
 
   bool _write(String next, OtpReason reason) {
     if (next == value) return false;
-    final change = ValueChange(next, reason);
-    onChange?.call(change);
-    if (change.cancelled) return false;
-    if (!controlled) syncValue(next);
+    final accepted = _request.run(
+      () {
+        final change = ValueChange(next, reason);
+        onChange?.call(change);
+        return !change.cancelled;
+      },
+      () {
+        if (!controlled) syncValue(next);
+      },
+    );
+    if (!accepted) return false;
     if (next.length == length &&
         reason != OtpReason.reset &&
         reason != OtpReason.restore)

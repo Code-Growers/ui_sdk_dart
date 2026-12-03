@@ -3,6 +3,42 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'a controlled owner echo waits for the OTP change and completion callbacks',
+    () {
+      final changes = <String>[], commits = <String>[];
+      late final OtpController c;
+      c = OtpController(
+        initial: '12',
+        length: 4,
+        controlled: true,
+        onChange: (event) {
+          c.syncValue(event.value);
+          if (event.value == '9999') event.cancel();
+        },
+        onCommit: (value, reason) {
+          expect(c.value, value);
+          commits.add(value);
+        },
+      );
+      c.addListener(() => changes.add(c.value));
+      c.pressSlot(0);
+      final selection = c.selection;
+      changes.clear();
+      expect(c.insert('9999'), false);
+      expect(c.value, '12');
+      expect(c.selection, selection);
+      expect(changes, isEmpty);
+      expect(commits, isEmpty);
+      expect(c.insert('1234'), true);
+      expect(c.value, '1234');
+      expect(commits, ['1234']);
+      expect(c.reset(), true);
+      expect(c.value, '12');
+      expect(commits, ['1234']);
+    },
+  );
+
+  test(
     'compatibility paste handles circled digits, superscripts and ligatures',
     () {
       expect(OtpController(length: 4).normalizeInsertion('① ²—３٤'), '1234');

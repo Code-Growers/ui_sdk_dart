@@ -88,7 +88,7 @@ class _SelectState extends State<SdkSelect> {
   final observationRoot = GlobalNodeKey<web.HTMLElement>();
   final observation = ValueObservationBinding<List<String>>();
 
-  var returnPath = PopupReturnPath();
+  final returnPath = PopupReturnPath();
   void restoreTrigger() => PopupFocusOrigin.restore(
     trigger: trigger,
     path: returnPath,
@@ -142,9 +142,15 @@ class _SelectState extends State<SdkSelect> {
     final open = component.controller.isOpen;
     if (open && !wasOpen) {
       resolvePresentation();
-      if (kIsWeb) returnPath = PopupReturnPath()..remember(trigger);
+      if (kIsWeb) {
+        returnPath.open(preferBefore: component.controller.openingReason == PopupReason.imperative);
+        returnPath.remember(trigger);
+      }
     }
-    if (!open && wasOpen) openedByTouch = false;
+    if (!open && wasOpen) {
+      if (kIsWeb) returnPath.close();
+      openedByTouch = false;
+    }
     if (kIsWeb && realListFocus) {
       if (open && (!wasOpen || focusedOption != component.controller.active)) {
         scheduleOptionFocus();
@@ -347,6 +353,7 @@ class _SelectState extends State<SdkSelect> {
     component.controller.addListener(refresh);
     wasOpen = component.controller.isOpen;
     if (wasOpen) {
+      if (kIsWeb) returnPath.open(preferBefore: true);
       resolvePresentation();
       if (kIsWeb && realListFocus) scheduleOptionFocus();
     }
@@ -363,6 +370,7 @@ class _SelectState extends State<SdkSelect> {
 
   @override
   void dispose() {
+    returnPath.close();
     _clickExpiry?.cancel();
     if (kIsWeb) stopPointer();
     observation.dispose();
@@ -640,6 +648,7 @@ class _SelectState extends State<SdkSelect> {
             [.text(clear)],
           ),
         ChoicePopup(
+          returnPath: returnPath,
           onOpenChangeComplete: component.onOpenChangeComplete,
           container: component.container,
           anchorId: '$id-trigger',

@@ -112,7 +112,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       web.document.getElementById(component.id) as web.HTMLDialogElement?;
   web.HTMLElement? opener;
   PopupFocusOrigin? focusOrigin;
-  var returnPath = PopupReturnPath();
+  final returnPath = PopupReturnPath();
   bool wasOpen = false, backdropDown = false, exiting = false;
   int transition = 0;
   int? focusOrder;
@@ -317,6 +317,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       final primary = web.document.getElementById(
         '${component.id}-trigger',
       ) as web.HTMLElement?;
+      returnPath.bind(el);
       returnPath.remember(
         owningButton ??
             (returnPath.anchor == null
@@ -384,12 +385,19 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   };
 
   void prepareOpening() {
-    returnPath = PopupReturnPath();
     final reason = c.openingReason;
     focusOrigin =
-        reason == PopupReason.imperative || reason == PopupReason.shortcut
+        reason == null ||
+            reason == PopupReason.imperative ||
+            reason == PopupReason.shortcut
         ? PopupFocusOrigin.capture(shortcut: reason == PopupReason.shortcut)
         : null;
+    returnPath.open(
+      preferBefore:
+          reason == null ||
+          reason == PopupReason.imperative ||
+          focusOrigin != null,
+    );
     if (component.modal || c.alert) DocumentScrollLock.measureBeforeOpen();
     measureOpeningViewport(web.window);
     PopupFocusOrder.opened();
@@ -397,7 +405,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   void changed() {
     if (c.isOpen) {
-      if (lastOwner != c.openingTrigger) focusOrigin = null;
+      if (lastOwner != c.openingTrigger) {
+        focusOrigin = null;
+        if (kIsWeb && wasOpen) returnPath.remember(owningButton);
+      }
       lastOwner = c.openingTrigger;
     }
     opener = owningButton ?? opener;
@@ -411,6 +422,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         presentation();
         context.binding.addPostFrameCallback(() => opened(revision));
       } else {
+        returnPath.close();
         unregisterOpenDialog();
         focusOrder = c.closedByOwner ? PopupFocusOrder.current : null;
         closing(revision);
@@ -481,6 +493,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         path: returnPath,
       );
     }
+    returnPath.close();
     focusTrap.update(null);
     keyboard.dispose();
     if (kIsWeb) input.dispose();

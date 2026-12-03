@@ -74,7 +74,7 @@ class _PickerState extends State<SdkDatePicker> {
   bool wasOpen = false;
   web.HTMLElement? get trigger =>
       web.document.getElementById('$id-trigger') as web.HTMLElement?;
-  var returnPath = PopupReturnPath();
+  final returnPath = PopupReturnPath();
 
   late bool sheet = component.presentation.resolvesToSheet;
   web.HTMLInputElement? editor(int i) =>
@@ -108,12 +108,19 @@ class _PickerState extends State<SdkDatePicker> {
     if (wasOpen == c.isOpen) return;
     wasOpen = c.isOpen;
     if (wasOpen) {
-      if (kIsWeb) returnPath = PopupReturnPath()..remember(trigger);
+      if (kIsWeb) {
+        returnPath.open(
+          preferBefore: c.lastOpenReason == DatePopupReason.imperative,
+        );
+        returnPath.remember(trigger);
+      }
       sheet = component.presentation.resolvesToSheet;
       focus('calendar-${isoDay(c.calendar.focused)}');
-    } else if (c.lastOpenReason != DatePopupReason.outsidePress &&
-        c.lastOpenReason != DatePopupReason.focusOut) {
-      restoreFocus();
+    } else {
+      if (kIsWeb) returnPath.close();
+      if (c.lastOpenReason != DatePopupReason.outsidePress &&
+          c.lastOpenReason != DatePopupReason.focusOut)
+        restoreFocus();
     }
   }
 
@@ -187,6 +194,7 @@ class _PickerState extends State<SdkDatePicker> {
 
   @override
   void dispose() {
+    returnPath.close();
     c.removeListener(syncFocus);
     if (kIsWeb) {
       web.document.removeEventListener('pointerdown', outside, true.toJS);
@@ -302,6 +310,7 @@ class _PickerState extends State<SdkDatePicker> {
           [.text(component.clearLabel)],
         ),
         ChoicePopup(
+          returnPath: returnPath,
           onOpenChangeComplete: component.onOpenChangeComplete,
           container: component.container,
           anchorId: '$id-trigger',

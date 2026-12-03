@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -12,10 +14,90 @@ typedef _Step = ({web.Element node, web.Element? next, web.Element? previous});
 class PopupReturnPath {
   final _steps = <_Step>[];
 
+  static final _panels = Expando<PopupReturnPath>();
+  static web.HTMLElement? _lastClosed;
+  web.HTMLElement? _before, _lastTarget;
+  PopupReturnPath? _parent;
+  bool _beforeFirst = false;
+
+  /// Capture this before presenting the new layer moves focus away.
+  void open({required bool preferBefore}) {
+    _steps.clear();
+    final active = deepFocusedElement(web.document.activeElement);
+    _before =
+        active != null &&
+            active.isA<web.HTMLElement>() &&
+            active != web.document.body
+        ? active as web.HTMLElement
+        : null;
+    _parent = _ownerOf(active);
+    _lastTarget = _parent == null ? _lastClosed : null;
+    _beforeFirst = preferBefore;
+  }
+
+  PopupReturnPath? _ownerOf(web.Element? node) {
+    for (var el = node; el != null; el = composedParent(el)) {
+      final owner = _panels[el];
+      if (owner != null && owner != this) return owner;
+    }
+    return null;
+  }
+
+  final _bound = <web.Element>{};
+  void bind(web.Element? panel) {
+    if (panel == null) return;
+    _panels[panel] = this;
+    _bound.add(panel);
+  }
+
+  void close() {
+    if (_bound.isEmpty) return;
+    for (final panel in _bound) {
+      if (_panels[panel] == this) _panels[panel] = null;
+    }
+    _bound.clear();
+    // An item can close its menu before the next popup captures its opener.
+    final target = targets()
+        .where(
+          (el) =>
+              el.isConnected &&
+              !el.matches(':disabled') &&
+              composedClosest(el, '[hidden],[inert]') == null,
+        )
+        .firstOrNull;
+    _lastClosed = target;
+    Timer.run(() {
+      if (_lastClosed == target) _lastClosed = null;
+    });
+  }
+
+  Iterable<web.HTMLElement> targets({
+    web.Element? panel,
+    bool strict = false,
+    Set<PopupReturnPath>? seen,
+  }) sync* {
+    final visited = seen ?? <PopupReturnPath>{};
+    if (!visited.add(this)) return;
+    final parent = _parent;
+    if (!_beforeFirst && anchor != null) yield anchor!;
+    if (_before != null) yield _before!;
+    if (parent != null)
+      yield* parent.targets(panel: panel, strict: strict, seen: visited);
+    if (_lastTarget != null) yield _lastTarget!;
+    if (_beforeFirst && anchor != null) yield anchor!;
+    yield* nearby(panel, strict: strict);
+  }
+
   web.HTMLElement? get anchor => _steps.firstOrNull?.node as web.HTMLElement?;
 
   void remember(web.HTMLElement? trigger) {
     if (trigger == null || !trigger.isConnected || trigger == anchor) return;
+    if (anchor != null) {
+      _before = trigger;
+      _parent = _ownerOf(trigger);
+      _lastTarget = null;
+      _beforeFirst = false;
+    }
     _steps.clear();
     for (web.Element? el = trigger; el != null; el = composedParent(el)) {
       _steps.add((
@@ -124,15 +206,15 @@ class PopupFocusOrigin {
     web.HTMLElement? chosen,
     PopupFocusOrigin? origin,
     web.HTMLElement? trigger,
-    web.HTMLElement? alternate,
     PopupReturnPath? path,
     web.Element? panel,
     web.HTMLElement? fallback,
     bool strict = false,
   }) {
     Iterable<web.HTMLElement> candidates() sync* {
-      yield* [chosen, origin?.element, trigger, alternate].nonNulls;
-      if (path != null) yield* path.nearby(panel, strict: strict);
+      if (chosen != null) yield chosen;
+      if (path != null) yield* path.targets(panel: panel, strict: strict);
+      yield* [origin?.element, trigger].nonNulls;
       if (fallback != null) yield fallback;
     }
 

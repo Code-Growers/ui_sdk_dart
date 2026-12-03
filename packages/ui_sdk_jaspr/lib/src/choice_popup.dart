@@ -1,3 +1,4 @@
+import 'popup_return_focus.dart';
 import 'part_styles.dart';
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
@@ -31,6 +32,7 @@ class ChoicePopup extends StatefulComponent {
     this.onDismiss,
     this.onOpenChangeComplete,
     this.onRestoreFocus,
+    this.returnPath,
     this.onKey,
     this.side = PopupSide.bottom,
     this.gap = 4,
@@ -44,6 +46,7 @@ class ChoicePopup extends StatefulComponent {
     this.initialFocus,
     this.align = PopupAlign.start,
   });
+  final PopupReturnPath? returnPath;
   final String anchorId;
   final String? ownerId;
   final String? container, finalFocusSelector;
@@ -249,6 +252,7 @@ class _ChoicePopup extends State<ChoicePopup> {
   void sync() {
     if (!mounted) return;
     final el = node.currentNode;
+    if (component.open) component.returnPath?.bind(el);
     scrollLock.update(
       component.modal && (component.open || exiting),
       modal: el,
@@ -275,21 +279,27 @@ class _ChoicePopup extends State<ChoicePopup> {
         }
 
         final selector = component.finalFocusSelector;
-        final anchor =
-            (selector == null ? null : web.document.querySelector(selector))
-                as web.HTMLElement? ??
-            web.document.getElementById(component.anchorId) as web.HTMLElement?;
+        void returnFocus() => PopupFocusOrigin.restore(
+          chosen: selector == null
+              ? null
+              : web.document.querySelector(selector) as web.HTMLElement?,
+          trigger: web.document.getElementById(
+            component.anchorId,
+          ) as web.HTMLElement?,
+          panel: dialog,
+          path: component.returnPath,
+        );
         restore(() {
           if (dialog.matches(':modal') && !dialog.open) dialog.open = true;
           modalLayer.release();
           if (dialog.open) dialog.close();
-          anchor?.focus();
+          returnFocus();
         });
         scheduleMicrotask(() {
           if (mounted &&
               !component.open &&
               web.document.activeElement == web.document.body)
-            restore(() => anchor?.focus());
+            restore(returnFocus);
         });
       }
     }

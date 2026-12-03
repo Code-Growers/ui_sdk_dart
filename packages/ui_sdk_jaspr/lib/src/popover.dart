@@ -202,7 +202,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   int? focusOrder;
   bool tabbing = false;
   PopupFocusOrigin? focusOrigin;
-  var returnPath = PopupReturnPath();
+  final returnPath = PopupReturnPath();
   Object? openingOwner;
 
   Future<void> completed(bool open, int version, Future<void>? motion) async {
@@ -347,7 +347,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     focusTrap.update(c.isOpen && (modal || component.trapFocus) ? el : null);
     if (el == null) return;
     scrollLock.update(modal && (c.isOpen || exiting), modal: el);
-    if (c.isOpen) returnPath.remember(trigger);
+    if (c.isOpen) {
+      returnPath.bind(el);
+      returnPath.remember(trigger);
+    }
     if (c.isOpen && !shown) {
       shown = true;
       _openPopovers.add(this);
@@ -446,6 +449,18 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     }
   }
 
+  int? capturedSession;
+  void captureOpeningFocus() {
+    capturedSession = c.sessionNumber;
+    openingOwner = c.activeTrigger;
+    final reason = c.openingReason;
+    final imperative = reason == null || reason == PopupReason.imperative;
+    focusOrigin = imperative || reason == PopupReason.shortcut
+        ? PopupFocusOrigin.capture(shortcut: reason == PopupReason.shortcut)
+        : null;
+    returnPath.open(preferBefore: imperative || focusOrigin != null);
+  }
+
   void update() {
     if (kIsWeb && !component._isTooltip && c.openOnHover) {
       _hoverPeers.update(
@@ -468,15 +483,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       if (desiredOpen) {
         if (kIsWeb) {
           PopupFocusOrder.opened();
-          returnPath = PopupReturnPath();
-          openingOwner = c.activeTrigger;
-          final reason = c.openingReason;
-          focusOrigin =
-              reason == PopupReason.imperative || reason == PopupReason.shortcut
-              ? PopupFocusOrigin.capture(
-                  shortcut: reason == PopupReason.shortcut,
-                )
-              : null;
+          if (capturedSession != c.sessionNumber) captureOpeningFocus();
         }
         exiting = false;
         resolvePresentation();
@@ -488,6 +495,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
               completed(true, version, waitForElementMotion(el));
           });
       } else {
+        if (kIsWeb) returnPath.close();
         focusTrap.update(null);
         focusOrder = c.closedByOwner ? PopupFocusOrder.current : null;
         dragStart = null;
@@ -611,7 +619,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   @override
   void initState() {
     super.initState();
-    if (c.isOpen) resolvePresentation();
+    if (c.isOpen) {
+      resolvePresentation();
+      if (kIsWeb) captureOpeningFocus();
+    }
     if (c case final TooltipController<P> tip when kIsWeb) tip.joinGroup();
     c.addListener(update);
     if (kIsWeb) {
@@ -635,6 +646,11 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     if (old.controller != c) {
       focusOrigin = null;
       openingOwner = null;
+      capturedSession = null;
+      if (kIsWeb) {
+        returnPath.close();
+        if (c.isOpen) captureOpeningFocus();
+      }
       stopBridge();
       old.controller.removeListener(update);
       _hoverPeers.remove(old.controller);
@@ -657,6 +673,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       );
     }
     focusTrap.update(null);
+    returnPath.close();
     keyboard.dispose();
     anchorWatch.clear();
     scrollLock.release();

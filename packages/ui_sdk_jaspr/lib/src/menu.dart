@@ -17,7 +17,6 @@ import 'dom_tree.dart'
     show
         canUsePopupTrigger,
         composedClosest,
-        deepFocusedElement,
         isPopupFormSubmitter,
         submitPopupForm;
 import 'primitive.dart';
@@ -292,8 +291,6 @@ class _Menu extends State<SdkMenu> {
 
   String entryId(String id) =>
       '${component.id}-entry-${Uri.encodeComponent(id)}';
-  web.HTMLElement? beforeOpen;
-  bool openedWithoutTrigger = false;
 
   bool canRestoreFocus(String opener) {
     final active = web.document.activeElement;
@@ -303,21 +300,16 @@ class _Menu extends State<SdkMenu> {
     return panel?.getAttribute('data-menu-owner') == component.id;
   }
 
-  var returnPath = PopupReturnPath();
+  final returnPath = PopupReturnPath();
   void restoreMenuFocus(String id) {
     final selector = component.finalFocusSelector;
     final chosen = selector == null
         ? null
         : web.document.querySelector(selector) as web.HTMLElement?;
-    final before = beforeOpen != web.document.body ? beforeOpen : null;
-    final trigger =
-        returnPath.anchor ??
-        web.document.getElementById(id) as web.HTMLElement?;
     PopupFocusOrigin.restore(
       chosen: chosen,
-      trigger: openedWithoutTrigger ? before ?? trigger : trigger,
-      alternate: openedWithoutTrigger ? trigger : before,
       path: returnPath,
+      fallback: web.document.getElementById(id) as web.HTMLElement?,
     );
   }
 
@@ -484,6 +476,7 @@ class _Menu extends State<SdkMenu> {
 
   void position() {
     if (!mounted || !c.open) return;
+    panels.forEach(returnPath.bind);
     final layer =
         web.document.getElementById(layerId) as web.HTMLDialogElement?;
     scrollLock.update(layer != null, modal: layer);
@@ -574,17 +567,13 @@ class _Menu extends State<SdkMenu> {
     focusRevision = request;
     if (!wasOpen && c.open) {
       resolvePresentation();
-      if (kIsWeb) {
-        beforeOpen =
-            deepFocusedElement(web.document.activeElement) as web.HTMLElement?;
-        returnPath = PopupReturnPath();
-      }
+      if (kIsWeb) returnPath.open(preferBefore: c.activeTrigger == null);
     }
     if (kIsWeb && c.open)
       returnPath.remember(
         web.document.getElementById(activeId) as web.HTMLElement?,
       );
-    if (c.open) openedWithoutTrigger = c.activeTrigger == null;
+    if (kIsWeb && wasOpen && !c.open) returnPath.close();
     final address = c.open
         ? (
             entry: c.active,
@@ -655,7 +644,10 @@ class _Menu extends State<SdkMenu> {
       web.window.addEventListener('resize', resize);
       web.window.addEventListener('blur', blur);
       watchPopupViewport(resize, active: true);
-      if (c.open) beginTransition(true);
+      if (c.open) {
+        returnPath.open(preferBefore: true);
+        beginTransition(true);
+      }
     }
   }
 
@@ -693,6 +685,7 @@ class _Menu extends State<SdkMenu> {
 
   @override
   void dispose() {
+    returnPath.close();
     keyboard.dispose();
     detachView();
     triggerPress.dispose();

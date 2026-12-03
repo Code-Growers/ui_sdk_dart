@@ -98,6 +98,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   final layer = DialogLayer();
   final input = InputSource();
   final scrollLock = DocumentScrollLock();
+  final frameGuard = PopupFrameGuard();
   late final keyboard = PopupKeyboardViewport(
     () => setState(() {}),
     sheet: () => sheet && c.isOpen ? element : null,
@@ -123,6 +124,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   }
 
   void closing(int revision) {
+    frameGuard.update(null);
     final el = element;
     Future<void>? motion;
     if (el != null) {
@@ -228,6 +230,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   void applyNative() {
     if (!mounted || !kIsWeb) return;
     final el = element;
+    frameGuard.update(
+      c.isOpen && (component.modal || component.trapFocus || c.alert)
+          ? el
+          : null,
+    );
     if (el == null) return;
     scrollLock.update(
       (c.isOpen || exiting) && (component.modal || c.alert),
@@ -352,6 +359,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (kIsWeb &&
         c.isOpen &&
         (old.modal != component.modal ||
+            old.trapFocus != component.trapFocus ||
             old.persistentElements != component.persistentElements ||
             old.resolvePersistentElements !=
                 component.resolvePersistentElements))
@@ -371,6 +379,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   @override
   void dispose() {
+    frameGuard.update(null);
     keyboard.dispose();
     if (kIsWeb) input.dispose();
     if (kIsWeb) layer.release();

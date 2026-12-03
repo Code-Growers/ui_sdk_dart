@@ -57,6 +57,116 @@ void main() {
     expect((await result)?.reason, PopupReason.focusOut);
     expect(web.document.activeElement?.id, 'outside-frame');
   });
+  for (final dialog in [false, true]) {
+    testClient('frame tab stops follow the active trap (dialog=$dialog)', (
+      tester,
+    ) async {
+      final popover = PopoverController<void, void>(initialOpen: true);
+      final dialogController = DialogController<void, void>(initialOpen: true);
+      Component content(void _) => div([
+        button(id: 'previous', [.text('Previous')]),
+        Component.element(
+          tag: 'iframe',
+          id: 'editor',
+          attributes: {'title': 'Editor'},
+          children: [],
+        ),
+        button(id: 'next', [.text('Next')]),
+      ]);
+      Component view(bool trap) => dialog
+          ? SdkDialog<void, void>(
+              id: 'trap',
+              title: 'Editor',
+              controller: dialogController,
+              modal: false,
+              trapFocus: trap,
+              content: content,
+            )
+          : SdkPopover<void, void>(
+              id: 'trap',
+              label: 'Editor',
+              trigger: 'Open',
+              controller: popover,
+              modal: false,
+              trapFocus: trap,
+              content: content,
+            );
+      var trap = true;
+      late void Function() toggle;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            toggle = () => setState(() => trap = !trap);
+            return view(trap);
+          },
+        ),
+      );
+      await pumpEventQueue();
+      final frame =
+          web.document.getElementById('editor') as web.HTMLIFrameElement;
+      final doc = frame.contentDocument!;
+      final field = doc.createElement('input') as web.HTMLElement;
+      doc.body!.appendChild(field);
+      Future<void> enter() async {
+        frame.contentWindow!.focus();
+        field.focus();
+        expect(
+          web.document.activeElement,
+          frame,
+          reason: "entering embedded editor",
+        );
+        web.window.dispatchEvent(web.Event('blur'));
+        await pumpEventQueue();
+      }
+
+      for (final backwards in [false, true]) {
+        await enter();
+        final guard =
+            (backwards
+                    ? frame.previousElementSibling
+                    : frame.nextElementSibling)
+                as web.HTMLElement;
+        expect(
+          guard.getAttribute('aria-hidden'),
+          'true',
+          reason: 'entering the frame, backwards=$backwards',
+        );
+        expect(guard.tabIndex, 0);
+        guard.focus();
+        if (!web.document.hasFocus() && web.document.activeElement == guard) {
+          guard.dispatchEvent(
+            web.FocusEvent(
+              'focusin',
+              web.FocusEventInit(bubbles: true, composed: true),
+            ),
+          );
+        }
+        expect(web.document.activeElement?.id, backwards ? 'previous' : 'next');
+        expect(frame.previousElementSibling?.id, 'previous');
+        expect(frame.nextElementSibling?.id, 'next');
+      }
+      await enter();
+      toggle();
+      await pumpEventQueue();
+      expect(frame.previousElementSibling?.id, 'previous');
+      expect(frame.nextElementSibling?.id, 'next');
+      toggle();
+      await pumpEventQueue();
+      expect(
+        frame.previousElementSibling?.getAttribute('aria-hidden'),
+        'true',
+        reason: 'reenabling the trap',
+      );
+      final parent = frame.parentElement!;
+      if (dialog) {
+        dialogController.close();
+      } else {
+        popover.close();
+      }
+      expect(parent.querySelector('[aria-hidden=true][tabindex]'), isNull);
+    });
+  }
+
   for (final modal in [false, true]) {
     testClient(
       'trapped popover follows positive tab order and wraps at a shadow button (modal=$modal)',

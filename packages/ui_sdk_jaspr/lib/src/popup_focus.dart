@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -103,6 +105,94 @@ web.Element? focusedPopupElement(web.Document doc) {
     active = active!.shadowRoot!.activeElement;
   }
   return active;
+}
+
+/// Tab events in an embedded document do not bubble out to its popup.
+class PopupFrameGuard {
+  web.HTMLElement? _panel;
+  web.HTMLElement? _frame, _before, _after;
+  Timer? _pending;
+
+  void update(web.HTMLElement? panel) {
+    final old = _panel;
+    if (panel == old) return;
+    if (old != null) {
+      final doc = old.ownerDocument!;
+      doc.defaultView?.removeEventListener('blur', _focusLeft);
+      doc.removeEventListener('focusout', _focusLeft);
+      doc.removeEventListener('focusin', _focusEntered);
+      _pending?.cancel();
+      _clear();
+    }
+    _panel = panel;
+    if (panel != null) {
+      final doc = panel.ownerDocument!;
+      doc.defaultView?.addEventListener('blur', _focusLeft);
+      doc.addEventListener('focusout', _focusLeft);
+      doc.addEventListener('focusin', _focusEntered);
+      _watch();
+    }
+  }
+
+  void _clear() {
+    _before?.remove();
+    _after?.remove();
+    _before = _after = _frame = null;
+  }
+
+  void _watch() {
+    final panel = _panel;
+    if (panel == null) return;
+    final doc = panel.ownerDocument!;
+    final active = focusedPopupElement(doc);
+    if (active == null ||
+        !active.isA<web.HTMLIFrameElement>() ||
+        active == _frame ||
+        composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=
+            panel)
+      return;
+    _clear();
+    final frame = _frame = active as web.HTMLElement;
+    web.HTMLElement guard() {
+      final el = doc.createElement('span') as web.HTMLElement;
+      el.tabIndex = frame.tabIndex > 0 ? frame.tabIndex : 0;
+      if (frame.hasAttribute('slot')) el.slot = frame.slot;
+      el.setAttribute('aria-hidden', 'true');
+      el.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;outline:none';
+      return el;
+    }
+
+    final parent = frame.parentNode!;
+    parent.insertBefore(_before = guard(), frame);
+    parent.insertBefore(_after = guard(), frame.nextSibling);
+  }
+
+  late final _focusLeft = ((web.Event _) {
+    _watch();
+    // Some browsers update the parent document's activeElement after blur.
+    _pending?.cancel();
+    _pending = Timer(Duration.zero, _watch);
+  }).toJS;
+
+  late final _focusEntered = ((web.Event event) {
+    final target = event.composedPath().toDart.firstOrNull;
+    final from = _frame;
+    final step = target == _before
+        ? -1
+        : target == _after
+        ? 1
+        : 0;
+    _clear();
+    if (step == 0 || from == null) {
+      _watch();
+      return;
+    }
+    final panel = _panel!;
+    final stops = popupTabStops(panel);
+    final index = stops.indexOf(from);
+    final next = index < 0 ? panel : stops[(index + step) % stops.length];
+    next.focus(web.FocusOptions(preventScroll: true));
+  }).toJS;
 }
 
 void trapPopupTab(web.KeyboardEvent event, web.HTMLElement panel) {

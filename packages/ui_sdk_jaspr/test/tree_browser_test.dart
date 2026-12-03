@@ -11,6 +11,55 @@ import 'package:universal_web/js_interop.dart';
 
 void main() {
   testClient(
+    'snapshots list mounted tree rows in DOM order while queries include collapsed data',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final tree = TreeController([
+        TreeItem('a', 'Folder', children: [TreeItem('file', 'Résumé')]),
+        TreeItem('b', 'Locked', disabled: true),
+      ]);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkTree(
+            label: 'Files',
+            id: 'listed-tree',
+            controller: tree,
+            keepMounted: true,
+            rowBuilder: (node) => span([.text('Row ${node.label}')]),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      final a = web.document.getElementById('listed-tree-a')!,
+          b = web.document.getElementById('listed-tree-b')!;
+      a.parentElement!.insertBefore(b, a);
+      final snapshot = registry.snapshot(itemLimit: 1).single;
+      expect(snapshot.items.single.label, 'Row Locked');
+      expect(snapshot.items.single.disabled, true);
+      expect(snapshot.moreItems, 1);
+      expect(
+        registry.query(within: 'Files').single.items.map((row) => row.value),
+        ['a', 'file', 'b'],
+      );
+      expect(
+        (await registry.act([
+          AgentStep('Files', 'setValue', ['resume']),
+        ])).status,
+        AgentStatus.completed,
+      );
+      expect(tree.selected, ['file']);
+      expect(tree.expanded, isEmpty);
+      tree.expand('a');
+      await pumpEventQueue();
+      expect(
+        registry.snapshot().single.items.map((row) => row.label),
+        contains('Row Résumé'),
+      );
+    },
+  );
+
+  testClient(
     'row Enter activates its native label link once and preserves authored tab stops',
     (tester) async {
       final original = web.window.location.href;

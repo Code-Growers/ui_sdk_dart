@@ -313,6 +313,14 @@ class _TreeState extends State<SdkTree> {
       controller,
       component: 'tree',
       extraActions: controller.observationActions,
+      items: () =>
+          controller.observationItems(disabledByAncestor: fieldsetDisabled),
+      renderedItems: () => controller.observationItems(
+        values: controller.visible.where(
+          (v) => rows[v]?.currentContext != null,
+        ),
+        disabledByAncestor: fieldsetDisabled,
+      ),
       key: 'selected',
       action: 'setSelected',
       read: () => controller.selected,

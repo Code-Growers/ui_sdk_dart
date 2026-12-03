@@ -5,7 +5,12 @@ import 'fieldset_state.dart';
 import 'dom_tree.dart'
     show activeElementInTree, elementInTree, hasTreeFocus, typeaheadLabel;
 import 'dom_observation.dart'
-    show observationRootName, nativeObservationSections;
+    show
+        nativeAccessibleName,
+        observationRootName,
+        nativeObservationSections,
+        visibleObservationChoice,
+        disabledObservationChoice;
 import 'virtual_list.dart';
 
 import 'package:jaspr/dom.dart';
@@ -421,6 +426,32 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
     );
   }
 
+  Iterable<AgentItem>? renderedItems() {
+    final root = kIsWeb ? observationRoot.currentNode : null;
+    if (root == null) return null;
+    final rows = root.querySelectorAll('[data-slot=tree-item]');
+    final items = <AgentItem>[];
+    for (var index = 0; index < rows.length; index++) {
+      final row = rows.item(index) as web.HTMLElement;
+      final value = row.getAttribute('data-value');
+      if (value == null ||
+          !c.containsItem(value) ||
+          row.closest('[role=tree]') != root ||
+          !visibleObservationChoice(row))
+        continue;
+      final label =
+          elementInTree(row, '${id(value)}:label') as web.HTMLElement?;
+      items.add(
+        AgentItem(
+          value,
+          label == null ? c.item(value).label : nativeAccessibleName(label),
+          disabled: c.isDisabled(value) || disabledObservationChoice(row),
+        ),
+      );
+    }
+    return items;
+  }
+
   @override
   Component build(BuildContext context) => ControllerView<List<String>>(
     controller: c,
@@ -429,6 +460,8 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
       c,
       component: 'tree',
       extraActions: c.observationActions,
+      items: () => c.observationItems(disabledByAncestor: fieldsetDisabled),
+      renderedItems: renderedItems,
       key: 'selected',
       action: 'setSelected',
       read: () => c.selected,

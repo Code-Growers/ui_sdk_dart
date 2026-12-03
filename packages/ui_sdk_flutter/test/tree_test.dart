@@ -8,6 +8,42 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'tree discovery includes mounted rows and searches into collapsed folders',
+    (tester) async {
+      final registry = ObservationRegistry(),
+          tree = TreeController(treeFromPaths(['folder/file']));
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => SdkObservationScope(
+            registry: registry,
+            child: Center(
+              child: SdkTree(
+                label: 'Files',
+                controller: tree,
+                keepMounted: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(registry.snapshot().single.items.map((row) => row.label), [
+        'folder',
+      ]);
+      expect(
+        registry.query(within: 'Files', text: 'file').single.items.single.value,
+        'folder/file',
+      );
+      tree.expand('folder');
+      await tester.pumpAndSettle();
+      expect(registry.snapshot().single.items.map((row) => row.label), [
+        'folder',
+        'file',
+      ]);
+    },
+  );
+
+  testWidgets(
     'a focused branch announces accepted disclosure changes on Apple platforms',
     (tester) async {
       final tree = TreeController(treeFromPaths(['folder/file']));

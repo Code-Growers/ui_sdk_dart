@@ -11,7 +11,7 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | `eb1a0ac`, `0118f40` | Jaspr Trigger Menu recognizes shadow-root focus and refuses writes to read-only fields. |
 | `0c63e51` | Jaspr modal isolation preserves inert state that the page sets while the modal is open. |
 | `d6535c8`, `7157307` | Token Input preserves the caret when a change is canceled or the same value is written back. |
-| `abed07b`, `a14cbce` | Tree accepts a unique visible label in agent bulk writes and refuses a leaf as an expansion target. |
+| `abed07b`, `a14cbce` | Tree resolves exact keys and unique folded labels across known branch data, including collapsed descendants. Snapshots list mounted rows in display order. Expansion refuses a leaf. |
 | `6d432b0` | Searchable Select highlights newly arrived matches and preserves manual highlight while its item remains available. |
 | `02a1369`, `26ef55a` | Number Input's observed numeric field rejects nonnumeric values. Carousel's observed page setter requires an integer. |
 | `1c51135`, `60c2384` | Agent steps support expectations, and a refused mutation reports a refused step. |

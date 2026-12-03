@@ -476,21 +476,30 @@ class TreeController with ControllerNotifications {
     );
   }
 
-  String? _agentItemKey(String input) {
-    if (containsItem(input)) return input;
-    return visible.where((key) => item(key).label == input).singleOrNull;
+  /// Lists known rows in tree order, including descendants of collapsed branches.
+  Iterable<AgentItem> observationItems({
+    Iterable<String>? values,
+    bool disabledByAncestor = false,
+  }) sync* {
+    for (final value in values ?? _items.keys) {
+      final node = item(value);
+      yield AgentItem(
+        value,
+        node.label,
+        disabled: disabledByAncestor || isDisabled(value),
+      );
+    }
   }
+
+  String? _agentItemKey(String input) => containsItem(input)
+      ? input
+      : AgentItem.resolve(observationItems(), input)?.value;
 
   List<String>? _agentItemKeys(Object? input) {
     final values = agentStringList(input);
     if (values == null) return null;
-    final keys = <String>[];
-    for (final value in values) {
-      final key = _agentItemKey(value);
-      if (key == null) return null;
-      keys.add(key);
-    }
-    return keys;
+    final matches = AgentItem.resolveAll(observationItems(), values);
+    return matches?.map((row) => row.value).toList();
   }
 
   Map<String, AgentMethod> expansionActions({

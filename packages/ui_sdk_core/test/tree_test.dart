@@ -179,7 +179,7 @@ void main() {
   );
 
   test(
-    'agent Tree writes resolve unique visible labels before changing state',
+    'agent Tree writes resolve unique known labels even inside collapsed branches',
     () async {
       final controller = TreeController([
         TreeItem(
@@ -201,10 +201,12 @@ void main() {
 
       expect(
         await act('setChecked', [
-          ['Read me'],
+          ['READ ME'],
         ]),
-        AgentStatus.refused,
+        AgentStatus.completed,
       );
+      expect(controller.expanded, isEmpty);
+      expect(controller.checkState('readme'), CheckState.checked);
       expect(
         await act('setExpanded', [
           ['Project'],

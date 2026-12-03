@@ -4,6 +4,7 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 import 'dom_tree.dart';
+import 'dialog_layer.dart' show PopupFocusOrder;
 import 'popup_focus.dart' show popupTabStops;
 
 typedef _Caret = ({web.Range range, bool backward});
@@ -211,6 +212,7 @@ class PopupFocusOrigin {
     web.HTMLElement? fallback,
     bool strict = false,
   }) {
+    final order = PopupFocusOrder.current;
     Iterable<web.HTMLElement> candidates() sync* {
       if (chosen != null) yield chosen;
       if (path != null) yield* path.targets(panel: panel, strict: strict);
@@ -218,43 +220,62 @@ class PopupFocusOrigin {
       if (fallback != null) yield fallback;
     }
 
-    final tried = <web.HTMLElement>{};
-    for (final el in candidates()) {
-      if (!tried.add(el) ||
-          !el.isConnected ||
-          el.matches(':disabled') ||
-          panel?.contains(el) == true)
-        continue;
-      // Preserve a selection the app set while the popup was open.
-      final saved = el == origin?.element
-          ? _selection(el) ?? origin?._caret
-          : null;
-      el.focus(web.FocusOptions(preventScroll: true));
-      final doc = el.ownerDocument!;
-      if (deepFocusedElement(doc.activeElement) != el &&
-          doc.activeElement != el)
-        continue;
-      if (saved != null &&
-          el.contains(saved.range.startContainer) &&
-          el.contains(saved.range.endContainer)) {
-        final r = saved.range;
-        if (saved.backward) {
-          doc.getSelection()?.setBaseAndExtent(
-            r.endContainer,
-            r.endOffset,
-            r.startContainer,
-            r.startOffset,
-          );
-        } else {
-          doc.getSelection()?.setBaseAndExtent(
-            r.startContainer,
-            r.startOffset,
-            r.endContainer,
-            r.endOffset,
-          );
+    web.HTMLElement? focus() {
+      final tried = <web.HTMLElement>{};
+      for (final el in candidates()) {
+        if (!tried.add(el) ||
+            !el.isConnected ||
+            el.matches(':disabled') ||
+            panel?.contains(el) == true)
+          continue;
+        // Preserve a selection the app set while the popup was open.
+        final saved = el == origin?.element
+            ? _selection(el) ?? origin?._caret
+            : null;
+        el.focus(web.FocusOptions(preventScroll: true));
+        final doc = el.ownerDocument!;
+        if (deepFocusedElement(doc.activeElement) != el &&
+            doc.activeElement != el)
+          continue;
+        if (saved != null &&
+            el.contains(saved.range.startContainer) &&
+            el.contains(saved.range.endContainer)) {
+          final r = saved.range;
+          if (saved.backward) {
+            doc.getSelection()?.setBaseAndExtent(
+              r.endContainer,
+              r.endOffset,
+              r.startContainer,
+              r.startOffset,
+            );
+          } else {
+            doc.getSelection()?.setBaseAndExtent(
+              r.startContainer,
+              r.startOffset,
+              r.endContainer,
+              r.endOffset,
+            );
+          }
         }
+        return el;
       }
-      return;
+      return null;
     }
+
+    final returned = focus();
+    if (returned == null || strict || path == null) return;
+    // The close action may remove the row after its button took focus.
+    Timer.run(() {
+      if (returned.isConnected || order != PopupFocusOrder.current) return;
+      final doc = returned.ownerDocument!;
+      final active = deepFocusedElement(doc.activeElement);
+      if (active == null ||
+          active == doc.body ||
+          !active.isConnected ||
+          composedClosest(active, '[inert],[hidden]') != null ||
+          active.getClientRects().length == 0) {
+        focus();
+      }
+    });
   }
 }

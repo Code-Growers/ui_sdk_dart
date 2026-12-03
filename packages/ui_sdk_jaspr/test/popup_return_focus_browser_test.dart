@@ -6,8 +6,69 @@ import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
+import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final moveFocus in [false, true]) {
+    testClient(
+      'a close action removes the newly focused row (focus moved=$moveFocus)',
+      (tester) async {
+        final dialog = DialogController<void, void>();
+        late void Function() remove;
+        var visible = true;
+        tester.pumpComponent(
+          StatefulBuilder(
+            builder: (_, setState) {
+              remove = () => setState(() => visible = false);
+              return div([
+                if (visible)
+                  div(key: ValueKey('row'), [
+                    SdkDialogTrigger<void, void>(
+                      id: 'owner',
+                      dialogId: 'p',
+                      controller: dialog,
+                      label: 'Delete',
+                    ),
+                  ]),
+                button(id: 'next', [.text('Next row')]),
+                input(id: 'external'),
+                SdkDialog<void, void>(
+                  id: 'p',
+                  title: 'Delete row?',
+                  controller: dialog,
+                  content: (_) => input(id: 'confirm'),
+                ),
+              ]);
+            },
+          ),
+        );
+        await pumpEventQueue();
+        final trigger = web.document.getElementById('owner') as web.HTMLElement;
+        trigger.focus();
+        trigger.click();
+        await pumpEventQueue();
+        var returned = false;
+        final panel = web.document.getElementById('p') as web.HTMLDialogElement;
+        final observer = web.MutationObserver(
+          (() {
+            if (panel.open || !visible) return;
+            returned = web.document.activeElement == trigger;
+            remove();
+            if (moveFocus)
+              (web.document.getElementById('external') as web.HTMLElement)
+                  .focus();
+          }).toJS,
+        );
+        observer.observe(panel, web.MutationObserverInit(attributes: true));
+        addTearDown(() => observer.disconnect());
+        dialog.close();
+        await pumpEventQueue();
+        expect(returned, isTrue);
+        expect(trigger.isConnected, isFalse);
+        expect(web.document.activeElement?.id, moveFocus ? 'external' : 'next');
+      },
+    );
+  }
   for (final popover in [false, true]) {
     for (final after in [true, false]) {
       testClient(

@@ -53,10 +53,9 @@ sealed class HoverPopupController<P> extends PopoverController<P, String> {
   final bool disabled;
   Timer? _pending;
   bool _focus = false, _hover = false;
-  PopupReason? _opener;
   Duration get focusDelay => delay;
   Duration get hoverDelay => delay;
-  bool get pressedOpen => _opener == PopupReason.triggerPress;
+  bool get pressedOpen => openingReason == PopupReason.triggerPress;
   void _schedule(Duration wait, void Function() fn) {
     cancelHover();
     if (wait == Duration.zero) {
@@ -98,7 +97,7 @@ sealed class HoverPopupController<P> extends PopoverController<P, String> {
     _focus = true;
     if (disabled) return;
     if (isOpen) {
-      cancelHover();
+      open(reason: PopupReason.triggerFocus);
       return;
     }
     _schedule(
@@ -129,9 +128,9 @@ sealed class HoverPopupController<P> extends PopoverController<P, String> {
   @override
   void leave() {
     _hover = false;
-    if (_focus || pressedOpen) return;
+    if (_focus) return;
     cancelHover();
-    if (isOpen)
+    if (openedByHover)
       _pending = Timer(
         closeDelay,
         () => close(reason: PopupReason.triggerHover),
@@ -148,28 +147,18 @@ sealed class HoverPopupController<P> extends PopoverController<P, String> {
     if (signal?.cancelled == true)
       return PopupResult.cancelledOpening<String>();
     if (disabled) return null;
-    final result = super.open(
+    return super.open(
       payload: payload,
       anchor: anchor,
       reason: reason,
       signal: signal,
     );
-    if (result != null) _opener = reason;
-    return result;
-  }
-
-  @override
-  bool close({String? value, PopupReason reason = PopupReason.imperative}) {
-    final closed = super.close(value: value, reason: reason);
-    if (closed && !isOpen) _opener = null;
-    return closed;
   }
 
   @override
   void unmount() {
     _hover = false;
     _focus = false;
-    _opener = null;
     super.unmount();
   }
 }
@@ -268,7 +257,7 @@ class TooltipController<P> extends HoverPopupController<P> {
   @override
   void press({P? payload}) {
     cancelHover();
-    if (toggleable && (!isOpen || _opener == PopupReason.triggerHover)) {
+    if (toggleable && (!isOpen || openedByHover)) {
       open(payload: payload, reason: PopupReason.triggerPress);
     } else if (toggleable || closeOnPress) {
       close(reason: PopupReason.triggerPress);

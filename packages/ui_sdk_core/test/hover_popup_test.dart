@@ -3,6 +3,50 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'an imperative reopen takes over hover dismissal for the same session',
+    () async {
+      for (final c in <PopoverController<String, String>>[
+        PopoverController(openOnHover: true),
+        HoverCardController(closeDelay: Duration.zero),
+        TooltipController(group: TooltipGroup()),
+      ]) {
+        final result = c.open(
+          payload: 'first',
+          reason: PopupReason.triggerHover,
+        );
+        c.leave();
+        expect(c.open(payload: 'second'), same(result));
+        c.leave();
+        await Future<void>.delayed(Duration.zero);
+        expect(c.openedByHover, isFalse);
+        expect(c.isOpen, isTrue);
+        c.enterFrom('other', payload: 'third');
+        expect(c.openedByHover, isTrue);
+        c.leave();
+        expect((await result!).reason, PopupReason.triggerHover);
+        c.unmount();
+      }
+    },
+  );
+
+  test(
+    'keyboard focus takes over a hover opening on the same trigger',
+    () async {
+      final c = TooltipController<void>(delay: Duration.zero, toggleable: true);
+      c.enterFrom('trigger');
+      expect(c.openedByHover, isTrue);
+      c.focusFrom('trigger');
+      expect(c.openedByHover, isFalse);
+      c.leave();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.isOpen, isTrue);
+      c.press();
+      expect(c.isOpen, isFalse);
+      c.unmount();
+    },
+  );
+
+  test(
     'expired requests preserve a scheduled popover and the open tooltip in a group',
     () async {
       final expired = PopupOpenSignal()..cancel();

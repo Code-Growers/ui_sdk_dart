@@ -262,8 +262,9 @@ class PopoverController<P, R> extends DialogController<P, R> {
   final bool openOnHover;
   final Duration delay, closeDelay;
   Timer? _timer;
-  bool _hoverOpened = false;
-  bool get openedByHover => isOpen && _hoverOpened;
+  PopupReason? _openingReason;
+  PopupReason? get openingReason => isOpen ? _openingReason : null;
+  bool get openedByHover => openingReason == PopupReason.triggerHover;
   void cancelHover() {
     _timer?.cancel();
     _timer = null;
@@ -280,7 +281,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
   void enterContent() => cancelHover();
   void leave() {
     cancelHover();
-    if (!openOnHover || !_hoverOpened) return;
+    if (!openOnHover || !openedByHover) return;
     _timer = Timer(closeDelay, () {
       close(reason: PopupReason.triggerHover);
     });
@@ -301,7 +302,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
   }
 
   bool _takeOver(Object trigger, P? payload, PopupReason reason) {
-    _hoverOpened = reason == PopupReason.triggerHover;
+    _openingReason = reason;
     _activeTrigger = trigger;
     return updatePayload(payload, reason, trigger: trigger);
   }
@@ -344,8 +345,8 @@ class PopoverController<P, R> extends DialogController<P, R> {
   void press({P? payload}) {
     cancelHover();
     if (isOpen) {
-      if (_hoverOpened) {
-        _hoverOpened = false;
+      if (openedByHover) {
+        _openingReason = PopupReason.triggerPress;
         return;
       }
       close(reason: PopupReason.triggerPress);
@@ -363,15 +364,21 @@ class PopoverController<P, R> extends DialogController<P, R> {
   }) {
     if (signal?.cancelled == true) return PopupResult.cancelledOpening<R>();
     cancelHover();
-    final wasOpen = isOpen;
-    if (!wasOpen) _hoverOpened = reason == PopupReason.triggerHover;
+    final previous = _openingReason;
+    if (!isOpen || openedByHover) _openingReason = reason;
     final result = super.open(
       payload: payload,
       anchor: anchor,
       reason: reason,
       signal: signal,
     );
-    if (!isOpen && !hasPendingOpen) _hoverOpened = false;
+    if (!isOpen) {
+      if (!hasPendingOpen) {
+        _openingReason = null;
+      } else if (result == null) {
+        _openingReason = previous;
+      }
+    }
     return result;
   }
 
@@ -380,7 +387,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
     cancelHover();
     final done = super.close(value: value, reason: reason);
     if (done && !isOpen) {
-      _hoverOpened = false;
+      _openingReason = null;
       _activeTrigger = null;
     }
     return done;
@@ -390,7 +397,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
   void syncOpen(bool value) {
     super.syncOpen(value);
     if (!value && !isOpen && !hasPendingOpen) {
-      _hoverOpened = false;
+      _openingReason = null;
       _activeTrigger = null;
     }
   }
@@ -398,7 +405,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
   @override
   void unmount() {
     cancelHover();
-    _hoverOpened = false;
+    _openingReason = null;
     super.unmount();
     _activeTrigger = null;
   }

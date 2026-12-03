@@ -268,8 +268,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
         exitAnchor = c.activeTrigger;
         animate(false);
         void restore() {
-          if (widget.returnFocus &&
-              (hadFocus || widget.finalFocusNode != null)) {
+          if (widget.returnFocus && hadFocus) {
             returnPopupFocus(
               [widget.finalFocusNode],
               path: returnPath,

@@ -12,6 +12,51 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final popover in [false, true]) {
+    testClient(
+      'an outside field keeps focus when a nonmodal popup closes (popover=$popover)',
+      (tester) async {
+        final c = PopoverController<void, void>(controlledOpen: false);
+        Component editor(void _) => input(id: 'inside');
+        tester.pumpComponent(
+          div([
+            input(id: 'outside-field'),
+            button(id: 'preferred', [.text('Preferred return')]),
+            if (popover)
+              SdkPopover<void, void>(
+                id: 'preview',
+                label: 'Preview',
+                trigger: 'Open',
+                controller: c,
+                initialFocusSelector: '#inside',
+                finalFocusSelector: '#preferred',
+                content: editor,
+              )
+            else
+              SdkDialog<void, void>(
+                id: 'preview',
+                title: 'Preview',
+                modal: false,
+                controller: c,
+                initialFocusSelector: '#inside',
+                finalFocusSelector: '#preferred',
+                content: editor,
+              ),
+          ]),
+        );
+        await pumpEventQueue();
+        c.syncOpen(true);
+        await pumpEventQueue();
+        expect(web.document.activeElement?.id, 'inside');
+        final outside =
+            web.document.getElementById('outside-field') as web.HTMLElement;
+        outside.focus();
+        c.syncOpen(false);
+        await pumpEventQueue();
+        expect(web.document.activeElement, outside);
+      },
+    );
+  }
   for (final family in [
     'dialog',
     'drawer',

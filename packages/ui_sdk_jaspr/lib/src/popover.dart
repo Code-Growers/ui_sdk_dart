@@ -408,13 +408,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       resize?.disconnect();
       resize = null;
       anchorWatch.clear();
-      final focused = web.document.activeElement;
-      final shouldRestore =
-          restore &&
-          (focused == null ||
-              focused == web.document.body ||
-              focused == trigger ||
-              el.contains(focused));
+      final shouldRestore = restore;
       if (modal) {
         modalLayer.close(el as web.HTMLDialogElement, animate: exiting);
       } else if (!exiting) {
@@ -426,11 +420,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       focusOrigin = null;
       PopupFocusOrder.restore(context, focusOrder, () {
         if (!mounted || owner != c || revision != version || c.isOpen) return;
-        if (!component.returnFocus ||
-            !shouldRestore &&
-                component.finalFocusSelector == null &&
-                component.finalFocusTarget == null)
-          return;
+        if (!component.returnFocus || !shouldRestore) return;
         final selector = component.finalFocusSelector;
         final finalTarget = component.finalFocusTarget;
         final target = selector == null
@@ -526,7 +516,11 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         dragOffset = 0;
         stopBridge();
         if ((kIsWeb && shown ? panel : null) case final el?) {
-          restore = modal || el.contains(web.document.activeElement);
+          final doc = el.ownerDocument!;
+          final active = doc.activeElement;
+          restore =
+              el.contains(active) ||
+              modal && (active == null || active == doc.body);
           el.removeAttribute('data-open');
           el.setAttribute('data-closed', '');
           var motion = waitForExitMotion(el);

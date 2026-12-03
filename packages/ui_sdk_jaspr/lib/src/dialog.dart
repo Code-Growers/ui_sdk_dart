@@ -138,6 +138,13 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   void closing(int revision) {
     focusTrap.update(null);
     final el = element;
+    final active = web.document.activeElement;
+    final returnFocus =
+        component.modal ||
+        c.alert ||
+        active == null ||
+        active == web.document.body ||
+        el?.contains(active) == true;
     Future<void>? motion;
     if (el != null) {
       el.removeAttribute('data-open');
@@ -148,14 +155,14 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     void finish() {
       if (!mounted || transition != revision || c.isOpen) return;
       exiting = false;
-      applyNative();
+      applyNative(returnFocus: returnFocus);
       setState(() {});
       component.onOpenChangeComplete?.call(false);
     }
 
     if (motion != null && el != null) {
       el.setAttribute('inert', '');
-      applyNative();
+      applyNative(returnFocus: returnFocus);
       // Changing the native open state can restart CSS animations.
       motion = waitForExitMotion(el) ?? motion;
       motion.then((_) => finish());
@@ -310,7 +317,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     }
   }
 
-  void applyNative() {
+  void applyNative({bool returnFocus = true}) {
     if (!mounted || !kIsWeb) return;
     final el = element;
     focusTrap.update(
@@ -384,8 +391,13 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       final owner = c, origin = focusOrigin, path = returnPath;
       focusOrigin = null;
       PopupFocusOrder.restore(context, focusOrder, () {
-        if (!mounted || owner != c || revision != transition || c.isOpen)
+        if (!returnFocus ||
+            !mounted ||
+            owner != c ||
+            revision != transition ||
+            c.isOpen) {
           return;
+        }
         final chosen = component.finalFocusSelector == null
             ? null
             : web.document.querySelector(component.finalFocusSelector!)

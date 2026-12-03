@@ -7,6 +7,66 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final popover in [false, true]) {
+    testWidgets(
+      'an outside field keeps focus when a nonmodal popup closes (popover=$popover)',
+      (tester) async {
+        final c = PopoverController<void, void>(controlledOpen: false);
+        final outside = FocusNode(),
+            inside = FocusNode(),
+            preferred = FocusNode();
+        Widget editor(void _) =>
+            Focus(focusNode: inside, child: const Text('Editor'));
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, __, ___) => Column(
+                children: [
+                  Focus(focusNode: outside, child: const Text('Outside field')),
+                  Focus(
+                    focusNode: preferred,
+                    child: const Text('Preferred return'),
+                  ),
+                  if (popover)
+                    SdkPopover<void, void>(
+                      label: 'Preview',
+                      trigger: 'Open',
+                      controller: c,
+                      initialFocusNode: inside,
+                      finalFocusNode: preferred,
+                      content: editor,
+                    )
+                  else
+                    SdkDialog<void, void>(
+                      title: 'Preview',
+                      modal: false,
+                      controller: c,
+                      initialFocus: inside,
+                      finalFocus: preferred,
+                      content: editor,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+        c.syncOpen(true);
+        await tester.pumpAndSettle();
+        expect(inside.hasPrimaryFocus, isTrue);
+        outside.requestFocus();
+        await tester.pumpAndSettle();
+        expect(outside.hasPrimaryFocus, isTrue);
+        c.syncOpen(false);
+        await tester.pumpAndSettle();
+        expect(outside.hasPrimaryFocus, isTrue);
+        await tester.pumpWidget(const SizedBox());
+        for (final node in [inside, outside, preferred]) {
+          node.dispose();
+        }
+      },
+    );
+  }
   for (final drawer in [false, true]) {
     testWidgets(
       'keyboard opening can focus the panel itself (drawer=$drawer)',

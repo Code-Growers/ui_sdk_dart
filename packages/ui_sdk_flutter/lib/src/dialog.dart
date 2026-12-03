@@ -183,6 +183,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   DialogController<P, R> get c => widget.controller;
   bool wasOpen = false;
   int? closeOrder;
+  bool hadFocusOnClose = false;
   void schedule() {
     if (wasOpen != c.isOpen) {
       wasOpen = c.isOpen;
@@ -195,6 +196,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         );
         opener = null;
       } else {
+        hadFocusOnClose = widget.modal || c.alert || contentFocus.hasFocus;
         returnPath.close();
         closeOrder = c.closedByOwner ? PopupFocusOrder.current : null;
       }
@@ -332,7 +334,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         final wasCurrent = old?.isCurrent == true;
         final button = opener;
         final openingOrder = PopupFocusOrder.current;
-        bool canRestore() => order == null || order == PopupFocusOrder.current;
+        final hadFocus = hadFocusOnClose;
+        bool canRestore() =>
+            hadFocus && (order == null || order == PopupFocusOrder.current);
         void restore() {
           if (!mounted || !canRestore()) return;
           if (revision != transition ||

@@ -5,6 +5,51 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'removing a toolbar sharing a controller preserves the surviving editor and its focus',
+    (tester) async {
+      final toolbar = ToolbarController([]);
+      Widget layout({required bool first}) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(
+          children: [
+            if (first)
+              SdkToolbar(
+                key: const ValueKey('first'),
+                controller: toolbar,
+                label: 'First',
+                child: const SdkToolbarMember(
+                  item: ToolbarItem.button('a', 'First'),
+                ),
+              ),
+            SdkToolbar(
+              key: const ValueKey('second'),
+              controller: toolbar,
+              label: 'Second',
+              child: const SdkToolbarMember(
+                item: ToolbarItem.input('b', 'Editor'),
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(layout(first: true));
+      await tester.pumpAndSettle();
+      toolbar.focus('b');
+      await tester.pump();
+      await tester.enterText(find.byType(EditableText), 'keep');
+      final before = tester.widget<EditableText>(find.byType(EditableText));
+      await tester.pumpWidget(layout(first: false));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final after = tester.widget<EditableText>(find.byType(EditableText));
+      expect(after.focusNode, same(before.focusNode));
+      expect(after.focusNode.hasPrimaryFocus, isTrue);
+      expect(after.controller.text, 'keep');
+      expect(toolbar.items.map((item) => item.value), ['b']);
+    },
+  );
+
+  testWidgets(
     'a custom separator follows the toolbar orientation and is skipped during navigation',
     (tester) async {
       for (final vertical in [false, true]) {

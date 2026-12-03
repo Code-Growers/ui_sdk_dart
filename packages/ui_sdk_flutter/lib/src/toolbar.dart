@@ -1,5 +1,6 @@
 import 'separator.dart';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -31,6 +32,7 @@ class _ToolbarState extends State<SdkToolbar> {
   int request = 0;
   ToolbarComposition? composition;
   bool scanPending = false;
+  bool refreshPending = false;
 
   void scheduleScan() {
     if (scanPending || widget.child == null) return;
@@ -92,6 +94,18 @@ class _ToolbarState extends State<SdkToolbar> {
   }
 
   void refresh() {
+    // A sibling may release its members while Flutter finalizes the tree.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      if (!refreshPending) {
+        refreshPending = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          refreshPending = false;
+          if (mounted) refresh();
+        });
+      }
+      return;
+    }
     syncItems();
     if (request != c.focusRequest) {
       request = c.focusRequest;

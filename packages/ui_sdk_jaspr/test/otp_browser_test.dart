@@ -20,6 +20,76 @@ void main() {
     input.dispatchEvent(event);
   }
 
+  for (final custom in [false, true]) {
+    testClient(
+      'incomplete defaults block submission and typed OTPs report only tooShort (custom=$custom)',
+      (tester) async {
+        final c = OtpController(
+          length: 4,
+          initial: '12',
+          customPattern: custom ? RegExp('[0-9]') : null,
+        );
+        var submits = 0;
+        tester.pumpComponent(
+          form(
+            id: 'otp-form',
+            events: {
+              'submit': (e) {
+                e.preventDefault();
+                submits++;
+              },
+            },
+            [
+              SdkOtpInput(
+                id: 'validity',
+                label: 'Code',
+                controller: c,
+                name: 'code',
+              ),
+            ],
+          ),
+        );
+        await pumpEventQueue();
+        final input =
+            web.document.getElementById('validity') as web.HTMLInputElement;
+        final owner = input.form!;
+        owner.requestSubmit();
+        expect(submits, 0);
+        expect(input.validity.valid, false);
+        c.clear();
+        await pumpEventQueue();
+        input.focus();
+        // A scripted insert counts as user typing in Firefox. Chromium reserves
+        // tooShort for keyboard input, which is covered by the browser keyboard check.
+        bool? nativeTooShort;
+        input.addEventListener(
+          'input',
+          ((web.Event _) {
+            nativeTooShort = input.validity.tooShort;
+          }).toJS,
+          true.toJS,
+        );
+        expect(web.document.execCommand('insertText', false, '1'), true);
+        await pumpEventQueue();
+        expect(input.value, '1');
+        expect(nativeTooShort, isNotNull);
+        expect(input.validity.tooShort, nativeTooShort);
+        expect(input.validity.patternMismatch, !nativeTooShort!);
+        owner.requestSubmit();
+        expect(submits, 0);
+        c.setValue('1234');
+        await pumpEventQueue();
+        owner.requestSubmit();
+        expect(submits, 1);
+        expect(web.FormData(owner).get('code').toString(), '1234');
+        owner.reset();
+        await pumpEventQueue();
+        expect(input.value, '12');
+        expect(input.validity.valid, false);
+      },
+    );
+  }
+
   for (final pointer in ['touch', 'pen', 'mouse']) {
     testClient(
       'a $pointer press selects the displayed RTL code slot for replacement',

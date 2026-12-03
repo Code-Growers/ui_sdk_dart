@@ -81,10 +81,23 @@ class _OtpState extends State<SdkOtpInput> {
     }
   }
 
+  String? validationPattern(bool tooShort) {
+    if (!tooShort) return '${c.characterClass}{${c.length}}';
+    return c.customPattern == null ? '${c.characterClass}*' : null;
+  }
+
   void sync() {
     final input = el;
     if (input == null || composing) return;
     if (input.value != c.value) input.value = c.value;
+    final pattern = validationPattern(input.validity.tooShort);
+    if (input.getAttribute('pattern') != pattern) {
+      if (pattern == null) {
+        input.removeAttribute('pattern');
+      } else {
+        input.setAttribute('pattern', pattern);
+      }
+    }
     if (c.focused &&
         (input.selectionStart != c.selection.start ||
             input.selectionEnd != c.selection.end))
@@ -302,7 +315,9 @@ class _OtpState extends State<SdkOtpInput> {
                     : 'text'),
             'maxlength': '${c.length}',
             'minlength': '${c.length}',
-            'pattern': '${c.characterClass}{${c.length}}',
+            if (validationPattern(kIsWeb && el?.validity.tooShort == true)
+                case final pattern?)
+              'pattern': pattern,
             if (w.form != null) 'form': w.form!,
             if (w.required) 'required': '',
             if (c.readOnly) 'readonly': '',

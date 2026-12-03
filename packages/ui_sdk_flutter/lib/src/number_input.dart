@@ -3,6 +3,8 @@ import 'primitive.dart';
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -58,6 +60,18 @@ class _NumberState extends State<SdkNumberInput> {
   int? pressedDirection;
   Rect? buttonBounds;
   void Function(bool)? finishPress;
+
+  TextInputType get keyboardType {
+    final mode = c.inputMode(
+      ios: defaultTargetPlatform == TargetPlatform.iOS,
+      android: defaultTargetPlatform == TargetPlatform.android,
+    );
+    if (mode == NumberInputMode.text) return TextInputType.text;
+    return TextInputType.numberWithOptions(
+      signed: c.min < 0,
+      decimal: c.fractionalInput,
+    );
+  }
 
   NumberStep get size => HardwareKeyboard.instance.isShiftPressed
       ? NumberStep.large
@@ -330,6 +344,7 @@ class _NumberState extends State<SdkNumberInput> {
                             focusNode: node,
                             readOnly: c.readOnly || disabled,
                             autocorrect: false,
+                            enableSuggestions: false,
                             inputFormatters: [
                               TextInputFormatter.withFunction(
                                 (old, next) =>
@@ -339,10 +354,7 @@ class _NumberState extends State<SdkNumberInput> {
                                     : old,
                               ),
                             ],
-                            keyboardType: TextInputType.numberWithOptions(
-                              signed: c.min < 0,
-                              decimal: true,
-                            ),
+                            keyboardType: keyboardType,
                             style: DefaultTextStyle.of(context).style,
                             cursorColor: const Color(0xff222222),
                             backgroundCursorColor: const Color(0xff777777),

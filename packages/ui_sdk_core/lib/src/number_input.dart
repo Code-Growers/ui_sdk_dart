@@ -17,6 +17,8 @@ enum NumberInputReason {
   imperative,
 }
 
+enum NumberInputMode { text, numeric, decimal }
+
 enum NumberStep { normal, large, small }
 
 class NumberInputController with ControllerNotifications {
@@ -35,7 +37,8 @@ class NumberInputController with ControllerNotifications {
     this.controlled = false,
     this.onChange,
     this.onCommit,
-  }) : format = format ?? NumberFormat.decimalPattern(locale) {
+  }) : _explicitFormat = format != null,
+       format = format ?? NumberFormat.decimalPattern(locale) {
     final percent = this.format.multiplier == 100;
     this.step =
         step ??
@@ -63,6 +66,17 @@ class NumberInputController with ControllerNotifications {
   final double min, max;
   late final double step, largeStep, smallStep;
   final NumberFormat format;
+  final bool _explicitFormat;
+  bool get fractionalInput =>
+      step % 1 != 0 || _explicitFormat && format.maximumFractionDigits > 0;
+
+  /// iOS number pads lack a minus key. Android numeric pads support signed numbers.
+  NumberInputMode inputMode({bool ios = false, bool android = false}) {
+    if (min < 0 && ios) return NumberInputMode.text;
+    if (min < 0 && android) return NumberInputMode.numeric;
+    return fractionalInput ? NumberInputMode.decimal : NumberInputMode.numeric;
+  }
+
   final bool wheel, disabled, readOnly, controlled;
   final void Function(ValueChange<double?, NumberInputReason>)? onChange;
   final void Function(double?, NumberInputReason)? onCommit;

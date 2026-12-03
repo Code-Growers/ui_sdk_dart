@@ -3,6 +3,23 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('keyboard mode follows sign, step and explicit fraction display', () {
+    final signed = NumberInputController(step: 0.01);
+    expect(signed.inputMode(ios: true), NumberInputMode.text);
+    expect(signed.inputMode(android: true), NumberInputMode.numeric);
+    expect(signed.inputMode(), NumberInputMode.decimal);
+    expect(
+      NumberInputController(min: 0).inputMode(ios: true),
+      NumberInputMode.numeric,
+    );
+    expect(
+      NumberInputController(
+        min: 0,
+        format: NumberFormat.currency(locale: 'en', name: 'USD'),
+      ).inputMode(android: true),
+      NumberInputMode.decimal,
+    );
+  });
   test('cancelling an acknowledged step leaves no value or commit', () {
     late final NumberInputController c;
     var veto = true;

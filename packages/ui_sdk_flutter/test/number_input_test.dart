@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -5,6 +7,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'the editor requests a keyboard that can enter signed decimals',
+    (tester) async {
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkNumberInput(
+                controller: NumberInputController(step: 0.25),
+                label: 'Offset',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final editor = tester.widget<EditableText>(find.byType(EditableText));
+      expect(
+        editor.keyboardType,
+        defaultTargetPlatform == TargetPlatform.iOS
+            ? TextInputType.text
+            : const TextInputType.numberWithOptions(
+                signed: true,
+                decimal: true,
+              ),
+      );
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.iOS,
+      TargetPlatform.android,
+    }),
+  );
   testWidgets(
     'disabling one stepper during a press leaves keyboard editor steps available',
     (tester) async {

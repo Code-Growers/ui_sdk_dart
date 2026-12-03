@@ -37,6 +37,9 @@ void main() {
       expect(down.hasAttribute('data-at-bound'), true);
       expect(up.tabIndex, -1);
       expect(up.getAttribute('aria-controls'), 'qty');
+      final editor = web.document.getElementById('qty')!;
+      expect(editor.getAttribute('inputmode'), 'numeric');
+      expect(editor.getAttribute('spellcheck'), 'false');
       expect(up.getAttribute('aria-disabled'), 'true');
       up.click();
       expect(c.value, 0);

@@ -1,6 +1,7 @@
 import 'primitive.dart';
 import 'input_source.dart';
 import 'repeat_press.dart';
+import 'viewport.dart' show isIOS;
 
 import 'dart:async';
 
@@ -210,7 +211,17 @@ class _NumberState extends State<SdkNumberInput> {
             ...fieldAttributes,
             'role': 'spinbutton',
             'aria-label': w.label,
-            'inputmode': 'decimal',
+            'inputmode': c
+                .inputMode(
+                  ios: kIsWeb && isIOS,
+                  android:
+                      kIsWeb &&
+                      web.window.navigator.userAgent.contains('Android'),
+                )
+                .name,
+            'autocomplete': 'off',
+            'autocorrect': 'off',
+            'spellcheck': 'false',
             'data-slot': 'number-input-control',
             if (c.min.isFinite) 'aria-valuemin': '${c.min}',
             if (c.max.isFinite) 'aria-valuemax': '${c.max}',

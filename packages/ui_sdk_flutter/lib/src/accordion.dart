@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
+import 'observation_choices.dart';
 import 'field.dart';
 import 'disclosure_panel.dart';
 import 'controller_view.dart';
@@ -100,27 +102,29 @@ class _AccordionState extends State<SdkAccordion> {
     );
   }
 
+  Iterable<AgentItem> observedSections() sync* {
+    for (final value in controller.items) {
+      final trigger = nodes[value]?.context;
+      if (trigger == null || !trigger.mounted) continue;
+      final label = mountedChoiceLabel(trigger);
+      yield AgentItem(
+        value,
+        label.isEmpty ? value : label,
+        disabled:
+            controller.isDisabled(value) ||
+            widget.triggerDisabled?.call(value) == true ||
+            SdkFieldSet.disabledOf(context),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ControllerView<List<String>>(
     controller: controller,
-    bindObservation: (binding, registry) => binding.bind(
+    bindObservation: (binding, registry) => controller.bindObservation(
+      binding,
       registry,
-      controller,
-      component: 'accordion',
-      extraActions: controller.observationActions,
-      key: 'value',
-      action: 'setValue',
-      read: () => controller.value,
-      write: (v) =>
-          (controller.multiple || v.length <= 1) &&
-          v.every(controller.items.contains) &&
-          {...v, ...controller.value}.every(
-            (key) =>
-                controller.isOpen(key) == v.contains(key) ||
-                !controller.isDisabled(key),
-          ) &&
-          v.toSet().length == v.length &&
-          controller.setValue(v),
+      choices: observedSections,
       locked: () => controller.disabled || SdkFieldSet.disabledOf(context),
       label: widget.observationLabel,
     ),

@@ -1,3 +1,4 @@
+import 'agent_string_list.dart';
 import 'change_request.dart';
 import 'controller.dart';
 import 'observation.dart';
@@ -114,26 +115,108 @@ class AccordionController with ControllerNotifications {
     String item, {
     AccordionReason reason = AccordionReason.imperative,
   }) => isOpen(item) ? close(item, reason: reason) : open(item, reason: reason);
-  Map<String, AgentMethod> observationActions() => {
-    for (final (name, apply) in [
-      ('open', open),
-      ('close', close),
-      ('toggle', toggle),
-    ])
-      name: (args) {
-        if (args.length != 1 || args.single is! String) return false;
-        final item = args.single as String, before = isOpen(item);
-        return !isDisabled(item) && apply(item) && isOpen(item) != before;
-      },
-    'openAll': agentCommand(() => value, openAll),
-    'closeAll': agentCommand(() => value, closeAll),
-  };
-  bool openAll() =>
-      multiple &&
-      !disabled &&
-      setValue([...value, ...items.where((v) => !isDisabled(v))]);
-  bool closeAll() =>
-      !disabled &&
-      (multiple || collapsible) &&
-      setValue(value.where(isDisabled));
+  void bindObservation(
+    ValueObservationBinding<List<String>> binding,
+    ObservationRegistry? registry, {
+    String? label,
+    String? Function()? resolveLabel,
+    List<String> Function()? resolveSections,
+    required Iterable<AgentItem> Function() choices,
+    required bool Function() locked,
+  }) {
+    List<String> resolve(Object? input) {
+      final names = agentStringList(input);
+      if (names == null || !multiple && names.length > 1) {
+        throw const FormatException('Expected accordion section names.');
+      }
+      final rows = choices().toList();
+      final next = <String>{};
+      for (final name in names) {
+        final item = AgentItem.resolve(rows, name);
+        // An open section can stay in the set when its trigger is unavailable.
+        final key = item?.value ?? (isOpen(name) ? name : null);
+        if (key == null || !next.add(key)) {
+          throw const FormatException('Unknown or repeated accordion section.');
+        }
+      }
+      final available = {
+        for (final item in rows)
+          if (!item.disabled) item.value,
+      };
+      if ({...value, ...next}.any(
+        (key) => isOpen(key) != next.contains(key) && !available.contains(key),
+      )) {
+        throw const FormatException('Unavailable accordion section.');
+      }
+      return next.toList();
+    }
+
+    binding.bind(
+      registry,
+      this,
+      component: 'accordion',
+      key: 'value',
+      action: 'setValue',
+      label: label,
+      resolveLabel: resolveLabel,
+      resolveSections: resolveSections,
+      read: () => value,
+      write: setValue,
+      locked: locked,
+      items: choices,
+      normalizeValue: resolve,
+      extraActions: () => observationActions(choices: choices),
+    );
+  }
+
+  Map<String, AgentMethod> observationActions({
+    Iterable<AgentItem> Function()? choices,
+  }) {
+    Iterable<AgentItem> rows() =>
+        choices?.call() ??
+        items.map((key) => AgentItem(key, key, disabled: isDisabled(key)));
+    return {
+      for (final (name, apply) in [
+        ('open', open),
+        ('close', close),
+        ('toggle', toggle),
+      ])
+        name: (args) {
+          if (args.length != 1 || args.single is! String) return false;
+          final available = rows().toList();
+          final item = AgentItem.resolve(available, args.single as String);
+          if (item == null || item.disabled) return false;
+          final before = isOpen(item.value);
+          // Opening a different section in single mode also closes the old one.
+          if (!multiple &&
+              !before &&
+              value.any(
+                (key) =>
+                    !available.any((row) => row.value == key && !row.disabled),
+              ))
+            return false;
+          return apply(item.value) && isOpen(item.value) != before;
+        },
+      'openAll': agentCommand(
+        () => value,
+        () => _openAll(
+          rows().where((row) => !row.disabled).map((row) => row.value),
+        ),
+      ),
+      'closeAll': agentCommand(() => value, () {
+        final enabled = {
+          for (final row in rows())
+            if (!row.disabled) row.value,
+        };
+        return _closeAll((key) => !enabled.contains(key));
+      }),
+    };
+  }
+
+  bool _openAll(Iterable<String> enabled) =>
+      multiple && !disabled && setValue({...value, ...enabled});
+  bool openAll() => _openAll(items.where((key) => !isDisabled(key)));
+  bool _closeAll(bool Function(String) keep) =>
+      !disabled && (multiple || collapsible) && setValue(value.where(keep));
+  bool closeAll() => _closeAll(isDisabled);
 }

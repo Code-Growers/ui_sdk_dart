@@ -1,5 +1,10 @@
 import 'dom_observation.dart'
-    show observationRootName, nativeObservationSections;
+    show
+        observationRootName,
+        nativeObservationSections,
+        nativeAccessibleName,
+        visibleObservationChoice,
+        disabledObservationChoice;
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -148,27 +153,53 @@ class _AccordionState extends State<SdkAccordion>
     );
   }
 
+  Iterable<AgentItem> observedSections() sync* {
+    if (!kIsWeb) {
+      for (final value in controller.items) {
+        yield AgentItem(
+          value,
+          value,
+          disabled:
+              controller.isDisabled(value) ||
+              component.triggerDisabled?.call(value) == true,
+        );
+      }
+      return;
+    }
+    final root = node.currentNode;
+    if (root == null) return;
+    final values = {
+      for (final value in controller.items)
+        '${component.id}-${Uri.encodeComponent(value)}-trigger': value,
+    };
+    final nodes = root.querySelectorAll('[data-slot=accordion-trigger]');
+    for (var index = 0; index < nodes.length; index++) {
+      final trigger = nodes.item(index) as web.HTMLElement;
+      if (trigger.closest('[data-slot=accordion-root]') != root ||
+          !visibleObservationChoice(trigger))
+        continue;
+      final value = values.remove(trigger.id);
+      if (value == null) continue;
+      final label = nativeAccessibleName(trigger);
+      yield AgentItem(
+        value,
+        label.isEmpty ? value : label,
+        disabled:
+            controller.isDisabled(value) ||
+            trigger.hasAttribute('data-disabled') ||
+            trigger.matches(':disabled') ||
+            controller.canToggle(value) && disabledObservationChoice(trigger),
+      );
+    }
+  }
+
   @override
   Component build(BuildContext context) => ControllerView<List<String>>(
     controller: controller,
-    bindObservation: (binding, registry) => binding.bind(
+    bindObservation: (binding, registry) => controller.bindObservation(
+      binding,
       registry,
-      controller,
-      component: 'accordion',
-      extraActions: controller.observationActions,
-      key: 'value',
-      action: 'setValue',
-      read: () => controller.value,
-      write: (v) =>
-          (controller.multiple || v.length <= 1) &&
-          v.every(controller.items.contains) &&
-          {...v, ...controller.value}.every(
-            (key) =>
-                controller.isOpen(key) == v.contains(key) ||
-                !controller.isDisabled(key),
-          ) &&
-          v.toSet().length == v.length &&
-          controller.setValue(v),
+      choices: observedSections,
       locked: () => controller.disabled || fieldsetDisabled,
       label: component.observationLabel,
       resolveLabel: () =>

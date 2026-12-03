@@ -273,12 +273,31 @@ class _Menu extends State<SdkMenu> {
 
   String entryId(String id) =>
       '${component.id}-entry-${Uri.encodeComponent(id)}';
-  web.HTMLElement? finalFocus(String fallback) =>
-      (component.finalFocusSelector == null
-              ? null
-              : web.document.querySelector(component.finalFocusSelector!))
-          as web.HTMLElement? ??
-      web.document.getElementById(fallback) as web.HTMLElement?;
+  web.HTMLElement? beforeOpen;
+  bool openedWithoutTrigger = false;
+
+  bool canRestoreFocus(String opener) {
+    final active = web.document.activeElement;
+    if (active == null || active == web.document.body || active.id == opener)
+      return true;
+    final panel = composedClosest(active, '[data-slot=menu-content]');
+    return panel?.getAttribute('data-menu-owner') == component.id;
+  }
+
+  web.HTMLElement? finalFocus(String fallback) {
+    final selector = component.finalFocusSelector;
+    final configured = selector == null
+        ? null
+        : web.document.querySelector(selector);
+    if (configured != null) return configured as web.HTMLElement;
+    final before = beforeOpen;
+    final previous = before != web.document.body && canUsePopupTrigger(before)
+        ? before
+        : null;
+    final trigger = web.document.getElementById(fallback) as web.HTMLElement?;
+    return openedWithoutTrigger ? previous ?? trigger : trigger ?? previous;
+  }
+
   final modalLayer = DialogLayer();
   web.Element? get modalGroup => component.modalGroupId == null
       ? null
@@ -302,6 +321,7 @@ class _Menu extends State<SdkMenu> {
 
   void beginTransition(bool open, {String? restoreId}) {
     final version = ++revision;
+    final preserveMovedFocus = c.closeReason == MenuReason.item;
     exiting = false;
     if (open) {
       for (final panel in panels) {
@@ -331,9 +351,12 @@ class _Menu extends State<SdkMenu> {
         final layer =
             web.document.getElementById(layerId) as web.HTMLDialogElement?;
         if (layer?.open == true) {
+          final restore =
+              restoreId != null &&
+              !groupHasOpenMenu &&
+              (!preserveMovedFocus || canRestoreFocus(restoreId));
           layer!.close();
-          if (restoreId != null && !groupHasOpenMenu)
-            finalFocus(restoreId)?.focus();
+          if (restore) finalFocus(restoreId)?.focus();
         }
         setState(() {
           exiting = false;
@@ -478,18 +501,35 @@ class _Menu extends State<SdkMenu> {
   }
 
   int focusRevision = -1;
+  ({String? entry, int depth, Object? opener, int request})? previousAddress;
   void update() {
     final request = c.focusRevision;
     final target = request != focusRevision ? c.openingFocus : null;
     focusRevision = request;
-    if (!wasOpen && c.open) resolvePresentation();
+    if (!wasOpen && c.open) {
+      resolvePresentation();
+      if (kIsWeb) beforeOpen = web.document.activeElement as web.HTMLElement?;
+    }
+    if (c.open) openedWithoutTrigger = c.activeTrigger == null;
+    final address = c.open
+        ? (
+            entry: c.active,
+            depth: c.path.length,
+            opener: c.activeTrigger,
+            request: request,
+          )
+        : null;
+    final moveFocus = address != previousAddress;
+    previousAddress = address;
     final restore =
         wasOpen &&
         !c.open &&
         c.restoreFocusOnClose &&
+        (!kIsWeb || canRestoreFocus(activeId)) &&
         returnFocus &&
         (component.shouldRestoreFocus?.call() ?? true);
     final opener = activeId;
+    final preserveMovedFocus = c.closeReason == MenuReason.item;
     if (!c.open) _clearAnchors();
     if (kIsWeb && wasOpen != c.open)
       beginTransition(c.open, restoreId: restore ? opener : null);
@@ -499,6 +539,9 @@ class _Menu extends State<SdkMenu> {
       context.binding.addPostFrameCallback(() {
         if (!mounted || c.open && request != c.focusRevision) return;
         position();
+        if (c.open && !moveFocus ||
+            restore && preserveMovedFocus && !canRestoreFocus(opener))
+          return;
         if (c.open &&
             (target == MenuFocus.none ||
                 c.active == null && c.openingFocus == MenuFocus.none))

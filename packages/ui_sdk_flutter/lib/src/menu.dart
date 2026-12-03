@@ -197,6 +197,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
       setState(() {});
   }
 
+  FocusNode? beforeOpen;
   bool wasOpen = false, sheet = false;
   int revision = 0, focusRevision = -1;
   void update() {
@@ -210,6 +211,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     }
     final opening = c.open && !anchor.isOpen;
     if (opening) {
+      beforeOpen = FocusManager.instance.primaryFocus;
       sheet =
           !widget.contextTrigger &&
           popupPresentsAsSheet(context, widget.presentation);
@@ -231,16 +233,43 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     }
     focusRevision = request;
     if (!c.open && anchor.isOpen && !closing) {
-      anchor.close();
-      if (!closing &&
+      final active = c.activeTrigger;
+      final opener = active is _MenuTriggerState && active.mounted
+          ? active.focus
+          : trigger;
+      final before = beforeOpen;
+      final previous =
+          before != null &&
+              before is! FocusScopeNode &&
+              before.context != null &&
+              before.canRequestFocus
+          ? before
+          : null;
+      final destination =
+          widget.finalFocus ?? (active == null ? previous : null) ?? opener;
+      bool canRestore() {
+        final focused = FocusManager.instance.primaryFocus;
+        return focused == null ||
+            focused is FocusScopeNode ||
+            popupFocus.hasFocus ||
+            focused == opener;
+      }
+
+      final restore =
           c.restoreFocusOnClose &&
-          (widget.shouldRestoreFocus?.call() ?? true)) {
-        final active = c.activeTrigger;
-        (widget.finalFocus ??
-                (active is _MenuTriggerState && active.mounted
-                    ? active.focus
-                    : trigger))
-            .requestFocus();
+          (widget.shouldRestoreFocus?.call() ?? true) &&
+          canRestore();
+      anchor.close();
+      if (restore && c.closeReason == MenuReason.item) {
+        final version = revision;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || c.open || revision != version) return;
+          FocusManager.instance.applyFocusChangesIfNeeded();
+          if (canRestore() && destination.context != null)
+            destination.requestFocus();
+        });
+      } else if (restore) {
+        destination.requestFocus();
       }
     }
     setState(() {});

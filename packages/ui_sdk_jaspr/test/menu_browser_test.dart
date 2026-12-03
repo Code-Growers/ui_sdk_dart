@@ -10,6 +10,42 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'closing returns to the previous input and preserves focus moved by a menu item',
+    (tester) async {
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      final c = SdkMenuController(
+        const [MenuEntry('edit', 'Edit')],
+        onAction: (_) {
+          Future.microtask(() => el('next-input').focus());
+        },
+      );
+      tester.pumpComponent(
+        div([
+          input(id: 'initial-input'),
+          input(id: 'next-input'),
+          SdkMenu(id: 'cmd', label: 'Tools', controller: c),
+        ]),
+      );
+      await pumpEventQueue();
+      el('initial-input').focus();
+      final result = c.show();
+      await pumpEventQueue();
+      expect(web.document.activeElement, el('cmd-entry-edit'));
+      c.close();
+      await result;
+      await pumpEventQueue();
+      expect(web.document.activeElement, el('initial-input'));
+      el('cmd-trigger').click();
+      await pumpEventQueue();
+      el('cmd-entry-edit').click();
+      await pumpEventQueue();
+      expect(c.open, isFalse);
+      expect(web.document.activeElement, el('next-input'));
+    },
+  );
+
+  testClient(
     'controller focus can stay outside, move to an edge or target the open panel',
     (tester) async {
       final c = SdkMenuController(const [

@@ -426,10 +426,13 @@ class SdkMenuController with ControllerNotifications {
   int get focusRevision => _focusRevision;
   MenuFocus get openingFocus => _openingFocus;
   MenuFocus _openingFocus = MenuFocus.first;
-  bool _restoreFocusOnClose = true;
+  MenuReason? _closeReason;
+  MenuReason? get closeReason => _closeReason;
 
   /// Window blur and a held release outside leave focus at its destination.
-  bool get restoreFocusOnClose => _restoreFocusOnClose;
+  bool get restoreFocusOnClose =>
+      _closeReason != MenuReason.triggerRelease &&
+      _closeReason != MenuReason.windowBlur;
   final void Function(MenuReason)? onDismissAttempt;
   final _announcements = PendingAnnouncements();
   bool get announcePending => _announcements.active;
@@ -541,9 +544,7 @@ class SdkMenuController with ControllerNotifications {
         _requestedClose = value
             ? null
             : (reason: reason, source: currentChangeSource, value: returnValue);
-        _restoreFocusOnClose =
-            reason != MenuReason.triggerRelease &&
-            reason != MenuReason.windowBlur;
+        _closeReason = value ? null : reason;
         if (!_controlled) _applyOpen(value, target);
       },
     );
@@ -565,7 +566,7 @@ class SdkMenuController with ControllerNotifications {
           _applyOpen(value, focus);
         } else if (value) {
           _requestedClose = null;
-          _restoreFocusOnClose = true;
+          _closeReason = null;
         } else {
           _cancelOpening(MenuReason.imperative);
         }
@@ -594,7 +595,7 @@ class SdkMenuController with ControllerNotifications {
     _beforeOpen = null;
     if (!value) _settle(MenuReason.imperative);
     _hoverOpened = value && hover;
-    if (value) _restoreFocusOnClose = true;
+    if (value) _closeReason = null;
     _timer?.cancel();
     _clearAnnouncements();
     _session++;

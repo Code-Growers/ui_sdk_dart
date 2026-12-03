@@ -9,6 +9,55 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'closing returns to the previous input and preserves focus moved by a menu action',
+    (tester) async {
+      final initial = FocusNode(), next = FocusNode();
+      final c = SdkMenuController(
+        const [MenuEntry('edit', 'Edit')],
+        onAction: (_) {
+          next.requestFocus();
+        },
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Focus(focusNode: initial, child: const Text('Initial')),
+                  Focus(focusNode: next, child: const Text('Next')),
+                  SdkMenu(label: 'Tools', controller: c),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      initial.requestFocus();
+      await tester.pumpAndSettle();
+      final result = c.show();
+      await tester.pumpAndSettle();
+      expect(initial.hasFocus, isFalse);
+      c.close();
+      await tester.pumpAndSettle();
+      await result;
+      expect(initial.hasPrimaryFocus, isTrue);
+      await tester.tap(find.text('Tools'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(c.open, isFalse);
+      expect(next.hasPrimaryFocus, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      initial.dispose();
+      next.dispose();
+      c.dispose();
+    },
+  );
+
+  testWidgets(
     'a controller can open without taking focus and refocus the same menu',
     (tester) async {
       final c = SdkMenuController(const [

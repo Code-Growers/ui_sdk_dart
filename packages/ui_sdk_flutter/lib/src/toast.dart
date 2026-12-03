@@ -2,9 +2,11 @@ import 'persistent_overlay.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'disclosure_panel.dart';
 import 'shortcuts.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
 
 class SdkToastRegion extends StatefulWidget {
@@ -63,9 +65,16 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
           ToastAlign.center => 0,
           ToastAlign.end => 1,
         }, widget.side == ToastSide.top ? -1 : 1);
-        return Align(
-          alignment: alignment,
-          child: placedContent ?? const SizedBox.shrink(),
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: Align(
+              alignment: alignment,
+              child: placedContent ?? const SizedBox.shrink(),
+            ),
+          ),
         );
       },
     );
@@ -359,6 +368,7 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
                     alignment: widget.side == ToastSide.bottom
                         ? Alignment.bottomCenter
                         : Alignment.topCenter,
+                    widthFactor: host == null ? null : 1,
                     heightFactor:
                         widget.expanded ||
                             region.expanded ||
@@ -367,6 +377,7 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
                         : .15,
                     child: DisclosurePanel(
                       open: !r.leaving,
+                      fixedCrossAxisSizeFactor: host == null ? null : 1,
                       keepMounted: false,
                       duration: widget.exitDuration,
                       builder: (_) => item(r.toast),

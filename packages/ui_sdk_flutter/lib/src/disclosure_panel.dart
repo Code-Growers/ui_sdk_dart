@@ -9,9 +9,11 @@ class DisclosurePanel extends StatefulWidget {
     required this.builder,
     this.onComplete,
     this.focusTrigger,
+    this.fixedCrossAxisSizeFactor,
   });
   final bool open, keepMounted;
   final Duration duration;
+  final double? fixedCrossAxisSizeFactor;
   final WidgetBuilder builder;
   final ValueChanged<bool>? onComplete;
   final VoidCallback? focusTrigger;
@@ -66,6 +68,7 @@ class _Panel extends State<DisclosurePanel>
       offstage: hidden,
       child: SizeTransition(
         sizeFactor: animation,
+        fixedCrossAxisSizeFactor: widget.fixedCrossAxisSizeFactor,
         child: TickerMode(
           enabled: !hidden,
           child: Focus(

@@ -1,10 +1,56 @@
 import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final side in ToastSide.values) {
+    testWidgets('placed $side toasts respect the safe area and keyboard', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.padding = const FakeViewPadding(
+        top: 28,
+        left: 12,
+        right: 16,
+        bottom: 20,
+      );
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewInsets);
+      final queue = Toaster()
+        ..show('Notification', persistent: true, dismissible: false);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkToastRegion(toaster: queue, placed: true, side: side),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final toast = find.text('Notification');
+      expect(tester.getTopRight(toast).dx, 374);
+      final bottom = side == ToastSide.bottom;
+      double edge() =>
+          bottom ? tester.getBottomLeft(toast).dy : tester.getTopLeft(toast).dy;
+      expect(edge(), bottom ? 824 : 28);
+      tester.view.padding = const FakeViewPadding(top: 28, left: 12, right: 16);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+      await tester.pumpAndSettle();
+      expect(edge(), bottom ? 604 : 28);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(edge(), bottom ? 844 : 28);
+    });
+  }
+
   testWidgets('a placed toast stays interactive after a modal route opens', (
     tester,
   ) async {

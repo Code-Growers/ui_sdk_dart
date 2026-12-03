@@ -87,7 +87,7 @@ class _PanelState extends State<DisclosurePanel> {
   web.ResizeObserver? observer;
   web.MutationObserver? hiddenObserver;
   web.HTMLElement? observed;
-  bool changing = false;
+  bool changing = false, matchPending = false, showingMatch = false;
   int revision = 0;
   int? initialFrame;
   ({String height, String width})? exitSize;
@@ -123,6 +123,20 @@ class _PanelState extends State<DisclosurePanel> {
     panel.style.setProperty('--${component.slot}-width', width);
   }
 
+  void finishOpeningMotion(web.HTMLElement panel) {
+    for (final motion in _timedMotion(panel, subtree: false)) {
+      if (motion.animation.playbackRate != 0) motion.animation.finish();
+    }
+  }
+
+  void reveal() {
+    if (component.open || component.onReveal == null) return;
+    setState(() => matchPending = true);
+    component.onReveal!();
+    // A veto or an unchanged controlled value leaves later openings animated.
+    context.binding.addPostFrameCallback(() => matchPending = false);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -133,9 +147,7 @@ class _PanelState extends State<DisclosurePanel> {
         if (!mounted || revision != 0) return;
         final panel = node.currentNode;
         if (panel == null) return;
-        for (final motion in _timedMotion(panel, subtree: false)) {
-          if (motion.animation.playbackRate != 0) motion.animation.finish();
-        }
+        finishOpeningMotion(panel);
       }).toJS,
     );
   }
@@ -144,6 +156,7 @@ class _PanelState extends State<DisclosurePanel> {
   void didUpdateComponent(DisclosurePanel old) {
     super.didUpdateComponent(old);
     if (old.open == component.open || !kIsWeb) return;
+    showingMatch = component.open && matchPending;
     stopWatchingInert?.call();
     final panel = node.currentNode;
     exitSize = null;
@@ -182,7 +195,12 @@ class _PanelState extends State<DisclosurePanel> {
         writeSize(panel, exitSize!.height, exitSize!.width);
       }
       if (!component.open) watchExitInert(panel);
-      await waitForElementMotion(panel);
+      if (showingMatch) {
+        finishOpeningMotion(panel);
+        writeSize(panel, 'auto', 'auto');
+      } else {
+        await waitForElementMotion(panel);
+      }
     }
     if (!mounted || current != revision) return;
     stopWatchingInert?.call();
@@ -201,7 +219,11 @@ class _PanelState extends State<DisclosurePanel> {
     }
     void measure() {
       if (!mounted || !component.open) return;
-      writeSize(panel, '${panel.scrollHeight}px', '${panel.scrollWidth}px');
+      if (showingMatch) {
+        writeSize(panel, 'auto', 'auto');
+      } else {
+        writeSize(panel, '${panel.scrollHeight}px', '${panel.scrollWidth}px');
+      }
     }
 
     void restoreHiddenState() {
@@ -266,9 +288,7 @@ class _PanelState extends State<DisclosurePanel> {
         if (!w.open && !changing)
           'hidden': w.hiddenUntilFound ? 'until-found' : '',
       },
-      events: {
-        if (w.hiddenUntilFound) 'beforematch': (_) => w.onReveal?.call(),
-      },
+      events: {if (w.hiddenUntilFound) 'beforematch': (_) => reveal()},
       [w.builder()],
     );
   }

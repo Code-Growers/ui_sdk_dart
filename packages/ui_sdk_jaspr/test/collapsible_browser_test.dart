@@ -238,11 +238,19 @@ void main() {
       final original = web.window.location.href;
       addTearDown(() => web.window.history.replaceState(null, '', original));
       final c = CollapsibleController();
-      final causes = <DisclosureReason>[];
+      final causes = <DisclosureReason>[], completed = <bool>[];
+      final css = web.HTMLStyleElement()
+        ..textContent = """
+        @keyframes find-expand { from {opacity:0} to {opacity:1} }
+        #find-panel[data-open] {animation:find-expand 15s linear both}
+      """;
+      web.document.head!.append(css);
+      addTearDown(() => css.remove());
       var veto = true;
       tester.pumpComponent(
         SdkCollapsible(
           id: 'find-panel',
+          onOpenChangeComplete: completed.add,
           controller: c,
           hiddenUntilFound: true,
           trigger: .text('Details'),
@@ -271,11 +279,30 @@ void main() {
       expect(c.isOpen, false);
       expect(panel.getAttribute('hidden'), 'until-found');
       veto = false;
-      await navigate('accepted-target', 2);
+      c.open();
+      await pumpEventQueue();
+      expect(completed, isEmpty);
+      final opening = panel.getAnimations().toDart.single;
+      expect(opening.playState, 'running');
+      opening.finish();
+      await pumpEventQueue();
+      c.close();
+      await pumpEventQueue();
+      await navigate('accepted-target', 4);
       expect(c.isOpen, true);
       expect(panel.hasAttribute('hidden'), false);
+      expect(completed, [true, false, true]);
+      expect(web.window.getComputedStyle(panel).opacity, '1');
+      expect(
+        (panel as web.HTMLElement).style.getPropertyValue(
+          '--collapsible-panel-height',
+        ),
+        'auto',
+      );
       expect(causes, [
         DisclosureReason.findInPage,
+        DisclosureReason.imperative,
+        DisclosureReason.imperative,
         DisclosureReason.findInPage,
       ]);
     },

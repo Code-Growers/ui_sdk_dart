@@ -12,6 +12,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'control.dart';
+import 'combobox_chip_line.dart';
 import 'list_results_status.dart';
 import 'list_composition.dart';
 import 'list_option_reveal.dart';
@@ -21,6 +22,9 @@ class SdkCombobox extends StatefulWidget {
     super.key,
     required this.label,
     this.chipsLabel,
+    this.collapseChips = false,
+    this.chipEditorMinWidth = 64,
+    this.chipsOverflowLabel,
     this.placeholder,
     this.triggerLabel,
     this.clearLabel,
@@ -50,7 +54,7 @@ class SdkCombobox extends StatefulWidget {
     this.onSaved,
     this.announcement,
     this.removalAnnouncement,
-  });
+  }) : assert(chipEditorMinWidth >= 0 && chipEditorMinWidth < double.infinity);
   final PopupPresentation presentation;
   final bool keepMounted;
   final PopupModality? modality;
@@ -61,6 +65,9 @@ class SdkCombobox extends StatefulWidget {
   final PopupAlign align;
   final String label;
   final String? chipsLabel;
+  final bool collapseChips;
+  final double chipEditorMinWidth;
+  final String Function(List<String> hiddenLabels)? chipsOverflowLabel;
   final String? placeholder, triggerLabel, clearLabel;
   final bool keepClearMounted;
   final SuggestionsController controller;
@@ -96,6 +103,21 @@ class _ComboboxState extends State<SdkCombobox> {
   late final focus = FocusNode(onKeyEvent: key)..addListener(focusChanged);
   final triggerFocus = FocusNode(skipTraversal: true);
   final clearFocus = FocusNode();
+  int? fittedChips;
+  int? get visibleChipCount => widget.collapseChips ? fittedChips : null;
+
+  void reportChipFit(int count) {
+    if (!mounted || !widget.collapseChips) return;
+    for (final value in c.selected.skip(count)) {
+      final context = chipKeys[value]?.currentContext;
+      if (context != null && Focus.of(context).hasFocus) {
+        focus.requestFocus();
+        break;
+      }
+    }
+    if (fittedChips != count) setState(() => fittedChips = count);
+  }
+
   final chipKeys = <String, GlobalKey>{};
   Timer? removalTimer;
   String removalMessage = '';
@@ -289,6 +311,7 @@ class _ComboboxState extends State<SdkCombobox> {
       final chip = model.chipFromEditor(
         k!,
         rtl: Directionality.of(context) == TextDirection.rtl,
+        visibleCount: visibleChipCount,
         atStart: field.selection.start == 0 && field.selection.end == 0,
       );
       if (chip != null) {
@@ -343,6 +366,7 @@ class _ComboboxState extends State<SdkCombobox> {
                   key,
                   rtl: Directionality.of(context) == TextDirection.rtl,
                   focus: focusChip,
+                  visibleCount: visibleChipCount,
                 )
             ? KeyEventResult.handled
             : KeyEventResult.ignored;
@@ -448,6 +472,37 @@ class _ComboboxState extends State<SdkCombobox> {
         child: Listener(onPointerUp: (_) => c.show(), child: editor(focus)),
       ),
     );
+    final model = c;
+    final compact =
+        model is ComboboxController && model.multiple && widget.collapseChips;
+    Widget inputSurface = anchorEditor;
+    if (compact) {
+      final options = model.selectedOptions;
+      final hidden = [
+        for (final o in options.skip(visibleChipCount ?? options.length))
+          o.label,
+      ];
+      inputSurface = TextFieldTapRegion(
+        child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          label: widget.chipsLabel ?? widget.label,
+          child: ComboboxChipLine(
+            chips: [for (final o in options) chip(model, o)],
+            reserve: widget.chipEditorMinWidth,
+            onFit: reportChipFit,
+            overflow: Text(
+              widget.chipsOverflowLabel?.call(List.unmodifiable(hidden)) ??
+                  '+${hidden.length} more',
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+            ),
+            editor: anchorEditor,
+          ),
+        ),
+      );
+    }
     return ControllerFormField<Object?>(
       key: formField,
       readValue: () => c.formValue,
@@ -617,7 +672,8 @@ class _ComboboxState extends State<SdkCombobox> {
                       formatList: widget.formatList,
                     ),
                   ),
-                if (c case final ComboboxController model when model.multiple)
+                if (c case final ComboboxController model
+                    when model.multiple && !compact)
                   TextFieldTapRegion(
                     child: Semantics(
                       container: true,
@@ -634,7 +690,7 @@ class _ComboboxState extends State<SdkCombobox> {
                   TextFieldTapRegion(
                     child: Row(
                       children: [
-                        Expanded(child: anchorEditor),
+                        Expanded(child: inputSurface),
                         if (widget.triggerLabel case final text?)
                           Focus(
                             canRequestFocus: false,
@@ -679,7 +735,7 @@ class _ComboboxState extends State<SdkCombobox> {
                     ),
                   )
                 else
-                  anchorEditor,
+                  inputSurface,
                 if (c.multiple && !(modal && c.isOpen)) removalStatus(),
               ],
             ),

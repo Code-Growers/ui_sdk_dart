@@ -6,6 +6,113 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final rtl in [true, false]) {
+    testWidgets(
+      'one-line chips follow layout, semantics and keyboard focus (rtl=$rtl)',
+      (tester) async {
+        const options = [
+          SelectOption('a', 'Alpha'),
+          SelectOption('b', 'Beta'),
+          SelectOption('c', 'Charleston Harbor'),
+        ];
+        final model = ComboboxController(
+          options,
+          multiple: true,
+          initial: ['a', 'b', 'c'],
+        );
+        const reserve = 48.0;
+        var width = 700.0;
+        late StateSetter resize;
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xff333333),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Directionality(
+                textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: StatefulBuilder(
+                    builder: (_, update) {
+                      resize = update;
+                      return SizedBox(
+                        width: width,
+                        child: SdkCombobox(
+                          label: 'Tags',
+                          controller: model,
+                          collapseChips: true,
+                          chipEditorMinWidth: reserve,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final field = find.byType(EditableText);
+        final editor = tester.widget<EditableText>(field);
+        double w(String label) => tester.getSize(find.text(label)).width;
+        expect(find.text('Charleston Harbor').hitTestable(), findsOneWidget);
+        expect(
+          find.semantics.byLabel(RegExp('Remove Charleston Harbor')),
+          findsOne,
+        );
+        final medium = reserve + w('Alpha') + w('Beta') + w('+0 more') + 1;
+        resize(() => width = medium);
+        await tester.pumpAndSettle();
+        expect(find.text('+1 more').hitTestable(), findsOneWidget);
+        expect(find.text('Charleston Harbor').hitTestable(), findsNothing);
+        expect(
+          find.semantics.byLabel(RegExp('Remove Charleston Harbor')),
+          findsNothing,
+        );
+        expect(tester.getSize(field).width, greaterThanOrEqualTo(reserve));
+        expect(
+          rtl
+              ? tester.getCenter(field).dx <
+                    tester.getCenter(find.text('Alpha')).dx
+              : tester.getCenter(field).dx >
+                    tester.getCenter(find.text('Alpha')).dx,
+          true,
+        );
+        expect(model.selected, ['a', 'b', 'c']);
+        await tester.showKeyboard(field);
+        editor.controller.selection = const TextSelection.collapsed(offset: 0);
+        final back = rtl
+            ? LogicalKeyboardKey.arrowRight
+            : LogicalKeyboardKey.arrowLeft;
+        await tester.sendKeyEvent(back);
+        await tester.pumpAndSettle();
+        expect(editor.focusNode.hasPrimaryFocus, false);
+        model.setValue(['c', 'a', 'b']);
+        await tester.pumpAndSettle();
+        expect(editor.focusNode.hasPrimaryFocus, true);
+        model.setValue(['a', 'b', 'c']);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(back);
+        await tester.pumpAndSettle();
+        expect(editor.focusNode.hasPrimaryFocus, false);
+        resize(() => width = reserve + w('+1 more') + 1);
+        await tester.pumpAndSettle();
+        expect(find.text('+3 more').hitTestable(), findsOneWidget);
+        expect(editor.focusNode.hasPrimaryFocus, true);
+        await tester.sendKeyEvent(back);
+        expect(editor.focusNode.hasPrimaryFocus, true);
+        resize(() => width = 700);
+        model.setValue(['c', 'a']);
+        await tester.pumpAndSettle();
+        expect(find.text('Charleston Harbor').hitTestable(), findsOneWidget);
+        await tester.sendKeyEvent(back);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+        await tester.pumpAndSettle();
+        expect(model.selected, ['c']);
+      },
+    );
+  }
+
   testWidgets(
     'custom value content follows committed chips and refreshed labels',
     (tester) async {

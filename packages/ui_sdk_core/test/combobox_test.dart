@@ -7,6 +7,32 @@ const items = [
   SelectOption('c', 'Charlie'),
 ];
 void main() {
+  test('chip removal reports retained labels only for accepted removals', () {
+    var veto = true;
+    final labels = <String>[];
+    final c = ComboboxController(
+      items,
+      multiple: true,
+      initial: ['a', 'c'],
+      onChange: (event) {
+        if (veto) event.cancel();
+      },
+    );
+    c.addChipRemovalListener(labels.add);
+    c.replaceOptions([]);
+    c.handleKey('Backspace');
+    expect(labels, isEmpty);
+    veto = false;
+    c.handleKey('Backspace');
+    expect(labels, ['Charlie']);
+    c.remove('missing');
+    c.pressClear();
+    expect(labels, ['Charlie']);
+    c.reset();
+    c.removeChipRemovalListener(labels.add);
+    c.remove('a');
+    expect(labels, ['Charlie']);
+  });
   test(
     'combobox opens at the configured highlight and subsequent arrows move from there',
     () {

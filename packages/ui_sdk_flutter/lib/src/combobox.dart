@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'controller_form_field.dart';
 import 'editor_placeholder.dart';
 import 'shortcuts.dart' show ShortcutLayer, appleShortcuts;
@@ -41,6 +43,7 @@ class SdkCombobox extends StatefulWidget {
     this.requiredMessage = 'Choose an option.',
     this.onSaved,
     this.announcement,
+    this.removalAnnouncement,
   });
   final PopupPresentation presentation;
   final bool keepMounted;
@@ -61,6 +64,9 @@ class SdkCombobox extends StatefulWidget {
   final String requiredMessage;
   final FormFieldSetter<Object?>? onSaved;
   final String? Function(ListResultsAnnouncement)? announcement;
+
+  /// Formats feedback when a selected chip is removed. Return null to silence it.
+  final String? Function(String label)? removalAnnouncement;
   @override
   State<SdkCombobox> createState() => _ComboboxState();
 }
@@ -80,6 +86,20 @@ class _ComboboxState extends State<SdkCombobox> {
   final triggerFocus = FocusNode(skipTraversal: true);
   final clearFocus = FocusNode();
   final chipKeys = <String, GlobalKey>{};
+  Timer? removalTimer;
+  String removalMessage = '';
+
+  void announceRemoval(String label) {
+    final formatter = widget.removalAnnouncement;
+    final message = formatter == null ? '$label removed' : formatter(label);
+    if (message == null || message.isEmpty) return;
+    removalTimer?.cancel();
+    if (removalMessage.isNotEmpty) setState(() => removalMessage = '');
+    removalTimer = Timer(const Duration(milliseconds: 100), () {
+      if (mounted) setState(() => removalMessage = message);
+    });
+  }
+
   SuggestionsController get c => widget.controller;
   bool get modal =>
       widget.modality == PopupModality.modal ||
@@ -104,6 +124,8 @@ class _ComboboxState extends State<SdkCombobox> {
   @override
   void initState() {
     super.initState();
+    if (c case final ComboboxController model)
+      model.addChipRemovalListener(announceRemoval);
     c.addListener(refresh);
     field.addListener(fieldChanged);
   }
@@ -118,6 +140,12 @@ class _ComboboxState extends State<SdkCombobox> {
   void didUpdateWidget(SdkCombobox old) {
     super.didUpdateWidget(old);
     if (old.controller != c) {
+      if (old.controller case final ComboboxController model)
+        model.removeChipRemovalListener(announceRemoval);
+      if (c case final ComboboxController model)
+        model.addChipRemovalListener(announceRemoval);
+      removalTimer?.cancel();
+      removalMessage = '';
       old.controller.removeListener(refresh);
       c.addListener(refresh);
     }
@@ -127,6 +155,9 @@ class _ComboboxState extends State<SdkCombobox> {
   @override
   void dispose() {
     observation.dispose();
+    if (c case final ComboboxController model)
+      model.removeChipRemovalListener(announceRemoval);
+    removalTimer?.cancel();
     c.removeListener(refresh);
     focus.removeListener(focusChanged);
     focus.dispose();
@@ -272,6 +303,13 @@ class _ComboboxState extends State<SdkCombobox> {
     final chip = chipKeys[value]?.currentContext;
     (chip == null ? focus : Focus.of(chip)).requestFocus();
   }
+
+  Widget removalStatus() => Semantics(
+    container: true,
+    liveRegion: true,
+    label: removalMessage,
+    child: const SizedBox.shrink(),
+  );
 
   Widget chip(ComboboxController model, SelectOption option) {
     final value = option.value;
@@ -486,6 +524,7 @@ class _ComboboxState extends State<SdkCombobox> {
                               label: widget.label,
                               child: editor(sheetFocus),
                             ),
+                          if (c.multiple && modal && c.isOpen) removalStatus(),
                           if (widget.header case final header?) header,
                           ...renderOptionGroups(c.visible, option),
                           if (c.status == AsyncOptionsStatus.idle &&
@@ -610,6 +649,7 @@ class _ComboboxState extends State<SdkCombobox> {
                   )
                 else
                   anchorEditor,
+                if (c.multiple && !(modal && c.isOpen)) removalStatus(),
               ],
             ),
           ),

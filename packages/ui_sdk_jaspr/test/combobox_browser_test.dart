@@ -10,6 +10,36 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'chip removal announces the configured message in its owning document',
+    (tester) async {
+      final c = ComboboxController(
+        const [SelectOption('a', 'Alpha'), SelectOption('b', 'Beta')],
+        initial: ['a', 'b'],
+        multiple: true,
+      );
+      tester.pumpComponent(
+        SdkCombobox(
+          id: 'city',
+          label: 'City',
+          controller: c,
+          removalAnnouncement: (label) =>
+              label == 'Beta' ? 'Removed city Beta' : null,
+        ),
+      );
+      await pumpEventQueue();
+      (web.document.querySelector(
+        '#city-chip-b button',
+      ) as web.HTMLButtonElement).click();
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      final status = web.document.querySelector('[data-ui-sdk-announcer=""]');
+      expect(status?.textContent, 'Removed city Beta');
+      c.remove('a');
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(status?.textContent, 'Removed city Beta');
+    },
+  );
+
   for (final rtl in [true, false]) {
     testClient(
       'chip navigation follows the caret and reading direction (rtl=$rtl)',

@@ -1,3 +1,4 @@
+import 'announce.dart';
 import 'dom_observation.dart' show nativeObservationSections, observationSecret;
 
 import 'dart:async';
@@ -60,6 +61,7 @@ class SdkCombobox extends StatelessComponent {
     this.clearLabel,
     this.keepClearMounted = false,
     this.announcement,
+    this.removalAnnouncement,
   });
   final String? container;
   final void Function(bool)? onOpenChangeComplete;
@@ -80,6 +82,9 @@ class SdkCombobox extends StatelessComponent {
   final bool required;
   final String requiredMessage;
   final String? Function(ListResultsAnnouncement)? announcement;
+
+  /// Formats feedback when a selected chip is removed. Return null to silence it.
+  final String? Function(String label)? removalAnnouncement;
   String optionId(String value) => '$id-option-${Uri.encodeComponent(value)}';
   @override
   Component build(BuildContext context) {
@@ -245,6 +250,7 @@ class SdkCombobox extends StatelessComponent {
     return ControllerView<Object?>(
       controller: c,
       builder: () => _SuggestionForm(
+        removalAnnouncement: removalAnnouncement,
         label: label,
         placeholder: placeholder,
         controller: c,
@@ -538,6 +544,7 @@ class SdkAutocomplete extends SdkCombobox {
 
 class _SuggestionForm extends StatefulComponent {
   const _SuggestionForm({
+    this.removalAnnouncement,
     required this.label,
     this.placeholder,
     required this.controller,
@@ -546,6 +553,7 @@ class _SuggestionForm extends StatefulComponent {
     required this.builder,
     required this.presentation,
   });
+  final String? Function(String label)? removalAnnouncement;
   final String label, requiredMessage;
   final String? placeholder;
   final bool required;
@@ -568,6 +576,13 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   final observation = ValueObservationBinding<Object?>();
   bool wasOpen = false;
   late bool sheet = component.presentation == PopupPresentation.sheet;
+  void announceRemoval(String label) {
+    if (!kIsWeb) return;
+    final formatter = component.removalAnnouncement;
+    final message = formatter == null ? '$label removed' : formatter(label);
+    if (message != null) announce(message, document: input?.ownerDocument);
+  }
+
   void syncPresentation() {
     final open = component.controller.isOpen;
     if (open && !wasOpen) sheet = component.presentation.resolvesToSheet;
@@ -578,6 +593,10 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   void didUpdateComponent(_SuggestionForm old) {
     super.didUpdateComponent(old);
     if (old.controller != component.controller) {
+      if (old.controller case final ComboboxController c)
+        c.removeChipRemovalListener(announceRemoval);
+      if (component.controller case final ComboboxController c)
+        c.addChipRemovalListener(announceRemoval);
       old.controller.removeListener(syncPresentation);
       component.controller.addListener(syncPresentation);
       wasOpen = false;
@@ -620,6 +639,8 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   @override
   void initState() {
     super.initState();
+    if (component.controller case final ComboboxController c)
+      c.addChipRemovalListener(announceRemoval);
     component.controller.addListener(syncPresentation);
     syncPresentation();
     if (kIsWeb) web.document.addEventListener('reset', reset, true.toJS);
@@ -628,6 +649,8 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   @override
   void dispose() {
     observation.dispose();
+    if (component.controller case final ComboboxController c)
+      c.removeChipRemovalListener(announceRemoval);
     component.controller.removeListener(syncPresentation);
     if (kIsWeb) web.document.removeEventListener('reset', reset, true.toJS);
     super.dispose();

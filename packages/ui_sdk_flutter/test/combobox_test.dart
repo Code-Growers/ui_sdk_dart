@@ -6,6 +6,54 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final modal in [false, true]) {
+    testWidgets(
+      'a removed chip is announced in the active semantics tree (modal=$modal)',
+      (tester) async {
+        final c = ComboboxController(
+          const [SelectOption('a', 'Alpha'), SelectOption('b', 'Beta')],
+          multiple: true,
+          initial: ['a', 'b'],
+        );
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xff222222),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 250,
+                  child: SdkCombobox(
+                    label: 'City',
+                    controller: c,
+                    presentation: modal
+                        ? PopupPresentation.sheet
+                        : PopupPresentation.popover,
+                    removalAnnouncement: modal
+                        ? (label) => 'Removed city $label'
+                        : null,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        c.show();
+        await tester.pumpAndSettle();
+        final field = find.byType(EditableText).last;
+        await tester.showKeyboard(field);
+        await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+        await tester.pump(const Duration(milliseconds: 150));
+        await tester.pump();
+        expect(c.selected, ['a']);
+        expect(
+          find.bySemanticsLabel(modal ? 'Removed city Beta' : 'Beta removed'),
+          findsOneWidget,
+        );
+      },
+    );
+  }
+
   for (final rtl in [true, false]) {
     testWidgets('caret and arrows navigate selected chips (rtl=$rtl)', (
       tester,

@@ -926,14 +926,33 @@ class ComboboxController extends SuggestionsController {
     return true;
   }
 
+  final _removalListeners = <void Function(String)>{};
+  void addChipRemovalListener(void Function(String label) listener) =>
+      _removalListeners.add(listener);
+  void removeChipRemovalListener(void Function(String label) listener) =>
+      _removalListeners.remove(listener);
+
+  @override
+  void dispose() {
+    _removalListeners.clear();
+    super.dispose();
+  }
+
   bool remove(String value) {
-    if (!multiple ||
+    if (!multiple) return false;
+    final option = selectedOptions
+        .where((option) => option.value == value)
+        .firstOrNull;
+    if (option == null ||
         !_selection.setValue(
           selected.where((v) => v != value),
           reason: ListboxReason.removePress,
         ))
       return false;
     notifyListeners();
+    for (final listener in _removalListeners.toList()) {
+      if (_removalListeners.contains(listener)) listener(option.label);
+    }
     return true;
   }
 

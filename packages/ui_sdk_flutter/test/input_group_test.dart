@@ -4,6 +4,86 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'a composed input group uses the native editor callbacks, formatters and focus',
+    (tester) async {
+      final first = TextEditingController(text: 'draft'),
+          second = TextEditingController(text: 'next');
+      final node = FocusNode();
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+      addTearDown(node.dispose);
+      final changes = <String>[];
+      bool veto = true;
+      Widget view(
+        TextEditingController controller, {
+        bool disabled = false,
+        bool readOnly = false,
+      }) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: SdkFieldSet(
+          legend: 'Notes',
+          disabled: disabled,
+          children: [
+            SdkInputGroup.wrap(
+              Padding(
+                padding: const EdgeInsets.all(4),
+                child: EditableText(
+                  controller: controller,
+                  focusNode: node,
+                  readOnly: readOnly,
+                  style: const TextStyle(),
+                  cursorColor: const Color(0xff000000),
+                  backgroundCursorColor: const Color(0xffaaaaaa),
+                  inputFormatters: [
+                    TextInputFormatter.withFunction(
+                      (old, next) => veto && next.text.isEmpty ? old : next,
+                    ),
+                  ],
+                  onChanged: changes.add,
+                ),
+              ),
+              controller: controller,
+              focusNode: node,
+              readOnly: readOnly,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(view(first));
+      await tester.tap(find.text('Clear'));
+      await tester.pump();
+      expect(first.text, 'draft');
+      expect(node.hasPrimaryFocus, true);
+      expect(changes, isEmpty);
+      veto = false;
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(first.text, isEmpty);
+      expect(changes, ['']);
+      expect(find.text('Clear'), findsNothing);
+      await tester.pumpWidget(view(second));
+      expect(find.text('Clear'), findsOneWidget);
+      first.text = 'detached';
+      second.clear();
+      await tester.pump();
+      expect(find.text('Clear'), findsNothing);
+      second.text = 'restored';
+      await tester.pumpWidget(view(second, readOnly: true));
+      expect(find.text('Clear'), findsNothing);
+      await tester.pumpWidget(view(second, disabled: true));
+      expect(find.text('Clear'), findsNothing);
+      expect(node.canRequestFocus, false);
+      await tester.pumpWidget(view(second));
+      await tester.tap(find.text('Clear'));
+      await tester.pump();
+      expect(changes, ['', '']);
+      expect(first.text, 'detached');
+      expect(second.text, isEmpty);
+      expect(node.hasPrimaryFocus, true);
+    },
+  );
+
   for (final controlled in [false, true]) {
     testWidgets(
       'an IME keeps its rejected draft until commit (controlled=$controlled)',

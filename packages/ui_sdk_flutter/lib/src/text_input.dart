@@ -354,6 +354,56 @@ class SdkInputGroup extends StatefulWidget {
   final String label, clearLabel;
   final bool disabled, readOnly, multiline;
   final Widget? prefix, suffix;
+
+  /// Use the controller and focus node of an existing EditableText or TextField.
+  /// Pass the editor's read-only and disabled settings to mirror its clear action.
+  static Widget wrap(
+    Widget child, {
+    Key? key,
+    required TextEditingController controller,
+    required FocusNode focusNode,
+    bool readOnly = false,
+    bool disabled = false,
+    String clearLabel = 'Clear',
+    Widget? prefix,
+    Widget? suffix,
+  }) => ValueListenableBuilder<TextEditingValue>(
+    key: key,
+    valueListenable: controller,
+    child: child,
+    builder: (context, value, editor) {
+      final blocked = disabled || SdkFieldSet.disabledOf(context);
+      void clear() {
+        final state = focusNode.context
+            ?.findAncestorStateOfType<EditableTextState>();
+        if (state == null ||
+            state.widget.controller != controller ||
+            state.widget.readOnly)
+          return;
+        // Submit the edit through the editor so its formatters and onChanged run.
+        state.userUpdateTextEditingValue(
+          const TextEditingValue(selection: TextSelection.collapsed(offset: 0)),
+          null,
+        );
+      }
+
+      return _inputGroup(
+        node: focusNode,
+        disabled: blocked,
+        canClear: value.text.isNotEmpty && !blocked && !readOnly,
+        composing: () => controller.value.composing,
+        clear: clear,
+        clearLabel: clearLabel,
+        prefix: prefix,
+        suffix: suffix,
+        child: ExcludeFocus(
+          excluding: blocked,
+          child: IgnorePointer(ignoring: blocked, child: editor),
+        ),
+      );
+    },
+  );
+
   @override
   State<SdkInputGroup> createState() => _InputGroupState();
 }
@@ -375,56 +425,76 @@ class _InputGroupState extends State<SdkInputGroup> {
       controller: w.controller,
       builder: () {
         final canClear = w.controller.filled && !w.readOnly && !disabled;
-        void clear() {
-          w.controller.clear();
-          node.requestFocus();
-        }
-
-        return Focus(
-          canRequestFocus: false,
-          onKeyEvent: (_, event) {
-            if (event is! KeyDownEvent ||
-                event.logicalKey != LogicalKeyboardKey.escape ||
-                !canClear ||
-                !node.hasPrimaryFocus)
-              return KeyEventResult.ignored;
-            final composition = inputKey.currentState?.editor.value.composing;
-            if (composition != null &&
-                composition.isValid &&
-                !composition.isCollapsed)
-              return KeyEventResult.ignored;
-            clear();
-            return KeyEventResult.handled;
-          },
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            onTap: disabled ? null : node.requestFocus,
-            child: Row(
-              children: [
-                ?w.prefix,
-                Expanded(
-                  child: SdkInput(
-                    key: inputKey,
-                    label: w.label,
-                    controller: w.controller,
-                    focusNode: node,
-                    disabled: disabled,
-                    readOnly: w.readOnly,
-                    multiline: w.multiline,
-                  ),
-                ),
-                ?w.suffix,
-                if (canClear)
-                  SdkActionControl(
-                    button: true,
-                    activate: clear,
-                    child: Text(w.clearLabel),
-                  ),
-              ],
-            ),
+        return _inputGroup(
+          node: node,
+          disabled: disabled,
+          canClear: canClear,
+          composing: () =>
+              inputKey.currentState?.editor.value.composing ?? TextRange.empty,
+          clear: w.controller.clear,
+          clearLabel: w.clearLabel,
+          prefix: w.prefix,
+          suffix: w.suffix,
+          child: SdkInput(
+            key: inputKey,
+            label: w.label,
+            controller: w.controller,
+            focusNode: node,
+            disabled: disabled,
+            readOnly: w.readOnly,
+            multiline: w.multiline,
           ),
         );
       },
     );
   }
+}
+
+Widget _inputGroup({
+  required FocusNode node,
+  required bool disabled,
+  required bool canClear,
+  required TextRange Function() composing,
+  required VoidCallback clear,
+  required String clearLabel,
+  required Widget? prefix,
+  required Widget? suffix,
+  required Widget child,
+}) {
+  void activate() {
+    clear();
+    node.requestFocus();
+  }
+
+  return Focus(
+    canRequestFocus: false,
+    onKeyEvent: (_, event) {
+      if (event is! KeyDownEvent ||
+          event.logicalKey != LogicalKeyboardKey.escape ||
+          !canClear ||
+          !node.hasPrimaryFocus)
+        return KeyEventResult.ignored;
+      final range = composing();
+      if (range.isValid && !range.isCollapsed) return KeyEventResult.ignored;
+      activate();
+      return KeyEventResult.handled;
+    },
+    child: GestureDetector(
+      excludeFromSemantics: true,
+      onTap: disabled ? null : node.requestFocus,
+      child: Row(
+        children: [
+          ?prefix,
+          Expanded(child: child),
+          ?suffix,
+          if (canClear)
+            SdkActionControl(
+              button: true,
+              activate: activate,
+              child: Text(clearLabel),
+            ),
+        ],
+      ),
+    ),
+  );
 }

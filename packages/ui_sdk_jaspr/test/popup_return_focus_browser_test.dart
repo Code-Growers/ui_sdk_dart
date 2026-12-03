@@ -9,6 +9,65 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final isMenu in [false, true]) {
+    for (final sheet in [false, true]) {
+      testClient(
+        'menu and date picker return to a shadow control (menu=$isMenu, sheet=$sheet)',
+        (tester) async {
+          final menu = SdkMenuController(const [MenuEntry('one', 'One')]);
+          final date = DatePickerController(today: DateTime.utc(2026, 1, 1));
+          final destination = web.HTMLButtonElement();
+          web.HTMLElement? chosen;
+          final target = PopupFocusTarget.resolve(() => chosen);
+          final presentation = sheet
+              ? PopupPresentation.sheet
+              : PopupPresentation.popover;
+          tester.pumpComponent(
+            div([
+              div(id: 'outside', []),
+              if (isMenu)
+                SdkMenu(
+                  id: 'p',
+                  label: 'Options',
+                  controller: menu,
+                  presentation: presentation,
+                  finalFocusTarget: target,
+                )
+              else
+                SdkDatePicker(
+                  id: 'p',
+                  label: 'Date',
+                  controller: date,
+                  presentation: presentation,
+                  finalFocusTarget: target,
+                ),
+            ]),
+          );
+          await pumpEventQueue();
+          final outside =
+              web.document
+                  .getElementById('outside')!
+                  .attachShadow(web.ShadowRootInit(mode: 'open'))
+                ..appendChild(destination);
+          final trigger =
+              web.document.getElementById('p-trigger') as web.HTMLElement;
+          trigger.focus();
+          trigger.click();
+          await pumpEventQueue();
+          chosen = destination;
+          if (isMenu) {
+            expect(menu.open, isTrue);
+            menu.setOpen(false, reason: MenuReason.escape);
+          } else {
+            expect(date.isOpen, isTrue);
+            date.setOpen(false, reason: DatePopupReason.escapeKey);
+          }
+          await pumpEventQueue();
+          expect(outside.activeElement, destination);
+        },
+      );
+    }
+  }
   for (final moveFocus in [false, true]) {
     testClient(
       'a close action removes the newly focused row (focus moved=$moveFocus)',

@@ -1,4 +1,5 @@
 import 'popup_return_focus.dart';
+import 'popup_focus_target.dart';
 import 'part_styles.dart';
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
@@ -43,6 +44,7 @@ class ChoicePopup extends StatefulComponent {
     this.arrow,
     this.arrowPadding = 6,
     this.finalFocusSelector,
+    this.finalFocusTarget,
     this.initialFocus,
     this.align = PopupAlign.start,
   });
@@ -50,6 +52,7 @@ class ChoicePopup extends StatefulComponent {
   final String anchorId;
   final String? ownerId;
   final String? container, finalFocusSelector;
+  final PopupFocusTarget? finalFocusTarget;
   final Component? arrow;
   final double arrowPadding;
   final bool open, more, sheet, keepMounted;
@@ -280,6 +283,7 @@ class _ChoicePopup extends State<ChoicePopup> {
 
         final selector = component.finalFocusSelector;
         void returnFocus() => PopupFocusOrigin.restore(
+          resolveChosen: component.finalFocusTarget?.call,
           chosen: selector == null
               ? null
               : web.document.querySelector(selector) as web.HTMLElement?,

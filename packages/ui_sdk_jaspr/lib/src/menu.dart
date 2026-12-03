@@ -1,4 +1,5 @@
 import 'popup_return_focus.dart';
+import 'popup_focus_target.dart';
 import 'input_source.dart';
 import 'choice_indicator.dart';
 import 'dom_observation.dart'
@@ -64,6 +65,7 @@ class SdkMenu extends StatefulComponent {
     this.indicatorBuilder,
     this.keepIndicatorMounted = false,
     this.finalFocusSelector,
+    this.finalFocusTarget,
     this.shouldRestoreFocus,
   });
 
@@ -102,6 +104,7 @@ class SdkMenu extends StatefulComponent {
   final Component Function(MenuEntry item, bool active, bool checked)?
   itemBuilder;
   final String? finalFocusSelector;
+  final PopupFocusTarget? finalFocusTarget;
   final SdkMenuController controller;
   @override
   State<SdkMenu> createState() => _Menu();
@@ -308,6 +311,7 @@ class _Menu extends State<SdkMenu> {
         : web.document.querySelector(selector) as web.HTMLElement?;
     PopupFocusOrigin.restore(
       chosen: chosen,
+      resolveChosen: component.finalFocusTarget?.call,
       path: returnPath,
       fallback: web.document.getElementById(id) as web.HTMLElement?,
     );

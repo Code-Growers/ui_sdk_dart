@@ -1,4 +1,5 @@
 import 'popup_return_focus.dart';
+import 'popup_focus_target.dart';
 import 'dom_observation.dart' show nativeObservationSections;
 import 'dialog_layer.dart';
 import 'dom_tree.dart' show canUsePopupTrigger, pageLocale;
@@ -44,6 +45,7 @@ class SdkDatePicker extends StatefulComponent {
     this.arrow,
     this.arrowPadding = 6,
     this.finalFocusSelector,
+    this.finalFocusTarget,
     this.align = PopupAlign.start,
   }) : _triggerLabel = triggerLabel;
   final String? container;
@@ -58,6 +60,7 @@ class SdkDatePicker extends StatefulComponent {
   final double gap, alignOffset, collisionPadding, arrowPadding;
   final Component? arrow;
   final String? finalFocusSelector;
+  final PopupFocusTarget? finalFocusTarget;
   final web.HTMLElement? Function()? anchorElement;
   final PopupAlign align;
   final String? name, endName, form;
@@ -131,6 +134,7 @@ class _PickerState extends State<SdkDatePicker> {
       if (!mounted || c.isOpen) return;
       final selector = component.finalFocusSelector;
       PopupFocusOrigin.restore(
+        resolveChosen: component.finalFocusTarget?.call,
         chosen: selector == null
             ? null
             : web.document.querySelector(selector) as web.HTMLElement?,
@@ -337,6 +341,7 @@ class _PickerState extends State<SdkDatePicker> {
           arrow: component.arrow,
           arrowPadding: component.arrowPadding,
           finalFocusSelector: component.finalFocusSelector,
+          finalFocusTarget: component.finalFocusTarget,
           children: [
             div(
               id: '$id-popup',

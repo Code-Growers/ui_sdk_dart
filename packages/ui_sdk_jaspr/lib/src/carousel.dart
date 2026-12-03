@@ -263,16 +263,16 @@ class _Carousel extends State<SdkCarousel> {
   }
 
   void touchStart() {
-    if (!c.drag || c.disabled) return;
+    if (c.disabled) return;
     touching = true;
     restMissed = false;
-    c.pause(CarouselPause.drag, true);
+    c.pause(CarouselPause.touch, true);
   }
 
   void touchEnd(web.TouchEvent event) {
     if (!touching || event.touches.length != 0) return;
     touching = false;
-    c.pause(CarouselPause.drag, false);
+    c.pause(CarouselPause.touch, false);
     if (restMissed) onRest();
   }
 
@@ -431,7 +431,10 @@ class _Carousel extends State<SdkCarousel> {
           if ((e as web.PointerEvent).pointerType == 'mouse')
             c.pause(CarouselPause.hover, true);
         },
-        'pointerleave': (_) => c.pause(CarouselPause.hover, false),
+        'pointerleave': (e) {
+          if ((e as web.PointerEvent).pointerType == 'mouse')
+            c.pause(CarouselPause.hover, false);
+        },
         'focusin': (e) {
           if ((e.target as web.Element).matches(':focus-visible'))
             c.setPlaying(false, reason: CarouselReason.focus);

@@ -4,6 +4,47 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a stationary touch pauses rotation even with drag disabled and the last release resumes it',
+    (tester) async {
+      final c = CarouselController(
+        slideCount: 3,
+        drag: false,
+        playing: true,
+        interval: const Duration(milliseconds: 350),
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: SizedBox(
+              width: 200,
+              child: SdkCarousel(
+                label: 'Slides',
+                controller: c,
+                slideBuilder: (i) => Text('Slide $i'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final offset = tester.getCenter(find.byType(PageView));
+      final first = await tester.startGesture(offset);
+      final second = await tester.startGesture(offset + const Offset(10, 0));
+      await tester.pump(const Duration(seconds: 1));
+      expect((c.playing, c.paused, c.page), (true, true, 0));
+      await first.up();
+      await tester.pump(const Duration(seconds: 1));
+      expect((c.paused, c.page), (true, 0));
+      await second.cancel();
+      expect(c.paused, isFalse);
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(c.page, 1);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'only the final requested page completes and changing controllers cancels queued position updates',
     (tester) async {
       final results = <int>[], replacementResults = <int>[];

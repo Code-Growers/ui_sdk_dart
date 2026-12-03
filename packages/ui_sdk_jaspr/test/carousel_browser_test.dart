@@ -12,6 +12,40 @@ import 'package:universal_web/js_interop.dart';
 
 void main() {
   testClient(
+    'touch hold pauses autoplay with dragging disabled and releases only its own pause',
+    (tester) async {
+      final c = CarouselController(slideCount: 3, drag: false, playing: true);
+      tester.pumpComponent(
+        div(
+          attributes: {'style': 'width:200px'},
+          [
+            SdkCarousel(
+              id: 'holding',
+              label: 'Slides',
+              controller: c,
+              slideBuilder: (i) => .text('Slide $i'),
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final view = web.document.getElementById('holding-viewport')!;
+      c.pause(CarouselPause.offscreen, false);
+      c.pause(CarouselPause.hidden, false);
+      view.dispatchEvent(web.Event('touchstart'));
+      expect((c.playing, c.paused), (true, true));
+      c.pause(CarouselPause.drag, true);
+      final cancel = web.Event('touchcancel');
+      cancel.setProperty('touches'.toJS, <JSObject>[].toJS);
+      view.dispatchEvent(cancel);
+      expect(c.paused, isTrue);
+      c.pause(CarouselPause.drag, false);
+      expect(c.paused, isFalse);
+      c.setPlaying(false);
+    },
+  );
+
+  testClient(
     'only the final requested page completes and replacing the controller discards pending callbacks',
     (tester) async {
       final results = <int>[], replacementResults = <int>[];

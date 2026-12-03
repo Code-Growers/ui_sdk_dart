@@ -1,5 +1,6 @@
 import 'primitive.dart';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -41,6 +42,12 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   int pageRevision = 0;
   bool freeScroll = false;
   bool attached = false;
+  final touches = <int>{};
+  void endTouch(PointerEvent event) {
+    if (touches.remove(event.pointer) && touches.isEmpty)
+      c.pause(CarouselPause.touch, false);
+  }
+
   void measure() {
     if (!mounted ||
         !c.variableSize ||
@@ -180,6 +187,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     if (old.controller != c) {
       old.controller.removeListener(update);
       old.controller.detach();
+      touches.clear();
       final revision = ++pageRevision;
       lastPage = c.page;
       visibleCount = c.visibleSlideCount;
@@ -307,8 +315,14 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       container: true,
       label: widget.label,
       child: MouseRegion(
-        onEnter: (_) => c.pause(CarouselPause.hover, true),
-        onExit: (_) => c.pause(CarouselPause.hover, false),
+        onEnter: (event) {
+          if (event.kind == PointerDeviceKind.mouse)
+            c.pause(CarouselPause.hover, true);
+        },
+        onExit: (event) {
+          if (event.kind == PointerDeviceKind.mouse)
+            c.pause(CarouselPause.hover, false);
+        },
         child: Focus(
           onFocusChange: (focus) {
             if (focus &&
@@ -342,70 +356,80 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                   c.playing ? widget.stopLabel : widget.playLabel,
                   () => c.setPlaying(!c.playing),
                 ),
-              SizedBox(
-                height: widget.height,
-                child: c.variableSize
-                    ? measuredViewport()
-                    : NotificationListener<ScrollNotification>(
-                        onNotification: (n) {
-                          if (n is ScrollStartNotification &&
-                              n.dragDetails != null)
-                            c.pause(CarouselPause.drag, true);
-                          if (n is ScrollEndNotification) {
-                            final owner = c, revision = pageRevision;
-                            final next = pages.hasClients
-                                ? c.pageAfterScroll(
-                                    pages.offset,
-                                    pages.position.viewportDimension,
-                                  )
-                                : null;
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (!mounted || c != owner) return;
-                              c.pause(CarouselPause.drag, false);
-                              if (revision != pageRevision) return;
-                              if (next != null && next != c.page) {
-                                c.go(next, reason: CarouselReason.drag);
-                                position();
-                              }
-                            });
-                          }
-                          return false;
-                        },
-                        child: PageView.builder(
-                          controller: pages,
-                          scrollDirection: c.vertical
-                              ? Axis.vertical
-                              : Axis.horizontal,
-                          physics: c.drag
-                              ? null
-                              : const NeverScrollableScrollPhysics(),
-                          itemCount: c.pageCount,
-                          findChildIndexCallback: (key) =>
-                              key is ValueKey<int> && key.value < c.pageCount
-                              ? c.trackIndex(key.value)
-                              : null,
-                          itemBuilder: (_, physical) {
-                            final p = c.logicalIndex(physical);
-                            return Flex(
-                              key: ValueKey(p),
-                              direction: c.vertical
-                                  ? Axis.vertical
-                                  : Axis.horizontal,
-                              children: [
-                                for (final i in c.slidesOnPage(p))
-                                  Expanded(
-                                    child: Semantics(
-                                      container: true,
-                                      label:
-                                          '${c.visibleIndexOf(i) + 1} of ${c.visibleSlideCount}',
-                                      child: widget.slideBuilder(i),
-                                    ),
-                                  ),
-                              ],
-                            );
+              Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (event) {
+                  if (event.kind == PointerDeviceKind.touch &&
+                      touches.add(event.pointer))
+                    c.pause(CarouselPause.touch, true);
+                },
+                onPointerUp: endTouch,
+                onPointerCancel: endTouch,
+                child: SizedBox(
+                  height: widget.height,
+                  child: c.variableSize
+                      ? measuredViewport()
+                      : NotificationListener<ScrollNotification>(
+                          onNotification: (n) {
+                            if (n is ScrollStartNotification &&
+                                n.dragDetails != null)
+                              c.pause(CarouselPause.drag, true);
+                            if (n is ScrollEndNotification) {
+                              final owner = c, revision = pageRevision;
+                              final next = pages.hasClients
+                                  ? c.pageAfterScroll(
+                                      pages.offset,
+                                      pages.position.viewportDimension,
+                                    )
+                                  : null;
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (!mounted || c != owner) return;
+                                c.pause(CarouselPause.drag, false);
+                                if (revision != pageRevision) return;
+                                if (next != null && next != c.page) {
+                                  c.go(next, reason: CarouselReason.drag);
+                                  position();
+                                }
+                              });
+                            }
+                            return false;
                           },
+                          child: PageView.builder(
+                            controller: pages,
+                            scrollDirection: c.vertical
+                                ? Axis.vertical
+                                : Axis.horizontal,
+                            physics: c.drag
+                                ? null
+                                : const NeverScrollableScrollPhysics(),
+                            itemCount: c.pageCount,
+                            findChildIndexCallback: (key) =>
+                                key is ValueKey<int> && key.value < c.pageCount
+                                ? c.trackIndex(key.value)
+                                : null,
+                            itemBuilder: (_, physical) {
+                              final p = c.logicalIndex(physical);
+                              return Flex(
+                                key: ValueKey(p),
+                                direction: c.vertical
+                                    ? Axis.vertical
+                                    : Axis.horizontal,
+                                children: [
+                                  for (final i in c.slidesOnPage(p))
+                                    Expanded(
+                                      child: Semantics(
+                                        container: true,
+                                        label:
+                                            '${c.visibleIndexOf(i) + 1} of ${c.visibleSlideCount}',
+                                        child: widget.slideBuilder(i),
+                                      ),
+                                    ),
+                                ],
+                              );
+                            },
+                          ),
                         ),
-                      ),
+                ),
               ),
               Wrap(
                 spacing: 8,

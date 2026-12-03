@@ -1,12 +1,76 @@
 @TestOn('browser')
 library;
 
+import 'dart:js_interop_unsafe';
+
+import 'package:universal_web/js_interop.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  group('Firefox page search', () {
+    for (final accordion in [false, true]) {
+      testClient(
+        'finding hidden text opens its disclosure (accordion=$accordion)',
+        (tester) async {
+          const needle = 'Maple receipts are kept here';
+          final collapse = CollapsibleController();
+          final reasons = <Object>[];
+          final sections = AccordionController([
+            'data',
+            'other',
+          ], onChange: (change) => reasons.add(change.reason));
+          tester.pumpComponent(
+            accordion
+                ? SdkAccordion(
+                    id: 'browser-find',
+                    controller: sections,
+                    hiddenUntilFound: true,
+                    triggerBuilder: (v, _) => .text(v),
+                    panelBuilder: (v) =>
+                        .text(v == 'data' ? needle : 'Unrelated content'),
+                  )
+                : SdkCollapsible(
+                    id: 'browser-find',
+                    controller: collapse,
+                    hiddenUntilFound: true,
+                    onChange: (change) => reasons.add(change.reason),
+                    trigger: .text('Records'),
+                    content: .text(needle),
+                  ),
+          );
+          await pumpEventQueue();
+          final panel = web.document.getElementById(
+            accordion ? 'browser-find-data-panel' : 'browser-find',
+          )!;
+          expect(panel.getAttribute('hidden'), 'until-found');
+          expect(
+            web.window.callMethod<JSBoolean>('find'.toJS, needle.toJS).toDart,
+            true,
+          );
+          for (var i = 0; i < 80 && panel.hasAttribute('hidden'); i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+          }
+          expect(panel.hasAttribute('hidden'), false);
+          expect(
+            web.document
+                .querySelector('[aria-expanded]')!
+                .getAttribute('aria-expanded'),
+            'true',
+          );
+          expect(reasons, [
+            accordion
+                ? AccordionReason.findInPage
+                : DisclosureReason.findInPage,
+          ]);
+          if (accordion) expect(sections.value, ['data']);
+        },
+      );
+    }
+  }, testOn: 'firefox');
+
   testClient('a display utility cannot expose a hidden accordion panel', (
     tester,
   ) async {

@@ -93,7 +93,7 @@ class _PanelState extends State<DisclosurePanel> {
   int revision = 0;
   int? initialFrame;
   void Function()? cancelStartingFrame;
-  ({String height, String width})? exitSize;
+  ({String height, String width})? motionSize;
   ({int height, int width})? previousContent;
 
   bool ownerInert = false, exitInert = true;
@@ -209,7 +209,7 @@ class _PanelState extends State<DisclosurePanel> {
     showingMatch = component.open && matchPending;
     stopWatchingInert?.call();
     final panel = node.currentNode;
-    exitSize = null;
+    motionSize = null;
     previousContent = null;
     if (!component.open && panel != null) {
       if (panel.matches(':focus-within') ||
@@ -220,7 +220,7 @@ class _PanelState extends State<DisclosurePanel> {
           !old.attributes.containsKey('inert') && panel.hasAttribute('inert');
       exitInert = true;
       final style = web.window.getComputedStyle(panel);
-      exitSize = (height: style.height, width: style.width);
+      motionSize = (height: style.height, width: style.width);
       previousContent = (height: panel.scrollHeight, width: panel.scrollWidth);
     }
     changing = true;
@@ -234,15 +234,15 @@ class _PanelState extends State<DisclosurePanel> {
     if (panel != null) {
       // Children have reconciled. Keep an interrupted opening's visible size
       // unless this same update changed the content along that axis.
-      if (exitSize case final size? when !component.open) {
+      if (motionSize case final size? when !component.open) {
         final height = panel.scrollHeight, width = panel.scrollWidth;
-        exitSize = (
+        motionSize = (
           height: height == previousContent?.height
               ? size.height
               : '${height}px',
           width: width == previousContent?.width ? size.width : '${width}px',
         );
-        writeSize(panel, exitSize!.height, exitSize!.width);
+        writeSize(panel, motionSize!.height, motionSize!.width);
       }
       if (!component.open) watchExitInert(panel);
       if (showingMatch) {
@@ -250,7 +250,13 @@ class _PanelState extends State<DisclosurePanel> {
         writeSize(panel, 'auto', 'auto');
       } else {
         if (component.open && component.animateOnToggle) {
-          await startOpening(panel);
+          final painted = startOpening(panel);
+          motionSize = (
+            height: '${panel.scrollHeight}px',
+            width: '${panel.scrollWidth}px',
+          );
+          writeSize(panel, motionSize!.height, motionSize!.width);
+          await painted;
           if (!mounted || current != revision) return;
         }
         await waitForElementMotion(panel);
@@ -258,6 +264,9 @@ class _PanelState extends State<DisclosurePanel> {
     }
     if (!mounted || current != revision) return;
     stopWatchingInert?.call();
+    if (component.open && component.animateOnToggle && panel != null) {
+      writeSize(panel, 'auto', 'auto');
+    }
     setState(() => changing = false);
     component.onComplete?.call(component.open);
   }
@@ -293,6 +302,7 @@ class _PanelState extends State<DisclosurePanel> {
 
     if (observed != panel) {
       observer?.disconnect();
+      observer = null;
       hiddenObserver?.disconnect();
       observed = panel;
       hiddenObserver = web.MutationObserver(restoreHiddenState.toJS)
@@ -303,10 +313,15 @@ class _PanelState extends State<DisclosurePanel> {
             attributeFilter: ['hidden'.toJS].toJS,
           ),
         );
-      observer = web.ResizeObserver((() => measure()).toJS)..observe(panel);
     }
     restoreHiddenState();
-    measure();
+    if (component.animateOnToggle) {
+      observer?.disconnect();
+      observer = null;
+    } else {
+      observer ??= web.ResizeObserver((() => measure()).toJS)..observe(panel);
+      measure();
+    }
   }
 
   @override
@@ -325,13 +340,18 @@ class _PanelState extends State<DisclosurePanel> {
     if (kIsWeb) context.binding.addPostFrameCallback(observe);
     if (!w.open && !changing && !w.keepMounted && !w.hiddenUntilFound)
       return Component.fragment([]);
-    final size = changing ? exitSize : (height: '0px', width: '0px');
+    final size = switch ((changing, w.open, w.animateOnToggle)) {
+      (true, _, _) => motionSize,
+      (false, false, _) => (height: '0px', width: '0px'),
+      (false, true, true) => (height: 'auto', width: 'auto'),
+      _ => null,
+    };
     return div(
       id: w.id,
       key: node,
       attributes: {
         ...w.attributes,
-        if (!w.open && size != null)
+        if (size != null)
           'style':
               "${w.attributes['style'] ?? ''};--${w.slot}-height:${size.height};--${w.slot}-width:${size.width}",
         'data-slot': w.slot,

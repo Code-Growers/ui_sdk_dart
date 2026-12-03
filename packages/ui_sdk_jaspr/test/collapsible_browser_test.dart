@@ -18,6 +18,68 @@ void main() {
     expect(ready(), true);
   }
 
+  testClient(
+    'opening measures the panel, then releases both axes to follow its content',
+    (tester) async {
+      final c = CollapsibleController(), completed = <bool>[];
+      final css = web.HTMLStyleElement()
+        ..textContent = """
+      #fit {height:var(--collapsible-panel-height); width:var(--collapsible-panel-width); display:inline-block;
+            overflow:hidden; transition:height 10s linear, width 10s linear}
+      #fit[data-starting-style], #fit[data-ending-style] {height:0; width:0}
+    """;
+      web.document.head!.append(css);
+      addTearDown(() => css.remove());
+      tester.pumpComponent(
+        SdkCollapsible(
+          id: 'fit',
+          controller: c,
+          trigger: .text('Details'),
+          onOpenChangeComplete: completed.add,
+          content: div(
+            id: 'fit-body',
+            attributes: {'style': 'width:150px;height:80px'},
+            [],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      c.open();
+      await waitUntil(
+        () =>
+            web.document
+                .getElementById('fit')
+                ?.getAnimations()
+                .toDart
+                .isNotEmpty ==
+            true,
+      );
+      final el = web.document.getElementById('fit') as web.HTMLElement;
+      String size(String axis) =>
+          el.style.getPropertyValue('--collapsible-panel-$axis');
+      expect((size('width'), size('height')), ('150px', '80px'));
+      for (final animation in el.getAnimations().toDart) {
+        animation.finish();
+      }
+      await waitUntil(() => completed.isNotEmpty);
+      expect(completed, [true]);
+      expect((size('width'), size('height')), ('auto', 'auto'));
+      final body = web.document.getElementById('fit-body') as web.HTMLElement;
+      body.style
+        ..width = '170px'
+        ..height = '100px';
+      expect((el.offsetWidth, el.offsetHeight), (170, 100));
+      c.close();
+      await waitUntil(() => el.hasAttribute('data-ending-style'));
+      expect((size('width'), size('height')), ('170px', '100px'));
+      for (final animation in el.getAnimations().toDart) {
+        animation.finish();
+      }
+      await waitUntil(() => completed.length == 2);
+      expect(completed, [true, false]);
+    },
+  );
+
   for (final accordion in [false, true]) {
     testClient(
       'opening paints the starting style and reversing keeps the current opacity (accordion=$accordion)',
@@ -451,7 +513,8 @@ void main() {
         final el = web.document.getElementById('rows') as web.HTMLElement;
         String height() =>
             el.style.getPropertyValue('--collapsible-panel-height');
-        expect(height(), '56px');
+        expect(height(), 'auto');
+        expect(el.scrollHeight, 56);
         (web.document.getElementById('close-rows') as web.HTMLElement).click();
         await pumpEventQueue();
         expect(height(), '84px');

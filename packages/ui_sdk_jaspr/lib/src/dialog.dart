@@ -4,6 +4,7 @@ import 'dom_observation.dart'
 import 'observation_names.dart' show primitiveObservationName;
 import 'portal.dart';
 import 'dialog_layer.dart';
+import 'dialog_back.dart';
 import 'popup_focus.dart';
 import 'popup_return_focus.dart';
 import 'dom_tree.dart';
@@ -154,6 +155,26 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   late bool sheet = component.presentation == PopupPresentation.sheet;
   double? drag;
   static final _openDialogs = <_DialogState<dynamic, dynamic>>[];
+  static final _back = DialogBack();
+  static bool _backRequested = false;
+
+  static void syncBack() {
+    final top = _openDialogs.lastOrNull;
+    _back.update(top?.element, (event) => top?.requestBack(event));
+  }
+
+  void requestBack(web.Event event) {
+    if (_openDialogs.lastOrNull != this ||
+        _backRequested ||
+        _back.handledEscape) {
+      return;
+    }
+    // A native close request may reach several watchers in one browser task.
+    _backRequested = true;
+    Timer.run(() => _backRequested = false);
+    InputSource.run(event, () => c.close(reason: PopupReason.back));
+  }
+
   // Nested popups can claim keyboard events before they reach the window.
   static final dialogKey = ((web.KeyboardEvent event) {
     if (event.defaultPrevented || event.isComposing) return;
@@ -225,7 +246,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   }
 
   void unregisterOpenDialog() {
-    if (_openDialogs.remove(this) && _openDialogs.isEmpty) {
+    if (!_openDialogs.remove(this)) return;
+    syncBack();
+    if (_openDialogs.isEmpty) {
       web.window.removeEventListener('keydown', dialogKey);
     }
   }
@@ -301,6 +324,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         if (el.matches(':modal')) el.close();
         if (!el.open) el.show();
       }
+      syncBack();
       if (!opening) return;
       final selector =
           component.initialFocusSelector ??
@@ -666,7 +690,14 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               ),
             'cancel': (e) {
               e.preventDefault();
-              InputSource.run(e, () => c.close(reason: PopupReason.escapeKey));
+              if (_back.android && e.isTrusted) {
+                requestBack(e);
+              } else {
+                InputSource.run(
+                  e,
+                  () => c.close(reason: PopupReason.escapeKey),
+                );
+              }
             },
             'pointerdown': (e) => backdropDown = outside(e as web.MouseEvent),
             'click': (e) {

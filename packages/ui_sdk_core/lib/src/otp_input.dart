@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'controller.dart';
 import 'change_request.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
@@ -8,6 +10,12 @@ enum OtpReason { input, paste, undo, redo, reset, restore, imperative }
 
 typedef OtpSelection = ({int start, int end});
 typedef OtpSlot = ({String? character, bool active, bool caret});
+
+class _OtpDraft {
+  _OtpDraft(this.value, this.selection);
+  final String value;
+  OtpSelection selection;
+}
 
 class OtpController with ControllerNotifications {
   OtpController({
@@ -41,6 +49,11 @@ class OtpController with ControllerNotifications {
   bool get focused => _focused;
   bool get complete => value.length == length;
   OtpSelection get selection => _selection;
+  _OtpDraft? _draft;
+
+  /// The native editor keeps an accepted edit until the controlled owner renders.
+  String get editingValue => _draft?.value ?? value;
+  OtpSelection get editingSelection => _draft?.selection ?? selection;
   String get characterClass => customPattern != null
       ? '.'
       : switch (pattern) {
@@ -57,8 +70,11 @@ class OtpController with ControllerNotifications {
   String _clean(String input) => String.fromCharCodes(
     input.runes.where((r) => _accepts(String.fromCharCode(r))),
   ).split('').take(length).join();
-  OtpSelection get _end =>
-      (start: complete ? length - 1 : value.length, end: value.length);
+  OtpSelection _endFor(String code) => (
+    start: code.length == length ? length - 1 : code.length,
+    end: code.length,
+  );
+  OtpSelection get _end => _endFor(value);
   List<OtpSlot> get slots => List.generate(length, (i) {
     final active =
         focused &&
@@ -100,32 +116,40 @@ class OtpController with ControllerNotifications {
   }
 
   void select(int start, int end) {
-    final a = start.clamp(0, value.length), b = end.clamp(0, value.length);
+    final a = start.clamp(0, editingValue.length),
+        b = end.clamp(0, editingValue.length);
     final next = (start: a < b ? a : b, end: a > b ? a : b);
-    if (next == selection) return;
-    _selection = next;
+    if (next == editingSelection) return;
+    if (_draft case final draft?) {
+      draft.selection = next;
+      if (draft.value == value) _selection = next;
+    } else {
+      _selection = next;
+    }
     notifyListeners();
   }
 
   void pressSlot(int index) {
     if (disabled) return;
     focus();
-    select(index.clamp(0, _end.start), (index + 1).clamp(0, value.length));
+    final end = _endFor(editingValue);
+    select(index.clamp(0, end.start), (index + 1).clamp(0, end.end));
   }
 
   bool key(String key, {bool rtl = false}) {
-    final start = selection.start, end = selection.end;
+    final start = editingSelection.start, end = editingSelection.end;
+    final limit = _endFor(editingValue);
     final i = switch (key) {
       'Home' => 0,
-      'End' => _end.start,
+      'End' => limit.start,
       'ArrowLeft' when !rtl => start - (end - start <= 1 ? 1 : 0),
       'ArrowRight' when rtl => start - (end - start <= 1 ? 1 : 0),
       'ArrowRight' || 'ArrowLeft' => start + (end == start ? 0 : 1),
       _ => null,
     };
     if (i == null || disabled) return false;
-    final pos = i.clamp(0, _end.start);
-    select(pos, (pos + 1).clamp(0, value.length));
+    final pos = i.clamp(0, limit.start);
+    select(pos, (pos + 1).clamp(0, limit.end));
     return true;
   }
 
@@ -133,7 +157,8 @@ class OtpController with ControllerNotifications {
     final cleaned = _clean(next);
     if (cleaned == value) return;
     _value = cleaned;
-    _selection = _end;
+    final draft = _draft;
+    _selection = draft != null && draft.value == value ? draft.selection : _end;
     notifyListeners();
   });
 
@@ -170,15 +195,29 @@ class OtpController with ControllerNotifications {
     if (disabled ||
         readOnly ||
         text.length > length ||
-        !text.runes.every((r) => _accepts(String.fromCharCode(r))))
+        !text.runes.every((r) => _accepts(String.fromCharCode(r)))) {
+      _draft = null;
       return false;
-    final changed = _write(text, reason);
-    if (changed && value == text) {
-      final i = caret.clamp(0, _end.start);
-      // Typing after deletion inserts into the gap instead of overwriting its neighbor.
-      select(i, deleting ? i : (i + 1).clamp(0, value.length));
     }
-    return changed;
+    final previous = value;
+    final changed = _write(text, reason);
+    _draft = null;
+    if (!changed) return false;
+    final i = caret.clamp(0, _endFor(text).start);
+    // A deletion leaves a gap for the replacement digit.
+    final end = deleting ? i : (i + 1).clamp(0, text.length);
+    if (value == text) {
+      select(i, end);
+    } else if (controlled && value == previous) {
+      final draft = _OtpDraft(text, (start: i, end: end));
+      _draft = draft;
+      scheduleMicrotask(() {
+        if (!identical(_draft, draft)) return;
+        _draft = null;
+        notifyListeners();
+      });
+    }
+    return true;
   }
 
   static final _spaces = RegExp(r'[\s\u00a0\-\u2010-\u2015]'),
@@ -209,10 +248,16 @@ class OtpController with ControllerNotifications {
     if (code == null) return null;
     final all = code.length >= length
         ? code
-        : value.replaceRange(selection.start, selection.end, code);
+        : editingValue.replaceRange(
+            editingSelection.start,
+            editingSelection.end,
+            code,
+          );
     return (
       value: all.substring(0, all.length.clamp(0, length)),
-      caret: code.length >= length ? length : selection.start + code.length,
+      caret: code.length >= length
+          ? length
+          : editingSelection.start + code.length,
     );
   }
 

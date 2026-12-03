@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
@@ -7,6 +9,57 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'a controlled OTP keeps its native draft for an asynchronous owner',
+    (tester) async {
+      late final OtpController c;
+      var echo = true;
+      c = OtpController(
+        initial: '12345',
+        controlled: true,
+        onChange: (change) {
+          if (echo) scheduleMicrotask(() => c.syncValue(change.value));
+        },
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => Center(
+            child: SdkOtpInput(controller: c, label: 'Code'),
+          ),
+        ),
+      );
+      final finder = find.byType(EditableText);
+      await tester.showKeyboard(finder);
+      c.pressSlot(1);
+      final editor = tester.widget<EditableText>(finder).controller;
+      editor.value = const TextEditingValue(
+        text: '18345',
+        selection: TextSelection.collapsed(offset: 2),
+      );
+      expect(c.value, '12345');
+      expect(editor.text, '18345');
+      expect(
+        editor.selection,
+        const TextSelection(baseOffset: 2, extentOffset: 3),
+      );
+      await tester.pump();
+      expect(c.value, '18345');
+      echo = false;
+      editor.value = const TextEditingValue(
+        text: '18945',
+        selection: TextSelection.collapsed(offset: 3),
+      );
+      expect(editor.text, '18945');
+      await tester.pump();
+      expect(editor.text, '18345');
+      expect(
+        editor.selection,
+        const TextSelection(baseOffset: 2, extentOffset: 3),
+      );
+    },
+  );
+
   testWidgets(
     'typing after deleting a middle OTP digit inserts before its neighbor',
     (tester) async {

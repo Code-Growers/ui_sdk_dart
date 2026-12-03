@@ -104,7 +104,7 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
   void sync() {
     final input = el;
     if (input == null || composing) return;
-    if (input.value != c.value) input.value = c.value;
+    if (input.value != c.editingValue) input.value = c.editingValue;
     final pattern = validationPattern(input.validity.tooShort);
     if (input.getAttribute('pattern') != pattern) {
       if (pattern == null) {
@@ -114,9 +114,9 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
       }
     }
     if (c.focused &&
-        (input.selectionStart != c.selection.start ||
-            input.selectionEnd != c.selection.end))
-      input.setSelectionRange(c.selection.start, c.selection.end);
+        (input.selectionStart != c.editingSelection.start ||
+            input.selectionEnd != c.editingSelection.end))
+      input.setSelectionRange(c.editingSelection.start, c.editingSelection.end);
   }
 
   void refresh() {
@@ -144,7 +144,7 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
       return;
     }
     final text = input.value;
-    if (text != c.value &&
+    if (text != c.editingValue &&
         !c.edit(
           text,
           input.selectionStart ?? text.length,
@@ -166,7 +166,7 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
     if (input == null || input.matches(':disabled,[readonly]')) return;
     read();
     final next = c.insertion(text);
-    if (next == null || next.value == c.value) return;
+    if (next == null || next.value == c.editingValue) return;
     var handled = false;
     acceptInsertion = () {
       if (handled) return;
@@ -346,7 +346,7 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
           id: w.id,
           type: InputType.text,
           name: w.name,
-          value: c.value,
+          value: c.editingValue,
           disabled: c.disabled,
           attributes: {
             'aria-label': w.label,

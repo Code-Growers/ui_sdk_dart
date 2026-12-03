@@ -1,7 +1,32 @@
+import 'dart:async';
+
 import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'rapid accepted edits retain their caret through an asynchronous owner echo',
+    () async {
+      late final OtpController c;
+      c = OtpController(
+        initial: '12345',
+        controlled: true,
+        onChange: (change) =>
+            scheduleMicrotask(() => c.syncValue(change.value)),
+      );
+      c.pressSlot(1);
+      expect(c.insert('8'), true);
+      expect(c.value, '12345');
+      expect(c.editingValue, '18345');
+      expect(c.editingSelection, (start: 2, end: 3));
+      expect(c.insert('9'), true);
+      expect(c.editingValue, '18945');
+      await Future<void>.delayed(Duration.zero);
+      expect(c.value, '18945');
+      expect(c.selection, (start: 3, end: 4));
+    },
+  );
+
   test('group boundaries preserve contiguous logical slot indexes', () {
     final c = OtpController();
     expect(c.slotGroups([]), [(start: 0, end: 6)]);

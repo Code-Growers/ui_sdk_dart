@@ -1,6 +1,8 @@
 @TestOn('browser')
 library;
 
+import 'dart:async';
+
 import 'dart:js_interop_unsafe';
 
 import 'package:universal_web/js_interop.dart';
@@ -20,6 +22,42 @@ void main() {
     event.setProperty('clipboardData'.toJS, data);
     input.dispatchEvent(event);
   }
+
+  testClient('controlled typing keeps the draft until its owner responds', (
+    tester,
+  ) async {
+    late final OtpController c;
+    var echo = true;
+    c = OtpController(
+      initial: '12345',
+      controlled: true,
+      onChange: (change) {
+        if (echo) scheduleMicrotask(() => c.syncValue(change.value));
+      },
+    );
+    tester.pumpComponent(
+      SdkOtpInput(id: 'async-code', label: 'Code', controller: c),
+    );
+    await pumpEventQueue();
+    final input =
+        web.document.getElementById('async-code') as web.HTMLInputElement;
+    input.focus();
+    if (!web.document.hasFocus()) input.dispatchEvent(web.FocusEvent('focus'));
+    c.pressSlot(1);
+    expect(web.document.execCommand('insertText', false, '8'), true);
+    expect(c.value, '12345');
+    expect(input.value, '18345');
+    expect((input.selectionStart, input.selectionEnd), (2, 3));
+    await pumpEventQueue();
+    expect(c.value, '18345');
+    expect((input.selectionStart, input.selectionEnd), (2, 3));
+    echo = false;
+    expect(web.document.execCommand('insertText', false, '9'), true);
+    expect(input.value, '18945');
+    await pumpEventQueue();
+    expect(input.value, '18345');
+    expect((input.selectionStart, input.selectionEnd), (2, 3));
+  });
 
   testClient('regrouping a focused code keeps the editor and selected digit', (
     tester,

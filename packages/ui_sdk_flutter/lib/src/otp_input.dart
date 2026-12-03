@@ -112,10 +112,10 @@ class _OtpState extends State<SdkOtpInput>
         formState.didChange(c.value);
       }
       editor.value = TextEditingValue(
-        text: c.value,
+        text: c.editingValue,
         selection: TextSelection(
-          baseOffset: c.selection.start,
-          extentOffset: c.selection.end,
+          baseOffset: c.editingSelection.start,
+          extentOffset: c.editingSelection.end,
         ),
       );
     } finally {
@@ -135,13 +135,13 @@ class _OtpState extends State<SdkOtpInput>
     writing = true;
     try {
       final edit = editor.value;
-      if (edit.text != c.value) {
+      if (edit.text != c.editingValue) {
         final reason = Zone.current[reasonKey] as OtpReason? ?? OtpReason.input;
         if (reason == OtpReason.undo || reason == OtpReason.redo) {
           c.edit(edit.text, edit.selection.extentOffset, reason: reason);
         } else {
-          final prefix = c.value.substring(0, c.selection.start);
-          final suffix = c.value.substring(c.selection.end);
+          final prefix = c.editingValue.substring(0, c.editingSelection.start);
+          final suffix = c.editingValue.substring(c.editingSelection.end);
           if (edit.text.startsWith(prefix) &&
               edit.text.endsWith(suffix) &&
               edit.text.length > prefix.length + suffix.length) {
@@ -163,7 +163,7 @@ class _OtpState extends State<SdkOtpInput>
                 reason: reason,
                 deleting:
                     reason == OtpReason.input &&
-                    edit.text.length < c.value.length &&
+                    edit.text.length < c.editingValue.length &&
                     edit.selection.isCollapsed,
               );
             }

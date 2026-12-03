@@ -417,18 +417,27 @@ void main() {
     );
   }
 
-  for (final family in ['menu', 'dialog', 'nonmodal dialog', 'popover']) {
+  for (final family in [
+    'menu',
+    'dialog',
+    'nonmodal dialog',
+    'popover',
+    'date picker',
+  ]) {
     for (final openNext in [false, true]) {
       testWidgets('owner close uses current focus unless a second popup opens '
           '($family, next=$openNext)', (tester) async {
         final first = PopoverController<void, void>(controlledOpen: false);
         final second = PopoverController<void, void>();
+        final picker = DatePickerController(controlledOpen: false);
         final menu = SdkMenuController(const [
           MenuEntry('one', 'First option'),
         ], controlledOpen: false);
         void sync(bool open) {
           if (family == 'menu') {
             menu.syncOpen(open);
+          } else if (family == 'date picker') {
+            picker.syncOpen(open);
           } else {
             first.syncOpen(open);
           }
@@ -453,7 +462,13 @@ void main() {
                     children: [
                       Focus(focusNode: old, child: const Text('Old')),
                       Focus(focusNode: updated, child: const Text('Updated')),
-                      if (family == 'menu')
+                      if (family == 'date picker')
+                        SdkDatePicker(
+                          label: 'Day',
+                          controller: picker,
+                          finalFocus: destination,
+                        )
+                      else if (family == 'menu')
                         SdkMenu(
                           label: 'Menu',
                           controller: menu,
@@ -498,6 +513,8 @@ void main() {
         await tester.pumpAndSettle();
         if (family == 'menu') {
           expect(find.text('First option'), findsOneWidget);
+        } else if (family == 'date picker') {
+          expect(find.byType(SdkCalendar), findsOneWidget);
         } else {
           expect(inside.hasPrimaryFocus, isTrue);
         }

@@ -66,7 +66,7 @@ class _PickerState extends State<SdkDatePicker> {
   bool sheetActive = false;
   final editors = <TextEditingController>[], nodes = <FocusNode>[];
   DatePickerController get c => widget.controller;
-  bool outside = false, resetting = false;
+  bool resetting = false;
   final returnPath = PopupReturnPath();
   final formKey = GlobalKey<FormFieldState<List<DateTime>>>();
   void attach() {
@@ -125,13 +125,34 @@ class _PickerState extends State<SdkDatePicker> {
       returnPath.close();
       portal.hide();
       completeDisclosure(false);
-      if (!outside && (hadFocus || widget.finalFocus != null)) {
+      final reason = c.lastOpenReason;
+      if ((!sheetActive && reason == DatePopupReason.outsidePress) ||
+          reason == DatePopupReason.focusOut)
+        return;
+      void restore() {
+        if (!hadFocus && widget.finalFocus == null) return;
         returnPopupFocus(
           [widget.finalFocus],
           path: returnPath,
           exclude: popup,
           fallback: trigger,
         );
+      }
+
+      if (reason == DatePopupReason.imperative) {
+        final owner = c,
+            revision = disclosureRevision,
+            order = PopupFocusOrder.current;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              owner == c &&
+              revision == disclosureRevision &&
+              !c.isOpen &&
+              order == PopupFocusOrder.current)
+            restore();
+        });
+      } else {
+        restore();
       }
     }
   }
@@ -261,12 +282,7 @@ class _PickerState extends State<SdkDatePicker> {
             groupId: this,
             onTapOutside: (_) {
               if (!c.isOpen || sheetActive) return;
-              outside = true;
-              try {
-                c.setOpen(false, reason: DatePopupReason.outsidePress);
-              } finally {
-                outside = false;
-              }
+              c.setOpen(false, reason: DatePopupReason.outsidePress);
             },
             child: OverlayPortal.overlayChildLayoutBuilder(
               controller: portal,

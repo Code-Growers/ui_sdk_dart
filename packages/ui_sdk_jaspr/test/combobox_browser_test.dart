@@ -167,6 +167,19 @@ void main() {
       );
       await size(300, 3);
       expect(overflow.hidden, true);
+      web.PointerEvent pointer() => web.PointerEvent(
+        'pointerdown',
+        web.PointerEventInit(bubbles: true, cancelable: true),
+      );
+      final chip = toolbar.querySelector('[data-value]') as web.HTMLElement;
+      chip.focus();
+      chip.dispatchEvent(pointer());
+      expect(web.document.activeElement, chip);
+      final blank = pointer();
+      toolbar.dispatchEvent(blank);
+      expect(blank.defaultPrevented, true);
+      expect(web.document.activeElement, editor);
+      expect(c.isOpen, false);
       await size(220, 2);
       expect(overflow.textContent, 'Charlie');
       expect(web.FormData(outer).getAll('tags').toDart.length, 3);

@@ -822,6 +822,15 @@ class _ChipToolbarState extends State<_ChipToolbar> {
         'aria-label': component.label ?? field.$1 ?? component.fieldLabel,
         if (ids != null) 'aria-labelledby': ids,
       },
+      events: {
+        'pointerdown': (event) {
+          if (event.target != event.currentTarget) return;
+          event.preventDefault();
+          component.editor.currentNode?.focus(
+            web.FocusOptions(preventScroll: true),
+          );
+        },
+      },
       [
         for (final (index, option) in component.options.indexed)
           component.buildChip(option, index >= count),

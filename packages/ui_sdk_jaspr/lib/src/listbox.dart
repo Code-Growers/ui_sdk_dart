@@ -1,4 +1,5 @@
 import 'option_groups.dart';
+import 'list_option_reveal.dart';
 import 'dom_tree.dart' show elementInTree, typeaheadLabel;
 import 'dart:async';
 import 'package:universal_web/js_interop.dart';
@@ -58,6 +59,25 @@ class _ListboxState extends State<SdkListbox> {
     super.dispose();
   }
 
+  bool initialRowShown = false;
+  void revealInitialRow() {
+    final root = list.currentNode, c = component.controller;
+    if (initialRowShown || root == null || c.options.isEmpty) return;
+    final value = c.value.firstOrNull;
+    if (component.keepInView && value != null) {
+      final row = elementInTree(root, optionId(value)) as web.HTMLElement?;
+      if (row == null) return;
+      revealListOption(row, root, horizontal: component.horizontal);
+    }
+    initialRowShown = true;
+  }
+
+  @override
+  void didUpdateComponent(SdkListbox old) {
+    super.didUpdateComponent(old);
+    if (old.controller != component.controller) initialRowShown = false;
+  }
+
   final clock = Stopwatch()..start();
   String optionId(String value) =>
       '${component.id}-${Uri.encodeComponent(value)}';
@@ -112,7 +132,9 @@ class _ListboxState extends State<SdkListbox> {
       builder: () {
         if (kIsWeb)
           context.binding.addPostFrameCallback(() {
+            if (!mounted) return;
             proxy.currentNode?.checked = c.value.isNotEmpty;
+            revealInitialRow();
           });
         return div([
           div(
@@ -165,18 +187,20 @@ class _ListboxState extends State<SdkListbox> {
                   k.preventDefault();
                   k.stopPropagation();
                   if (c.active case final active?) {
-                    final item = web.document.getElementById(optionId(active));
-                    if (!component.virtualFocus)
-                      (item as web.HTMLElement?)?.focus(
-                        web.FocusOptions(preventScroll: true),
-                      );
-                    if (component.keepInView)
-                      item?.scrollIntoView(
-                        web.ScrollIntoViewOptions(
-                          block: 'nearest',
-                          inline: 'nearest',
-                        ),
-                      );
+                    final item = elementInTree(
+                      node,
+                      optionId(active),
+                    ) as web.HTMLElement?;
+                    if (item != null) {
+                      if (!component.virtualFocus)
+                        item.focus(web.FocusOptions(preventScroll: true));
+                      if (component.keepInView)
+                        revealListOption(
+                          item,
+                          node,
+                          horizontal: component.horizontal,
+                        );
+                    }
                   }
                 }
               },

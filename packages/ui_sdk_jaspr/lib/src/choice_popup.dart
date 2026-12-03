@@ -1,5 +1,6 @@
 import 'popup_return_focus.dart';
 import 'part_styles.dart';
+import 'list_option_reveal.dart';
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
 import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
@@ -272,37 +273,7 @@ class _ChoicePopup extends State<ChoicePopup> {
       shownOption = null;
       return;
     }
-    // Stop at the panel. Scrolling the document would move the editor and anchor.
-    for (var el = row.parentElement; el != null; el = el.parentElement) {
-      final style = web.window.getComputedStyle(el);
-      if (el.isA<web.HTMLElement>() &&
-          (style.overflowY == 'auto' || style.overflowY == 'scroll') &&
-          el.scrollHeight > el.clientHeight) {
-        final box = el.getBoundingClientRect();
-        if (box.height <= 0) return;
-        final height = (el as web.HTMLElement).offsetHeight;
-        final scale = (height - box.height).abs() > 0.5
-            ? height / box.height
-            : 1.0;
-        final top =
-            (row.getBoundingClientRect().top - box.top) * scale -
-            el.clientTop +
-            el.scrollTop;
-        final before =
-            double.tryParse(style.scrollPaddingTop.replaceAll('px', '')) ?? 0;
-        final after =
-            double.tryParse(style.scrollPaddingBottom.replaceAll('px', '')) ??
-            0;
-        if (top - before < el.scrollTop) {
-          el.scrollTop = top - before;
-        } else if (top + row.offsetHeight + after >
-            el.scrollTop + el.clientHeight) {
-          el.scrollTop = top + row.offsetHeight + after - el.clientHeight;
-        }
-        break;
-      }
-      if (el == panel) break;
-    }
+    revealListOption(row, panel!);
     shownOption = row;
   }
 

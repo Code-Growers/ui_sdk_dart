@@ -7,6 +7,85 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final horizontal in [false, true]) {
+    for (final keep in [false, true]) {
+      testClient(
+        'initial and keyboard reveal stay inside the list (horizontal=$horizontal, keep=$keep)',
+        (tester) async {
+          final style =
+              web.document.createElement('style') as web.HTMLStyleElement;
+          style.textContent = horizontal
+              ? '#choices {display:flex;direction:rtl;width:150px;overflow-x:auto;scroll-padding:4px} #choices > [role=option] {flex:none;width:50px}'
+              : '#choices {height:90px;overflow-y:auto;scroll-padding:4px} #choices [role=option] {height:26px}';
+          web.document.head!.append(style);
+          addTearDown(() => style.remove());
+          final c = ListboxController(
+            [for (var i = 0; i < 50; i++) SelectOption('$i', 'Item $i')],
+            initial: ['35'],
+          );
+          tester.pumpComponent(
+            div(
+              id: 'page',
+              attributes: {'style': 'height:150px;overflow:auto'},
+              [
+                div(attributes: {'style': 'height:300px'}, []),
+                SdkListbox(
+                  id: 'choices',
+                  label: 'Choices',
+                  controller: c,
+                  horizontal: horizontal,
+                  keepInView: keep,
+                  virtualFocus: true,
+                ),
+              ],
+            ),
+          );
+          await pumpEventQueue();
+          final root =
+              web.document.getElementById('choices') as web.HTMLElement;
+          final page = web.document.getElementById('page') as web.HTMLElement;
+          num offset() => horizontal ? root.scrollLeft.abs() : root.scrollTop;
+          void check(String id) {
+            expect(page.scrollTop, 0);
+            final row = web.document
+                .getElementById('choices-$id')!
+                .getBoundingClientRect();
+            final box = root.getBoundingClientRect();
+            if (horizontal) {
+              expect(
+                row.left >= box.left - 1 && row.right <= box.right + 1,
+                keep,
+              );
+            } else {
+              expect(
+                row.top >= box.top - 1 && row.bottom <= box.bottom + 1,
+                keep,
+              );
+            }
+          }
+
+          check('35');
+          expect(web.document.activeElement, isNot(root));
+          expect(offset() > 0, keep);
+          void press(String key) => root.dispatchEvent(
+            web.KeyboardEvent(
+              'keydown',
+              web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+            ),
+          );
+          press('End');
+          await pumpEventQueue();
+          expect(c.active, '49');
+          check('49');
+          press('Home');
+          await pumpEventQueue();
+          expect(offset(), 0);
+          expect(page.scrollTop, 0);
+        },
+      );
+    }
+  }
+
   testClient(
     'typing searches visible option content and ignores keys from nested listboxes',
     (tester) async {

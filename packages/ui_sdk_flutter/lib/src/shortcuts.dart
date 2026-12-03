@@ -6,7 +6,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 /// Marks a modal focus region that shares its Navigator route with the page.
 class ShortcutLayer extends InheritedWidget {
   const ShortcutLayer({required this.owner, required super.child});
-  final Object owner;
+  final Object? owner;
   @override
   bool updateShouldNotify(ShortcutLayer old) => old.owner != owner;
 }

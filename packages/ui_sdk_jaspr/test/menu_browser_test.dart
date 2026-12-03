@@ -9,6 +9,75 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final presentation in [
+    PopupPresentation.popover,
+    PopupPresentation.sheet,
+  ]) {
+    testClient(
+      'kept ${presentation.name} menu content preserves its editor while hidden',
+      (tester) async {
+        final c = SdkMenuController(const [
+          MenuEntry('draft', 'Draft'),
+          MenuEntry(
+            'sub',
+            'Options',
+            kind: MenuEntryKind.submenu,
+            children: [MenuEntry('child', 'Option')],
+          ),
+        ]);
+        tester.pumpComponent(
+          SdkMenu(
+            id: 'kept',
+            label: 'Tools',
+            controller: c,
+            presentation: presentation,
+            keepMounted: true,
+            itemBuilder: (entry, _, _) =>
+                entry.id == 'draft' ? input(id: 'draft') : .text(entry.label),
+          ),
+        );
+        await pumpEventQueue();
+        final editor =
+            web.document.getElementById('draft') as web.HTMLInputElement;
+        final panel = web.document.getElementById('kept-popup')!;
+        final trigger =
+            web.document.getElementById('kept-trigger') as web.HTMLElement;
+        expect(panel.hasAttribute('hidden'), isTrue);
+        trigger.focus();
+        editor.focus();
+        expect(web.document.activeElement, trigger);
+        trigger.click();
+        await pumpEventQueue();
+        expect(panel.hasAttribute('hidden'), isFalse);
+        editor.value = 'in progress';
+        (web.document.getElementById('kept-entry-sub') as web.HTMLElement)
+            .click();
+        await pumpEventQueue();
+        expect(c.path, ['sub']);
+        expect(
+          panel.hasAttribute('hidden'),
+          presentation == PopupPresentation.sheet,
+        );
+        expect(web.document.getElementById('draft'), editor);
+        c.back();
+        await pumpEventQueue();
+        editor.focus();
+        c.setOpen(false);
+        await pumpEventQueue();
+        expect(panel.hasAttribute('inert'), isTrue);
+        expect(panel.hasAttribute('hidden'), isTrue);
+        expect(web.document.querySelector(':modal'), isNull);
+        editor.focus();
+        expect(web.document.activeElement, trigger);
+        trigger.click();
+        await pumpEventQueue();
+        expect(web.document.getElementById('draft'), editor);
+        expect(editor.value, 'in progress');
+        expect(panel.hasAttribute('inert'), isFalse);
+      },
+    );
+  }
+
   testClient(
     'crossing a sibling on the way to a submenu keeps the child panel open',
     (tester) async {

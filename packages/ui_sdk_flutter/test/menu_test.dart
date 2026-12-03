@@ -7,6 +7,79 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final presentation in [
+    PopupPresentation.popover,
+    PopupPresentation.sheet,
+  ]) {
+    testWidgets(
+      'kept ${presentation.name} menu preserves custom state across close and reopen',
+      (tester) async {
+        final c = SdkMenuController(const [
+          MenuEntry('draft', 'Draft'),
+          MenuEntry(
+            'sub',
+            'Options',
+            kind: MenuEntryKind.submenu,
+            children: [MenuEntry('child', 'Option')],
+          ),
+        ]);
+        final focus = FocusNode();
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Center(
+                child: SdkMenu(
+                  label: 'Tools',
+                  controller: c,
+                  presentation: presentation,
+                  keepMounted: true,
+                  itemBuilder: (entry, _, _) => entry.id == 'draft'
+                      ? Focus(focusNode: focus, child: const Text('Draft'))
+                      : Text(entry.label),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final all = find.text('Draft', skipOffstage: false);
+        final element = tester.element(all);
+        expect(find.text('Draft'), findsNothing);
+        expect(focus.canRequestFocus, isFalse);
+        await tester.tap(find.text('Tools'));
+        await tester.pumpAndSettle();
+        expect(tester.element(find.text('Draft')), same(element));
+        await tester.tap(find.text('Options'));
+        await tester.pumpAndSettle();
+        expect(c.path, ['sub']);
+        expect(find.text('Option'), findsOneWidget);
+        expect(tester.element(all), same(element));
+        expect(
+          focus.canRequestFocus,
+          presentation == PopupPresentation.popover,
+        );
+        c.back();
+        await tester.pumpAndSettle();
+        focus.requestFocus();
+        await tester.pump();
+        expect(focus.hasFocus, isTrue);
+        c.setOpen(false);
+        await tester.pumpAndSettle();
+        expect(find.text('Draft'), findsNothing);
+        expect(focus.canRequestFocus, isFalse);
+        expect(focus.hasFocus, isFalse);
+        expect(tester.element(all), same(element));
+        await tester.tap(find.text('Tools'));
+        await tester.pumpAndSettle();
+        expect(tester.element(find.text('Draft')), same(element));
+        await tester.pumpWidget(const SizedBox());
+        focus.dispose();
+        c.dispose();
+      },
+    );
+  }
+
   testWidgets(
     'a hovering pointer can highlight a sheet row without opening its submenu',
     (tester) async {

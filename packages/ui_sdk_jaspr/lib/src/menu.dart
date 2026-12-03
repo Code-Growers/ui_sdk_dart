@@ -31,6 +31,7 @@ class SdkMenu extends StatefulComponent {
     this.triggerTabIndex = 0,
     this.verticalBar = false,
     this.contextTrigger = false,
+    this.keepMounted = false,
     this.presentation = PopupPresentation.popover,
     this.pendingAnnouncement = 'Loading',
     this.modality,
@@ -48,6 +49,9 @@ class SdkMenu extends StatefulComponent {
     this.finalFocusSelector,
     this.shouldRestoreFocus,
   });
+
+  /// Keeps the root menu content mounted while closed.
+  final bool keepMounted;
   final bool Function()? shouldRestoreFocus;
   final void Function(bool open)? onOpenChangeComplete;
   final String? container;
@@ -167,6 +171,7 @@ class _Menu extends State<SdkMenu> {
   bool get groupHasOpenMenu =>
       modalGroup?.querySelector('[data-slot=menu-root][data-open]') != null;
   final scrollLock = DocumentScrollLock();
+  final rootPanelKey = GlobalKey();
   List<Component> visiblePanels = const [];
   bool exiting = false;
   int revision = 0;
@@ -395,7 +400,7 @@ class _Menu extends State<SdkMenu> {
     super.initState();
     pointer = MenuPointer(c);
     wasOpen = c.open;
-    if (wasOpen) resolvePresentation();
+    if (wasOpen || component.keepMounted) resolvePresentation();
     c.addListener(update);
     if (kIsWeb) {
       bindTriggerKey();
@@ -514,7 +519,7 @@ class _Menu extends State<SdkMenu> {
       primaryTrigger: agentTrigger,
       triggerOwner: component.id,
     );
-    if (c.open) visiblePanels = contents();
+    if (c.open || component.keepMounted && !exiting) visiblePanels = contents();
     return div(
       key: observationRoot,
       id: component.id,
@@ -596,7 +601,7 @@ class _Menu extends State<SdkMenu> {
           container: component.container,
           onMount: position,
           child: Component.fragment([
-            if (c.open || exiting)
+            if (c.open || exiting || component.keepMounted)
               if (modality == MenuModality.modal)
                 Component.element(
                   tag: 'dialog',
@@ -635,23 +640,26 @@ class _Menu extends State<SdkMenu> {
   }
 
   List<Component> contents() => [
-    for (var depth = sheet ? c.path.length : 0; depth <= c.path.length; depth++)
-      _MenuPanelName(
-        key: ValueKey(popupId(depth)),
-        label: component.contentLabel?.call(depth),
-        trigger: depth == 0
-            ? (component.contextTrigger && activeId == triggerId
-                  ? null
-                  : activeId)
-            : (sheet ? null : entryId(c.path[depth - 1])),
-        fallback: depth == 0
-            ? component.label
-            : c
-                  .itemsAt(depth - 1)
-                  .firstWhere((item) => item.id == c.path[depth - 1])
-                  .label,
-        builder: (node, name) => panel(depth, node, name),
-      ),
+    for (var depth = 0; depth <= c.path.length; depth++)
+      if (!sheet ||
+          depth == c.path.length ||
+          depth == 0 && component.keepMounted)
+        _MenuPanelName(
+          key: depth == 0 ? rootPanelKey : ValueKey(popupId(depth)),
+          label: component.contentLabel?.call(depth),
+          trigger: depth == 0
+              ? (component.contextTrigger && activeId == triggerId
+                    ? null
+                    : activeId)
+              : (sheet ? null : entryId(c.path[depth - 1])),
+          fallback: depth == 0
+              ? component.label
+              : c
+                    .itemsAt(depth - 1)
+                    .firstWhere((item) => item.id == c.path[depth - 1])
+                    .label,
+          builder: (node, name) => panel(depth, node, name),
+        ),
     if (c.open)
       span(
         attributes: {
@@ -679,7 +687,13 @@ class _Menu extends State<SdkMenu> {
       'tabindex': '-1',
       'data-slot': 'menu-content',
       'data-menu-owner': component.id,
-      'data-open': '',
+      if (c.open && (!sheet || depth == c.path.length))
+        'data-open': ''
+      else ...{
+        'data-closed': '',
+        'inert': '',
+        if (!exiting) 'hidden': '',
+      },
     },
     events: {
       if (component.container != null)
@@ -735,7 +749,7 @@ class _Menu extends State<SdkMenu> {
           },
           [arrow],
         ),
-      if (sheet && c.path.isNotEmpty)
+      if (sheet && depth > 0)
         button(
           type: ButtonType.button,
           attributes: {'role': 'menuitem', 'tabindex': '-1'},

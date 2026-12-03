@@ -425,10 +425,7 @@ class _SelectState extends State<SdkSelect> {
     observation.bind(
       SdkObservationScope.of(context, placement: observation),
       m,
-      items: () => m.formOptions.map(
-        (option) =>
-            AgentItem(option.value, option.label, disabled: option.disabled),
-      ),
+      items: () => m.formOptions.map((option) => option.agentItem),
       component: 'select',
       extraActions: m.observationActions,
       key: 'value',

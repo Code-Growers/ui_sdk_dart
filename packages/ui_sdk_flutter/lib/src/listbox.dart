@@ -168,10 +168,7 @@ class _ListboxState extends State<SdkListbox> {
     observation.bind(
       SdkObservationScope.of(context, placement: observation),
       c,
-      items: () => c.options.map(
-        (option) =>
-            AgentItem(option.value, option.label, disabled: option.disabled),
-      ),
+      items: () => c.options.map((option) => option.agentItem),
       component: 'listbox',
       extraActions: c.observationActions,
       key: 'value',

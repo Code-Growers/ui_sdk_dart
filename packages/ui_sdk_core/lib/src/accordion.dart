@@ -130,15 +130,18 @@ class AccordionController with ControllerNotifications {
         throw const FormatException('Expected accordion section names.');
       }
       final rows = choices().toList();
-      final next = <String>{};
-      for (final name in names) {
-        final item = AgentItem.resolve(rows, name);
-        // An open section can stay in the set when its trigger is unavailable.
-        final key = item?.value ?? (isOpen(name) ? name : null);
-        if (key == null || !next.add(key)) {
-          throw const FormatException('Unknown or repeated accordion section.');
-        }
-      }
+      final visibleKeys = rows.map((row) => row.value).toSet();
+      // An open section can stay in the set when its trigger is unavailable.
+      final matches = AgentItem.resolveAll([
+        ...rows,
+        for (final key in value)
+          if (!visibleKeys.contains(key)) AgentItem(key, '', disabled: true),
+      ], names);
+      if (matches == null)
+        throw const FormatException('Unknown accordion section.');
+      final next = matches.map((row) => row.value).toSet();
+      if (next.length != names.length)
+        throw const FormatException('Repeated accordion section.');
       final available = {
         for (final item in rows)
           if (!item.disabled) item.value,

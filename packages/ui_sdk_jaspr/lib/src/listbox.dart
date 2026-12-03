@@ -60,8 +60,6 @@ class _ListboxState extends State<SdkListbox> {
   final clock = Stopwatch()..start();
   String optionId(String value) =>
       '${component.id}-${Uri.encodeComponent(value)}';
-  AgentItem agentItem(SelectOption option) =>
-      AgentItem(option.value, option.label, disabled: option.disabled);
 
   Iterable<AgentItem>? renderedItems() {
     final root = kIsWeb ? list.currentNode : null;
@@ -83,7 +81,7 @@ class _ListboxState extends State<SdkListbox> {
           web.window.getComputedStyle(node).visibility != 'visible')
         continue;
       final option = byId.remove(node.id);
-      if (option != null) items.add(agentItem(option));
+      if (option != null) items.add(option.agentItem);
     }
     return items;
   }
@@ -94,7 +92,7 @@ class _ListboxState extends State<SdkListbox> {
     observation.bind(
       SdkObservationScope.of(context, placement: observation),
       c,
-      items: () => c.options.map(agentItem),
+      items: () => c.options.map((option) => option.agentItem),
       renderedItems: renderedItems,
       component: 'listbox',
       extraActions: c.observationActions,

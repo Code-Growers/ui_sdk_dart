@@ -17,6 +17,8 @@ class SelectOption {
   final String value, label;
   final String? group;
   final bool disabled;
+
+  AgentItem get agentItem => AgentItem(value, label, disabled: disabled);
 }
 
 /// Projects domain objects to stable form values while preserving the original
@@ -491,9 +493,13 @@ class SelectController with ControllerNotifications {
     'setValue': (args) {
       if (args.length != 1) return false;
       final raw = args.single;
-      final values = raw == null ? const <String>[] : agentStringList(raw);
-      if (values == null || values.toSet().length != values.length)
-        return false;
+      final values = raw == null
+          ? const <String>[]
+          : agentChoiceValues(
+              raw,
+              formOptions.map((option) => option.agentItem),
+            );
+      if (values == null) return false;
       bool applied() =>
           values.length == selectedValues.length &&
           values.indexed.every((e) => selectedValues[e.$1] == e.$2);

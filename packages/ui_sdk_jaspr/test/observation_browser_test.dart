@@ -511,7 +511,7 @@ void main() {
     'multi-choice actions accept a single key and refuse malformed replacements',
     (tester) async {
       final registry = ObservationRegistry();
-      const options = [SelectOption('a', 'A'), SelectOption('b', 'B')];
+      const options = [SelectOption('a', 'Alpha'), SelectOption('b', 'Bravo')];
       final checks = CheckboxGroupController(const [
         CheckboxChoice('a', 'A'),
         CheckboxChoice('b', 'B'),
@@ -585,7 +585,12 @@ void main() {
           'a',
         ], reason: label);
       }
-      expect(await write('List', ['b', 'a']), AgentStatus.completed);
+      for (final label in ['Select items', 'List']) {
+        expect(await write(label, ['Bravo', 'a']), AgentStatus.completed);
+        expect(registry.query(within: label).single.state['value'],
+            unorderedEquals(['a', 'b']));
+        expect(await write(label, ['a', 'Alpha']), AgentStatus.refused);
+      }
       expect(await write('Checks', ['b', 'a']), AgentStatus.completed);
       expect(checks.value, ['a', 'b']);
       expect(await write('Checks', 'locked'), AgentStatus.refused);

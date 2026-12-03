@@ -87,21 +87,36 @@ class AgentItem {
   final bool disabled;
 
   /// An exact value wins over labels. A folded label must name a single item.
-  static AgentItem? resolve(Iterable<AgentItem> items, String target) {
-    final needle = _foldAgentText(target);
-    AgentItem? keyed, named;
-    var duplicates = false;
+  static AgentItem? resolve(Iterable<AgentItem> items, String target) =>
+      resolveAll(items, [target])?.single;
+
+  /// Resolves every target against the same set of choices in one pass.
+  static List<AgentItem>? resolveAll(
+    Iterable<AgentItem> items,
+    List<String> targets,
+  ) {
+    if (targets.isEmpty) return [];
+    final wantedKeys = targets.toSet();
+    final wantedLabels = wantedKeys.map(_foldAgentText).toSet()..remove('');
+    final keys = <String, AgentItem?>{}, names = <String, AgentItem?>{};
     for (final item in items) {
-      if (item.value == target) {
-        if (keyed != null) return null;
-        keyed = item;
+      if (wantedKeys.contains(item.value)) {
+        keys[item.value] = keys.containsKey(item.value) ? null : item;
       }
-      if (needle.isNotEmpty && _foldAgentText(item.label) == needle) {
-        duplicates |= named != null;
-        named = item;
+      final label = _foldAgentText(item.label);
+      if (wantedLabels.contains(label)) {
+        names[label] = names.containsKey(label) ? null : item;
       }
     }
-    return keyed ?? (duplicates ? null : named);
+    final result = <AgentItem>[];
+    for (final target in targets) {
+      final item = keys.containsKey(target)
+          ? keys[target]
+          : names[_foldAgentText(target)];
+      if (item == null) return null;
+      result.add(item);
+    }
+    return result;
   }
 }
 

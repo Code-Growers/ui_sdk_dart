@@ -125,12 +125,12 @@ class ListboxController with ControllerNotifications {
 
   Map<String, AgentMethod> observationActions() => {
     'setValue': (args) {
-      final keys = args.length == 1 ? agentStringList(args.single) : null;
-      if (keys == null ||
-          keys.toSet().length != keys.length ||
-          !keys.every(_enabled.contains) ||
-          !multiple && keys.length > 1)
-        return false;
+      if (args.length != 1) return false;
+      final keys = agentChoiceValues(
+        args.single,
+        options.map((option) => option.agentItem),
+      );
+      if (keys == null || !multiple && keys.length > 1) return false;
       bool applied() =>
           keys.length == value.length && keys.every(value.contains);
       return applied() || setValue(keys) && applied();

@@ -9,6 +9,44 @@ const items = [
   SelectOption('e', 'Echo'),
 ];
 void main() {
+  test(
+    'listbox and select resolve a whole selection by keys and unique labels',
+    () async {
+      const choices = [
+        SelectOption('a', 'Café'),
+        SelectOption('b', 'Same'),
+        SelectOption('c', 'Same'),
+        SelectOption('d', 'a'),
+        SelectOption('e', 'Locked', disabled: true),
+      ];
+      final list = ListboxController(choices, multiple: true);
+      final select = SelectController(choices, multiple: true);
+      for (final (actions, read) in [
+        (list.observationActions(), () => list.value),
+        (select.observationActions(), () => select.selectedValues),
+      ]) {
+        Future<bool> set(Object? input) async =>
+            await actions['setValue']!([input]);
+        expect(await set('a'), isTrue);
+        expect(read(), ['a']);
+        expect(await set(['cafe', 'b']), isTrue);
+        expect(read(), ['a', 'b']);
+        for (final bad in [
+          ['d', 'Sáme'],
+          ['d', 'Missing'],
+          ['d', 'Locked'],
+          ['a', 'café'],
+          [true],
+        ]) {
+          expect(await set(bad), isFalse);
+          expect(read(), ['a', 'b']);
+        }
+        expect(await set([]), isTrue);
+        expect(read(), isEmpty);
+      }
+    },
+  );
+
   test('controlled selection and highlight survive option replacement', () {
     final highlights = <String?>[], requests = <List<String>>[];
     final c = ListboxController(

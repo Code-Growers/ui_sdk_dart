@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'shortcuts.dart' show appleShortcuts;
+import 'observation_choices.dart';
 import 'virtual_list.dart';
 import 'disclosure_panel.dart';
 import 'field.dart';
@@ -60,6 +61,11 @@ class _TreeState extends State<SdkTree> {
 
   String branchMessage = '';
   Timer? announcementTimer;
+  String labelForSearch(String value) => choiceSearchLabel(
+    rows[value]?.label.currentContext,
+    controller.item(value).label,
+  );
+
   void announceBranch(TreeAnnouncement event) {
     if (event.focusOnly &&
         (!appleShortcuts ||
@@ -67,7 +73,14 @@ class _TreeState extends State<SdkTree> {
             controller.active != event.value))
       return;
     final formatter = widget.announcement;
-    final text = formatter == null ? event.defaultText : formatter(event);
+    final rendered = widget.rowBuilder == null
+        ? event
+        : TreeAnnouncement(
+            event.type,
+            event.value,
+            labelForSearch(event.value),
+          );
+    final text = formatter == null ? rendered.defaultText : formatter(rendered);
     if (text == null || text.isEmpty) return;
     announcementTimer?.cancel();
     if (branchMessage.isNotEmpty) setState(() => branchMessage = '');
@@ -87,7 +100,7 @@ class _TreeState extends State<SdkTree> {
           active != source.active ||
           fieldsetDisabled)
         return;
-      final row = rows[active]?.currentContext;
+      final row = rows[active]?.row.currentContext;
       if (row != null) {
         focus.requestFocus();
         Scrollable.ensureVisible(row);
@@ -104,7 +117,7 @@ class _TreeState extends State<SdkTree> {
 
   final focus = FocusNode();
   final clock = Stopwatch()..start();
-  final rows = <String, GlobalKey>{};
+  final rows = <String, ({GlobalKey row, GlobalKey label})>{};
   TreeController get controller => widget.controller;
 
   @override
@@ -171,12 +184,13 @@ class _TreeState extends State<SdkTree> {
             shift: keyboard.isShiftPressed,
             modifier: keyboard.isMetaPressed || keyboard.isControlPressed,
             elapsed: clock.elapsed,
+            labelForSearch: widget.rowBuilder == null ? null : labelForSearch,
           ),
         ))
       return KeyEventResult.ignored;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final context = rows[controller.active]?.currentContext;
+      final context = rows[controller.active]?.row.currentContext;
       if (context != null) Scrollable.ensureVisible(context);
     });
     return KeyEventResult.handled;
@@ -188,6 +202,10 @@ class _TreeState extends State<SdkTree> {
     final selected = controller.isSelected(value),
         focused = focus.hasFocus && controller.active == value;
     final check = controller.checkState(value);
+    final keys = rows.putIfAbsent(
+      value,
+      () => (row: GlobalKey(), label: GlobalKey()),
+    );
     void activate(ChangeSource source, [TapUpDetails? event]) {
       focus.requestFocus();
       final keyboard = HardwareKeyboard.instance;
@@ -222,7 +240,7 @@ class _TreeState extends State<SdkTree> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Semantics(
-          key: rows.putIfAbsent(value, GlobalKey.new),
+          key: keys.row,
           container: true,
           role: SemanticsRole.listItem,
           label: item.label,
@@ -282,16 +300,19 @@ class _TreeState extends State<SdkTree> {
                         CheckState.mixed => '⊟',
                         CheckState.unchecked => '☐',
                       }, () => controller.toggleCheck(value)),
-                    widget.rowBuilder?.call(item, focused) ??
-                        Text(
-                          item.label,
-                          style: TextStyle(
-                            decoration: focused
-                                ? TextDecoration.underline
-                                : null,
-                            fontWeight: selected ? FontWeight.bold : null,
-                          ),
+                    if (widget.rowBuilder case final builder?)
+                      KeyedSubtree(
+                        key: keys.label,
+                        child: builder(item, focused),
+                      )
+                    else
+                      Text(
+                        item.label,
+                        style: TextStyle(
+                          decoration: focused ? TextDecoration.underline : null,
+                          fontWeight: selected ? FontWeight.bold : null,
                         ),
+                      ),
                   ],
                 ),
               ),
@@ -330,7 +351,7 @@ class _TreeState extends State<SdkTree> {
           controller.observationItems(disabledByAncestor: fieldsetDisabled),
       renderedItems: () => controller.observationItems(
         values: controller.visible.where(
-          (v) => rows[v]?.currentContext != null,
+          (v) => rows[v]?.row.currentContext != null,
         ),
         disabledByAncestor: fieldsetDisabled,
       ),

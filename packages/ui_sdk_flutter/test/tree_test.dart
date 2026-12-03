@@ -8,6 +8,77 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('typeahead and announcements read the custom tree label', (
+    tester,
+  ) async {
+    final tree = TreeController([
+      TreeItem('a', 'One'),
+      TreeItem('b', 'Two', children: [TreeItem('c', 'Three')]),
+    ], checkable: true);
+    final heard = <String>[];
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, _) => Center(
+          child: SdkTree(
+            controller: tree,
+            label: 'Files',
+            rowBuilder: (item, _) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const ExcludeSemantics(child: Text('Badge')),
+                Text(item.value == 'b' ? 'Reports' : item.label),
+              ],
+            ),
+            announcement: (event) {
+              heard.add(event.label);
+              return event.defaultText;
+            },
+          ),
+        ),
+      ),
+    );
+    Focus.of(tester.element(find.text('One'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR, character: 'r');
+    await tester.pump();
+    expect(tree.active, 'b');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(heard, ['Reports']);
+    await tester.pump(const Duration(milliseconds: 110));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets(
+    'virtual tree typeahead can find an unmounted row by its model label',
+    (tester) async {
+      final tree = TreeController([
+        for (var i = 0; i < 80; i++)
+          TreeItem('$i', i == 79 ? 'Zebra' : 'Item $i'),
+      ]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => Center(
+            child: SdkTree(
+              controller: tree,
+              label: 'Files',
+              viewportExtent: 100,
+              rowBuilder: (item, _) => Text('Rendered ${item.value}'),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Rendered 79'), findsNothing);
+      await tester.tap(find.text('Rendered 0'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ, character: 'z');
+      await tester.pumpAndSettle();
+      expect(tree.active, '79');
+      expect(find.text('Rendered 79').hitTestable(), findsOneWidget);
+    },
+  );
+
   testWidgets(
     'row actions report pointer, keyboard, and semantics activation',
     (tester) async {

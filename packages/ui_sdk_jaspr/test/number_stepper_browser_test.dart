@@ -1,12 +1,116 @@
 @TestOn('browser')
 library;
 
+import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'an unnamed number field bubbles its changes without submitting a value',
+    (tester) async {
+      tester.pumpComponent(
+        form(id: 'order', [
+          SdkNumberInput(
+            id: 'qty',
+            label: 'Quantity',
+            controller: NumberInputController(),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final owner =
+          web.document.getElementById('order')! as web.HTMLFormElement;
+      final targets = <web.EventTarget?>[];
+      owner.addEventListener(
+        'change',
+        ((web.Event event) => targets.add(event.target)).toJS,
+      );
+      (owner.querySelector('[data-slot=number-input-increment]')!
+              as web.HTMLButtonElement)
+          .click();
+      await pumpEventQueue();
+      expect(targets, [
+        owner.querySelector('[data-slot=number-input-hidden-input]'),
+      ]);
+      expect(web.FormData(owner).has('qty'), false);
+    },
+  );
+
+  testClient('the form receives numeric input events and a single net change', (
+    tester,
+  ) async {
+    var veto = false;
+    final c = NumberInputController(
+      initial: 0,
+      onChange: (event) {
+        if (veto) event.cancel();
+      },
+    );
+    tester.pumpComponent(
+      form(id: 'order', [
+        SdkNumberInput(
+          id: 'qty',
+          label: 'Quantity',
+          controller: c,
+          name: 'quantity',
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    final owner = web.document.getElementById('order')! as web.HTMLFormElement;
+    final hidden = owner.querySelector(
+      '[data-slot=number-input-hidden-input]',
+    )!;
+    final editor = web.document.getElementById('qty')!;
+    final events = <(String, String, bool)>[];
+    final record = ((web.Event event) {
+      if (event.target == hidden) {
+        final value = (web.FormData(owner).get('quantity') as JSString).toDart;
+        events.add((event.type, value, event.composed));
+      }
+    }).toJS;
+    owner.addEventListener('input', record);
+    owner.addEventListener('change', record);
+    Future<void> key(String type, String key) async {
+      editor.dispatchEvent(
+        web.KeyboardEvent(type, web.KeyboardEventInit(key: key, bubbles: true)),
+      );
+      await pumpEventQueue();
+    }
+
+    await key('keydown', 'ArrowUp');
+    await key('keydown', 'ArrowUp');
+    await key('keyup', 'ArrowUp');
+    await key('keyup', 'ArrowUp');
+    expect(events, [
+      ('input', '1', true),
+      ('input', '2', true),
+      ('change', '2', false),
+    ]);
+    events.clear();
+    await key('keydown', 'ArrowUp');
+    await key('keydown', 'ArrowDown');
+    await key('keyup', 'ArrowDown');
+    expect(events, [('input', '3', true), ('input', '2', true)]);
+    events.clear();
+    c.stepBy(1);
+    c.endInteraction();
+    await pumpEventQueue();
+    expect(events, [('input', '3', true)]);
+    events.clear();
+    c.setValue(8);
+    c.syncValue(9);
+    veto = true;
+    await key('keydown', 'ArrowDown');
+    await key('keyup', 'ArrowDown');
+    expect(events, isEmpty);
+    expect((web.FormData(owner).get('quantity') as JSString).toDart, '9');
+  });
+
   testClient(
     'composition commits full-width decimals and a malformed fractional group is refused',
     (tester) async {

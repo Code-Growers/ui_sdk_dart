@@ -43,19 +43,17 @@ class _NumberState extends State<SdkNumberInput> {
   NumberInputController get c => component.controller;
   web.HTMLInputElement? get el =>
       web.document.getElementById(component.id) as web.HTMLInputElement?;
+  final formInput = GlobalNodeKey<web.HTMLInputElement>();
+  void Function()? stopFormEvents;
   int request = 0;
   Timer? wheel;
   final stepper = RepeatButtonPointer();
   bool composing = false;
   void refresh() {
     if (kIsWeb) {
-      if (component.name != null) {
-        final hidden = web.document.getElementById(
-          '${component.id}-form-value',
-        ) as web.HTMLInputElement?;
-        if (hidden != null && hidden.value != c.formValue)
-          hidden.value = c.formValue;
-      }
+      final hidden = formInput.currentNode;
+      if (hidden != null && hidden.value != c.formValue)
+        hidden.value = c.formValue;
       if (request != c.focusRequest) {
         request = c.focusRequest;
         el?.focus();
@@ -64,6 +62,32 @@ class _NumberState extends State<SdkNumberInput> {
       if (!composing && el != null && el!.value != c.text) el!.value = c.text;
     }
     setState(() {});
+  }
+
+  void bindFormEvents() {
+    stopFormEvents?.call();
+    final owner = c;
+    stopFormEvents = owner.listenFormEvents((event) {
+      final input = formInput.currentNode;
+      if (input == null) return;
+      scheduleMicrotask(() {
+        if (!mounted ||
+            owner != c ||
+            !input.isConnected ||
+            formInput.currentNode != input)
+          return;
+        input.value = owner.formValue;
+        input.dispatchEvent(
+          web.Event(
+            event.name,
+            web.EventInit(
+              bubbles: true,
+              composed: event == NumberFormEvent.input,
+            ),
+          ),
+        );
+      });
+    });
   }
 
   late final reset = ((web.Event e) {
@@ -77,7 +101,10 @@ class _NumberState extends State<SdkNumberInput> {
     super.initState();
     request = c.focusRequest;
     c.addListener(refresh);
-    if (kIsWeb) web.document.addEventListener('reset', reset, true.toJS);
+    if (kIsWeb) {
+      bindFormEvents();
+      web.document.addEventListener('reset', reset, true.toJS);
+    }
   }
 
   @override
@@ -89,12 +116,14 @@ class _NumberState extends State<SdkNumberInput> {
       old.controller.removeListener(refresh);
       request = c.focusRequest;
       c.addListener(refresh);
+      if (kIsWeb) bindFormEvents();
     }
   }
 
   @override
   void dispose() {
     observation.dispose();
+    stopFormEvents?.call();
     if (kIsWeb) stepper.dispose();
     wheel?.cancel();
     c.removeListener(refresh);
@@ -290,15 +319,18 @@ class _NumberState extends State<SdkNumberInput> {
           },
         ),
         stepButton(1),
-        if (w.name != null)
-          input(
-            id: '${w.id}-form-value',
-            type: InputType.hidden,
-            name: w.name,
-            value: c.formValue,
-            disabled: c.disabled,
-            attributes: {if (w.form != null) 'form': w.form!},
-          ),
+        input(
+          key: formInput,
+          id: '${w.id}-form-value',
+          type: InputType.hidden,
+          name: w.name,
+          value: c.formValue,
+          disabled: c.disabled,
+          attributes: {
+            'data-slot': 'number-input-hidden-input',
+            if (w.form != null) 'form': w.form!,
+          },
+        ),
       ],
     );
   }

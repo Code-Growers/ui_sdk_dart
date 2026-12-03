@@ -19,6 +19,8 @@ enum NumberInputReason {
   imperative,
 }
 
+enum NumberFormEvent { input, change }
+
 enum NumberInputMode { text, numeric, decimal }
 
 enum NumberStep { normal, large, small }
@@ -149,6 +151,20 @@ class NumberInputController with ControllerNotifications {
       isPartialNumber(raw, format: format, allowNegative: min < 0);
   double? parse(String raw) => parseNumber(raw, format: format);
 
+  final _formListeners = <void Function(NumberFormEvent)>{};
+
+  /// Mirrors native input on each accepted edit and change on a net commit.
+  void Function() listenFormEvents(void Function(NumberFormEvent) callback) {
+    _formListeners.add(callback);
+    return () => _formListeners.remove(callback);
+  }
+
+  void _formEvent(NumberFormEvent event) {
+    for (final listener in _formListeners.toList()) {
+      if (_formListeners.contains(listener)) listener(event);
+    }
+  }
+
   final _valueRequest = SupersedingChangeRequest<double?>((a, b) => a == b);
 
   bool _change(
@@ -173,6 +189,7 @@ class NumberInputController with ControllerNotifications {
     if (done && interaction) {
       if (_pending == null) _start = before;
       _pending = reason;
+      _formEvent(NumberFormEvent.input);
     }
     return done;
   }
@@ -227,7 +244,10 @@ class NumberInputController with ControllerNotifications {
     final reason = _pending;
     if (reason == null || only != null && only != reason) return;
     _pending = null;
-    if (_start != end) onCommit?.call(end, reason);
+    if (_start != end) {
+      onCommit?.call(end, reason);
+      _formEvent(NumberFormEvent.change);
+    }
   }
 
   void commitText() {
@@ -275,6 +295,9 @@ class NumberInputController with ControllerNotifications {
       reason,
       interaction: reason != NumberInputReason.imperative,
     );
+    if (changed && reason == NumberInputReason.imperative) {
+      _formEvent(NumberFormEvent.input);
+    }
     _edited = false;
     _text = display(value);
     notifyListeners();

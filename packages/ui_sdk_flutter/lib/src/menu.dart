@@ -42,9 +42,15 @@ class SdkMenu extends StatefulWidget {
     this.arrowPadding = 6,
     this.arrowBuilder,
     this.itemBuilder,
+    this.indicatorBuilder,
+    this.keepIndicatorMounted = false,
     this.finalFocus,
     this.shouldRestoreFocus,
   });
+
+  /// Builds a decorative indicator for checkbox and radio items.
+  final Widget Function(MenuEntry item, bool checked)? indicatorBuilder;
+  final bool keepIndicatorMounted;
 
   /// Keeps the root menu content mounted while closed.
   final bool keepMounted;
@@ -345,20 +351,35 @@ class _Menu extends State<SdkMenu> {
   }
 
   Widget itemContent(MenuEntry item) {
+    final checked = c.checked(item);
     final label =
-        widget.itemBuilder?.call(item, c.active == item.id, c.checked(item)) ??
+        widget.itemBuilder?.call(item, c.active == item.id, checked) ??
         Text(item.label);
     final keys = item.shortcut;
-    if (keys == null || keys.isEmpty) return label;
-    final hint = formatShortcut(keys, apple: appleShortcuts);
+    final hint = keys == null || keys.isEmpty
+        ? null
+        : formatShortcut(keys, apple: appleShortcuts);
+    final builder =
+        item.kind == MenuEntryKind.checkbox || item.kind == MenuEntryKind.radio
+        ? widget.indicatorBuilder
+        : null;
+    if (hint == null && builder == null) return label;
     return Semantics(
       hint: hint,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(child: label),
-          const SizedBox(width: 8),
-          ExcludeSemantics(child: Text(hint)),
+          if (builder != null && (checked || widget.keepIndicatorMounted))
+            ExcludeFocus(
+              child: ExcludeSemantics(
+                child: IgnorePointer(child: builder(item, checked)),
+              ),
+            ),
+          if (hint != null) ...[
+            const SizedBox(width: 8),
+            ExcludeSemantics(child: Text(hint)),
+          ],
         ],
       ),
     );

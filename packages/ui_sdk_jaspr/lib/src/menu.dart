@@ -1,3 +1,4 @@
+import 'choice_indicator.dart';
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
 import 'popup_geometry.dart';
@@ -46,9 +47,15 @@ class SdkMenu extends StatefulComponent {
     this.arrowPadding = 6,
     this.arrowBuilder,
     this.itemBuilder,
+    this.indicatorBuilder,
+    this.keepIndicatorMounted = false,
     this.finalFocusSelector,
     this.shouldRestoreFocus,
   });
+
+  /// Builds a decorative indicator for checkbox and radio items.
+  final Component Function(MenuEntry item, bool checked)? indicatorBuilder;
+  final bool keepIndicatorMounted;
 
   /// Keeps the root menu content mounted while closed.
   final bool keepMounted;
@@ -786,6 +793,9 @@ class _Menu extends State<SdkMenu> {
       );
     }
     final id = e.id;
+    final checkable =
+        e.kind == MenuEntryKind.checkbox || e.kind == MenuEntryKind.radio;
+    final checked = c.checked(e);
     return div(
       id: entryId(id),
       attributes: {
@@ -801,8 +811,10 @@ class _Menu extends State<SdkMenu> {
         'tabindex': '-1',
         'aria-disabled': (e.disabled || c.pending(e.id)).toString(),
         if (e.disabled) 'data-disabled': '',
-        if (e.kind == MenuEntryKind.checkbox || e.kind == MenuEntryKind.radio)
-          'aria-checked': c.checked(e).toString(),
+        if (checkable) ...{
+          'aria-checked': checked.toString(),
+          if (checked) 'data-checked': '' else 'data-unchecked': '',
+        },
         if (e.kind == MenuEntryKind.submenu) 'aria-haspopup': 'menu',
         if (e.kind == MenuEntryKind.submenu)
           'aria-expanded': c.path.contains(e.id).toString(),
@@ -849,8 +861,17 @@ class _Menu extends State<SdkMenu> {
         },
       },
       [
-        component.itemBuilder?.call(e, c.active == e.id, c.checked(e)) ??
+        component.itemBuilder?.call(e, c.active == e.id, checked) ??
             Component.text(e.label),
+        if (component.indicatorBuilder case final builder? when checkable)
+          ChoiceIndicator(
+            slot: 'menu-item-indicator',
+            checked: checked,
+            disabled: e.disabled,
+            child: checked || component.keepIndicatorMounted
+                ? builder(e, checked)
+                : null,
+          ),
         if (e.shortcut case final keys? when keys.isNotEmpty)
           span(
             attributes: {'data-slot': 'menu-shortcut', 'aria-hidden': 'true'},

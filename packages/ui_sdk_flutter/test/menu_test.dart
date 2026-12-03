@@ -117,6 +117,57 @@ void main() {
       await mouse.removePointer();
     },
   );
+  for (final keep in [false, true]) {
+    testWidgets(
+      'menu indicator follows radio selection with keepMounted=$keep',
+      (tester) async {
+        final c = SdkMenuController(const [
+          MenuRadioGroup(
+            'size',
+            'Size',
+            initialValue: 'small',
+            children: [
+              MenuEntry('small', 'Small', kind: MenuEntryKind.radio),
+              MenuEntry('large', 'Large', kind: MenuEntryKind.radio),
+            ],
+          ),
+          MenuEntry('action', 'Action'),
+        ]);
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Center(
+                child: SdkMenu(
+                  label: 'Tools',
+                  controller: c,
+                  keepIndicatorMounted: keep,
+                  indicatorBuilder: (entry, checked) =>
+                      Text('${entry.id} $checked'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Tools'));
+        await tester.pumpAndSettle();
+        expect(find.text('action false'), findsNothing);
+        expect(find.text('small true'), findsOneWidget);
+        final before = tester.element(find.text('small true'));
+        expect(find.text('large false'), keep ? findsOneWidget : findsNothing);
+        await tester.tap(find.text('Large'));
+        await tester.pumpAndSettle();
+        expect(find.text('large true'), findsOneWidget);
+        expect(find.bySemanticsLabel('large true'), findsNothing);
+        if (keep) {
+          expect(tester.element(find.text('small false')), same(before));
+        } else {
+          expect(find.text('small false'), findsNothing);
+        }
+      },
+    );
+  }
+
   testWidgets('radio menu semantics follow the app supplied group value', (
     tester,
   ) async {

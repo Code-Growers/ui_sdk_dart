@@ -156,6 +156,58 @@ void main() {
     await pumpEventQueue();
     expect(web.document.activeElement?.textContent, 'Alpha');
   });
+  for (final keep in [false, true]) {
+    testClient('menu indicators follow checked state with keepMounted=$keep', (
+      tester,
+    ) async {
+      final c = SdkMenuController(const [
+        MenuEntry('pin', 'Pin', kind: MenuEntryKind.checkbox),
+        MenuEntry(
+          'locked',
+          'Locked',
+          kind: MenuEntryKind.checkbox,
+          initialChecked: true,
+          disabled: true,
+        ),
+        MenuEntry('action', 'Action'),
+      ], initialOpen: true);
+      tester.pumpComponent(
+        SdkMenu(
+          id: 'marks',
+          label: 'Tools',
+          controller: c,
+          keepIndicatorMounted: keep,
+          indicatorBuilder: (entry, checked) => .text('${entry.id} $checked'),
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement row(String id) =>
+          web.document.getElementById('marks-entry-$id') as web.HTMLElement;
+      web.Element? mark(String id) =>
+          row(id).querySelector('[data-slot=menu-item-indicator]');
+      final before = mark('pin');
+      expect(before != null, keep);
+      expect(row('pin').hasAttribute('data-unchecked'), isTrue);
+      expect(mark('action'), isNull);
+      expect(mark('locked')!.hasAttribute('data-disabled'), isTrue);
+      row('pin').click();
+      await pumpEventQueue();
+      final checked = mark('pin')!;
+      expect(checked.getAttribute('aria-hidden'), 'true');
+      expect(checked.hasAttribute('data-checked'), isTrue);
+      expect(checked.textContent, 'pin true');
+      if (keep) expect(checked, before);
+      row('pin').click();
+      await pumpEventQueue();
+      if (keep) {
+        expect(mark('pin'), before);
+        expect(before!.hasAttribute('data-unchecked'), isTrue);
+      } else {
+        expect(mark('pin'), isNull);
+      }
+    });
+  }
+
   testClient(
     'checked menu roles reflect the supplied selection across data updates',
     (tester) async {

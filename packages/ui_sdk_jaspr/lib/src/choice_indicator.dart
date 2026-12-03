@@ -9,10 +9,11 @@ class ChoiceIndicator extends StatefulComponent {
     required this.slot,
     required this.checked,
     this.mixed = false,
+    this.disabled = false,
     this.child,
   });
   final String slot;
-  final bool checked, mixed;
+  final bool checked, mixed, disabled;
   final Component? child;
   @override
   State<ChoiceIndicator> createState() => _ChoiceIndicatorState();
@@ -54,6 +55,7 @@ class _ChoiceIndicatorState extends State<ChoiceIndicator> {
       attributes: {
         'aria-hidden': 'true',
         'data-slot': component.slot,
+        if (component.disabled) 'data-disabled': '',
         if (component.checked) 'data-checked': '',
         if (component.mixed) 'data-indeterminate': '',
         if (!component.checked && !component.mixed) 'data-unchecked': '',

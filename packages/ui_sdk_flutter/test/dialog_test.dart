@@ -361,7 +361,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.isOpen, false);
       expect(find.text('Changes pending'), findsNothing);
-      expect((await result!).reason, PopupReason.escapeKey);
+      final closed = await result!;
+      expect(
+        (closed.reason, closed.source),
+        (PopupReason.escapeKey, ChangeSource.keyboard),
+      );
     },
   );
 }

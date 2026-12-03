@@ -272,16 +272,22 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           alignment: sheet ? Alignment.bottomCenter : widget.alignment,
           child: TapRegion(
             groupId: c,
-            onTapOutside: (_) {
+            onTapOutside: (event) {
               if (c.outsideCloses(modal: false))
-                c.close(reason: PopupReason.outsidePress);
+                withActivationSource(
+                  activationSource(event.kind),
+                  () => c.close(reason: PopupReason.outsidePress),
+                );
             },
             child: Focus(
               focusNode: contentFocus,
               onKeyEvent: (_, event) {
                 if (event is KeyDownEvent &&
                     event.logicalKey == LogicalKeyboardKey.escape) {
-                  c.close(reason: PopupReason.escapeKey);
+                  withActivationSource(
+                    ChangeSource.keyboard,
+                    () => c.close(reason: PopupReason.escapeKey),
+                  );
                   return KeyEventResult.handled;
                 }
                 return KeyEventResult.ignored;
@@ -314,7 +320,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           onKeyEvent: (_, event) {
             if (event is KeyDownEvent &&
                 event.logicalKey == LogicalKeyboardKey.escape) {
-              c.close(reason: PopupReason.escapeKey);
+              withActivationSource(
+                ChangeSource.keyboard,
+                () => c.close(reason: PopupReason.escapeKey),
+              );
               return KeyEventResult.handled;
             }
             return KeyEventResult.ignored;
@@ -325,7 +334,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                 child: GestureDetector(
                   excludeFromSemantics: true,
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => c.close(reason: PopupReason.outsidePress),
+                  onTapUp: (event) => withActivationSource(
+                    activationSource(event.kind),
+                    () => c.close(reason: PopupReason.outsidePress),
+                  ),
                 ),
               ),
               Align(
@@ -508,10 +520,13 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
           !matchesShortcut(press, widget.shortcut!, apple: appleShortcuts))
         return false;
       if (!widget.controller.isOpen) focus.requestFocus();
-      widget.controller.pressFrom(
-        context,
-        payload: widget.payload,
-        shortcut: true,
+      withActivationSource(
+        ChangeSource.keyboard,
+        () => widget.controller.pressFrom(
+          context,
+          payload: widget.payload,
+          shortcut: true,
+        ),
       );
       return true;
     });

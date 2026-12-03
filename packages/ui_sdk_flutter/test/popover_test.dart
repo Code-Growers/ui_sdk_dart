@@ -111,7 +111,10 @@ void main() {
   testWidgets(
     'anchored overlay opens with payload, escapes and allows an outside action',
     (tester) async {
-      final c = PopoverController<String, int>();
+      final sources = <ChangeSource>[];
+      final c = PopoverController<String, int>(
+        onOpenChange: (e) => sources.add(e.source),
+      );
       var outside = 0;
       await tester.pumpWidget(
         WidgetsApp(
@@ -155,6 +158,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.isOpen, isFalse);
       expect(outside, 1);
+      expect(sources, [
+        ChangeSource.touch,
+        ChangeSource.keyboard,
+        ChangeSource.touch,
+        ChangeSource.touch,
+      ]);
     },
   );
 }

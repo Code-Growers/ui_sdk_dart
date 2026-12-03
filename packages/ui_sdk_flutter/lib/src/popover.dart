@@ -1,4 +1,4 @@
-import 'control.dart' show SdkActionControl;
+import 'control.dart';
 
 import 'field.dart' show SdkFieldSet;
 import 'primitive.dart' show SdkObservationScope, SdkObservationRow;
@@ -273,7 +273,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     if (press.inInput && !press.meta && !press.control && !press.alt ||
         !matchesShortcut(press, keys, apple: appleShortcuts))
       return false;
-    c.pressFrom(anchorKey, payload: widget.payload, shortcut: true);
+    withActivationSource(
+      ChangeSource.keyboard,
+      () => c.pressFrom(anchorKey, payload: widget.payload, shortcut: true),
+    );
     return true;
   }
 
@@ -404,7 +407,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     if (c.isOpen &&
         event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.escape) {
-      c.close(reason: PopupReason.escapeKey);
+      withActivationSource(
+        ChangeSource.keyboard,
+        () => c.close(reason: PopupReason.escapeKey),
+      );
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -526,7 +532,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                     groupId: c,
                     onTapOutside: modal
                         ? null
-                        : (_) => c.close(reason: PopupReason.outsidePress),
+                        : (event) => withActivationSource(
+                            activationSource(event.kind),
+                            () => c.close(reason: PopupReason.outsidePress),
+                          ),
                     child: MouseRegion(
                       key: panelKey,
                       onEnter: (_) {
@@ -671,7 +680,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                         (c.activeTrigger == null ||
                             c.activeTrigger == anchorKey),
               enabled: !w.disabled,
-              onTap: w.disabled ? null : press,
+              onTap: w.disabled
+                  ? null
+                  : () => withActivationSource(ChangeSource.virtual, press),
               child: Focus(
                 focusNode: button,
                 canRequestFocus: !w.disabled || w.focusableWhenDisabled,
@@ -687,7 +698,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                       (w._href == null &&
                               e.logicalKey == LogicalKeyboardKey.space ||
                           e.logicalKey == LogicalKeyboardKey.enter)) {
-                    press();
+                    withActivationSource(ChangeSource.keyboard, press);
                     return KeyEventResult.handled;
                   }
                   return escape(n, e);
@@ -695,9 +706,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                 child: GestureDetector(
                   excludeFromSemantics: true,
                   behavior: HitTestBehavior.opaque,
-                  onTap: () {
+                  onTapUp: (event) {
                     pointerFocus = true;
-                    press();
+                    withActivationSource(activationSource(event.kind), press);
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       pointerFocus = false;
                     });
@@ -815,7 +826,9 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
             ? null
             : widget.controller.isOpen &&
                   widget.controller.activeTrigger == anchor,
-        onTap: widget.disabled ? null : press,
+        onTap: widget.disabled
+            ? null
+            : () => withActivationSource(ChangeSource.virtual, press),
         child: Focus(
           focusNode: anchor.focus,
           canRequestFocus: !widget.disabled,
@@ -832,21 +845,27 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
             if (e is KeyDownEvent &&
                 e.logicalKey == LogicalKeyboardKey.escape &&
                 widget.controller.isOpen) {
-              widget.controller.close(reason: PopupReason.escapeKey);
+              withActivationSource(
+                ChangeSource.keyboard,
+                () => widget.controller.close(reason: PopupReason.escapeKey),
+              );
               return KeyEventResult.handled;
             }
             if (e is KeyDownEvent &&
                 (e.logicalKey == LogicalKeyboardKey.enter ||
                     widget.href == null &&
                         e.logicalKey == LogicalKeyboardKey.space)) {
-              press();
+              withActivationSource(ChangeSource.keyboard, press);
               return KeyEventResult.handled;
             }
             return KeyEventResult.ignored;
           },
           child: GestureDetector(
             excludeFromSemantics: true,
-            onTap: widget.disabled ? null : press,
+            onTapUp: widget.disabled
+                ? null
+                : (event) =>
+                      withActivationSource(activationSource(event.kind), press),
             child: widget.child,
           ),
         ),

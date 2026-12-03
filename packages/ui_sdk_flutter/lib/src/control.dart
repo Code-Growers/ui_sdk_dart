@@ -12,6 +12,12 @@ ChangeSource activationSource(PointerDeviceKind? kind) => switch (kind) {
   _ => ChangeSource.virtual,
 };
 
+T withActivationSource<T>(ChangeSource source, T Function() activate) =>
+    withChangeSource(
+      currentChangeSource == ChangeSource.agent ? ChangeSource.agent : source,
+      activate,
+    );
+
 class SdkActionControl extends StatelessWidget {
   const SdkActionControl({
     super.key,
@@ -41,11 +47,7 @@ class SdkActionControl extends StatelessWidget {
   final Widget child;
   void dispatch(ChangeSource source) {
     final callback = activate;
-    if (callback != null)
-      withChangeSource(
-        currentChangeSource == ChangeSource.agent ? ChangeSource.agent : source,
-        callback,
-      );
+    if (callback != null) withActivationSource(source, callback);
   }
 
   @override

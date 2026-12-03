@@ -103,6 +103,7 @@ class _ComboboxState extends State<SdkCombobox> {
     traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
   );
   late final focus = FocusNode(onKeyEvent: key)..addListener(focusChanged);
+  final fieldGroup = FocusNode(canRequestFocus: false);
   final triggerFocus = FocusNode(skipTraversal: true);
   final clearFocus = FocusNode();
   int? fittedChips;
@@ -197,6 +198,7 @@ class _ComboboxState extends State<SdkCombobox> {
     focus.removeListener(focusChanged);
     focus.dispose();
     sheetFocus.dispose();
+    fieldGroup.dispose();
     triggerFocus.dispose();
     clearFocus.dispose();
     sheetScope.dispose();
@@ -530,7 +532,7 @@ class _ComboboxState extends State<SdkCombobox> {
         consumeOutsideTaps:
             c.isOpen && widget.modality == PopupModality.pointer,
         onTapOutside: (_) {
-          if (!modal) c.dismiss();
+          if (!modal) c.dismiss(reason: SuggestionReason.outsidePress);
         },
         child: OverlayPortal.overlayChildLayoutBuilder(
           controller: portal,
@@ -587,7 +589,7 @@ class _ComboboxState extends State<SdkCombobox> {
                                   sheetScope.context?.size?.height ?? 200,
                                   velocity: d.primaryVelocity ?? 0,
                                 ))
-                                  c.dismiss();
+                                  c.dismiss(reason: SuggestionReason.swipe);
                               },
                               child: const SizedBox(
                                 height: 24,
@@ -651,7 +653,13 @@ class _ComboboxState extends State<SdkCombobox> {
               visible: c.isOpen,
               maintainState: true,
               child: !modal
-                  ? panel
+                  ? Focus(
+                      parentNode: fieldGroup,
+                      canRequestFocus: false,
+                      descendantsAreFocusable: c.isOpen,
+                      descendantsAreTraversable: c.isOpen,
+                      child: panel,
+                    )
                   : ShortcutLayer(
                       owner: this,
                       child: Stack(
@@ -659,7 +667,9 @@ class _ComboboxState extends State<SdkCombobox> {
                           ModalBarrier(
                             dismissible: true,
                             semanticsLabel: widget.label,
-                            onDismiss: () => c.dismiss(),
+                            onDismiss: () => c.dismiss(
+                              reason: SuggestionReason.outsidePress,
+                            ),
                           ),
                           FocusScope(node: sheetScope, child: panel),
                         ],
@@ -668,9 +678,11 @@ class _ComboboxState extends State<SdkCombobox> {
             );
           },
           child: Focus(
+            focusNode: fieldGroup,
             canRequestFocus: false,
             onFocusChange: (inside) {
-              if (!inside && !restoringFocus && !modal) c.dismiss();
+              if (!inside && !restoringFocus && !modal)
+                c.dismiss(reason: SuggestionReason.focusOut);
             },
             child: Column(
               mainAxisSize: MainAxisSize.min,

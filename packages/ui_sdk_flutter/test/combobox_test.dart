@@ -7,6 +7,64 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'popup header focus stays inside and a focus-out close can be vetoed',
+    (tester) async {
+      final reasons = <SuggestionReason>[];
+      var veto = true;
+      final c = ComboboxController(
+        const [SelectOption('a', 'Almond')],
+        onOpenChange: (event) {
+          if (!event.value) {
+            reasons.add(event.reason);
+            if (veto) event.cancel();
+          }
+        },
+      );
+      final header = FocusNode(), outside = FocusNode();
+      addTearDown(header.dispose);
+      addTearDown(outside.dispose);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Column(
+              children: [
+                SdkCombobox(
+                  label: 'Choice',
+                  controller: c,
+                  header: Focus(focusNode: header, child: const Text('Header')),
+                ),
+                Focus(focusNode: outside, child: const Text('Next field')),
+              ],
+            ),
+          ),
+        ),
+      );
+      final editor = tester
+          .widget<EditableText>(find.byType(EditableText))
+          .focusNode;
+      editor.requestFocus();
+      c.show();
+      await tester.pumpAndSettle();
+      header.requestFocus();
+      await tester.pumpAndSettle();
+      expect(header.hasPrimaryFocus, true);
+      expect(reasons, isEmpty);
+      outside.requestFocus();
+      await tester.pumpAndSettle();
+      expect(reasons, [SuggestionReason.focusOut]);
+      expect(c.isOpen, true);
+      veto = false;
+      editor.requestFocus();
+      await tester.pump();
+      outside.requestFocus();
+      await tester.pumpAndSettle();
+      expect(reasons, [SuggestionReason.focusOut, SuggestionReason.focusOut]);
+      expect(c.isOpen, false);
+    },
+  );
+
   testWidgets('a pending create row remains disabled and announces its work', (
     tester,
   ) async {

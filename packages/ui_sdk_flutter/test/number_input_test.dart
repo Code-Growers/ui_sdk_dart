@@ -8,6 +8,49 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'the editor reads its surrounding locale and keeps unfinished text across locale changes',
+    (tester) async {
+      final c = NumberInputController(initial: 1234.5, step: 0.1);
+      late StateSetter update;
+      var language = 'de';
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (context, _, _) => StatefulBuilder(
+              builder: (_, setState) {
+                update = setState;
+                return Localizations.override(
+                  context: context,
+                  locale: Locale(language),
+                  child: Center(
+                    child: SdkNumberInput(controller: c, label: 'Quantity'),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final editor = find.byType(EditableText);
+      String text() => tester.widget<EditableText>(editor).controller.text;
+      expect(text(), '1.234,5');
+      await tester.enterText(editor, '02,50');
+      expect(c.value, 2.5);
+      update(() => language = 'fr');
+      await tester.pumpAndSettle();
+      expect(text(), '02,50');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(text(), '2,5');
+      update(() => language = 'en');
+      await tester.pumpAndSettle();
+      expect(text(), '2.5');
+    },
+  );
+
+  testWidgets(
     'a small scrub can step and focus while a three-pixel drag only steps',
     (tester) async {
       final c = NumberInputController(initial: 0);

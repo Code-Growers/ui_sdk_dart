@@ -35,7 +35,7 @@ class NumberInputController with ControllerNotifications {
     double? step,
     double? largeStep,
     double? smallStep,
-    String locale = 'en',
+    this.locale,
     NumberFormat? format,
     this.wheel = false,
     this.disabled = false,
@@ -45,7 +45,7 @@ class NumberInputController with ControllerNotifications {
     this.onCommit,
   }) : _explicitFormat = format != null,
        _hasDefault = defaultValue?.isNaN != true,
-       format = format ?? NumberFormat.decimalPattern(locale) {
+       _format = format ?? NumberFormat.decimalPattern(locale ?? 'en') {
     final percent = this.format.multiplier == 100;
     this.step =
         step ??
@@ -68,8 +68,7 @@ class NumberInputController with ControllerNotifications {
         defaultValue?.isInfinite == true)
       throw ArgumentError('Invalid numeric range, value or step.');
     if (!_explicitFormat) {
-      showStepPrecision(this.format, this.step);
-      showStepPrecision(this.format, this.smallStep);
+      _setPrecision();
     }
     _initial = _hasDefault ? defaultValue : initial;
     _value = initial ?? (controlled ? null : _initial);
@@ -77,7 +76,31 @@ class NumberInputController with ControllerNotifications {
   }
   final double min, max;
   late final double step, largeStep, smallStep;
-  final NumberFormat format;
+  final String? locale;
+  NumberFormat _format;
+  NumberFormat get format => _format;
+
+  void _setPrecision() {
+    showStepPrecision(format, step);
+    showStepPrecision(format, smallStep);
+  }
+
+  /// Uses the surrounding language for the default formatter. A locale or
+  /// formatter supplied by the caller always takes precedence.
+  void setInheritedLocale(String? language) {
+    if (locale != null || _explicitFormat) return;
+    final resolved = Intl.verifiedLocale(
+      language ?? 'en',
+      NumberFormat.localeExists,
+      onFailure: (_) => 'en',
+    )!;
+    if (format.locale == resolved) return;
+    _format = NumberFormat.decimalPattern(resolved);
+    _setPrecision();
+    if (!_edited) _text = display(value);
+    notifyListeners();
+  }
+
   final bool _explicitFormat;
   bool get fractionalInput =>
       step % 1 != 0 || _explicitFormat && format.maximumFractionDigits > 0;

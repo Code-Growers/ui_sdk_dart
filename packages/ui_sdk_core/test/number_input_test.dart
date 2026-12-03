@@ -4,6 +4,39 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'inheriting a locale refreshes formatting and preserves explicit formats and drafts',
+    () {
+      final edits = <double?>[];
+      final c = NumberInputController(
+        initial: 1.23456,
+        step: 0.0001,
+        onChange: (event) => edits.add(event.value),
+      );
+      expect(c.text, '1.23456');
+      c.setInheritedLocale('de-DE');
+      expect(c.text, '1,23456');
+      expect(c.formValue, '1.23456');
+      c.type('02,50');
+      expect(c.value, 2.5);
+      c.setInheritedLocale('fr');
+      expect(c.text, '02,50');
+      c.commitText();
+      expect(c.text, '2,5');
+      c.setInheritedLocale(null);
+      expect(c.text, '2.5');
+      expect(edits, [2.5]);
+      final explicit = NumberInputController(locale: 'de', initial: 1.5);
+      explicit.setInheritedLocale('en');
+      expect(explicit.text, '1,5');
+      final percent = NumberFormat.percentPattern('en');
+      final own = NumberInputController(initial: 0.25, format: percent);
+      own.setInheritedLocale('de');
+      expect(own.format, same(percent));
+      expect(own.text, '25%');
+    },
+  );
+
+  test(
     'reset restores the exact default and distinguishes empty from omitted',
     () {
       final standalone = NumberInputController(defaultValue: 1.25, step: 1);

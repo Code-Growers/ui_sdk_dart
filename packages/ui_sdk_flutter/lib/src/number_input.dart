@@ -132,6 +132,16 @@ class _NumberState extends State<SdkNumberInput> {
     node.addListener(focusChanged);
   }
 
+  void readLocale() => c.setInheritedLocale(
+    Localizations.maybeLocaleOf(context)?.toLanguageTag(),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    readLocale();
+  }
+
   @override
   void didUpdateWidget(SdkNumberInput old) {
     super.didUpdateWidget(old);
@@ -140,6 +150,7 @@ class _NumberState extends State<SdkNumberInput> {
       wheel?.cancel();
       clearPress();
       request = c.focusRequest;
+      readLocale();
       c.addListener(sync);
       sync();
     }

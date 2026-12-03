@@ -1,5 +1,6 @@
 import 'input_event.dart';
 import 'drag_session.dart';
+import 'dom_tree.dart' show pageLocale;
 import 'primitive.dart';
 import 'input_source.dart';
 import 'repeat_press.dart';
@@ -43,8 +44,8 @@ class _NumberState extends State<SdkNumberInput> {
   final observation = ValueObservationBinding<double?>();
 
   NumberInputController get c => component.controller;
-  web.HTMLInputElement? get el =>
-      web.document.getElementById(component.id) as web.HTMLInputElement?;
+  final editor = GlobalNodeKey<web.HTMLInputElement>();
+  web.HTMLInputElement? get el => editor.currentNode;
   final formInput = GlobalNodeKey<web.HTMLInputElement>();
   void Function()? stopFormEvents;
   int request = 0;
@@ -64,6 +65,13 @@ class _NumberState extends State<SdkNumberInput> {
       if (!composing && el != null && el!.value != c.text) el!.value = c.text;
     }
     setState(() {});
+  }
+
+  void readLocaleAfterBuild() {
+    context.binding.addPostFrameCallback(() {
+      final input = el;
+      if (mounted && input != null) c.setInheritedLocale(pageLocale(input));
+    });
   }
 
   void bindFormEvents() {
@@ -114,6 +122,7 @@ class _NumberState extends State<SdkNumberInput> {
     c.addListener(refresh);
     if (kIsWeb) {
       bindFormEvents();
+      readLocaleAfterBuild();
       web.document.addEventListener('reset', reset, true.toJS);
     }
   }
@@ -121,6 +130,7 @@ class _NumberState extends State<SdkNumberInput> {
   @override
   void didUpdateComponent(SdkNumberInput old) {
     super.didUpdateComponent(old);
+    if (kIsWeb) readLocaleAfterBuild();
     if (old.controller != c) {
       if (kIsWeb) stepper.dispose();
       wheel?.cancel();
@@ -243,6 +253,7 @@ class _NumberState extends State<SdkNumberInput> {
           ),
         stepButton(-1),
         input(
+          key: editor,
           id: w.id,
           type: InputType.text,
           value: c.text,

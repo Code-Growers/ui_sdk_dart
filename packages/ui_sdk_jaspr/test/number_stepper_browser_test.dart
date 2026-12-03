@@ -12,6 +12,51 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'the nearest page language controls display and parsing while form values stay numeric',
+    (tester) async {
+      final c = NumberInputController(initial: 1234.5, step: 0.1);
+      tester.pumpComponent(
+        form(
+          id: 'order',
+          attributes: {'lang': 'en'},
+          [
+            div(
+              attributes: {'lang': 'de_DE.UTF-8'},
+              [
+                SdkNumberInput(
+                  id: 'qty',
+                  label: 'Quantity',
+                  controller: c,
+                  name: 'qty',
+                ),
+                SdkNumberInput(
+                  id: 'fixed',
+                  label: 'Fixed',
+                  controller: NumberInputController(initial: 1.5, locale: 'en'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('qty')! as web.HTMLInputElement;
+      final fixed =
+          web.document.getElementById('fixed')! as web.HTMLInputElement;
+      expect(editor.value, '1.234,5');
+      expect(editor.getAttribute('aria-valuetext'), '1.234,5');
+      expect(fixed.value, '1.5');
+      editor.value = '2,5';
+      editor.dispatchEvent(web.InputEvent('input'));
+      editor.dispatchEvent(web.FocusEvent('blur'));
+      expect(c.value, 2.5);
+      expect(editor.value, '2,5');
+      expect(web.FormData(editor.form!).get('qty')?.dartify(), '2.5');
+    },
+  );
+
+  testClient(
     'scrubbing follows its pointer outside the handle and flushes grouped steps at release',
     (tester) async {
       final edits = <double?>[], commits = <double?>[];

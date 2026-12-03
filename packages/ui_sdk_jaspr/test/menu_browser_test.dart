@@ -10,6 +10,79 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'a disabled menubar trigger holds pointer switching until Escape or blur',
+    (tester) async {
+      final bar = MenubarController([
+        for (final name in ['File', 'Help', 'View'])
+          MenubarEntry(
+            name,
+            name,
+            SdkMenuController([MenuEntry('item', '$name item')]),
+            disabled: name == 'Help',
+          ),
+      ]);
+      tester.pumpComponent(
+        div([
+          SdkMenubar(id: 'bar', label: 'Bar', controller: bar),
+          button(id: 'outside', [.text('Outside')]),
+        ]),
+      );
+      await pumpEventQueue();
+      web.HTMLElement trigger(String name) =>
+          web.document.getElementById('bar-$name-trigger') as web.HTMLElement;
+      void point(String name, {String type = 'mouse'}) {
+        final el = trigger(name);
+        (name == 'Help' ? el : el.parentElement!.parentElement!).dispatchEvent(
+          web.PointerEvent(
+            'pointerenter',
+            web.PointerEventInit(pointerType: type),
+          ),
+        );
+      }
+
+      point('View');
+      expect(bar.open, isNull);
+      trigger('File').click();
+      await pumpEventQueue();
+      point('Help', type: 'touch');
+      expect(bar.open, 'File');
+      point('Help');
+      await pumpEventQueue();
+      expect(bar.open, isNull);
+      expect(web.document.activeElement, trigger('Help'));
+      expect(trigger('Help').getAttribute('aria-disabled'), 'true');
+      point('View');
+      expect(bar.open, 'View');
+      await pumpEventQueue();
+      point('Help');
+      await pumpEventQueue();
+      trigger('Help').dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Escape', bubbles: true),
+        ),
+      );
+      point('File');
+      expect(bar.open, isNull);
+      trigger('File').click();
+      await pumpEventQueue();
+      point('Help');
+      await pumpEventQueue();
+      expect(
+        web.document.activeElement,
+        trigger('Help'),
+        reason: 'disabled trigger has focus after the second close',
+      );
+      (web.document.getElementById('outside') as web.HTMLElement).focus();
+      expect(web.document.activeElement?.id, 'outside');
+      point('View');
+      expect(bar.held, isNull);
+      expect(bar.open, isNull);
+      bar.dispose();
+    },
+  );
+
+  testClient(
     'row-targeted menu actions follow the active trigger across records',
     (tester) async {
       final registry = ObservationRegistry();

@@ -44,7 +44,8 @@ class MenubarController with ControllerNotifications {
   final bool vertical, loop, disabled;
   final MenuModality modality;
   final _detach = <void Function()>[];
-  String? _active, _open;
+  String? _active, _open, _held;
+  String? get held => _held;
   String? get active => _active;
   String? get open => _open;
   Iterable<MenubarEntry> get _enabled =>
@@ -69,6 +70,7 @@ class MenubarController with ControllerNotifications {
 
   void _changed(MenubarEntry entry) {
     if (entry.menu.open && _open != entry.id) {
+      _held = null;
       _active = _open = entry.id;
     } else if (!entry.menu.open && _open == entry.id) {
       _open = null;
@@ -84,15 +86,51 @@ class MenubarController with ControllerNotifications {
     if (openMenu) {
       next.menu.setOpen(true, reason: MenuReason.trigger, last: last);
     } else if (_active != id) {
+      _held = null;
       _active = id;
       notifyListeners();
     }
   }
 
+  /// True when the pointed-at disabled trigger should receive focus.
+  bool pointAt(String id) {
+    if (disabled || (_open == null && _held == null)) return false;
+    final entry = entries.where((e) => e.id == id).firstOrNull;
+    if (entry == null) return false;
+    if (!entry.disabled) {
+      activate(entry.id, openMenu: true);
+      return false;
+    }
+    final current = entries.where((e) => e.id == _open).firstOrNull;
+    final previous = _held;
+    _held = entry.id;
+    if (current != null) {
+      current.menu.setOpen(false);
+      if (current.menu.open) {
+        _held = previous;
+        return false;
+      }
+    }
+    _active = entry.id;
+    notifyListeners();
+    return true;
+  }
+
+  /// Escape or moving focus away ends pointer switching on a disabled trigger.
+  void releasePointer(String id) {
+    if (_held == id) _held = null;
+  }
+
   void move(int delta) {
     final enabled = _enabled.toList();
     if (enabled.isEmpty) return;
-    final i = enabled.indexWhere((e) => e.id == _active) + delta;
+    var index = enabled.indexWhere((e) => e.id == _active);
+    if (index < 0 && _active != null) {
+      final current = entries.indexWhere((e) => e.id == _active);
+      index = entries.take(current).where((e) => !e.disabled).length;
+      if (delta > 0) index--;
+    }
+    final i = index + delta;
     activate(
       enabled[loop ? i % enabled.length : i.clamp(0, enabled.length - 1)].id,
       openMenu: open != null,

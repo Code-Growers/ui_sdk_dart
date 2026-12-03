@@ -4,6 +4,33 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'a refused switch keeps the menu open and arrow navigation resumes beside a held disabled trigger',
+    () {
+      bool veto = true;
+      final file = SdkMenuController(
+        [],
+        onOpenChange: (change) {
+          if (!change.value && veto) change.cancel();
+        },
+      );
+      final bar = MenubarController([
+        MenubarEntry('file', 'File', file),
+        MenubarEntry('help', 'Help', SdkMenuController([]), disabled: true),
+        MenubarEntry('view', 'View', SdkMenuController([])),
+      ]);
+      bar.activate('file', openMenu: true);
+      expect(bar.pointAt('help'), isFalse);
+      expect((bar.open, bar.held), ('file', null));
+      veto = false;
+      expect(bar.pointAt('help'), isTrue);
+      expect((bar.open, bar.active), (null, 'help'));
+      bar.move(1);
+      expect((bar.active, bar.held), ('view', null));
+      bar.dispose();
+    },
+  );
+
+  test(
     'menubar does not open a second menu when the first vetoes or awaits its owner',
     () {
       var veto = true;

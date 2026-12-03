@@ -43,7 +43,9 @@ class SdkMenu extends StatefulComponent {
     this.arrowBuilder,
     this.itemBuilder,
     this.finalFocusSelector,
+    this.shouldRestoreFocus,
   });
+  final bool Function()? shouldRestoreFocus;
   final void Function(bool open)? onOpenChangeComplete;
   final String? container;
   final Object? payload;
@@ -298,7 +300,11 @@ class _Menu extends State<SdkMenu> {
 
   void update() {
     if (!wasOpen && c.open) resolvePresentation();
-    final restore = wasOpen && !c.open && returnFocus;
+    final restore =
+        wasOpen &&
+        !c.open &&
+        returnFocus &&
+        (component.shouldRestoreFocus?.call() ?? true);
     final opener = activeId;
     if (!c.open) _clearAnchors();
     if (kIsWeb && wasOpen != c.open)

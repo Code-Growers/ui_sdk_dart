@@ -1,7 +1,10 @@
 import 'dart:ui' show SemanticsRole;
+
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'controller_view.dart';
 import 'menu.dart';
 
@@ -77,11 +80,36 @@ class _Bar extends State<SdkMenubar> {
           children: [
             for (final e in c.entries)
               if (e.disabled || c.disabled)
-                Semantics(enabled: false, child: Text(e.label))
+                MouseRegion(
+                  onEnter: (event) {
+                    if (event.kind != PointerDeviceKind.touch && c.pointAt(e.id))
+                      nodes[e.id]?.requestFocus();
+                  },
+                  child: Focus(
+                    focusNode: nodes.putIfAbsent(e.id, FocusNode.new),
+                    skipTraversal: c.active != e.id,
+                    onFocusChange: (focused) {
+                      if (!focused) c.releasePointer(e.id);
+                    },
+                    onKeyEvent: (_, event) {
+                      if (event is KeyDownEvent &&
+                          event.logicalKey == LogicalKeyboardKey.escape) {
+                        c.releasePointer(e.id);
+                        return KeyEventResult.handled;
+                      }
+                      return KeyEventResult.ignored;
+                    },
+                    child: Semantics(
+                      role: SemanticsRole.menuItem,
+                      enabled: false,
+                      child: Text(e.label),
+                    ),
+                  ),
+                )
               else
                 MouseRegion(
-                  onEnter: (_) {
-                    if (c.open != null) c.activate(e.id, openMenu: true);
+                  onEnter: (event) {
+                    if (event.kind != PointerDeviceKind.touch) c.pointAt(e.id);
                   },
                   child: SdkMenu(
                     key: ValueKey(e.id),
@@ -89,6 +117,7 @@ class _Bar extends State<SdkMenubar> {
                     controller: e.menu,
                     modality: c.modality,
                     modalGroup: region,
+                    shouldRestoreFocus: () => c.held == null,
                     triggerFocus: nodes.putIfAbsent(e.id, FocusNode.new),
                     verticalBar: c.vertical,
                     skipTraversal: c.active != e.id,

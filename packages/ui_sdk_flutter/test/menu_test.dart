@@ -8,6 +8,57 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a disabled menubar trigger holds pointer switching until Escape or blur',
+    (tester) async {
+      final bar = MenubarController([
+        for (final name in ['File', 'Help', 'View'])
+          MenubarEntry(
+            name,
+            name,
+            SdkMenuController([MenuEntry('item', '$name item')]),
+            disabled: name == 'Help',
+          ),
+      ]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkMenubar(label: 'Bar', controller: bar),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      Future<void> point(String name) async {
+        await mouse.moveTo(tester.getCenter(find.text(name)));
+        await tester.pumpAndSettle();
+      }
+
+      await point('View');
+      expect(bar.open, isNull);
+      await tester.tap(find.text('File'));
+      await tester.pumpAndSettle();
+      await point('Help');
+      expect(bar.open, isNull);
+      expect(
+        Focus.of(tester.element(find.text('Help'))).hasPrimaryFocus,
+        isTrue,
+      );
+      await point('View');
+      expect(bar.open, 'View');
+      await point('Help');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await point('File');
+      expect(bar.open, isNull);
+      await mouse.removePointer();
+      bar.dispose();
+    },
+  );
+
+  testWidgets(
     'agent opening uses only an enabled trigger and keeps its payload',
     (tester) async {
       final registry = ObservationRegistry();

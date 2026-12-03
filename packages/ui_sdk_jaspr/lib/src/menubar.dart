@@ -2,6 +2,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
+
 import 'controller_view.dart';
 import 'menu.dart';
 
@@ -22,6 +23,16 @@ class SdkMenubar extends StatelessComponent {
     builder: () {
       final c = controller;
       String prefix(String value) => '$id-${Uri.encodeComponent(value)}';
+      void pointAt(String id, web.PointerEvent event) {
+        if (event.pointerType == 'touch') return;
+        final held = c.held;
+        if (held != null &&
+            web.document.activeElement?.id != '${prefix(held)}-trigger') {
+          c.releasePointer(held);
+        }
+        if (c.pointAt(id)) (event.currentTarget as web.HTMLElement).focus();
+      }
+
       return div(
         id: id,
         attributes: {
@@ -57,9 +68,9 @@ class SdkMenubar extends StatelessComponent {
             }
             e.preventDefault();
             if (c.open == null && c.active != null)
-              (web.document.getElementById('${prefix(c.active!)}-trigger')
-                      as web.HTMLElement?)
-                  ?.focus();
+              (web.document.getElementById(
+                '${prefix(c.active!)}-trigger',
+              ) as web.HTMLElement?)?.focus();
           },
         },
         [
@@ -67,17 +78,30 @@ class SdkMenubar extends StatelessComponent {
             if (e.disabled || c.disabled)
               button(
                 type: ButtonType.button,
-                disabled: true,
-                attributes: {'role': 'menuitem', 'aria-haspopup': 'menu'},
+                id: '${prefix(e.id)}-trigger',
+                events: {
+                  'pointerenter': (event) =>
+                      pointAt(e.id, event as web.PointerEvent),
+                  'focusout': (_) => c.releasePointer(e.id),
+                  'keydown': (event) {
+                    if ((event as web.KeyboardEvent).key == 'Escape')
+                      c.releasePointer(e.id);
+                  },
+                },
+                attributes: {
+                  'role': 'menuitem',
+                  'aria-haspopup': 'menu',
+                  'aria-disabled': 'true',
+                  'tabindex': c.active == e.id ? '0' : '-1',
+                },
                 [.text(e.label)],
               )
             else
               div(
                 events: {
                   'focusin': (_) => c.activate(e.id),
-                  'pointerenter': (_) {
-                    if (c.open != null) c.activate(e.id, openMenu: true);
-                  },
+                  'pointerenter': (event) =>
+                      pointAt(e.id, event as web.PointerEvent),
                 },
                 [
                   SdkMenu(
@@ -86,6 +110,7 @@ class SdkMenubar extends StatelessComponent {
                     controller: e.menu,
                     modality: c.modality,
                     modalGroupId: id,
+                    shouldRestoreFocus: () => c.held == null,
                     triggerTabIndex: c.active == e.id ? 0 : -1,
                     triggerAttributes: const {'role': 'menuitem'},
                     verticalBar: c.vertical,

@@ -40,7 +40,9 @@ class SdkMenu extends StatefulWidget {
     this.arrowBuilder,
     this.itemBuilder,
     this.finalFocus,
+    this.shouldRestoreFocus,
   });
+  final bool Function()? shouldRestoreFocus;
   final ValueChanged<bool>? onOpenChangeComplete;
   final Object? payload;
 
@@ -131,7 +133,7 @@ class _Menu extends State<SdkMenu> {
     }
     if (!c.open && anchor.isOpen && !closing) {
       anchor.close();
-      if (!closing) {
+      if (!closing && (widget.shouldRestoreFocus?.call() ?? true)) {
         final active = c.activeTrigger;
         (widget.finalFocus ??
                 (active is _MenuTriggerState && active.mounted

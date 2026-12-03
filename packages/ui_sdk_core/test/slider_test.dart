@@ -2,6 +2,35 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'cancel restores the controlled thumb with the drag reason and no commit',
+    () {
+      final writes = <SliderChange>[], commits = <SliderChange>[];
+      late SliderController c;
+      c = SliderController(
+        initial: [40, 40],
+        controlled: true,
+        onChange: (event) {
+          writes.add(event);
+          c.syncValues(event.value);
+        },
+        onCommit: commits.add,
+      );
+      final drag = SliderDrag(c, 40);
+      expect(drag.focusedIndex, 0);
+      drag.update(60);
+      drag.cancel();
+      drag.update(80);
+      drag.finish();
+      expect(c.values, [40, 40]);
+      expect(writes.map((e) => (e.reason, e.thumb)), [
+        (SliderReason.drag, 1),
+        (SliderReason.drag, 1),
+      ]);
+      expect(commits, isEmpty);
+    },
+  );
+
   test('owner acknowledgements wait for the request to be accepted', () {
     var veto = true;
     late final SliderController c;

@@ -208,8 +208,21 @@ class SliderDrag {
   late final double _origin;
   int? index;
   SliderReason? _changed;
+  bool _ended = false;
+  int get focusedIndex => index ?? _first;
+
+  /// Restores the start of the gesture through the normal change policy.
+  /// A later pointer release has nothing left to commit.
+  void cancel() {
+    if (_ended) return;
+    _ended = true;
+    if (controller.length == _start.length) {
+      controller._write(_start, _changed ?? SliderReason.trackPress, index);
+    }
+  }
+
   void update(double target, {bool press = false}) {
-    if (controller.length != _start.length) return;
+    if (_ended || controller.length != _start.length) return;
     if (index == null && target == _origin && _first != _last) return;
     final thumb = index ??= target > _origin ? _last : _first;
     final reason = press ? SliderReason.trackPress : SliderReason.drag;
@@ -217,8 +230,9 @@ class SliderDrag {
   }
 
   void finish() {
+    if (_ended) return;
+    _ended = true;
     if (_changed case final reason? when !controller.matches(_start))
       controller.commit(index!, reason);
-    _changed = null;
   }
 }

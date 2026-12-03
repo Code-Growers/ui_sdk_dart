@@ -8,6 +8,65 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'Escape restores the range and consumes only the canceled release click',
+    (tester) async {
+      var clicks = 0, escaped = 0;
+      final commits = <SliderChange>[];
+      final c = SliderController(initial: [50], onCommit: commits.add);
+      tester.pumpComponent(
+        div(
+          attributes: {'style': 'width:200px'},
+          events: {'click': (_) => clicks++, 'keydown': (_) => escaped++},
+          [SdkSlider(id: 'volume', controller: c, thumbLabel: (_) => 'Volume')],
+        ),
+      );
+      await pumpEventQueue();
+      final root = web.document.getElementById('volume') as web.HTMLElement;
+      final thumb =
+          web.document.getElementById('volume-thumb-0') as web.HTMLInputElement;
+      final rect = root.getBoundingClientRect();
+      void pointer(String type, double fraction) => root.dispatchEvent(
+        web.PointerEvent(
+          type,
+          web.PointerEventInit(
+            bubbles: true,
+            cancelable: true,
+            pointerId: 7,
+            pointerType: 'mouse',
+            button: 0,
+            clientX: (rect.x + fraction * rect.width).round(),
+          ),
+        ),
+      );
+      pointer('pointerdown', .5);
+      pointer('pointermove', .75);
+      expect(c.values, [75]);
+      final escape = web.KeyboardEvent(
+        'keydown',
+        web.KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true),
+      );
+      thumb.dispatchEvent(escape);
+      expect(escape.defaultPrevented, isTrue);
+      expect(escaped, 0);
+      pointer('pointerup', .75);
+      void click() => root.dispatchEvent(
+        web.MouseEvent(
+          'click',
+          web.MouseEventInit(bubbles: true, cancelable: true),
+        ),
+      );
+      click();
+      expect((c.valueAt(0), thumb.value, clicks), (50.0, '50', 0));
+      expect(commits, isEmpty);
+      click();
+      expect(clicks, 1);
+      pointer('pointerdown', .75);
+      pointer('pointercancel', .75);
+      expect(commits.single.value, [75]);
+    },
+  );
+
+  testClient(
     'native range adjustment, external form reset and disabled fieldset',
     (tester) async {
       final changes = <SliderChange>[];
@@ -36,9 +95,9 @@ void main() {
           web.document.getElementById('minimum') as web.HTMLInputElement;
       final formElement =
           web.document.getElementById('prices') as web.HTMLFormElement;
-      final hidden =
-          web.document.querySelector('input[name=range]')
-              as web.HTMLInputElement;
+      final hidden = web.document.querySelector(
+        'input[name=range]',
+      ) as web.HTMLInputElement;
       expect(first.type, 'range');
       first.value = '35';
       first.dispatchEvent(web.Event('input'));

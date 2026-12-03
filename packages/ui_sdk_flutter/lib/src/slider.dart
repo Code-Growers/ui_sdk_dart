@@ -1,7 +1,11 @@
+import 'package:flutter/gestures.dart' show GestureBinding;
+
 import 'controller_form_field.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'controller_view.dart';
 import 'field.dart';
 
@@ -121,6 +125,17 @@ class _SliderState extends State<SdkSlider> {
             if (mounted) setState(() {});
           },
           onKeyEvent: (_, event) {
+            if (event is KeyDownEvent &&
+                event.logicalKey == LogicalKeyboardKey.escape &&
+                editable &&
+                drag != null) {
+              final session = drag!, id = pointer!;
+              drag = null;
+              pointer = null;
+              GestureBinding.instance.cancelPointer(id);
+              session.cancel();
+              return KeyEventResult.handled;
+            }
             final key = {
               LogicalKeyboardKey.arrowLeft: SliderKey.left,
               LogicalKeyboardKey.arrowRight: SliderKey.right,
@@ -200,7 +215,7 @@ class _SliderState extends State<SdkSlider> {
               if (size == null) return;
               drag = SliderDrag(c, target(e.localPosition, size));
               pointer = e.pointer;
-              nodes[drag?.index]?.requestFocus();
+              nodes[drag?.focusedIndex]?.requestFocus();
             },
             onPointerMove: (e) {
               if (pointer != e.pointer || !editable) return;
@@ -208,7 +223,7 @@ class _SliderState extends State<SdkSlider> {
               if (size == null) return;
               final old = drag?.index;
               drag?.update(target(e.localPosition, size));
-              if (old != drag?.index) nodes[drag?.index]?.requestFocus();
+              if (old != drag?.index) nodes[drag?.focusedIndex]?.requestFocus();
             },
             onPointerUp: (e) => finish(e.pointer),
             onPointerCancel: (e) => finish(e.pointer),

@@ -1,9 +1,13 @@
+import 'drag_session.dart' show DragClickGuard;
+
 import 'dart:async';
+
 import 'package:universal_web/js_interop.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'controller_view.dart';
 
 class SdkSlider extends StatefulComponent {
@@ -36,6 +40,7 @@ class SdkSlider extends StatefulComponent {
 }
 
 class _SliderState extends State<SdkSlider> {
+  final clickGuard = DragClickGuard();
   SliderDrag? drag;
   int? pointer, keyThumb;
   SliderController get c => component.controller;
@@ -90,7 +95,10 @@ class _SliderState extends State<SdkSlider> {
 
   @override
   void dispose() {
-    if (kIsWeb) web.document.removeEventListener('reset', reset, true.toJS);
+    if (kIsWeb) {
+      clickGuard.clear();
+      web.document.removeEventListener('reset', reset, true.toJS);
+    }
     super.dispose();
   }
 
@@ -118,10 +126,10 @@ class _SliderState extends State<SdkSlider> {
     if (e.type == 'pointerdown') {
       if (!interactive || pointer != null || e.button != 0) return;
       e.preventDefault();
-      el.setPointerCapture(e.pointerId);
+      if (e.isTrusted) el.setPointerCapture(e.pointerId);
       pointer = e.pointerId;
       drag = SliderDrag(c, target);
-      focus(drag!.index);
+      focus(drag!.focusedIndex);
     } else if (pointer == e.pointerId) {
       if (e.type == 'pointermove' && interactive) {
         final old = drag?.index;
@@ -158,8 +166,7 @@ class _SliderState extends State<SdkSlider> {
           disabled: component.disabled,
           attributes: {
             'data-slot': 'slider-thumb-input',
-            'style':
-                'position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;pointer-events:none',
+            'style': 'position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;pointer-events:none',
             'aria-label': component.thumbLabel(i),
             'min': '$lo',
             'max': '$hi',
@@ -182,6 +189,20 @@ class _SliderState extends State<SdkSlider> {
             },
             'keydown': (e) {
               final event = e as web.KeyboardEvent;
+              if (event.key == 'Escape' && interactive && drag != null) {
+                event.preventDefault();
+                event.stopPropagation();
+                final session = drag!, id = pointer!;
+                drag = null;
+                pointer = null;
+                final root = web.document.getElementById(component.id);
+                if (root?.hasPointerCapture(id) == true)
+                  root!.releasePointerCapture(id);
+                clickGuard.arm(pointer: id, untilRelease: true);
+                session.cancel();
+                syncInputs();
+                return;
+              }
               final key = const {
                 'ArrowLeft': SliderKey.left,
                 'ArrowRight': SliderKey.right,

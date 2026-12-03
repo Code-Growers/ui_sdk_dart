@@ -214,6 +214,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         widget.initialFocus == null &&
         c.openingReason == PopupReason.triggerPress &&
         c.openingSource == ChangeSource.touch;
+    var focusFirst =
+        !c.alert && !focusPanelOnTouch && widget.initialFocus == null;
+    final order = PopupFocusOrder.current;
     return (BuildContext context) => ControllerView(
       controller: c,
       builder: () {
@@ -224,10 +227,28 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             ),
           );
         }
-        if (widget.modal || c.alert) {
-          returnPath.bind(FocusScope.of(context));
-        } else {
-          returnPath.bind(contentFocus);
+        final scope = widget.modal || c.alert
+            ? FocusScope.of(context)
+            : contentFocus;
+        returnPath.bind(scope);
+        if (focusFirst) {
+          focusFirst = false;
+          // Descendant autofocus requests are registered as the panel mounts.
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => scheduleMicrotask(() {
+              if (!mounted ||
+                  !c.isOpen ||
+                  c.sessionNumber != session ||
+                  PopupFocusOrder.current != order ||
+                  scope.context?.mounted != true)
+                return;
+              FocusManager.instance.applyFocusChangesIfNeeded();
+              if (scope.hasFocus && !scope.hasPrimaryFocus) return;
+              FocusTraversalGroup.maybeOfNode(scope)
+                  ?.findFirstFocus(scope, ignoreCurrentFocus: true)
+                  ?.requestFocus();
+            }),
+          );
         }
         final panel = Semantics(
           role: c.alert ? SemanticsRole.alertDialog : SemanticsRole.dialog,
@@ -262,7 +283,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                   child: widget.content(c.payload),
                 ),
               SdkActionControl(
-                autofocus: widget.initialFocus == null && !focusPanelOnTouch,
+                autofocus:
+                    c.alert &&
+                    widget.initialFocus == null &&
+                    !focusPanelOnTouch,
                 button: true,
                 focusableWhenDisabled: true,
                 activate: c.pendingAction != null
@@ -429,6 +453,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       pageBuilder: (context, _, __) => PopupBackScope(
         onBack: () => c.close(reason: PopupReason.back),
         child: Focus(
+          skipTraversal: true,
           onKeyEvent: (_, event) {
             if (event is KeyDownEvent &&
                 event.logicalKey == LogicalKeyboardKey.escape) {

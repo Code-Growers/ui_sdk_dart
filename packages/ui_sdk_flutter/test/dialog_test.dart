@@ -9,6 +9,52 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 void main() {
   for (final modal in [false, true]) {
     testWidgets(
+      'a keyboard-opened dialog takes the first or autofocus control (modal=$modal)',
+      (tester) async {
+        final c = DialogController<void, void>();
+        final first = FocusNode(), second = FocusNode();
+        addTearDown(first.dispose);
+        addTearDown(second.dispose);
+        for (final autofocus in [false, true]) {
+          await tester.pumpWidget(
+            WidgetsApp(
+              color: const Color(0xffffffff),
+              home: SdkDialog<void, void>(
+                title: 'Preview',
+                trigger: 'Open',
+                controller: c,
+                modal: modal,
+                content: (_) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Focus(focusNode: first, child: const Text('First')),
+                    Focus(
+                      focusNode: second,
+                      autofocus: autofocus,
+                      child: const Text('Second'),
+                    ),
+                  ],
+                ),
+              ),
+              pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
+                settings: settings,
+                pageBuilder: (context, _, _) => builder(context),
+              ),
+            ),
+          );
+          Focus.of(tester.element(find.text('Open'))).requestFocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          expect((autofocus ? second : first).hasPrimaryFocus, isTrue);
+          c.close();
+          await tester.pumpAndSettle();
+        }
+      },
+    );
+  }
+  for (final modal in [false, true]) {
+    testWidgets(
       'a touch-opened dialog takes panel focus unless an editor is selected (modal=$modal)',
       (tester) async {
         final c = DialogController<void, void>(controlledOpen: false);

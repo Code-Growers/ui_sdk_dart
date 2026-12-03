@@ -25,6 +25,59 @@ external JSObject _define(JSObject obj, JSString key, JSObject descriptor);
 external bool _remove(JSObject obj, JSString key);
 
 void main() {
+  testClient(
+    'opening a modal preserves the scrollbar gutter measured before the render',
+    (tester) async {
+      final root = web.document.documentElement! as web.HTMLElement;
+      final originalWidth = root.style.getPropertyValue('--scrollbar-width');
+      void gutter(int width) {
+        _define(
+          root,
+          'clientWidth'.toJS,
+          {
+                'configurable': true,
+                'value': web.window.innerWidth - width,
+              }.jsify()!
+              as JSObject,
+        );
+      }
+
+      addTearDown(() => _remove(root, 'clientWidth'.toJS));
+      final c = DialogController<void, void>(controlledOpen: false);
+      tester.pumpComponent(
+        SdkDialog<void, void>(
+          id: 'scroll-lock',
+          title: 'Details',
+          controller: c,
+          content: (_) => span([]),
+        ),
+      );
+      await pumpEventQueue();
+      gutter(17);
+      c.syncOpen(true);
+      gutter(0);
+      await pumpEventQueue();
+      expect(
+        (web.document.getElementById(
+          'scroll-lock',
+        ) as web.HTMLDialogElement).open,
+        isTrue,
+      );
+      expect(
+        double.parse(
+          root.style.getPropertyValue('--scrollbar-width').replaceAll('px', ''),
+        ),
+        17,
+      );
+      c.syncOpen(false);
+      await pumpEventQueue();
+      expect(root.style.getPropertyValue('--scrollbar-width'), originalWidth);
+      c.syncOpen(true);
+      await pumpEventQueue();
+      expect(root.style.getPropertyValue('--scrollbar-width'), originalWidth);
+      c.syncOpen(false);
+    },
+  );
   for (final initialInset in [0, 100]) {
     testClient(
       'controlled sheet measures the viewport before render (initial inset $initialInset)',

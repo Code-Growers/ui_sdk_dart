@@ -1,4 +1,12 @@
+import 'dart:async' show Timer;
+
 import 'package:universal_web/web.dart' as web;
+
+typedef _ScrollMetrics = ({
+  web.HTMLElement scroller,
+  double gutter,
+  double padding,
+});
 
 /// Holds the document scroll position while a modal is presented. Nested
 /// layers share the first holder's measurement and the last holder restores it.
@@ -6,12 +14,16 @@ class DocumentScrollLock {
   static final _holders = <DocumentScrollLock>{};
   static final _restore = <void Function()>[];
 
-  void update(bool active) {
-    if (!active) {
-      release();
-      return;
-    }
-    if (!_holders.add(this) || _holders.length != 1) return;
+  static _ScrollMetrics? _early;
+
+  // Share the pre-render measurement between dialogs opening in this task.
+  static void measureBeforeOpen() {
+    if (_holders.isNotEmpty || _early != null) return;
+    _early = _measure();
+    Timer.run(() => _early = null);
+  }
+
+  static _ScrollMetrics _measure() {
     final root = web.document.documentElement! as web.HTMLElement;
     final body = web.document.body;
     final view = web.window;
@@ -33,7 +45,22 @@ class DocumentScrollLock {
               scroller.clientWidth -
               pixels(style.borderLeftWidth) -
               pixels(style.borderRightWidth);
-    final pad = pixels(style.paddingRight);
+    return (
+      scroller: scroller,
+      gutter: gutter,
+      padding: pixels(style.paddingRight),
+    );
+  }
+
+  void update(bool active) {
+    if (!active) {
+      release();
+      return;
+    }
+    if (!_holders.add(this) || _holders.length != 1) return;
+    final (scroller: scroller, gutter: gutter, padding: pad) =
+        _early ?? _measure();
+    final root = web.document.documentElement! as web.HTMLElement;
     void set(web.HTMLElement target, String property, String value) {
       final css = target.style;
       final previous = css.getPropertyValue(property),

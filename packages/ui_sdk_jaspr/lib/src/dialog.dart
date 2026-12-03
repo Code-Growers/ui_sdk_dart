@@ -290,6 +290,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     _ => null,
   };
 
+  void prepareOpening() {
+    if (component.modal || c.alert) DocumentScrollLock.measureBeforeOpen();
+    measureOpeningViewport(web.window);
+    PopupFocusOrder.opened();
+  }
+
   void changed() {
     if (c.isOpen) lastOwner = c.openingTrigger;
     opener = owningButton ?? opener;
@@ -298,8 +304,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (changed && kIsWeb) {
       final revision = ++transition;
       if (c.isOpen) {
-        measureOpeningViewport(web.window);
-        PopupFocusOrder.opened();
+        prepareOpening();
         exiting = false;
         presentation();
         context.binding.addPostFrameCallback(() => opened(revision));
@@ -330,8 +335,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (kIsWeb)
       web.document.addEventListener('pointerdown', outsideNonmodal, true.toJS);
     if (kIsWeb && c.isOpen) {
-      measureOpeningViewport(web.window);
-      PopupFocusOrder.opened();
+      prepareOpening();
       presentation();
       wasOpen = true;
       final revision = ++transition;
@@ -356,8 +360,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       c.addListener(changed);
       wasOpen = c.isOpen;
       if (kIsWeb && wasOpen) {
-        measureOpeningViewport(web.window);
-        PopupFocusOrder.opened();
+        prepareOpening();
       }
       context.binding.addPostFrameCallback(applyNative);
     }

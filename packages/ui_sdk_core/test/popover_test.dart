@@ -2,6 +2,54 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'hover takeover respects focused content, pinned peers and a controlled opening',
+    () {
+      final peers = PopupHoverPeers<String>();
+      final first = PopoverController<void, void>(openOnHover: true);
+      final second = PopoverController<void, void>(
+        openOnHover: true,
+        controlledOpen: false,
+      );
+      bool focusInside = true;
+      first.addListener(
+        () => peers.update(
+          first,
+          anchor: first.activeTrigger as String?,
+          containsAnchorOrFocus: (_) => focusInside,
+        ),
+      );
+      second.addListener(
+        () => peers.update(
+          second,
+          anchor: second.activeTrigger as String?,
+          containsAnchorOrFocus: (_) => false,
+        ),
+      );
+      first.prepareTrigger('first');
+      first.open(reason: PopupReason.triggerHover);
+      second.prepareTrigger('second');
+      second.open(reason: PopupReason.triggerHover);
+      expect(second.openedByHover, isFalse);
+      second.syncOpen(true);
+      expect(second.openedByHover, isTrue);
+      expect(first.isOpen, isTrue);
+      focusInside = false;
+      first.press();
+      expect(first.openedByHover, isFalse);
+      second.enterFrom('other');
+      expect(first.isOpen, isTrue);
+      first.enterFrom('detached');
+      expect(first.openedByHover, isTrue);
+      second.syncOpen(false);
+      second.open(reason: PopupReason.triggerHover);
+      second.syncOpen(true);
+      expect(first.isOpen, isFalse);
+      first.unmount();
+      second.unmount();
+    },
+  );
+
   test('automatic presentation falls back to popover on the server', () {
     expect(matchesSheet(), isFalse);
     expect(PopupPresentation.auto.resolvesToSheet, isFalse);

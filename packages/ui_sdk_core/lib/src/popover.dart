@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dialog.dart';
 import 'matches_sheet_stub.dart'
-    if (dart.library.js_interop) 'matches_sheet_web.dart' as browser;
+    if (dart.library.js_interop) 'matches_sheet_web.dart'
+    as browser;
 
 /// Whether an automatic popup would open as a sheet in the current browser.
 /// Returns false on the server and when media queries are unavailable.
@@ -261,6 +262,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
   final Duration delay, closeDelay;
   Timer? _timer;
   bool _hoverOpened = false;
+  bool get openedByHover => isOpen && _hoverOpened;
   void cancelHover() {
     _timer?.cancel();
     _timer = null;
@@ -295,6 +297,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
       return true;
     }
     if (!updatePayload(payload, reason)) return false;
+    _hoverOpened = reason == PopupReason.triggerHover;
     _activeTrigger = trigger;
     notifyListeners();
     return true;
@@ -357,9 +360,9 @@ class PopoverController<P, R> extends DialogController<P, R> {
   }) {
     cancelHover();
     final wasOpen = isOpen;
+    if (!wasOpen) _hoverOpened = reason == PopupReason.triggerHover;
     final result = super.open(payload: payload, reason: reason);
-    if (!wasOpen)
-      _hoverOpened = result != null && reason == PopupReason.triggerHover;
+    if (!isOpen && !hasPendingOpen) _hoverOpened = false;
     return result;
   }
 
@@ -390,6 +393,43 @@ class PopoverController<P, R> extends DialogController<P, R> {
     super.unmount();
     _activeTrigger = null;
   }
+}
+
+/// Coordinates popovers and hover cards opened by pointer in one renderer.
+class PopupHoverPeers<T> {
+  final _open =
+      <
+        PopoverController<dynamic, dynamic>,
+        ({T? anchor, bool Function(T?) containsAnchorOrFocus})
+      >{};
+
+  void update(
+    PopoverController<dynamic, dynamic> popup, {
+    required T? anchor,
+    required bool Function(T?) containsAnchorOrFocus,
+  }) {
+    if (!popup.openedByHover) {
+      remove(popup);
+      return;
+    }
+    final previous = _open[popup];
+    if (previous != null && previous.anchor == anchor) return;
+    _open[popup] = (
+      anchor: anchor,
+      containsAnchorOrFocus: containsAnchorOrFocus,
+    );
+    // Closing a peer can synchronously unregister it and its descendants.
+    for (final other in _open.keys.toList()) {
+      if (other == popup) continue;
+      if (!other.openedByHover) {
+        remove(other);
+      } else if (_open[other]?.containsAnchorOrFocus(anchor) == false) {
+        other.close(reason: PopupReason.triggerHover);
+      }
+    }
+  }
+
+  void remove(PopoverController<dynamic, dynamic> popup) => _open.remove(popup);
 }
 
 typedef PointerPosition = ({double x, double y});

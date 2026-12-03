@@ -160,6 +160,8 @@ class SdkHoverCard<P> extends SdkPopover<P, String> {
   String get _href => href;
 }
 
+final _hoverPeers = PopupHoverPeers<BuildContext>();
+
 class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     with SingleTickerProviderStateMixin {
   late void Function() detachTrigger;
@@ -197,7 +199,29 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
   double dragOffset = 0;
   bool get modal => widget.modalOverride ?? sheet;
 
+  bool containsAnchorOrFocus(BuildContext? next) {
+    if (content.hasFocus) return true;
+    final panel = panelKey.currentContext;
+    if (panel == null || next == null) return false;
+    if (identical(next, panel)) return true;
+    bool inside = false;
+    next.visitAncestorElements((element) {
+      inside = identical(element, panel);
+      return !inside;
+    });
+    return inside;
+  }
+
   void update() {
+    if (!widget._isTooltip && c.openOnHover) {
+      final anchor = c.activeTrigger;
+      _hoverPeers.update(
+        c,
+        anchor:
+            (anchor is _ExternalAnchor ? anchor.key : anchorKey).currentContext,
+        containsAnchorOrFocus: containsAnchorOrFocus,
+      );
+    }
     if (c.isOpen) lastPayload = c.payload;
     if (!c.isOpen) stopBridge();
     if (!mounted) return;
@@ -306,6 +330,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
       detachTrigger = c.registerTrigger(anchorKey);
       stopBridge();
       old.controller.removeListener(update);
+      _hoverPeers.remove(old.controller);
       old.controller.unmount();
       if (c case final TooltipController<P> tip) tip.joinGroup();
       c.addListener(update);
@@ -372,6 +397,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     unregisterShortcut?.call();
     FocusManager.instance.removeListener(focusChanged);
     c.removeListener(update);
+    _hoverPeers.remove(c);
     c.unmount();
     content.dispose();
     button.dispose();

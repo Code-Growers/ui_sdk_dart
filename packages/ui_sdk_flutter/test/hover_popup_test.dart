@@ -7,6 +7,66 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a nested hover card preserves its ancestor and a hovered sibling dismisses both',
+    (tester) async {
+      HoverCardController<void> card() => HoverCardController(
+        delay: Duration.zero,
+        closeDelay: const Duration(seconds: 5),
+      );
+      final parent = card(), child = card(), peer = card();
+      Widget view(
+        String name,
+        HoverCardController<void> controller,
+        Widget child,
+      ) => SdkHoverCard(
+        controller: controller,
+        trigger: name,
+        href: '#$name',
+        content: (_) => child,
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  view(
+                    'Parent',
+                    parent,
+                    view('Nested', child, const Text('Preview')),
+                  ),
+                  const SizedBox(width: 100),
+                  view('Peer', peer, const Text('Peer preview')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      Future<void> hover(String label) async {
+        await mouse.moveTo(tester.getCenter(find.text(label)));
+        await tester.pumpAndSettle();
+      }
+
+      await hover('Parent');
+      await hover('Nested');
+      expect(parent.isOpen && child.isOpen, isTrue);
+      await hover('Peer');
+      expect(parent.isOpen, isFalse);
+      expect(child.isOpen, isFalse);
+      expect(peer.isOpen, isTrue);
+      await mouse.removePointer();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
     'pointer travel between tooltips observes group boundaries and cancels abandoned opens',
     (tester) async {
       final group = TooltipGroup();

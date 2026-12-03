@@ -10,6 +10,58 @@ import 'package:universal_web/js_interop.dart';
 
 void main() {
   testClient(
+    'opening a nested hover card preserves its parent and a sibling dismisses the hovered layers',
+    (tester) async {
+      HoverCardController<void> card() => HoverCardController(
+        delay: Duration.zero,
+        closeDelay: const Duration(seconds: 5),
+      );
+      final parent = card(), child = card(), peer = card();
+      Component view(
+        String id,
+        HoverCardController<void> controller,
+        Component content,
+      ) => SdkHoverCard(
+        id: id,
+        href: '#$id',
+        trigger: id,
+        controller: controller,
+        content: (_) => content,
+      );
+      tester.pumpComponent(
+        div([
+          view(
+            'parent',
+            parent,
+            view('child', child, span([.text('Preview')])),
+          ),
+          view('peer', peer, span([.text('Peer preview')])),
+        ]),
+      );
+      await pumpEventQueue();
+      void hover(String id) => web.document
+          .getElementById('$id-trigger')!
+          .dispatchEvent(
+            web.PointerEvent(
+              'pointerenter',
+              web.PointerEventInit(pointerType: 'mouse'),
+            ),
+          );
+      hover('parent');
+      await pumpEventQueue();
+      hover('child');
+      await pumpEventQueue();
+      expect(parent.isOpen && child.isOpen, isTrue);
+      hover('peer');
+      expect(parent.isOpen, isFalse);
+      expect(child.isOpen, isFalse);
+      expect(peer.isOpen, isTrue);
+      tester.pumpComponent(div([]));
+      await pumpEventQueue();
+    },
+  );
+
+  testClient(
     'initially open nested popovers enter the top layer in parent-first order',
     (tester) async {
       const depth = 8;

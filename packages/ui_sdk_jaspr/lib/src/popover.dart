@@ -168,6 +168,8 @@ class SdkHoverCard<P> extends SdkPopover<P, String> {
 
 final _openPopovers = <Object>[];
 
+final _hoverPeers = PopupHoverPeers<web.HTMLElement>();
+
 class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   final observationRoot = GlobalNodeKey<web.HTMLElement>();
   final observationTitle = GlobalNodeKey<web.HTMLElement>();
@@ -401,6 +403,18 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   }
 
   void update() {
+    if (kIsWeb && !component._isTooltip && c.openOnHover) {
+      _hoverPeers.update(
+        c,
+        anchor: trigger,
+        containsAnchorOrFocus: (next) {
+          final content = panel;
+          return content != null &&
+              (content.contains(next) ||
+                  content.contains(web.document.activeElement));
+        },
+      );
+    }
     if (c.isOpen) lastPayload = c.payload;
     if (desiredOpen != c.isOpen) {
       desiredOpen = c.isOpen;
@@ -540,6 +554,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     if (old.controller != c) {
       stopBridge();
       old.controller.removeListener(update);
+      _hoverPeers.remove(old.controller);
       old.controller.unmount();
       if (c case final TooltipController<P> tip when kIsWeb) tip.joinGroup();
       c.addListener(update);
@@ -557,6 +572,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     _openPopovers.remove(this);
     resize?.disconnect();
     c.removeListener(update);
+    _hoverPeers.remove(c);
     c.unmount();
     if (kIsWeb) {
       web.document.removeEventListener('pointerdown', outside, true.toJS);

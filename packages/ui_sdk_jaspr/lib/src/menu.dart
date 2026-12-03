@@ -350,6 +350,7 @@ class _Menu extends State<SdkMenu> {
     exiting = false;
     if (open) {
       PopupFocusOrder.opened();
+      modalLayer.finishExit();
       for (final panel in panels) {
         panel.removeAttribute('inert');
         panel.removeAttribute('data-closed');
@@ -367,8 +368,7 @@ class _Menu extends State<SdkMenu> {
       });
     } else {
       final owner = c;
-      // A direct syncOpen(false) has no requested close reason.
-      final focusOrder = c.closeReason == null ? PopupFocusOrder.current : null;
+      final focusOrder = PopupFocusOrder.current;
       final closing = panels;
       for (final panel in closing) {
         panel.removeAttribute('data-open');
@@ -377,36 +377,34 @@ class _Menu extends State<SdkMenu> {
       }
       final motions = closing.map(waitForExitMotion).nonNulls.toList();
       exiting = motions.isNotEmpty;
+      final layer =
+          web.document.getElementById(layerId) as web.HTMLDialogElement?;
+      if (layer != null && layer.open) {
+        modalLayer.close(layer, animate: exiting);
+        if (modalLayer.showingExit) {
+          motions.addAll(closing.map(waitForExitMotion).nonNulls);
+        }
+      }
+      if (restoreId != null) {
+        PopupFocusOrder.restore(context, focusOrder, () {
+          if (mounted &&
+              owner == c &&
+              revision == version &&
+              !c.open &&
+              !groupHasOpenMenu &&
+              (!preserveMovedFocus || canRestoreFocus(restoreId))) {
+            restoreMenuFocus(restoreId);
+          }
+        });
+      }
       Future.wait(motions).then((_) {
         if (!mounted || revision != version || c.open) return;
         scrollLock.release();
         modalLayer.release();
-        final layer =
-            web.document.getElementById(layerId) as web.HTMLDialogElement?;
-        if (layer?.open == true) {
-          final restore =
-              focusOrder == null &&
-              restoreId != null &&
-              !groupHasOpenMenu &&
-              (!preserveMovedFocus || canRestoreFocus(restoreId));
-          layer!.close();
-          if (restore) restoreMenuFocus(restoreId);
-        }
         setState(() {
           exiting = false;
           visiblePanels = const [];
         });
-        if (focusOrder != null && restoreId != null) {
-          PopupFocusOrder.restore(context, focusOrder, () {
-            if (mounted &&
-                owner == c &&
-                revision == version &&
-                !c.open &&
-                !groupHasOpenMenu) {
-              restoreMenuFocus(restoreId);
-            }
-          });
-        }
         component.onOpenChangeComplete?.call(false);
       });
     }
@@ -596,8 +594,6 @@ class _Menu extends State<SdkMenu> {
         returnFocus &&
         (component.shouldRestoreFocus?.call() ?? true);
     final opener = activeId;
-    final restoreAfterRender = restore && c.closeReason != null;
-    final preserveMovedFocus = c.closeReason == MenuReason.item;
     if (!c.open) _clearAnchors();
     if (kIsWeb && wasOpen != c.open)
       beginTransition(c.open, restoreId: restore ? opener : null);
@@ -605,29 +601,16 @@ class _Menu extends State<SdkMenu> {
     setState(() {});
     if (kIsWeb)
       context.binding.addPostFrameCallback(() {
-        if (!mounted || c.open && request != c.focusRevision) return;
+        if (!mounted || !c.open || request != c.focusRevision) return;
         position();
-        if (c.open && !moveFocus ||
-            restore && preserveMovedFocus && !canRestoreFocus(opener))
+        if (!moveFocus ||
+            target == MenuFocus.none ||
+            c.active == null && c.openingFocus == MenuFocus.none)
           return;
-        if (c.open &&
-            (target == MenuFocus.none ||
-                c.active == null && c.openingFocus == MenuFocus.none))
-          return;
-        final id = c.open
-            ? c.active == null || target == MenuFocus.popup
-                  ? popupId(c.path.length)
-                  : entryId(c.active!)
-            : restoreAfterRender
-            ? opener
-            : null;
-        if (id != null && (c.open || !groupHasOpenMenu)) {
-          if (c.open) {
-            (web.document.getElementById(id) as web.HTMLElement?)?.focus();
-          } else {
-            restoreMenuFocus(id);
-          }
-        }
+        final id = c.active == null || target == MenuFocus.popup
+            ? popupId(c.path.length)
+            : entryId(c.active!);
+        (web.document.getElementById(id) as web.HTMLElement?)?.focus();
       });
   }
 
@@ -884,7 +867,9 @@ class _Menu extends State<SdkMenu> {
                   id: layerId,
                   attributes: {
                     'aria-label': component.label,
-                    if (modalLayer.managed) 'popover': 'manual',
+                    if (modalLayer.managed || modalLayer.showingExit)
+                      'popover': 'manual',
+                    if (modalLayer.showingExit) 'inert': '',
                     if (kIsWeb &&
                         web.document
                                 .getElementById(layerId)

@@ -100,7 +100,9 @@ class DialogController<P, R> with ControllerNotifications {
   Completer<PopupResult<R>>? _requestedSession;
   ({P? payload, AnchorBox? anchor})? _beforeRequest;
   int _unmountRevision = 0;
-  Object? _requestedTrigger, _trigger;
+  ({Object? trigger, PopupReason reason})? _requestedOpener;
+  Object? _trigger;
+  PopupReason? _openingReason;
   PopupResult<R>? _requestedClose;
   bool _changing = false;
   bool? _ownerUpdate;
@@ -123,8 +125,9 @@ class DialogController<P, R> with ControllerNotifications {
       _sessionNumber++;
       _session = _requestedSession ?? Completer<PopupResult<R>>();
       _requestedSession = null;
-      _trigger = _requestedTrigger;
-      _requestedTrigger = null;
+      _trigger = _requestedOpener?.trigger;
+      _openingReason = _requestedOpener?.reason ?? PopupReason.imperative;
+      _requestedOpener = null;
       _beforeRequest = null;
       _parent?._restack();
       notifyListeners();
@@ -154,7 +157,7 @@ class DialogController<P, R> with ControllerNotifications {
     _anchor = previous.anchor;
     _beforeRequest = null;
     _requestedSession = null;
-    _requestedTrigger = null;
+    _requestedOpener = null;
     pending.complete(PopupResult(reason, null));
     if (changed && reason != PopupReason.unmount) notifyListeners();
   }
@@ -332,6 +335,10 @@ class DialogController<P, R> with ControllerNotifications {
   /// The renderer trigger that owns the visible session, if it has one.
   Object? get openingTrigger => _trigger;
 
+  /// The accepted invocation of the visible session, including trigger takeover.
+  /// A dialog mounted initially open has no invocation.
+  PopupReason? get openingReason => isOpen ? _openingReason : null;
+
   bool _modal = true, _exiting = false, _triggerUpdateQueued = false;
   Object? _exitTrigger;
 
@@ -377,7 +384,10 @@ class DialogController<P, R> with ControllerNotifications {
     return () {
       _triggers.remove(trigger);
       if (identical(_trigger, trigger)) _trigger = null;
-      if (identical(_requestedTrigger, trigger)) _requestedTrigger = null;
+      if (_requestedOpener case final pending?
+          when identical(pending.trigger, trigger)) {
+        _requestedOpener = (trigger: null, reason: pending.reason);
+      }
     };
   }
 
@@ -438,7 +448,7 @@ class DialogController<P, R> with ControllerNotifications {
     if (_controlled) {
       if (_requestedSession == null) _beforeRequest = previous;
       _requestedSession = session;
-      _requestedTrigger = trigger;
+      _requestedOpener = (trigger: trigger, reason: reason);
       _applyOwnerUpdate();
       if (_requestedSession == session &&
           (previous.payload != _payload || previous.anchor != _anchor))
@@ -448,6 +458,7 @@ class DialogController<P, R> with ControllerNotifications {
       _sessionNumber++;
       _session = session;
       _trigger = trigger;
+      _openingReason = reason;
       _parent?._restack();
       notifyListeners();
     }
@@ -473,6 +484,7 @@ class DialogController<P, R> with ControllerNotifications {
     final moved = trigger != null && trigger != _trigger;
     if (moved) {
       _trigger = trigger;
+      _openingReason = reason;
       _anchor = anchor;
     }
     final owner = _trigger;

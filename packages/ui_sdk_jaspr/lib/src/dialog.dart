@@ -5,6 +5,7 @@ import 'observation_names.dart' show primitiveObservationName;
 import 'portal.dart';
 import 'dialog_layer.dart';
 import 'popup_focus.dart';
+import 'popup_return_focus.dart';
 import 'dom_tree.dart';
 import 'document_scroll_lock.dart';
 import 'viewport.dart'
@@ -109,6 +110,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   web.HTMLDialogElement? get element =>
       web.document.getElementById(component.id) as web.HTMLDialogElement?;
   web.HTMLElement? opener;
+  PopupFocusOrigin? focusOrigin;
   bool wasOpen = false, backdropDown = false, exiting = false;
   int transition = 0;
   int? focusOrder;
@@ -315,7 +317,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           : web.document.getElementById('${component.id}-trigger')
                 as web.HTMLElement?;
       final revision = transition;
-      final owner = c;
+      final owner = c, origin = focusOrigin;
+      focusOrigin = null;
       PopupFocusOrder.restore(context, focusOrder, () {
         if (!mounted || owner != c || revision != transition || c.isOpen)
           return;
@@ -328,7 +331,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             c.alert ||
             web.document.activeElement == web.document.body ||
             el.contains(web.document.activeElement))
-          (chosen ?? target)?.focus();
+          PopupFocusOrigin.restore(
+            chosen: chosen,
+            origin: origin,
+            trigger: target,
+          );
       });
       opener = null;
     }
@@ -340,13 +347,21 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   };
 
   void prepareOpening() {
+    final reason = c.openingReason;
+    focusOrigin =
+        reason == PopupReason.imperative || reason == PopupReason.shortcut
+        ? PopupFocusOrigin.capture(shortcut: reason == PopupReason.shortcut)
+        : null;
     if (component.modal || c.alert) DocumentScrollLock.measureBeforeOpen();
     measureOpeningViewport(web.window);
     PopupFocusOrder.opened();
   }
 
   void changed() {
-    if (c.isOpen) lastOwner = c.openingTrigger;
+    if (c.isOpen) {
+      if (lastOwner != c.openingTrigger) focusOrigin = null;
+      lastOwner = c.openingTrigger;
+    }
     opener = owningButton ?? opener;
     final changed = wasOpen != c.isOpen;
     wasOpen = c.isOpen;
@@ -404,6 +419,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                 component.resolvePersistentElements))
       context.binding.addPostFrameCallback(applyNative);
     if (old.controller != c) {
+      focusOrigin = null;
       old.controller.removeListener(changed);
       unmountPopupController(old.controller);
       c.bindParent(parent);
@@ -423,6 +439,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         element,
         opener,
         component.finalFocusSelector,
+        origin: focusOrigin,
       );
     }
     focusTrap.update(null);
@@ -714,7 +731,6 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
         !matchesShortcut(press, keys, apple: appleShortcuts))
       return;
     event.preventDefault();
-    if (!w.controller.isOpen) el.focus();
     InputSource.run(
       event,
       () => w.controller.pressFrom(

@@ -264,7 +264,9 @@ class PopoverController<P, R> extends DialogController<P, R> {
   final Duration delay, closeDelay;
   Timer? _timer;
   ({PopupReason reason, ChangeSource source})? _opener;
-  PopupReason? get openingReason => isOpen ? _opener?.reason : null;
+  @override
+  PopupReason? get openingReason =>
+      isOpen ? _opener?.reason ?? super.openingReason : null;
   bool get openedByHover => openingReason == PopupReason.triggerHover;
 
   /// Focus for a newly shown popover, including a delayed controlled opening.

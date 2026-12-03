@@ -12,6 +12,64 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final controlled in [false, true]) {
+    testClient(
+      'a dialog shortcut returns to the editor selection (controlled=$controlled)',
+      (tester) async {
+        final c = DialogController<void, void>(
+          controlledOpen: controlled ? false : null,
+        );
+        tester.pumpComponent(
+          div([
+            div(
+              id: 'author',
+              attributes: {'contenteditable': 'true'},
+              [.text('abcdefgh')],
+            ),
+            SdkDialog<void, void>(
+              id: 'preview',
+              title: 'Preview',
+              trigger: 'Open',
+              triggerShortcut: 'Control+i',
+              controller: c,
+              initialFocusSelector: '#popup-input',
+              content: (_) => input(id: 'popup-input'),
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        final editor = web.document.getElementById('author') as web.HTMLElement;
+        final text = editor.firstChild!;
+        editor.focus();
+        final selection = web.document.getSelection()!;
+        selection.setBaseAndExtent(text, 2, text, 7);
+        editor.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(
+              key: 'i',
+              ctrlKey: true,
+              bubbles: true,
+              cancelable: true,
+            ),
+          ),
+        );
+        if (controlled) {
+          expect(c.isOpen, isFalse);
+          expect(web.document.activeElement, editor);
+          c.syncOpen(true);
+        }
+        await pumpEventQueue();
+        expect(web.document.activeElement?.id, 'popup-input');
+        selection.removeAllRanges();
+        c.close();
+        if (controlled) c.syncOpen(false);
+        await pumpEventQueue();
+        expect(web.document.activeElement, editor);
+        expect((selection.anchorOffset, selection.focusOffset), (2, 7));
+      },
+    );
+  }
   for (final popover in [false, true]) {
     testClient(
       'removing an open popup returns focus to its surviving detached trigger (popover=$popover)',

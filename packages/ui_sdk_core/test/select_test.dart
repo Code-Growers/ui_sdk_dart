@@ -204,6 +204,31 @@ void main() {
     },
   );
   test(
+    'a controlled select retains its accepted opening reason until the owner responds',
+    () {
+      final c = SelectController(
+        options,
+        controlledOpen: false,
+        onOpenChange: (change) {
+          if (change.reason == PopupReason.shortcut) change.cancel();
+        },
+      );
+      c.open(reason: PopupReason.triggerPress);
+      expect(c.openingReason, isNull);
+      c.syncOpen(true);
+      expect(c.openingReason, PopupReason.triggerPress);
+      c.syncOpen(false);
+      c.open(reason: PopupReason.shortcut);
+      c.syncOpen(true);
+      expect(c.openingReason, PopupReason.imperative);
+      c.syncOpen(false);
+      c.open(reason: PopupReason.triggerPress);
+      c.syncOpen(false);
+      c.syncOpen(true);
+      expect(c.openingReason, PopupReason.imperative);
+    },
+  );
+  test(
     'initially open filtered select retains a selected value outside the filter',
     () {
       final c = SelectController(

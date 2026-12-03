@@ -355,6 +355,9 @@ class SelectController with ControllerNotifications {
   bool _searchPlacedHighlight = false;
   bool _open = false;
   bool get isOpen => _open;
+  PopupReason? _requestedOpener, _openingReason;
+  /// The accepted reason for the current opening, including owner-controlled opens.
+  PopupReason? get openingReason => _openingReason;
   bool get hasChoices =>
       !disabled &&
       (_source != null ||
@@ -402,6 +405,7 @@ class SelectController with ControllerNotifications {
         return !event.cancelled;
       },
       () {
+        if (next) _requestedOpener = reason;
         if (!_controlsOpen) _applyOpen(next);
       },
     );
@@ -410,6 +414,7 @@ class SelectController with ControllerNotifications {
   void syncOpen(bool open) {
     if (_controlsOpen)
       _disclosureRequest.sync(() {
+        if (!open) _requestedOpener = null;
         if (isOpen != open) _applyOpen(open);
       });
   }
@@ -418,6 +423,8 @@ class SelectController with ControllerNotifications {
     _typeahead.reset();
     _composingFrom = null;
     _open = next;
+    _openingReason = next ? _requestedOpener ?? PopupReason.imperative : null;
+    _requestedOpener = null;
     _searchPlacedHighlight = next && query.isNotEmpty;
     if (next) {
       if (_source case final source? when source.query != _query)

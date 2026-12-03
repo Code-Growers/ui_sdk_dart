@@ -13,6 +13,59 @@ import 'package:universal_web/js_interop.dart';
 
 void main() {
   testClient(
+    'visible slide geometry controls accessibility and an offscreen focused slide stays available until blur',
+    (tester) async {
+      final c = CarouselController(
+        slideCount: 5,
+        variableSize: true,
+        dragFree: true,
+      );
+      tester.pumpComponent(
+        div(
+          attributes: {'style': 'width:200px'},
+          [
+            SdkCarousel(
+              id: 'visibility',
+              label: 'Slides',
+              controller: c,
+              slideExtent: (i) => i == 2 ? 400 : 100,
+              slideBuilder: (i) => a(id: 'visible-link-$i', href: '#slide-$i', [
+                .text('Read $i'),
+              ]),
+            ),
+          ],
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      final view = el('visibility-viewport');
+      List<int> visible() => [
+        for (var i = 0; i < 5; i++)
+          if (el('visibility-slide-$i').hasAttribute('data-in-view')) i,
+      ];
+      final first = el('visibility-slide-0');
+      expect(visible(), [0, 1]);
+      expect(el('visibility-slide-2').getAttribute('aria-hidden'), 'true');
+      el('visible-link-0').focus();
+      view.scrollLeft = 99;
+      view.dispatchEvent(web.Event('scroll'));
+      expect(visible(), [1]);
+      view.scrollLeft = 100;
+      view.dispatchEvent(web.Event('scroll'));
+      expect(visible(), [1, 2]);
+      expect(first.hasAttribute('inert'), isFalse);
+      expect(first.hasAttribute('aria-hidden'), isFalse);
+      el('visible-link-1').focus();
+      await pumpEventQueue();
+      expect(first.hasAttribute('inert'), isTrue);
+      expect(first.getAttribute('aria-hidden'), 'true');
+      expect(el('visibility-slide-2').hasAttribute('inert'), isFalse);
+      expect(web.document.activeElement, el('visible-link-1'));
+    },
+  );
+
+  testClient(
     'carousel content accepts grid styling and exposes its live region to its controls',
     (tester) async {
       final landed = Completer<void>();

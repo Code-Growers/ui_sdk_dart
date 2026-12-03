@@ -70,6 +70,53 @@ class _Carousel extends State<SdkCarousel> {
   bool freeScroll = false;
   final observed = <web.HTMLElement>{};
   final slideNodes = <int, web.HTMLElement>{};
+  Set<int>? inView;
+  int? focusedSlide;
+
+  void syncVisibility({bool measure = true, web.Element? focus}) {
+    final v = viewport;
+    if (v == null || slideNodes.isEmpty) return;
+    if (measure) {
+      final size = extent;
+      if (size <= 0) return;
+      final bounds = v.getBoundingClientRect();
+      final start = c.vertical
+          ? bounds.top + v.clientTop
+          : bounds.left + v.clientLeft;
+      final shown = <int>{};
+      for (final entry in slideNodes.entries) {
+        if (c.visibleIndexOf(entry.key) < 0) continue;
+        final r = entry.value.getBoundingClientRect();
+        final length = c.vertical ? r.height : r.width;
+        final edge = c.vertical ? r.top : r.left;
+        final overlap =
+            math.min(edge + length, start + size) - math.max(edge, start);
+        if (length > 0 && overlap >= math.min(length, size) / 2 - .5)
+          shown.add(entry.key);
+      }
+      inView = shown;
+      focus = web.document.activeElement;
+    }
+    final shown = inView;
+    if (shown == null) return;
+    focusedSlide = null;
+    for (final entry in slideNodes.entries) {
+      final el = entry.value, visible = shown.contains(entry.key);
+      final holdsFocus = focus != null && el.contains(focus);
+      if (holdsFocus) focusedSlide = entry.key;
+      final hidden = !visible && !holdsFocus;
+      if (visible != el.hasAttribute('data-in-view'))
+        el.toggleAttribute('data-in-view', visible);
+      if (hidden != el.hasAttribute('inert'))
+        el.toggleAttribute('inert', hidden);
+      if (hidden && el.getAttribute('aria-hidden') != 'true') {
+        el.setAttribute('aria-hidden', 'true');
+      } else if (!hidden && el.hasAttribute('aria-hidden')) {
+        el.removeAttribute('aria-hidden');
+      }
+    }
+  }
+
   void measure() {
     final v = viewport;
     if (!mounted || v == null || c.disabled || resize == null) return;
@@ -104,6 +151,7 @@ class _Carousel extends State<SdkCarousel> {
       }
     }
     c.setSlidesWithoutLayout(omitted);
+    syncVisibility();
     if (!c.variableSize || extent <= 0) return;
     final origin = v.getBoundingClientRect();
     final scroll = c.vertical ? v.scrollTop : v.scrollLeft.abs();
@@ -336,6 +384,8 @@ class _Carousel extends State<SdkCarousel> {
     positionedExtent = null;
     observed.clear();
     slideNodes.clear();
+    inView = null;
+    focusedSlide = null;
     intersection?.disconnect();
     if (kIsWeb) web.document.removeEventListener('visibilitychange', hidden);
   }
@@ -405,11 +455,13 @@ class _Carousel extends State<SdkCarousel> {
     if (item == null || item == slide) return;
     // The old render still marks this page inert until the next build.
     item.removeAttribute('inert');
+    item.removeAttribute('aria-hidden');
     if (!item.hasAttribute('tabindex')) item.tabIndex = -1;
     item.focus(web.FocusOptions(preventScroll: true));
   }
 
   void scroll() {
+    syncVisibility();
     if (!c.drag || c.disabled || spring.moving) return;
     scrolled = true;
     if (!supportsScrollEnd) {
@@ -539,6 +591,10 @@ class _Carousel extends State<SdkCarousel> {
       final ordinal = c.visibleIndexOf(i);
       final visible = ordinal >= 0;
       final active = visible && activeSlides.contains(i);
+      final shown = inView?.contains(i);
+      final inaccessible =
+          (shown == null ? !c.variableSize && !active : !shown) &&
+          focusedSlide != i;
       final el = slideNodes[i], css = el?.style;
       // Jaspr reconciles the complete style and attribute lists on each build.
       // Keep author visibility rules while updating the SDK's layout properties.
@@ -604,7 +660,8 @@ class _Carousel extends State<SdkCarousel> {
           if (el?.getAttribute('tabindex') case final value?) 'tabindex': value,
           if (visible) 'aria-label': '${ordinal + 1} of ${c.visibleSlideCount}',
           if (active) 'data-active': '',
-          if (!c.variableSize && !active) 'inert': '',
+          if (shown == true) 'data-in-view': '',
+          if (inaccessible) ...{'inert': '', 'aria-hidden': 'true'},
         },
         [w.slideBuilder(i)],
       );
@@ -658,6 +715,17 @@ class _Carousel extends State<SdkCarousel> {
                 'overflow:${c.drag ? 'auto' : 'hidden'};scroll-snap-type:$snapType;scrollbar-width:none;${c.vertical ? 'height:${w.height ?? 200}px;' : ''}',
           },
           events: {
+            'focusin': (e) =>
+                syncVisibility(measure: false, focus: e.target as web.Element),
+            'focusout': (e) {
+              final next = (e as web.FocusEvent).relatedTarget;
+              syncVisibility(
+                measure: false,
+                focus: next != null && next.isA<web.Element>()
+                    ? next as web.Element
+                    : null,
+              );
+            },
             'scroll': (_) => scroll(),
             'scrollend': (_) {
               if (supportsScrollEnd) onRest();

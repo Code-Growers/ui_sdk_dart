@@ -291,12 +291,21 @@ void main() {
       web.HTMLButtonElement buttonById(String id) =>
           web.document.getElementById(id) as web.HTMLButtonElement;
       final first = buttonById('share-trigger'), second = buttonById('other');
+      expect(first.getAttribute('aria-expanded'), 'false');
+      expect(first.hasAttribute('aria-controls'), isFalse);
       first.click();
       await pumpEventQueue();
+      expect(first.getAttribute('aria-controls'), 'share');
+      expect(second.hasAttribute('aria-controls'), isFalse);
+      second.dispatchEvent(
+        web.PointerEvent('pointerdown', web.PointerEventInit(bubbles: true)),
+      );
       second.click();
       await pumpEventQueue();
       expect(c.payload, 'second');
       expect(second.getAttribute('aria-expanded'), 'true');
+      expect(first.hasAttribute('data-closed'), isTrue);
+      expect(second.hasAttribute('data-open'), isTrue);
       buttonById('inside').focus();
       c.close();
       await pumpEventQueue();
@@ -933,6 +942,7 @@ void main() {
             ),
             SdkDialog(
               id: 'animated',
+              trigger: 'Open details',
               controller: c,
               title: 'Details',
               onOpenChangeComplete: completions.add,
@@ -947,6 +957,9 @@ void main() {
         await pumpEventQueue();
         final dialog =
             web.document.getElementById('animated') as web.HTMLDialogElement;
+        final trigger = web.document.getElementById('animated-trigger')!;
+        expect(trigger.getAttribute('aria-controls'), 'animated');
+        expect(trigger.hasAttribute('aria-expanded'), isFalse);
         expect(dialog.textContent, contains('Existing payload'));
         expect(dialog.hasAttribute('inert'), true);
         final animated = child ? dialog.querySelector('.dialog-body')! : dialog;
@@ -955,6 +968,7 @@ void main() {
         expect(completions, [true, false]);
         expect(dialog.open, false);
         expect(dialog.textContent, isNot(contains('Existing payload')));
+        expect(trigger.hasAttribute('aria-controls'), isFalse);
       },
     );
   }
@@ -1051,9 +1065,12 @@ void main() {
       await pumpEventQueue();
       final trigger =
           web.document.getElementById('open') as web.HTMLButtonElement;
+      expect(trigger.hasAttribute('aria-expanded'), isFalse);
       trigger.focus();
       trigger.click();
       await pumpEventQueue();
+      expect(trigger.hasAttribute('aria-expanded'), isFalse);
+      expect(trigger.getAttribute('aria-controls'), 'report');
       final panel =
           web.document.getElementById('report') as web.HTMLDialogElement;
       expect(panel.matches(':modal'), true);

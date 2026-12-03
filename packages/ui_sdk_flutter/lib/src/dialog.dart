@@ -462,6 +462,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   @override
   void initState() {
     super.initState();
+    c.syncTriggerPresentation(modal: widget.modal);
     c.addListener(schedule);
     if (c.isOpen) schedule();
   }
@@ -469,6 +470,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   @override
   void didUpdateWidget(SdkDialog<P, R> old) {
     super.didUpdateWidget(old);
+    c.syncTriggerPresentation(modal: widget.modal);
     if (old.modal != widget.modal && c.isOpen) schedule();
     if (old.trapFocus != widget.trapFocus && nonmodal != null) {
       contentFocus.traversalEdgeBehavior = widget.trapFocus
@@ -620,10 +622,7 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
       child: SdkActionControl(
         button: true,
         focusNode: focus,
-        expanded:
-            widget.controller.isOpen &&
-            (widget.controller.openingTrigger == null ||
-                widget.controller.openingTrigger == context),
+        expanded: widget.controller.triggerState(context).expanded,
         focusableWhenDisabled: widget.focusableWhenDisabled,
         activate: widget.disabled
             ? null

@@ -332,6 +332,42 @@ class DialogController<P, R> with ControllerNotifications {
   /// The renderer trigger that owns the visible session, if it has one.
   Object? get openingTrigger => _trigger;
 
+  bool _modal = true, _exiting = false, _triggerUpdateQueued = false;
+  Object? _exitTrigger;
+
+  /// Publish the mounted view's modality and exit lifetime to detached triggers.
+  void syncTriggerPresentation({
+    required bool modal,
+    bool exiting = false,
+    Object? exitTrigger,
+  }) {
+    modal = alert || modal;
+    final owner = exiting ? exitTrigger : null;
+    if (_modal == modal && _exiting == exiting && _exitTrigger == owner) return;
+    _modal = modal;
+    _exiting = exiting;
+    _exitTrigger = owner;
+    if (_triggerUpdateQueued || !hasListeners) return;
+    _triggerUpdateQueued = true;
+    // The view may receive new options while its renderer is building.
+    scheduleMicrotask(() {
+      _triggerUpdateQueued = false;
+      notifyListeners();
+    });
+  }
+
+  /// State of a trigger sharing this dialog's opening.
+  ({bool open, bool? expanded, bool controls}) triggerState(Object key) {
+    final owner = isOpen ? openingTrigger : _exitTrigger;
+    final active = owner == null || owner == key;
+    final open = isOpen && active;
+    return (
+      open: open,
+      expanded: _modal ? null : open,
+      controls: active && (isOpen || _exiting),
+    );
+  }
+
   final _triggers = <Object>{};
   Iterable<Object> get mountedTriggers => _triggers.toList(growable: false);
 
@@ -522,6 +558,7 @@ class DialogController<P, R> with ControllerNotifications {
 
   void unmount() {
     _unmountRevision++;
+    syncTriggerPresentation(modal: true);
     bindParent(null);
     _cancelOpen(PopupReason.unmount);
     _payload = null;

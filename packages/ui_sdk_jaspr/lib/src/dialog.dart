@@ -101,6 +101,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   bool wasOpen = false, backdropDown = false, exiting = false;
   int transition = 0;
   int? focusOrder;
+  Object? lastOwner;
 
   Future<void> opened(int revision) async {
     if (!mounted || transition != revision || !c.isOpen) return;
@@ -196,7 +197,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       return;
     if (target != null &&
         element?.contains(target) != true &&
-        target.closest('[aria-controls]')?.getAttribute('aria-controls') !=
+        composedClosest(
+              target,
+              '[data-dialog-trigger]',
+            )?.getAttribute('data-dialog-trigger') !=
             component.id)
       InputSource.run(e, () => c.close(reason: PopupReason.outsidePress));
   }).toJS;
@@ -277,6 +281,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   };
 
   void changed() {
+    if (c.isOpen) lastOwner = c.openingTrigger;
     opener = owningButton ?? opener;
     final changed = wasOpen != c.isOpen;
     wasOpen = c.isOpen;
@@ -372,6 +377,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   @override
   Component build(BuildContext context) {
+    c.syncTriggerPresentation(
+      modal: component.modal,
+      exiting: exiting,
+      exitTrigger: lastOwner,
+    );
+    if (c.isOpen || !exiting) lastOwner = c.openingTrigger;
     final id = component.id;
     final depth = c.stackDepth;
     web.NodeList triggers() => popupTriggers('data-dialog-trigger', id);
@@ -660,43 +671,48 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
     final w = component;
     return ControllerView(
       controller: w.controller,
-      builder: () => button(
-        key: triggerKey,
-        id: w.id,
-        type: ButtonType.button,
-        disabled: w.disabled && !w.focusableWhenDisabled,
-        attributes: {
-          'aria-haspopup': 'dialog',
-          'aria-expanded':
-              '${w.controller.isOpen && (w.controller.openingTrigger == null || w.controller.openingTrigger == triggerKey)}',
-          'aria-controls': w.dialogId,
-          'data-dialog-trigger': w.dialogId,
-          if (w.disabled) 'aria-disabled': 'true',
-          if (w.shortcut != null)
-            'aria-keyshortcuts': ariaKeyshortcuts(
-              w.shortcut!,
-              apple: appleShortcuts,
-            ),
-        },
-        events: {
-          agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {
-            if (!w.disabled)
-              w.controller.openFrom(
-                triggerKey,
-                payload: w.payload,
-                reason: PopupReason.imperative,
-              );
-          }),
-          'click': (event) {
-            if (!w.disabled)
-              InputSource.run(
-                event,
-                () => w.controller.pressFrom(triggerKey, payload: w.payload),
-              );
+      builder: () {
+        final state = w.controller.triggerState(triggerKey);
+        return button(
+          key: triggerKey,
+          id: w.id,
+          type: ButtonType.button,
+          disabled: w.disabled && !w.focusableWhenDisabled,
+          attributes: {
+            'aria-haspopup': 'dialog',
+            if (state.expanded case final expanded?)
+              'aria-expanded': '$expanded',
+            if (state.controls) 'aria-controls': w.dialogId,
+            if (state.open) 'data-open': '' else 'data-closed': '',
+            if (w.disabled) 'data-disabled': '',
+            'data-dialog-trigger': w.dialogId,
+            if (w.disabled) 'aria-disabled': 'true',
+            if (w.shortcut != null)
+              'aria-keyshortcuts': ariaKeyshortcuts(
+                w.shortcut!,
+                apple: appleShortcuts,
+              ),
           },
-        },
-        [.text(w.label)],
-      ),
+          events: {
+            agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {
+              if (!w.disabled)
+                w.controller.openFrom(
+                  triggerKey,
+                  payload: w.payload,
+                  reason: PopupReason.imperative,
+                );
+            }),
+            'click': (event) {
+              if (!w.disabled)
+                InputSource.run(
+                  event,
+                  () => w.controller.pressFrom(triggerKey, payload: w.payload),
+                );
+            },
+          },
+          [.text(w.label)],
+        );
+      },
     );
   }
 }

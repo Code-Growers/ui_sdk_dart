@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -6,6 +7,62 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'detached trigger announces expansion only while the page is interactive',
+    (tester) async {
+      final c = DialogController<void, void>();
+      var modal = true;
+      late StateSetter update;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => StatefulBuilder(
+              builder: (_, setState) {
+                update = setState;
+                return Column(
+                  children: [
+                    SdkDialogTrigger<void, void>(
+                      controller: c,
+                      label: 'Detached',
+                    ),
+                    SdkDialog<void, void>(
+                      controller: c,
+                      title: 'Panel',
+                      trigger: 'Primary',
+                      modal: modal,
+                      trapFocus: true,
+                      content: (_) => const Text('Panel content'),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Tristate expanded(String label) => tester
+          .getSemantics(find.text(label))
+          .getSemanticsData()
+          .flagsCollection
+          .isExpanded;
+      expect(expanded('Detached'), Tristate.none);
+      update(() => modal = false);
+      await tester.pumpAndSettle();
+      expect(expanded('Detached'), Tristate.isFalse);
+      await tester.tap(find.text('Detached'));
+      await tester.pumpAndSettle();
+      expect(expanded('Detached'), Tristate.isTrue);
+      expect(expanded('Primary'), Tristate.isFalse);
+      c.close();
+      await tester.pumpAndSettle();
+      update(() => modal = true);
+      await tester.pumpAndSettle();
+      expect(expanded('Detached'), Tristate.none);
+    },
+  );
+
   for (final keepOpen in [false, true]) {
     testWidgets(
       'focus-only dialog wraps Tab and leaves the page interactive (keep open=$keepOpen)',

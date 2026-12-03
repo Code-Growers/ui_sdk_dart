@@ -12,6 +12,55 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'clicking the exposed edge of an inert slide pages to it without activating its link',
+    (tester) async {
+      final changes = <CarouselReason?>[],
+          activations = <int>[],
+          done = Completer<int>();
+      final c = CarouselController(
+        slideCount: 4,
+        variableSize: true,
+        onPageChange: (event) => changes.add(event.reason),
+        onPageChangeComplete: done.complete,
+      );
+      tester.pumpComponent(
+        div(
+          attributes: {'style': 'width:200px'},
+          [
+            SdkCarousel(
+              id: 'peek',
+              label: 'Slides',
+              controller: c,
+              slideExtent: (_) => 165,
+              slideBuilder: (i) =>
+                  button(onClick: () => activations.add(i), [.text('Read $i')]),
+            ),
+          ],
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      final v = web.document.getElementById('peek-viewport')!;
+      final slide = web.document.getElementById('peek-slide-1')!;
+      expect(slide.hasAttribute('inert'), isTrue);
+      final r = v.getBoundingClientRect();
+      final x = (r.right - 12).floor(), y = (r.top + 5).floor();
+      final hit = web.document.elementFromPoint(x.toDouble(), y.toDouble())!;
+      hit.dispatchEvent(
+        web.MouseEvent(
+          'click',
+          web.MouseEventInit(clientX: x, clientY: y, bubbles: true),
+        ),
+      );
+      expect(await done.future, 1);
+      expect(changes, [CarouselReason.itemPress]);
+      expect(activations, isEmpty);
+      (slide.querySelector('button') as web.HTMLButtonElement).click();
+      expect(activations, [1]);
+      expect(changes, [CarouselReason.itemPress]);
+    },
+  );
+
   for (final loop in [false, true]) {
     testClient(
       'progress follows the viewport between pages and updates item CSS (loop=$loop)',

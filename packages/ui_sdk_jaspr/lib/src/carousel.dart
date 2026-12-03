@@ -486,6 +486,29 @@ class _Carousel extends State<SdkCarousel> {
     super.dispose();
   }
 
+  void pressEdgeSlide(web.MouseEvent event) {
+    final target = event.target as web.Element;
+    if (event.defaultPrevented ||
+        target.closest('[data-slot=carousel-viewport]') != viewport ||
+        !target.matches(
+          '[data-slot=carousel-viewport], [data-slot=carousel-content], [data-slot=carousel-page]',
+        ))
+      return;
+    // The browser retargets a click on an inert slide to its nearest live ancestor.
+    for (final entry in slideNodes.entries) {
+      if (!entry.value.hasAttribute('inert')) continue;
+      final r = entry.value.getBoundingClientRect();
+      if (event.clientX >= r.left &&
+          event.clientX < r.right &&
+          event.clientY >= r.top &&
+          event.clientY < r.bottom) {
+        final page = c.pageOfSlide(entry.key);
+        if (page != null) c.go(page, reason: CarouselReason.itemPress);
+        return;
+      }
+    }
+  }
+
   void viewportKey(web.KeyboardEvent event) {
     if (event.defaultPrevented ||
         event.altKey ||
@@ -793,6 +816,7 @@ class _Carousel extends State<SdkCarousel> {
             },
             'pointerdown': (event) =>
                 pointerDrag.down(event as web.PointerEvent),
+            'click': (event) => pressEdgeSlide(event as web.MouseEvent),
             'dragstart': (event) {
               if (pointerDrag.pressed) event.preventDefault();
             },

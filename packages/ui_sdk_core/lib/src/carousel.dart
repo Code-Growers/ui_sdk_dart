@@ -12,6 +12,7 @@ enum CarouselReason {
   previous,
   next,
   indicator,
+  itemPress,
   keyboard,
   drag,
   autoplay,
@@ -577,6 +578,15 @@ class CarouselController with ControllerNotifications {
           )
             slideAtVisibleIndex(i),
         ];
+
+  int? pageOfSlide(int slide) {
+    final ordinal = visibleIndexOf(slide);
+    if (ordinal < 0) return null;
+    final layout = _layout;
+    if (layout == null) return ordinal ~/ perPage;
+    final index = layout.indexWhere((page) => page.slides.contains(slide));
+    return index < 0 ? null : index;
+  }
 
   int? indicatorTarget(int index, String key, {bool rtl = false}) {
     if (pageCount == 0) return null;

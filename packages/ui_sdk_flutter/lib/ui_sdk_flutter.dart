@@ -1,3 +1,4 @@
+export 'src/auto_scroll.dart';
 export 'src/resize.dart';
 export 'src/move.dart';
 export 'src/canvas_viewport.dart';

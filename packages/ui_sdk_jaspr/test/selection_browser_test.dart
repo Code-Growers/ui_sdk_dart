@@ -8,6 +8,56 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'a tab indicator retains its last box while its list is hidden or the pointer passes a disabled tab',
+    (tester) async {
+      final tabs = TabsController(['a', 'b', 'c'], disabled: {'c'});
+      tester.pumpComponent(
+        div(id: 'tab-container', [
+          SdkTabs(
+            id: 'hover',
+            label: 'Pages',
+            controller: tabs,
+            followHover: true,
+            tabLabel: (value) => value,
+            panel: (value) => .text(value),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final indicator =
+          web.document.getElementById('hover-indicator') as web.HTMLElement;
+      String left() => indicator.style.getPropertyValue('--active-tab-left');
+      void over(String id) => web.document
+          .getElementById(id)!
+          .dispatchEvent(
+            web.PointerEvent(
+              'pointerover',
+              web.PointerEventInit(bubbles: true, pointerType: 'mouse'),
+            ),
+          );
+      final selected = left();
+      over('hover-tab-b');
+      final hovered = left();
+      expect(hovered, isNot(selected));
+      over('hover-tab-c');
+      expect(left(), hovered);
+      indicator.parentElement!.dispatchEvent(web.PointerEvent('pointerleave'));
+      expect(left(), selected);
+      final container = web.document.getElementById('tab-container')!;
+      container.setAttribute('hidden', '');
+      tabs.select('b');
+      await pumpEventQueue();
+      expect(indicator.hasAttribute('data-visible'), isTrue);
+      expect(left(), selected);
+      container.removeAttribute('hidden');
+      for (var i = 0; i < 10 && left() == selected; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(left(), hovered);
+    },
+  );
+
   testClient('Alt-arrow leaves tabs and radio choices with the browser', (
     tester,
   ) async {

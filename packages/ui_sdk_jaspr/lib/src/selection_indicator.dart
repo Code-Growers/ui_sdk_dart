@@ -28,15 +28,16 @@ class _IndicatorState extends State<SelectionIndicator> {
   web.ResizeObserver? resize;
   web.MutationObserver? changes, directionChanges;
   String direction = 'none';
+  Map<String, num>? lastBox;
   late final over = ((web.PointerEvent e) {
     if (!component.followHover || e.pointerType == 'touch') return;
     final target = (e.target as web.Element?)?.closest(component.item);
-    hover =
-        target == null ||
-            target.matches('[aria-disabled=true]') ||
-            target.querySelector('input:disabled') != null
-        ? null
-        : target;
+    if (target == null ||
+        root?.contains(target) != true ||
+        target.matches(':disabled, [aria-disabled=true]') ||
+        target.querySelector('input:disabled') != null)
+      return;
+    hover = target;
     measure();
   }).toJS;
   late final leave = ((web.Event _) {
@@ -46,6 +47,11 @@ class _IndicatorState extends State<SelectionIndicator> {
   void measure() {
     final list = root, el = indicator;
     if (!mounted || el == null || list == null) return;
+    if (list.getClientRects().length == 0) {
+      // Jaspr may patch away the measured attributes during a hidden rebuild.
+      if (lastBox != null) write(el, lastBox);
+      return;
+    }
     final active = list.querySelector(component.selected);
     if (active != previous) {
       final old = previous?.getBoundingClientRect(),
@@ -62,7 +68,6 @@ class _IndicatorState extends State<SelectionIndicator> {
           : (delta > 0 ? 'right' : 'left');
       previous = active;
     }
-    el.setAttribute('data-activation-direction', direction);
     final target =
         component.followHover && hover != null && list.contains(hover)
         ? hover
@@ -70,7 +75,6 @@ class _IndicatorState extends State<SelectionIndicator> {
     final box = target?.getBoundingClientRect(),
         base = list.getBoundingClientRect();
     final shown = box != null && target!.getClientRects().length != 0;
-    el.toggleAttribute('data-visible', shown);
     final sx = list.offsetWidth == 0 || base.width == 0
         ? 1
         : base.width / list.offsetWidth;
@@ -86,19 +90,35 @@ class _IndicatorState extends State<SelectionIndicator> {
         list.clientTop +
         list.scrollTop;
     final width = (box?.width ?? 0) / sx, height = (box?.height ?? 0) / sy;
-    for (final entry in {
-      'left': left,
-      'top': top,
-      'width': width,
-      'height': height,
-      'right': list.clientWidth - left - width,
-      'bottom': list.clientHeight - top - height,
-    }.entries) {
-      final name = '--${component.prefix}-${entry.key}';
-      if (shown) {
-        el.style.setProperty(name, '${entry.value}px');
-      } else {
+    lastBox = shown
+        ? {
+            'left': left,
+            'top': top,
+            'width': width,
+            'height': height,
+            'right': list.clientWidth - left - width,
+            'bottom': list.clientHeight - top - height,
+          }
+        : null;
+    write(el, lastBox);
+  }
+
+  void write(web.HTMLElement el, Map<String, num>? box) {
+    el.setAttribute('data-activation-direction', direction);
+    el.toggleAttribute('data-visible', box != null);
+    for (final side in const [
+      'left',
+      'top',
+      'width',
+      'height',
+      'right',
+      'bottom',
+    ]) {
+      final name = '--${component.prefix}-$side';
+      if (box == null) {
         el.style.removeProperty(name);
+      } else {
+        el.style.setProperty(name, '${box[side]}px');
       }
     }
   }
@@ -158,6 +178,7 @@ class _IndicatorState extends State<SelectionIndicator> {
     directionChanges?.disconnect();
     root = indicator = null;
     previous = hover = null;
+    lastBox = null;
     direction = 'none';
   }
 

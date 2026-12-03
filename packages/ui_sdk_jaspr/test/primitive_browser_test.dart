@@ -25,6 +25,65 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'a tinted popover backdrop covers the viewport and accepts authored bounds',
+    (tester) async {
+      tester.pumpComponent(
+        Component.element(
+          tag: 'div',
+          children: [
+            const SdkDomPart(
+              slot: 'tint-backdrop',
+              tag: 'div',
+              id: 'tint',
+              attributes: {
+                'popover': 'manual',
+                'style': 'background: rgba(0,0,0,.3)',
+              },
+            ),
+            const SdkDomPart(
+              slot: 'backdrop',
+              tag: 'div',
+              id: 'second-tint',
+              attributes: {'popover': 'manual'},
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final doc = web.document;
+      final tint = doc.getElementById('tint') as web.HTMLElement;
+      tint.showPopover();
+      final viewport = doc.documentElement!;
+      final rect = tint.getBoundingClientRect();
+      expect(
+        [rect.x, rect.y, rect.width, rect.height],
+        [0, 0, viewport.clientWidth, viewport.clientHeight],
+      );
+      expect(
+        web.window.getComputedStyle(tint).backgroundColor,
+        'rgba(0, 0, 0, 0.3)',
+      );
+      expect(
+        doc.head!.querySelectorAll('style[data-ui-sdk-backdrop-reset]').length,
+        1,
+      );
+      final override = doc.createElement('style')
+        ..textContent = '#tint { inset: 12px }';
+      doc.head!.appendChild(override);
+      try {
+        final smaller = tint.getBoundingClientRect();
+        expect(
+          [smaller.x, smaller.y, smaller.width, smaller.height],
+          [12, 12, viewport.clientWidth - 24, viewport.clientHeight - 24],
+        );
+      } finally {
+        override.remove();
+        tint.hidePopover();
+      }
+    },
+  );
+
+  testClient(
     'composed item parts inherit a map-backed key from the nearest item',
     (tester) async {
       final def = PrimitiveDefinition<int, int, int, int>(

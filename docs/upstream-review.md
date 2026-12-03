@@ -61,6 +61,7 @@ The next comparison target is upstream main at `aba5a0ef85cc9eab6c55b237b4012e36
 | Upstream | Dart behavior |
 | --- | --- |
 | `4356e0d` | Controlled selections accept a current value and a separate form-reset default. Chrome and Firefox verify the submitted segment after a rejected and accepted reset. Flutter verifies the form’s current checkbox and segment before and after the owner applies its default. Other controller-backed Flutter fields use the same reset lifecycle. |
+| `b649bcac` | Jaspr popover backdrop parts cover the viewport with only a background color. The default uses a CSS layer so applications can override the bounds. |
 | `87c5cf19` | Custom primitive parts declared with a key property derive a string id from the supplied item. Both renderers preserve the original item for its builder and give descendants the derived id. A primitive can override the default with its mounted API. |
 | `16bf264` | Jaspr and Flutter tabs, radios and segmented controls leave Alt-arrow navigation to the browser or operating system. Ordinary arrow keys continue to move focus and selection according to the control’s activation mode. |
 | `dc96653` | Shortcut alternatives share one handler. ARIA lists every combination and the hint displays the first. In a text editor, the default accepts a command modifier, and explicit `allowInInput` enables or suppresses all alternatives. |

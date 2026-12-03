@@ -491,8 +491,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               ),
             'keydown': (e) {
               final event = e as web.KeyboardEvent;
-              if ((layer.managed && layer.top ||
-                      !component.modal && !c.alert) &&
+              // One native close request can cancel several dialogs opened in
+              // the same render. Let the top dialog claim its Escape first.
+              if ((layer.top || !component.modal && !c.alert) &&
+                  !event.isComposing &&
                   event.key == 'Escape' &&
                   !event.defaultPrevented) {
                 event.preventDefault();

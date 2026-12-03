@@ -45,6 +45,71 @@ class _FixtureState extends State<_PortalFixture> {
 }
 
 void main() {
+  for (final (parentPortal, childPortal) in [
+    (false, false),
+    (true, false),
+    (false, true),
+    (true, true),
+  ]) {
+    testClient(
+      'initially open nested dialogs keep the child on top (parent portal=$parentPortal, child portal=$childPortal)',
+      (tester) async {
+        final parent = DialogController<void, void>()..open();
+        final child = DialogController<void, void>()..open();
+        tester.pumpComponent(
+          div([
+            div(id: 'popups', []),
+            SdkDialog(
+              id: 'parent',
+              controller: parent,
+              title: 'Parent',
+              container: parentPortal ? '#popups' : null,
+              content: (_) => SdkDialog(
+                id: 'child',
+                controller: child,
+                title: 'Child',
+                container: childPortal ? '#popups' : null,
+                initialFocusSelector: '#done',
+                content: (_) => button(id: 'done', [.text('Done')]),
+              ),
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        final panel =
+            web.document.getElementById('child') as web.HTMLDialogElement;
+        expect(child.isOpen, isTrue);
+        expect(parent.isOpen, isTrue);
+        expect(panel.matches(':modal'), isTrue);
+        expect(web.document.activeElement?.id, 'done');
+        final box = panel.getBoundingClientRect();
+        expect(
+          web.document
+              .elementFromPoint(
+                box.left + box.width / 2,
+                box.top + box.height / 2,
+              )
+              ?.closest('dialog')
+              ?.id,
+          'child',
+        );
+        if (parentPortal)
+          expect(web.document.querySelector('#popups #parent'), isNotNull);
+        if (childPortal)
+          expect(web.document.querySelector('#popups #child'), isNotNull);
+        final escape = web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true),
+        );
+        web.document.activeElement!.dispatchEvent(escape);
+        expect(escape.defaultPrevented, isTrue);
+        await pumpEventQueue();
+        expect(child.isOpen, isFalse);
+        expect(parent.isOpen, isTrue);
+      },
+    );
+  }
+
   testClient(
     'an initially visible tooltip warms its neighbor and a separate group stays cold',
     (tester) async {

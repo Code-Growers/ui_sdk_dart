@@ -20,7 +20,8 @@ class SdkPortal extends StatefulComponent {
 }
 
 class _PortalState extends State<SdkPortal> {
-  web.Element? target;
+  final contentKey = GlobalKey();
+  web.Element? target, renderedTarget;
   web.MutationObserver? observer;
 
   void watch() {
@@ -48,9 +49,6 @@ class _PortalState extends State<SdkPortal> {
     final next = selector == null ? null : web.document.querySelector(selector);
     if (next == target) return;
     setState(() => target = next);
-    context.binding.addPostFrameCallback(() {
-      if (mounted) component.onMount?.call();
-    });
   }
 
   @override
@@ -74,17 +72,53 @@ class _PortalState extends State<SdkPortal> {
     super.dispose();
   }
 
+  web.HTMLElement? focusedChild() {
+    final active = web.document.activeElement;
+    final element = contentKey.currentContext;
+    if (active == null ||
+        !active.isA<web.HTMLElement>() ||
+        element is! RenderObjectElement)
+      return null;
+    final fragment = element.renderObject as DomRenderFragment;
+    final last = fragment.lastChildNode;
+    for (
+      var node = fragment.firstChildNode;
+      node != null;
+      node = node.nextSibling
+    ) {
+      if (node.contains(active)) return active as web.HTMLElement;
+      if (node == last) break;
+    }
+    return null;
+  }
+
   @override
   Component build(BuildContext context) {
+    if (renderedTarget != target) {
+      renderedTarget = target;
+      final focus = focusedChild(), destination = target;
+      context.binding.addPostFrameCallback(() {
+        if (!mounted || renderedTarget != destination) return;
+        component.onMount?.call();
+        final active = web.document.activeElement;
+        if (focus?.isConnected == true &&
+            (active == null ||
+                active == web.document.body ||
+                active != focus && active.contains(focus))) {
+          focus!.focus(web.FocusOptions(preventScroll: true));
+        }
+      });
+    }
+    final content = Component.fragment([component.child], key: contentKey);
     if (target case final destination?) {
       // Keep the remote render root in its own slot. Local siblings retain a
       // conventional DOM insertion point even though the panel is elsewhere.
       return span(
         attributes: const {'hidden': '', 'data-portal-source': ''},
-        [_RemoteRoot(destination, component.child)],
+        [_RemoteRoot(destination, content)],
       );
     }
-    return component.child;
+    return content;
   }
 }
 

@@ -9,7 +9,10 @@ class PopupFocusOrder {
   static int get current => _opening;
 }
 
-bool popupPresentsAsSheet(BuildContext context, PopupPresentation presentation) {
+bool popupPresentsAsSheet(
+  BuildContext context,
+  PopupPresentation presentation,
+) {
   if (kIsWeb || presentation != PopupPresentation.auto) {
     return presentation.resolvesToSheet;
   }
@@ -137,6 +140,14 @@ class PopupSurfaceLayout extends StatelessWidget {
   final Widget? arrow;
   @override
   Widget build(BuildContext context) {
+    if (layout.sheet) {
+      return Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: CustomSingleChildLayout(delegate: layout, child: child),
+      );
+    }
     if (arrow == null)
       return CustomSingleChildLayout(delegate: layout, child: child);
     return CustomMultiChildLayout(

@@ -67,6 +67,18 @@ class SdkDialog<P, R> extends StatefulWidget {
   State<SdkDialog<P, R>> createState() => _DialogState<P, R>();
 }
 
+class _DialogAlignment extends StatelessWidget {
+  const _DialogAlignment({required this.alignment, required this.child});
+  final AlignmentGeometry alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: Align(alignment: alignment, child: child),
+  );
+}
+
 class _ParentDialog extends InheritedWidget {
   const _ParentDialog({
     required this.controller,
@@ -312,7 +324,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         FocusManager.instance.addLateKeyEventHandler(outsideEscape);
       _nonmodalDialogs.add(this);
       final entry = nonmodal = OverlayEntry(
-        builder: (context) => Align(
+        builder: (context) => _DialogAlignment(
           alignment: sheet ? Alignment.bottomCenter : widget.alignment,
           child: TapRegion(
             groupId: c,
@@ -386,7 +398,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                   ),
                 ),
               ),
-              Align(
+              _DialogAlignment(
                 alignment: sheet ? Alignment.bottomCenter : widget.alignment,
                 child: SafeArea(
                   child: GestureDetector(

@@ -1,9 +1,13 @@
 import 'dart:async';
+
 import 'controller_view.dart';
+
 import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'dialog.dart';
 import 'control.dart';
 
@@ -88,7 +92,9 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context),
-        screen = c.vertical ? size.height : size.width,
+        screen = c.vertical
+            ? size.height - MediaQuery.viewInsetsOf(context).bottom
+            : size.width,
         limit = math.min(screen, widget.maxExtent ?? screen);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) c.measure(screen, limit);

@@ -3,6 +3,100 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final kind in [
+    'dialog',
+    'nonmodal dialog',
+    'centered dialog',
+    'popover',
+    'menu',
+    'select',
+    'drawer',
+  ]) {
+    testWidgets('$kind follows the opening and closing keyboard', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetViewInsets);
+
+      final popup = PopoverController<void, void>();
+      final drawer = DrawerController<void, void>(
+        points: const [DrawerSnap.fraction(.5)],
+      );
+      const row = Text('Measured row');
+      final widget = switch (kind) {
+        'drawer' => SdkDrawer(
+          title: 'Details',
+          trigger: 'Open',
+          controller: drawer,
+          content: (_) => row,
+        ),
+        'menu' => SdkMenu(
+          label: 'Open',
+          controller: SdkMenuController(const [
+            MenuEntry('row', 'Measured row'),
+          ]),
+          presentation: PopupPresentation.sheet,
+        ),
+        'select' => SdkSelect(
+          label: 'Open',
+          controller: SelectController(const [
+            SelectOption('row', 'Measured row'),
+          ]),
+          triggerBuilder: (_, _, _) => const Text('Open'),
+          optionBuilder: (item, _, _) => Text(item.label),
+          presentation: PopupPresentation.sheet,
+        ),
+        'popover' => SdkPopover(
+          trigger: 'Open',
+          label: 'Details',
+          controller: popup,
+          content: (_) => row,
+          presentation: PopupPresentation.sheet,
+        ),
+        _ => SdkDialog(
+          trigger: 'Open',
+          title: 'Details',
+          controller: popup,
+          modal: kind != 'nonmodal dialog',
+          content: (_) => row,
+          presentation: kind == 'centered dialog'
+              ? PopupPresentation.popover
+              : PopupPresentation.sheet,
+        ),
+      };
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(child: widget),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final surface = kind == 'drawer'
+          ? find.byType(AnimatedContainer)
+          : find.text('Measured row');
+      final bottom = tester.getBottomLeft(surface).dy;
+      if (kind == 'drawer') expect(drawer.extent, 422);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomLeft(surface).dy,
+        closeTo(bottom - (kind == 'centered dialog' ? 120 : 240), 1),
+      );
+      if (kind == 'drawer') expect(drawer.extent, 302);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(surface).dy, closeTo(bottom, 1));
+      if (kind == 'drawer') expect(drawer.extent, 422);
+    });
+  }
+
   for (final parentIsDialog in [true, false]) {
     for (final childIsMenu in [false, true]) {
       final outer = parentIsDialog ? 'dialog' : 'popover';

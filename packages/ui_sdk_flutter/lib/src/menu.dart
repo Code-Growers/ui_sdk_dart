@@ -607,6 +607,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
               rtl,
               sheet,
               widget,
+              sheet ? MediaQuery.viewInsetsOf(context).bottom : 0,
             ),
             children: [
               for (var depth = 0; depth <= c.path.length; depth++)
@@ -1008,6 +1009,7 @@ class _MenuLayout extends MultiChildLayoutDelegate {
     this.rtl,
     this.sheet,
     this.menu,
+    this.bottomInset,
   );
   final Rect anchor;
   final List<String> path;
@@ -1015,8 +1017,13 @@ class _MenuLayout extends MultiChildLayoutDelegate {
   final Map<int, GlobalKey> panels;
   final bool rtl, sheet;
   final SdkMenu menu;
+  final double bottomInset;
   @override
-  void performLayout(Size size) {
+  void performLayout(Size overlay) {
+    final size = Size(
+      overlay.width,
+      (overlay.height - bottomInset).clamp(0, overlay.height),
+    );
     var target = anchor, previous = Offset.zero, previousSize = Size.zero;
     if (sheet && path.isNotEmpty && hasChild(0)) {
       layoutChild(0, BoxConstraints.loose(size));
@@ -1087,6 +1094,7 @@ class _MenuLayout extends MultiChildLayoutDelegate {
       old.anchor != anchor ||
       !listEquals(old.path, path) ||
       old.menu != menu ||
+      old.bottomInset != bottomInset ||
       old.sheet != sheet ||
       old.rtl != rtl;
 }

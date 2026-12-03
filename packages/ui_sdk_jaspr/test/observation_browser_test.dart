@@ -585,7 +585,7 @@ void main() {
           'a',
         ], reason: label);
       }
-      for (final label in ['Select items', 'List']) {
+      for (final label in ['Select items', 'List', 'Combo']) {
         expect(await write(label, ['Bravo', 'a']), AgentStatus.completed);
         expect(registry.query(within: label).single.state['value'],
             unorderedEquals(['a', 'b']));

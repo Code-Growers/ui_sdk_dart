@@ -93,8 +93,9 @@ class AgentItem {
   /// Resolves every target against the same set of choices in one pass.
   static List<AgentItem>? resolveAll(
     Iterable<AgentItem> items,
-    List<String> targets,
-  ) {
+    List<String> targets, {
+    bool allowCustomValue = false,
+  }) {
     if (targets.isEmpty) return [];
     final wantedKeys = targets.toSet();
     final wantedLabels = wantedKeys.map(_foldAgentText).toSet()..remove('');
@@ -110,9 +111,15 @@ class AgentItem {
     }
     final result = <AgentItem>[];
     for (final target in targets) {
-      final item = keys.containsKey(target)
-          ? keys[target]
-          : names[_foldAgentText(target)];
+      final folded = _foldAgentText(target);
+      if (allowCustomValue &&
+          target.isNotEmpty &&
+          !keys.containsKey(target) &&
+          !names.containsKey(folded)) {
+        result.add(AgentItem(target, target));
+        continue;
+      }
+      final item = keys.containsKey(target) ? keys[target] : names[folded];
       if (item == null) return null;
       result.add(item);
     }

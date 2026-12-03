@@ -10,10 +10,18 @@ List<String>? agentStringList(Object? input) {
 }
 
 /// Validates a complete selection before any option change is requested.
-List<String>? agentChoiceValues(Object? input, Iterable<AgentItem> items) {
+List<String>? agentChoiceValues(
+  Object? input,
+  Iterable<AgentItem> items, {
+  bool allowCustomValue = false,
+}) {
   final names = agentStringList(input);
   if (names == null) return null;
-  final matches = AgentItem.resolveAll(items, names);
+  final matches = AgentItem.resolveAll(
+    items,
+    names,
+    allowCustomValue: allowCustomValue,
+  );
   if (matches == null) return null;
   final values = <String>{};
   for (final item in matches) {

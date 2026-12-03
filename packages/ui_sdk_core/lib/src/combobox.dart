@@ -309,6 +309,7 @@ abstract class SuggestionsController with ControllerNotifications {
   bool clear();
   void reset();
   bool applyValue(Object? next);
+  bool _applyAgentValue(Object? input) => applyValue(input);
   bool setQuery(String text) {
     if (disabled || readOnly || !_acceptText(text, SuggestionReason.imperative))
       return false;
@@ -355,7 +356,7 @@ abstract class SuggestionsController with ControllerNotifications {
       locked: () => disabled || readOnly || unavailable?.call() == true,
       write: applyValue,
       extraActions: () => {
-        'setValue': (args) => args.length == 1 && applyValue(args.single),
+        'setValue': (args) => args.length == 1 && _applyAgentValue(args.single),
         'setOpen': (args) {
           if (args.length != 1 || args.single is! bool) return false;
           if (args.single == true)
@@ -542,6 +543,17 @@ class ComboboxController extends SuggestionsController {
     _filterText = '';
     _highlight(null);
     notifyListeners();
+  }
+
+  @override
+  bool _applyAgentValue(Object? input) {
+    if (input == null) return applyValue(null);
+    final values = agentChoiceValues(
+      input,
+      _selection.options.map((option) => option.agentItem),
+      allowCustomValue: allowCustomValue,
+    );
+    return values != null && applyValue(values);
   }
 
   @override

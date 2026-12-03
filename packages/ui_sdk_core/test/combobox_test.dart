@@ -8,6 +8,53 @@ const items = [
 ];
 void main() {
   test(
+    'agent labels resolve before custom values and preserve retained option keys',
+    () async {
+      const choices = [
+        SelectOption('a', 'Café'),
+        SelectOption('b', 'Same'),
+        SelectOption('c', 'Same'),
+        SelectOption('d', 'Locked', disabled: true),
+      ];
+      for (final custom in [false, true]) {
+        final model = ComboboxController(
+          choices,
+          multiple: true,
+          maxSelected: 2,
+          allowCustomValue: custom,
+        );
+        final registry = ObservationRegistry();
+        final binding = ValueObservationBinding<Object?>();
+        model.bindObservation(binding, registry, label: 'Choices');
+        Future<AgentStatus> set(Object? input) async => (await registry.act([
+          AgentStep('Choices', 'setValue', [input]),
+        ])).status;
+        expect(await set('cafe'), AgentStatus.completed);
+        expect(model.selected, ['a']);
+        for (final bad in [
+          ['b', 'same'],
+          ['b', 'Locked'],
+          ['a', 'Café'],
+          ['a', 'b', 'c'],
+        ]) {
+          expect(await set(bad), AgentStatus.refused);
+          expect(model.selected, ['a']);
+        }
+        model.replaceOptions(const [SelectOption('e', 'New')]);
+        expect(await set(['Café', 'New']), AgentStatus.completed);
+        expect(model.selected, unorderedEquals(['a', 'e']));
+        expect(
+          await set('Custom'),
+          custom ? AgentStatus.completed : AgentStatus.refused,
+        );
+        if (custom) expect(model.selected, ['Custom']);
+        binding.dispose();
+        model.dispose();
+      }
+    },
+  );
+
+  test(
     'controlled text, value and disclosure defer reentrant updates until vetoes settle',
     () {
       var veto = true;

@@ -11,6 +11,49 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'kept dialog and popover content use the last payload after close',
+    (tester) async {
+      final dialog = DialogController<String, void>();
+      final popover = PopoverController<String, void>();
+      tester.pumpComponent(
+        div([
+          SdkDialog(
+            id: 'retained-dialog',
+            controller: dialog,
+            title: 'Details',
+            keepMounted: true,
+            content: (value) =>
+                span(id: 'dialog-record', [.text(value ?? 'empty')]),
+          ),
+          SdkPopover(
+            id: 'retained-popover',
+            controller: popover,
+            trigger: 'More',
+            label: 'Options',
+            keepMounted: true,
+            content: (value) =>
+                span(id: 'popover-record', [.text(value ?? 'empty')]),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      for (final (kind, c) in [('dialog', dialog), ('popover', popover)]) {
+        String? rendered() =>
+            web.document.getElementById('$kind-record')?.textContent;
+        c.open(payload: 'record');
+        await pumpEventQueue();
+        c.close();
+        await pumpEventQueue();
+        expect(rendered(), 'record');
+        c.open();
+        await pumpEventQueue();
+        expect(rendered(), 'empty');
+        c.close();
+        await pumpEventQueue();
+      }
+    },
+  );
   for (final modal in [false, true]) {
     testClient(
       'a dialog form honors the submitting button and a close veto (modal=$modal)',

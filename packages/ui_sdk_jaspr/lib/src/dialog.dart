@@ -92,7 +92,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   web.HTMLElement? opener;
   bool wasOpen = false, backdropDown = false, exiting = false;
   int transition = 0;
-  P? lastPayload;
+
   Future<void> opened(int revision) async {
     if (!mounted || transition != revision || !c.isOpen) return;
     applyNative();
@@ -113,7 +113,6 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       if (!mounted || transition != revision || c.isOpen) return;
       exiting = false;
       applyNative();
-      lastPayload = null;
       setState(() {});
       component.onOpenChangeComplete?.call(false);
     }
@@ -220,7 +219,6 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   }
 
   void changed() {
-    if (c.isOpen) lastPayload = c.payload;
     final changed = wasOpen != c.isOpen;
     wasOpen = c.isOpen;
     if (changed && kIsWeb) {
@@ -256,7 +254,6 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (kIsWeb && c.isOpen) {
       presentation();
       wasOpen = true;
-      lastPayload = c.payload;
       final revision = ++transition;
       context.binding.addPostFrameCallback(() => opened(revision));
     }
@@ -407,10 +404,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       if (component.description case final description?)
         p(id: '$id-description', [.text(description)]),
       if (c.isOpen || component.keepMounted || exiting)
-        _ParentDialog(
-          controller: c,
-          child: component.content(exiting ? lastPayload : c.payload),
-        ),
+        _ParentDialog(controller: c, child: component.content(c.payload)),
       button(
         type: ButtonType.button,
         attributes: {

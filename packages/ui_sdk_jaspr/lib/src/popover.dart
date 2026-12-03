@@ -187,14 +187,13 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   ) as web.HTMLElement?;
   bool shown = false, restore = false, exiting = false, desiredOpen = false;
   int revision = 0;
-  P? lastPayload;
+
   Future<void> completed(bool open, int version, web.HTMLElement el) async {
     await waitForElementMotion(el);
     if (!mounted || version != revision || c.isOpen != open) return;
     if (!open) {
       exiting = false;
       apply();
-      lastPayload = null;
       setState(() {});
     }
     component.onOpenChangeComplete?.call(open);
@@ -418,7 +417,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         },
       );
     }
-    if (c.isOpen) lastPayload = c.payload;
+
     if (desiredOpen != c.isOpen) {
       desiredOpen = c.isOpen;
       final version = ++revision;
@@ -531,10 +530,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   @override
   void initState() {
     super.initState();
-    if (c.isOpen) {
-      lastPayload = c.payload;
-      resolvePresentation();
-    }
+    if (c.isOpen) resolvePresentation();
     if (c case final TooltipController<P> tip when kIsWeb) tip.joinGroup();
     c.addListener(update);
     if (kIsWeb) {
@@ -867,7 +863,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                 [.text(text)],
               ),
             if (c.isOpen || exiting || w._isTooltip || w.keepMounted)
-              w.content(c.isOpen ? c.payload : lastPayload),
+              w.content(c.payload),
             if (w.showClose)
               button(
                 type: ButtonType.button,

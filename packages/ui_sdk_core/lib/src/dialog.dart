@@ -83,7 +83,8 @@ class DialogController<P, R> with ControllerNotifications {
 
   final bool _controlled;
   Completer<PopupResult<R>>? _requestedSession;
-  P? _requestedPayload;
+  P? _payloadBeforeRequest;
+  int _unmountRevision = 0;
   Object? _requestedTrigger, _trigger;
   PopupResult<R>? _requestedClose;
   bool _changing = false;
@@ -104,8 +105,7 @@ class DialogController<P, R> with ControllerNotifications {
       _requestedSession = null;
       _trigger = _requestedTrigger;
       _requestedTrigger = null;
-      _payload = _requestedPayload;
-      _requestedPayload = null;
+      _payloadBeforeRequest = null;
       notifyListeners();
     } else if (!value) {
       final close = _requestedClose;
@@ -121,22 +121,40 @@ class DialogController<P, R> with ControllerNotifications {
   }
 
   void _cancelOpen(PopupReason reason) {
-    _requestedSession?.complete(PopupResult(reason, null));
+    final pending = _requestedSession;
+    if (pending == null) return;
+    final changed = _payload != _payloadBeforeRequest;
+    _payload = _payloadBeforeRequest;
+    _payloadBeforeRequest = null;
     _requestedSession = null;
     _requestedTrigger = null;
-    _requestedPayload = null;
+    pending.complete(PopupResult(reason, null));
+    if (changed && reason != PopupReason.unmount) notifyListeners();
   }
 
-  bool _request(bool value, PopupReason reason) {
+  bool _request(bool value, PopupReason reason, {P? openingPayload}) {
     final change = ValueChange(value, reason);
+    final previous = _payload;
+    final revision = _unmountRevision;
+    var accepted = false;
     _changing = true;
     try {
+      if (value && openingPayload != previous) {
+        final update = ValueChange(openingPayload, reason);
+        onPayloadChange?.call(update);
+        if (revision != _unmountRevision) return false;
+        if (!update.cancelled) _payload = openingPayload;
+      }
       onOpenChange?.call(change);
+      accepted = !change.cancelled && revision == _unmountRevision;
+      return accepted;
     } finally {
       _changing = false;
-      if (change.cancelled) _ownerUpdate = null;
+      if (!accepted) {
+        if (value && revision == _unmountRevision) _payload = previous;
+        _ownerUpdate = null;
+      }
     }
-    return !change.cancelled;
   }
 
   void _applyOwnerUpdate() {
@@ -231,6 +249,8 @@ class DialogController<P, R> with ControllerNotifications {
   int get sessionNumber => _sessionNumber;
   bool get hasPendingOpen => _requestedSession != null;
   bool get isOpen => _session != null;
+
+  /// The latest accepted payload, retained after close until the next opening.
   P? get payload => _payload;
 
   /// The renderer trigger that owns the visible session, if it has one.
@@ -285,21 +305,21 @@ class DialogController<P, R> with ControllerNotifications {
             withChangeSource(ChangeSource.programmatic, () => close()),
       );
     }
-    if (_changing || !_request(true, reason)) return null;
+    final previous = _payload;
+    if (_changing || !_request(true, reason, openingPayload: payload))
+      return null;
     final session = _requestedSession ?? Completer<PopupResult<R>>();
-    final payloadChange = ValueChange(payload, reason);
-    if (payload != null) onPayloadChange?.call(payloadChange);
-    final nextPayload = payloadChange.cancelled ? null : payload;
     if (_controlled) {
+      if (_requestedSession == null) _payloadBeforeRequest = previous;
       _requestedSession = session;
-      _requestedPayload = nextPayload;
       _requestedTrigger = trigger;
       _applyOwnerUpdate();
+      if (_requestedSession == session && previous != _payload)
+        notifyListeners();
     } else {
       prepareOpening();
       _sessionNumber++;
       _session = session;
-      _payload = nextPayload;
       _trigger = trigger;
       notifyListeners();
     }
@@ -374,7 +394,6 @@ class DialogController<P, R> with ControllerNotifications {
     announcePending = false;
     _actionErrors.clear();
     _session = null;
-    _payload = null;
     _trigger = null;
     for (final child in _children.toList().reversed) {
       if (child.isOpen) child.close(reason: PopupReason.parentClose);
@@ -384,8 +403,10 @@ class DialogController<P, R> with ControllerNotifications {
   }
 
   void unmount() {
+    _unmountRevision++;
     bindParent(null);
     _cancelOpen(PopupReason.unmount);
+    _payload = null;
     _ownerUpdate = null;
     _requestedClose = null;
     if (_session case final session?)

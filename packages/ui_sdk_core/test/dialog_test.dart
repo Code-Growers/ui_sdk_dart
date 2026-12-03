@@ -4,6 +4,69 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'dialog keeps its last payload across close, veto and controlled rollback',
+    () async {
+      var vetoOpen = false;
+      final payloads = <String?>[], seen = <String?>[];
+      late DialogController<String, void> c;
+      c = DialogController(
+        controlledOpen: false,
+        onPayloadChange: (change) {
+          payloads.add(change.value);
+          if (change.value == 'refused') change.cancel();
+        },
+        onOpenChange: (change) {
+          if (change.value) {
+            seen.add(c.payload);
+            if (vetoOpen) change.cancel();
+          }
+        },
+      );
+      final first = c.open(payload: 'first');
+      c.syncOpen(true);
+      c.close();
+      c.syncOpen(false);
+      await first;
+      expect(c.payload, 'first');
+      vetoOpen = true;
+      expect(c.open(payload: 'another'), isNull);
+      expect(c.payload, 'first');
+      vetoOpen = false;
+      final pending = c.open(payload: 'next');
+      expect(c.payload, 'next');
+      expect(c.open(payload: 'final'), same(pending));
+      c.syncOpen(false);
+      await pending;
+      expect(c.payload, 'first');
+      final refused = c.open(payload: 'refused');
+      c.syncOpen(true);
+      expect(c.payload, 'first');
+      c.syncOpen(false);
+      await refused;
+      final clear = c.open();
+      c.syncOpen(true);
+      expect(c.payload, isNull);
+      c.unmount();
+      await clear;
+      expect(payloads, ['first', 'another', 'next', 'final', 'refused', null]);
+      expect(seen, ['first', 'another', 'next', 'final', 'first', null]);
+    },
+  );
+
+  test(
+    'unmounting inside a payload callback prevents the opening from committing',
+    () {
+      late DialogController<String, void> c;
+      c = DialogController(
+        onPayloadChange: (_) => c.unmount(),
+        onOpenChange: (_) => fail('opening continued after unmount'),
+      );
+      expect(c.open(payload: 'gone'), isNull);
+      expect(c.isOpen, isFalse);
+      expect(c.payload, isNull);
+    },
+  );
+  test(
     'a shared signal closes each live popup through its own controller',
     () async {
       final signal = PopupOpenSignal();

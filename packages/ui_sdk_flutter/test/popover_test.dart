@@ -7,7 +7,7 @@ void main() {
   testWidgets('popover completion runs after entrance and exit transition', (
     tester,
   ) async {
-    final c = PopoverController<void, void>(), completed = <bool>[];
+    final c = PopoverController<String, void>(), completed = <bool>[];
     await tester.pumpWidget(
       WidgetsApp(
         color: const Color(0xffffffff),
@@ -18,12 +18,12 @@ void main() {
             trigger: 'Show',
             transitionDuration: const Duration(milliseconds: 120),
             onOpenChangeComplete: completed.add,
-            content: (_) => const Text('Report'),
+            content: (payload) => Text(payload ?? 'No record'),
           ),
         ),
       ),
     );
-    c.open();
+    c.open(payload: 'Report');
     await tester.pump();
     expect(completed, isEmpty);
     await tester.pumpAndSettle();
@@ -34,6 +34,7 @@ void main() {
     expect(find.text('Report'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(completed, [true, false]);
+    expect(c.payload, 'Report');
   });
 
   testWidgets('second trigger reanchors one open popover without closing', (

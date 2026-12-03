@@ -169,7 +169,6 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
 
   late final animation = AnimationController(vsync: this);
   int revision = 0;
-  P? lastPayload;
   Object? exitAnchor;
   void animate(bool open) {
     final version = ++revision;
@@ -180,10 +179,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     motion.whenCompleteOrCancel(() {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || version != revision || open != c.isOpen) return;
-        if (!open) {
-          portal.hide();
-          lastPayload = null;
-        }
+        if (!open) portal.hide();
         widget.onOpenChangeComplete?.call(open);
       });
       WidgetsBinding.instance.ensureVisualUpdate();
@@ -222,7 +218,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
         containsAnchorOrFocus: containsAnchorOrFocus,
       );
     }
-    if (c.isOpen) lastPayload = c.payload;
+
     if (!c.isOpen) stopBridge();
     if (!mounted) return;
     if (shown != c.isOpen) {
@@ -445,7 +441,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     );
     final w = widget;
     Widget panelContent() {
-      final child = w.content(c.isOpen ? c.payload : lastPayload);
+      final child = w.content(c.payload);
       if (w.title == null && w.description == null && !w.showClose)
         return child;
       return Column(
@@ -610,9 +606,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                               ? Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    w.content(
-                                      c.isOpen ? c.payload : lastPayload,
-                                    ),
+                                    w.content(c.payload),
                                     ExcludeSemantics(
                                       child: Text(
                                         formatShortcut(

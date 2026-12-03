@@ -89,13 +89,33 @@ class _SelectState extends State<SdkSelect> {
   final observation = ValueObservationBinding<List<String>>();
 
   final returnPath = PopupReturnPath();
-  void restoreTrigger() => PopupFocusOrigin.restore(
-    trigger: trigger,
-    path: returnPath,
-    panel: web.document
-        .getElementById('${component.id}-list')
-        ?.closest('[data-slot=choice-popup]'),
-  );
+  int? closeOrder;
+  void restoreTrigger() {
+    final order = closeOrder, owner = component.controller;
+    scheduleMicrotask(() {
+      if (!mounted ||
+          component.controller != owner ||
+          owner.isOpen ||
+          order == null ||
+          closeOrder != order ||
+          order != PopupFocusOrder.current)
+        return;
+      final active = web.document.activeElement;
+      if (active != null &&
+          active != web.document.body &&
+          active != trigger &&
+          !insidePanel(active) &&
+          active.isConnected)
+        return;
+      PopupFocusOrigin.restore(
+        trigger: trigger,
+        path: returnPath,
+        panel: web.document
+            .getElementById('${component.id}-list')
+            ?.closest('[data-slot=choice-popup]'),
+      );
+    });
+  }
 
   bool wasOpen = false;
   (double, double)? lastHoverPosition;
@@ -117,9 +137,8 @@ class _SelectState extends State<SdkSelect> {
   web.HTMLElement? get activeOption {
     final active = component.controller.active;
     return web.document.getElementById(
-          active == null ? '${component.id}-list' : optionId(active),
-        )
-        as web.HTMLElement?;
+      active == null ? '${component.id}-list' : optionId(active),
+    ) as web.HTMLElement?;
   }
 
   void scheduleOptionFocus() {
@@ -141,62 +160,48 @@ class _SelectState extends State<SdkSelect> {
   void refresh() {
     final open = component.controller.isOpen;
     if (open && !wasOpen) {
+      closeOrder = null;
       resolvePresentation();
       if (kIsWeb) {
-        returnPath.open(preferBefore: component.controller.openingReason == PopupReason.imperative);
+        returnPath.open(
+          preferBefore:
+              component.controller.openingReason == PopupReason.imperative,
+        );
         returnPath.remember(trigger);
       }
     }
     if (!open && wasOpen) {
-      if (kIsWeb) returnPath.close();
-      openedByTouch = false;
-    }
-    if (kIsWeb && realListFocus) {
-      if (open && (!wasOpen || focusedOption != component.controller.active)) {
-        scheduleOptionFocus();
-      } else if (!open && wasOpen) {
-        focusedOption = null;
-        listHasFocus = false;
+      if (kIsWeb) {
+        closeOrder = PopupFocusOrder.current;
+        returnPath.close();
         final active = web.document.activeElement;
-        if (active != null && insidePanel(active))
+        if (!modal &&
+            (active != null && insidePanel(active) ||
+                trigger == null ||
+                trigger!.matches(':disabled'))) {
           context.binding.addPostFrameCallback(() {
-            if (mounted &&
-                !component.controller.isOpen &&
-                (web.document.activeElement == web.document.body ||
-                    web.document.activeElement == active))
-              restoreTrigger();
+            if (mounted) restoreTrigger();
           });
+        }
       }
+      openedByTouch = false;
+      focusedOption = null;
+      listHasFocus = false;
     }
-    if (kIsWeb && open != wasOpen && component.searchLabel != null) {
-      final doc = web.document;
-      final id = component.id;
-      if (open || doc.activeElement?.id == '$id-search') {
+    if (kIsWeb && open) {
+      if (realListFocus &&
+          (!wasOpen || focusedOption != component.controller.active)) {
+        scheduleOptionFocus();
+      }
+      if (!wasOpen && component.searchLabel != null) {
         context.binding.addPostFrameCallback(() {
-          if (!mounted || component.controller.isOpen != open) return;
-          if (open) {
-            (doc.getElementById('$id-search') as web.HTMLElement?)?.focus();
-          } else {
-            restoreTrigger();
+          if (mounted && component.controller.isOpen) {
+            (web.document.getElementById(
+              '${component.id}-search',
+            ) as web.HTMLElement?)?.focus();
           }
         });
       }
-    }
-    if (kIsWeb &&
-        wasOpen &&
-        !open &&
-        (modal || trigger == null || trigger!.matches(':disabled'))) {
-      // Firefox may keep a disabled virtual-focus trigger active until render.
-      context.binding.addPostFrameCallback(
-        () => scheduleMicrotask(() {
-          final active = web.document.activeElement;
-          if (mounted &&
-              !component.controller.isOpen &&
-              (modal || active == trigger || active == web.document.body)) {
-            restoreTrigger();
-          }
-        }),
-      );
     }
     wasOpen = open;
     setState(() {});
@@ -648,6 +653,7 @@ class _SelectState extends State<SdkSelect> {
             [.text(clear)],
           ),
         ChoicePopup(
+          returnFocus: restoreTrigger,
           returnPath: returnPath,
           onOpenChangeComplete: component.onOpenChangeComplete,
           container: component.container,

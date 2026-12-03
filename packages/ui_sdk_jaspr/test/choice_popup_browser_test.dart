@@ -11,6 +11,50 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final search in [false, true]) {
+    testClient(
+      'closing a select sheet leaves focus in its successor (search=$search)',
+      (tester) async {
+        final select = SelectController(const [
+          SelectOption('one', 'One'),
+        ], controlledOpen: false);
+        final next = PopoverController<void, void>();
+        tester.pumpComponent(
+          div([
+            SdkSelect(
+              id: 'choice',
+              label: 'Choice',
+              placeholder: 'Choose',
+              controller: select,
+              searchLabel: search ? 'Search' : null,
+              presentation: PopupPresentation.sheet,
+            ),
+            SdkPopover<void, void>(
+              id: 'next',
+              label: 'Next',
+              trigger: 'More',
+              controller: next,
+              initialFocusSelector: '#editor',
+              content: (_) => input(id: 'editor'),
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        (web.document.getElementById('choice-trigger') as web.HTMLElement)
+            .focus();
+        select.syncOpen(true);
+        await pumpEventQueue();
+        expect(
+          web.document.activeElement?.id,
+          search ? 'choice-search' : 'choice-list',
+        );
+        select.syncOpen(false);
+        next.open();
+        await pumpEventQueue();
+        expect(web.document.activeElement?.id, 'editor');
+      },
+    );
+  }
   testClient(
     'command ignores touch hover and reports the pointer highlight reason',
     (tester) async {

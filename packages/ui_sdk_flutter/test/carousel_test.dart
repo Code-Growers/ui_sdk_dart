@@ -3,6 +3,54 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'only the final requested page completes and changing controllers cancels queued position updates',
+    (tester) async {
+      final results = <int>[], replacementResults = <int>[];
+      final first = CarouselController(
+        slideCount: 5,
+        onPageChangeComplete: results.add,
+      );
+      final second = CarouselController(
+        slideCount: 5,
+        initial: 1,
+        onPageChangeComplete: replacementResults.add,
+      );
+      Widget view(CarouselController c) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: SizedBox(
+            width: 200,
+            child: SdkCarousel(
+              label: 'Slides',
+              controller: c,
+              slideBuilder: (i) => Text('Slide $i'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(view(first));
+      await tester.pumpAndSettle();
+      first.go(2);
+      first.go(3);
+      first.go(2);
+      await tester.pumpAndSettle();
+      expect(results, [2]);
+      first.go(4);
+      await tester.pumpWidget(view(second));
+      await tester.pumpAndSettle();
+      expect(results, [2]);
+      expect(replacementResults, isEmpty);
+      expect(
+        tester.widget<PageView>(find.byType(PageView)).controller!.page,
+        closeTo(1, .01),
+      );
+      second.go(0);
+      await tester.pumpAndSettle();
+      expect(replacementResults, [0]);
+    },
+  );
+
   for (final measured in [false, true]) {
     testWidgets(
       'hidden slides keep source indexes as pages regroup (measured=$measured)',
@@ -34,7 +82,10 @@ void main() {
         expect(c.pageCount, 2);
         expect(c.slidesOnPage(0), [0, 2]);
         expect(find.text('Slide 1'), findsNothing);
-        expect(find.bySemanticsLabel(RegExp(r'^2 of 4(?:\n|$)')), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(RegExp(r'^2 of 4(?:\n|$)')),
+          findsOneWidget,
+        );
         c.go(1);
         await tester.pumpAndSettle();
         expect(c.slidesOnPage(c.page), [3, 4]);

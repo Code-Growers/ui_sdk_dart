@@ -4,12 +4,63 @@ library;
 import 'dart:js_interop_unsafe';
 
 import 'package:jaspr/dom.dart';
+import 'package:ui_sdk_jaspr/src/controller_view.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'only the final requested page completes and replacing the controller discards pending callbacks',
+    (tester) async {
+      final results = <int>[], replacementResults = <int>[];
+      final first = CarouselController(
+        slideCount: 5,
+        onPageChangeComplete: results.add,
+      );
+      final second = CarouselController(
+        slideCount: 5,
+        initial: 1,
+        onPageChangeComplete: replacementResults.add,
+      );
+      final source = InputController();
+      tester.pumpComponent(
+        ControllerView(
+          controller: source,
+          builder: () => div(
+            attributes: {'style': 'width:160px'},
+            [
+              SdkCarousel(
+                id: 'rapid',
+                label: 'Slides',
+                controller: source.value.isEmpty ? first : second,
+                slideBuilder: (i) => .text('Slide $i'),
+              ),
+            ],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      first.go(2);
+      first.go(3);
+      first.go(2);
+      await pumpEventQueue();
+      expect(results, [2]);
+      first.go(4);
+      source.setValue('replacement');
+      await pumpEventQueue();
+      expect(results, [2]);
+      expect(replacementResults, isEmpty);
+      final track =
+          web.document.getElementById('rapid-viewport') as web.HTMLElement;
+      expect(track.scrollLeft, closeTo(160, 1));
+      second.go(0);
+      await pumpEventQueue();
+      expect(replacementResults, [0]);
+    },
+  );
+
   for (final native in [true, false]) {
     testClient(
       'carousel waits for finger release and reports one settled page (native scrollend=$native)',

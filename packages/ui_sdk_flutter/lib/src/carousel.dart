@@ -38,6 +38,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   final scroll = ScrollController();
   final slideKeys = <int, GlobalKey>{};
   final indicators = <int, FocusNode>{};
+  int pageRevision = 0;
   bool freeScroll = false;
   bool attached = false;
   void measure() {
@@ -78,11 +79,13 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
           if (n is ScrollStartNotification && n.dragDetails != null)
             c.pause(CarouselPause.drag, true);
           if (n is ScrollEndNotification) {
+            final owner = c, revision = pageRevision;
             final offset = n.metrics.pixels,
                 extent = n.metrics.viewportDimension;
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted || !c.variableSize) return;
+              if (!mounted || c != owner || !c.variableSize) return;
               c.pause(CarouselPause.drag, false);
+              if (revision != pageRevision) return;
               final target = c.pageAfterScroll(offset, extent);
               final before = c.page;
               final rotated = c.offsetAfterRotation(target, offset);
@@ -96,8 +99,12 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                 position();
               } else if (c.page != before) {
                 if (c.rotatesMeasuredTrack) {
+                  final rotation = pageRevision;
                   WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!mounted || c.page != target) return;
+                    if (!mounted ||
+                        pageRevision != rotation ||
+                        c.page != target)
+                      return;
                     position(rotated);
                     c.onPageChangeComplete?.call(target);
                   });
@@ -173,9 +180,14 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     if (old.controller != c) {
       old.controller.removeListener(update);
       old.controller.detach();
+      final revision = ++pageRevision;
+      lastPage = c.page;
+      visibleCount = c.visibleSlideCount;
       c.addListener(update);
       attach();
-      update();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && revision == pageRevision) position();
+      });
     }
   }
 
@@ -207,12 +219,14 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {});
     final changedPage = lastPage != c.page;
+    if (changedPage) pageRevision++;
+    final revision = pageRevision;
     if (changedPage || visibleCount != c.visibleSlideCount) {
       visibleCount = c.visibleSlideCount;
       lastPage = c.page;
       if (!freeScroll)
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
+          if (mounted && revision == pageRevision) {
             position();
             if (changedPage) c.onPageChangeComplete?.call(c.page);
           }
@@ -338,6 +352,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                               n.dragDetails != null)
                             c.pause(CarouselPause.drag, true);
                           if (n is ScrollEndNotification) {
+                            final owner = c, revision = pageRevision;
                             final next = pages.hasClients
                                 ? c.pageAfterScroll(
                                     pages.offset,
@@ -345,8 +360,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                                   )
                                 : null;
                             WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (!mounted) return;
+                              if (!mounted || c != owner) return;
                               c.pause(CarouselPause.drag, false);
+                              if (revision != pageRevision) return;
                               if (next != null && next != c.page) {
                                 c.go(next, reason: CarouselReason.drag);
                                 position();

@@ -65,6 +65,7 @@ class _Carousel extends State<SdkCarousel> {
     scrolled = restMissed = false;
   }
 
+  int pageRevision = 0;
   bool freeScroll = false;
   final observed = <web.HTMLElement>{};
   final slideNodes = <int, web.HTMLElement>{};
@@ -159,13 +160,15 @@ class _Carousel extends State<SdkCarousel> {
     if (!mounted) return;
     setState(() {});
     final changedPage = page != c.page;
+    if (changedPage) pageRevision++;
+    final revision = pageRevision;
     if (changedPage || visibleCount != c.visibleSlideCount) {
       visibleCount = c.visibleSlideCount;
       page = c.page;
       cancelSettlement();
       if (kIsWeb && !freeScroll)
         context.binding.addPostFrameCallback(() {
-          if (mounted) {
+          if (mounted && revision == pageRevision) {
             position();
             if (changedPage) c.onPageChangeComplete?.call(page);
           }
@@ -174,7 +177,7 @@ class _Carousel extends State<SdkCarousel> {
   }
 
   void setup() {
-    if (!mounted || !kIsWeb) return;
+    if (!mounted || !kIsWeb || resize != null) return;
     c.attach(
       reducedMotion: web.window
           .matchMedia('(prefers-reduced-motion: reduce)')
@@ -204,6 +207,7 @@ class _Carousel extends State<SdkCarousel> {
   }
 
   void cleanup() {
+    pageRevision++;
     cancelSettlement();
     touching = false;
     resize?.disconnect();
@@ -233,6 +237,7 @@ class _Carousel extends State<SdkCarousel> {
       old.controller.detach();
       old.controller.setSlidesWithoutLayout({});
       page = c.page;
+      visibleCount = c.visibleSlideCount;
       c.addListener(update);
       if (kIsWeb) context.binding.addPostFrameCallback(setup);
     }
@@ -301,8 +306,9 @@ class _Carousel extends State<SdkCarousel> {
       if (!c.dragFree || target != c.page) {
         position();
       } else if (c.rotatesMeasuredTrack) {
+        final revision = pageRevision;
         context.binding.addPostFrameCallback(() {
-          if (!mounted || c.page != target) return;
+          if (!mounted || pageRevision != revision || c.page != target) return;
           position(rotated);
           c.onPageChangeComplete?.call(target);
         });

@@ -6,6 +6,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'control.dart';
 import 'list_results_status.dart';
+import 'shortcuts.dart' show appleShortcuts;
 
 class SdkCommand extends StatefulWidget {
   const SdkCommand({
@@ -50,14 +51,12 @@ class _Command extends State<SdkCommand> {
 
   KeyEventResult handleKey(FocusNode _, KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
-    if (event is KeyUpEvent ||
-        composing ||
-        keyboard.isControlPressed ||
-        keyboard.isMetaPressed ||
-        keyboard.isAltPressed ||
-        keyboard.isShiftPressed)
-      return KeyEventResult.ignored;
+    if (event is KeyUpEvent || composing) return KeyEventResult.ignored;
     final key = switch (event.logicalKey) {
+      LogicalKeyboardKey.pageDown => 'PageDown',
+      LogicalKeyboardKey.pageUp => 'PageUp',
+      LogicalKeyboardKey.keyN => 'n',
+      LogicalKeyboardKey.keyP => 'p',
       LogicalKeyboardKey.arrowDown => 'ArrowDown',
       LogicalKeyboardKey.arrowUp => 'ArrowUp',
       LogicalKeyboardKey.enter => 'Enter',
@@ -65,7 +64,15 @@ class _Command extends State<SdkCommand> {
       LogicalKeyboardKey.backspace => 'Backspace',
       _ => null,
     };
-    return key != null && c.key(key)
+    return key != null &&
+            c.key(
+              key,
+              apple: appleShortcuts,
+              control: keyboard.isControlPressed,
+              meta: keyboard.isMetaPressed,
+              alt: keyboard.isAltPressed,
+              shift: keyboard.isShiftPressed,
+            )
         ? KeyEventResult.handled
         : KeyEventResult.ignored;
   }

@@ -1,4 +1,5 @@
 import 'input_event.dart';
+import 'shortcuts.dart' show appleShortcuts;
 import 'list_results_status.dart';
 
 import 'package:jaspr/dom.dart';
@@ -102,10 +103,14 @@ class SdkCommand extends StatelessComponent {
               'keydown': (event) {
                 final e = event as web.KeyboardEvent;
                 if (!e.isComposing &&
-                    !e.metaKey &&
-                    !e.ctrlKey &&
-                    !e.altKey &&
-                    c.key(e.key)) {
+                    c.key(
+                      e.key,
+                      apple: appleShortcuts,
+                      control: e.ctrlKey,
+                      meta: e.metaKey,
+                      alt: e.altKey,
+                      shift: e.shiftKey,
+                    )) {
                   e.preventDefault();
                   e.stopPropagation();
                   final field = e.target as web.HTMLInputElement;

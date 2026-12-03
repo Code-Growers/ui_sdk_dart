@@ -11,6 +11,45 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'command editor pages the highlight and keeps native Home and End',
+    (tester) async {
+      final command = CommandController([
+        for (var i = 0; i < 13; i++) CommandItem('$i', 'Item $i'),
+      ]);
+      tester.pumpComponent(
+        SdkCommand(id: 'commands', label: 'Commands', controller: command),
+      );
+      await pumpEventQueue();
+      final editor = web.document.getElementById(
+        'commands-search',
+      ) as web.HTMLInputElement;
+      bool press(String key, {bool meta = false}) {
+        final event = web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: key,
+            metaKey: meta,
+            bubbles: true,
+            cancelable: true,
+          ),
+        );
+        editor.dispatchEvent(event);
+        return event.defaultPrevented;
+      }
+
+      editor.focus();
+      expect(press('PageDown'), true);
+      expect(command.active, '10');
+      expect(press('End'), false);
+      expect(press('Home'), false);
+      expect(command.active, '10');
+      expect(press('ArrowDown', meta: true), true);
+      expect(command.active, '12');
+      expect(web.document.activeElement, editor);
+    },
+  );
+
   testClient('an observed command runs only while its result is shown', (
     tester,
   ) async {

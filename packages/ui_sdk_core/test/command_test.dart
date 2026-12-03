@@ -5,6 +5,40 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'editor navigation pages by enabled commands and leaves caret keys alone',
+    () {
+      final command = CommandController([
+        for (var i = 0; i < 15; i++)
+          CommandItem('$i', 'Item $i', disabled: i == 2),
+      ]);
+      command.key('PageDown');
+      expect(command.active, '11');
+      command.key('PageDown');
+      expect(command.active, '14');
+      command.key('PageUp');
+      expect(command.active, '4');
+      command.key('ArrowUp', meta: true);
+      expect(command.active, '0');
+      command.key('ArrowDown', meta: true);
+      expect(command.active, '14');
+      expect(command.key('n', control: true), isFalse);
+      expect(
+        command.key('n', control: true, apple: true, shift: true),
+        isFalse,
+      );
+      command.key('n', control: true, apple: true);
+      expect(command.active, '0');
+      command.key('p', control: true, apple: true);
+      expect(command.active, '14');
+      for (final key in ['Home', 'End']) {
+        expect(command.key(key), isFalse);
+      }
+      expect(command.key('ArrowUp', alt: true), isFalse);
+      expect(command.active, '14');
+    },
+  );
+
+  test(
     'custom search ranks groups and standalone commands with stable ties',
     () {
       final inputs = <String>[];

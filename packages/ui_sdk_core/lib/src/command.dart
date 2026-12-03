@@ -3,6 +3,7 @@ import 'async_options.dart';
 import 'text_match.dart';
 import 'shortcuts.dart';
 import 'ranked_groups.dart';
+import 'list_input_step.dart';
 import 'dart:async';
 import 'action.dart';
 import 'change_request.dart';
@@ -312,7 +313,7 @@ class CommandController with ControllerNotifications {
     highlight(
       enabled[edge
               ? (delta < 0 ? 0 : enabled.length - 1)
-              : loop
+              : loop && delta.abs() == 1
               ? next % enabled.length
               : next.clamp(0, enabled.length - 1)]
           .value,
@@ -523,16 +524,27 @@ class CommandController with ControllerNotifications {
     return error(item.value) == null;
   }
 
-  bool key(String key) {
+  bool key(
+    String key, {
+    bool apple = false,
+    bool control = false,
+    bool meta = false,
+    bool alt = false,
+    bool shift = false,
+  }) {
+    final step = listInputStep(
+      key,
+      apple: apple,
+      control: control,
+      meta: meta,
+      alt: alt,
+      shift: shift,
+    );
+    if (step != null) {
+      move(step.delta, edge: step.edge);
+      return true;
+    }
     switch (key) {
-      case 'ArrowDown':
-      case 'ArrowUp':
-        move(key == 'ArrowDown' ? 1 : -1);
-        return true;
-      case 'Home':
-      case 'End':
-        move(key == 'End' ? 1 : -1, edge: true);
-        return true;
       case 'Enter':
         run();
         return true;

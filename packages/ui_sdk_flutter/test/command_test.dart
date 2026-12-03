@@ -6,6 +6,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('command editor pages its highlight while retaining focus', (
+    tester,
+  ) async {
+    final command = CommandController([
+      for (var i = 0; i < 13; i++) CommandItem('$i', 'Item $i'),
+    ]);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        builder: (_, _) => SingleChildScrollView(
+          child: SdkCommand(label: 'Commands', controller: command),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(EditableText));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    expect(command.active, '10');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    expect(command.active, '0');
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+  });
+
   testWidgets('an observed command runs only while its result is shown', (
     tester,
   ) async {

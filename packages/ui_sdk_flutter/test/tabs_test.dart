@@ -5,6 +5,62 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'agents select tabs by the live accessible label of a custom child',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final tabs = TabsController(['a', 'b', 'c', 'd'], disabled: {'d'});
+      Future<void> mount(String second) => tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkObservationScope(
+            registry: registry,
+            child: SdkTabs(
+              label: 'Views',
+              controller: tabs,
+              tabIcon: (_) => const Text('•'),
+              tabBuilder: (value, _, __) => Padding(
+                padding: EdgeInsets.zero,
+                child: switch (value) {
+                  'a' => const Text('Home'),
+                  'b' => Text(second, semanticsLabel: second),
+                  'c' => const Text.rich(TextSpan(text: 'Résumé')),
+                  _ => Semantics(
+                    label: 'Locked',
+                    excludeSemantics: true,
+                    child: const Text('*'),
+                  ),
+                },
+              ),
+              panelBuilder: (value) => Text('Panel $value'),
+            ),
+          ),
+        ),
+      );
+      Future<AgentStatus> select(String name) async => (await registry.act([
+        AgentStep('Views', 'setValue', [name]),
+      ])).status;
+      await mount('Résumé');
+      final before = registry.query(within: 'Views').single;
+      expect(before.items.map((item) => item.label), [
+        'Home',
+        'Résumé',
+        'Résumé',
+        'Locked',
+      ]);
+      expect(before.items.last.disabled, isTrue);
+      expect(await select('resume'), AgentStatus.refused);
+      expect(await select('Locked'), AgentStatus.refused);
+      await mount('c');
+      expect(await select('c'), AgentStatus.completed);
+      expect(tabs.selected, 'c');
+      expect(await select('Home'), AgentStatus.completed);
+      expect(await select('resume'), AgentStatus.completed);
+      expect(tabs.selected, 'c');
+      expect(registry.query(text: 'resume').single.ref, before.ref);
+    },
+  );
+
+  testWidgets(
     'replacing and unmounting the controller releases the old subscription',
     (tester) async {
       final first = TabsController(['a', 'b']);

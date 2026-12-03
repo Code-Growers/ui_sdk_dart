@@ -9,6 +9,86 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'agent tab choices follow rendered names, order and availability',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final tabs = TabsController(
+        ['home', 'b', 'c', 'locked'],
+        disabled: {'locked'},
+      );
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkTabs(
+            id: 'choices',
+            label: 'Pages',
+            controller: tabs,
+            tabIcon: (_) => .text('Decorative'),
+            tabLabel: (value) => value,
+            tabBuilder: (value, _) =>
+                span([.text(value == 'home' ? 'Overview' : 'Résumé')]),
+            panel: (value) => .text('Panel $value'),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      AgentComponent snapshot() => registry.query(within: 'Pages').single;
+      Future<AgentStatus> select(String name) async => (await registry.act([
+        AgentStep('Pages', 'setValue', [name]),
+      ])).status;
+      final ref = snapshot().ref;
+      expect(snapshot().items.map((item) => item.label), [
+        'Overview',
+        'Résumé',
+        'Résumé',
+        'Résumé',
+      ]);
+      expect(await select('resume'), AgentStatus.refused);
+      final b = web.document.getElementById('choices-tab-b')!;
+      final c = web.document.getElementById('choices-tab-c')!;
+      c.setAttribute('hidden', '');
+      final locked = web.document.getElementById('choices-tab-locked')!;
+      locked.setAttribute('aria-label', 'Locked');
+      b.parentElement!.insertBefore(
+        b,
+        b.parentElement!.querySelector('[role=tab]'),
+      );
+      expect(snapshot().items.map((item) => item.value), [
+        'b',
+        'home',
+        'locked',
+      ]);
+      expect(snapshot().items.last.disabled, isTrue);
+      expect(await select('c'), AgentStatus.refused);
+      expect(await select('Locked'), AgentStatus.refused);
+      expect(await select('resume'), AgentStatus.completed);
+      expect(tabs.selected, 'b');
+      expect(
+        (await registry.act(
+          [
+            AgentStep('Pages', 'setValue', ['Overview']),
+          ],
+          allow: (_, _) {
+            web.document
+                .getElementById('choices-tab-home')!
+                .setAttribute('aria-disabled', 'true');
+            return true;
+          },
+        )).status,
+        AgentStatus.refused,
+      );
+      await pumpEventQueue();
+      final privateTab = web.document.getElementById('choices-tab-b')!;
+      privateTab.setAttribute('aria-label', 'Internal reports');
+      expect(registry.query(text: 'Internal reports').single.ref, ref);
+      privateTab.setAttribute('data-agent-secret', '');
+      expect(registry.query(text: 'Internal reports'), isEmpty);
+      expect(await select('b'), AgentStatus.refused);
+      expect(snapshot().ref, ref);
+    },
+  );
+
+  testClient(
     'an external form restores the segment its controlled owner accepts',
     (tester) async {
       var accept = false;

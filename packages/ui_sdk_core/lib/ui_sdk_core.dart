@@ -6,6 +6,7 @@ export 'src/css_color.dart';
 export 'src/shortcuts.dart';
 export 'src/observation.dart';
 import 'src/controller.dart';
+import 'src/observation.dart';
 
 export "src/check_control.dart";
 export "src/toggle_group.dart";
@@ -141,6 +142,38 @@ class TabsController with ControllerNotifications {
   String? _selected, _focused;
   String? get selected => _selected;
   String? get focused => _focused;
+
+  void bindObservation(
+    ValueObservationBinding<String?> binding,
+    ObservationRegistry? registry, {
+    String? label,
+    required Iterable<AgentItem> Function() items,
+    List<String> Function()? resolveSections,
+  }) {
+    binding.bind(
+      registry,
+      this,
+      component: 'tabs',
+      key: 'value',
+      action: 'setValue',
+      label: label,
+      items: items,
+      resolveSections: resolveSections,
+      read: () => selected,
+      write: select,
+      locked: () => false,
+      normalizeValue: (input) {
+        if (input == null) return null;
+        final item = input is String ? AgentItem.resolve(items(), input) : null;
+        if (item == null || item.disabled || disabled.contains(item.value)) {
+          throw const FormatException(
+            'Expected an available tab value or unique label.',
+          );
+        }
+        return item.value;
+      },
+    );
+  }
 
   bool select(
     String? value, {

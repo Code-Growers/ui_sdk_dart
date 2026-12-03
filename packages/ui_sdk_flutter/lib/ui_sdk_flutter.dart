@@ -128,6 +128,42 @@ class _TabsState extends State<SdkTabs> {
     super.dispose();
   }
 
+  Iterable<AgentItem> observedTabs() sync* {
+    final tabs = widget.controller;
+    for (final value in tabs.values) {
+      final context = nodes[value]?.context;
+      if (context == null || !context.mounted) continue;
+      final words = <String>[];
+      void collect(Element element) {
+        final child = element.widget;
+        if (child is ExcludeSemantics && child.excluding ||
+            child is Offstage && child.offstage)
+          return;
+        if (child is Semantics) {
+          if (child.properties.hidden == true) return;
+          final label = child.properties.label;
+          if (label != null && label.isNotEmpty) words.add(label);
+          if (child.excludeSemantics) return;
+        }
+        if (child is RichText) {
+          final text = child.text
+              .toPlainText(includePlaceholders: false)
+              .trim();
+          if (text.isNotEmpty) words.add(text);
+          return;
+        }
+        element.visitChildElements(collect);
+      }
+
+      context.visitChildElements(collect);
+      yield AgentItem(
+        value,
+        words.isEmpty ? value : words.join(' '),
+        disabled: tabs.disabled.contains(value),
+      );
+    }
+  }
+
   Widget tabContent(String value, bool selected, bool focused) {
     final label = widget.tabBuilder(value, selected, focused);
     final icon = widget.tabIcon?.call(value);
@@ -235,15 +271,10 @@ class _TabsState extends State<SdkTabs> {
   @override
   Widget build(BuildContext context) {
     final tabs = widget.controller;
-    observation.bind(
+    tabs.bindObservation(
+      observation,
       SdkObservationScope.of(context, placement: observation),
-      tabs,
-      component: 'tabs',
-      key: 'value',
-      action: 'setValue',
-      read: () => tabs.selected,
-      write: tabs.select,
-      locked: () => false,
+      items: observedTabs,
       label: widget.label,
     );
     return Column(

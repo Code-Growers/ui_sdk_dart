@@ -27,6 +27,41 @@ void main() {
       expect(tabs.selected, 'c');
     },
   );
+  test(
+    'undo keeps the recorded tab identity when a label reuses its key',
+    () async {
+      final tabs = TabsController(['old', 'current', 'other']);
+      final registry = ObservationRegistry();
+      final history = SdkHistory(registry);
+      final binding = ValueObservationBinding<String?>();
+      var choices = const [
+        AgentItem('old', 'Old view'),
+        AgentItem('current', 'Current view'),
+        AgentItem('other', 'old'),
+      ];
+      tabs.bindObservation(
+        binding,
+        registry,
+        label: 'Views',
+        items: () => choices,
+      );
+      expect(
+        (await registry.act([
+          AgentStep('Views', 'setValue', ['Current view']),
+        ])).status,
+        AgentStatus.completed,
+      );
+      choices = choices.sublist(1);
+      expect(history.seek(0), isFalse);
+      expect(tabs.selected, 'current');
+      choices = [const AgentItem('old', 'Restored view'), ...choices];
+      expect(history.seek(0), isTrue);
+      expect(tabs.selected, 'old');
+      binding.dispose();
+      history.dispose();
+    },
+  );
+
   test('navigation wraps and selection requires activation', () {
     final tabs = TabsController(
       ['a', 'b', 'c'],

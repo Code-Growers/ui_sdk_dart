@@ -4,7 +4,9 @@ export 'src/canvas_viewport.dart';
 export 'src/overlay_host.dart';
 export 'src/portal.dart';
 import 'src/disclosure_panel.dart';
-import 'src/dom_observation.dart' show nativeObservationSections;
+import 'src/dom_observation.dart'
+    show nativeAccessibleName, nativeObservationSections;
+import 'src/dom_tree.dart' show composedClosest;
 import 'src/primitive.dart';
 export 'src/virtual_list.dart';
 export 'src/matched_text.dart';
@@ -97,10 +99,52 @@ class SdkTabs extends StatefulComponent {
 class _TabsState extends State<SdkTabs> {
   final observation = ValueObservationBinding<String?>();
   final observationRoot = GlobalNodeKey<web.HTMLElement>();
+  final tabList = GlobalNodeKey<web.HTMLElement>();
   void refresh() => setState(() {});
 
   String id(String part, String value) =>
       '${component.id}-$part-${Uri.encodeComponent(value)}';
+  Iterable<AgentItem> observedTabs() sync* {
+    final tabs = component.controller;
+    if (!kIsWeb) {
+      for (final value in tabs.values) {
+        yield AgentItem(
+          value,
+          component.tabLabel(value),
+          disabled: tabs.disabled.contains(value),
+        );
+      }
+      return;
+    }
+    final list = tabList.currentNode;
+    if (list == null) return;
+    final values = {for (final value in tabs.values) id('tab', value): value};
+    final nodes = list.querySelectorAll('[role=tab]');
+    for (var i = 0; i < nodes.length; i++) {
+      final node = nodes.item(i) as web.HTMLElement;
+      if (node.closest('[role=tablist]') != list ||
+          composedClosest(
+                node,
+                '[inert], [hidden], [aria-hidden=true], [data-agent-hidden], [data-agent-secret]',
+              ) !=
+              null ||
+          node.getClientRects().length == 0 ||
+          web.window.getComputedStyle(node).visibility != 'visible')
+        continue;
+      final value = values.remove(node.id);
+      if (value == null) continue;
+      final name = nativeAccessibleName(node);
+      yield AgentItem(
+        value,
+        name.isEmpty ? value : name,
+        disabled:
+            tabs.disabled.contains(value) ||
+            node.matches(':disabled') ||
+            composedClosest(node, '[aria-disabled=true]') != null,
+      );
+    }
+  }
+
   @override
   void dispose() {
     component.controller.removeListener(refresh);
@@ -126,15 +170,10 @@ class _TabsState extends State<SdkTabs> {
   @override
   Component build(BuildContext context) {
     final tabs = component.controller;
-    observation.bind(
+    tabs.bindObservation(
+      observation,
       SdkObservationScope.of(context, placement: observation),
-      tabs,
-      component: 'tabs',
-      key: 'value',
-      action: 'setValue',
-      read: () => tabs.selected,
-      write: tabs.select,
-      locked: () => false,
+      items: observedTabs,
       label: component.label,
       resolveSections: () =>
           nativeObservationSections(observationRoot.currentNode),
@@ -158,6 +197,7 @@ class _TabsState extends State<SdkTabs> {
           ],
         ),
       div(
+        key: tabList,
         attributes: {
           'role': 'tablist',
           'aria-label': component.label,

@@ -1,4 +1,5 @@
 import 'popup_return_focus.dart';
+import 'select_scroll_arrow.dart';
 import 'part_styles.dart';
 import 'dom_observation.dart' show nativeObservationSections;
 import 'dialog_layer.dart';
@@ -30,6 +31,8 @@ class SdkSelect extends StatefulComponent {
     this.anchorElement,
     this.align = PopupAlign.start,
     this.arrow,
+    this.scrollUpArrow,
+    this.scrollDownArrow,
     this.arrowPadding = 6,
     this.keepMounted = false,
     this.alignItemWithTrigger = false,
@@ -71,7 +74,7 @@ class SdkSelect extends StatefulComponent {
   final String? clearLabel;
   final String Function(int remaining)? getMoreLabel;
   final String Function(List<String> labels)? formatList;
-  final Component? arrow, header, empty;
+  final Component? arrow, header, empty, scrollUpArrow, scrollDownArrow;
   final Component Function(SelectOption option, bool active, bool selected)?
   optionBuilder;
   final web.HTMLElement? Function()? anchorElement;
@@ -679,6 +682,8 @@ class _SelectState extends State<SdkSelect> {
           arrow: component.arrow,
           arrowPadding: component.arrowPadding,
           children: [
+            if (component.scrollUpArrow case final arrow?)
+              SelectScrollArrow(-1, arrow, listId: '$id-list'),
             if (component.header case final header?) header,
             if (component.searchLabel case final title? when c.isOpen)
               input(
@@ -833,6 +838,8 @@ class _SelectState extends State<SdkSelect> {
                         ? component.loadingLabel
                         : describeListResults(results),
               ),
+            if (component.scrollDownArrow case final arrow?)
+              SelectScrollArrow(1, arrow, listId: '$id-list'),
           ],
         ),
       ],

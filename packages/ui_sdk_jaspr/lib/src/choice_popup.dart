@@ -35,6 +35,7 @@ class ChoicePopup extends StatefulComponent {
     this.onDismiss,
     this.onOpenChangeComplete,
     this.onRestoreFocus,
+    this.onFocusOut,
     this.returnPath,
     this.onKey,
     this.side = PopupSide.bottom,
@@ -65,6 +66,7 @@ class ChoicePopup extends StatefulComponent {
   final void Function(bool)? onOpenChangeComplete;
   final void Function(void Function() restore)? onRestoreFocus;
   final void Function(web.KeyboardEvent)? onKey;
+  final void Function(web.Event)? onFocusOut;
   final web.HTMLElement? Function()? initialFocus;
   final List<Component> children;
   final void Function() loadMore;
@@ -455,6 +457,7 @@ class _ChoicePopup extends State<ChoicePopup> {
               : 'position:fixed;z-index:1;inset:auto;margin:0;max-width:calc(100vw - 8px);max-height:50dvh;overflow:auto;box-sizing:border-box',
         },
         events: {
+          if (component.onFocusOut case final handle?) 'focusout': handle,
           if (kIsWeb && component.open && component.sheet && isIOS)
             'touchend': (event) {
               if (swipeStart == null) focusSheetFieldOnTouch(event);

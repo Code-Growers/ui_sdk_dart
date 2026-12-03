@@ -163,11 +163,16 @@ class SdkCombobox extends StatelessComponent {
     void leaveField(web.Event event, bool sheet) {
       if (isModal(sheet)) return;
       final next = (event as web.FocusEvent).relatedTarget;
-      if (next != null &&
-          next.isA<web.Node>() &&
-          web.document.getElementById(id)?.contains(next as web.Node) == true)
-        return;
-      c.dismiss();
+      if (next != null && next.isA<web.Element>()) {
+        final target = next as web.Element;
+        if (web.document.getElementById(id)?.contains(target) == true ||
+            target
+                    .closest('[data-anchor-owner]')
+                    ?.getAttribute('data-anchor-owner') ==
+                '$id-input')
+          return;
+      }
+      c.dismiss(reason: SuggestionReason.focusOut);
     }
 
     Component editor(
@@ -232,7 +237,6 @@ class SdkCombobox extends StatelessComponent {
             if (!mirror && !restoringFocus) c.show();
           },
         'click': press,
-        'blur': (event) => leaveField(event, sheet),
         'keydown': (e) {
           final k = e as web.KeyboardEvent;
           if (k.isComposing) return;
@@ -285,6 +289,7 @@ class SdkCombobox extends StatelessComponent {
         builder: (sheet, editorKey, mirrorKey, pressEditor) => div(
           id: id,
           attributes: {'data-suggestions': ''},
+          events: {'focusout': (event) => leaveField(event, sheet)},
           [
             if (valueBuilder case final buildValue?
                 when c is ComboboxController)
@@ -323,7 +328,6 @@ class SdkCombobox extends StatelessComponent {
                     if (c.disabled || c.readOnly) 'data-disabled': '',
                   },
                   events: {
-                    'focusout': (event) => leaveField(event, sheet),
                     'keydown': (event) {
                       final key = event as web.KeyboardEvent;
                       if (!key.isComposing &&
@@ -383,7 +387,6 @@ class SdkCombobox extends StatelessComponent {
                   c.isOpen ? 'data-open' : 'data-closed': '',
                 },
                 events: {
-                  'focusout': (event) => leaveField(event, sheet),
                   'pointerdown': (event) => event.preventDefault(),
                   'mousedown': (event) => event.preventDefault(),
                   'click': (_) => pressTrigger(editorKey.currentNode),
@@ -411,7 +414,6 @@ class SdkCombobox extends StatelessComponent {
                   if (c.readOnly || c.disabled) 'data-disabled': '',
                 },
                 events: {
-                  'focusout': (event) => leaveField(event, sheet),
                   'pointerdown': (event) => event.preventDefault(),
                   'mousedown': (event) => event.preventDefault(),
                   'click': (_) {
@@ -438,10 +440,22 @@ class SdkCombobox extends StatelessComponent {
               label: label,
               onDismiss: (reason) => c.dismiss(
                 escape: reason == PopupReason.escapeKey,
-                reason: reason == PopupReason.anchorHidden
-                    ? SuggestionReason.anchorHidden
-                    : SuggestionReason.dismiss,
+                reason: switch (reason) {
+                  PopupReason.anchorHidden => SuggestionReason.anchorHidden,
+                  PopupReason.outsidePress => SuggestionReason.outsidePress,
+                  PopupReason.swipe => SuggestionReason.swipe,
+                  _ => SuggestionReason.dismiss,
+                },
               ),
+              onFocusOut: (event) {
+                // A local panel already bubbles to the field root.
+                if (web.document
+                        .getElementById(id)
+                        ?.contains(event.currentTarget as web.Node) !=
+                    true) {
+                  leaveField(event, sheet);
+                }
+              },
               onRestoreFocus: (restore) {
                 restoringFocus = true;
                 try {

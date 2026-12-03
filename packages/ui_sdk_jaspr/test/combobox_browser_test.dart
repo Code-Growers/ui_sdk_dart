@@ -10,6 +10,65 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final portal in [false, true]) {
+    testClient(
+      'focus moves into popup content and offers one cancellable close when leaving (portal=$portal)',
+      (tester) async {
+        final reasons = <SuggestionReason>[];
+        var veto = true;
+        final c = ComboboxController(
+          const [SelectOption('a', 'Almond')],
+          onOpenChange: (event) {
+            if (!event.value) {
+              reasons.add(event.reason);
+              if (veto) event.cancel();
+            }
+          },
+        );
+        tester.pumpComponent(
+          div([
+            div(id: 'portal', []),
+            SdkCombobox(
+              id: 'choice',
+              container: portal ? '#portal' : null,
+              label: 'Choice',
+              controller: c,
+              header: input(id: 'in-panel', type: InputType.text),
+            ),
+            input(id: 'elsewhere', type: InputType.text),
+          ]),
+        );
+        await pumpEventQueue();
+        web.HTMLInputElement field(String id) =>
+            web.document.getElementById(id) as web.HTMLInputElement;
+        field('choice-input').focus();
+        field('choice-input').click();
+        await pumpEventQueue();
+        void move(String from, String to) {
+          field(to).focus();
+          if (!web.document.hasFocus()) {
+            field(from).dispatchEvent(
+              web.FocusEvent(
+                'focusout',
+                web.FocusEventInit(relatedTarget: field(to), bubbles: true),
+              ),
+            );
+          }
+        }
+
+        move('choice-input', 'in-panel');
+        expect(reasons, isEmpty);
+        move('in-panel', 'elsewhere');
+        expect(reasons, [SuggestionReason.focusOut]);
+        expect(c.isOpen, true);
+        veto = false;
+        field('choice-input').focus();
+        move('choice-input', 'elsewhere');
+        expect(reasons, [SuggestionReason.focusOut, SuggestionReason.focusOut]);
+        expect(c.isOpen, false);
+      },
+    );
+  }
   testClient(
     'creating from the editor exposes pending state and keeps newer text',
     (tester) async {

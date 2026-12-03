@@ -11,6 +11,40 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'native labels leave the Combobox closed while direct editor clicks open it',
+    (tester) async {
+      final c = ComboboxController(const [SelectOption('a', 'Almond')]);
+      final nested = ComboboxController(const [SelectOption('b', 'Brazil')]);
+      tester.pumpComponent(
+        div([
+          label(htmlFor: 'nuts-input', [
+            span(id: 'caption', [.text('Nuts')]),
+          ]),
+          SdkCombobox(id: 'nuts', label: 'Nuts', controller: c),
+          label([
+            SdkCombobox(id: 'nested', label: 'Nested', controller: nested),
+          ]),
+        ]),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('nuts-input') as web.HTMLInputElement;
+      final caption = web.document.getElementById('caption') as web.HTMLElement;
+      caption.click();
+      await pumpEventQueue();
+      expect(c.isOpen, false);
+      editor.click();
+      expect(c.isOpen, true);
+      c.dismiss();
+      await pumpEventQueue();
+      final nestedEditor =
+          web.document.getElementById('nested-input') as web.HTMLInputElement;
+      nestedEditor.click();
+      expect(nested.isOpen, true);
+    },
+  );
+
+  testClient(
     'overflow chips track container size, preserve values and skip hidden keyboard targets',
     (tester) async {
       final style = web.document.createElement('style') as web.HTMLStyleElement;

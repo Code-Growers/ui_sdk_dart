@@ -170,7 +170,8 @@ class SdkCombobox extends StatelessComponent {
 
     Component editor(
       bool mirror,
-      bool sheet, {
+      bool sheet,
+      void Function(web.Event) press, {
       GlobalNodeKey<web.HTMLInputElement>? key,
     }) => input(
       key: key,
@@ -228,7 +229,7 @@ class SdkCombobox extends StatelessComponent {
           'focus': (_) {
             if (!mirror && !restoringFocus) c.show();
           },
-        'click': (_) => c.show(),
+        'click': press,
         'blur': (event) => leaveField(event, sheet),
         'keydown': (e) {
           final k = e as web.KeyboardEvent;
@@ -279,7 +280,7 @@ class SdkCombobox extends StatelessComponent {
         required: required,
         requiredMessage: requiredMessage,
         presentation: presentation,
-        builder: (sheet, editorKey, mirrorKey) => div(
+        builder: (sheet, editorKey, mirrorKey, pressEditor) => div(
           id: id,
           attributes: {'data-suggestions': ''},
           [
@@ -302,7 +303,7 @@ class SdkCombobox extends StatelessComponent {
                 id: '$id-chips',
                 options: c.selectedOptions,
                 inlineEditor: compactChips
-                    ? editor(false, sheet, key: editorKey)
+                    ? editor(false, sheet, pressEditor, key: editorKey)
                     : null,
                 reserve: chipEditorMinWidth,
                 overflowLabel: chipsOverflowLabel,
@@ -363,7 +364,8 @@ class SdkCombobox extends StatelessComponent {
                   ],
                 ),
               ),
-            if (!compactChips) editor(false, sheet, key: editorKey),
+            if (!compactChips)
+              editor(false, sheet, pressEditor, key: editorKey),
             if (triggerLabel case final text?)
               button(
                 id: '$id-trigger',
@@ -460,7 +462,7 @@ class SdkCombobox extends StatelessComponent {
               children: [
                 if (header case final head?) head,
                 if (isModal(sheet) && c.isOpen)
-                  editor(true, sheet, key: mirrorKey),
+                  editor(true, sheet, pressEditor, key: mirrorKey),
                 div(
                   id: '$id-list',
                   attributes: {
@@ -856,6 +858,7 @@ class _SuggestionForm extends StatefulComponent {
     bool sheet,
     GlobalNodeKey<web.HTMLInputElement> editorKey,
     GlobalNodeKey<web.HTMLInputElement> mirrorKey,
+    void Function(web.Event) pressEditor,
   )
   builder;
   final PopupPresentation presentation;
@@ -899,9 +902,45 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   }
 
   web.HTMLInputElement? get input => editorKey.currentNode;
+  web.Document? labelDocument;
+  web.Element? labelTarget;
+  Timer? labelTimer;
+
+  late final trackLabelClick = ((web.Event event) {
+    final origin = event.composedPath().toDart.firstOrNull;
+    if (origin == null || !origin.isA<web.Element>()) return;
+    final target = origin as web.Element;
+    final label = target.closest('label');
+    if (label == null || !label.isA<web.HTMLLabelElement>()) return;
+    final control = (label as web.HTMLLabelElement).control;
+    if (control == null ||
+        control == target ||
+        (control != input && control != mirrorKey.currentNode))
+      return;
+    labelTarget = control;
+    labelTimer?.cancel();
+    labelTimer = Timer(Duration.zero, () => labelTarget = null);
+  }).toJS;
+
+  void bindLabelClicks(web.Document? doc) {
+    if (labelDocument == doc) return;
+    labelDocument?.removeEventListener('click', trackLabelClick, true.toJS);
+    labelDocument = doc;
+    doc?.addEventListener('click', trackLabelClick, true.toJS);
+  }
+
+  void pressEditor(web.Event event) {
+    if (event.currentTarget == labelTarget) {
+      labelTarget = null;
+      return;
+    }
+    component.controller.show();
+  }
+
   void syncEditors() {
     if (!mounted) return;
     final c = component.controller;
+    bindLabelClicks(c is ComboboxController ? input?.ownerDocument : null);
     if (c is AutocompleteController && c.inlineComplete) {
       final mirror = mirrorKey.currentNode;
       final next = (input, mirror, c.query, c.completionStart);
@@ -943,6 +982,8 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   @override
   void dispose() {
     observation.dispose();
+    labelTimer?.cancel();
+    if (kIsWeb) bindLabelClicks(null);
     if (component.controller case final ComboboxController c)
       c.removeChipRemovalListener(announceRemoval);
     component.controller.removeListener(syncPresentation);
@@ -963,6 +1004,6 @@ class _SuggestionFormState extends State<_SuggestionForm> {
       resolveSections: () => nativeObservationSections(input),
       unavailable: () => kIsWeb && !canUsePopupTrigger(input),
     );
-    return component.builder(sheet, editorKey, mirrorKey);
+    return component.builder(sheet, editorKey, mirrorKey, pressEditor);
   }
 }

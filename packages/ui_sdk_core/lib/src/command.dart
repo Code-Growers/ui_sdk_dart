@@ -3,7 +3,6 @@ import 'async_options.dart';
 import 'text_match.dart';
 import 'shortcuts.dart';
 import 'dart:async';
-import 'dart:math' as math;
 import 'action.dart';
 import 'change_request.dart';
 import 'controller.dart';
@@ -223,17 +222,17 @@ class CommandController with ControllerNotifications {
     }
     switch (filter) {
       case CommandFilter.fuzzy:
-        return item.keywords.fold(
-          commandScore(item.label, needle),
-          (best, keyword) =>
-              math.max(best, .95 * commandScore(keyword, needle)),
-        );
+        return fuzzyItemScore(item.label, item.keywords, needle);
       case CommandFilter.contains:
       case CommandFilter.startsWith:
-        bool matches(String text) => filter == CommandFilter.contains
-            ? foldText(text).contains(needle)
-            : foldText(text).startsWith(needle);
-        return matches(item.label) || item.keywords.any(matches) ? 1 : 0;
+        return itemMatchesNeedle(
+              item.label,
+              item.keywords,
+              needle,
+              startsWith: filter == CommandFilter.startsWith,
+            )
+            ? 1
+            : 0;
       case CommandFilter.none:
         return 1;
     }

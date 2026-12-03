@@ -14,9 +14,11 @@ class SelectOption {
     this.label, {
     this.disabled = false,
     this.group,
+    this.keywords = const [],
   });
   final String value, label;
   final String? group;
+  final List<String> keywords;
   final bool disabled;
 
   AgentItem get agentItem => AgentItem(value, label, disabled: disabled);
@@ -31,6 +33,7 @@ class SelectCollection<T> {
     required String Function(T) itemToLabel,
     bool Function(T)? isDisabled,
     String? Function(T)? itemToGroup,
+    List<String> Function(T)? itemToKeywords,
   }) {
     final values = <String, T>{}, options = <SelectOption>[];
     for (final item in items) {
@@ -48,6 +51,7 @@ class SelectCollection<T> {
           itemToLabel(item),
           disabled: isDisabled?.call(item) ?? false,
           group: itemToGroup?.call(item),
+          keywords: itemToKeywords?.call(item) ?? const [],
         ),
       );
     }
@@ -202,13 +206,14 @@ class SelectController with ControllerNotifications {
   }
 
   List<SelectOption> get visible {
-    if (query.isEmpty) return isOpen ? _emptyItems ?? options : options;
+    if (query.trim().isEmpty) return isOpen ? _emptyItems ?? options : options;
     if (_source != null) return options;
+    final needle = foldText(query.trim());
     return options
         .where(
           (o) =>
               filter?.call(o, query) ??
-              foldText(o.label).contains(foldText(query)),
+              itemMatchesNeedle(o.label, o.keywords, needle),
         )
         .toList();
   }

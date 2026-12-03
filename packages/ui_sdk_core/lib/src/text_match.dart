@@ -112,6 +112,29 @@ List<MatchSegment> matchSegments(String text, Iterable<MatchRange> ranges) {
   return parts;
 }
 
+/// Matches an already folded query against the label and alternate search terms.
+bool itemMatchesNeedle(
+  String label,
+  Iterable<String> keywords,
+  String needle, {
+  bool startsWith = false,
+}) {
+  bool matches(String text) => startsWith
+      ? foldText(text).startsWith(needle)
+      : foldText(text).contains(needle);
+  return matches(label) || keywords.any(matches);
+}
+
+/// Scores alternate search terms slightly below an equally good label match.
+double fuzzyItemScore(String label, Iterable<String> keywords, String query) {
+  var best = fuzzyScore(label, query);
+  for (final keyword in keywords) {
+    final score = .95 * fuzzyScore(keyword, query);
+    if (score > best) best = score;
+  }
+  return best;
+}
+
 double fuzzyScore(String label, String query) {
   final text = foldText(label), needle = foldText(query.trim());
   if (needle.isEmpty || text == needle) return 1;

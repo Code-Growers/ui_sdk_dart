@@ -8,6 +8,53 @@ const items = [
 ];
 void main() {
   test(
+    'select and suggestions search option keywords without replacing their labels',
+    () {
+      final catalog = SelectCollection<String>(
+        ['Shop', 'Café', 'Stop'],
+        itemToValue: (text) => text.toLowerCase(),
+        itemToLabel: (text) => text,
+        itemToKeywords: (text) => text == 'Shop' ? ['Café'] : [],
+      );
+      final select = SelectController(
+        catalog.options,
+        emptyItems: [catalog.options.last],
+      )..open();
+      select.setQuery(' afe ');
+      expect(select.visible.map((row) => row.label), ['Shop', 'Café']);
+      select.setQuery('  ');
+      expect(select.visible.single.label, 'Stop');
+      for (final make in [
+        (SuggestionFilter filter) =>
+            ComboboxController(catalog.options, filter: filter),
+        (SuggestionFilter filter) =>
+            AutocompleteController(catalog.options, filter: filter),
+      ]) {
+        for (final filter in [
+          SuggestionFilter.contains,
+          SuggestionFilter.startsWith,
+          SuggestionFilter.fuzzy,
+        ]) {
+          final model = make(filter);
+          model.setQuery('  cafe  ');
+          expect(
+            model.visible.map((row) => row.label),
+            filter == SuggestionFilter.fuzzy
+                ? ['Café', 'Shop']
+                : ['Shop', 'Café'],
+          );
+          model.setQuery('afe');
+          expect(
+            model.visible.length,
+            filter == SuggestionFilter.startsWith ? 0 : 2,
+          );
+          model.dispose();
+        }
+      }
+    },
+  );
+
+  test(
     'large suggestion lists report a count while queries page through every known option',
     () {
       final options = [

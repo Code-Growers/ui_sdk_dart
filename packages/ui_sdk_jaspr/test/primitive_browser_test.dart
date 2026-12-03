@@ -25,6 +25,46 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'composed item parts inherit a map-backed key from the nearest item',
+    (tester) async {
+      final def = PrimitiveDefinition<int, int, int, int>(
+        name: 'cards',
+        schema: const PrimitiveSchema({}, {
+          'item': {'value': SchemaField('key')},
+          'label': {'value': SchemaField('string', from: 'item')},
+        }),
+        initial: (v) => v,
+        api: (_) => 0,
+        parts: (_, _) => 0,
+      );
+      final item = {'id': 42};
+      final host = SdkPrimitive(
+        definition: def,
+        options: 0,
+        builder: (_) => SdkPrimitivePart(
+          slot: 'item',
+          properties: {'value': item},
+          builder: (own) {
+            expect(own['value'], same(item));
+            expect(own['id'], '42');
+            return SdkPrimitivePart(
+              slot: 'label',
+              builder: (props) => Component.element(
+                tag: 'span',
+                id: 'item-key',
+                children: [Component.text("${props['value']}")],
+              ),
+            );
+          },
+        ),
+      );
+      tester.pumpComponent(host);
+      await pumpEventQueue();
+      expect(web.document.getElementById('item-key')!.textContent, '42');
+    },
+  );
+
+  testClient(
     'only the primitive that renders a root inherits its accessible name',
     (tester) async {
       final registry = ObservationRegistry();

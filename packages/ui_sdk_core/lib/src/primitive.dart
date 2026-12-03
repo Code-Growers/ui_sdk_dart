@@ -2,6 +2,52 @@ import 'controller.dart';
 import 'primitive_schema.dart';
 import 'observation.dart';
 
+typedef PrimitivePartProps = ({
+  Map<String, Object?> own,
+  Map<String, Object?> inherited,
+});
+
+typedef PrimitivePartResolver =
+    PrimitivePartProps Function(
+      String slot,
+      Map<String, String> attributes,
+      Map<String, Object?> properties,
+      Map<String, Object?> ancestors,
+    );
+
+/// Matches string and numeric form keys, and uses a domain item's value or id.
+String _defaultItemKey(Object? value) {
+  if (value == null) return '';
+  Object? member;
+  if (value is Map) {
+    member = value['value'] ?? value['id'];
+  } else if (value is! String && value is! num && value is! bool) {
+    // Dart domain objects can expose the same getters as map-backed data.
+    final dynamic object = value;
+    try {
+      member = object.value;
+    } on NoSuchMethodError {
+      // The object may identify itself with id instead.
+    }
+    if (member == null) {
+      try {
+        member = object.id;
+      } on NoSuchMethodError {
+        // Fall back to the object's string representation.
+      }
+    }
+  }
+  final key = member is String || member is num || member is bool
+      ? member
+      : value;
+  if (key is double && key.isFinite) {
+    if (key == 0) return '0';
+    final text = key.toString();
+    return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
+  }
+  return key.toString();
+}
+
 /// A reusable primitive definition. State, API, and parts are allocated per mount.
 class PrimitiveDefinition<O, S, A, P> {
   const PrimitiveDefinition({
@@ -14,11 +60,14 @@ class PrimitiveDefinition<O, S, A, P> {
     this.restore,
     this.agentActions,
     this.agentItems,
+    this.keyOf,
     PrimitiveSchema? schema,
   }) : _schema = schema;
   final PrimitiveSchema? _schema;
   PrimitiveSchema? get schema => _schema ?? primitiveSchemas[name];
   final String name;
+  /// Overrides how a keyed slot identifies its item, using this mount's API.
+  final String Function(A api, Object? value)? keyOf;
   final Map<String, AgentMethod> Function(O options, A api)? agentActions;
   final Iterable<AgentItem> Function(O options, A api)? agentItems;
   final String? observedKey;
@@ -178,6 +227,37 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
   final PrimitiveContext<O, S> context;
   late final A api;
   late final P parts;
+
+  /// The item builder receives its domain value. Nested slots receive its id.
+  PrimitivePartProps resolvePart(
+    String slot,
+    Map<String, String> attributes,
+    Map<String, Object?> properties,
+    Map<String, Object?> ancestors,
+  ) {
+    final schema = definition.schema;
+    final props = <String, Object?>{
+      ...?schema?.readAttributes(attributes, slot: slot, ancestors: ancestors),
+      ...properties,
+    };
+    final fields = schema?.slots[slot];
+    final keyField = fields?.entries
+        .where((field) => field.value.kind == 'key')
+        .firstOrNull;
+    if (keyField != null) {
+      final value = props[keyField.key];
+      props['id'] ??=
+          definition.keyOf?.call(api, value) ?? _defaultItemKey(value);
+    }
+    final own = Map<String, Object?>.unmodifiable(props);
+    return (
+      own: own,
+      inherited: keyField == null
+          ? own
+          : Map<String, Object?>.unmodifiable({...own, 'value': own['id']}),
+    );
+  }
+
   ObservationRegistry? _registry;
   /// Supplies a live renderer name when the author did not give an observation label.
   String? Function()? resolveRenderedLabel;

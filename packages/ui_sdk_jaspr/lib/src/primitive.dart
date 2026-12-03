@@ -182,7 +182,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   Component build(BuildContext context) => _PrimitiveScope<O, S, A, P>(
     instance: instance,
     child: _SchemaScope(
-      schema: instance.definition.schema,
+      resolvePart: instance.resolvePart,
       ancestors: const {},
       child: component.builder(instance),
     ),
@@ -211,15 +211,15 @@ extension PrimitiveScopeLookup<O, S, A, P> on PrimitiveDefinition<O, S, A, P> {
 
 class _SchemaScope extends InheritedComponent {
   const _SchemaScope({
-    required this.schema,
+    required this.resolvePart,
     required this.ancestors,
     required super.child,
   });
-  final PrimitiveSchema? schema;
+  final PrimitivePartResolver resolvePart;
   final Map<String, Object?> ancestors;
   @override
   bool updateShouldNotify(_SchemaScope old) =>
-      old.schema != schema || old.ancestors != ancestors;
+      old.resolvePart != resolvePart || old.ancestors != ancestors;
 }
 
 /// Resolves this slot's attributes and inherited properties before building its
@@ -241,18 +241,16 @@ class SdkPrimitivePart extends StatelessComponent {
     final scope = context.dependOnInheritedComponentOfExactType<_SchemaScope>();
     if (scope == null)
       throw StateError('A primitive part requires an SdkPrimitive host.');
-    final resolved = Map<String, Object?>.unmodifiable({
-      ...?scope.schema?.readAttributes(
-        attributes,
-        slot: slot,
-        ancestors: scope.ancestors,
-      ),
-      ...properties,
-    });
+    final resolved = scope.resolvePart(
+      slot,
+      attributes,
+      properties,
+      scope.ancestors,
+    );
     return _SchemaScope(
-      schema: scope.schema,
-      ancestors: {...scope.ancestors, slot: resolved},
-      child: builder(resolved),
+      resolvePart: scope.resolvePart,
+      ancestors: {...scope.ancestors, slot: resolved.inherited},
+      child: builder(resolved.own),
     );
   }
 }

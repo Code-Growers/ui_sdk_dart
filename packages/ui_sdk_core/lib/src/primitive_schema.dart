@@ -28,9 +28,11 @@ class PrimitiveSchema {
       if (text == null) {
         if (field.from case final path?) {
           Object? value = ancestors;
-          for (final key in path.split('.')) {
+          final keys = path.split('.');
+          for (final key in keys) {
             value = value is Map ? value[key] : null;
           }
+          if (keys.length == 1 && value is Map) value = value[name];
           if (value != null) result[name] = value;
         }
         continue;

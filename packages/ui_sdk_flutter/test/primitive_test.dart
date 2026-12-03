@@ -16,6 +16,43 @@ class _Trigger extends StatelessWidget {
 
 void main() {
   testWidgets(
+    'composed item parts inherit a map-backed key from the nearest item',
+    (tester) async {
+      final def = PrimitiveDefinition<int, int, int, int>(
+        name: 'cards',
+        schema: const PrimitiveSchema({}, {
+          'item': {'value': SchemaField('key')},
+          'label': {'value': SchemaField('string', from: 'item')},
+        }),
+        initial: (v) => v,
+        api: (_) => 0,
+        parts: (_, _) => 0,
+      );
+      final item = {'id': 42};
+      final host = SdkPrimitive(
+        definition: def,
+        options: 0,
+        builder: (_) => SdkPrimitivePart(
+          slot: 'item',
+          properties: {'value': item},
+          builder: (own) {
+            expect(own['value'], same(item));
+            expect(own['id'], '42');
+            return SdkPrimitivePart(
+              slot: 'label',
+              builder: (props) => Text("${props['value']}"),
+            );
+          },
+        ),
+      );
+      await tester.pumpWidget(
+        Directionality(textDirection: TextDirection.ltr, child: host),
+      );
+      expect(find.text('42'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'snapshots follow keyed widgets as records move around a nested control',
     (tester) async {
       final registry = ObservationRegistry();

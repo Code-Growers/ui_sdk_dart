@@ -1,7 +1,66 @@
 import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+class _Item {
+  const _Item(this.id);
+  final int id;
+}
+
 void main() {
+  test('keyed slot values keep their original type and export a stable id', () {
+    const schema = PrimitiveSchema({}, {
+      'item': {'value': SchemaField('key')},
+      'detail': {
+        'value': SchemaField('string', from: 'item'),
+        'source': SchemaField('string', from: 'item.value'),
+      },
+    });
+    PrimitiveDefinition<String, int, String, int> definition([
+      String Function(String, Object?)? keyOf,
+    ]) => PrimitiveDefinition(
+      name: 'cards',
+      schema: schema,
+      initial: (_) => 0,
+      api: (ctx) => ctx.options,
+      parts: (_, _) => 0,
+      keyOf: keyOf,
+    );
+    final instance = definition().create('owner');
+    for (final (raw, expected) in <(Object?, String)>[
+      ('raw', 'raw'),
+      (null, ''),
+      (4.0, '4'),
+      (false, 'false'),
+      ({'value': 'preferred', 'id': 42}, 'preferred'),
+      ({'value': null, 'id': 42}, '42'),
+      (const _Item(9), '9'),
+    ]) {
+      final item = instance.resolvePart('item', {}, {'value': raw}, {});
+      expect(item.own['value'], same(raw));
+      expect(item.own['id'], expected);
+      expect(
+        instance.resolvePart('detail', {}, {}, {'item': item.inherited}).own,
+        {'value': expected, 'source': expected},
+      );
+    }
+    final custom = definition(
+      (owner, value) => '$owner-$value',
+    ).create('typed');
+    expect(
+      custom.resolvePart('item', {'value': 'a'}, {}, {}).own['id'],
+      'typed-a',
+    );
+    expect(
+      custom.resolvePart('item', {}, {
+        'value': 'a',
+        'id': 'explicit',
+      }, {}).inherited['value'],
+      'explicit',
+    );
+    custom.dispose();
+    instance.dispose();
+  });
+
   test(
     'pinned primitive definitions carry public schemas and bind inherited slot properties',
     () {

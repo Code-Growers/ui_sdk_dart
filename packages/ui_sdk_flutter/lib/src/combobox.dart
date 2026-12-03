@@ -29,6 +29,7 @@ class SdkCombobox extends StatefulWidget {
     this.empty,
     this.onOpenChangeComplete,
     this.presentation = PopupPresentation.popover,
+    this.keepMounted = false,
     this.modality,
     required this.controller,
     this.optionBuilder,
@@ -39,6 +40,7 @@ class SdkCombobox extends StatefulWidget {
     this.announcement,
   });
   final PopupPresentation presentation;
+  final bool keepMounted;
   final PopupModality? modality;
   final ValueChanged<bool>? onOpenChangeComplete;
   final PopupSide side;
@@ -60,7 +62,7 @@ class SdkCombobox extends StatefulWidget {
 }
 
 class _ComboboxState extends State<SdkCombobox> {
-  final portal = OverlayPortalController(), anchor = LayerLink();
+  final portal = ChoiceOverlayController(), anchor = LayerLink();
   final field = TextEditingController();
   final formField = GlobalKey<FormFieldState<Object?>>();
   final observation = ValueObservationBinding<Object?>();
@@ -104,8 +106,8 @@ class _ComboboxState extends State<SdkCombobox> {
     if (old.controller != c) {
       old.controller.removeListener(refresh);
       c.addListener(refresh);
-      sync();
     }
+    if (old.controller != c || old.keepMounted != widget.keepMounted) sync();
   }
 
   @override
@@ -172,10 +174,9 @@ class _ComboboxState extends State<SdkCombobox> {
       field.value = TextEditingValue(text: c.query, selection: selection);
     }
     _lastCompletion = completion;
-    if (c.isOpen != portal.isShowing) {
+    if (portal.sync(c.isOpen, keepMounted: widget.keepMounted)) {
       if (c.isOpen) {
         sheet = popupPresentsAsSheet(context, widget.presentation);
-        portal.show();
         PopupFocusOrder.opened();
         completeDisclosure(true);
         if (modal)
@@ -190,7 +191,6 @@ class _ComboboxState extends State<SdkCombobox> {
             restoringFocus = false;
           });
         }
-        portal.hide();
         completeDisclosure(false);
       }
     }
@@ -329,6 +329,7 @@ class _ComboboxState extends State<SdkCombobox> {
           controller: portal,
           overlayChildBuilder: (context, info) {
             final panel = PopupSurfaceLayout(
+              key: portal.panelKey,
               arrow: sheet ? null : widget.arrow,
               arrowPadding: widget.arrowPadding,
               layout: PopupLayoutDelegate(
@@ -354,7 +355,8 @@ class _ComboboxState extends State<SdkCombobox> {
                   ),
                   child: NotificationListener<ScrollUpdateNotification>(
                     onNotification: (event) {
-                      if (event.depth == 0 &&
+                      if (c.isOpen &&
+                          event.depth == 0 &&
                           event.metrics.extentAfter <= 1 &&
                           c.hasMore &&
                           c.status == AsyncOptionsStatus.idle)
@@ -409,7 +411,7 @@ class _ComboboxState extends State<SdkCombobox> {
                             }),
                           ),
                           ListResultsStatus(
-                            c.status != AsyncOptionsStatus.error
+                            c.isOpen && c.status != AsyncOptionsStatus.error
                                 ? (
                                     query: c.filterQuery,
                                     count: c.visible.length,
@@ -427,19 +429,24 @@ class _ComboboxState extends State<SdkCombobox> {
                 ),
               ),
             );
-            if (!modal) return panel;
-            return ShortcutLayer(
-              owner: this,
-              child: Stack(
-                children: [
-                  ModalBarrier(
-                    dismissible: true,
-                    semanticsLabel: widget.label,
-                    onDismiss: () => c.dismiss(),
-                  ),
-                  FocusScope(node: sheetScope, child: panel),
-                ],
-              ),
+            return Visibility(
+              visible: c.isOpen,
+              maintainState: true,
+              child: !modal
+                  ? panel
+                  : ShortcutLayer(
+                      owner: this,
+                      child: Stack(
+                        children: [
+                          ModalBarrier(
+                            dismissible: true,
+                            semanticsLabel: widget.label,
+                            onDismiss: () => c.dismiss(),
+                          ),
+                          FocusScope(node: sheetScope, child: panel),
+                        ],
+                      ),
+                    ),
             );
           },
           child: Column(
@@ -495,6 +502,7 @@ class SdkAutocomplete extends SdkCombobox {
     super.header,
     super.empty,
     super.presentation,
+    super.keepMounted,
     super.modality,
     super.onOpenChangeComplete,
     required AutocompleteController controller,

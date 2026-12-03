@@ -7,6 +7,104 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final family in ['select', 'combobox', 'autocomplete']) {
+    for (final sheet in [false, true]) {
+      testWidgets(
+        '$family retains hidden content only when requested (sheet=$sheet)',
+        (tester) async {
+          const choices = [SelectOption('one', 'One')];
+          final select = SelectController(choices);
+          final suggestions = family == 'autocomplete'
+              ? AutocompleteController(choices)
+              : ComboboxController(choices);
+          final headerFocus = FocusNode();
+          addTearDown(headerFocus.dispose);
+          var retain = false;
+          late StateSetter rebuild;
+          final completed = <bool>[];
+          const headerKey = ValueKey('header-state');
+          final header = StatefulBuilder(
+            key: headerKey,
+            builder: (_, __) =>
+                Focus(focusNode: headerFocus, child: const Text('Results')),
+          );
+          final presentation = sheet
+              ? PopupPresentation.sheet
+              : PopupPresentation.popover;
+          await tester.pumpWidget(
+            WidgetsApp(
+              color: const Color(0xffffffff),
+              onGenerateRoute: (_) => PageRouteBuilder<void>(
+                pageBuilder: (_, __, ___) => StatefulBuilder(
+                  builder: (_, setState) {
+                    rebuild = setState;
+                    return switch (family) {
+                      'select' => SdkSelect(
+                        label: 'Item',
+                        controller: select,
+                        header: header,
+                        presentation: presentation,
+                        keepMounted: retain,
+                        onOpenChangeComplete: completed.add,
+                        triggerBuilder: (_, __, ___) => const Text('Choose'),
+                        optionBuilder: (o, _, __) => Text(o.label),
+                      ),
+                      'autocomplete' => SdkAutocomplete(
+                        label: 'Item',
+                        controller: suggestions as AutocompleteController,
+                        header: header,
+                        presentation: presentation,
+                        keepMounted: retain,
+                        onOpenChangeComplete: completed.add,
+                      ),
+                      _ => SdkCombobox(
+                        label: 'Item',
+                        controller: suggestions,
+                        header: header,
+                        presentation: presentation,
+                        keepMounted: retain,
+                        onOpenChangeComplete: completed.add,
+                      ),
+                    };
+                  },
+                ),
+              ),
+            ),
+          );
+          final anyHeader = find.byKey(headerKey, skipOffstage: false);
+          expect(anyHeader, findsNothing);
+          rebuild(() => retain = true);
+          await tester.pumpAndSettle();
+          final state = tester.state(anyHeader);
+          expect(headerFocus.canRequestFocus, isFalse);
+          for (var i = 0; i < 2; i++) {
+            if (family == 'select') {
+              select.open();
+            } else {
+              suggestions.show();
+            }
+            await tester.pumpAndSettle();
+            expect(tester.state(find.byKey(headerKey)), same(state));
+            expect(headerFocus.canRequestFocus, isTrue);
+            if (family == 'select') {
+              select.dismiss();
+            } else {
+              suggestions.dismiss();
+            }
+            await tester.pumpAndSettle();
+            expect(find.byKey(headerKey), findsNothing);
+            expect(headerFocus.canRequestFocus, isFalse);
+            expect(tester.state(anyHeader), same(state));
+          }
+          rebuild(() => retain = false);
+          await tester.pumpAndSettle();
+          expect(anyHeader, findsNothing);
+          expect(completed, [true, false, true, false]);
+        },
+      );
+    }
+  }
+
   testWidgets(
     'a desktop Select commits IME filtering when the composing range clears',
     (tester) async {

@@ -22,6 +22,7 @@ class SdkSelect extends StatefulWidget {
     required this.label,
     this.onOpenChangeComplete,
     this.presentation = PopupPresentation.popover,
+    this.keepMounted = false,
     this.modality,
     this.side = PopupSide.bottom,
     this.gap = 4,
@@ -54,6 +55,7 @@ class SdkSelect extends StatefulWidget {
   final Widget Function(List<SelectOption> selected, bool open, bool focused)?
   multiTriggerBuilder;
   final PopupPresentation presentation;
+  final bool keepMounted;
   final PopupModality? modality;
   final ValueChanged<bool>? onOpenChangeComplete;
   final PopupSide side;
@@ -193,7 +195,7 @@ class _SelectState extends State<SdkSelect> {
         selection: TextSelection.collapsed(offset: c.query.length),
       );
     }
-    if (c.isOpen != overlay.isShowing) {
+    if (overlay.sync(c.isOpen, keepMounted: widget.keepMounted)) {
       if (c.isOpen) {
         returnPath.open(
           preferBefore: c.openingReason == PopupReason.imperative,
@@ -203,7 +205,6 @@ class _SelectState extends State<SdkSelect> {
           returnPath.bind(node);
         }
         sheet = popupPresentsAsSheet(context, widget.presentation);
-        overlay.show();
         PopupFocusOrder.opened();
         completeDisclosure(true);
         if (realListFocus)
@@ -234,14 +235,13 @@ class _SelectState extends State<SdkSelect> {
             fallback: trigger,
           );
         }
-        overlay.hide();
         completeDisclosure(false);
       }
     }
   }
 
   final anchor = LayerLink();
-  final overlay = OverlayPortalController();
+  final overlay = ChoiceOverlayController();
   final trigger = FocusNode();
   final clock = Stopwatch()..start();
   SelectController get c => widget.controller;
@@ -252,7 +252,7 @@ class _SelectState extends State<SdkSelect> {
     previousValues = c.selectedValues;
     filterText.addListener(_compositionChanged);
     widget.controller.addListener(refresh);
-    if (c.isOpen)
+    if (c.isOpen || widget.keepMounted)
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) syncOverlay();
       });
@@ -429,12 +429,13 @@ class _SelectState extends State<SdkSelect> {
       controller: overlay,
       overlayChildBuilder: (context, info) {
         final alignSelected =
-            widget.alignItemWithTrigger && !sheet && !openedByTouch;
+            c.isOpen && widget.alignItemWithTrigger && !sheet && !openedByTouch;
         if (alignSelected && alignedCenter == null)
           WidgetsBinding.instance.addPostFrameCallback(
             (_) => measureAlignedOption(),
           );
         final panel = PopupSurfaceLayout(
+          key: overlay.panelKey,
           arrow: sheet ? null : widget.arrow,
           arrowPadding: widget.arrowPadding,
           layout: PopupLayoutDelegate(
@@ -463,7 +464,8 @@ class _SelectState extends State<SdkSelect> {
                 ),
                 child: NotificationListener<ScrollUpdateNotification>(
                   onNotification: (event) {
-                    if (event.depth == 0 &&
+                    if (c.isOpen &&
+                        event.depth == 0 &&
                         event.metrics.extentAfter <= 1 &&
                         c.hasMore &&
                         c.status == AsyncOptionsStatus.idle)
@@ -534,7 +536,7 @@ class _SelectState extends State<SdkSelect> {
                           ),
                         if (widget.searchLabel != null)
                           ListResultsStatus(
-                            c.status != AsyncOptionsStatus.error
+                            c.isOpen && c.status != AsyncOptionsStatus.error
                                 ? (
                                     query: c.filterQuery,
                                     count: c.visible.length,
@@ -560,29 +562,35 @@ class _SelectState extends State<SdkSelect> {
         final focusPanel = realListFocus
             ? FocusScope(node: optionScope, onKeyEvent: key, child: panel)
             : panel;
-        if (!modal) return focusPanel;
-        return ShortcutLayer(
-          owner: this,
-          child: Stack(
-            children: [
-              ModalBarrier(
-                dismissible: true,
-                onDismiss: () => c.dismiss(reason: PopupReason.outsidePress),
-                semanticsLabel: widget.label,
-              ),
-              FocusScope(
-                node: sheetScope,
-                child: Focus(
-                  focusNode: sheetFocus,
-                  onKeyEvent: (node, event) =>
-                      event.logicalKey == LogicalKeyboardKey.tab
-                      ? KeyEventResult.ignored
-                      : key(node, event),
-                  child: focusPanel,
+        return Visibility(
+          visible: c.isOpen,
+          maintainState: true,
+          child: !modal
+              ? focusPanel
+              : ShortcutLayer(
+                  owner: this,
+                  child: Stack(
+                    children: [
+                      ModalBarrier(
+                        dismissible: true,
+                        onDismiss: () =>
+                            c.dismiss(reason: PopupReason.outsidePress),
+                        semanticsLabel: widget.label,
+                      ),
+                      FocusScope(
+                        node: sheetScope,
+                        child: Focus(
+                          focusNode: sheetFocus,
+                          onKeyEvent: (node, event) =>
+                              event.logicalKey == LogicalKeyboardKey.tab
+                              ? KeyEventResult.ignored
+                              : key(node, event),
+                          child: focusPanel,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
         );
       },
       child: CompositedTransformTarget(

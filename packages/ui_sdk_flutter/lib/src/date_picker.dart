@@ -65,14 +65,13 @@ class SdkDatePicker extends StatefulWidget {
 class _PickerState extends State<SdkDatePicker> {
   final observation = ValueObservationBinding<List<String>>();
   final anchor = LayerLink(),
-      portal = OverlayPortalController(),
+      portal = ChoiceOverlayController(),
       trigger = FocusNode(),
       popup = FocusScopeNode(
         traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
       );
   double drag = 0;
-  bool sheetActive = false, shown = false;
-  final calendarKey = GlobalKey();
+  bool sheetActive = false;
   final editors = <TextEditingController>[], nodes = <FocusNode>[];
   DatePickerController get c => widget.controller;
   bool resetting = false;
@@ -114,18 +113,8 @@ class _PickerState extends State<SdkDatePicker> {
   }
 
   void syncOverlay() {
-    if (shown == c.isOpen) {
-      if (!shown && widget.keepMounted != portal.isShowing) {
-        if (widget.keepMounted) {
-          portal.show();
-        } else {
-          portal.hide();
-        }
-      }
-      return;
-    }
-    shown = c.isOpen;
-    if (shown) {
+    if (!portal.sync(c.isOpen, keepMounted: widget.keepMounted)) return;
+    if (c.isOpen) {
       PopupFocusOrder.opened();
       returnPath.open(
         preferBefore: c.lastOpenReason == DatePopupReason.imperative,
@@ -138,12 +127,10 @@ class _PickerState extends State<SdkDatePicker> {
         });
       }
       sheetActive = popupPresentsAsSheet(context, widget.presentation);
-      portal.show();
       completeDisclosure(true);
     } else {
       final hadFocus = popup.hasFocus;
       returnPath.close();
-      if (!widget.keepMounted) portal.hide();
       completeDisclosure(false);
       final reason = c.lastOpenReason;
       if (!hadFocus ||
@@ -217,9 +204,7 @@ class _PickerState extends State<SdkDatePicker> {
       );
       attach();
     } else if (old.keepMounted != widget.keepMounted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) syncOverlay();
-      });
+      syncOverlay();
     }
   }
 
@@ -319,6 +304,7 @@ class _PickerState extends State<SdkDatePicker> {
                 final height = MediaQuery.sizeOf(context).height;
                 final sheet = sheetActive;
                 final panel = PopupSurfaceLayout(
+                  key: portal.panelKey,
                   arrow: sheet ? null : widget.arrow,
                   arrowPadding: widget.arrowPadding,
                   layout: PopupLayoutDelegate(
@@ -390,7 +376,6 @@ class _PickerState extends State<SdkDatePicker> {
                               PopupTapScope(
                                 group: this,
                                 child: SdkCalendar(
-                                  key: calendarKey,
                                   autofocus: c.isOpen,
                                   inheritLocale: false,
                                   observe: false,

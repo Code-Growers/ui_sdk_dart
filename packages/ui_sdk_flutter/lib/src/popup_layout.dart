@@ -1,9 +1,44 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+/// Separates an open choice popup from an overlay retained while closed.
+class ChoiceOverlayController extends OverlayPortalController {
+  final panelKey = GlobalKey();
+  bool _open = false, _mountedOverlay = false;
+  int _revision = 0;
+
+  /// Returns whether the disclosure changed, including when a retained panel
+  /// reopens. Showing it again raises it above overlays opened in the meantime.
+  bool sync(bool open, {required bool keepMounted}) {
+    final changed = _open != open;
+    _open = open;
+    final visible = open || keepMounted;
+    if (_mountedOverlay == visible && !(changed && open)) return changed;
+    _mountedOverlay = visible;
+    final revision = ++_revision;
+    void update() {
+      if (_revision != revision) return;
+      if (visible) {
+        show();
+      } else if (isShowing) {
+        hide();
+      }
+    }
+
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => update());
+    } else {
+      update();
+    }
+    return changed;
+  }
+}
 
 /// Tracks which popup most recently claimed keyboard focus in this app.
 class PopupFocusOrder {
@@ -450,6 +485,7 @@ class PopupTapScope extends InheritedWidget {
 
 class PopupSurfaceLayout extends StatelessWidget {
   const PopupSurfaceLayout({
+    super.key,
     required this.layout,
     required this.arrowPadding,
     required this.child,

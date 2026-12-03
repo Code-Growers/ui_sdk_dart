@@ -183,17 +183,32 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
         target(),
         thumb: index != null && index >= 0 && index < c.length ? index : null,
       );
+      setState(() {});
       focus(drag!.focusedIndex);
     } else if (pointer == e.pointerId) {
       if (e.type == 'pointermove' && interactive) {
         final old = drag?.index;
         drag?.update(target());
-        if (old != drag?.index) focus(drag?.index);
+        if (old != drag?.index) {
+          setState(() {});
+          focus(drag?.index);
+        }
       } else {
-        detachDrag()?.finish();
+        final session = detachDrag();
+        setState(() {});
+        session?.finish();
       }
     }
   }
+
+  Map<String, String> slotState({int? thumb}) => {
+    'data-orientation': component.vertical ? 'vertical' : 'horizontal',
+    if (component.disabled || fieldsetDisabled) 'data-disabled': '',
+    if (component.readOnly) 'data-readonly': '',
+    if (component.required) 'data-required': '',
+    if (drag != null && (thumb == null || thumb == drag!.focusedIndex))
+      'data-dragging': '',
+  };
 
   Component thumb(int i) {
     final (lo, hi) = c.bounds(i);
@@ -214,6 +229,8 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
       attributes: {
         'data-slot': 'slider-thumb',
         'data-thumb': '$i',
+        'data-index': '$i',
+        ...slotState(thumb: i),
         'style':
             'position:absolute;$anchor:$percent%;$placement;--slider-thumb-position:$percent%',
       },
@@ -225,6 +242,8 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
           disabled: component.disabled,
           attributes: {
             'data-slot': 'slider-thumb-input',
+            if (component.disabled || fieldsetDisabled) 'data-disabled': '',
+            if (component.readOnly) 'data-readonly': '',
             'style': 'position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;pointer-events:none',
             'aria-label': component.thumbLabel(i),
             'min': '$lo',
@@ -252,6 +271,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
                 event.preventDefault();
                 event.stopPropagation();
                 final id = pointer!, session = detachDrag()!;
+                setState(() {});
                 clickGuard.arm(pointer: id, untilRelease: true);
                 session.cancel();
                 syncInputs();
@@ -326,8 +346,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
         'data-slider': '',
         'data-slot': 'slider-root',
         if (c.values.length > 1) 'role': 'group',
-        'data-orientation': component.vertical ? 'vertical' : 'horizontal',
-        if (component.required) 'data-required': '',
+        ...slotState(),
         'style': 'position:relative;touch-action:none;',
       },
       events: {
@@ -344,15 +363,21 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
         div(
           attributes: {
             'data-slot': 'slider-control',
+            ...slotState(),
             'style': 'position:relative;height:100%',
           },
           [
             div(
-              attributes: {'data-slot': 'slider-track'},
+              attributes: {
+                'data-slot': 'slider-track',
+                'style': 'position:relative',
+                ...slotState(),
+              },
               [
                 div(
                   attributes: {
                     'data-slot': 'slider-indicator',
+                    ...slotState(),
                     'style': indicatorStyle,
                   },
                   [],
@@ -367,6 +392,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
             tag: 'output',
             attributes: {
               'data-slot': 'slider-value',
+              ...slotState(),
               'aria-live': 'off',
               'for': [for (var i = 0; i < c.length; i++) thumbId(i)].join(' '),
             },

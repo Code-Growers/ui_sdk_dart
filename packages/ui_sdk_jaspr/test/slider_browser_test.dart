@@ -28,6 +28,8 @@ void main() {
                     thumbLabel: (_) => 'Level',
                     disabled: locked && lock == 'disabled',
                     readOnly: locked && lock == 'read-only',
+                    required: true,
+                    showValue: true,
                   ),
                 ],
               ),
@@ -62,10 +64,30 @@ void main() {
 
       send('pointerdown', 100);
       send('pointermove', 120);
+      await pumpEventQueue();
+      final slots = [
+        root,
+        for (final name in ['control', 'track', 'indicator', 'thumb', 'value'])
+          root.querySelector('[data-slot="slider-$name"]')!,
+      ];
+      for (final slot in slots) {
+        expect(slot.getAttribute('data-orientation'), 'horizontal');
+        expect(slot.hasAttribute('data-required'), isTrue);
+        expect(slot.hasAttribute('data-dragging'), isTrue);
+      }
       setLock(true);
       await pumpEventQueue();
       expect(commits.single.value, [60]);
       expect(commits.single.reason, SliderReason.drag);
+      for (final slot in slots) {
+        expect(slot.hasAttribute('data-dragging'), isFalse);
+        expect(
+          slot.hasAttribute(
+            lock == 'read-only' ? 'data-readonly' : 'data-disabled',
+          ),
+          isTrue,
+        );
+      }
       setLock(false);
       await pumpEventQueue();
       send('pointermove', 150);
@@ -186,6 +208,9 @@ void main() {
         );
     send(thumb, 'pointerdown', .47);
     expect(writes, isEmpty);
+    await pumpEventQueue();
+    expect(root.querySelectorAll('[data-index][data-dragging]').length, 1);
+    expect(thumb.hasAttribute('data-dragging'), isTrue);
     send(root, 'pointermove', .51);
     send(root, 'pointerup', .51);
     expect(c.values, [44, 50]);

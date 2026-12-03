@@ -143,16 +143,30 @@ class CommandController with ControllerNotifications {
     });
   }
 
+  int _queryRevision = 0;
+  ({String text, CommandReason reason})? _requestedHighlight;
+
   void syncQuery(String text, {bool composing = false}) {
     final hold =
         composing || _queryRequest.isRequesting && _composingFrom != null;
     _queryRequest.sync(() {
+      final revision = ++_queryRevision;
+      final request = _requestedHighlight;
+      _requestedHighlight = null;
       _composingFrom = hold ? _composingFrom ?? _query : null;
       _query = text;
       if (!hold) {
         if (!controlledValue) _settle();
         if (_stack.isEmpty && source != null && source!.query != text)
           source!.setQuery(text);
+        if (request != null && request.text != text) {
+          // Owners may apply the proposed value and normalized text together.
+          scheduleMicrotask(() {
+            if (!_disposed && revision == _queryRevision) {
+              _requestSearchHighlight(text, request.reason);
+            }
+          });
+        }
       }
       notifyListeners();
     });
@@ -224,9 +238,9 @@ class CommandController with ControllerNotifications {
   final _actions = <String, ButtonAction>{};
   bool pending(String value) => _actions[value]?.pending ?? false;
   Object? error(String value) => _actions[value]?.error;
-  num _matchScore(CommandItem item, String needle) {
+  num _matchScore(CommandItem item, String needle, String text) {
     if (filterItem case final custom?) {
-      final match = custom(item, filterQuery);
+      final match = custom(item, text);
       return switch (match) {
         num score => score,
         bool keep => keep ? 1 : 0,
@@ -256,8 +270,11 @@ class CommandController with ControllerNotifications {
   }
 
   /// Each named group ranks by its best match. Ungrouped commands rank separately.
-  List<MapEntry<String?, List<CommandItem>>> get resultGroups {
-    final trimmed = filterQuery.trim();
+  List<MapEntry<String?, List<CommandItem>>> get resultGroups =>
+      _resultGroups(filterQuery);
+
+  List<MapEntry<String?, List<CommandItem>>> _resultGroups(String text) {
+    final trimmed = text.trim();
     final source =
         _stack.lastOrNull?.$1.children ??
         (trimmed.isEmpty ? emptyItems : null) ??
@@ -270,7 +287,7 @@ class CommandController with ControllerNotifications {
     final ordered =
         trimmed.isEmpty || filter == CommandFilter.none && filterItem == null
         ? groups.values
-        : rankGroups(groups.values, (item) => _matchScore(item, needle));
+        : rankGroups(groups.values, (item) => _matchScore(item, needle, text));
     return [for (final rows in ordered) MapEntry(rows.first.group, rows)];
   }
 
@@ -295,6 +312,8 @@ class CommandController with ControllerNotifications {
     final held = _composingFrom;
     final commit = held != null && !composing;
     if (text == query && !commit) return false;
+    final revision = ++_queryRevision;
+    _requestedHighlight = null;
     _composingFrom = composing ? held ?? query : null;
     final change = QueryChange(text, reason, composing: composing);
     final accepted = _queryRequest.run(
@@ -307,8 +326,28 @@ class CommandController with ControllerNotifications {
           syncQuery(text, composing: composing);
       },
     );
-    if (!accepted) _composingFrom = held;
+    if (!accepted) {
+      _composingFrom = held;
+    } else if (!composing &&
+        controlledQuery &&
+        controlledValue &&
+        (filterItem != null || filter != CommandFilter.none)) {
+      if (_queryRevision == revision) {
+        _requestedHighlight = (text: text, reason: reason);
+        _requestSearchHighlight(text, reason);
+      } else {
+        _requestSearchHighlight(filterQuery, reason);
+      }
+    }
     return accepted;
+  }
+
+  void _requestSearchHighlight(String text, CommandReason reason) {
+    final matches = _resultGroups(text).expand((group) => group.value);
+    final next = autoHighlight
+        ? matches.where((item) => !item.disabled).firstOrNull?.value
+        : matches.where((item) => item.value == active).firstOrNull?.value;
+    _requestHighlight(next, reason);
   }
 
   void endComposition(String text) {
@@ -316,10 +355,14 @@ class CommandController with ControllerNotifications {
   }
 
   bool highlight(String? value) {
-    if (value == active ||
-        value != null && !results.any((i) => i.value == value && !i.disabled))
+    if (value != null && !results.any((i) => i.value == value && !i.disabled))
       return false;
-    final change = ValueChange(value, CommandReason.navigation);
+    return _requestHighlight(value, CommandReason.navigation);
+  }
+
+  bool _requestHighlight(String? value, CommandReason reason) {
+    if (value == active) return false;
+    final change = ValueChange(value, reason);
     return _activeRequest.run(
       () {
         onValueChange?.call(change);

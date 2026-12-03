@@ -11,6 +11,36 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('controlled command highlight only references a rendered result', (
+    tester,
+  ) async {
+    late CommandController c;
+    c = CommandController(
+      const [CommandItem('one', 'One'), CommandItem('two', 'Two')],
+      initialQuery: 'One',
+      initialValue: 'one',
+      controlledQuery: true,
+      controlledValue: true,
+      onValueChange: (event) => c.syncValue(event.value),
+    );
+    tester.pumpComponent(
+      SdkCommand(id: 'tools', label: 'Commands', controller: c),
+    );
+    await pumpEventQueue();
+    final editor =
+        web.document.getElementById('tools-search') as web.HTMLInputElement;
+    expect(editor.getAttribute('aria-activedescendant'), 'tools-command-one');
+    editor.value = 'Two';
+    editor.dispatchEvent(web.Event('input'));
+    await pumpEventQueue();
+    expect(c.active, 'two');
+    expect(editor.hasAttribute('aria-activedescendant'), isFalse);
+    c.syncQuery('Two');
+    await pumpEventQueue();
+    final target = editor.getAttribute('aria-activedescendant')!;
+    expect(web.document.getElementById(target)!.textContent, 'Two');
+  });
+
   testClient(
     'command editor reports provisional text and settles the list on commit',
     (tester) async {

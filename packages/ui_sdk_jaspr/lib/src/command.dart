@@ -44,6 +44,12 @@ class SdkCommand extends StatefulComponent {
         controller.bindObservation(binding, registry, label: label),
     builder: () {
       final c = controller, list = '$id-list';
+      final groups = c.resultGroups;
+      final options = groups.expand((group) => group.value);
+      final count = options.length;
+      final active = options
+          .where((item) => item.value == c.active)
+          .firstOrNull;
       String itemId(String value) =>
           '$id-command-${Uri.encodeComponent(value)}';
       void edit(web.Event event) {
@@ -105,7 +111,7 @@ class SdkCommand extends StatefulComponent {
               'aria-controls': list,
               'aria-expanded': 'true',
               'autocomplete': 'off',
-              if (c.active != null) 'aria-activedescendant': itemId(c.active!),
+              if (active != null) 'aria-activedescendant': itemId(active.value),
             },
             events: {
               'input': edit,
@@ -144,7 +150,7 @@ class SdkCommand extends StatefulComponent {
               },
             },
             [
-              for (final group in c.resultGroups)
+              for (final group in groups)
                 if (group.key case final name?)
                   div(
                     attributes: {
@@ -183,7 +189,7 @@ class SdkCommand extends StatefulComponent {
             button(type: ButtonType.button, onClick: c.loadMore, [
               .text(moreLabel),
             ]),
-          if (c.results.isEmpty &&
+          if (count == 0 &&
               c.status == AsyncOptionsStatus.idle &&
               emptyLabel.isNotEmpty)
             div(attributes: {'role': 'status'}, [.text(emptyLabel)]),
@@ -192,7 +198,7 @@ class SdkCommand extends StatefulComponent {
                 ? null
                 : (
                     query: c.filterQuery,
-                    count: c.results.length,
+                    count: count,
                     loading: c.status == AsyncOptionsStatus.loading,
                   ),
             hasEmptyPart: emptyLabel.isNotEmpty,

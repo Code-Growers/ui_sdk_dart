@@ -5,6 +5,100 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'controlled search requests its ranked highlight before the owner echoes',
+    () {
+      final changes = <String>[];
+      final rows = [
+        const CommandItem('original', 'Original'),
+        const CommandItem('blocked', 'Disabled', disabled: true),
+        const CommandItem('best', 'Best'),
+      ];
+      final c = CommandController(
+        rows,
+        controlledQuery: true,
+        controlledValue: true,
+        initialValue: 'original',
+        filterItem: (row, query) =>
+            query == 'q' && row.value != 'original' ? 1 : 0,
+        onQueryChange: (event) {
+          changes.add(event.value);
+          if (event.value == 'veto') event.cancel();
+        },
+        onValueChange: (event) =>
+            changes.add('${event.reason.name}=${event.value}'),
+      );
+      c.search('q');
+      expect(changes, ['q', 'input=best']);
+      expect(c.query, '');
+      expect(c.active, 'original');
+      c.syncQuery('q');
+      c.syncValue('best');
+      changes.clear();
+      c.search('veto');
+      expect(changes, ['veto']);
+      changes.clear();
+      c.search('z', composing: true);
+      expect(changes, ['z']);
+      c.syncQuery('z', composing: true);
+      c.endComposition('z');
+      expect(changes, ['z', 'z', 'input=null']);
+      c.dispose();
+    },
+  );
+
+  test(
+    'a controlled owner can normalize a query during or after the request',
+    () async {
+      late CommandController c;
+      var immediate = true;
+      final values = <String?>[];
+      c = CommandController(
+        const [CommandItem('one', 'One'), CommandItem('two', 'Two')],
+        controlledQuery: true,
+        controlledValue: true,
+        initialValue: 'one',
+        onQueryChange: (_) {
+          if (immediate) c.syncQuery('One');
+        },
+        onValueChange: (event) {
+          values.add(event.value);
+          c.syncValue(event.value);
+        },
+      );
+      c.search('Two');
+      expect(c.query, 'One');
+      expect(values, isEmpty);
+      immediate = false;
+      c.search('Two');
+      expect(values, ['two']);
+      c.syncQuery('One');
+      await Future<void>.delayed(Duration.zero);
+      expect(values, ['two', 'one']);
+      expect(c.active, 'one');
+      c.dispose();
+    },
+  );
+
+  test(
+    'server filtering leaves a controlled highlight to the supplied data',
+    () {
+      final changes = <String?>[];
+      final c = CommandController(
+        const [CommandItem('a', 'A'), CommandItem('b', 'B')],
+        filter: CommandFilter.none,
+        controlledQuery: true,
+        controlledValue: true,
+        initialValue: 'b',
+        onValueChange: (event) => changes.add(event.value),
+      );
+      c.search('query');
+      expect(changes, isEmpty);
+      expect(c.active, 'b');
+      c.dispose();
+    },
+  );
+
+  test(
     'controlled command IME edits keep the prior results until committed',
     () {
       late CommandController c;

@@ -88,13 +88,17 @@ class _Command extends State<SdkCommand> {
       return KeyEventResult.handled;
     }
     return key != null &&
-            c.key(
-              key,
-              apple: appleShortcuts,
-              control: keyboard.isControlPressed,
-              meta: keyboard.isMetaPressed,
-              alt: keyboard.isAltPressed,
-              shift: keyboard.isShiftPressed,
+            withActivationSource(
+              ChangeSource.keyboard,
+              () => c.key(
+                key,
+                event: event,
+                apple: appleShortcuts,
+                control: keyboard.isControlPressed,
+                meta: keyboard.isMetaPressed,
+                alt: keyboard.isAltPressed,
+                shift: keyboard.isShiftPressed,
+              ),
             )
         ? KeyEventResult.handled
         : KeyEventResult.ignored;
@@ -154,9 +158,9 @@ class _Command extends State<SdkCommand> {
             ? null
             : formatShortcut(i.shortcut!, apple: appleShortcuts),
         selected: c.active == i.value,
-        activate: i.disabled || c.pending(i.value)
+        activateWithInput: i.disabled || c.pending(i.value)
             ? null
-            : () => c.run(i.value),
+            : (input) => c.run(i.value, input),
         child:
             widget.optionBuilder?.call(
               i,
@@ -196,7 +200,8 @@ class _Command extends State<SdkCommand> {
             cursorColor: const Color(0xff222222),
             backgroundCursorColor: const Color(0xff888888),
             onSubmitted: (_) {
-              if (!composing) c.run();
+              if (!composing)
+                withActivationSource(ChangeSource.keyboard, () => c.run());
             },
           ),
         ),

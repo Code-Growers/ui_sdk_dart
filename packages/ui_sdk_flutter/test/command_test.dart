@@ -11,6 +11,7 @@ void main() {
     'modified Enter runs a matching shortcut or falls back to the highlighted command',
     (tester) async {
       final heard = <String>[];
+      final actions = <ActionDetails>[];
       final registry = SdkShortcutRegistry();
       registry.register(
         ShortcutBinding('ctrl+shift+enter', () => heard.add('submit')),
@@ -22,10 +23,14 @@ void main() {
           allowInInput: false,
         ),
       );
-      final c = CommandController(const [
-        CommandItem('copy', 'Copy'),
-        CommandItem('save', 'Save', shortcut: 'ctrl+enter'),
-      ], onAction: heard.add);
+      final c = CommandController(
+        const [
+          CommandItem('copy', 'Copy'),
+          CommandItem('save', 'Save', shortcut: 'ctrl+enter'),
+        ],
+        onAction: heard.add,
+        onActionWithDetails: (_, details) => actions.add(details),
+      );
       await tester.pumpWidget(
         WidgetsApp(
           color: const Color(0xffffffff),
@@ -52,6 +57,17 @@ void main() {
         await tester.pump();
       }
       expect(heard, ['save', 'submit', 'copy', 'copy']);
+      expect(actions.map((a) => (a.input.control, a.input.alt)), [
+        (true, false),
+        (false, true),
+        (false, false),
+      ]);
+      expect(actions.map((a) => a.source), everyElement(ChangeSource.keyboard));
+      expect(actions.map((a) => a.input.event), everyElement(isA<KeyEvent>()));
+      await tester.tap(find.text('Copy'));
+      await tester.pump();
+      expect(actions.last.source, ChangeSource.touch);
+      expect(actions.last.input.event, isA<TapUpDetails>());
       await tester.pumpWidget(const SizedBox());
       c.dispose();
     },

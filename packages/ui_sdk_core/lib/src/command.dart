@@ -27,7 +27,7 @@ class CommandItem {
   final bool disabled;
   final List<CommandItem>? children;
   final String? shortcut, group;
-  final FutureOr<void> Function(ValueChange<String, CommandReason>)? onSelect;
+  final FutureOr<void> Function(ActionSelection<CommandReason>)? onSelect;
 }
 
 enum CommandFilter { fuzzy, contains, startsWith, none }
@@ -54,6 +54,7 @@ class CommandController with ControllerNotifications {
     this.autoHighlight = true,
     this.loop = true,
     this.onAction,
+    this.onActionWithDetails,
     this.onQueryChange,
     this.onPagesChange,
     this.onValueChange,
@@ -225,6 +226,8 @@ class CommandController with ControllerNotifications {
   final Object Function(CommandItem item, String query)? filterItem;
   final bool autoHighlight, loop;
   final FutureOr<void> Function(String value)? onAction;
+  final FutureOr<void> Function(String value, ActionDetails details)?
+  onActionWithDetails;
   final void Function(QueryChange<CommandReason>)? onQueryChange;
   final void Function(ValueChange<List<String>, CommandReason>)? onPagesChange;
   final void Function(ValueChange<String?, CommandReason>)? onValueChange;
@@ -522,7 +525,13 @@ class CommandController with ControllerNotifications {
             registry.register(
               ShortcutBinding(
                 keys,
-                () => unawaited(_runAction(item.value, CommandReason.shortcut)),
+                () => unawaited(
+                  _runAction(
+                    item.value,
+                    CommandReason.shortcut,
+                    registry.currentPress ?? const ActionInput(),
+                  ),
+                ),
                 scope: scope,
                 description: item.label,
                 when: () => !item.disabled && !pending(item.value),
@@ -548,14 +557,23 @@ class CommandController with ControllerNotifications {
     return detach;
   }
 
-  Future<void> run([String? value]) async {
-    await runAction(value);
+  Future<void> run([
+    String? value,
+    ActionInput input = const ActionInput(),
+  ]) async {
+    await runAction(value, input);
   }
 
-  Future<bool> runAction([String? value]) =>
-      _runAction(value, CommandReason.run);
+  Future<bool> runAction([
+    String? value,
+    ActionInput input = const ActionInput(),
+  ]) => _runAction(value, CommandReason.run, input);
 
-  Future<bool> _runAction(String? value, CommandReason reason) async {
+  Future<bool> _runAction(
+    String? value,
+    CommandReason reason,
+    ActionInput input,
+  ) async {
     final key = value ?? active;
     final item =
         results.where((i) => i.value == key).firstOrNull ??
@@ -564,10 +582,11 @@ class CommandController with ControllerNotifications {
     final action = _actions.putIfAbsent(item.value, ButtonAction.new);
     if (action.running) return false;
     var accepted = false;
+    final details = ActionDetails(input);
     await action.pressAll(
       (track) {
         bool select() {
-          final selection = ValueChange(item.value, reason);
+          final selection = ActionSelection(item.value, reason, details);
           track(item.onSelect?.call(selection));
           return !selection.cancelled;
         }
@@ -577,6 +596,7 @@ class CommandController with ControllerNotifications {
         } else if (select()) {
           accepted = true;
           track(onAction?.call(item.value));
+          track(onActionWithDetails?.call(item.value, details));
         }
       },
       changed: () {
@@ -620,6 +640,7 @@ class CommandController with ControllerNotifications {
     bool meta = false,
     bool alt = false,
     bool shift = false,
+    Object? event,
   }) {
     final step = listInputStep(
       key,
@@ -635,7 +656,16 @@ class CommandController with ControllerNotifications {
     }
     switch (key) {
       case 'Enter':
-        run();
+        run(
+          null,
+          ActionInput(
+            event: event,
+            control: control,
+            meta: meta,
+            alt: alt,
+            shift: shift,
+          ),
+        );
         return true;
       case 'Escape':
         return query.isNotEmpty

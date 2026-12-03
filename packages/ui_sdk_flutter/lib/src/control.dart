@@ -18,13 +18,25 @@ T withActivationSource<T>(ChangeSource source, T Function() activate) =>
       activate,
     );
 
+ActionInput activationInput([Object? event]) {
+  final keyboard = HardwareKeyboard.instance;
+  return ActionInput(
+    event: event,
+    control: keyboard.isControlPressed,
+    meta: keyboard.isMetaPressed,
+    alt: keyboard.isAltPressed,
+    shift: keyboard.isShiftPressed,
+  );
+}
+
 class SdkActionControl extends StatelessWidget {
   const SdkActionControl({
     super.key,
     this.label,
     this.hint,
     this.selected,
-    required this.activate,
+    this.activate,
+    this.activateWithInput,
     required this.child,
     this.checked,
     this.mixed,
@@ -36,18 +48,25 @@ class SdkActionControl extends StatelessWidget {
     this.focusableWhenDisabled = false,
     this.autofocus = false,
     this.focusNode,
-  });
+  }) : assert(activate == null || activateWithInput == null);
   final FocusNode? focusNode;
   final String? label, hint;
   final bool? selected;
   final bool focusableWhenDisabled, autofocus;
   final VoidCallback? activate;
+  final void Function(ActionInput input)? activateWithInput;
+  bool get enabled => activate != null || activateWithInput != null;
   final bool? checked, mixed, toggled, expanded, button, link;
   final Uri? linkUrl;
   final Widget child;
-  void dispatch(ChangeSource source) {
-    final callback = activate;
-    if (callback != null) withActivationSource(source, callback);
+  void dispatch(ChangeSource source, [Object? event]) {
+    withActivationSource(source, () {
+      if (activateWithInput case final callback?) {
+        callback(activationInput(event));
+      } else {
+        activate?.call();
+      }
+    });
   }
 
   @override
@@ -62,12 +81,12 @@ class SdkActionControl extends StatelessWidget {
     mixed: mixed,
     toggled: toggled,
     expanded: expanded,
-    enabled: activate != null,
-    onTap: activate == null ? null : () => dispatch(ChangeSource.virtual),
+    enabled: enabled,
+    onTap: enabled ? () => dispatch(ChangeSource.virtual) : null,
     child: FocusableActionDetector(
       autofocus: autofocus,
       focusNode: focusNode,
-      enabled: activate != null || focusableWhenDisabled,
+      enabled: enabled || focusableWhenDisabled,
       shortcuts: {
         if (link != true)
           const SingleActivator(LogicalKeyboardKey.space):
@@ -84,9 +103,9 @@ class SdkActionControl extends StatelessWidget {
       },
       child: GestureDetector(
         excludeFromSemantics: true,
-        onTapUp: activate == null
-            ? null
-            : (event) => dispatch(activationSource(event.kind)),
+        onTapUp: enabled
+            ? (event) => dispatch(activationSource(event.kind), event)
+            : null,
         child: child,
       ),
     ),

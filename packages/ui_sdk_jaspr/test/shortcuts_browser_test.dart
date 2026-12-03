@@ -12,10 +12,15 @@ void main() {
     'modified Enter in command search yields to an eligible item or page shortcut',
     (tester) async {
       final heard = <String>[];
-      final c = CommandController(const [
-        CommandItem('copy', 'Copy'),
-        CommandItem('save', 'Save', shortcut: 'ctrl+enter'),
-      ], onAction: heard.add);
+      final actions = <ActionDetails>[];
+      final c = CommandController(
+        const [
+          CommandItem('copy', 'Copy'),
+          CommandItem('save', 'Save', shortcut: 'ctrl+enter'),
+        ],
+        onAction: heard.add,
+        onActionWithDetails: (_, details) => actions.add(details),
+      );
       final registry = SdkShortcutRegistry();
       registry.register(
         ShortcutBinding('ctrl+shift+enter', () => heard.add('submit')),
@@ -59,6 +64,23 @@ void main() {
         expect(event.defaultPrevented, isTrue);
       }
       expect(heard, ['save', 'submit', 'copy', 'copy']);
+      expect(actions.map((a) => (a.input.control, a.input.alt)), [
+        (true, false),
+        (false, true),
+        (false, false),
+      ]);
+      expect(
+        actions.map((a) => a.source),
+        everyElement(ChangeSource.programmatic),
+      );
+      final click = web.MouseEvent(
+        'click',
+        web.MouseEventInit(bubbles: true, shiftKey: true),
+      );
+      web.document.getElementById('tools-command-copy')!.dispatchEvent(click);
+      await pumpEventQueue();
+      expect(actions.last.input.event, same(click));
+      expect(actions.last.input.shift, isTrue);
     },
   );
 

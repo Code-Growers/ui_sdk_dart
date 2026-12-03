@@ -89,6 +89,7 @@ ShortcutPress shortcutPress(KeyEvent event) {
         : event.character ??
               (event.logicalKey == LogicalKeyboardKey.space ? ' ' : key),
     code: code,
+    event: event,
     control: keyboard.isControlPressed,
     meta: keyboard.isMetaPressed,
     alt: keyboard.isAltPressed,

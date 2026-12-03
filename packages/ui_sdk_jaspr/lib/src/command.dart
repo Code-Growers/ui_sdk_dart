@@ -8,6 +8,9 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
 
 import 'controller_view.dart';
+import 'input_source.dart';
+
+import 'package:universal_web/js_interop.dart';
 
 class SdkCommand extends StatefulComponent {
   const SdkCommand({
@@ -82,7 +85,21 @@ class SdkCommand extends StatefulComponent {
             }
           },
           'mousedown': (e) => e.preventDefault(),
-          'click': (_) => c.run(i.value),
+          'click': (event) => InputSource.run(event, () {
+            final mouse = event.isA<web.MouseEvent>()
+                ? event as web.MouseEvent
+                : null;
+            c.run(
+              i.value,
+              ActionInput(
+                event: event,
+                control: mouse?.ctrlKey ?? false,
+                alt: mouse?.altKey ?? false,
+                shift: mouse?.shiftKey ?? false,
+                meta: mouse?.metaKey ?? false,
+              ),
+            );
+          }),
         },
         [
           optionBuilder?.call(i, c.active == i.value, c.pending(i.value)) ??
@@ -128,13 +145,17 @@ class SdkCommand extends StatefulComponent {
                         hasPageShortcut(e))
                   return;
                 if (!e.isComposing &&
-                    c.key(
-                      e.key,
-                      apple: appleShortcuts,
-                      control: e.ctrlKey,
-                      meta: e.metaKey,
-                      alt: e.altKey,
-                      shift: e.shiftKey,
+                    InputSource.run(
+                      e,
+                      () => c.key(
+                        e.key,
+                        event: e,
+                        apple: appleShortcuts,
+                        control: e.ctrlKey,
+                        meta: e.metaKey,
+                        alt: e.altKey,
+                        shift: e.shiftKey,
+                      ),
                     )) {
                   e.preventDefault();
                   e.stopPropagation();
@@ -233,12 +254,16 @@ class SdkCommand extends StatefulComponent {
 
 class _CommandState extends State<SdkCommand> {
   final shortcuts = SdkShortcutRegistry();
+  final input = InputSource();
   void Function()? unregister;
 
   @override
   void initState() {
     super.initState();
-    if (kIsWeb) unregister = component.controller.registerShortcuts(shortcuts);
+    if (kIsWeb) {
+      input.attach();
+      unregister = component.controller.registerShortcuts(shortcuts);
+    }
   }
 
   @override
@@ -253,6 +278,7 @@ class _CommandState extends State<SdkCommand> {
   @override
   void dispose() {
     unregister?.call();
+    if (kIsWeb) input.dispose();
     super.dispose();
   }
 

@@ -107,6 +107,7 @@ ShortcutPress shortcutPress(web.KeyboardEvent event) {
   return ShortcutPress(
     event.key,
     code: event.code,
+    event: event,
     control: event.ctrlKey,
     meta: event.metaKey,
     shift: event.shiftKey,

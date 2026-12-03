@@ -22,6 +22,32 @@ class ValueChange<T, R> {
   void cancel() => _cancelled = true;
 }
 
+/// The renderer event and modifier keys captured when an item was chosen.
+class ActionInput {
+  const ActionInput({
+    this.event,
+    this.control = false,
+    this.alt = false,
+    this.meta = false,
+    this.shift = false,
+  });
+  final Object? event;
+  final bool control, alt, meta, shift;
+}
+
+class ActionDetails {
+  ActionDetails([this.input = const ActionInput()])
+    : source = currentChangeSource;
+  final ActionInput input;
+  final ChangeSource source;
+}
+
+class ActionSelection<R> extends ValueChange<String, R> {
+  ActionSelection(super.value, super.reason, this.details);
+  final ActionDetails details;
+  ChangeSource get source => details.source;
+}
+
 /// An open or close request, including the result a close would deliver.
 class PopupOpenChange<Reason, Result> extends ValueChange<bool, Reason> {
   PopupOpenChange(

@@ -1,4 +1,5 @@
 import 'change_source.dart';
+import 'controller.dart';
 
 const _names = {
   'cmd': 'Meta',
@@ -96,20 +97,21 @@ String formatShortcut(String shortcut, {required bool apple}) {
   return '\u2066$hint\u2069';
 }
 
-class ShortcutPress {
+class ShortcutPress extends ActionInput {
   const ShortcutPress(
     this.key, {
     this.code = '',
-    this.control = false,
-    this.meta = false,
-    this.alt = false,
-    this.shift = false,
+    super.event,
+    super.control,
+    super.meta,
+    super.alt,
+    super.shift,
     this.repeat = false,
     this.composing = false,
     this.inInput = false,
   });
   final String key, code;
-  final bool control, meta, alt, shift, repeat, composing, inInput;
+  final bool repeat, composing, inInput;
 
   bool allowedInInput([bool? allow]) =>
       !inInput || (allow ?? (control || meta || alt));
@@ -171,6 +173,10 @@ class ShortcutBinding {
 }
 
 class SdkShortcutRegistry {
+  ShortcutPress? _currentPress;
+
+  /// The originating press while a shortcut handler is running.
+  ShortcutPress? get currentPress => _currentPress;
   final _bindings = <ShortcutBinding>[];
   final _scopes = <String>{};
   void Function() register(ShortcutBinding binding) {
@@ -239,10 +245,16 @@ class SdkShortcutRegistry {
   }) {
     final binding = match(press, apple: apple, available: available);
     if (binding == null) return false;
-    withChangeSource(
-      currentChangeSource == ChangeSource.agent ? ChangeSource.agent : source,
-      binding.handler,
-    );
+    final previous = _currentPress;
+    _currentPress = press;
+    try {
+      withChangeSource(
+        currentChangeSource == ChangeSource.agent ? ChangeSource.agent : source,
+        binding.handler,
+      );
+    } finally {
+      _currentPress = previous;
+    }
     return true;
   }
 }

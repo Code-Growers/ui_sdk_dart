@@ -5,6 +5,35 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'item and root receive the same action details and await both callbacks',
+    () async {
+      final done = Completer<void>();
+      final selections = <ActionSelection<CommandReason>>[];
+      final actions = <ActionDetails>[];
+      final c = CommandController(
+        [CommandItem('save', 'Save', onSelect: selections.add)],
+        onActionWithDetails: (_, details) {
+          actions.add(details);
+          return done.future;
+        },
+      );
+      final result = withChangeSource(
+        ChangeSource.agent,
+        () => c.runAction('save'),
+      );
+      expect(c.pending('save'), isTrue);
+      expect(selections.single.source, ChangeSource.agent);
+      expect(actions.single, same(selections.single.details));
+      expect(actions.single.input.event, isNull);
+      done.complete();
+      expect(await result, isTrue);
+      await c.runAction('save');
+      expect(actions.last.source, ChangeSource.programmatic);
+      c.dispose();
+    },
+  );
+
+  test(
     'controlled search requests its ranked highlight before the owner echoes',
     () {
       final changes = <String>[];

@@ -297,7 +297,7 @@ class DialogController<P, R> with ControllerNotifications {
     final existing = _session;
     if (existing != null) {
       if (payload != null || trigger != null)
-        _setPayload(payload, reason, trigger: trigger);
+        updatePayload(payload, reason, trigger: trigger);
       return popupSessionResult(
         existing,
         signal: signal,
@@ -331,23 +331,26 @@ class DialogController<P, R> with ControllerNotifications {
     );
   }
 
-  void setPayload(P? next) => _setPayload(next, PopupReason.imperative);
-  bool updatePayload(P? next, PopupReason reason) => _setPayload(next, reason);
-  bool _setPayload(P? next, PopupReason reason, {Object? trigger}) {
+  void setPayload(P? next) => updatePayload(next, PopupReason.imperative);
+
+  /// A new trigger takes ownership even when the payload callback vetoes its value.
+  bool updatePayload(P? next, PopupReason reason, {Object? trigger}) {
     final session = _session;
     if (session == null) return false;
-    final changed = _payload != next;
+    final moved = trigger != null && trigger != _trigger;
+    if (moved) _trigger = trigger;
+    final owner = _trigger;
+    var changed = _payload != next;
     if (changed) {
       final change = ValueChange(next, reason);
       onPayloadChange?.call(change);
-      if (change.cancelled || _session != session) return false;
+      if (_session != session || _trigger != owner) return false;
+      changed = !change.cancelled;
+      if (changed) _payload = next;
+      if (!changed && !moved) return false;
     }
-    if (changed || (trigger != null && trigger != _trigger)) {
-      _payload = next;
-      if (trigger != null) _trigger = trigger;
-      notifyListeners();
-    }
-    return isOpen;
+    if (changed || moved) notifyListeners();
+    return _session == session && _trigger == owner;
   }
 
   bool close({R? value, PopupReason reason = PopupReason.imperative}) {

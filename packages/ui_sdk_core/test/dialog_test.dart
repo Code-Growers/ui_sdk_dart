@@ -147,7 +147,7 @@ void main() {
       dialog.syncOpen(true);
       expect(dialog.openingTrigger, first);
       dialog.openFrom(second, payload: 'veto');
-      expect(dialog.openingTrigger, first);
+      expect(dialog.openingTrigger, second);
       expect(dialog.payload, 'file');
       dialog.openFrom(second, payload: 'file');
       expect(dialog.openingTrigger, second);

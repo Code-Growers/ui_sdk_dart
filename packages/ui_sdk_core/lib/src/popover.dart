@@ -297,11 +297,13 @@ class PopoverController<P, R> extends DialogController<P, R> {
       prepareTrigger(trigger);
       return true;
     }
-    if (!updatePayload(payload, reason)) return false;
+    return _takeOver(trigger, payload, reason);
+  }
+
+  bool _takeOver(Object trigger, P? payload, PopupReason reason) {
     _hoverOpened = reason == PopupReason.triggerHover;
     _activeTrigger = trigger;
-    notifyListeners();
-    return true;
+    return updatePayload(payload, reason, trigger: trigger);
   }
 
   void enterFrom(Object trigger, {P? payload}) {
@@ -316,10 +318,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
     final reason = shortcut ? PopupReason.shortcut : PopupReason.triggerPress;
     if (isOpen && previous != trigger) {
       cancelHover();
-      if (!updatePayload(payload, reason)) return;
-      _activeTrigger = trigger;
-      _hoverOpened = false;
-      notifyListeners();
+      _takeOver(trigger, payload, reason);
       return;
     }
     _activeTrigger = trigger;

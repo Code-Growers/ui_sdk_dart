@@ -3,6 +3,39 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'hover and press handovers move the anchor before proposing its payload',
+    () async {
+      late PopoverController<String, int> c;
+      final attempts = <(Object?, String?)>[];
+      c = PopoverController(
+        openOnHover: true,
+        onPayloadChange: (e) {
+          attempts.add((c.activeTrigger, e.value));
+          if (e.value == 'refused') e.cancel();
+        },
+      );
+      c.pressFrom('first', payload: 'first');
+      final session = c.open();
+      final frame = <(Object?, String?, bool)>[];
+      c.addListener(
+        () => frame.add((c.activeTrigger, c.payload, c.openedByHover)),
+      );
+      c.enterFrom('second', payload: 'refused');
+      c.pressFrom('third', payload: 'accepted');
+      expect(frame, [('second', 'first', true), ('third', 'accepted', false)]);
+      expect(attempts, [
+        ('first', 'first'),
+        ('second', 'refused'),
+        ('third', 'accepted'),
+      ]);
+      expect(c.open(), same(session));
+      c.close(value: 7);
+      expect((await session!).value, 7);
+      c.unmount();
+    },
+  );
+
+  test(
     'hover takeover respects focused content, pinned peers and a controlled opening',
     () {
       final peers = PopupHoverPeers<String>();

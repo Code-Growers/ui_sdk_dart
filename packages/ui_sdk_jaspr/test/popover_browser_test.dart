@@ -345,6 +345,9 @@ void main() {
       final transitions = <bool>[];
       final c = PopoverController<String, String>(
         onOpenChange: (e) => transitions.add(e.value),
+        onPayloadChange: (e) {
+          if (e.value == 'B') e.cancel();
+        },
       );
       tester.pumpComponent(
         SdkObservationScope(
@@ -386,7 +389,7 @@ void main() {
       second.click();
       await pumpEventQueue();
       expect(transitions, [true]);
-      expect(c.payload, 'B');
+      expect(c.payload, 'A');
       expect(row(), 'Second record');
       expect(second.getAttribute('aria-expanded'), 'true');
       expect(primary.getAttribute('aria-expanded'), 'false');

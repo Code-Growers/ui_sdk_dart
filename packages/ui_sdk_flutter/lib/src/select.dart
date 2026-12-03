@@ -2,6 +2,7 @@ import 'controller_form_field.dart';
 import 'control.dart';
 import 'list_results_status.dart';
 import 'list_composition.dart';
+import 'list_option_reveal.dart';
 import 'option_groups.dart';
 
 import 'dart:ui' show PointerDeviceKind;
@@ -115,7 +116,6 @@ class _SelectState extends State<SdkSelect> {
         optionScope.requestFocus();
       } else {
         Focus.of(activeContext).requestFocus();
-        Scrollable.ensureVisible(activeContext);
       }
     });
   }
@@ -353,32 +353,36 @@ class _SelectState extends State<SdkSelect> {
     final active = item.value == c.active;
     final selected = c.isSelected(item.value);
     final content = widget.optionBuilder(item, active, selected);
-    return MouseRegion(
-      key: widget.alignItemWithTrigger && item.value == c.selected
-          ? alignmentOption
-          : null,
-      onHover: (_) => c.highlight(item.value),
-      child: Semantics(
-        button: true,
-        selected: selected,
-        enabled: !item.disabled,
-        onTap: item.disabled ? null : choose,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
+    return ListOptionReveal(
+      key: ValueKey(item.value),
+      active: c.isOpen && active,
+      child: MouseRegion(
+        key: widget.alignItemWithTrigger && item.value == c.selected
+            ? alignmentOption
+            : null,
+        onHover: (_) => c.highlight(item.value),
+        child: Semantics(
+          button: true,
+          selected: selected,
+          enabled: !item.disabled,
           onTap: item.disabled ? null : choose,
-          child: realListFocus
-              ? Focus(
-                  key: ValueKey(item.value),
-                  debugLabel: 'Select option ${item.label}',
-                  skipTraversal: true,
-                  canRequestFocus: !item.disabled,
-                  child: KeyedSubtree(
-                    key: optionKeys.putIfAbsent(item.value, GlobalKey.new),
-                    child: content,
-                  ),
-                )
-              : content,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: item.disabled ? null : choose,
+            child: realListFocus
+                ? Focus(
+                    key: ValueKey(item.value),
+                    debugLabel: 'Select option ${item.label}',
+                    skipTraversal: true,
+                    canRequestFocus: !item.disabled,
+                    child: KeyedSubtree(
+                      key: optionKeys.putIfAbsent(item.value, GlobalKey.new),
+                      child: content,
+                    ),
+                  )
+                : content,
+          ),
         ),
       ),
     );

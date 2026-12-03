@@ -11,6 +11,61 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final virtual in [false, true]) {
+    testClient(
+      'Select reveals highlighted rows in its own viewport (virtual=$virtual)',
+      (tester) async {
+        final c = SelectController([
+          for (var i = 0; i < 100; i++) SelectOption('$i', 'Row $i'),
+        ], initial: '90');
+        tester.pumpComponent(
+          SdkSelect(
+            id: 'choice',
+            label: 'Choice',
+            placeholder: 'Choose',
+            controller: c,
+            virtualFocus: virtual,
+            optionBuilder: (row, _, _) =>
+                div(attributes: {'style': 'height:28px'}, [.text(row.label)]),
+          ),
+        );
+        await pumpEventQueue();
+        final trigger = web.document.getElementById(
+          'choice-trigger',
+        ) as web.HTMLButtonElement;
+        trigger.focus();
+        trigger.click();
+        await pumpEventQueue();
+        final panel = web.document.querySelector(
+          '[data-slot=choice-popup]',
+        ) as web.HTMLElement;
+        void check(String value) {
+          final row = panel.querySelector('[data-active]')!;
+          expect(row.textContent, 'Row $value');
+          expect(
+            row.getBoundingClientRect().top,
+            greaterThanOrEqualTo(panel.getBoundingClientRect().top - 1),
+          );
+          expect(
+            row.getBoundingClientRect().bottom,
+            lessThanOrEqualTo(panel.getBoundingClientRect().bottom + 1),
+          );
+          expect(web.document.activeElement, virtual ? trigger : row);
+        }
+
+        check('90');
+        c.highlight('2');
+        await pumpEventQueue();
+        check('2');
+        final offset = panel.scrollTop;
+        c.highlight('3');
+        await pumpEventQueue();
+        check('3');
+        expect(panel.scrollTop, offset);
+      },
+    );
+  }
+
   for (final search in [false, true]) {
     testClient(
       'closing a select sheet leaves focus in its successor (search=$search)',

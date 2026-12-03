@@ -7,6 +7,66 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final virtual in [false, true]) {
+    testWidgets(
+      'Select reveals highlights without moving its page (virtual=$virtual)',
+      (tester) async {
+        final c = SelectController([
+          for (var i = 0; i < 100; i++) SelectOption('$i', 'Row $i'),
+        ], initial: '90');
+        final outer = ScrollController();
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xff333333),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => SingleChildScrollView(
+                controller: outer,
+                child: Column(
+                  children: [
+                    const SizedBox(height: 100),
+                    SdkSelect(
+                      label: 'Choice',
+                      controller: c,
+                      virtualFocus: virtual,
+                      triggerBuilder: (_, _, _) => const Text('Choose'),
+                      optionBuilder: (row, _, _) =>
+                          SizedBox(height: 28, child: Text(row.label)),
+                    ),
+                    const SizedBox(height: 1200),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Choose'));
+        await tester.pumpAndSettle();
+        void check(String value) {
+          final item = find.text('Row $value');
+          final panel = find
+              .ancestor(of: item, matching: find.byType(SingleChildScrollView))
+              .first;
+          final row = tester.getRect(item), box = tester.getRect(panel);
+          expect(row.top, greaterThanOrEqualTo(box.top - 1));
+          expect(row.bottom, lessThanOrEqualTo(box.bottom + 1));
+          expect(outer.offset, 0);
+        }
+
+        check('90');
+        c.highlight('2');
+        await tester.pumpAndSettle();
+        check('2');
+        final y = tester.getTopLeft(find.text('Row 2')).dy;
+        c.highlight('3');
+        await tester.pumpAndSettle();
+        check('3');
+        expect(tester.getTopLeft(find.text('Row 2')).dy, y);
+        await tester.pumpWidget(const SizedBox());
+        outer.dispose();
+      },
+    );
+  }
+
   for (final family in ['select', 'combobox', 'autocomplete']) {
     for (final sheet in [false, true]) {
       testWidgets(

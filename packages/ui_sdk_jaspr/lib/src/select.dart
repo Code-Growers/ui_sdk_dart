@@ -469,14 +469,6 @@ class _SelectState extends State<SdkSelect> {
     update(action);
     if (!handled) return;
     event.preventDefault();
-    if (c.isOpen && c.active != null) {
-      context.binding.addPostFrameCallback(() {
-        if (mounted && c.isOpen && c.active != null)
-          activeOption?.scrollIntoView(
-            web.ScrollIntoViewOptions(block: 'nearest', inline: 'nearest'),
-          );
-      });
-    }
   }
 
   @override
@@ -659,6 +651,7 @@ class _SelectState extends State<SdkSelect> {
           container: component.container,
           anchorId: '$id-trigger',
           controlsId: '$id-list',
+          activeOptionId: c.active == null ? null : optionId(c.active!),
           ownerId: id,
           sheet: sheet,
           modality: component.modality,

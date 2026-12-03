@@ -1,4 +1,3 @@
-
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -6,7 +5,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'auto_scroll.dart';
 import 'control.dart' show activationInput, activationSource;
-import 'direct_drag.dart';
+import 'sortable_item.dart';
 import 'drag_preview.dart';
 import 'observation_choices.dart';
 
@@ -41,14 +40,9 @@ class SdkReorderList extends StatefulWidget {
   State<SdkReorderList> createState() => _ReorderState();
 }
 
-class _RowKeys {
-  final boundary = GlobalKey(), label = GlobalKey(), hit = GlobalKey();
-  final focus = GlobalKey();
-}
-
 class _ReorderState extends State<SdkReorderList> {
   ReorderController get c => widget.controller;
-  final rows = <String, _RowKeys>{};
+  final rows = <String, SortableItem>{};
   String? focused, pressed;
   ReorderController? dragOwner;
   Offset origin = Offset.zero,
@@ -62,14 +56,7 @@ class _ReorderState extends State<SdkReorderList> {
   ReorderMessage? heard;
   String announcement = '';
 
-  Rect? bounds(String key) {
-    final box = rows[key]?.boundary.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
-    return MatrixUtils.transformRect(
-      box.getTransformTo(null),
-      Offset.zero & box.size,
-    );
-  }
+  Rect? bounds(String key) => sortableBounds(rows[key]?.boundary);
 
   Iterable<CanvasRect> boxes({bool stationary = false}) sync* {
     final moving = stationary ? c.draft?.keys.toSet() : null;
@@ -133,15 +120,7 @@ class _ReorderState extends State<SdkReorderList> {
       end(key, true);
       return KeyEventResult.handled;
     }
-    final name = switch (k) {
-      LogicalKeyboardKey.space => ' ',
-      LogicalKeyboardKey.enter => 'Enter',
-      LogicalKeyboardKey.escape => 'Escape',
-      LogicalKeyboardKey.tab => 'Tab',
-      LogicalKeyboardKey.home => 'Home',
-      LogicalKeyboardKey.end => 'End',
-      _ => dragArrow(k) ?? event.character ?? k.keyLabel,
-    };
+    final name = sortableKey(event);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final columns = c.orientation == ReorderOrientation.grid
         ? reorderGridColumns(boxes())
@@ -256,53 +235,25 @@ class _ReorderState extends State<SdkReorderList> {
     }
   }
 
-  Widget row(String key) {
-    final keys = rows.putIfAbsent(key, _RowKeys.new);
-    final enabled = c.disabled?.call(key) != true;
-    Widget handle(Widget child) => Focus(
-      canRequestFocus: enabled,
-      skipTraversal: focused != key,
-      onKeyEvent: (node, event) => keyDown(key, node, event),
-      onFocusChange: (v) {
-        if (v && mounted && !disposing && focused != key)
-          setState(() => focused = key);
-      },
-      child: KeyedSubtree(
-        key: keys.focus,
-        child: DirectDragSurface(
-          start: (e) => start(key, e),
-          move: (e) => move(key, e),
-          end: (cancelled) => end(key, cancelled),
-          child: child,
-        ),
-      ),
-    );
-    final Widget content;
-    if (widget.itemWithHandle case final builder?) {
-      content = KeyedSubtree(key: keys.label, child: builder(key, handle));
-    } else {
-      content = handle(
-        KeyedSubtree(key: keys.label, child: widget.itemBuilder!(key)),
+  Widget row(String key) => rows
+      .putIfAbsent(key, SortableItem.new)
+      .build(
+        key,
+        enabled: c.disabled?.call(key) != true,
+        itemBuilder: widget.itemBuilder,
+        itemWithHandle: widget.itemWithHandle,
+        semanticLabel: widget.itemLabel?.call(key),
+        skipTraversal: focused != key,
+        translation: pressed == key ? translation : Offset.zero,
+        onFocusChange: (v) {
+          if (v && mounted && !disposing && focused != key)
+            setState(() => focused = key);
+        },
+        onKeyEvent: (node, event) => keyDown(key, node, event),
+        start: (e) => start(key, e),
+        move: (e) => move(key, e),
+        end: (cancelled) => end(key, cancelled),
       );
-    }
-    return RepaintBoundary(
-      key: keys.boundary,
-      child: IgnorePointer(
-        key: keys.hit,
-        ignoring: false,
-        child: Transform.translate(
-          offset: pressed == key ? translation : Offset.zero,
-          child: Semantics(
-            container: true,
-            role: SemanticsRole.listItem,
-            enabled: enabled,
-            label: widget.itemLabel?.call(key),
-            child: content,
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {

@@ -5,6 +5,37 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'setOpen and toggle clear the last payload before reporting their open reason',
+    () async {
+      final payloadChanges = <(Object?, MenuReason)>[],
+          openChanges = <(bool, MenuReason, Object?)>[];
+      late SdkMenuController c;
+      c = SdkMenuController(
+        const [],
+        onPayloadChange: (e) => payloadChanges.add((e.value, e.reason)),
+        onOpenChange: (e) => openChanges.add((e.value, e.reason, c.payload)),
+      );
+      for (final open in [
+        () => c.setOpen(true, reason: MenuReason.trigger),
+        () => c.toggle(reason: MenuReason.trigger),
+      ]) {
+        final first = c.show(payload: 'Ada');
+        c.close();
+        await first;
+        expect(c.payload, 'Ada');
+        payloadChanges.clear();
+        openChanges.clear();
+        expect(open(), isTrue);
+        expect(payloadChanges, [(null, MenuReason.imperative)]);
+        expect(openChanges, [(true, MenuReason.trigger, null)]);
+        expect(c.toggle(), isTrue);
+        expect(c.open, isFalse);
+      }
+      c.dispose();
+    },
+  );
+
+  test(
     'menu callers share the close result across payload updates and owner confirmation',
     () async {
       final payloads = <Object?>[], requests = <bool>[];

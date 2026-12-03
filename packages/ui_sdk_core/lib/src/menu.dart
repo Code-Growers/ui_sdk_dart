@@ -320,18 +320,12 @@ class SdkMenuController with ControllerNotifications {
       notifyListeners();
       return future;
     }
-    _beforeOpen ??= (trigger: _activeTrigger, payload: _payload);
-    try {
-      _changePayload(
-        identical(payload, _MenuPayload.absent) ? null : payload,
-        MenuReason.imperative,
-      );
-      setOpen(true, focus: target);
-    } catch (_) {
-      if (identical(_closeResult, session))
-        _cancelOpening(MenuReason.imperative);
-      rethrow;
-    }
+    _requestOpenChange(
+      true,
+      reason: MenuReason.imperative,
+      focus: target,
+      payload: identical(payload, _MenuPayload.absent) ? null : payload,
+    );
     return future;
   }
 
@@ -353,11 +347,17 @@ class SdkMenuController with ControllerNotifications {
     final same = _activeTrigger == trigger;
     if (open && same && toggle) return setOpen(false, reason: reason);
     if (open && same) return false;
-    if (!open) _beforeOpen ??= (trigger: _activeTrigger, payload: _payload);
+    if (!open)
+      return _requestOpenChange(
+        true,
+        reason: reason,
+        payloadReason: reason,
+        focus: _menuFocus(null, last, focusPopup),
+        trigger: trigger,
+        payload: payload,
+      );
     _activeTrigger = trigger;
     _changePayload(payload, reason);
-    if (!open)
-      return setOpen(true, reason: reason, last: last, focusPopup: focusPopup);
     if (keepHovered && _hoverOpened) {
       _hoverOpened = false;
     }
@@ -514,6 +514,28 @@ class SdkMenuController with ControllerNotifications {
     bool last = false,
     bool focusPopup = false,
     Object? returnValue,
+  }) => _requestOpenChange(
+    value,
+    reason: reason,
+    focus: _menuFocus(
+      focus,
+      last,
+      focusPopup || reason == MenuReason.triggerHover,
+    ),
+    returnValue: returnValue,
+  );
+
+  bool toggle({MenuReason reason = MenuReason.imperative}) =>
+      setOpen(!open, reason: reason);
+
+  bool _requestOpenChange(
+    bool value, {
+    required MenuReason reason,
+    required MenuFocus focus,
+    MenuReason payloadReason = MenuReason.imperative,
+    Object? trigger,
+    Object? payload,
+    Object? returnValue,
   }) {
     if (_disposed || _disclosureRequest.isRequesting || _open == value)
       return false;
@@ -532,24 +554,40 @@ class SdkMenuController with ControllerNotifications {
       return false;
     }
     final change = ValueChange(value, reason);
-    final requested = _disclosureRequest.run(
-      () {
-        onOpenChange?.call(change);
-        return !change.cancelled;
-      },
-      () {
-        final hover = reason == MenuReason.triggerHover;
-        final target = _menuFocus(focus, last, focusPopup || hover);
-        _requestedFocus = value ? (target: target, hover: hover) : null;
-        _requestedClose = value
-            ? null
-            : (reason: reason, source: currentChangeSource, value: returnValue);
-        _closeReason = value ? null : reason;
-        if (!_controlled) _applyOpen(value, target);
-      },
-    );
-    if (value && !requested && !open && _requestedFocus == null)
-      _cancelOpening(reason);
+    final previous = (trigger: _activeTrigger, payload: _payload);
+    var requested = false;
+    try {
+      requested = _disclosureRequest.run(
+        () {
+          if (value) {
+            if (trigger != null) _activeTrigger = trigger;
+            _changePayload(payload, payloadReason);
+          }
+          onOpenChange?.call(change);
+          return !change.cancelled;
+        },
+        () {
+          final hover = reason == MenuReason.triggerHover;
+          if (value) _beforeOpen ??= previous;
+          _requestedFocus = value ? (target: focus, hover: hover) : null;
+          _requestedClose = value
+              ? null
+              : (
+                  reason: reason,
+                  source: currentChangeSource,
+                  value: returnValue,
+                );
+          _closeReason = value ? null : reason;
+          if (!_controlled) _applyOpen(value, focus);
+        },
+      );
+    } finally {
+      if (value && !requested && !open) {
+        _activeTrigger = previous.trigger;
+        _payload = previous.payload;
+        if (_requestedFocus == null) _cancelOpening(reason);
+      }
+    }
     return requested && (_controlled || _open == value);
   }
 

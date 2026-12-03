@@ -6,6 +6,7 @@ import 'portal.dart';
 import 'dialog_layer.dart';
 import 'dialog_back.dart';
 import 'popup_focus.dart';
+import 'popup_focus_target.dart';
 import 'popup_return_focus.dart';
 import 'dom_tree.dart';
 import 'document_scroll_lock.dart';
@@ -42,6 +43,7 @@ class SdkDialog<P, R> extends StatefulComponent {
     this.trapFocus = false,
     this.presentation = PopupPresentation.popover,
     this.finalFocusSelector,
+    this.finalFocusTarget,
     this.keepMounted = false,
     this.onOpenChangeComplete,
     required this.controller,
@@ -55,6 +57,7 @@ class SdkDialog<P, R> extends StatefulComponent {
     this.dialogAttributes = const {},
     this.panelBuilder,
     this.initialFocusSelector,
+    this.initialFocusTarget,
     this.persistentElements = const [],
     this.resolvePersistentElements,
   }) : modal = modal ?? !trapFocus;
@@ -77,6 +80,7 @@ class SdkDialog<P, R> extends StatefulComponent {
   final PopupPresentation presentation;
   final String? finalFocusSelector;
   final String? description, initialFocusSelector;
+  final PopupFocusTarget? initialFocusTarget, finalFocusTarget;
   final P? payload;
   final R? closeValue;
   final String pendingAnnouncement;
@@ -340,8 +344,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       final selector =
           component.initialFocusSelector ??
           (c.alert ? '[data-dialog-close]' : null);
-      if (selector != null)
-        (el.querySelector(selector) as web.HTMLElement?)?.focus();
+      final initial =
+          component.initialFocusTarget?.call() ??
+          (selector == null
+              ? null
+              : el.querySelector(selector) as web.HTMLElement?);
+      initial?.focus();
     } else if (!c.isOpen && !exiting) {
       unregisterOpenDialog();
       layer.release();
@@ -361,13 +369,15 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             ? null
             : web.document.querySelector(component.finalFocusSelector!)
                   as web.HTMLElement?;
-        if (chosen != null ||
+        if (component.finalFocusTarget != null ||
+            chosen != null ||
             component.modal ||
             c.alert ||
             web.document.activeElement == web.document.body ||
             el.contains(web.document.activeElement))
           PopupFocusOrigin.restore(
             chosen: chosen,
+            resolveChosen: component.finalFocusTarget?.call,
             origin: origin,
             trigger: target ?? path.anchor,
             path: path,
@@ -489,6 +499,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         element,
         opener,
         component.finalFocusSelector,
+        resolveChosen: component.finalFocusTarget?.call,
         origin: focusOrigin,
         path: returnPath,
       );

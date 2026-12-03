@@ -10,6 +10,7 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 import 'dialog.dart';
+import 'popup_focus_target.dart';
 
 enum DrawerDriver { auto, pointer, scrollSnap }
 
@@ -34,6 +35,8 @@ class SdkDrawer<P, R> extends StatefulComponent {
     this.resolvePersistentElements,
     this.initialFocusSelector,
     this.finalFocusSelector,
+    this.initialFocusTarget,
+    this.finalFocusTarget,
     this.keepMounted = false,
     this.themeColor = false,
     this.preventEdgeSwipe = false,
@@ -52,6 +55,7 @@ class SdkDrawer<P, R> extends StatefulComponent {
   final List<String> persistentElements;
   final Iterable<web.Element> Function()? resolvePersistentElements;
   final String? initialFocusSelector, finalFocusSelector;
+  final PopupFocusTarget? initialFocusTarget, finalFocusTarget;
   final bool keepMounted, themeColor, preventEdgeSwipe;
   final DrawerDriver driver;
   final double? maxExtent;
@@ -280,6 +284,8 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
       resolvePersistentElements: component.resolvePersistentElements,
       initialFocusSelector: component.initialFocusSelector,
       finalFocusSelector: component.finalFocusSelector,
+      initialFocusTarget: component.initialFocusTarget,
+      finalFocusTarget: component.finalFocusTarget,
       keepMounted: component.keepMounted,
 
       trigger: component.trigger,

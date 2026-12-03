@@ -4,6 +4,7 @@ import 'dart:async';
 import 'action.dart';
 import 'observation.dart';
 import 'shortcuts.dart';
+import 'popover.dart' show AnchorBox, PointerPosition, PopupHoverBridge;
 import 'controller.dart';
 
 enum MenuModality { pointer, modal, nonmodal }
@@ -739,5 +740,85 @@ class SdkMenuController with ControllerNotifications {
     _clearAnnouncements();
     _timer?.cancel();
     _session++;
+  }
+}
+
+/// Keeps the parent row active while a pointer crosses toward its open submenu.
+class MenuPointer {
+  MenuPointer(this.controller) {
+    controller.addListener(_changed);
+  }
+  final SdkMenuController controller;
+  final _bridge = PopupHoverBridge();
+  PointerPosition? _last;
+  (int, String)? _from, _pointed;
+  bool get crossing => _bridge.active;
+
+  void _changed() {
+    final from = _from;
+    if (!controller.open ||
+        from != null && controller._path.elementAtOrNull(from.$1) != from.$2) {
+      _stop();
+    }
+  }
+
+  void _stop() {
+    _bridge.stop();
+    _from = _pointed = null;
+  }
+
+  void enterPanel(int depth) {
+    final from = _from;
+    if (from != null && depth > from.$1) _stop();
+  }
+
+  void track(PointerPosition point) => _last = point;
+
+  void leave(int depth, String id, PointerPosition point) {
+    if (_pointed == (depth, id)) _pointed = null;
+    controller.cancelHover();
+    if (controller._path.elementAtOrNull(depth) != id) return;
+    _from = (depth, id);
+    _bridge.start(point);
+  }
+
+  void move(
+    int depth,
+    String id,
+    PointerPosition point, {
+    AnchorBox? childPanel,
+    bool sheet = false,
+  }) {
+    if (!controller.open || _last == point && controller.active != null) return;
+    _last = point;
+    final row = (depth, id);
+    _pointed = row;
+    if (controller._path.elementAtOrNull(depth) == id) {
+      _stop();
+      return;
+    }
+    void apply() {
+      if (_pointed != row) return;
+      _stop();
+      if (!controller.address(depth, id, focusOnly: true)) return;
+      if (sheet) {
+        controller.highlight(id);
+      } else {
+        controller.hover(id);
+      }
+    }
+
+    if (!sheet &&
+        _from?.$1 == depth &&
+        childPanel != null &&
+        _bridge.move(point, childPanel, horizontal: true, onRest: apply))
+      return;
+    apply();
+  }
+
+  void dispose() {
+    _stop();
+    controller.cancelHover();
+    controller.removeListener(_changed);
   }
 }

@@ -10,6 +10,84 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'crossing a sibling on the way to a submenu keeps the child panel open',
+    (tester) async {
+      final c = SdkMenuController(const [
+        MenuEntry(
+          'page',
+          'Page',
+          kind: MenuEntryKind.submenu,
+          children: [MenuEntry('inside', 'Inside')],
+        ),
+        MenuEntry('other', 'Other'),
+      ]);
+      tester.pumpComponent(
+        SdkMenu(id: 'bridge', label: 'Tools', controller: c),
+      );
+      await pumpEventQueue();
+      (web.document.getElementById('bridge-trigger') as web.HTMLElement)
+          .click();
+      await pumpEventQueue();
+      (web.document.getElementById('bridge-entry-page') as web.HTMLElement)
+          .click();
+      await pumpEventQueue();
+      final rect = web.document
+          .getElementById('bridge-popup-1')!
+          .getBoundingClientRect();
+      final x = rect.left.round(), y = (rect.top + rect.height / 2).round();
+      void send(String id, String type, int dx) => web.document
+          .getElementById('bridge-entry-$id')!
+          .dispatchEvent(
+            web.PointerEvent(
+              type,
+              web.PointerEventInit(
+                pointerType: 'mouse',
+                clientX: x + dx,
+                clientY: y,
+                bubbles: type == 'pointermove',
+              ),
+            ),
+          );
+      send('page', 'pointerleave', -40);
+      send('other', 'pointermove', -20);
+      await pumpEventQueue();
+      expect(c.path, ['page']);
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      expect(c.path, isEmpty);
+      expect(c.active, 'other');
+    },
+  );
+  testClient('touch and stationary movement preserve the menu highlight', (
+    tester,
+  ) async {
+    final c = SdkMenuController(const [
+      MenuEntry('a', 'Alpha'),
+      MenuEntry('b', 'Beta'),
+    ]);
+    tester.pumpComponent(SdkMenu(id: 'hover', label: 'Hover', controller: c));
+    await pumpEventQueue();
+    (web.document.getElementById('hover-trigger') as web.HTMLElement).click();
+    await pumpEventQueue();
+    void move(String id, int x, String kind) => web.document
+        .getElementById('hover-entry-$id')!
+        .dispatchEvent(
+          web.PointerEvent(
+            'pointermove',
+            web.PointerEventInit(pointerType: kind, clientX: x, bubbles: true),
+          ),
+        );
+    move('b', 20, 'touch');
+    expect(c.active, 'a');
+    move('b', 20, 'mouse');
+    expect(c.active, 'b');
+    move('a', 20, 'mouse');
+    expect(c.active, 'b');
+    move('a', 22, 'pen');
+    expect(c.active, 'a');
+    await pumpEventQueue();
+    expect(web.document.activeElement?.textContent, 'Alpha');
+  });
+  testClient(
     'checked menu roles reflect the supplied selection across data updates',
     (tester) async {
       final values = <String>[];

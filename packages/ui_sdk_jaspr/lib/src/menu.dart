@@ -101,6 +101,7 @@ void Function()? _bindMenuTrigger(
 }
 
 class _Menu extends State<SdkMenu> {
+  late MenuPointer pointer;
   final shortcuts = SdkShortcutRegistry();
   void Function()? unregisterShortcuts, unregisterTriggerKey;
   void bindTriggerKey() {
@@ -392,6 +393,7 @@ class _Menu extends State<SdkMenu> {
   @override
   void initState() {
     super.initState();
+    pointer = MenuPointer(c);
     wasOpen = c.open;
     if (wasOpen) resolvePresentation();
     c.addListener(update);
@@ -418,6 +420,8 @@ class _Menu extends State<SdkMenu> {
       unregisterShortcuts = c.registerShortcuts(shortcuts, owner: component.id);
     }
     if (old.controller != c) {
+      pointer.dispose();
+      pointer = MenuPointer(c);
       old.controller.removeListener(update);
       c.addListener(update);
       wasOpen = c.open;
@@ -427,6 +431,7 @@ class _Menu extends State<SdkMenu> {
 
   @override
   void dispose() {
+    pointer.dispose();
     unregisterShortcuts?.call();
     unregisterTriggerKey?.call();
     _clearAnchors();
@@ -691,6 +696,15 @@ class _Menu extends State<SdkMenu> {
             dismiss(MenuReason.focusOut);
         },
       'keydown': key,
+      'pointerenter': (event) {
+        if ((event as web.PointerEvent).pointerType != 'touch')
+          pointer.enterPanel(depth);
+      },
+      'pointermove': (event) {
+        final e = event as web.PointerEvent;
+        if (e.pointerType != 'touch')
+          pointer.track((x: e.clientX.toDouble(), y: e.clientY.toDouble()));
+      },
       'pointerleave': (_) => c.cancelHover(),
       if (sheet)
         'touchstart': (event) {
@@ -757,8 +771,9 @@ class _Menu extends State<SdkMenu> {
         ],
       );
     }
+    final id = e.id;
     return div(
-      id: entryId(e.id),
+      id: entryId(id),
       attributes: {
         'data-slot': 'menu-item',
         if (e.shortcut case final keys? when keys.isNotEmpty)
@@ -784,9 +799,36 @@ class _Menu extends State<SdkMenu> {
         if (c.error(e.id) != null) 'data-error': '',
       },
       events: {
-        'pointerenter': (_) {
-          if (!c.path.contains(e.id) && c.address(depth, e.id, focusOnly: true))
-            c.hover(e.id);
+        'pointermove': (event) {
+          final e = event as web.PointerEvent;
+          if (e.pointerType == 'touch') return;
+          final child = pointer.crossing
+              ? web.document
+                    .getElementById(popupId(depth + 1))
+                    ?.getBoundingClientRect()
+              : null;
+          pointer.move(
+            depth,
+            id,
+            (x: e.clientX.toDouble(), y: e.clientY.toDouble()),
+            childPanel: child == null
+                ? null
+                : (
+                    x: child.left,
+                    y: child.top,
+                    width: child.width,
+                    height: child.height,
+                  ),
+            sheet: sheet,
+          );
+        },
+        'pointerleave': (event) {
+          final e = event as web.PointerEvent;
+          if (e.pointerType != 'touch')
+            pointer.leave(depth, id, (
+              x: e.clientX.toDouble(),
+              y: e.clientY.toDouble(),
+            ));
         },
         'click': (_) {
           if (c.address(depth, e.id)) c.choose(e.id);

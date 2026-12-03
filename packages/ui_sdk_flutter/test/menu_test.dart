@@ -7,6 +7,43 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'a hovering pointer can highlight a sheet row without opening its submenu',
+    (tester) async {
+      final c = SdkMenuController(const [
+        MenuEntry('a', 'Alpha'),
+        MenuEntry(
+          'more',
+          'More',
+          kind: MenuEntryKind.submenu,
+          children: [MenuEntry('b', 'Beta')],
+        ),
+      ]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkMenu(
+                label: 'Commands',
+                controller: c,
+                presentation: PopupPresentation.sheet,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Commands'));
+      await tester.pumpAndSettle();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await mouse.moveTo(tester.getCenter(find.text('More')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(c.active, 'more');
+      expect(c.path, isEmpty);
+      await mouse.removePointer();
+    },
+  );
   testWidgets('radio menu semantics follow the app supplied group value', (
     tester,
   ) async {

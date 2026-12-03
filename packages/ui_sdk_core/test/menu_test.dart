@@ -5,6 +5,45 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'crossing toward a submenu defers sibling hover until the pointer rests',
+    () {
+      fakeAsync((clock) {
+        final c = SdkMenuController(const [
+          MenuEntry(
+            'page',
+            'Page',
+            kind: MenuEntryKind.submenu,
+            children: [MenuEntry('inside', 'Inside')],
+          ),
+          MenuEntry('sibling', 'Sibling'),
+        ], initialOpen: true);
+        final pointer = MenuPointer(c);
+        c.enter('page');
+        const panel = (x: 100.0, y: 0.0, width: 50.0, height: 100.0);
+        pointer.leave(0, 'page', (x: 0, y: 30));
+        pointer.move(0, 'sibling', (x: 40, y: 40), childPanel: panel);
+        clock.elapse(const Duration(milliseconds: 299));
+        expect(c.path, ['page']);
+        pointer.enterPanel(1);
+        clock.elapse(const Duration(milliseconds: 50));
+        expect(c.path, ['page']);
+        pointer.leave(0, 'page', (x: 0, y: 30));
+        pointer.move(0, 'sibling', (x: 45, y: 40), childPanel: panel);
+        clock.elapse(const Duration(milliseconds: 300));
+        expect(c.path, isEmpty);
+        expect(c.active, 'sibling');
+        pointer.move(0, 'page', (x: 45, y: 40));
+        expect(c.active, 'sibling');
+        pointer.move(0, 'page', (x: 46, y: 40), sheet: true);
+        clock.elapse(const Duration(seconds: 1));
+        expect(c.active, 'page');
+        expect(c.path, isEmpty);
+        pointer.dispose();
+        c.dispose();
+      });
+    },
+  );
+  test(
     'checkable menu items stay open by default and honor explicit dismissal',
     () async {
       const pin = MenuEntry('pin', 'Pin', kind: MenuEntryKind.checkbox);

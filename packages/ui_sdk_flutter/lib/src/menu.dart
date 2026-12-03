@@ -102,6 +102,7 @@ void Function()? _bindMenuTrigger(
 }
 
 class _Menu extends State<SdkMenu> {
+  late MenuPointer pointer;
   final shortcuts = SdkShortcutRegistry();
   late void Function() unregisterItems, unregisterKeyboard;
   void Function()? unregisterTriggerKey;
@@ -212,6 +213,7 @@ class _Menu extends State<SdkMenu> {
   @override
   void initState() {
     super.initState();
+    pointer = MenuPointer(c);
     bindTriggerKey();
     unregisterItems = c.registerShortcuts(shortcuts);
     unregisterKeyboard = registerTriggerShortcut(
@@ -231,6 +233,8 @@ class _Menu extends State<SdkMenu> {
     if (old.controller != c || old.triggerShortcut != widget.triggerShortcut)
       bindTriggerKey();
     if (old.controller != c) {
+      pointer.dispose();
+      pointer = MenuPointer(c);
       unregisterItems();
       unregisterItems = c.registerShortcuts(shortcuts);
       old.controller.removeListener(update);
@@ -243,6 +247,7 @@ class _Menu extends State<SdkMenu> {
 
   @override
   void dispose() {
+    pointer.dispose();
     unregisterKeyboard();
     unregisterItems();
     unregisterTriggerKey?.call();
@@ -274,11 +279,36 @@ class _Menu extends State<SdkMenu> {
     }
     return MouseRegion(
       key: entryKeys.putIfAbsent(e.id, GlobalKey.new),
-      onEnter: (_) {
-        if (!c.path.contains(e.id) && c.address(depth, e.id, focusOnly: true))
-          c.hover(e.id);
+      onHover: (event) {
+        final box = pointer.crossing
+            ? panelKeys[depth + 1]?.currentContext?.findRenderObject()
+                  as RenderBox?
+            : null;
+        final rect = box == null || !box.attached || !box.hasSize
+            ? null
+            : MatrixUtils.transformRect(
+                box.getTransformTo(null),
+                Offset.zero & box.size,
+              );
+        pointer.move(
+          depth,
+          e.id,
+          (x: event.position.dx, y: event.position.dy),
+          sheet: sheet,
+          childPanel: rect == null
+              ? null
+              : (
+                  x: rect.left,
+                  y: rect.top,
+                  width: rect.width,
+                  height: rect.height,
+                ),
+        );
       },
-      onExit: (_) => c.cancelHover(),
+      onExit: (event) => pointer.leave(depth, e.id, (
+        x: event.position.dx,
+        y: event.position.dy,
+      )),
       child: Semantics(
         role: switch (e.kind) {
           MenuEntryKind.checkbox => SemanticsRole.menuItemCheckbox,
@@ -465,58 +495,67 @@ class _Menu extends State<SdkMenu> {
                         child: TapRegion(
                           key: panelKeys.putIfAbsent(depth, GlobalKey.new),
                           groupId: info.tapRegionGroupId,
-                          child: GestureDetector(
-                            onVerticalDragStart: sheet
-                                ? (_) {
-                                    dragDistance = 0;
-                                  }
-                                : null,
-                            onVerticalDragUpdate: sheet
-                                ? (d) {
-                                    dragDistance += d.delta.dy;
-                                  }
-                                : null,
-                            onVerticalDragEnd: sheet
-                                ? (d) {
-                                    final panel =
-                                        panelKeys[depth]?.currentContext?.size;
-                                    if (panel != null &&
-                                        dismissSheetDrag(
-                                          dragDistance,
-                                          panel.height,
-                                          velocity: d.primaryVelocity ?? 0,
-                                        ))
-                                      c.setOpen(
-                                        false,
-                                        reason: MenuReason.swipe,
-                                      );
-                                  }
-                                : null,
-                            child: SingleChildScrollView(
-                              child: Semantics(
-                                key: depth == 0 ? widget.rootPanelKey : null,
-                                role: SemanticsRole.menu,
-                                container: true,
-                                label: panelLabel(depth),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (c.announcePending &&
-                                        widget.pendingAnnouncement.isNotEmpty)
-                                      Semantics(
-                                        liveRegion: true,
-                                        label: widget.pendingAnnouncement,
-                                        child: const SizedBox.shrink(),
-                                      ),
-                                    if (sheet && c.path.isNotEmpty)
-                                      GestureDetector(
-                                        onTap: c.back,
-                                        child: Text(widget.backLabel),
-                                      ),
-                                    for (final entry in c.entriesAt(depth))
-                                      menuEntry(entry, depth),
-                                  ],
+                          child: MouseRegion(
+                            onEnter: (_) => pointer.enterPanel(depth),
+                            onHover: (event) => pointer.track((
+                              x: event.position.dx,
+                              y: event.position.dy,
+                            )),
+                            child: GestureDetector(
+                              onVerticalDragStart: sheet
+                                  ? (_) {
+                                      dragDistance = 0;
+                                    }
+                                  : null,
+                              onVerticalDragUpdate: sheet
+                                  ? (d) {
+                                      dragDistance += d.delta.dy;
+                                    }
+                                  : null,
+                              onVerticalDragEnd: sheet
+                                  ? (d) {
+                                      final panel = panelKeys[depth]
+                                          ?.currentContext
+                                          ?.size;
+                                      if (panel != null &&
+                                          dismissSheetDrag(
+                                            dragDistance,
+                                            panel.height,
+                                            velocity: d.primaryVelocity ?? 0,
+                                          ))
+                                        c.setOpen(
+                                          false,
+                                          reason: MenuReason.swipe,
+                                        );
+                                    }
+                                  : null,
+                              child: SingleChildScrollView(
+                                child: Semantics(
+                                  key: depth == 0 ? widget.rootPanelKey : null,
+                                  role: SemanticsRole.menu,
+                                  container: true,
+                                  label: panelLabel(depth),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      if (c.announcePending &&
+                                          widget.pendingAnnouncement.isNotEmpty)
+                                        Semantics(
+                                          liveRegion: true,
+                                          label: widget.pendingAnnouncement,
+                                          child: const SizedBox.shrink(),
+                                        ),
+                                      if (sheet && c.path.isNotEmpty)
+                                        GestureDetector(
+                                          onTap: c.back,
+                                          child: Text(widget.backLabel),
+                                        ),
+                                      for (final entry in c.entriesAt(depth))
+                                        menuEntry(entry, depth),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

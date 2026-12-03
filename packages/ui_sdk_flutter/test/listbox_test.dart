@@ -1,9 +1,38 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('grouped options have a named list as their semantic parent', (
+    tester,
+  ) async {
+    final c = ListboxController(const [
+      SelectOption('a', 'Almond', group: 'Nuts'),
+      SelectOption('k', 'Kiwi'),
+    ]);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff333333),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => Center(
+            child: SdkListbox(label: 'Choices', controller: c),
+          ),
+        ),
+      ),
+    );
+    final almond = find.semantics.byLabel('Almond').evaluate().single;
+    expect(almond.getSemanticsData().role, SemanticsRole.listItem);
+    expect(almond.parent!.label, 'Nuts');
+    expect(almond.parent!.getSemanticsData().role, SemanticsRole.list);
+    expect(
+      find.semantics.byLabel('Kiwi').evaluate().single.parent!.label,
+      'Choices',
+    );
+  });
+
   for (final horizontal in [false, true]) {
     for (final keep in [false, true]) {
       testWidgets(

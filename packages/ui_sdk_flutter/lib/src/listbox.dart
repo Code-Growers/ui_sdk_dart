@@ -246,6 +246,7 @@ class _ListboxState extends State<SdkListbox> {
                     children: renderOptionGroups(
                       c.options,
                       item,
+                      groupRole: SemanticsRole.list,
                       axis: widget.horizontal ? Axis.horizontal : Axis.vertical,
                     ),
                   ),

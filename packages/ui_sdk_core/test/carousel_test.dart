@@ -3,6 +3,46 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'loop motion carries pixels across both seams with grouped, centered slides',
+    () {
+      final c = CarouselController(
+        slideCount: 8,
+        loop: true,
+        variableSize: true,
+        perPage: 2,
+        align: CarouselAlign.center,
+      );
+      c.measure(
+        [for (var i = 0; i < 8; i++) (start: i * 60.0, size: 50.0)],
+        viewport: 140,
+        maxScroll: 330,
+      );
+      final loop = CarouselLoopMotion(c, 0);
+      for (final (page, pixels) in [
+        (3, -120.0),
+        (0, 0.0),
+        (1, 120.0),
+        (2, 240.0),
+        (3, 360.0),
+        (0, 480.0),
+      ]) {
+        loop.follow(page);
+        expect(loop.targetOffset(140), pixels);
+        for (final delta in [-45.0, 0.0, 45.0]) {
+          final at = pixels + delta;
+          final physical = loop.toViewport(at, 140);
+          expect(physical, inInclusiveRange(0, 330));
+          expect(loop.fromViewport(physical, 140), closeTo(at, .001));
+          expect(loop.originPage, page);
+        }
+      }
+      loop.follow(1);
+      final physical = loop.toViewport(440, 140);
+      expect(loop.catchAt(physical, 140), 0);
+      expect(loop.targetOffset(140), 480);
+    },
+  );
+  test(
     'visible slide indexes survive regrouping, rotation and count changes',
     () {
       final c = CarouselController(

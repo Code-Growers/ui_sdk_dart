@@ -12,6 +12,85 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final measured in [false, true]) {
+    testClient(
+      'seven Next presses animate forward around five slides (measured=$measured)',
+      (tester) async {
+        final completed = <int>[], landed = Completer<void>();
+        final c = CarouselController(
+          slideCount: 5,
+          variableSize: measured,
+          loop: true,
+          onPageChangeComplete: (page) {
+            completed.add(page);
+            if (!landed.isCompleted) landed.complete();
+          },
+        );
+        tester.pumpComponent(
+          div(
+            attributes: {'style': 'width:160px'},
+            [
+              SdkCarousel(
+                id: 'circle',
+                label: 'Slides',
+                controller: c,
+                slideExtent: (i) => 140.0 + i * 10,
+                slideBuilder: (i) => .text('Slide $i'),
+              ),
+            ],
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        final view = web.document.getElementById('circle-viewport')!;
+        final nodes = [
+          for (var i = 0; i < 5; i++)
+            web.document.getElementById('circle-slide-$i')!,
+        ];
+        final next =
+            web.document
+                    .getElementById('circle')!
+                    .querySelectorAll('button')
+                    .item(2)
+                as web.HTMLButtonElement;
+        var last = 0.0, distance = 0.0, backward = 0.0, intermediate = 0;
+        void sample() {
+          final edge = view.getBoundingClientRect().left + .1;
+          for (final (i, node) in nodes.indexed) {
+            final r = node.getBoundingClientRect();
+            if (r.left > edge || r.right <= edge) continue;
+            final value = i + (edge - r.left) / r.width;
+            final delta = (value - last + 2.5) % 5 - 2.5;
+            if (delta < 0) backward -= delta;
+            distance += delta;
+            if ((value - value.round()).abs() > .02) intermediate++;
+            last = value;
+            return;
+          }
+        }
+
+        final timer = Timer.periodic(
+          const Duration(milliseconds: 16),
+          (_) => sample(),
+        );
+        addTearDown(timer.cancel);
+        for (var i = 0; i < 7; i++) {
+          next.click();
+          await Future<void>.delayed(const Duration(milliseconds: 70));
+        }
+        await landed.future;
+        sample();
+        timer.cancel();
+        expect(completed, [2]);
+        expect(intermediate, greaterThan(5));
+        expect(distance, closeTo(7, .03));
+        expect(backward, lessThan(.10));
+        for (final (i, node) in nodes.indexed) {
+          expect(web.document.getElementById('circle-slide-$i'), node);
+        }
+      },
+    );
+  }
+
   testClient('touch catches a moving page until the last release', (
     tester,
   ) async {
@@ -303,11 +382,12 @@ void main() {
           original = prototype.getProperty<JSFunction>('observe'.toJS);
       prototype.setProperty(key, ((JSAny? _) {}).toJS);
       addTearDown(() => prototype.setProperty(key, original));
-      final changes = <int>[];
+      final changes = <int>[], landed = Completer<void>();
       final c = CarouselController(
         slideCount: 4,
         loop: true,
         onPageChange: (event) => changes.add(event.value),
+        onPageChangeComplete: (_) => landed.complete(),
       );
       tester.pumpComponent(
         div(
@@ -325,7 +405,7 @@ void main() {
       );
       await pumpEventQueue();
       c.step(1);
-      await Future<void>.delayed(const Duration(milliseconds: 180));
+      await landed.future;
       final viewport = web.document.getElementById(
         'resize-loop-viewport',
       ) as web.HTMLElement;
@@ -353,9 +433,13 @@ void main() {
     testClient(
       'hidden loop slides leave paging and keep their original nodes (measured=$measured)',
       (tester) async {
+        var landed = Completer<void>();
         final c = CarouselController(
           slideCount: 5,
           variableSize: measured,
+          onPageChangeComplete: (_) {
+            if (!landed.isCompleted) landed.complete();
+          },
           loop: true,
         );
         tester.pumpComponent(
@@ -380,8 +464,9 @@ void main() {
         web.HTMLElement slide(int i) =>
             web.document.getElementById('hidden-slide-$i') as web.HTMLElement;
         final hidden = slide(1);
+        landed = Completer<void>();
         c.step(-1);
-        await settle();
+        await landed.future;
         expect(c.slidesOnPage(c.page), [4]);
         hidden.setAttribute('hidden', '');
         await settle();
@@ -391,10 +476,12 @@ void main() {
         expect(slide(4).getAttribute('aria-label'), '4 of 4');
         expect(web.window.getComputedStyle(hidden).order, '0');
         expect(hidden.hasAttribute('data-active'), isFalse);
+        landed = Completer<void>();
         c.go(0);
-        await settle();
+        await landed.future;
+        landed = Completer<void>();
         c.step(1);
-        await settle();
+        await landed.future;
         expect(slide(2).hasAttribute('data-active'), isTrue);
         expect(
           slide(2).getBoundingClientRect().left,

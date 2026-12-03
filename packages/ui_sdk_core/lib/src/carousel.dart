@@ -134,6 +134,79 @@ class _LoopTrack {
   });
 }
 
+/// Page numbers in a spring may extend past either end of a looping track.
+class CarouselLoopMotion {
+  CarouselLoopMotion(this._controller, int page)
+    : _center = page,
+      _target = page,
+      _pageCount = _controller.pageCount,
+      _track = _controller._loopTrack;
+  final CarouselController _controller;
+  final _LoopTrack? _track;
+  final int _pageCount;
+  bool get matchesLayout =>
+      _pageCount == _controller.pageCount &&
+      identical(_track, _controller._loopTrack);
+  int _center, _target;
+  int get originPage => _center % _controller.pageCount;
+
+  void follow(int page) {
+    final count = _controller.pageCount;
+    final delta = (page - _target) % count;
+    _target += delta * 2 > count ? delta - count : delta;
+  }
+
+  double _anchor(int turn, double extent) {
+    final track = _controller._loopTrack;
+    if (track == null) return turn * extent;
+    final page = turn % _controller.pageCount;
+    final laps = (turn - page) ~/ _controller.pageCount;
+    return laps * track.length +
+        track.pages[page].position -
+        track.pages.first.position;
+  }
+
+  double targetOffset(double extent) => _anchor(_target, extent);
+
+  double _centerOffset(double extent) {
+    final track = _controller._loopTrack;
+    return track == null
+        ? extent
+        : track.position(originPage, track.firstFor(originPage));
+  }
+
+  double fromViewport(double offset, double extent) =>
+      _anchor(_center, extent) + offset - _centerOffset(extent);
+
+  int _nearestTurn(double at, double extent) {
+    final track = _controller._loopTrack;
+    if (track == null) return (at / extent).round();
+    final count = _controller.pageCount;
+    var low = (at / track.length).floor() * count;
+    var high = low + count;
+    while (high - low > 1) {
+      final mid = low + (high - low) ~/ 2;
+      if (_anchor(mid, extent) > at) {
+        high = mid;
+      } else {
+        low = mid;
+      }
+    }
+    return at - _anchor(low, extent) <= _anchor(high, extent) - at ? low : high;
+  }
+
+  int catchAt(double offset, double extent) {
+    _target = _nearestTurn(fromViewport(offset, extent), extent);
+    return _target % _controller.pageCount;
+  }
+
+  /// Pick a rotation with room around the visible page and compensate its scroll offset.
+  double toViewport(double at, double extent) {
+    _center = _nearestTurn(at, extent);
+    return _centerOffset(extent) + at - _anchor(_center, extent);
+  }
+}
+
 class CarouselController with ControllerNotifications {
   CarouselController({
     required int slideCount,
@@ -262,23 +335,27 @@ class CarouselController with ControllerNotifications {
   /// Keep the current fixed-size page between its previous and next pages.
   /// Both renderers retain the original slide instances while rotating the track.
   bool get rotatesTrack => loop && !variableSize && pageCount >= 3;
-  int trackIndex(int logical) =>
-      rotatesTrack ? (logical - page + 1) % pageCount : logical;
-  int logicalIndex(int physical) =>
-      rotatesTrack ? (physical + page - 1) % pageCount : physical;
-  int get _firstSlide {
+  int trackIndex(int logical, {int? origin}) =>
+      rotatesTrack ? (logical - (origin ?? page) + 1) % pageCount : logical;
+  int logicalIndex(int physical, {int? origin}) =>
+      rotatesTrack ? (physical + (origin ?? page) - 1) % pageCount : physical;
+  int _firstSlide(int? origin) {
     final track = _loopTrack;
-    return track == null ? 0 : track.pages[track.firstFor(page)].slides.first;
+    return track == null
+        ? 0
+        : track.pages[track.firstFor(origin ?? page)].slides.first;
   }
 
-  int slideAtTrackIndex(int index) => slideAtVisibleIndex(
-    _loopTrack == null ? index : (index + _firstSlide) % visibleSlideCount,
+  int slideAtTrackIndex(int index, {int? origin}) => slideAtVisibleIndex(
+    _loopTrack == null
+        ? index
+        : (index + _firstSlide(origin)) % visibleSlideCount,
   );
-  int slideTrackIndex(int index) {
+  int slideTrackIndex(int index, {int? origin}) {
     final visible = visibleIndexOf(index);
     return visible < 0 || _loopTrack == null
         ? visible
-        : (visible - _firstSlide) % visibleSlideCount;
+        : (visible - _firstSlide(origin)) % visibleSlideCount;
   }
 
   bool get rotatesMeasuredTrack => _loopTrack != null;

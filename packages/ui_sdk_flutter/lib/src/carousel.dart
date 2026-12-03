@@ -41,6 +41,15 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   final indicators = <int, FocusNode>{};
   int pageRevision = 0;
   final spring = CarouselPageSpring();
+  CarouselLoopMotion? loopMotion;
+  int? loopFrame;
+  bool writingLoop = false, nativeSettlement = false;
+  void cancelLoopFrame() {
+    if (loopFrame case final id?)
+      WidgetsBinding.instance.cancelFrameCallbackWithId(id);
+    loopFrame = null;
+  }
+
   bool freeScroll = false;
   bool attached = false;
   final touches = <int>{};
@@ -51,6 +60,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       return;
     if (spring.moving) {
       caughtSpring = true;
+      cancelLoopFrame();
       spring.stop();
       if (!c.drag && track.position is ScrollPositionWithSingleContext) {
         (track.position as ScrollPositionWithSingleContext).goIdle();
@@ -68,23 +78,31 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     }
     caughtSpring = false;
     c.pause(CarouselPause.drag, false);
-    final target = c.pageAfterScroll(
-      track.offset,
-      track.position.viewportDimension,
-      interrupted: true,
-    );
+    final target =
+        loopMotion?.catchAt(track.offset, track.position.viewportDimension) ??
+        c.pageAfterScroll(
+          track.offset,
+          track.position.viewportDimension,
+          interrupted: true,
+        );
     freeScroll = true;
     try {
       if (target != c.page) c.go(target, reason: CarouselReason.drag);
     } finally {
       freeScroll = false;
     }
+    loopMotion?.follow(c.page);
     if (!c.dragFree || c.page != target) {
       final revision = pageRevision;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && revision == pageRevision) movePage(revision);
       });
     } else {
+      if (loopMotion case final loop?) {
+        final size = track.position.viewportDimension;
+        positionLoop(loop, loop.fromViewport(track.offset, size), size);
+        loopMotion = null;
+      }
       c.onPageChangeComplete?.call(c.page);
     }
   }
@@ -115,7 +133,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   }
 
   bool onScroll(ScrollNotification n) {
-    if (n.depth != 0) return false;
+    if (n.depth != 0 || writingLoop) return false;
     if (caughtSpring &&
         n is ScrollUpdateNotification &&
         n.dragDetails != null &&
@@ -136,18 +154,29 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
         if (!mounted || c != owner) return;
         c.pause(CarouselPause.drag, false);
         if (revision != pageRevision) return;
-        final target = c.pageAfterScroll(
-          offset,
-          extent,
-          interrupted: interrupted,
-        );
+        final loop = loopMotion;
+        final target =
+            loop?.catchAt(offset, extent) ??
+            c.pageAfterScroll(offset, extent, interrupted: interrupted);
         final before = c.page;
         final rotated = c.offsetAfterRotation(target, offset);
-        freeScroll = c.dragFree;
+        nativeSettlement = true;
+        freeScroll = c.dragFree || loop != null;
         try {
           if (target != before) c.go(target, reason: CarouselReason.drag);
         } finally {
-          freeScroll = false;
+          nativeSettlement = freeScroll = false;
+        }
+        if (loop != null) {
+          loop.follow(c.page);
+          if (!c.dragFree || c.page != target) {
+            movePage(pageRevision);
+          } else {
+            positionLoop(loop, loop.fromViewport(offset, extent), extent);
+            loopMotion = null;
+            c.onPageChangeComplete?.call(c.page);
+          }
+          return;
         }
         if (!c.dragFree || c.page != target) {
           if (c.variableSize || before != target) position();
@@ -189,7 +218,8 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
             children: [
               for (final i in List.generate(
                 c.visibleSlideCount,
-                c.slideAtTrackIndex,
+                (index) =>
+                    c.slideAtTrackIndex(index, origin: loopMotion?.originPage),
               ))
                 SizeChangedLayoutNotifier(
                   key: ValueKey(i),
@@ -245,6 +275,8 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       old.controller.detach();
       touches.clear();
       caughtSpring = draggedSpring = false;
+      cancelLoopFrame();
+      loopMotion = null;
       spring.stop();
       final revision = ++pageRevision;
       lastPage = c.page;
@@ -277,19 +309,70 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     if ((offset - track.offset).abs() > .01) track.jumpTo(offset);
   }
 
+  void positionLoop(CarouselLoopMotion loop, double at, double extent) {
+    final before = loop.originPage;
+    final physical = loop.toViewport(at, extent);
+    if (before != loop.originPage) setState(() {});
+    writingLoop = true;
+    try {
+      position(physical);
+      if (track.position case final ScrollPositionWithSingleContext position) {
+        position.goIdle();
+      }
+    } finally {
+      writingLoop = false;
+    }
+  }
+
   Future<void> movePage(int revision) async {
     if (!track.hasClients || !track.position.hasContentDimensions) return;
-    final from = track.offset, to = targetOffset(track.position);
-    if (c.rotatesTrack ||
-        c.rotatesMeasuredTrack ||
+    final extent = track.position.viewportDimension;
+    final loop = loopMotion;
+    final from = loop?.fromViewport(track.offset, extent) ?? track.offset;
+    final to = loop?.targetOffset(extent) ?? targetOffset(track.position);
+    cancelLoopFrame();
+    if ((loop == null && (c.rotatesTrack || c.rotatesMeasuredTrack)) ||
         (from - to).abs() <= .5 ||
         (MediaQuery.maybeOf(context)?.disableAnimations ?? false)) {
       spring.stop();
-      position();
+      if (loop != null) {
+        positionLoop(loop, to, extent);
+        loopMotion = null;
+      } else {
+        position();
+      }
     } else {
       final time =
           WidgetsBinding.instance.currentFrameTimeStamp.inMicroseconds / 1000;
       final motion = spring.move(from, to, time);
+      if (loop != null) {
+        void tick(Duration stamp) {
+          loopFrame = null;
+          if (!mounted ||
+              revision != pageRevision ||
+              !spring.moving ||
+              !track.hasClients)
+            return;
+          final size = track.position.viewportDimension;
+          if (size != extent) {
+            movePage(revision);
+            return;
+          }
+          final elapsed = stamp.inMicroseconds / 1000 - time;
+          if (elapsed < motion.duration.inMilliseconds) {
+            positionLoop(loop, motion.position(elapsed), size);
+            loopFrame = WidgetsBinding.instance.scheduleFrameCallback(tick);
+          } else {
+            positionLoop(loop, to, size);
+            loopMotion = null;
+            spring.stop();
+            c.onPageChangeComplete?.call(c.page);
+          }
+        }
+
+        loopFrame = WidgetsBinding.instance.scheduleFrameCallback(tick);
+        return;
+      }
       await track.animateTo(
         to,
         duration: motion.duration,
@@ -308,9 +391,21 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {});
     final changedPage = lastPage != c.page;
-    if (changedPage) pageRevision++;
+    final layoutChanged =
+        visibleCount != c.visibleSlideCount ||
+        loopMotion?.matchesLayout == false;
+    final interrupted = layoutChanged && loopMotion != null;
+    if (changedPage || layoutChanged) pageRevision++;
     final revision = pageRevision;
-    if (changedPage || visibleCount != c.visibleSlideCount) {
+    if (changedPage || layoutChanged) {
+      if (layoutChanged) {
+        cancelLoopFrame();
+        loopMotion = null;
+        spring.stop();
+      } else if ((c.rotatesTrack || c.rotatesMeasuredTrack) &&
+          !nativeSettlement) {
+        (loopMotion ??= CarouselLoopMotion(c, lastPage)).follow(c.page);
+      }
       visibleCount = c.visibleSlideCount;
       lastPage = c.page;
       if (!freeScroll)
@@ -320,6 +415,8 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
               movePage(revision);
             } else {
               position();
+              if (interrupted && c.pageCount > 0)
+                c.onPageChangeComplete?.call(c.page);
             }
           }
         });
@@ -328,6 +425,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    cancelLoopFrame();
     observation.dispose();
     WidgetsBinding.instance.removeObserver(this);
     c.removeListener(update);
@@ -462,10 +560,16 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                             itemCount: c.pageCount,
                             findChildIndexCallback: (key) =>
                                 key is ValueKey<int> && key.value < c.pageCount
-                                ? c.trackIndex(key.value)
+                                ? c.trackIndex(
+                                    key.value,
+                                    origin: loopMotion?.originPage,
+                                  )
                                 : null,
                             itemBuilder: (_, physical) {
-                              final p = c.logicalIndex(physical);
+                              final p = c.logicalIndex(
+                                physical,
+                                origin: loopMotion?.originPage,
+                              );
                               return Flex(
                                 key: ValueKey(p),
                                 direction: c.vertical

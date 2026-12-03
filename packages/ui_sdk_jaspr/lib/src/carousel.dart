@@ -160,6 +160,40 @@ class _Carousel extends State<SdkCarousel> {
   }
 
   final spring = CarouselPageSpring();
+  CarouselLoopMotion? loopMotion;
+  bool nativeSettlement = false;
+
+  void positionMotion(double at) {
+    final loop = loopMotion;
+    if (loop == null) {
+      position(at);
+      return;
+    }
+    final before = loop.originPage;
+    final offset = loop.toViewport(at, extent);
+    final origin = loop.originPage;
+    if (origin != before) {
+      if (!c.variableSize && c.visibleSlideCount == c.slideCount) {
+        final pages = viewport!.firstElementChild!.children;
+        for (var i = 0; i < pages.length; i++) {
+          (pages.item(i) as web.HTMLElement).style.order =
+              '${c.trackIndex(i, origin: origin)}';
+        }
+      } else {
+        for (final entry in slideNodes.entries) {
+          final ordinal = c.visibleIndexOf(entry.key);
+          if (ordinal < 0) continue;
+          final order = c.variableSize
+              ? c.slideTrackIndex(entry.key, origin: origin)
+              : c.trackIndex(ordinal ~/ c.perPage, origin: origin) * c.perPage +
+                    ordinal % c.perPage;
+          entry.value.style.order = '$order';
+        }
+      }
+    }
+    position(offset);
+  }
+
   int? animationFrame;
   String get snapType => c.dragFree || spring.moving || caughtSpring
       ? 'none'
@@ -179,14 +213,19 @@ class _Carousel extends State<SdkCarousel> {
   void movePage(int revision) {
     final v = viewport, size = extent;
     if (v == null || size <= 0 || c.disabled || touching) return;
-    final from = c.vertical ? v.scrollTop : v.scrollLeft.abs();
-    final to = c.rotatesTrack ? size : c.offsetFor(size);
-    if (c.rotatesTrack ||
-        c.rotatesMeasuredTrack ||
+    final physical = c.vertical ? v.scrollTop : v.scrollLeft.abs();
+    final loop = loopMotion;
+    final from = loop?.fromViewport(physical, size) ?? physical;
+    final to =
+        loop?.targetOffset(size) ?? (c.rotatesTrack ? size : c.offsetFor(size));
+    if ((loop == null && (c.rotatesTrack || c.rotatesMeasuredTrack)) ||
         (from - to).abs() <= .5 ||
         web.window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      v.style.scrollSnapType = 'none';
+      positionMotion(to);
+      loopMotion = null;
       stopSpring();
-      position();
+      v.style.scrollSnapType = snapType;
       c.onPageChangeComplete?.call(page);
       return;
     }
@@ -200,10 +239,11 @@ class _Carousel extends State<SdkCarousel> {
       if (!mounted || pageRevision != revision || !spring.moving) return;
       final elapsed = math.max(0.0, now - start);
       if (elapsed < motion.duration.inMilliseconds) {
-        position(motion.position(elapsed));
+        positionMotion(motion.position(elapsed));
         animationFrame = web.window.requestAnimationFrame(tick);
       } else {
-        position();
+        positionMotion(to);
+        loopMotion = null;
         stopSpring();
         c.onPageChangeComplete?.call(page);
       }
@@ -215,9 +255,21 @@ class _Carousel extends State<SdkCarousel> {
     if (!mounted) return;
     setState(() {});
     final changedPage = page != c.page;
-    if (changedPage) pageRevision++;
+    final layoutChanged =
+        visibleCount != c.visibleSlideCount ||
+        loopMotion?.matchesLayout == false;
+    final interrupted = layoutChanged && loopMotion != null;
+    if (changedPage || layoutChanged) pageRevision++;
     final revision = pageRevision;
-    if (changedPage || visibleCount != c.visibleSlideCount) {
+    if (changedPage || layoutChanged) {
+      if (layoutChanged) {
+        loopMotion = null;
+        stopSpring();
+      } else if (kIsWeb &&
+          (c.rotatesTrack || c.rotatesMeasuredTrack) &&
+          !nativeSettlement) {
+        (loopMotion ??= CarouselLoopMotion(c, page)).follow(c.page);
+      }
       visibleCount = c.visibleSlideCount;
       page = c.page;
       cancelSettlement();
@@ -228,6 +280,8 @@ class _Carousel extends State<SdkCarousel> {
               movePage(revision);
             } else {
               position();
+              if (interrupted && c.pageCount > 0)
+                c.onPageChangeComplete?.call(c.page);
             }
           }
         });
@@ -249,7 +303,8 @@ class _Carousel extends State<SdkCarousel> {
         if (mounted) {
           final oldSize = positionedExtent, oldLayout = c.layout;
           measure();
-          if (touching || caughtSpring) return;
+          if (touching || caughtSpring || loopMotion != null && !spring.moving)
+            return;
           if (!spring.moving) {
             position();
           } else if (oldSize != extent || oldLayout != c.layout) {
@@ -272,6 +327,7 @@ class _Carousel extends State<SdkCarousel> {
 
   void cleanup() {
     stopSpring();
+    loopMotion = null;
     pageRevision++;
     cancelSettlement();
     touching = caughtSpring = false;
@@ -365,7 +421,9 @@ class _Carousel extends State<SdkCarousel> {
     final offset = c.vertical
         ? viewport!.scrollTop
         : viewport!.scrollLeft.abs();
-    final target = c.pageAfterScroll(offset, extent, interrupted: caughtSpring);
+    final target =
+        loopMotion?.catchAt(offset, extent) ??
+        c.pageAfterScroll(offset, extent, interrupted: caughtSpring);
     if (caughtSpring) {
       caughtSpring = false;
       if (target != c.page) {
@@ -376,9 +434,14 @@ class _Carousel extends State<SdkCarousel> {
           freeScroll = false;
         }
       }
+      loopMotion?.follow(c.page);
       if (!c.dragFree || c.page != target) {
         movePage(pageRevision);
       } else {
+        if (loopMotion case final loop?) {
+          positionMotion(loop.fromViewport(offset, extent));
+          loopMotion = null;
+        }
         c.onPageChangeComplete?.call(c.page);
       }
       return;
@@ -386,10 +449,11 @@ class _Carousel extends State<SdkCarousel> {
     if (target != c.page) {
       final rotated = c.offsetAfterRotation(target, offset);
       freeScroll = c.dragFree;
+      nativeSettlement = true;
       try {
         c.go(target, reason: CarouselReason.drag);
       } finally {
-        freeScroll = false;
+        nativeSettlement = freeScroll = false;
       }
       if (!c.dragFree || target != c.page) {
         position();
@@ -469,7 +533,9 @@ class _Carousel extends State<SdkCarousel> {
             visible && (snapStarts?.contains(i) ?? true)
             ? c.align.name
             : 'none';
-        if (visible) style['order'] = '${c.slideTrackIndex(i)}';
+        if (visible)
+          style['order'] =
+              '${c.slideTrackIndex(i, origin: loopMotion?.originPage)}';
       } else {
         style['min-width'] = '0';
         if (filtered && visible) {
@@ -481,7 +547,8 @@ class _Carousel extends State<SdkCarousel> {
           style['min-height'] = '0';
           style['flex'] = '0 0 ${100 / count}%';
           style['scroll-snap-align'] = inPage == 0 ? 'start' : 'none';
-          style['order'] = '${c.trackIndex(page) * c.perPage + inPage}';
+          style['order'] =
+              '${c.trackIndex(page, origin: loopMotion?.originPage) * c.perPage + inPage}';
         } else {
           style['flex'] = '1';
         }
@@ -574,7 +641,7 @@ class _Carousel extends State<SdkCarousel> {
                         'data-slot': 'carousel-page',
                         'style': filtered
                             ? 'display:contents'
-                            : 'order:${kIsWeb ? c.trackIndex(p) : p};scroll-snap-align:start;flex:0 0 100%;min-width:0;display:flex;flex-direction:${c.vertical ? 'column' : 'row'}',
+                            : 'order:${kIsWeb ? c.trackIndex(p, origin: loopMotion?.originPage) : p};scroll-snap-align:start;flex:0 0 100%;min-width:0;display:flex;flex-direction:${c.vertical ? 'column' : 'row'}',
                       },
                       [
                         for (

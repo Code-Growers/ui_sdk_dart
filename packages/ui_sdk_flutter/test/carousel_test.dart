@@ -5,6 +5,78 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 void main() {
   for (final measured in [false, true]) {
     testWidgets(
+      'seven Next presses animate forward around five slides (measured=$measured)',
+      (tester) async {
+        final completed = <int>[];
+        final c = CarouselController(
+          slideCount: 5,
+          variableSize: measured,
+          loop: true,
+          onPageChangeComplete: completed.add,
+        );
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: SizedBox(
+                width: 160,
+                child: SdkCarousel(
+                  label: 'Slides',
+                  controller: c,
+                  slideExtent: (i) => 140.0 + i * 10,
+                  slideBuilder: (i) => ColoredBox(
+                    key: ValueKey('slide-$i'),
+                    color: const Color(0xFFEEEEEE),
+                    child: Text('Slide $i'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final viewport = measured
+            ? find.byType(SingleChildScrollView)
+            : find.byType(PageView);
+        final edge = tester.getTopLeft(viewport).dx + .1;
+        var last = 0.0, distance = 0.0, backward = 0.0, intermediate = 0;
+        void sample() {
+          for (var i = 0; i < 5; i++) {
+            final finder = find.byKey(ValueKey('slide-$i'));
+            if (finder.evaluate().isEmpty) continue;
+            final r = tester.getRect(finder);
+            if (r.left > edge || r.right <= edge) continue;
+            final value = i + (edge - r.left) / r.width;
+            final delta = (value - last + 2.5) % 5 - 2.5;
+            if (delta < 0) backward -= delta;
+            distance += delta;
+            if ((value - value.round()).abs() > .02) intermediate++;
+            last = value;
+            return;
+          }
+          fail('The leading edge of the viewport must stay covered by a slide');
+        }
+
+        for (var i = 0; i < 7; i++) {
+          await tester.tap(find.text('Next'));
+          await tester.pump();
+          for (var frame = 0; frame < 5; frame++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            sample();
+          }
+        }
+        for (var frame = 0; frame < 100 && completed.isEmpty; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          sample();
+        }
+        expect(completed, [2]);
+        expect(intermediate, greaterThan(5));
+        expect(distance, closeTo(7, .03));
+        expect(backward, lessThan(.10));
+      },
+    );
+
+    testWidgets(
       'touch catches a page spring and settles on release (measured=$measured)',
       (tester) async {
         final completed = <int>[];

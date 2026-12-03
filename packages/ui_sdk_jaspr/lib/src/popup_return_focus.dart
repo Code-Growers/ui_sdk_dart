@@ -205,6 +205,7 @@ class PopupFocusOrigin {
 
   static void restore({
     web.HTMLElement? chosen,
+    web.HTMLElement? Function()? resolveChosen,
     PopupFocusOrigin? origin,
     web.HTMLElement? trigger,
     PopupReturnPath? path,
@@ -214,6 +215,7 @@ class PopupFocusOrigin {
   }) {
     final order = PopupFocusOrder.current;
     Iterable<web.HTMLElement> candidates() sync* {
+      if (resolveChosen?.call() case final target?) yield target;
       if (chosen != null) yield chosen;
       if (path != null) yield* path.targets(panel: panel, strict: strict);
       yield* [origin?.element, trigger].nonNulls;

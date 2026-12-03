@@ -11,6 +11,62 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final resolve in [false, true]) {
+    testClient(
+      'popover focuses shadow controls from an element or lookup (lookup=$resolve)',
+      (tester) async {
+        final c = PopoverController<void, void>();
+        final editor = web.HTMLInputElement();
+        final next = web.HTMLButtonElement();
+        web.HTMLElement? destination;
+        tester.pumpComponent(
+          div([
+            div(id: 'outside-host', []),
+            SdkPopover<void, void>(
+              id: 'preview',
+              label: 'Preview',
+              trigger: 'Open',
+              controller: c,
+              keepMounted: true,
+              initialFocusTarget: resolve
+                  ? PopupFocusTarget.resolve(() => editor)
+                  : PopupFocusTarget.element(editor),
+              finalFocusTarget: resolve
+                  ? PopupFocusTarget.resolve(() => destination)
+                  : PopupFocusTarget.element(next),
+              content: (_) => div(id: 'inside-host', []),
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        web.ShadowRoot shadow(String id) => web.document
+            .getElementById(id)!
+            .attachShadow(web.ShadowRootInit(mode: 'open'));
+        final inside = shadow('inside-host')..appendChild(editor);
+        final outside = shadow('outside-host')..appendChild(next);
+        final trigger =
+            web.document.getElementById('preview-trigger') as web.HTMLElement;
+        trigger.focus();
+        trigger.click();
+        await pumpEventQueue();
+        expect(inside.activeElement, editor);
+        destination = next;
+        c.close();
+        await pumpEventQueue();
+        expect(outside.activeElement, next);
+
+        editor.disabled = true;
+        next.disabled = true;
+        trigger.focus();
+        trigger.click();
+        await pumpEventQueue();
+        expect(web.document.activeElement?.id, 'preview');
+        c.close();
+        await pumpEventQueue();
+        expect(web.document.activeElement, trigger);
+      },
+    );
+  }
   for (final shortcut in [false, true]) {
     testClient(
       'closing a popover restores the invoking editor and its selection (shortcut=$shortcut)',

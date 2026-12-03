@@ -5,6 +5,7 @@ export 'src/canvas_viewport.dart';
 export 'src/viewport.dart' show bindAvoidKeyboard, bindViewport, ViewportState;
 export 'src/overlay_host.dart';
 export 'src/portal.dart';
+export 'src/popup_focus_target.dart';
 import 'src/disclosure_panel.dart';
 import 'src/dom_observation.dart'
     show

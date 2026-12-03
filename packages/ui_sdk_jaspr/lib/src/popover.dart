@@ -7,6 +7,7 @@ import 'observation_names.dart'
     show observationRootName, primitiveObservationName;
 import 'popup_geometry.dart';
 import 'popup_focus.dart';
+import 'popup_focus_target.dart';
 import 'popup_return_focus.dart';
 import 'dialog_layer.dart';
 import 'dom_tree.dart';
@@ -59,11 +60,16 @@ class SdkPopover<P, R> extends StatefulComponent {
     this.initialFocus = PopoverFocus.auto,
     this.initialFocusSelector,
     this.finalFocusSelector,
+    this.initialFocusTarget,
+    this.finalFocusTarget,
     this.returnFocus = true,
     this.keepMounted = false,
     this.onOpenChangeComplete,
   }) : modalOverride = modal;
   final String? container, initialFocusSelector, finalFocusSelector;
+
+  /// Element targets take precedence over their corresponding CSS selectors.
+  final PopupFocusTarget? initialFocusTarget, finalFocusTarget;
   final String id, trigger, label;
   final String? title, description;
   final String closeLabel;
@@ -368,15 +374,25 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       observedAnchor = trigger;
       position();
       final selector = component.initialFocusSelector;
+      final initialTarget = component.initialFocusTarget;
       final focus = c.resolveInitialFocus(
         component.initialFocus,
-        hasTarget: selector != null,
+        hasTarget: selector != null || initialTarget != null,
       );
       if (focus == PopoverFocus.auto) {
-        final target = selector == null
-            ? firstStop
-            : el.querySelector(selector) as web.HTMLElement?;
+        final target =
+            initialTarget?.call() ??
+            (selector == null
+                ? firstStop
+                : el.querySelector(selector) as web.HTMLElement?);
         (target ?? el).focus();
+        final active = el.ownerDocument!.activeElement;
+        if (c.isOpen &&
+            active != null &&
+            !el.contains(active) &&
+            deepFocusedElement(active) != target) {
+          el.focus();
+        }
       } else if (focus == PopoverFocus.content) {
         el.focus();
       }
@@ -407,15 +423,19 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       PopupFocusOrder.restore(context, focusOrder, () {
         if (!mounted || owner != c || revision != version || c.isOpen) return;
         if (!component.returnFocus ||
-            !shouldRestore && component.finalFocusSelector == null)
+            !shouldRestore &&
+                component.finalFocusSelector == null &&
+                component.finalFocusTarget == null)
           return;
         final selector = component.finalFocusSelector;
+        final finalTarget = component.finalFocusTarget;
         final target = selector == null
             ? null
             : web.document.querySelector(selector) as web.HTMLElement?;
         final order = PopupFocusOrder.current;
         void returnFocus() => PopupFocusOrigin.restore(
           chosen: target,
+          resolveChosen: finalTarget?.call,
           origin: origin,
           trigger: anchor,
           path: path,
@@ -668,6 +688,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         panel,
         observedAnchor ?? trigger,
         component.finalFocusSelector,
+        resolveChosen: component.finalFocusTarget?.call,
         origin: focusOrigin,
         path: returnPath,
       );

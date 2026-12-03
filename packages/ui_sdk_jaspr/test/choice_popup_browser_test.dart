@@ -75,6 +75,64 @@ void main() {
 
   for (final combo in [true, false]) {
     final kind = combo ? 'combobox' : 'autocomplete';
+    testClient(
+      '$kind highlights hovered suggestions without changing the text',
+      (tester) async {
+        const rows = [
+          SelectOption('one', 'Bravo'),
+          SelectOption('two', 'Brisk'),
+          SelectOption('off', 'Broken', disabled: true),
+        ];
+        final c = combo
+            ? ComboboxController(rows)
+            : AutocompleteController(rows, inlineComplete: true);
+        tester.pumpComponent(
+          c is ComboboxController
+              ? SdkCombobox(id: 'hover', label: 'Choices', controller: c)
+              : SdkAutocomplete(
+                  id: 'hover',
+                  label: 'Choices',
+                  controller: c as AutocompleteController,
+                ),
+        );
+        await pumpEventQueue();
+        final editor =
+            web.document.getElementById('hover-input') as web.HTMLInputElement;
+        editor.focus();
+        editor.value = 'Br';
+        editor.setSelectionRange(2, 2);
+        editor.dispatchEvent(
+          web.InputEvent(
+            'input',
+            web.InputEventInit(inputType: 'insertText', data: 'r'),
+          ),
+        );
+        await pumpEventQueue();
+        final original = editor.value, initial = c.active;
+        void move(String id, String kind) => web.document
+            .getElementById('hover-option-$id')!
+            .dispatchEvent(
+              web.PointerEvent(
+                'pointermove',
+                web.PointerEventInit(pointerType: kind, bubbles: true),
+              ),
+            );
+        move('two', 'touch');
+        expect(c.active, initial);
+        move('two', 'mouse');
+        expect(c.active, 'two');
+        move('off', 'pen');
+        expect(c.active, 'two');
+        await pumpEventQueue();
+        expect(editor.value, original);
+        expect(web.document.activeElement, editor);
+        expect(
+          editor.getAttribute('aria-activedescendant'),
+          'hover-option-two',
+        );
+      },
+    );
+
     testClient('$kind only consumes PageDown when its list is open', (
       tester,
     ) async {

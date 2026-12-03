@@ -397,6 +397,15 @@ abstract class SuggestionsController with ControllerNotifications {
   }
 
   bool choose(String value);
+  /// Highlights a visible suggestion without taking focus or editing its text.
+  void hover(String value) {
+    if (!isOpen || disabled || readOnly || value == active) return;
+    if (!visible.any((option) => option.value == value && !blocked(option)))
+      return;
+    _highlight(value);
+    notifyListeners();
+  }
+
   void navigated(SelectOption option) {}
   void move(int delta, {bool edge = false}) {
     if (disabled || readOnly) return;

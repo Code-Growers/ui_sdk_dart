@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +43,18 @@ void main() {
       editor.selection,
       const TextSelection(baseOffset: 2, extentOffset: 5),
     );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    await mouse.moveTo(tester.getCenter(find.text('Brisk')));
+    await tester.pump();
+    expect(c.active, 'two');
+    expect(editor.text, 'bravo');
+    expect(
+      editor.selection,
+      const TextSelection(baseOffset: 2, extentOffset: 5),
+    );
+    await mouse.moveTo(tester.getCenter(find.text('Bravo')));
+    await mouse.removePointer();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     expect(editor.text, 'Brisk');

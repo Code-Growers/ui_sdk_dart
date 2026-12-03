@@ -281,6 +281,12 @@ class SdkCombobox extends StatelessComponent {
                           if (c.blocked(o)) 'aria-disabled': 'true',
                         },
                         events: {
+                          'pointermove': (event) {
+                            if ((event as web.PointerEvent).pointerType !=
+                                'touch') {
+                              c.hover(o.value);
+                            }
+                          },
                           'mousedown': (e) => e.preventDefault(),
                           'click': (_) => handle(() => c.choose(o.value)),
                         },

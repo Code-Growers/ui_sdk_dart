@@ -276,13 +276,17 @@ class _ComboboxState extends State<SdkCombobox> {
       enabled: enabled,
       label: o.label,
       onTap: enabled ? choose : null,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: enabled ? choose : null,
-        child: ExcludeSemantics(
-          child:
-              widget.optionBuilder?.call(o, selected, active) ?? Text(o.label),
+      child: MouseRegion(
+        onHover: (_) => c.hover(o.value),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: enabled ? choose : null,
+          child: ExcludeSemantics(
+            child:
+                widget.optionBuilder?.call(o, selected, active) ??
+                Text(o.label),
+          ),
         ),
       ),
     );

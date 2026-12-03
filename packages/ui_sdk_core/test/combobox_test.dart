@@ -8,6 +8,72 @@ const items = [
 ];
 void main() {
   test(
+    'autocomplete reopens on the typed query, including a provisional inline suffix',
+    () {
+      const rows = [
+        SelectOption('br', 'Bravo'),
+        SelectOption('ba', 'Banana'),
+        SelectOption('bi', 'Brisk'),
+      ];
+      final c = AutocompleteController(
+        rows,
+        initial: 'Br',
+        emptyItems: [rows[1]],
+        inlineComplete: true,
+      );
+      c.show();
+      expect(c.visible, [rows[0], rows[2]]);
+      c.edit('b', insertionAtEnd: true);
+      expect(c.query, 'bravo');
+      expect(c.filterQuery, 'b');
+      c.dismiss();
+      expect(c.filterQuery, 'b');
+      c.show();
+      expect(c.visible, rows);
+      expect(c.completionStart, 1);
+      c.handleKey('Escape');
+      expect(c.query, 'b');
+      c.show();
+      c.choose('bi');
+      expect(c.query, 'Brisk');
+      c.show();
+      expect(c.visible, [rows[2]]);
+      c.clear();
+      expect(c.visible, [rows[1]]);
+    },
+  );
+
+  test(
+    'opening a controlled autocomplete fetches its displayed search only once',
+    () async {
+      final requests = <String>[];
+      final source = AsyncOptions<SelectOption>((query, _) {
+        requests.add(query);
+        return OptionsPage(items);
+      }, debounce: Duration.zero);
+      final c = AutocompleteController(
+        items,
+        controlledValue: 'Al',
+        controlledOpen: false,
+      )..bindSource(source);
+      c.syncOpen(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(requests, ['Al']);
+      c.syncOpen(false);
+      c.syncOpen(true);
+      expect(c.filterQuery, 'Al');
+      c.syncValue('Ch');
+      await Future<void>.delayed(Duration.zero);
+      c.syncOpen(false);
+      c.syncOpen(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(requests, ['Al', 'Ch']);
+      expect(c.visible, [items.last]);
+      c.dispose();
+    },
+  );
+
+  test(
     'recent suggestions change independently of the search data and committed values',
     () {
       const recent = SelectOption('recent', 'Last choice', group: 'Recent');

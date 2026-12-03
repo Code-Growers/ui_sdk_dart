@@ -323,11 +323,15 @@ abstract class SuggestionsController with ControllerNotifications {
     }
   }
 
+  String? get _popupSearch => multiple ? query : null;
+
   void _syncPopupFilter() {
-    _filterText = multiple ? query : '';
+    final search = _popupSearch;
+    _filterText = search ?? '';
     final source = _source;
-    if (multiple && source != null && source.query != query)
-      source.setQuery(query);
+    if (search != null && source != null && source.query != search) {
+      source.setQuery(search);
+    }
   }
 
   bool _preferOpeningHighlight(bool? last) => false;
@@ -1108,7 +1112,7 @@ class AutocompleteController extends SuggestionsController {
       query.isEmpty || _setQuery('', reason) && query.isEmpty;
   @override
   void reset() {
-    applyValue(_initial);
+    _setQuery(_initial, SuggestionReason.imperative);
   }
 
   @override
@@ -1171,6 +1175,8 @@ class AutocompleteController extends SuggestionsController {
   @override
   String get textOnDismiss => query;
   @override
+  String get _popupSearch => _typed;
+  @override
   void dismiss({
     bool escape = false,
     bool imperative = false,
@@ -1179,16 +1185,10 @@ class AutocompleteController extends SuggestionsController {
     if (escape &&
         isOpen &&
         query != _typed &&
-        _setEditorValue(_typed, _typed, SuggestionReason.dismiss)) {
+        _setEditorValue(_typed, _typed, SuggestionReason.escapeKey)) {
       notifyListeners();
     }
     super.dismiss(escape: escape, imperative: imperative, reason: reason);
-  }
-
-  @override
-  void afterDismiss() {
-    _typed = query;
-    _requestedCompletion = null;
   }
 
   @override
@@ -1231,7 +1231,7 @@ class AutocompleteController extends SuggestionsController {
       return false;
     _highlight(null);
     _requestOpen(false, SuggestionReason.choose);
-    _filterText = '';
+    _syncPopupFilter();
     if (submitOnSelect) {
       _submitRequest++;
       onSubmit?.call(query);

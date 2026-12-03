@@ -59,6 +59,7 @@ class SdkDialog<P, R> extends StatefulComponent {
     this.initialFocusSelector,
     this.initialFocusTarget,
     this.focusPanelOnOpen = false,
+    this.returnFocus = true,
     this.persistentElements = const [],
     this.resolvePersistentElements,
   }) : modal = modal ?? !trapFocus;
@@ -85,6 +86,9 @@ class SdkDialog<P, R> extends StatefulComponent {
 
   /// Focus the panel itself when no initial focus target or selector is supplied.
   final bool focusPanelOnOpen;
+
+  /// Whether the SDK restores focus after dismissal or removal.
+  final bool returnFocus;
   final P? payload;
   final R? closeValue;
   final String pendingAnnouncement;
@@ -393,6 +397,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       PopupFocusOrder.restore(context, focusOrder, () {
         if (!returnFocus ||
             !mounted ||
+            !component.returnFocus ||
             owner != c ||
             revision != transition ||
             c.isOpen) {
@@ -527,7 +532,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   @override
   void dispose() {
-    if (kIsWeb && c.isOpen && wasOpen) {
+    if (kIsWeb && c.isOpen && wasOpen && component.returnFocus) {
       PopupFocusOrder.restoreOnUnmount(
         element,
         opener,

@@ -242,74 +242,78 @@ void main() {
       await pumpEventQueue();
       expect(web.document.activeElement, trigger);
     });
-    testClient(
-      'dialog focus targets work on close and unmount (drawer=$drawer)',
-      (tester) async {
-        final c = DrawerController<void, void>();
-        final next = web.HTMLButtonElement();
-        final initial = PopupFocusTarget.resolve(
-          () => web.document.getElementById('editor') as web.HTMLElement?,
-        );
-        final destination = PopupFocusTarget.element(next);
-        var visible = true;
-        late void Function() remove;
-        Component content(void _) => div([
-          button([.text('First')]),
-          input(id: 'editor'),
-        ]);
-        tester.pumpComponent(
-          StatefulBuilder(
-            builder: (_, setState) {
-              remove = () => setState(() => visible = false);
-              return div([
-                div(id: 'outside', []),
-                if (visible && drawer)
-                  SdkDrawer<void, void>(
-                    id: 'panel',
-                    title: 'Preview',
-                    trigger: 'Open',
-                    controller: c,
-                    content: content,
-                    focusPanelOnOpen: true,
-                    initialFocusTarget: initial,
-                    finalFocusTarget: destination,
-                  )
-                else if (visible)
-                  SdkDialog<void, void>(
-                    id: 'panel',
-                    title: 'Preview',
-                    trigger: 'Open',
-                    controller: c,
-                    content: content,
-                    focusPanelOnOpen: true,
-                    initialFocusTarget: initial,
-                    finalFocusTarget: destination,
-                  ),
-              ]);
-            },
-          ),
-        );
-        await pumpEventQueue();
-        final outside =
-            web.document
-                .getElementById('outside')!
-                .attachShadow(web.ShadowRootInit(mode: 'open'))
-              ..appendChild(next);
-        for (final unmount in [false, true]) {
-          (web.document.getElementById('panel-trigger') as web.HTMLElement)
-              .click();
+    for (final returnFocus in [true, false]) {
+      testClient(
+        'dialog focus targets work on close and unmount (drawer=$drawer, return=$returnFocus)',
+        (tester) async {
+          final c = DrawerController<void, void>();
+          final next = web.HTMLButtonElement();
+          final initial = PopupFocusTarget.resolve(
+            () => web.document.getElementById('editor') as web.HTMLElement?,
+          );
+          final destination = PopupFocusTarget.element(next);
+          var visible = true;
+          late void Function() remove;
+          Component content(void _) => div([
+            button([.text('First')]),
+            input(id: 'editor'),
+          ]);
+          tester.pumpComponent(
+            StatefulBuilder(
+              builder: (_, setState) {
+                remove = () => setState(() => visible = false);
+                return div([
+                  div(id: 'outside', []),
+                  if (visible && drawer)
+                    SdkDrawer<void, void>(
+                      id: 'panel',
+                      title: 'Preview',
+                      trigger: 'Open',
+                      controller: c,
+                      content: content,
+                      focusPanelOnOpen: true,
+                      initialFocusTarget: initial,
+                      returnFocus: returnFocus,
+                      finalFocusTarget: destination,
+                    )
+                  else if (visible)
+                    SdkDialog<void, void>(
+                      id: 'panel',
+                      title: 'Preview',
+                      trigger: 'Open',
+                      controller: c,
+                      content: content,
+                      focusPanelOnOpen: true,
+                      initialFocusTarget: initial,
+                      returnFocus: returnFocus,
+                      finalFocusTarget: destination,
+                    ),
+                ]);
+              },
+            ),
+          );
           await pumpEventQueue();
-          expect(web.document.activeElement?.id, 'editor');
-          if (unmount) {
-            remove();
-          } else {
-            c.close();
+          final outside =
+              web.document
+                  .getElementById('outside')!
+                  .attachShadow(web.ShadowRootInit(mode: 'open'))
+                ..appendChild(next);
+          for (final unmount in [false, true]) {
+            (web.document.getElementById('panel-trigger') as web.HTMLElement)
+                .click();
+            await pumpEventQueue();
+            expect(web.document.activeElement?.id, 'editor');
+            if (unmount) {
+              remove();
+            } else {
+              c.close();
+            }
+            await pumpEventQueue();
+            expect(outside.activeElement, returnFocus ? next : isNull);
           }
-          await pumpEventQueue();
-          expect(outside.activeElement, next);
-        }
-      },
-    );
+        },
+      );
+    }
   }
   for (final controlled in [false, true]) {
     testClient(

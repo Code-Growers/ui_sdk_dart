@@ -45,6 +45,7 @@ class SdkDialog<P, R> extends StatefulWidget {
     this.persistentContent,
     this.initialFocus,
     this.focusPanelOnOpen = false,
+    this.returnFocus = true,
     this.finalFocus,
     this.onOpenChangeComplete,
   }) : modal = modal ?? !trapFocus;
@@ -65,6 +66,9 @@ class SdkDialog<P, R> extends StatefulWidget {
 
   /// Focus the panel itself when no initial focus node is supplied.
   final bool focusPanelOnOpen;
+
+  /// Whether the SDK restores focus after dismissal or removal.
+  final bool returnFocus;
   final String title, closeLabel;
   final String? trigger, triggerShortcut;
   final String? description;
@@ -338,7 +342,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         bool canRestore() =>
             hadFocus && (order == null || order == PopupFocusOrder.current);
         void restore() {
-          if (!mounted || !canRestore()) return;
+          if (!mounted || !widget.returnFocus || !canRestore()) return;
           if (revision != transition ||
               c.isOpen ||
               openingOrder != PopupFocusOrder.current)
@@ -531,7 +535,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     final restore = contentFocus.hasFocus;
     entry.remove();
     entry.dispose();
-    if (restoreFocus && restore) {
+    if (widget.returnFocus && restoreFocus && restore) {
       returnPopupFocus(
         [widget.finalFocus],
         path: returnPath,

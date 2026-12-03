@@ -29,6 +29,7 @@ class SdkDrawer<P, R> extends StatefulWidget {
     this.persistentContent,
     this.initialFocus,
     this.focusPanelOnOpen = false,
+    this.returnFocus = true,
     this.finalFocus,
 
     this.onOpenChangeComplete,
@@ -43,6 +44,9 @@ class SdkDrawer<P, R> extends StatefulWidget {
   final WidgetBuilder? persistentContent;
   final FocusNode? initialFocus, finalFocus;
   final bool focusPanelOnOpen;
+
+  /// Whether the SDK restores focus after dismissal or removal.
+  final bool returnFocus;
   final double? maxExtent;
   final void Function(bool)? onOpenChangeComplete;
   final P? payload;
@@ -125,6 +129,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
       persistentContent: widget.persistentContent,
       initialFocus: widget.initialFocus,
       focusPanelOnOpen: widget.focusPanelOnOpen,
+      returnFocus: widget.returnFocus,
       finalFocus: widget.finalFocus,
 
       modal: modal,

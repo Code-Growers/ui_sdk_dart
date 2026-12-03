@@ -7,6 +7,73 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final family in ['dialog', 'nonmodal dialog', 'drawer']) {
+    testWidgets('$family can skip focus return on close and removal', (
+      tester,
+    ) async {
+      final owner = DrawerController<void, void>(controlledOpen: false);
+      final destination = FocusNode(), editor = FocusNode();
+      addTearDown(destination.dispose);
+      addTearDown(editor.dispose);
+      var visible = true, returnFocus = true;
+      late StateSetter rebuild;
+      Widget content(void _) =>
+          Focus(focusNode: editor, child: const Text('Editor'));
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => StatefulBuilder(
+              builder: (_, setState) {
+                rebuild = setState;
+                return Column(
+                  children: [
+                    Focus(
+                      focusNode: destination,
+                      child: const Text('Destination'),
+                    ),
+                    if (visible && family == 'drawer')
+                      SdkDrawer<void, void>(
+                        trigger: 'Open',
+                        controller: owner,
+                        title: 'Preview',
+                        initialFocus: editor,
+                        finalFocus: destination,
+                        returnFocus: returnFocus,
+                        content: content,
+                      )
+                    else if (visible)
+                      SdkDialog<void, void>(
+                        controller: owner,
+                        title: 'Preview',
+                        modal: family == 'dialog',
+                        initialFocus: editor,
+                        finalFocus: destination,
+                        returnFocus: returnFocus,
+                        content: content,
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      for (final remove in [false, true]) {
+        owner.syncOpen(true);
+        await tester.pumpAndSettle();
+        expect(editor.hasPrimaryFocus, isTrue);
+        if (remove) {
+          rebuild(() => visible = false);
+        } else {
+          owner.syncOpen(false);
+          rebuild(() => returnFocus = false);
+        }
+        await tester.pumpAndSettle();
+        expect(destination.hasPrimaryFocus, isFalse);
+      }
+    });
+  }
   for (final popover in [false, true]) {
     testWidgets(
       'an outside field keeps focus when a nonmodal popup closes (popover=$popover)',

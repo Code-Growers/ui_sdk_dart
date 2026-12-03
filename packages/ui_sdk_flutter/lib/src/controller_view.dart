@@ -1,4 +1,5 @@
 import 'primitive.dart' show SdkObservationScope;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
@@ -19,7 +20,23 @@ class ControllerView<T> extends StatefulWidget {
 
 class _ControllerViewState<T> extends State<ControllerView<T>> {
   ValueObservationBinding<T>? observation;
-  void refresh() => setState(() {});
+  bool refreshQueued = false;
+  void refresh() {
+    // Removing an open popup can notify its overlay while Flutter is
+    // finalizing the tree. Surviving views still need the closed state.
+    if (SchedulerBinding.instance.schedulerPhase !=
+        SchedulerPhase.persistentCallbacks) {
+      setState(() {});
+      return;
+    }
+    if (refreshQueued) return;
+    refreshQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      refreshQueued = false;
+      if (mounted) setState(() {});
+    });
+  }
+
   @override
   void initState() {
     super.initState();

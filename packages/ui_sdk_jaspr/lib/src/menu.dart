@@ -477,7 +477,11 @@ class _Menu extends State<SdkMenu> {
     returnFocus = true;
   }
 
+  int focusRevision = -1;
   void update() {
+    final request = c.focusRevision;
+    final target = request != focusRevision ? c.openingFocus : null;
+    focusRevision = request;
     if (!wasOpen && c.open) resolvePresentation();
     final restore =
         wasOpen &&
@@ -493,10 +497,14 @@ class _Menu extends State<SdkMenu> {
     setState(() {});
     if (kIsWeb)
       context.binding.addPostFrameCallback(() {
-        if (!mounted) return;
+        if (!mounted || c.open && request != c.focusRevision) return;
         position();
+        if (c.open &&
+            (target == MenuFocus.none ||
+                c.active == null && c.openingFocus == MenuFocus.none))
+          return;
         final id = c.open
-            ? c.active == null
+            ? c.active == null || target == MenuFocus.popup
                   ? popupId(c.path.length)
                   : entryId(c.active!)
             : restore

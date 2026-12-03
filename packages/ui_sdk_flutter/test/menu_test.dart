@@ -9,6 +9,55 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a controller can open without taking focus and refocus the same menu',
+    (tester) async {
+      final c = SdkMenuController(const [
+        MenuEntry('one', 'First'),
+        MenuEntry('two', 'Last'),
+      ]);
+      final editor = FocusNode();
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Focus(focusNode: editor, child: const Text('Editor')),
+                  SdkMenu(label: 'Commands', controller: c),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      editor.requestFocus();
+      await tester.pumpAndSettle();
+      final result = c.show(focus: MenuFocus.none);
+      await tester.pumpAndSettle();
+      expect(editor.hasPrimaryFocus, isTrue);
+      expect(c.active, isNull);
+      expect(c.show(focus: MenuFocus.last), same(result));
+      await tester.pumpAndSettle();
+      expect(editor.hasFocus, isFalse);
+      expect(c.active, 'two');
+      c.show(focus: MenuFocus.popup);
+      await tester.pumpAndSettle();
+      expect(c.active, 'two');
+      c.show();
+      await tester.pumpAndSettle();
+      expect(c.active, 'one');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect((await result).reason, MenuReason.escape);
+      await tester.pumpWidget(const SizedBox());
+      editor.dispose();
+      c.dispose();
+    },
+  );
+
+  testWidgets(
     'a menu action settles show and removing the surface settles the next opening',
     (tester) async {
       final c = SdkMenuController(const [MenuEntry('run', 'Run')]);

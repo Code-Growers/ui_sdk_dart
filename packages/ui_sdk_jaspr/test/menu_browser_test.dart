@@ -10,6 +10,45 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'controller focus can stay outside, move to an edge or target the open panel',
+    (tester) async {
+      final c = SdkMenuController(const [
+        MenuEntry('one', 'First'),
+        MenuEntry('two', 'Last'),
+      ], controlledOpen: false);
+      tester.pumpComponent(
+        div([
+          input(id: 'editor'),
+          SdkMenu(id: 'commands', label: 'Commands', controller: c),
+        ]),
+      );
+      await pumpEventQueue();
+      final editor = web.document.getElementById('editor') as web.HTMLElement;
+      editor.focus();
+      final result = c.show(focus: MenuFocus.none);
+      c.syncOpen(true);
+      await pumpEventQueue();
+      expect(web.document.activeElement, editor);
+      expect(c.active, isNull);
+      expect(c.show(focus: MenuFocus.last), same(result));
+      await pumpEventQueue();
+      expect(web.document.activeElement?.id, 'commands-entry-two');
+      c.show(focus: MenuFocus.popup);
+      await pumpEventQueue();
+      expect(web.document.activeElement?.id, 'commands-popup');
+      expect(c.active, 'two');
+      c.show(focus: MenuFocus.none);
+      await pumpEventQueue();
+      expect(web.document.activeElement?.id, 'commands-popup');
+      c.show();
+      await pumpEventQueue();
+      expect(web.document.activeElement?.id, 'commands-entry-one');
+      c.syncOpen(false);
+      await result;
+    },
+  );
+
+  testClient(
     'choosing a menu action and unmounting both settle controller callers',
     (tester) async {
       final c = SdkMenuController(const [MenuEntry('run', 'Run')]);

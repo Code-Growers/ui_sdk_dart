@@ -198,7 +198,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
   }
 
   bool wasOpen = false, sheet = false;
-  int revision = 0;
+  int revision = 0, focusRevision = -1;
   void update() {
     if (!mounted) return;
     if (wasOpen != c.open) {
@@ -208,20 +208,28 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
           widget.onOpenChangeComplete?.call(open);
       });
     }
-    if (c.open && !anchor.isOpen) {
+    final opening = c.open && !anchor.isOpen;
+    if (opening) {
       sheet =
           !widget.contextTrigger &&
           popupPresentsAsSheet(context, widget.presentation);
       anchor.open();
-      if (widget.keepMounted) {
-        retainedOverlay.show();
+      if (widget.keepMounted) retainedOverlay.show();
+    }
+    final request = c.focusRevision;
+    if (c.open &&
+        (opening || request != focusRevision) &&
+        c.openingFocus != MenuFocus.none) {
+      if (widget.keepMounted && opening) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && c.open) popupFocus.requestFocus();
+          if (mounted && c.open && request == c.focusRevision)
+            popupFocus.requestFocus();
         });
       } else {
         popupFocus.requestFocus();
       }
     }
+    focusRevision = request;
     if (!c.open && anchor.isOpen && !closing) {
       anchor.close();
       if (!closing &&
@@ -665,7 +673,6 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     );
     return RawMenuAnchor(
       controller: anchor,
-      childFocusNode: trigger,
       consumeOutsideTaps:
           widget.modality != MenuModality.nonmodal &&
           !(widget.modality == MenuModality.modal && widget.modalGroup != null),

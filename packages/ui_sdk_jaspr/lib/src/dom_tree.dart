@@ -12,15 +12,19 @@ web.Element? elementInTree(web.Node node, String id) {
   };
 }
 
-bool hasTreeFocus(web.Element element) {
-  final root = element.getRootNode();
+web.Element? activeElementInTree(web.Node node) {
+  final root = node.getRootNode();
   return switch (root.nodeType) {
-    9 => (root as web.Document).activeElement == element,
+    9 => (root as web.Document).activeElement,
     _ =>
-      root.isA<web.ShadowRoot>() &&
-          (root as web.ShadowRoot).activeElement == element,
+      root.isA<web.ShadowRoot>()
+          ? (root as web.ShadowRoot).activeElement
+          : null,
   };
 }
+
+bool hasTreeFocus(web.Element element) =>
+    activeElementInTree(element) == element;
 
 web.Element? composedParent(web.Element node) =>
     node.assignedSlot ?? node.parentElement ?? _shadowHost(node);

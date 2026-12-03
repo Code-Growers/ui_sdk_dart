@@ -162,8 +162,10 @@ class TreeController with ControllerNotifications {
         ? const <String>[]
         : _ancestors(_active!).toList();
     for (final key in _loading.keys.toList()) {
-      if (!identical(index.items[key], _items[key]))
+      if (!identical(index.items[key], _items[key])) {
+        if (_stepInto?.parent == key) cancelPendingNavigation();
         _loading.remove(key)!._cancel.complete();
+      }
     }
     _loaded.removeWhere((key) => !identical(index.items[key], _items[key]));
     _failures.removeWhere(
@@ -190,6 +192,8 @@ class TreeController with ControllerNotifications {
     if (!_items.containsKey(_anchor)) _anchor = null;
     _rangeBase = null;
     _repairFocus();
+    if (_stepInto != null && _stepInto?.parent != active)
+      cancelPendingNavigation();
     final added = _knownDeepBranches().difference(previousDeep);
     if (loaded != null || currentArrived || added.isNotEmpty) {
       final accepted = setExpanded(
@@ -202,9 +206,12 @@ class TreeController with ControllerNotifications {
         reason:
             loadReason ?? (added.isEmpty ? TreeReason.imperative : _deepReason),
       );
-      if (!accepted && loaded != null && !isExpanded(loaded))
+      if (!accepted && loaded != null && !isExpanded(loaded)) {
         _deepRoots.remove(loaded);
+        if (_stepInto?.parent == loaded) cancelPendingNavigation();
+      }
     }
+    _enterLoadedChild();
     notifyListeners();
   }
 
@@ -226,9 +233,12 @@ class TreeController with ControllerNotifications {
   void syncExpanded(Iterable<String> values) {
     final next = _ordered(values).where((v) => item(v).branch).toSet();
     _expansionRequest.sync(() {
-      _deepRoots.removeAll(_expanded.difference(next));
+      final closed = _expanded.difference(next);
+      _deepRoots.removeAll(closed);
+      if (closed.contains(_stepInto?.parent)) cancelPendingNavigation();
       _expanded = next;
       _repairFocus();
+      _enterLoadedChild();
       notifyListeners();
     });
   }
@@ -298,6 +308,7 @@ class TreeController with ControllerNotifications {
   Object? loadError(String value) => _failures[value];
 
   void dispose() {
+    cancelPendingNavigation();
     for (final timer in _timers.values) {
       timer.cancel();
     }
@@ -336,6 +347,7 @@ class TreeController with ControllerNotifications {
       if (request.cancelled) return;
       _loading.remove(value);
       _failures[value] = error;
+      if (_stepInto?.parent == value) cancelPendingNavigation();
       notifyListeners();
     }
   }
@@ -562,6 +574,7 @@ class TreeController with ControllerNotifications {
       _deepReason = reason;
     } else {
       _deepRoots.removeAll(keys);
+      if (keys.contains(_stepInto?.parent)) cancelPendingNavigation();
       final cancelled = keys.where(_loading.containsKey).toList();
       for (final key in cancelled) {
         _loading.remove(key)!._cancel.complete();
@@ -583,6 +596,7 @@ class TreeController with ControllerNotifications {
       if (current != null) {
         current._cancel.complete();
         _deepRoots.remove(v);
+        if (_stepInto?.parent == v) cancelPendingNavigation();
         notifyListeners();
         return true;
       }
@@ -721,8 +735,38 @@ class TreeController with ControllerNotifications {
     );
   }
 
+  ({String parent, bool Function()? stillFocused})? _stepInto;
+
+  /// Forget a queued arrow-key move when focus leaves the tree.
+  void cancelPendingNavigation() => _stepInto = null;
+
+  void _enterLoadedChild() {
+    final step = _stepInto;
+    if (step == null) return;
+    final parent = step.parent;
+    if (parent != active || loading(parent) || !isExpanded(parent)) return;
+    final target = item(parent).children!
+        .where((child) => focusableWhenDisabled || !isDisabled(child.value))
+        .firstOrNull;
+    if (target == null) return;
+    cancelPendingNavigation();
+    if (step.stillFocused?.call() == false) return;
+    focus(target.value);
+    onHighlight?.call(target.value, visible.indexOf(target.value));
+    if (automatic && mode == TreeMode.single) {
+      _select(
+        target.value,
+        shift: false,
+        toggle: false,
+        reason: TreeReason.navigation,
+        from: parent,
+      );
+    }
+  }
+
   void focus(String v) {
     if (_active != v && _stops.contains(v)) {
+      cancelPendingNavigation();
       _active = v;
       notifyListeners();
     }
@@ -777,10 +821,13 @@ class TreeController with ControllerNotifications {
     _act(v);
   }
 
+  /// Handles a tree key. When an arrow waits for lazy children, [stillFocused]
+  /// lets the renderer confirm the requesting row still owns focus.
   bool key(
     String key, {
     bool rtl = false,
     bool alt = false,
+    bool Function()? stillFocused,
     bool shift = false,
     bool modifier = false,
     Duration elapsed = Duration.zero,
@@ -812,7 +859,11 @@ class TreeController with ControllerNotifications {
     } else if (key == forward) {
       if (!item(v).branch) return false;
       if (!isExpanded(v)) {
-        toggleBranch(v, reason: TreeReason.navigation);
+        if (loading(v)) {
+          _stepInto = (parent: v, stillFocused: stillFocused);
+        } else {
+          toggleBranch(v, reason: TreeReason.navigation);
+        }
         return true;
       }
       target = item(

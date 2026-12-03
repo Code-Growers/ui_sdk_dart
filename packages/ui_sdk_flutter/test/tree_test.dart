@@ -1,9 +1,44 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'a second forward arrow selects the first lazy child when it arrives',
+    (tester) async {
+      final result = Completer<List<TreeItem>>();
+      late TreeLoadRequest pending;
+      final tree = TreeController(
+        [TreeItem('r', 'Remote', children: [])],
+        automatic: true,
+        loadChildren: (_, request) {
+          pending = request;
+          return result.future;
+        },
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => Center(
+            child: SdkTree(label: 'Files', controller: tree),
+          ),
+        ),
+      );
+      Focus.of(tester.element(find.text('Remote'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      expect(pending.cancelled, false);
+      result.complete([TreeItem('child', 'Child')]);
+      await tester.pumpAndSettle();
+      expect(tree.active, 'child');
+      expect(tree.selected, ['child']);
+      expect(find.text('Child'), findsOneWidget);
+    },
+  );
   testWidgets(
     'Option with an indicator or logical arrow changes the whole subtree',
     (tester) async {

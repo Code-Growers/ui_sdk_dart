@@ -79,11 +79,14 @@ class _TreeState extends State<SdkTree> {
           LogicalKeyboardKey.keyA: 'a',
         }[event.logicalKey] ??
         event.character;
+    final requestingController = controller;
     if (key == null ||
-        !controller.key(
+        !requestingController.key(
           key,
           rtl: Directionality.of(context) == TextDirection.rtl,
           alt: keyboard.isAltPressed,
+          stillFocused: () =>
+              mounted && requestingController == controller && focus.hasFocus,
           shift: keyboard.isShiftPressed,
           modifier: keyboard.isMetaPressed || keyboard.isControlPressed,
           elapsed: clock.elapsed,
@@ -249,7 +252,10 @@ class _TreeState extends State<SdkTree> {
       focusNode: focus,
       canRequestFocus: controller.active != null,
       onKeyEvent: handleKey,
-      onFocusChange: (_) => setState(() {}),
+      onFocusChange: (focused) {
+        if (!focused) controller.cancelPendingNavigation();
+        setState(() {});
+      },
       child: Semantics(
         container: true,
         role: SemanticsRole.list,

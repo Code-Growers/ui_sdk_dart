@@ -4,6 +4,54 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('queued child navigation waits for controlled expansion', () async {
+    final children = Completer<Iterable<TreeItem>>();
+    final c = TreeController(
+      [TreeItem('remote', 'Remote', children: [])],
+      automatic: true,
+      controlledExpansion: true,
+      loadChildren: (_, _) => children.future,
+    );
+    c.key('ArrowRight');
+    c.key('ArrowRight');
+    children.complete([TreeItem('child', 'Child')]);
+    await Future<void>.delayed(Duration.zero);
+    expect(c.active, 'remote');
+    expect(c.selected, isEmpty);
+    c.syncExpanded(['remote']);
+    expect(c.active, 'child');
+    expect(c.selected, ['child']);
+  });
+  test('cancelling a load drops its queued child navigation', () async {
+    var pending = Completer<Iterable<TreeItem>>();
+    final requests = <TreeLoadRequest>[];
+    final c = TreeController(
+      [TreeItem('remote', 'Remote', children: [])],
+      automatic: true,
+      controlledExpansion: true,
+      loadChildren: (_, request) {
+        requests.add(request);
+        return pending.future;
+      },
+    );
+    c.key('ArrowRight');
+    c.key('ArrowRight');
+    expect(requests, hasLength(1));
+    expect(requests.single.cancelled, false);
+    c.toggleBranch('remote');
+    expect(requests.single.cancelled, true);
+    pending.complete([TreeItem('stale', 'Stale')]);
+    pending = Completer<Iterable<TreeItem>>();
+    c.key('ArrowRight');
+    pending.complete([TreeItem('child', 'Child')]);
+    await Future<void>.delayed(Duration.zero);
+    c.syncExpanded(['remote']);
+    expect(c.active, 'remote');
+    expect(c.selected, isEmpty);
+    c.key('ArrowRight');
+    expect(c.active, 'child');
+    expect(c.selected, ['child']);
+  });
   test(
     'recursive expansion opens known loaded branches together and leaves lazy descendants for later',
     () async {

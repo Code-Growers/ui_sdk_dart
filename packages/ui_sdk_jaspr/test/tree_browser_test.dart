@@ -3,12 +3,72 @@ library;
 
 import 'dart:async';
 
+import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final destination in ['stay', 'other row', 'outside']) {
+    testClient(
+      'a second forward arrow waits for lazy children and respects focus ($destination)',
+      (tester) async {
+        final result = Completer<List<TreeItem>>();
+        var loads = 0;
+        final tree = TreeController(
+          [TreeItem('r', 'Remote', children: []), TreeItem('s', 'Sibling')],
+          automatic: true,
+          loadChildren: (_, _) {
+            loads++;
+            return result.future;
+          },
+        );
+        tester.pumpComponent(
+          div([
+            SdkTree(id: 'lazy', label: 'Files', controller: tree),
+            button(id: 'outside', [.text('Elsewhere')]),
+          ]),
+        );
+        await pumpEventQueue();
+        web.HTMLElement el(String id) =>
+            web.document.getElementById(id) as web.HTMLElement;
+        final branch = el('lazy-r');
+        branch.focus();
+        void key(String name) => branch.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: name, bubbles: true, cancelable: true),
+          ),
+        );
+        key('ArrowRight');
+        key('ArrowRight');
+        expect(loads, 1);
+        expect(tree.loading('r'), true);
+        if (destination == 'outside') {
+          el('outside').focus();
+        } else if (destination == 'other row') {
+          key('ArrowDown');
+        }
+        await pumpEventQueue();
+        result.complete([TreeItem('c', 'Child')]);
+        await pumpEventQueue();
+        expect(tree.expanded, ['r']);
+        final wanted = switch (destination) {
+          'stay' => 'lazy-c',
+          'other row' => 'lazy-s',
+          _ => 'outside',
+        };
+        expect(web.document.activeElement, el(wanted));
+        expect(tree.selected, switch (destination) {
+          'stay' => ['c'],
+          'other row' => ['s'],
+          _ => <String>[],
+        });
+      },
+    );
+  }
+
   testClient(
     'Alt and the logical arrow or indicator expand and collapse the focused subtree',
     (tester) async {

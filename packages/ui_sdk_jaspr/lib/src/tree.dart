@@ -1,4 +1,5 @@
 import 'disclosure_panel.dart';
+import 'dom_tree.dart' show activeElementInTree, elementInTree, hasTreeFocus;
 import 'dom_observation.dart'
     show observationRootName, nativeObservationSections;
 import 'virtual_list.dart';
@@ -39,22 +40,29 @@ class _TreeState extends State<SdkTree> {
   TreeController get c => component.controller;
   String id(String v) => '${component.id}-${Uri.encodeComponent(v)}';
   void focus() {
-    final active = c.active;
-    if (active != null)
-      (web.document.getElementById(id(active)) as web.HTMLElement?)?.focus();
+    final active = c.active, root = observationRoot.currentNode;
+    if (active != null && root != null)
+      (elementInTree(root, id(active)) as web.HTMLElement?)?.focus();
   }
 
-  void restoreCollapsedFocus() {
+  void syncActiveFocus() {
     if (!kIsWeb) return;
-    final element = web.document.activeElement;
-    final root = web.document.getElementById(component.id);
-    if (element == null || root == null || !root.contains(element)) return;
-    if (element.getAttribute('role') != 'treeitem') return;
-    if (c.visible.any((value) => id(value) == element.id)) return;
+    final root = observationRoot.currentNode;
+    if (root == null) return;
+    final element = activeElementInTree(root);
+    final active = c.active;
+    if (element == null ||
+        active == null ||
+        element.id == id(active) ||
+        element.getAttribute('role') != 'treeitem' ||
+        element.closest('[role=tree]') != root)
+      return;
     context.binding.addPostFrameCallback(() {
-      if (mounted &&
-          (web.document.activeElement == web.document.body ||
-              web.document.activeElement == element))
+      if (!mounted) return;
+      final now = activeElementInTree(root);
+      if (now == element ||
+          !element.isConnected &&
+              (now == null || now == root.ownerDocument?.body))
         focus();
     });
   }
@@ -63,7 +71,7 @@ class _TreeState extends State<SdkTree> {
   void initState() {
     super.initState();
     if (component.viewportExtent != null) window = TreeWindow(c);
-    c.addListener(restoreCollapsedFocus);
+    c.addListener(syncActiveFocus);
   }
 
   @override
@@ -75,15 +83,15 @@ class _TreeState extends State<SdkTree> {
       window = component.viewportExtent == null ? null : TreeWindow(c);
     }
     if (old.controller != c) {
-      old.controller.removeListener(restoreCollapsedFocus);
-      c.addListener(restoreCollapsedFocus);
+      old.controller.removeListener(syncActiveFocus);
+      c.addListener(syncActiveFocus);
     }
   }
 
   @override
   void dispose() {
     window?.dispose();
-    c.removeListener(restoreCollapsedFocus);
+    c.removeListener(syncActiveFocus);
     super.dispose();
   }
 
@@ -118,13 +126,17 @@ class _TreeState extends State<SdkTree> {
       },
       events: {
         'focus': (_) => c.focus(v),
+        'blur': (_) => c.cancelPendingNavigation(),
         'keydown': (e) {
           final k = e as web.KeyboardEvent;
           if (k.defaultPrevented || k.isComposing) return;
           final root = k.currentTarget as web.HTMLElement;
-          if (c.key(
+          final requestingController = c;
+          if (requestingController.key(
             k.key,
             alt: k.altKey,
+            stillFocused: () =>
+                mounted && requestingController == c && hasTreeFocus(root),
             shift: k.shiftKey,
             modifier: k.ctrlKey || k.metaKey,
             rtl: web.window.getComputedStyle(root).direction == 'rtl',
@@ -132,7 +144,6 @@ class _TreeState extends State<SdkTree> {
           )) {
             k.preventDefault();
             k.stopPropagation();
-            context.binding.addPostFrameCallback(focus);
           }
         },
       },

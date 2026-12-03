@@ -6,6 +6,7 @@ import 'dom_observation.dart'
 import 'observation_names.dart'
     show observationRootName, primitiveObservationName;
 import 'popup_geometry.dart';
+import 'popup_focus.dart';
 import 'dialog_layer.dart';
 import 'dom_tree.dart';
 import 'portal.dart';
@@ -235,16 +236,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                       .closest('[data-popover-owner]')
                       ?.getAttribute('data-popover-owner') ==
                   component.id);
-  static const focusable =
-      'button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])';
-  List<web.HTMLElement> get stops {
-    final found = panel?.querySelectorAll(focusable);
-    return [
-      if (found != null)
-        for (int i = 0; i < found.length; i++)
-          if ((found.item(i) as web.HTMLElement).getClientRects().length > 0)
-            found.item(i) as web.HTMLElement,
-    ];
+  web.HTMLElement? get firstStop {
+    final el = panel;
+    return el == null ? null : popupTabStops(el).firstOrNull;
   }
 
   final input = InputSource();
@@ -368,7 +362,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       );
       if (focus == PopoverFocus.auto) {
         final target = selector == null
-            ? stops.firstOrNull
+            ? firstStop
             : el.querySelector(selector) as web.HTMLElement?;
         (target ?? el).focus();
       } else if (focus == PopoverFocus.content) {
@@ -500,7 +494,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       return;
     }
     if (modal || component.trapFocus) {
-      (stops.firstOrNull ?? panel)?.focus();
+      (firstStop ?? panel)?.focus();
     } else {
       InputSource.run(event, () => c.close(reason: PopupReason.focusOut));
     }
@@ -541,19 +535,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       InputSource.run(e, () => c.close(reason: PopupReason.escapeKey));
     }
     if (e.key == 'Tab' && (modal || component.trapFocus)) {
-      final s = stops;
-      if (s.isEmpty) {
-        e.preventDefault();
-        panel?.focus();
-      } else if (e.shiftKey &&
-          (web.document.activeElement == s.first ||
-              web.document.activeElement == panel)) {
-        e.preventDefault();
-        s.last.focus();
-      } else if (!e.shiftKey && web.document.activeElement == s.last) {
-        e.preventDefault();
-        s.first.focus();
-      }
+      final el = panel;
+      if (el != null) trapPopupTab(e, el);
     }
   }).toJS;
   late final layout = ((web.Event _) {
@@ -751,12 +734,12 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           if (w._href != null)
             'keydown': (event) {
               final e = event as web.KeyboardEvent;
-              if (c.isOpen &&
-                  e.key == 'Tab' &&
-                  !e.shiftKey &&
-                  stops.isNotEmpty) {
-                e.preventDefault();
-                stops.first.focus();
+              if (c.isOpen && e.key == 'Tab' && !e.shiftKey) {
+                final target = firstStop;
+                if (target != null) {
+                  e.preventDefault();
+                  target.focus();
+                }
               }
             },
         },

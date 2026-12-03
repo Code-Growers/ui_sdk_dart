@@ -76,23 +76,11 @@ _RadioGroup? _radioGroup(web.HTMLElement node) {
       : null;
 }
 
-void trapDialogTab(web.KeyboardEvent event, web.HTMLDialogElement dialog) {
-  if (event.key != 'Tab' ||
-      event.defaultPrevented ||
-      event.isComposing ||
-      event.ctrlKey ||
-      event.altKey ||
-      event.metaKey)
-    return;
-  var active = dialog.ownerDocument?.activeElement;
-  while (active?.shadowRoot?.activeElement != null) {
-    active = active!.shadowRoot!.activeElement;
-  }
-  if (active == null ||
-      composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=
-          dialog)
-    return;
-  final candidates = _ordered(_children(dialog.children));
+List<web.HTMLElement> popupTabStops(
+  web.HTMLElement panel, {
+  web.Element? active,
+}) {
+  final candidates = _ordered(_children(panel.children));
   // A named radio group contributes one stop in each form and tree.
   final radios = <_RadioGroup, web.HTMLElement>{};
   for (final node in candidates) {
@@ -103,21 +91,40 @@ void trapDialogTab(web.KeyboardEvent event, web.HTMLDialogElement dialog) {
             (node as web.HTMLInputElement).checked))
       radios[group] = node;
   }
-  final stops = [
+  return [
     for (final node in candidates)
       if ((radios[_radioGroup(node)] ?? node) == node) node,
   ];
+}
+
+void trapPopupTab(web.KeyboardEvent event, web.HTMLElement panel) {
+  if (event.key != 'Tab' ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey)
+    return;
+  var active = panel.ownerDocument?.activeElement;
+  while (active?.shadowRoot?.activeElement != null) {
+    active = active!.shadowRoot!.activeElement;
+  }
+  if (active == null ||
+      composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=
+          panel)
+    return;
+  final stops = popupTabStops(panel, active: active);
   final index = stops.indexWhere((node) => node == active);
   final backwards = event.shiftKey;
   final next = stops.isEmpty
-      ? dialog
+      ? panel
       : index < 0
       ? (backwards ? stops.last : stops.first)
       : stops[(index + (backwards ? -1 : 1)) % stops.length];
   // Leave native traversal between ordinary stops, including embedded frames.
   final edge = backwards ? index <= 0 : index == stops.length - 1;
   if (!edge &&
-      active != dialog &&
+      active != panel &&
       (active as web.HTMLElement).tabIndex <= 0 &&
       next.tabIndex <= 0 &&
       !next.matches('input[type=radio]'))

@@ -11,6 +11,83 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final modal in [false, true]) {
+    testClient(
+      'trapped popover follows positive tab order and wraps at a shadow button (modal=$modal)',
+      (tester) async {
+        final c = PopoverController<void, void>();
+        tester.pumpComponent(
+          div([
+            button(
+              id: 'outside',
+              attributes: {'tabindex': '2'},
+              [.text('Outside')],
+            ),
+            SdkPopover<void, void>(
+              id: 'trap',
+              label: 'Options',
+              trigger: 'Open',
+              controller: c,
+              trapFocus: true,
+              modal: modal,
+              content: (_) => div([
+                button(
+                  id: 'third',
+                  attributes: {'tabindex': '3'},
+                  [.text('Third')],
+                ),
+                button(
+                  id: 'first',
+                  attributes: {'tabindex': '1'},
+                  [.text('First')],
+                ),
+                button(id: 'disabled', disabled: true, [.text('Disabled')]),
+                div(id: 'shadow-host', []),
+              ]),
+            ),
+          ]),
+        );
+        c.open();
+        await pumpEventQueue();
+        web.HTMLElement el(String id) =>
+            web.document.getElementById(id) as web.HTMLElement;
+        final panel = el('trap');
+        final root = el('shadow-host')
+            .attachShadow(web.ShadowRootInit(mode: 'open'));
+        final shadow = web.HTMLButtonElement()..textContent = 'Shadow button';
+        root.appendChild(shadow);
+        expect(web.document.activeElement, el('first'));
+        bool tab(web.HTMLElement from, {bool back = false}) {
+          final e = web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(
+              key: 'Tab',
+              shiftKey: back,
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+            ),
+          );
+          from.dispatchEvent(e);
+          return e.defaultPrevented;
+        }
+
+        expect(tab(el('first')), true);
+        expect(web.document.activeElement, el('third'));
+        expect(tab(el('third')), true);
+        expect(root.activeElement, shadow);
+        expect(tab(shadow), true);
+        expect(web.document.activeElement, el('first'));
+        expect(tab(el('first'), back: true), true);
+        expect(root.activeElement, shadow);
+        panel.focus();
+        expect(tab(panel, back: true), true);
+        expect(root.activeElement, shadow);
+        c.close();
+      },
+    );
+  }
+
   for (final onTrigger in [false, true]) {
     testClient(
       'Escape closes the nested popover before its dialog (on trigger=$onTrigger)',

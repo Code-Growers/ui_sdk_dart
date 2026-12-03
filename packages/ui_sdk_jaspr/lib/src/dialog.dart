@@ -4,7 +4,7 @@ import 'dom_observation.dart'
 import 'observation_names.dart' show primitiveObservationName;
 import 'portal.dart';
 import 'dialog_layer.dart';
-import 'dialog_focus.dart';
+import 'popup_focus.dart';
 import 'dom_tree.dart';
 import 'document_scroll_lock.dart';
 import 'viewport.dart' show PopupKeyboardViewport;
@@ -568,7 +568,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               ),
             if (component.trapFocus && !component.modal && !c.alert && c.isOpen)
               'keydown': (event) =>
-                  trapDialogTab(event as web.KeyboardEvent, element!),
+                  trapPopupTab(event as web.KeyboardEvent, element!),
             'cancel': (e) {
               e.preventDefault();
               InputSource.run(e, () => c.close(reason: PopupReason.escapeKey));

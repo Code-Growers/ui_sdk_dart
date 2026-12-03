@@ -421,8 +421,9 @@ class _ComboboxState extends State<SdkCombobox> {
   }
 
   Widget option(SelectOption o) {
+    final all = o is SelectAllOption ? o : null;
     final active = c.active == o.value,
-        selected = c.selected.contains(o.value),
+        selected = all?.checked ?? c.selected.contains(o.value),
         enabled = !c.blocked(o);
     void choose() {
       c.choose(o.value);
@@ -434,6 +435,8 @@ class _ComboboxState extends State<SdkCombobox> {
       active: c.isOpen && active,
       child: Semantics(
         selected: selected,
+        checked: all?.checked,
+        mixed: all?.indeterminate,
         enabled: enabled,
         label: o.label,
         onTap: enabled ? choose : null,
@@ -596,7 +599,7 @@ class _ComboboxState extends State<SdkCombobox> {
                             ),
                           if (c.multiple && modal && c.isOpen) removalStatus(),
                           if (widget.header case final header?) header,
-                          ...renderOptionGroups(c.visible, option),
+                          ...renderOptionGroups(c.listRows, option),
                           if (c.status == AsyncOptionsStatus.idle &&
                               c.visible.isEmpty &&
                               widget.empty != null)

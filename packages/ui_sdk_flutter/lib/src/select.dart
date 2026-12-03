@@ -130,7 +130,7 @@ class _SelectState extends State<SdkSelect> {
     }
     syncOverlay();
     if (optionKeys.isNotEmpty) {
-      final visible = c.visible.map((option) => option.value).toSet();
+      final visible = c.listRows.map((option) => option.value).toSet();
       optionKeys.removeWhere((value, _) => !visible.contains(value));
     }
     if (c.isOpen && realListFocus && focusedOption != c.active)
@@ -351,7 +351,8 @@ class _SelectState extends State<SdkSelect> {
   Widget option(SelectOption item) {
     void choose() => update(() => c.choose(item.value));
     final active = item.value == c.active;
-    final selected = c.isSelected(item.value);
+    final all = item is SelectAllOption ? item : null;
+    final selected = all?.checked ?? c.isSelected(item.value);
     final content = widget.optionBuilder(item, active, selected);
     return ListOptionReveal(
       key: ValueKey(item.value),
@@ -364,6 +365,8 @@ class _SelectState extends State<SdkSelect> {
         child: Semantics(
           button: true,
           selected: selected,
+          checked: all?.checked,
+          mixed: all?.indeterminate,
           enabled: !item.disabled,
           onTap: item.disabled ? null : choose,
           child: GestureDetector(
@@ -521,7 +524,7 @@ class _SelectState extends State<SdkSelect> {
                               ),
                             ),
                           ),
-                        ...renderOptionGroups(c.visible, option),
+                        ...renderOptionGroups(c.listRows, option),
                         if (c.status == AsyncOptionsStatus.idle &&
                             c.visible.isEmpty &&
                             widget.empty != null)

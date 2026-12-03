@@ -1,12 +1,80 @@
 import 'package:flutter/widgets.dart';
 
-import 'dart:ui' show PointerDeviceKind;
+import 'dart:ui' show CheckedState, PointerDeviceKind;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final combo in [false, true]) {
+    testWidgets(
+      'group and list select-all rows expose mixed and checked semantics (combobox=$combo)',
+      (tester) async {
+        const items = [
+          SelectOption('a', 'Almond', group: 'Nuts'),
+          SelectOption('b', 'Brazil', group: 'Nuts'),
+          SelectOption('k', 'Kiwi'),
+        ];
+        final select = SelectController(
+          items,
+          multiple: true,
+          initialValues: ['b'],
+          selectAllLabel: 'All matches',
+          groupSelectAllLabel: (s) => 'All $s',
+        );
+        final box = ComboboxController(
+          items,
+          multiple: true,
+          initial: ['b'],
+          selectAllLabel: 'All matches',
+          groupSelectAllLabel: (s) => 'All $s',
+        );
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xff333333),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Align(
+                child: combo
+                    ? SdkCombobox(label: 'Choices', controller: box)
+                    : SdkSelect(
+                        label: 'Choices',
+                        controller: select,
+                        triggerBuilder: (_, _, _) => const Text('Choose'),
+                        optionBuilder: (o, _, _) => Text(o.label),
+                      ),
+              ),
+            ),
+          ),
+        );
+        if (combo) {
+          box.show();
+        } else {
+          select.open();
+        }
+        await tester.pumpAndSettle();
+        CheckedState state(String label) => find.semantics
+            .byLabel(label)
+            .evaluate()
+            .single
+            .flagsCollection
+            .isChecked;
+        expect(state('All Nuts'), CheckedState.mixed);
+        await tester.tap(find.text('All Nuts'));
+        await tester.pumpAndSettle();
+        expect(state('All Nuts'), CheckedState.isTrue);
+        expect(state('All matches'), CheckedState.mixed);
+        await tester.tap(find.text('All matches'));
+        await tester.pumpAndSettle();
+        expect(state('All matches'), CheckedState.isTrue);
+        await tester.tap(find.text('All Nuts'));
+        await tester.pumpAndSettle();
+        expect(combo ? box.selected : select.selectedValues, ['k']);
+        expect(state('All Nuts'), CheckedState.isFalse);
+      },
+    );
+  }
+
   for (final virtual in [false, true]) {
     testWidgets(
       'Select reveals highlights without moving its page (virtual=$virtual)',

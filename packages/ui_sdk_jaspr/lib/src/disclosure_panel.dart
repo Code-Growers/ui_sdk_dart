@@ -34,13 +34,14 @@ class DisclosurePanel extends StatefulComponent {
     required this.builder,
     this.attributes = const {},
     this.onReveal,
+    this.focusTrigger,
     this.onComplete,
   });
   final String id, slot;
   final bool open, keepMounted, hiddenUntilFound;
   final Component Function() builder;
   final Map<String, String> attributes;
-  final void Function()? onReveal;
+  final void Function()? onReveal, focusTrigger;
   final void Function(bool)? onComplete;
   @override
   State<DisclosurePanel> createState() => _PanelState();
@@ -69,6 +70,10 @@ class _PanelState extends State<DisclosurePanel> {
     exitSize = null;
     previousContent = null;
     if (!component.open && panel != null) {
+      if (panel.matches(':focus-within') ||
+          panel.contains(panel.ownerDocument?.activeElement)) {
+        component.focusTrigger?.call();
+      }
       final style = web.window.getComputedStyle(panel);
       exitSize = (height: style.height, width: style.width);
       previousContent = (height: panel.scrollHeight, width: panel.scrollWidth);

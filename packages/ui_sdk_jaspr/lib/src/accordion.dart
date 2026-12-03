@@ -54,11 +54,13 @@ class _AccordionState extends State<SdkAccordion>
   @override
   web.HTMLElement? get fieldsetControl => node.currentNode;
   AccordionController get controller => component.controller;
-  void focusItem(String value) {
+  void focusItem(String value, {bool preventScroll = false}) {
     if (kIsWeb)
       (web.document.getElementById(
         '${component.id}-${Uri.encodeComponent(value)}-trigger',
-      ) as web.HTMLElement?)?.focus();
+      ) as web.HTMLElement?)?.focus(
+        web.FocusOptions(preventScroll: preventScroll),
+      );
   }
 
   @override
@@ -143,6 +145,7 @@ class _AccordionState extends State<SdkAccordion>
             'role': 'region',
             'aria-labelledby': '$stem-trigger',
           },
+          focusTrigger: () => focusItem(value, preventScroll: true),
           onReveal: () =>
               controller.open(value, reason: AccordionReason.findInPage),
           onComplete: (open) =>

@@ -9,6 +9,63 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final accordion in [false, true]) {
+    testClient(
+      'closing a panel restores focus only from its contents (accordion=$accordion)',
+      (tester) async {
+        final section = AccordionController(['a'], initial: ['a']);
+        final collapse = CollapsibleController();
+        final content = button(id: 'nested', [.text('Inside')]);
+        tester.pumpComponent(
+          div([
+            button(id: 'outside', [.text('Outside')]),
+            if (accordion)
+              SdkAccordion(
+                id: 'fold',
+                controller: section,
+                triggerBuilder: (_, _) => .text('Details'),
+                panelBuilder: (_) => content,
+              )
+            else
+              SdkCollapsible(
+                id: 'fold',
+                defaultOpen: true,
+                controller: collapse,
+                trigger: .text('Details'),
+                content: content,
+              ),
+          ]),
+        );
+        await pumpEventQueue();
+        final trigger = web.document.querySelector('[aria-expanded]')!;
+        final outside =
+            web.document.getElementById('outside') as web.HTMLElement;
+        (web.document.getElementById('nested') as web.HTMLElement).focus();
+        if (accordion) {
+          section.close('a');
+        } else {
+          collapse.close();
+        }
+        await pumpEventQueue();
+        expect(web.document.activeElement, trigger);
+        if (accordion) {
+          section.open('a');
+        } else {
+          collapse.open();
+        }
+        await pumpEventQueue();
+        outside.focus();
+        if (accordion) {
+          section.close('a');
+        } else {
+          collapse.close();
+        }
+        await pumpEventQueue();
+        expect(web.document.activeElement, outside);
+      },
+    );
+  }
+
   testClient(
     'fragment navigation restores a vetoed panel and reveals an accepted match',
     (tester) async {

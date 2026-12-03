@@ -3,6 +3,7 @@ import 'button_element.dart';
 import 'fieldset_state.dart';
 export 'check_controls.dart';
 import 'primitive.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -163,6 +164,9 @@ class _Collapsible extends State<SdkCollapsible>
               hiddenUntilFound: w.hiddenUntilFound,
               attributes: {if (root.disabled) 'data-disabled': ''},
               onComplete: w.onOpenChangeComplete,
+              focusTrigger: () => node.currentNode?.focus(
+                web.FocusOptions(preventScroll: true),
+              ),
               onReveal: () => instance.api.setOpen(
                 true,
                 reason: DisclosureReason.findInPage,

@@ -8,11 +8,13 @@ class DisclosurePanel extends StatefulWidget {
     required this.duration,
     required this.builder,
     this.onComplete,
+    this.focusTrigger,
   });
   final bool open, keepMounted;
   final Duration duration;
   final WidgetBuilder builder;
   final ValueChanged<bool>? onComplete;
+  final VoidCallback? focusTrigger;
   @override
   State<DisclosurePanel> createState() => _Panel();
 }
@@ -24,13 +26,17 @@ class _Panel extends State<DisclosurePanel>
     value: widget.open ? 1 : 0,
     duration: widget.duration,
   );
+  final panelFocus = FocusNode();
   int revision = 0;
 
   @override
   void didUpdateWidget(DisclosurePanel old) {
     super.didUpdateWidget(old);
     animation.duration = widget.duration;
-    if (old.open != widget.open) animate(++revision);
+    if (old.open != widget.open) {
+      if (!widget.open && panelFocus.hasFocus) widget.focusTrigger?.call();
+      animate(++revision);
+    }
   }
 
   Future<void> animate(int current) async {
@@ -47,6 +53,7 @@ class _Panel extends State<DisclosurePanel>
 
   @override
   void dispose() {
+    panelFocus.dispose();
     animation.dispose();
     super.dispose();
   }
@@ -61,8 +68,11 @@ class _Panel extends State<DisclosurePanel>
         sizeFactor: animation,
         child: TickerMode(
           enabled: !hidden,
-          child: ExcludeFocus(
-            excluding: !widget.open,
+          child: Focus(
+            focusNode: panelFocus,
+            canRequestFocus: false,
+            includeSemantics: false,
+            descendantsAreFocusable: widget.open,
             child: IgnorePointer(
               ignoring: !widget.open,
               child: ExcludeSemantics(

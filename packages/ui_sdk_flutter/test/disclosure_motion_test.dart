@@ -3,6 +3,69 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  for (final accordion in [false, true]) {
+    testWidgets(
+      'closing a panel restores focus only from its contents (accordion=$accordion)',
+      (tester) async {
+        final section = AccordionController(['a'], initial: ['a']);
+        final collapse = CollapsibleController();
+        final inside = FocusNode(), outside = FocusNode();
+        addTearDown(inside.dispose);
+        addTearDown(outside.dispose);
+        final content = Focus(focusNode: inside, child: const Text('Inside'));
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Column(
+              children: [
+                Focus(focusNode: outside, child: const Text('Outside')),
+                if (accordion)
+                  SdkAccordion(
+                    controller: section,
+                    triggerBuilder: (_, _) => const Text('Details'),
+                    panelBuilder: (_) => content,
+                  )
+                else
+                  SdkCollapsible(
+                    controller: collapse,
+                    defaultOpen: true,
+                    trigger: const Text('Details'),
+                    content: content,
+                  ),
+              ],
+            ),
+          ),
+        );
+        final trigger = Focus.of(tester.element(find.text('Details')));
+        inside.requestFocus();
+        await tester.pump();
+        expect(inside.hasPrimaryFocus, true);
+        if (accordion) {
+          section.close('a');
+        } else {
+          collapse.close();
+        }
+        await tester.pumpAndSettle();
+        expect(trigger.hasPrimaryFocus, true);
+        if (accordion) {
+          section.open('a');
+        } else {
+          collapse.open();
+        }
+        await tester.pumpAndSettle();
+        outside.requestFocus();
+        await tester.pump();
+        if (accordion) {
+          section.close('a');
+        } else {
+          collapse.close();
+        }
+        await tester.pumpAndSettle();
+        expect(outside.hasPrimaryFocus, true);
+      },
+    );
+  }
+
   testWidgets(
     'accordion names come from triggers and locked sections stay open',
     (tester) async {

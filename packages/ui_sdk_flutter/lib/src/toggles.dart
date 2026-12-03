@@ -1,8 +1,10 @@
 import 'disclosure_panel.dart';
 export 'check_controls.dart';
 import 'primitive.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
 import 'field.dart' show SdkFieldSet;
 
@@ -143,6 +145,7 @@ class _Collapsible extends State<SdkCollapsible> {
               keepMounted: w.keepMounted,
               duration: w.duration,
               onComplete: w.onOpenChangeComplete,
+              focusTrigger: node.requestFocus,
               builder: (_) => w.content,
             ),
           ],

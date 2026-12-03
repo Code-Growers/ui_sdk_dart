@@ -68,6 +68,7 @@ class SdkCombobox extends StatelessComponent {
     this.requiredMessage = 'Choose an option.',
     this.placeholder,
     this.triggerLabel,
+    this.inputInPopup = false,
     this.clearLabel,
     this.keepClearMounted = false,
     this.announcement,
@@ -98,6 +99,7 @@ class SdkCombobox extends StatelessComponent {
   final String Function(List<String> labels)? formatList;
   final String? name, placeholder, form, triggerLabel, clearLabel;
   final bool keepClearMounted;
+  final bool inputInPopup;
   final bool required;
   final String requiredMessage;
   final String? Function(ListResultsAnnouncement)? announcement;
@@ -109,6 +111,10 @@ class SdkCombobox extends StatelessComponent {
   @override
   Component build(BuildContext context) {
     final c = controller;
+    final popupEditor = inputInPopup && c is ComboboxController;
+    final anchorId = popupEditor ? '$id-trigger' : '$id-input';
+    web.HTMLElement? getTrigger() =>
+        web.document.getElementById('$id-trigger') as web.HTMLElement?;
     bool handle(bool Function() action) {
       final before = c is AutocompleteController ? c.submitRequest : 0;
       final handled = action();
@@ -133,14 +139,17 @@ class SdkCombobox extends StatelessComponent {
       if (c.disabled) return;
       restoringFocus = true;
       try {
-        input?.focus(web.FocusOptions(preventScroll: true));
+        (input ?? (popupEditor ? getTrigger() : null))?.focus(
+          web.FocusOptions(preventScroll: true),
+        );
       } finally {
         restoringFocus = false;
       }
       c.pressTrigger(highlightLast: highlightLast);
     }
 
-    final compactChips = collapseChips && c is ComboboxController && c.multiple;
+    final compactChips =
+        !popupEditor && collapseChips && c is ComboboxController && c.multiple;
     int? visibleChipCount() => compactChips
         ? int.tryParse(
             web.document
@@ -155,7 +164,9 @@ class SdkCombobox extends StatelessComponent {
       final target = web.document.getElementById(
         value == null ? '$id-input' : chipId(value),
       ) as web.HTMLElement?;
-      target?.focus(web.FocusOptions(preventScroll: true));
+      (target ?? (popupEditor ? getTrigger() : null))?.focus(
+        web.FocusOptions(preventScroll: true),
+      );
     }
 
     bool isModal(bool sheet) =>
@@ -163,14 +174,24 @@ class SdkCombobox extends StatelessComponent {
     void leaveField(web.Event event, bool sheet) {
       if (isModal(sheet)) return;
       final next = (event as web.FocusEvent).relatedTarget;
-      if (next != null && next.isA<web.Element>()) {
-        final target = next as web.Element;
-        if (web.document.getElementById(id)?.contains(target) == true ||
-            target
-                    .closest('[data-anchor-owner]')
-                    ?.getAttribute('data-anchor-owner') ==
-                '$id-input')
-          return;
+      bool inside(web.Element target) =>
+          web.document.getElementById(id)?.contains(target) == true ||
+          target
+                  .closest('[data-anchor-owner]')
+                  ?.getAttribute('data-anchor-owner') ==
+              anchorId;
+      if (next != null &&
+          next.isA<web.Element>() &&
+          inside(next as web.Element))
+        return;
+      if (next == null && popupEditor) {
+        // Moving the open editor to a portal can fire blur while its DOM node is detached.
+        scheduleMicrotask(() {
+          final active = web.document.activeElement;
+          if (c.isOpen && (active == null || !inside(active)))
+            c.dismiss(reason: SuggestionReason.focusOut);
+        });
+        return;
       }
       c.dismiss(reason: SuggestionReason.focusOut);
     }
@@ -204,7 +225,8 @@ class SdkCombobox extends StatelessComponent {
           'aria-activedescendant': optionId(v),
         if (!mirror && form != null) 'form': form!,
         if (required) 'aria-required': 'true',
-        if (!mirror && required && !c.hasValue && !c.readOnly) 'required': '',
+        if (!popupEditor && !mirror && required && !c.hasValue && !c.readOnly)
+          'required': '',
         if (c.readOnly) 'readonly': '',
         if (placeholder != null) 'placeholder': placeholder!,
       },
@@ -241,6 +263,7 @@ class SdkCombobox extends StatelessComponent {
           final k = e as web.KeyboardEvent;
           if (k.isComposing) return;
           if (!mirror &&
+              !popupEditor &&
               c is ComboboxController &&
               (k.key == 'ArrowLeft' || k.key == 'ArrowRight')) {
             final input = k.currentTarget as web.HTMLInputElement;
@@ -276,9 +299,62 @@ class SdkCombobox extends StatelessComponent {
         },
       },
     );
+    ComboboxValue currentValue() => (c as ComboboxController).describeValue(
+      maxLabels: maxLabels,
+      getMoreLabel: getMoreLabel,
+      formatList: formatList,
+    );
+    Component buildTrigger(GlobalNodeKey<web.HTMLInputElement> editorKey) {
+      final value = popupEditor ? currentValue() : null;
+      final text = value == null
+          ? triggerLabel!
+          : value.labels.isEmpty
+          ? placeholder ?? triggerLabel ?? label
+          : value.label;
+      return button(
+        id: '$id-trigger',
+        type: ButtonType.button,
+        disabled: c.disabled,
+        attributes: {
+          if (!popupEditor) 'tabindex': '-1',
+          if (popupEditor) 'aria-label': triggerLabel ?? label,
+          if (popupEditor) 'aria-haspopup': 'listbox',
+          'aria-expanded': '${c.isOpen}',
+          if (c.isOpen) 'aria-controls': '$id-list',
+          if (c.readOnly) 'data-readonly': '',
+          if (c.disabled) 'data-disabled': '',
+          if (required) 'data-required': '',
+          c.isOpen ? 'data-open' : 'data-closed': '',
+        },
+        events: {
+          'pointerdown': (event) => event.preventDefault(),
+          'mousedown': (event) => event.preventDefault(),
+          'click': (_) => pressTrigger(editorKey.currentNode),
+          if (c is ComboboxController)
+            'keydown': (event) {
+              final key = (event as web.KeyboardEvent).key;
+              if (c.isOpen || (key != 'ArrowUp' && key != 'ArrowDown')) return;
+              event.preventDefault();
+              pressTrigger(
+                editorKey.currentNode,
+                highlightLast: key == 'ArrowUp',
+              );
+            },
+        },
+        [
+          if (popupEditor && valueBuilder != null)
+            valueBuilder!(value!)
+          else
+            Component.text(text),
+        ],
+      );
+    }
+
     return ControllerView<Object?>(
       controller: c,
       builder: () => _SuggestionForm(
+        id: id,
+        popupEditor: popupEditor,
         removalAnnouncement: removalAnnouncement,
         label: label,
         placeholder: placeholder,
@@ -291,15 +367,8 @@ class SdkCombobox extends StatelessComponent {
           attributes: {'data-suggestions': ''},
           events: {'focusout': (event) => leaveField(event, sheet)},
           [
-            if (valueBuilder case final buildValue?
-                when c is ComboboxController)
-              buildValue(
-                c.describeValue(
-                  maxLabels: maxLabels,
-                  getMoreLabel: getMoreLabel,
-                  formatList: formatList,
-                ),
-              ),
+            if (!popupEditor && c is ComboboxController && valueBuilder != null)
+              valueBuilder!(currentValue()),
             if (c is ComboboxController && c.multiple)
               _ChipToolbar(
                 editor: editorKey,
@@ -370,40 +439,9 @@ class SdkCombobox extends StatelessComponent {
                   ],
                 ),
               ),
-            if (!compactChips)
+            if (!compactChips && !popupEditor)
               editor(false, sheet, pressEditor, key: editorKey),
-            if (triggerLabel case final text?)
-              button(
-                id: '$id-trigger',
-                type: ButtonType.button,
-                disabled: c.disabled,
-                attributes: {
-                  'tabindex': '-1',
-                  'aria-expanded': '${c.isOpen}',
-                  if (c.isOpen) 'aria-controls': '$id-list',
-                  if (c.readOnly) 'data-readonly': '',
-                  if (c.disabled) 'data-disabled': '',
-                  if (required) 'data-required': '',
-                  c.isOpen ? 'data-open' : 'data-closed': '',
-                },
-                events: {
-                  'pointerdown': (event) => event.preventDefault(),
-                  'mousedown': (event) => event.preventDefault(),
-                  'click': (_) => pressTrigger(editorKey.currentNode),
-                  if (c is ComboboxController)
-                    'keydown': (event) {
-                      final key = (event as web.KeyboardEvent).key;
-                      if (c.isOpen || (key != 'ArrowUp' && key != 'ArrowDown'))
-                        return;
-                      event.preventDefault();
-                      pressTrigger(
-                        editorKey.currentNode,
-                        highlightLast: key == 'ArrowUp',
-                      );
-                    },
-                },
-                [Component.text(text)],
-              ),
+            if (popupEditor || triggerLabel != null) buildTrigger(editorKey),
             if (clearLabel != null && (keepClearMounted || c.showClearButton))
               button(
                 id: '$id-clear',
@@ -419,9 +457,9 @@ class SdkCombobox extends StatelessComponent {
                   'click': (_) {
                     if (c.disabled) return;
                     c.pressClear();
-                    editorKey.currentNode?.focus(
-                      web.FocusOptions(preventScroll: true),
-                    );
+                    (editorKey.currentNode ??
+                            (popupEditor ? getTrigger() : null))
+                        ?.focus(web.FocusOptions(preventScroll: true));
                   },
                 },
                 [Component.text(clearLabel!)],
@@ -429,10 +467,12 @@ class SdkCombobox extends StatelessComponent {
             ChoicePopup(
               onOpenChangeComplete: onOpenChangeComplete,
               container: container,
-              anchorId: '$id-input',
+              anchorId: anchorId,
               controlsId: '$id-list',
               activeOptionId: c.active == null ? null : optionId(c.active!),
-              triggerId: triggerLabel == null ? null : '$id-trigger',
+              triggerId: popupEditor || triggerLabel == null
+                  ? null
+                  : '$id-trigger',
               ownerId: id,
               sheet: sheet,
               modality: modality,
@@ -477,7 +517,9 @@ class SdkCombobox extends StatelessComponent {
               arrowPadding: arrowPadding,
               children: [
                 if (header case final head?) head,
-                if (isModal(sheet) && c.isOpen)
+                if (popupEditor)
+                  editor(false, sheet, pressEditor, key: editorKey)
+                else if (isModal(sheet) && c.isOpen)
                   editor(true, sheet, pressEditor, key: mirrorKey),
                 div(
                   id: '$id-list',
@@ -576,6 +618,26 @@ class SdkCombobox extends StatelessComponent {
                 ),
               ],
             ),
+            if (popupEditor)
+              input(
+                id: '$id-validation',
+                type: required ? InputType.text : InputType.hidden,
+                value: c.hasValue ? '1' : '',
+                disabled: c.disabled,
+                attributes: {
+                  if (required && !c.readOnly) 'required': '',
+                  if (form != null) 'form': form!,
+                  'tabindex': '-1',
+                  'aria-hidden': 'true',
+                  'style': 'position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;pointer-events:none',
+                },
+                events: {
+                  'invalid': (event) {
+                    event.preventDefault();
+                    getTrigger()?.focus();
+                  },
+                },
+              ),
             if (name != null && c is ComboboxController)
               for (final v in c.selected)
                 input(
@@ -880,6 +942,8 @@ class _ChipToolbarState extends State<_ChipToolbar> {
 
 class _SuggestionForm extends StatefulComponent {
   const _SuggestionForm({
+    required this.id,
+    required this.popupEditor,
     this.removalAnnouncement,
     required this.label,
     this.placeholder,
@@ -890,7 +954,8 @@ class _SuggestionForm extends StatefulComponent {
     required this.presentation,
   });
   final String? Function(String label)? removalAnnouncement;
-  final String label, requiredMessage;
+  final String id, label, requiredMessage;
+  final bool popupEditor;
   final String? placeholder;
   final bool required;
   final SuggestionsController controller;
@@ -912,6 +977,15 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   (web.HTMLInputElement?, web.HTMLInputElement?, String, int?)? _completion;
   final observation = ValueObservationBinding<Object?>();
   bool wasOpen = false;
+  bool focusOnOpen = false, returnToTrigger = false;
+  web.HTMLElement? get trigger => kIsWeb && component.popupEditor
+      ? web.document.getElementById('${component.id}-trigger')
+            as web.HTMLElement?
+      : null;
+  web.HTMLInputElement? get formControl => component.popupEditor
+      ? web.document.getElementById('${component.id}-validation')
+            as web.HTMLInputElement?
+      : input;
   late bool sheet = component.presentation == PopupPresentation.sheet;
   void announceRemoval(String label) {
     if (!kIsWeb) return;
@@ -923,12 +997,23 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   void syncPresentation() {
     final open = component.controller.isOpen;
     if (open && !wasOpen) sheet = component.presentation.resolvesToSheet;
+    if (kIsWeb && component.popupEditor && wasOpen != open) {
+      focusOnOpen = open;
+      returnToTrigger = !open && web.document.activeElement == input;
+    }
     wasOpen = open;
   }
 
   @override
   void didUpdateComponent(_SuggestionForm old) {
     super.didUpdateComponent(old);
+    if (kIsWeb &&
+        old.popupEditor != component.popupEditor &&
+        component.controller.isOpen) {
+      final active = web.document.activeElement;
+      if (active == input || active == mirrorKey.currentNode)
+        focusOnOpen = true;
+    }
     if (old.controller != component.controller) {
       if (old.controller case final ComboboxController c)
         c.removeChipRemovalListener(announceRemoval);
@@ -992,7 +1077,19 @@ class _SuggestionFormState extends State<_SuggestionForm> {
         }
       }
     }
-    input?.setCustomValidity(
+    if (focusOnOpen && c.isOpen && input?.isConnected == true) {
+      focusOnOpen = false;
+      (mirrorKey.currentNode ?? input)?.focus(
+        web.FocusOptions(preventScroll: true),
+      );
+    } else if (returnToTrigger && !c.isOpen) {
+      returnToTrigger = false;
+      final active = web.document.activeElement;
+      if (active == null || active == web.document.body || active == input) {
+        trigger?.focus(web.FocusOptions(preventScroll: true));
+      }
+    }
+    formControl?.setCustomValidity(
       component.required && !c.hasValue && !c.disabled && !c.readOnly
           ? component.requiredMessage
           : '',
@@ -1000,7 +1097,7 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   }
 
   late final reset = ((web.Event e) {
-    if (e.target != input?.form) return;
+    if (e.target != formControl?.form) return;
     scheduleMicrotask(() {
       if (!mounted || e.defaultPrevented) return;
       final c = component.controller;
@@ -1038,11 +1135,12 @@ class _SuggestionFormState extends State<_SuggestionForm> {
       observation,
       SdkObservationScope.of(context, placement: observation),
       label: component.label,
-      resolvePlaceholder: () =>
-          kIsWeb ? input?.getAttribute('placeholder') : component.placeholder,
-      resolveSecret: () => observationSecret(input),
-      resolveSections: () => nativeObservationSections(input),
-      unavailable: () => kIsWeb && !canUsePopupTrigger(input),
+      resolvePlaceholder: () => kIsWeb && input != null
+          ? input?.getAttribute('placeholder')
+          : component.placeholder,
+      resolveSecret: () => observationSecret(trigger ?? input),
+      resolveSections: () => nativeObservationSections(trigger ?? input),
+      unavailable: () => kIsWeb && !canUsePopupTrigger(trigger ?? input),
     );
     return component.builder(sheet, editorKey, mirrorKey, pressEditor);
   }

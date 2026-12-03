@@ -10,6 +10,88 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final presentation in [
+    PopupPresentation.popover,
+    PopupPresentation.sheet,
+  ]) {
+    testClient(
+      'a popup editor opens from the tab stop and validates the closed field ($presentation)',
+      (tester) async {
+        final c = ComboboxController(
+          const [SelectOption('a', 'Almond'), SelectOption('b', 'Brazil')],
+          initial: ['b'],
+        );
+        tester.pumpComponent(
+          div([
+            form(id: 'form', []),
+            div(id: 'portal', []),
+            SdkCombobox(
+              id: 'nuts',
+              label: 'Nuts',
+              triggerLabel: 'Choose nuts',
+              form: 'form',
+              name: 'nut',
+              required: true,
+              controller: c,
+              inputInPopup: true,
+              presentation: presentation,
+              container: '#portal',
+              valueBuilder: (selection) => span([
+                .text(selection.label.isEmpty ? 'Choose' : selection.label),
+              ]),
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        final outer =
+            web.document.getElementById('form') as web.HTMLFormElement;
+        final trigger = web.document.getElementById(
+          'nuts-trigger',
+        ) as web.HTMLButtonElement;
+        web.HTMLInputElement? editor() =>
+            web.document.getElementById('nuts-input') as web.HTMLInputElement?;
+        expect(editor(), isNull);
+        expect(trigger.tabIndex, 0);
+        expect(trigger.textContent, 'Brazil');
+        expect(outer.checkValidity(), true);
+        trigger.focus();
+        trigger.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(
+              key: 'ArrowDown',
+              bubbles: true,
+              cancelable: true,
+            ),
+          ),
+        );
+        await pumpEventQueue();
+        expect(web.document.activeElement, editor());
+        expect(editor()!.closest('#portal'), isNotNull);
+        editor()!.value = 'Al';
+        editor()!.dispatchEvent(
+          web.Event('input', web.EventInit(bubbles: true)),
+        );
+        await pumpEventQueue();
+        (web.document.getElementById('nuts-option-a') as web.HTMLElement)
+            .click();
+        await pumpEventQueue();
+        expect(c.isOpen, false);
+        expect(web.document.activeElement, trigger);
+        expect(trigger.textContent, 'Almond');
+        expect((web.FormData(outer).get('nut') as JSString).toDart, 'a');
+        c.clear();
+        await pumpEventQueue();
+        expect(outer.checkValidity(), false);
+        outer.reset();
+        await pumpEventQueue();
+        expect(outer.checkValidity(), true);
+        expect(trigger.textContent, 'Brazil');
+        expect((web.FormData(outer).get('nut') as JSString).toDart, 'b');
+      },
+    );
+  }
+
   for (final portal in [false, true]) {
     testClient(
       'focus moves into popup content and offers one cancellable close when leaving (portal=$portal)',

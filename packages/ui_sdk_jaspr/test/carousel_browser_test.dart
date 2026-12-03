@@ -12,6 +12,56 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient('external subscriptions follow carousel controller replacement', (
+    tester,
+  ) async {
+    final first = CarouselController(slideCount: 2);
+    final second = CarouselController(slideCount: 3);
+    final states = <(String, bool, int)>[];
+    final stopFirst = first.subscribe(
+      () => states.add(('first', first.attached, first.page)),
+    );
+    final stopSecond = second.subscribe(
+      () => states.add(('second', second.attached, second.page)),
+    );
+    SdkCarousel carousel(CarouselController c) => SdkCarousel(
+      id: 'outside',
+      label: 'Photos',
+      controller: c,
+      slideBuilder: (i) => div([.text('Photo $i')]),
+    );
+    final source = InputController();
+    tester.pumpComponent(
+      ControllerView(
+        controller: source,
+        builder: () => switch (source.value) {
+          'second' => carousel(second),
+          'removed' => div([]),
+          _ => carousel(first),
+        },
+      ),
+    );
+    await pumpEventQueue();
+    expect(states, contains(('first', true, 0)));
+    first.step(1);
+    await pumpEventQueue();
+    expect(states.last, ('first', true, 1));
+    source.setValue('second');
+    await pumpEventQueue();
+    expect(
+      states,
+      containsAllInOrder([('first', false, 1), ('second', true, 0)]),
+    );
+    stopFirst();
+    stopSecond();
+    final count = states.length;
+    second.step(1);
+    source.setValue('removed');
+    await pumpEventQueue();
+    expect(states, hasLength(count));
+    expect(second.attached, isFalse);
+  });
+
   testClient(
     'viewport Tab stop follows focusable slide content and boundary buttons remain reachable',
     (tester) async {

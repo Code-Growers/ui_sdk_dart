@@ -3,6 +3,7 @@ import 'primitive.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/gestures.dart' show GestureBinding, PointerDeviceKind;
 import 'package:flutter/services.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
@@ -414,6 +415,14 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   late int visibleCount;
   void attach() {
     c.attach(
+      scheduleSubscribers: (notify) {
+        if (SchedulerBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => notify());
+        } else {
+          notify();
+        }
+      },
       readProgress: () {
         if (!track.hasClients || !track.position.hasContentDimensions) return 0;
         final position = track.position;
@@ -830,10 +839,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                     widget.previousLabel,
                     c.canPrevious ? () => c.step(-1) : null,
                   ),
-                  button(
-                    widget.nextLabel,
-                    c.canNext ? () => c.step(1) : null,
-                  ),
+                  button(widget.nextLabel, c.canNext ? () => c.step(1) : null),
                   for (var i = 0; i < c.pageCount; i++) indicator(i),
                 ],
               ),

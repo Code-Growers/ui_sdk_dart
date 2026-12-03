@@ -2,6 +2,47 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('subscribers follow attachment, page changes, removal and reuse', () {
+    final c = CarouselController(slideCount: 3);
+    final states = <(bool, int)>[];
+    void read() => states.add((c.attached, c.page));
+    final stop = c.subscribe(read);
+    c.attach();
+    c.attach();
+    c.step(1);
+    c.detach();
+    c.detach();
+    c.syncPage(0);
+    c.attach();
+    c.step(1);
+    expect(states, [(true, 0), (true, 1), (false, 1), (true, 0), (true, 1)]);
+    stop();
+    stop();
+    c.step(1);
+    c.detach();
+    expect(states, hasLength(5));
+  });
+
+  test('canceling and resubscribing excludes already scheduled changes', () {
+    final c = CarouselController(slideCount: 2);
+    final queue = <void Function()>[];
+    var calls = 0;
+    void read() {
+      calls++;
+    }
+
+    final stop = c.subscribe(read);
+    c.attach(scheduleSubscribers: queue.add);
+    stop();
+    final second = c.subscribe(read);
+    queue.removeAt(0)();
+    expect(calls, 0);
+    c.detach();
+    queue.removeAt(0)();
+    expect(calls, 1);
+    second();
+  });
+
   test(
     'navigation availability follows pages, visibility, looping and disabled state',
     () {

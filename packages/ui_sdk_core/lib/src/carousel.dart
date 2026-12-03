@@ -651,22 +651,65 @@ class CarouselController with ControllerNotifications {
   late Duration _remaining;
   Timer? _timer;
   bool _attached = false;
+  bool get attached => _attached;
+  final _subscribers = <void Function()>{};
+  void Function(void Function())? _scheduleSubscribers;
+
+  /// Listen across mounts. The returned function cancels this subscription.
+  void Function() subscribe(void Function() listener) {
+    void registered() => listener();
+    _subscribers.add(registered);
+    return () => _subscribers.remove(registered);
+  }
+
+  void _publish(void Function(void Function())? schedule) {
+    if (_subscribers.isEmpty) return;
+    final snapshot = _subscribers.toList();
+    void deliver() {
+      for (final listener in snapshot) {
+        if (_subscribers.contains(listener)) listener();
+      }
+    }
+
+    if (schedule == null) {
+      deliver();
+    } else {
+      schedule(deliver);
+    }
+  }
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    if (_attached) _publish(_scheduleSubscribers);
+  }
+
   double Function()? _readProgress;
   double get progress => disabled ? 0 : _readProgress?.call() ?? 0;
-  void attach({bool reducedMotion = false, double Function()? readProgress}) {
+  void attach({
+    bool reducedMotion = false,
+    double Function()? readProgress,
+    void Function(void Function())? scheduleSubscribers,
+  }) {
     if (_attached) return;
     _attached = true;
+    _scheduleSubscribers = scheduleSubscribers;
     _readProgress = readProgress;
     if (reducedMotion && !controlledPlaying) _playing = false;
     _restart();
+    _publish(scheduleSubscribers);
   }
 
   void detach() {
+    final wasAttached = _attached;
+    final schedule = _scheduleSubscribers;
+    _scheduleSubscribers = null;
     _attached = false;
     _readProgress = null;
     _timer?.cancel();
     _clock.stop();
     _pauses.clear();
+    if (wasAttached) _publish(schedule);
   }
 
   void setCount(int next) {

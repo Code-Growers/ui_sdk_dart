@@ -413,6 +413,8 @@ class _Carousel extends State<SdkCarousel> {
   void setup() {
     if (!mounted || !kIsWeb || resize != null) return;
     c.attach(
+      // A subscriber may rebuild a parent while Jaspr is replacing the carousel.
+      scheduleSubscribers: scheduleMicrotask,
       readProgress: () =>
           viewport == null ? 0 : scrollProgress(viewport!).value,
       reducedMotion: web.window

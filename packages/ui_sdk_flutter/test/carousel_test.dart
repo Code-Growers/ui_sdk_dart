@@ -7,6 +7,50 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a page counter outside the carousel follows mount, paging and removal',
+    (tester) async {
+      final c = CarouselController(slideCount: 3);
+      late StateSetter refresh;
+      var show = true;
+      final stop = c.subscribe(() => refresh(() {}));
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          builder: (_, _) => StatefulBuilder(
+            builder: (_, rebuild) {
+              refresh = rebuild;
+              return Column(
+                children: [
+                  Text(
+                    c.attached
+                        ? 'Page ${c.page + 1} of ${c.pageCount}'
+                        : 'No carousel',
+                  ),
+                  if (show)
+                    SdkCarousel(
+                      label: 'Photos',
+                      controller: c,
+                      slideBuilder: (i) => Text('Photo $i'),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Page 1 of 3'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 2 of 3'), findsOneWidget);
+      refresh(() => show = false);
+      await tester.pumpAndSettle();
+      expect(find.text('No carousel'), findsOneWidget);
+      stop();
+    },
+  );
+
+  testWidgets(
     'Tab enters the visible slide and visits disabled boundary controls',
     (tester) async {
       final before = FocusNode(), link = FocusNode();

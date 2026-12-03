@@ -4,6 +4,62 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'controlled close keeps the input source through acknowledgement and nested dismissal',
+    () async {
+      final requests = <ChangeSource>[];
+      final parent = DialogController<void, int>(
+        controlledOpen: false,
+        onOpenChange: (change) {
+          expect(change.source, currentChangeSource);
+          requests.add(change.source);
+        },
+      );
+      final child = PopoverController<void, int>()..bindParent(parent);
+      final closed = withChangeSource(ChangeSource.mouse, () => parent.open());
+      parent.syncOpen(true);
+      final nested = child.open();
+      withChangeSource(
+        ChangeSource.keyboard,
+        () => parent.close(reason: PopupReason.escapeKey, value: 12),
+      );
+      withChangeSource(ChangeSource.touch, () => parent.syncOpen(false));
+      final result = await closed!;
+      expect((result.value, result.source), (12, ChangeSource.keyboard));
+      final nestedResult = await nested!;
+      expect(
+        (nestedResult.reason, nestedResult.source),
+        (PopupReason.parentClose, ChangeSource.keyboard),
+      );
+      expect(requests, [ChangeSource.programmatic, ChangeSource.keyboard]);
+      child.unmount();
+      parent.unmount();
+    },
+  );
+
+  test(
+    'imperative popup results distinguish agent calls from ambient input',
+    () async {
+      final dialog = DialogController<void, void>();
+      final menu = SdkMenuController(const []);
+      for (final cause in [ChangeSource.mouse, ChangeSource.agent]) {
+        final result = dialog.open();
+        final selected = menu.show();
+        withChangeSource(cause, () {
+          dialog.close();
+          menu.close();
+        });
+        final expected = cause == ChangeSource.agent
+            ? cause
+            : ChangeSource.programmatic;
+        expect((await result!).source, expected);
+        expect((await selected).source, expected);
+      }
+      dialog.unmount();
+      menu.dispose();
+    },
+  );
+
+  test(
     'an owner sees the proposed close value before deciding whether to accept it',
     () async {
       late PopoverController<String, int> c;

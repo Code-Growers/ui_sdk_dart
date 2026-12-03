@@ -173,13 +173,16 @@ void main() {
       expect((c.activeTrigger, c.payload), ('second', null));
       var settled = false;
       first.then((_) => settled = true);
-      withChangeSource(ChangeSource.keyboard, () => c.close(value: 'picked'));
+      withChangeSource(
+        ChangeSource.keyboard,
+        () => c.close(value: 'picked', reason: MenuReason.item),
+      );
       await Future<void>.delayed(Duration.zero);
       expect(settled, isFalse);
       expect(requests, [true, false]);
       c.syncOpen(false);
       expect(await first, (
-        reason: MenuReason.imperative,
+        reason: MenuReason.item,
         source: ChangeSource.keyboard,
         value: 'picked',
       ));

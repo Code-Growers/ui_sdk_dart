@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'controller.dart';
+import 'change_source.dart' show resolveChangeSource;
 import 'action.dart'
     show PopupOpenSignal, popupResultFuture, popupSessionResult, awaitsAction;
 import 'observation.dart';
@@ -27,13 +28,24 @@ enum PopupReason {
 }
 
 class PopupResult<R> {
-  const PopupResult(this.reason, this.value);
+  const PopupResult(
+    this.reason,
+    this.value, {
+    this.source = ChangeSource.programmatic,
+  });
+  final ChangeSource source;
   final PopupReason reason;
   final R? value;
 
   /// The settled result for an opening whose signal was already cancelled.
   static Future<PopupResult<T>> cancelledOpening<T>() => popupResultFuture(
-    Future.value(PopupResult<T>(PopupReason.imperative, null)),
+    Future.value(
+      PopupResult<T>(
+        PopupReason.imperative,
+        null,
+        source: resolveChangeSource(programmatic: true),
+      ),
+    ),
   );
 }
 
@@ -114,7 +126,7 @@ class DialogController<P, R> with ControllerNotifications {
       final close = _requestedClose;
       _requestedClose = null;
       if (_session case final session?) {
-        _finish(session, close?.reason ?? PopupReason.imperative, close?.value);
+        _finish(session, close ?? PopupResult<R>(PopupReason.imperative, null));
       } else {
         _cancelOpen(PopupReason.imperative);
       }
@@ -148,6 +160,7 @@ class DialogController<P, R> with ControllerNotifications {
       value,
       reason,
       returnValue: returnValue,
+      source: _changeSource(reason),
     );
     final previous = _payload;
     final previousAnchor = _anchor;
@@ -162,7 +175,9 @@ class DialogController<P, R> with ControllerNotifications {
         if (revision != _unmountRevision) return false;
         if (!update.cancelled) _payload = openingPayload;
       }
-      onOpenChange?.call(change);
+      if (onOpenChange case final callback?) {
+        withChangeSource(change.source, () => callback(change));
+      }
       accepted = !change.cancelled && revision == _unmountRevision;
       return accepted;
     } finally {
@@ -403,6 +418,11 @@ class DialogController<P, R> with ControllerNotifications {
     return _session == session && _trigger == owner;
   }
 
+  ChangeSource _changeSource(PopupReason reason) => resolveChangeSource(
+    programmatic:
+        reason == PopupReason.imperative || reason == PopupReason.unmount,
+  );
+
   bool close({R? value, PopupReason reason = PopupReason.imperative}) {
     final session = _session;
     if (session == null) return false;
@@ -428,20 +448,17 @@ class DialogController<P, R> with ControllerNotifications {
       return false;
     }
     if (_changing || !_request(false, reason, returnValue: value)) return false;
+    final result = PopupResult<R>(reason, value, source: _changeSource(reason));
     if (_controlled) {
-      _requestedClose = PopupResult(reason, value);
+      _requestedClose = result;
       _applyOwnerUpdate();
     } else {
-      _finish(session, reason, value);
+      _finish(session, result);
     }
     return true;
   }
 
-  void _finish(
-    Completer<PopupResult<R>> session,
-    PopupReason reason,
-    R? value,
-  ) {
+  void _finish(Completer<PopupResult<R>> session, PopupResult<R> result) {
     _pendingAction = null;
     _announcement?.cancel();
     announcePending = false;
@@ -449,9 +466,13 @@ class DialogController<P, R> with ControllerNotifications {
     _session = null;
     _trigger = null;
     for (final child in _children.toList().reversed) {
-      if (child.isOpen) child.close(reason: PopupReason.parentClose);
+      if (child.isOpen)
+        withChangeSource(
+          result.source,
+          () => child.close(reason: PopupReason.parentClose),
+        );
     }
-    session.complete(PopupResult(reason, value));
+    session.complete(result);
     notifyListeners();
   }
 
@@ -464,7 +485,7 @@ class DialogController<P, R> with ControllerNotifications {
     _ownerUpdate = null;
     _requestedClose = null;
     if (_session case final session?)
-      _finish(session, PopupReason.unmount, null);
+      _finish(session, PopupResult<R>(PopupReason.unmount, null));
   }
 }
 

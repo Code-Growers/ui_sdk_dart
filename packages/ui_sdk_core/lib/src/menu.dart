@@ -1,4 +1,5 @@
 import 'change_request.dart';
+import 'change_source.dart' show resolveChangeSource;
 import 'typeahead.dart';
 import 'dart:async';
 import 'action.dart';
@@ -265,7 +266,9 @@ class SdkMenuController with ControllerNotifications {
       reason == MenuReason.unmount || result == null
           ? (
               reason: reason,
-              source: reason == MenuReason.unmount
+              source:
+                  reason == MenuReason.unmount ||
+                      reason == MenuReason.imperative
                   ? ChangeSource.programmatic
                   : currentChangeSource,
               value: null,
@@ -310,7 +313,9 @@ class SdkMenuController with ControllerNotifications {
       return popupResultFuture(
         Future.value((
           reason: _disposed ? MenuReason.unmount : MenuReason.imperative,
-          source: _disposed ? currentChangeSource : ChangeSource.programmatic,
+          source: _disposed
+              ? ChangeSource.programmatic
+              : resolveChangeSource(programmatic: true),
           value: null,
         )),
       );
@@ -580,6 +585,10 @@ class SdkMenuController with ControllerNotifications {
       value,
       reason,
       returnValue: value ? null : returnValue,
+      source: resolveChangeSource(
+        programmatic:
+            reason == MenuReason.imperative || reason == MenuReason.unmount,
+      ),
     );
     final previous = (trigger: _activeTrigger, payload: _payload);
     var requested = false;
@@ -590,7 +599,9 @@ class SdkMenuController with ControllerNotifications {
             if (trigger != null) _activeTrigger = trigger;
             _changePayload(payload, payloadReason);
           }
-          onOpenChange?.call(change);
+          if (onOpenChange case final callback?) {
+            withChangeSource(change.source, () => callback(change));
+          }
           return !change.cancelled;
         },
         () {
@@ -602,11 +613,7 @@ class SdkMenuController with ControllerNotifications {
           _requestedFocus = value ? (target: focus, hover: hover) : null;
           _requestedClose = value
               ? null
-              : (
-                  reason: reason,
-                  source: currentChangeSource,
-                  value: returnValue,
-                );
+              : (reason: reason, source: change.source, value: returnValue);
           _closeReason = value ? null : reason;
           if (!_controlled) _applyOpen(value, focus);
         },

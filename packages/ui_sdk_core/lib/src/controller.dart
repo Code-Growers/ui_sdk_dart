@@ -1,3 +1,5 @@
+import 'change_source.dart';
+
 /// Synchronous change notifications for headless controllers on Dart or Flutter.
 mixin ControllerNotifications {
   final _listeners = <void Function()>{};
@@ -22,7 +24,13 @@ class ValueChange<T, R> {
 
 /// An open or close request, including the result a close would deliver.
 class PopupOpenChange<Reason, Result> extends ValueChange<bool, Reason> {
-  PopupOpenChange(super.value, super.reason, {this.returnValue});
+  PopupOpenChange(
+    super.value,
+    super.reason, {
+    this.returnValue,
+    this.source = ChangeSource.programmatic,
+  });
 
   final Result? returnValue;
+  final ChangeSource source;
 }

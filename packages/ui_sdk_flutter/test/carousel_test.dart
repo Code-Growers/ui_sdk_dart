@@ -1,9 +1,73 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   for (final measured in [false, true]) {
+    testWidgets(
+      'keyboard paging transfers slide focus and leaves controls outside the viewport alone (measured=$measured)',
+      (tester) async {
+        final first = FocusNode();
+        addTearDown(first.dispose);
+        final changes = <int>[];
+        final c = CarouselController(
+          slideCount: 6,
+          variableSize: measured,
+          onPageChange: (e) => changes.add(e.value),
+        );
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: SizedBox(
+                width: 200,
+                child: SdkCarousel(
+                  label: 'Slides',
+                  controller: c,
+                  slideExtent: (_) => 200,
+                  slideBuilder: (i) => Focus(
+                    focusNode: i == 0 ? first : null,
+                    child: Text('Slide $i'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        first.requestFocus();
+        await tester.pump();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        expect(changes, isEmpty);
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.pumpAndSettle();
+        expect(changes, [5]);
+        expect(
+          Focus.of(tester.element(find.text('Slide 5')))
+              .parent!
+              .hasPrimaryFocus,
+          isTrue,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(changes, [5, 4]);
+        expect(
+          Focus.of(tester.element(find.text('Slide 4')))
+              .parent!
+              .hasPrimaryFocus,
+          isTrue,
+        );
+        Focus.of(tester.element(find.text('Next'))).requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.home);
+        await tester.pumpAndSettle();
+        expect(changes, [5, 4]);
+      },
+    );
+
     testWidgets(
       'seven Next presses animate forward around five slides (measured=$measured)',
       (tester) async {

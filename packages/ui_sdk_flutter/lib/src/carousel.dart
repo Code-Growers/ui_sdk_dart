@@ -39,6 +39,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   final scroll = ScrollController();
   final slideKeys = <int, GlobalKey>{};
   final indicators = <int, FocusNode>{};
+  final viewportFocus = FocusNode();
+  final slideFocus = <int, FocusNode>{};
+  int? pendingFocus;
   int pageRevision = 0;
   final spring = CarouselPageSpring();
   CarouselLoopMotion? loopMotion;
@@ -198,6 +201,61 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     return false;
   }
 
+  KeyEventResult viewportKey(FocusNode _, KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    if (event is KeyUpEvent ||
+        keyboard.isAltPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isShiftPressed)
+      return KeyEventResult.ignored;
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary?.context?.findAncestorWidgetOfExactType<EditableText>() != null)
+      return KeyEventResult.ignored;
+    final next = c.viewportKeyTarget(
+      event.logicalKey.keyLabel.replaceAll(' ', ''),
+      rtl: Directionality.of(context) == TextDirection.rtl,
+    );
+    if (next == null) return KeyEventResult.ignored;
+    final before = c.page;
+    final inSlide = slideFocus.values.any((node) => node.hasFocus);
+    if (c.go(next, reason: CarouselReason.keyboard) &&
+        c.page != before &&
+        inSlide) {
+      final first = c.slidesOnPage(c.page).first;
+      final node = slideFocus[first];
+      if (node?.context != null) {
+        node!.requestFocus();
+      } else {
+        // A lazy PageView builds the destination as it scrolls into view.
+        pendingFocus = first;
+        viewportFocus.requestFocus();
+      }
+    }
+    return KeyEventResult.handled;
+  }
+
+  Widget slide(int i) {
+    final node = slideFocus.putIfAbsent(i, FocusNode.new);
+    if (pendingFocus == i) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || pendingFocus != i) return;
+        pendingFocus = null;
+        if (viewportFocus.hasPrimaryFocus && node.context != null)
+          node.requestFocus();
+      });
+    }
+    return Focus(
+      focusNode: node,
+      skipTraversal: true,
+      child: Semantics(
+        container: true,
+        label: '${c.visibleIndexOf(i) + 1} of ${c.visibleSlideCount}',
+        child: widget.slideBuilder(i),
+      ),
+    );
+  }
+
   Widget measuredViewport() {
     WidgetsBinding.instance.addPostFrameCallback((_) => measure());
     slideKeys.removeWhere((key, _) => key >= c.slideCount);
@@ -227,12 +285,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                     key: slideKeys.putIfAbsent(i, GlobalKey.new),
                     width: c.vertical ? null : widget.slideExtent?.call(i),
                     height: c.vertical ? widget.slideExtent?.call(i) : null,
-                    child: Semantics(
-                      container: true,
-                      label:
-                          '${c.visibleIndexOf(i) + 1} of ${c.visibleSlideCount}',
-                      child: widget.slideBuilder(i),
-                    ),
+                    child: slide(i),
                   ),
                 ),
             ],
@@ -274,6 +327,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       old.controller.removeListener(update);
       old.controller.detach();
       touches.clear();
+      pendingFocus = null;
       caughtSpring = draggedSpring = false;
       cancelLoopFrame();
       loopMotion = null;
@@ -395,7 +449,10 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
         visibleCount != c.visibleSlideCount ||
         loopMotion?.matchesLayout == false;
     final interrupted = layoutChanged && loopMotion != null;
-    if (changedPage || layoutChanged) pageRevision++;
+    if (changedPage || layoutChanged) {
+      pendingFocus = null;
+      pageRevision++;
+    }
     final revision = pageRevision;
     if (changedPage || layoutChanged) {
       if (layoutChanged) {
@@ -430,6 +487,8 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     c.removeListener(update);
     c.detach();
+    viewportFocus.dispose();
+    for (final node in slideFocus.values) node.dispose();
     for (final node in indicators.values) node.dispose();
     pages.dispose();
     scroll.dispose();
@@ -506,29 +565,12 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
             c.pause(CarouselPause.hover, false);
         },
         child: Focus(
+          canRequestFocus: false,
           onFocusChange: (focus) {
             if (focus &&
                 FocusManager.instance.highlightMode ==
                     FocusHighlightMode.traditional)
               c.setPlaying(false, reason: CarouselReason.focus);
-          },
-          onKeyEvent: (_, e) {
-            if (e is KeyUpEvent) return KeyEventResult.ignored;
-            final key = {
-              LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
-              LogicalKeyboardKey.arrowRight: 'ArrowRight',
-              LogicalKeyboardKey.arrowDown: 'ArrowDown',
-              LogicalKeyboardKey.arrowUp: 'ArrowUp',
-              LogicalKeyboardKey.home: 'Home',
-              LogicalKeyboardKey.end: 'End',
-            }[e.logicalKey];
-            return key != null &&
-                    c.key(
-                      key,
-                      rtl: Directionality.of(context) == TextDirection.rtl,
-                    )
-                ? KeyEventResult.handled
-                : KeyEventResult.ignored;
           },
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -538,58 +580,56 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
                   c.playing ? widget.stopLabel : widget.playLabel,
                   () => c.setPlaying(!c.playing),
                 ),
-              Listener(
-                behavior: HitTestBehavior.translucent,
-                onPointerDown: startTouch,
-                onPointerUp: endTouch,
-                onPointerCancel: endTouch,
-                child: SizedBox(
-                  height: widget.height,
-                  child: c.variableSize
-                      ? measuredViewport()
-                      : NotificationListener<ScrollNotification>(
-                          onNotification: onScroll,
-                          child: PageView.builder(
-                            controller: pages,
-                            scrollDirection: c.vertical
-                                ? Axis.vertical
-                                : Axis.horizontal,
-                            physics: c.drag
-                                ? null
-                                : const NeverScrollableScrollPhysics(),
-                            itemCount: c.pageCount,
-                            findChildIndexCallback: (key) =>
-                                key is ValueKey<int> && key.value < c.pageCount
-                                ? c.trackIndex(
-                                    key.value,
-                                    origin: loopMotion?.originPage,
-                                  )
-                                : null,
-                            itemBuilder: (_, physical) {
-                              final p = c.logicalIndex(
-                                physical,
-                                origin: loopMotion?.originPage,
-                              );
-                              return Flex(
-                                key: ValueKey(p),
-                                direction: c.vertical
-                                    ? Axis.vertical
-                                    : Axis.horizontal,
-                                children: [
-                                  for (final i in c.slidesOnPage(p))
-                                    Expanded(
-                                      child: Semantics(
-                                        container: true,
-                                        label:
-                                            '${c.visibleIndexOf(i) + 1} of ${c.visibleSlideCount}',
-                                        child: widget.slideBuilder(i),
-                                      ),
-                                    ),
-                                ],
-                              );
-                            },
+              Focus(
+                focusNode: viewportFocus,
+                onKeyEvent: viewportKey,
+                child: Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: startTouch,
+                  onPointerUp: endTouch,
+                  onPointerCancel: endTouch,
+                  child: SizedBox(
+                    height: widget.height,
+                    child: c.variableSize
+                        ? measuredViewport()
+                        : NotificationListener<ScrollNotification>(
+                            onNotification: onScroll,
+                            child: PageView.builder(
+                              controller: pages,
+                              scrollDirection: c.vertical
+                                  ? Axis.vertical
+                                  : Axis.horizontal,
+                              physics: c.drag
+                                  ? null
+                                  : const NeverScrollableScrollPhysics(),
+                              itemCount: c.pageCount,
+                              findChildIndexCallback: (key) =>
+                                  key is ValueKey<int> &&
+                                      key.value < c.pageCount
+                                  ? c.trackIndex(
+                                      key.value,
+                                      origin: loopMotion?.originPage,
+                                    )
+                                  : null,
+                              itemBuilder: (_, physical) {
+                                final p = c.logicalIndex(
+                                  physical,
+                                  origin: loopMotion?.originPage,
+                                );
+                                return Flex(
+                                  key: ValueKey(p),
+                                  direction: c.vertical
+                                      ? Axis.vertical
+                                      : Axis.horizontal,
+                                  children: [
+                                    for (final i in c.slidesOnPage(p))
+                                      Expanded(child: slide(i)),
+                                  ],
+                                );
+                              },
+                            ),
                           ),
-                        ),
+                  ),
                 ),
               ),
               Wrap(

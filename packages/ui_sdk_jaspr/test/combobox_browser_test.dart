@@ -11,6 +11,68 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'creating from the editor exposes pending state and keeps newer text',
+    (tester) async {
+      final save = Completer<void>();
+      final queries = <String>[];
+      final c = ComboboxController(
+        const [],
+        multiple: true,
+        createMinLength: 2,
+        onCreate: (query) {
+          queries.add(query);
+          return save.future;
+        },
+      );
+      tester.pumpComponent(
+        SdkCombobox(
+          id: 'tags',
+          label: 'Tags',
+          controller: c,
+          pendingAnnouncement: 'Saving tag',
+        ),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('tags-input') as web.HTMLInputElement;
+      void type(String text) {
+        editor.value = text;
+        editor.dispatchEvent(web.Event('input', web.EventInit(bubbles: true)));
+      }
+
+      web.HTMLElement? row() =>
+          web.document.querySelector('[data-slot=create]') as web.HTMLElement?;
+      type('a');
+      await pumpEventQueue();
+      expect(row(), isNull);
+      type('abc');
+      await pumpEventQueue();
+      expect(row()!.getAttribute('role'), 'option');
+      expect(row()!.textContent, 'Create “abc”');
+      row()!.click();
+      await pumpEventQueue();
+      expect(row()!.getAttribute('aria-busy'), 'true');
+      expect(row()!.getAttribute('aria-disabled'), 'true');
+      row()!.click();
+      expect(queries, ['abc']);
+      await Future<void>.delayed(const Duration(milliseconds: 1150));
+      expect(
+        web.document.querySelector('[data-slot=create-status]')?.textContent,
+        'Saving tag',
+      );
+      type('abcd');
+      save.complete();
+      await pumpEventQueue();
+      expect(editor.value, 'abcd');
+      expect(row()!.hasAttribute('data-pending'), false);
+      expect(
+        web.document.querySelector('[data-slot=create-status]')?.textContent,
+        isEmpty,
+      );
+    },
+  );
+
+  testClient(
     'native labels leave the Combobox closed while direct editor clicks open it',
     (tester) async {
       final c = ComboboxController(const [SelectOption('a', 'Almond')]);

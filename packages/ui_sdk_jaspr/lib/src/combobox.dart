@@ -72,6 +72,7 @@ class SdkCombobox extends StatelessComponent {
     this.keepClearMounted = false,
     this.announcement,
     this.removalAnnouncement,
+    this.pendingAnnouncement = 'Loading',
   }) : assert(chipEditorMinWidth >= 0 && chipEditorMinWidth < double.infinity);
   final String? container;
   final void Function(bool)? onOpenChangeComplete;
@@ -103,6 +104,7 @@ class SdkCombobox extends StatelessComponent {
 
   /// Formats feedback when a selected chip is removed. Return null to silence it.
   final String? Function(String label)? removalAnnouncement;
+  final String pendingAnnouncement;
   String optionId(String value) => '$id-option-${Uri.encodeComponent(value)}';
   @override
   Component build(BuildContext context) {
@@ -481,6 +483,11 @@ class SdkCombobox extends StatelessComponent {
                         id: optionId(o.value),
                         attributes: {
                           'role': 'option',
+                          if (o is ComboboxCreateOption) ...{
+                            'data-slot': 'create',
+                            if (o.pending) 'aria-busy': 'true',
+                            if (o.pending) 'data-pending': '',
+                          },
                           ...optionSelectionAttributes(
                             o,
                             c.selected.contains(o.value),
@@ -531,6 +538,16 @@ class SdkCombobox extends StatelessComponent {
                         _ => '${c.visible.length} results',
                       }),
                     ],
+                  ),
+                if (c is ComboboxController && c.hasCreate)
+                  span(
+                    attributes: const {
+                      'role': 'status',
+                      'aria-atomic': 'true',
+                      'data-slot': 'create-status',
+                      'style': 'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden',
+                    },
+                    [.text(c.announceCreatePending ? pendingAnnouncement : '')],
                   ),
                 ListResultsStatus(
                   c.isOpen && c.status != AsyncOptionsStatus.error

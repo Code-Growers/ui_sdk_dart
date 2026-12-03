@@ -8,6 +8,41 @@ const items = [
 ];
 void main() {
   test(
+    'chip order survives source replacement and determines Backspace and form values',
+    () {
+      const rows = [
+        SelectOption('a', 'Alpha'),
+        SelectOption('b', 'Beta'),
+        SelectOption('c', 'Gamma'),
+      ];
+      final combo = ComboboxController(rows, multiple: true);
+      for (final key in ['c', 'a', 'b']) {
+        combo.choose(key);
+      }
+      expect(combo.formValue, ['c', 'a', 'b']);
+      combo.replaceOptions([rows[1], rows[2]]);
+      expect(combo.selectedOptions.map((item) => item.label), [
+        'Gamma',
+        'Alpha',
+        'Beta',
+      ]);
+      combo.handleKey('Backspace');
+      expect(combo.selected, ['c', 'a']);
+      expect(combo.applyValue(['a', 'c']), true);
+      expect(combo.selectedOptions.map((item) => item.value), ['a', 'c']);
+      final owned = ComboboxController(
+        rows,
+        multiple: true,
+        controlled: true,
+        initial: ['b', 'a'],
+      );
+      owned.syncValue(['a', 'b']);
+      expect(owned.selected, ['a', 'b']);
+      expect(owned.applyValue(['b', 'a']), false);
+    },
+  );
+
+  test(
     'Enter prefers an exact label and commits custom chips with the popup held closed',
     () {
       const rows = [
@@ -39,7 +74,7 @@ void main() {
       expect(chips.selected, ['caf']);
       chips.edit('cafe');
       expect(chips.handleKey('Enter'), true);
-      expect(chips.selected, unorderedEquals(['caf', 'coffee']));
+      expect(chips.selected, ['caf', 'coffee']);
       expect(chips.query, '');
       expect(chips.isOpen, false);
     },

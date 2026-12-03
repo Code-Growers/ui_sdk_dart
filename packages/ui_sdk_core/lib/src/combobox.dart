@@ -481,6 +481,7 @@ class ComboboxController extends SuggestionsController {
       initial: initial,
       controlled: controlled,
       multiple: multiple,
+      preserveSelectionOrder: true,
       disabled: disabled,
       readOnly: readOnly,
       onChange: onChange,
@@ -509,8 +510,12 @@ class ComboboxController extends SuggestionsController {
   late ListboxController _selection;
   final void Function(ValueChange<List<String>, ListboxReason>)? onChange;
   @override
-  List<SelectOption> get selectedOptions =>
-      _selection.options.where((o) => selected.contains(o.value)).toList();
+  List<SelectOption> get selectedOptions {
+    final lookup = {
+      for (final option in _selection.options) option.value: option,
+    };
+    return [for (final key in selected) lookup[key]!];
+  }
 
   @override
   void optionsChanged(List<SelectOption> retained) {
@@ -530,6 +535,7 @@ class ComboboxController extends SuggestionsController {
       initial: initial,
       controlled: controlled,
       multiple: multiple,
+      preserveSelectionOrder: true,
       disabled: disabled,
       readOnly: readOnly,
       onChange: onChange,
@@ -586,9 +592,8 @@ class ComboboxController extends SuggestionsController {
   bool applyValue(Object? next) {
     final values = next == null ? const <String>[] : agentStringList(next);
     if (values == null || !_validSize(values)) return false;
-    bool applied() =>
-        values.length == selected.length && values.every(selected.contains);
-    return applied() || setValue(values) && applied();
+    return _selection.matchesValue(values) ||
+        setValue(values) && _selection.matchesValue(values);
   }
 
   final int? maxSelected;

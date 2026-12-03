@@ -94,14 +94,21 @@ void main() {
         web.document.querySelector('#codes [role=group]')?.textContent,
         contains('Letters'),
       );
-      c.choose('a');
       c.choose('b');
+      c.choose('a');
       await pumpEventQueue();
       expect(f.checkValidity(), isTrue);
       expect(web.FormData(f).getAll('code').toDart.map((x) => x.dartify()), [
-        'a',
         'b',
+        'a',
       ]);
+      final chips = web.document.querySelectorAll(
+        '#codes button[aria-label^="Remove "]',
+      );
+      expect(
+        [for (var i = 0; i < chips.length; i++) chips.item(i)!.textContent],
+        ['Beta', 'Alpha'],
+      );
       f.reset();
       await pumpEventQueue();
       expect(c.selected, isEmpty);

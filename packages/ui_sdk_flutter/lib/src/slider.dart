@@ -75,6 +75,16 @@ class _SliderState extends State<SdkSlider> {
     return c.valueForFraction(portion.isFinite ? portion : 0);
   }
 
+  void begin(PointerDownEvent event, {int? thumb}) {
+    if (!editable || pointer != null || event.buttons != 1) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final value = target(box.globalToLocal(event.position), box.size);
+    drag = SliderDrag(c, value, thumb: thumb);
+    pointer = event.pointer;
+    nodes[drag!.focusedIndex]?.requestFocus();
+  }
+
   void finishKey(int index) {
     if (keyThumb == index) {
       keyThumb = null;
@@ -163,7 +173,11 @@ class _SliderState extends State<SdkSlider> {
             }
             return KeyEventResult.handled;
           },
-          child: widget.thumbBuilder(i, v, node.hasFocus),
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (event) => begin(event, thumb: i),
+            child: widget.thumbBuilder(i, v, node.hasFocus),
+          ),
         ),
       ),
     );
@@ -209,14 +223,7 @@ class _SliderState extends State<SdkSlider> {
         builder: (context, box) {
           return Listener(
             behavior: HitTestBehavior.opaque,
-            onPointerDown: (e) {
-              if (!editable || pointer != null || e.buttons != 1) return;
-              final size = context.size;
-              if (size == null) return;
-              drag = SliderDrag(c, target(e.localPosition, size));
-              pointer = e.pointer;
-              nodes[drag?.focusedIndex]?.requestFocus();
-            },
+            onPointerDown: begin,
             onPointerMove: (e) {
               if (pointer != e.pointer || !editable) return;
               final size = context.size;

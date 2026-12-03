@@ -7,6 +7,43 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('pointer motion starts at the pressed thumb value', (
+    tester,
+  ) async {
+    final writes = <SliderChange>[];
+    final c = SliderController(initial: [40, 50], onChange: writes.add);
+    tester.pumpComponent(
+      div(
+        attributes: {'style': 'width:200px'},
+        [SdkSlider(id: 'range', controller: c, thumbLabel: (i) => 'Thumb $i')],
+      ),
+    );
+    await pumpEventQueue();
+    final root = web.document.getElementById('range') as web.HTMLElement;
+    final thumb = root.querySelector('[data-thumb="0"]')!;
+    final rect = root.getBoundingClientRect();
+    void send(web.Element node, String type, double fraction) =>
+        node.dispatchEvent(
+          web.PointerEvent(
+            type,
+            web.PointerEventInit(
+              bubbles: true,
+              cancelable: true,
+              pointerType: 'mouse',
+              pointerId: 1,
+              button: 0,
+              clientX: (rect.x + fraction * rect.width).round(),
+            ),
+          ),
+        );
+    send(thumb, 'pointerdown', .47);
+    expect(writes, isEmpty);
+    send(root, 'pointermove', .51);
+    send(root, 'pointerup', .51);
+    expect(c.values, [44, 50]);
+    expect(writes.single.thumb, 0);
+  });
+
   testClient(
     'Escape restores the range and consumes only the canceled release click',
     (tester) async {

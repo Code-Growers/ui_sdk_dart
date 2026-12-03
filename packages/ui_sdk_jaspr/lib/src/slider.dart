@@ -128,7 +128,15 @@ class _SliderState extends State<SdkSlider> {
       e.preventDefault();
       if (e.isTrusted) el.setPointerCapture(e.pointerId);
       pointer = e.pointerId;
-      drag = SliderDrag(c, target);
+      final thumb = (e.target as web.Element?)?.closest(
+        '[data-slot="slider-thumb"]',
+      );
+      final index = int.tryParse(thumb?.getAttribute('data-thumb') ?? '');
+      drag = SliderDrag(
+        c,
+        target,
+        thumb: index != null && index >= 0 && index < c.length ? index : null,
+      );
       focus(drag!.focusedIndex);
     } else if (pointer == e.pointerId) {
       if (e.type == 'pointermove' && interactive) {

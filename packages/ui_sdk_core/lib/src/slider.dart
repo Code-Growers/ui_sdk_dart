@@ -190,22 +190,26 @@ class SliderController with ControllerNotifications {
 
 /// Shared pointer interaction, including thumb choice when two handles overlap.
 class SliderDrag {
-  SliderDrag(this.controller, double target) : _start = controller.values {
-    final values = controller.values;
-    var nearest = 0;
-    for (var i = 1; i < values.length; i++) {
-      if ((values[i] - target).abs() < (values[nearest] - target).abs())
-        nearest = i;
+  SliderDrag(this.controller, double target, {int? thumb})
+    : _start = controller.values {
+    var nearest = thumb ?? 0;
+    if (thumb == null) {
+      for (var i = 1; i < _start.length; i++) {
+        if ((_start[i] - target).abs() < (_start[nearest] - target).abs())
+          nearest = i;
+      }
     }
-    _first = values.indexOf(values[nearest]);
-    _last = values.lastIndexOf(values[nearest]);
-    _origin = values[nearest];
-    if (_first == _last || target != _origin) update(target, press: true);
+    _origin = _start[nearest];
+    _first = _start.indexOf(_origin);
+    _last = _start.lastIndexOf(_origin);
+    _offset = thumb == null ? 0 : target - _origin;
+    if (_first == _last) index = nearest;
+    if (thumb == null) update(target, press: true);
   }
   final SliderController controller;
   final List<double> _start;
   late final int _first, _last;
-  late final double _origin;
+  late final double _origin, _offset;
   int? index;
   SliderReason? _changed;
   bool _ended = false;
@@ -223,6 +227,7 @@ class SliderDrag {
 
   void update(double target, {bool press = false}) {
     if (_ended || controller.length != _start.length) return;
+    target -= _offset;
     if (index == null && target == _origin && _first != _last) return;
     final thumb = index ??= target > _origin ? _last : _first;
     final reason = press ? SliderReason.trackPress : SliderReason.drag;

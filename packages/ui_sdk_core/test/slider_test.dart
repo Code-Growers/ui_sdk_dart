@@ -3,6 +3,24 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'grabbing the edge of a thumb preserves its value and pointer offset',
+    () {
+      final c = SliderController(initial: [40, 50]);
+      final drag = SliderDrag(c, 47, thumb: 0);
+      expect(drag.focusedIndex, 0);
+      expect(c.values, [40, 50]);
+      drag.update(51);
+      expect(c.values, [44, 50]);
+      drag.cancel();
+      expect(c.values, [40, 50]);
+      final stacked = SliderController(initial: [50, 50]);
+      final left = SliderDrag(stacked, 56, thumb: 1)..update(54);
+      expect((left.focusedIndex, stacked.valueAt(0)), (0, 48));
+      left.finish();
+    },
+  );
+
+  test(
     'cancel restores the controlled thumb with the drag reason and no commit',
     () {
       final writes = <SliderChange>[], commits = <SliderChange>[];

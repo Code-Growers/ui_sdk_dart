@@ -1,5 +1,6 @@
 import 'primitive.dart';
 import 'focusable_descendants.dart';
+import 'input_source.dart';
 import 'drag_session.dart';
 
 import 'dart:async';
@@ -57,6 +58,7 @@ class _Carousel extends State<SdkCarousel> {
       (c.vertical ? viewport?.clientHeight : viewport?.clientWidth)
           ?.toDouble() ??
       0;
+  final input = InputSource();
   late final focusables = FocusableDescendants(() => setState(() {}));
   web.ResizeObserver? resize;
   web.IntersectionObserver? intersection;
@@ -418,6 +420,7 @@ class _Carousel extends State<SdkCarousel> {
     );
     final v = viewport;
     if (c.disabled || v == null) return;
+    input.attach();
     focusables.watch(v);
     supportsScrollEnd = _hasProperty(v, 'onscrollend');
     resize = web.ResizeObserver(
@@ -457,6 +460,7 @@ class _Carousel extends State<SdkCarousel> {
     pageRevision++;
     cancelSettlement();
     touching = caughtSpring = false;
+    if (kIsWeb) input.dispose();
     focusables.stop();
     resize?.disconnect();
     resize = null;
@@ -828,7 +832,12 @@ class _Carousel extends State<SdkCarousel> {
                   c.pause(CarouselPause.hover, false);
               },
               'focusin': (e) {
-                if ((e.target as web.Element).matches(':focus-visible'))
+                final from = (e as web.FocusEvent).relatedTarget;
+                final root = e.currentTarget as web.Element;
+                if (input.focusFromKeyboard &&
+                    !(from != null &&
+                        from.isA<web.Node>() &&
+                        root.contains(from as web.Node)))
                   c.setPlaying(false, reason: CarouselReason.focus);
               },
             },

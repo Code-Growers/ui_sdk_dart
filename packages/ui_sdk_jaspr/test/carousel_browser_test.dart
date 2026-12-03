@@ -69,6 +69,74 @@ void main() {
     },
   );
 
+  testClient(
+    'rotation stops when a keyboard user enters and continues across internal focus changes',
+    (tester) async {
+      final reasons = <CarouselReason?>[];
+      final c = CarouselController(
+        slideCount: 2,
+        playing: true,
+        onPlayingChange: (event) => reasons.add(event.reason),
+      );
+      tester.pumpComponent(
+        div([
+          button(id: 'outside', [.text('Before')]),
+          SdkCarousel(
+            id: 'focus-play',
+            label: 'Slides',
+            controller: c,
+            slideBuilder: (i) => input(id: 'editor-$i'),
+          ),
+        ]),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      final outside = el('outside'), editor = el('editor-0');
+      void key(String name, {bool alt = false}) {
+        outside.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: name, altKey: alt, bubbles: true),
+          ),
+        );
+      }
+
+      void enter(web.HTMLElement target, web.HTMLElement from) {
+        target.dispatchEvent(
+          web.FocusEvent(
+            'focusin',
+            web.FocusEventInit(relatedTarget: from, bubbles: true),
+          ),
+        );
+      }
+
+      key('Alt', alt: true);
+      enter(editor, outside);
+      expect(c.playing, true);
+      key('Tab', alt: true);
+      enter(editor, outside);
+      expect(c.playing, false);
+      expect(reasons, [CarouselReason.focus]);
+      c.setPlaying(true);
+      enter(el('focus-play-viewport'), editor);
+      expect(c.playing, true);
+      editor.dispatchEvent(
+        web.PointerEvent(
+          'pointerdown',
+          web.PointerEventInit(pointerType: 'mouse', bubbles: true),
+        ),
+      );
+      enter(editor, outside);
+      expect(c.playing, true);
+      key('Tab');
+      web.window.dispatchEvent(web.Event('blur'));
+      enter(editor, outside);
+      expect(c.playing, true);
+      c.setPlaying(false);
+    },
+  );
+
   for (final measured in [false, true]) {
     testClient(
       'a responsive static carousel retains slide nodes and resumes after a held touch (measured=$measured)',

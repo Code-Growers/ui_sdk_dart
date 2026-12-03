@@ -1,4 +1,5 @@
-import 'package:flutter/gestures.dart' show PointerDeviceKind, PointerScrollEvent;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, PointerScrollEvent;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,8 +44,17 @@ void main() {
         await tester.pump();
       }
 
+      c.setPlaying(true);
+      await tester.tap(find.text('Link 0'), kind: PointerDeviceKind.mouse);
+      link.requestFocus();
+      await tester.pump();
+      expect(c.playing, true);
+      before.requestFocus();
+      await tester.pump();
       await tab();
       expect(link.hasPrimaryFocus, true);
+      expect(c.playing, false);
+      c.setPlaying(true);
       await tab();
       expect(
         Focus.of(tester.element(find.text('Previous'))).hasPrimaryFocus,
@@ -52,6 +62,7 @@ void main() {
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       expect(changes, isEmpty);
+      expect(c.playing, true);
       await tab();
       expect(Focus.of(tester.element(find.text('Next'))).hasPrimaryFocus, true);
       await tab();

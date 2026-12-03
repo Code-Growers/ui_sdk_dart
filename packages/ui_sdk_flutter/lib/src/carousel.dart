@@ -1,7 +1,7 @@
 import 'primitive.dart';
 
 import 'package:flutter/foundation.dart' show setEquals;
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart' show GestureBinding, PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -431,6 +431,27 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     attached = true;
   }
 
+  bool keyboardFocus = false;
+
+  KeyEventResult recordKey(KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.tab ||
+        (!keyboard.isControlPressed &&
+            !keyboard.isMetaPressed &&
+            !keyboard.isAltPressed &&
+            key != LogicalKeyboardKey.shiftLeft &&
+            key != LogicalKeyboardKey.shiftRight)) {
+      keyboardFocus = true;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void recordPointer(PointerEvent event) {
+    if (event is PointerDownEvent) keyboardFocus = false;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -439,6 +460,8 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     lastPage = c.page;
     visibleCount = c.visibleSlideCount;
     WidgetsBinding.instance.addObserver(this);
+    FocusManager.instance.addEarlyKeyEventHandler(recordKey);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(recordPointer);
     c.addListener(update);
   }
 
@@ -472,8 +495,11 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) =>
-      c.pause(CarouselPause.hidden, state != AppLifecycleState.resumed);
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) keyboardFocus = false;
+    c.pause(CarouselPause.hidden, state != AppLifecycleState.resumed);
+  }
+
   ScrollController get track => c.variableSize ? scroll : pages;
 
   double targetOffset(ScrollPosition position) {
@@ -639,6 +665,8 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     cancelLoopFrame();
     observation.dispose();
     WidgetsBinding.instance.removeObserver(this);
+    FocusManager.instance.removeEarlyKeyEventHandler(recordKey);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(recordPointer);
     c.removeListener(update);
     c.detach();
     viewportFocus.dispose();
@@ -724,9 +752,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
         child: Focus(
           canRequestFocus: false,
           onFocusChange: (focus) {
-            if (focus &&
-                FocusManager.instance.highlightMode ==
-                    FocusHighlightMode.traditional)
+            if (focus && keyboardFocus)
               c.setPlaying(false, reason: CarouselReason.focus);
           },
           child: Column(

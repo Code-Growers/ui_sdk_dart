@@ -1,9 +1,11 @@
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
-import 'disclosure_panel.dart' show waitForElementMotion;
+import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
 import 'portal.dart';
 import 'document_scroll_lock.dart';
+
 import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -224,7 +226,7 @@ class _ChoicePopup extends State<ChoicePopup> {
     if (!component.open && old.modal == component.modal && el != null) {
       el.removeAttribute('data-open');
       el.setAttribute('data-closed', '');
-      exiting = !component.keepMounted || el.getAnimations().toDart.isNotEmpty;
+      exiting = !component.keepMounted || hasElementMotion(el);
       if (exiting) closingChildren = old.children;
     }
     complete(component.open);

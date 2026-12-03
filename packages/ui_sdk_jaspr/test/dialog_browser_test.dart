@@ -366,48 +366,50 @@ void main() {
       await pumpEventQueue();
     },
   );
-  testClient(
-    'CSS exit keeps its payload mounted until the modal animation completes',
-    (tester) async {
-      final c = DialogController<String, void>();
-      final completions = <bool>[];
-      tester.pumpComponent(
-        div([
-          Component.element(
-            tag: 'style',
-            children: [
-              .text(
-                '@keyframes sdkFade {from {opacity:1} to {opacity:0}} #animated[open][data-closed]{animation:sdkFade 10s linear}',
-              ),
-            ],
-          ),
-          SdkDialog(
-            id: 'animated',
-            controller: c,
-            title: 'Details',
-            onOpenChangeComplete: completions.add,
-            content: (p) => span([.text(p!)]),
-          ),
-        ]),
-      );
-      c.open(payload: 'Existing payload');
-      await pumpEventQueue();
-      expect(completions, [true]);
-      c.close();
-      await pumpEventQueue();
-      final dialog =
-          web.document.getElementById('animated') as web.HTMLDialogElement;
-      expect(dialog.textContent, contains('Existing payload'));
-      expect(dialog.hasAttribute('inert'), true);
-      for (final animation in dialog.getAnimations().toDart) {
-        animation.finish();
-      }
-      await pumpEventQueue();
-      expect(completions, [true, false]);
-      expect(dialog.open, false);
-      expect(dialog.textContent, isNot(contains('Existing payload')));
-    },
-  );
+  for (final child in [false, true]) {
+    testClient(
+      'CSS exit keeps its payload mounted until the modal animation completes (child=$child)',
+      (tester) async {
+        final c = DialogController<String, void>();
+        final completions = <bool>[];
+        final target = child ? ' .dialog-body' : '';
+        tester.pumpComponent(
+          div([
+            Component.element(
+              tag: 'style',
+              children: [
+                .text(
+                  '@keyframes sdkFade {from {opacity:1} to {opacity:0}} #animated[open][data-closed]$target{animation:sdkFade 10s linear}',
+                ),
+              ],
+            ),
+            SdkDialog(
+              id: 'animated',
+              controller: c,
+              title: 'Details',
+              onOpenChangeComplete: completions.add,
+              content: (p) => span(classes: 'dialog-body', [.text(p!)]),
+            ),
+          ]),
+        );
+        c.open(payload: 'Existing payload');
+        await pumpEventQueue();
+        expect(completions, [true]);
+        c.close();
+        await pumpEventQueue();
+        final dialog =
+            web.document.getElementById('animated') as web.HTMLDialogElement;
+        expect(dialog.textContent, contains('Existing payload'));
+        expect(dialog.hasAttribute('inert'), true);
+        final animated = child ? dialog.querySelector('.dialog-body')! : dialog;
+        animated.getAnimations().toDart.single.finish();
+        await pumpEventQueue();
+        expect(completions, [true, false]);
+        expect(dialog.open, false);
+        expect(dialog.textContent, isNot(contains('Existing payload')));
+      },
+    );
+  }
   testClient(
     'controlled horizontal drawer opens at its content width and retains the session until confirmed',
     (tester) async {

@@ -10,7 +10,7 @@ import 'primitive.dart' show SdkObservationScope;
 import 'dart:async';
 
 import 'controller_view.dart';
-import 'disclosure_panel.dart' show waitForElementMotion;
+import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
 import 'shortcuts.dart';
 
 import 'package:universal_web/js_interop.dart';
@@ -107,7 +107,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (el != null) {
       el.removeAttribute('data-open');
       el.setAttribute('data-closed', '');
-      exiting = el.getAnimations().toDart.isNotEmpty;
+      exiting = hasElementMotion(el);
     }
     void finish() {
       if (!mounted || transition != revision || c.isOpen) return;

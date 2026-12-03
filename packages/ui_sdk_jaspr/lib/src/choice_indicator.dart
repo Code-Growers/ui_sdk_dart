@@ -1,8 +1,8 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
-import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
-import 'disclosure_panel.dart' show waitForElementMotion;
+
+import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
 
 class ChoiceIndicator extends StatefulComponent {
   const ChoiceIndicator({
@@ -37,7 +37,7 @@ class _ChoiceIndicatorState extends State<ChoiceIndicator> {
       ..removeAttribute('data-checked')
       ..removeAttribute('data-indeterminate')
       ..setAttribute('data-unchecked', '');
-    if (element.getAnimations().toDart.isEmpty) return;
+    if (!hasElementMotion(element)) return;
     leaving = old.child;
     final version = ++revision;
     waitForElementMotion(element).then((_) {

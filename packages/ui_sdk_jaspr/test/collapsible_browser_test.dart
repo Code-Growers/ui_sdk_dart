@@ -9,6 +9,60 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  for (final paused in [false, true]) {
+    testClient(
+      'a child exit holds its panel until completion or its deadline (paused=$paused)',
+      (tester) async {
+        final collapse = CollapsibleController();
+        final changes = <bool>[];
+        final css = web.HTMLStyleElement()
+          ..textContent =
+              """
+        @keyframes child-exit { from {opacity:1} to {opacity:0} }
+        #child-motion[data-ending-style] .leaving { animation:child-exit ${paused ? '120ms linear paused' : '5s linear'} }
+        #child-motion .decoration { animation:child-exit 30s linear infinite }
+      """;
+        web.document.head!.append(css);
+        addTearDown(() => css.remove());
+        tester.pumpComponent(
+          SdkCollapsible(
+            id: 'child-motion',
+            defaultOpen: true,
+            controller: collapse,
+            trigger: .text('Details'),
+            onOpenChangeComplete: changes.add,
+            content: div([
+              span(classes: 'leaving', [.text('Panel content')]),
+              span(classes: 'decoration', []),
+            ]),
+          ),
+        );
+        await pumpEventQueue();
+        collapse.close();
+        await pumpEventQueue();
+        final panel = web.document.getElementById('child-motion')!;
+        expect(panel.hasAttribute('inert'), true);
+        expect(changes, isEmpty);
+        final animation = panel
+            .querySelector('.leaving')!
+            .getAnimations()
+            .toDart
+            .single;
+        if (paused) {
+          expect(animation.playState, 'paused');
+          for (var i = 0; i < 80 && changes.isEmpty; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+          }
+        } else {
+          animation.finish();
+        }
+        await pumpEventQueue();
+        expect(web.document.getElementById('child-motion'), isNull);
+        expect(changes, [false]);
+      },
+    );
+  }
+
   for (final accordion in [false, true]) {
     testClient(
       'closing a panel restores focus only from its contents (accordion=$accordion)',

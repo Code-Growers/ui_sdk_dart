@@ -3,7 +3,7 @@ import 'dom_observation.dart'
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
 import 'portal.dart';
-import 'disclosure_panel.dart' show waitForElementMotion;
+import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
 import 'document_scroll_lock.dart';
 import 'controller_view.dart';
 import 'dom_tree.dart' show canUsePopupTrigger;
@@ -144,7 +144,7 @@ class _Menu extends State<SdkMenu> {
         panel.setAttribute('data-closed', '');
         panel.setAttribute('inert', '');
       }
-      exiting = closing.any((panel) => panel.getAnimations().toDart.isNotEmpty);
+      exiting = closing.any(hasElementMotion);
       Future.wait(closing.map(waitForElementMotion)).then((_) {
         if (!mounted || revision != version || c.open) return;
         scrollLock.release();

@@ -3,26 +3,59 @@ import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
-Future<void> waitForElementMotion(web.HTMLElement element) async {
-  final running = element.getAnimations().toDart.where((animation) {
-    // An infinite decorative animation must not hold a disclosure open.
-    final end = animation.effect?.getComputedTiming().endTime;
-    return end == null ||
-        !end.isA<JSNumber>() ||
-        (end as JSNumber).toDartDouble.isFinite;
-  });
-  await Future.wait(
-    running.map((animation) async {
-      try {
-        await animation.finished.toDart;
-      } catch (_) {
-        /* CSS motion was interrupted. */
-      }
-    }),
+Iterable<({web.Animation animation, double remainingMs})> _timedMotion(
+  web.HTMLElement element,
+) sync* {
+  final animations = element.getAnimations(
+    web.GetAnimationsOptions(subtree: true),
   );
+  for (final animation in animations.toDart) {
+    final timing = animation.effect?.getComputedTiming();
+    final endTime = timing?.endTime;
+    // Scroll timelines use percentages. Infinite effects have no exit deadline.
+    if (endTime == null || !endTime.isA<JSNumber>()) continue;
+    final end = (endTime as JSNumber).toDartDouble;
+    if (!end.isFinite) continue;
+    final localTime = timing?.localTime;
+    final elapsed = localTime != null && localTime.isA<JSNumber>()
+        ? (localTime as JSNumber).toDartDouble
+        : 0.0;
+    final rate = animation.playbackRate;
+    final remaining = rate < 0 ? elapsed : end - elapsed;
+    yield (
+      animation: animation,
+      remainingMs: remaining / (rate == 0 ? 1 : rate.abs()),
+    );
+  }
 }
 
-/// Keeps a closing disclosure mounted until its own CSS motion finishes.
+bool hasElementMotion(web.HTMLElement element) =>
+    _timedMotion(element).isNotEmpty;
+
+Future<void> waitForElementMotion(web.HTMLElement element) async {
+  final running = _timedMotion(element).toList();
+  if (running.isEmpty) return;
+  var longest = 0.0;
+  for (final motion in running) {
+    if (motion.remainingMs > longest) longest = motion.remainingMs;
+  }
+  // A paused animation never resolves finished. Leave room for the final paint.
+  const maxTimerMilliseconds = 0x7fffffff;
+  final deadline = Duration(
+    milliseconds: (longest + 50).clamp(0, maxTimerMilliseconds).ceil(),
+  );
+  await Future.wait(
+    running.map((motion) async {
+      try {
+        await motion.animation.finished.toDart;
+      } catch (_) {
+        // Cancelled transitions are already settled.
+      }
+    }),
+  ).timeout(deadline, onTimeout: () => []);
+}
+
+/// Keeps a closing disclosure mounted until its CSS motion and child animations finish.
 class DisclosurePanel extends StatefulComponent {
   const DisclosurePanel({
     super.key,

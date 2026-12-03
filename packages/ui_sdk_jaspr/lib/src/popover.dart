@@ -8,7 +8,7 @@ import 'dom_tree.dart';
 import 'portal.dart';
 import 'document_scroll_lock.dart';
 import 'primitive.dart' show SdkObservationScope;
-import 'disclosure_panel.dart' show waitForElementMotion;
+import 'disclosure_panel.dart' show hasElementMotion, waitForElementMotion;
 
 import 'package:jaspr/dom.dart';
 
@@ -439,7 +439,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           restore = modal || el.contains(web.document.activeElement);
           el.removeAttribute('data-open');
           el.setAttribute('data-closed', '');
-          exiting = el.getAnimations().toDart.isNotEmpty;
+          exiting = hasElementMotion(el);
           if (exiting) el.setAttribute('inert', '');
           if (!exiting) apply();
           completed(false, version, el);

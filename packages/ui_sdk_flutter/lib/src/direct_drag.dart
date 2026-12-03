@@ -1,3 +1,5 @@
+import 'dart:ui' show ViewFocusEvent, ViewFocusState;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -32,12 +34,13 @@ class DirectDragSurface extends StatelessWidget {
     required this.end,
     required this.child,
     this.escapeAfterThreshold = false,
+    this.claimRelease = false,
   });
   final bool Function(PointerDownEvent) start;
   final bool Function(PointerMoveEvent) move;
   final void Function(bool cancelled) end;
   final Widget child;
-  final bool escapeAfterThreshold;
+  final bool escapeAfterThreshold, claimRelease;
 
   @override
   Widget build(BuildContext context) => RawGestureDetector(
@@ -47,6 +50,7 @@ class DirectDragSurface extends StatelessWidget {
       _DirectDrag: GestureRecognizerFactoryWithHandlers<_DirectDrag>(
         _DirectDrag.new,
         (recognizer) => recognizer
+          ..claimRelease = claimRelease
           ..escapeAfterThreshold = escapeAfterThreshold
           ..start = start
           ..move = move
@@ -57,35 +61,54 @@ class DirectDragSurface extends StatelessWidget {
   );
 }
 
-class _DirectDrag extends OneSequenceGestureRecognizer {
+class _DirectDrag extends OneSequenceGestureRecognizer
+    with WidgetsBindingObserver {
   _DirectDrag()
     : super(allowedButtonsFilter: (buttons) => buttons == kPrimaryButton);
   late bool Function(PointerDownEvent) start;
   late bool Function(PointerMoveEvent) move;
   late void Function(bool cancelled) end;
-  bool escapeAfterThreshold = false;
-  int? _pointer;
+  bool escapeAfterThreshold = false, claimRelease = false;
+  int? _pointer, _viewId;
   bool _dragged = false;
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
     if (_pointer != null || !start(event)) return;
     _pointer = event.pointer;
+    _viewId = event.viewId;
+    WidgetsBinding.instance.addObserver(this);
     _dragged = false;
-    HardwareKeyboard.instance.addHandler(_key);
+    FocusManager.instance.addEarlyKeyEventHandler(_key);
+    HardwareKeyboard.instance.addHandler(_hardwareKey);
     super.addAllowedPointer(event);
   }
 
   @override
   void handleNonAllowedPointer(PointerDownEvent event) {}
 
-  bool _key(KeyEvent event) {
-    if (event.logicalKey != LogicalKeyboardKey.escape ||
+  @override
+  void didChangeViewFocus(ViewFocusEvent event) {
+    if (event.viewId == _viewId && event.state == ViewFocusState.unfocused)
+      _finish(cancelled: true);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _finish(cancelled: true);
+  }
+
+  // Bare canvas widgets can receive hardware input before any focus node is primary.
+  bool _hardwareKey(KeyEvent event) => _key(event) == KeyEventResult.handled;
+
+  KeyEventResult _key(KeyEvent event) {
+    if (_pointer == null ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
         event is KeyUpEvent ||
         escapeAfterThreshold && !_dragged)
-      return false;
+      return KeyEventResult.ignored;
     _finish(cancelled: true);
-    return true;
+    return KeyEventResult.handled;
   }
 
   @override
@@ -103,10 +126,15 @@ class _DirectDrag extends OneSequenceGestureRecognizer {
     final pointer = _pointer;
     if (pointer == null) return;
     _pointer = null;
-    HardwareKeyboard.instance.removeHandler(_key);
+    _viewId = null;
+    WidgetsBinding.instance.removeObserver(this);
+    FocusManager.instance.removeEarlyKeyEventHandler(_key);
+    HardwareKeyboard.instance.removeHandler(_hardwareKey);
     stopTrackingPointer(pointer);
     resolve(
-      _dragged ? GestureDisposition.accepted : GestureDisposition.rejected,
+      _dragged || claimRelease && !cancelled
+          ? GestureDisposition.accepted
+          : GestureDisposition.rejected,
     );
     end(cancelled);
   }

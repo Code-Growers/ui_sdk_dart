@@ -46,6 +46,7 @@ class SdkActionControl extends StatelessWidget {
     this.linkUrl,
     this.link,
     this.focusableWhenDisabled = false,
+    this.pointerActivation = true,
     this.autofocus = false,
     this.focusNode,
   }) : assert(activate == null || activateWithInput == null);
@@ -53,6 +54,9 @@ class SdkActionControl extends StatelessWidget {
   final String? label, hint;
   final bool? selected;
   final bool focusableWhenDisabled, autofocus;
+
+  /// Set false when a gesture recognizer on the child owns pointer activation.
+  final bool pointerActivation;
   final VoidCallback? activate;
   final void Function(ActionInput input)? activateWithInput;
   bool get enabled => activate != null || activateWithInput != null;
@@ -101,13 +105,15 @@ class SdkActionControl extends StatelessWidget {
           },
         ),
       },
-      child: GestureDetector(
-        excludeFromSemantics: true,
-        onTapUp: enabled
-            ? (event) => dispatch(activationSource(event.kind), event)
-            : null,
-        child: child,
-      ),
+      child: !pointerActivation
+          ? child
+          : GestureDetector(
+              excludeFromSemantics: true,
+              onTapUp: enabled
+                  ? (event) => dispatch(activationSource(event.kind), event)
+                  : null,
+              child: child,
+            ),
     ),
   );
 }

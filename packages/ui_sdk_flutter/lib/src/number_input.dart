@@ -1,11 +1,15 @@
 import 'controller_form_field.dart';
 import 'primitive.dart';
+
 import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
+import 'direct_drag.dart';
 import 'field.dart';
 
 class SdkNumberInput extends StatefulWidget {
@@ -47,7 +51,11 @@ class _NumberState extends State<SdkNumberInput> {
 
   late final editor = TextEditingController(text: c.text);
   int request = 0;
-  Timer? wheel, repeat;
+  Timer? wheel;
+  RepeatPress? press;
+  int? pressedDirection;
+  Rect? buttonBounds;
+  void Function(bool)? finishPress;
 
   NumberStep get size => HardwareKeyboard.instance.isShiftPressed
       ? NumberStep.large
@@ -91,7 +99,7 @@ class _NumberState extends State<SdkNumberInput> {
     if (old.controller != c) {
       old.controller.removeListener(sync);
       wheel?.cancel();
-      repeat?.cancel();
+      clearPress();
       request = c.focusRequest;
       c.addListener(sync);
       sync();
@@ -102,7 +110,7 @@ class _NumberState extends State<SdkNumberInput> {
   void dispose() {
     observation.dispose();
     wheel?.cancel();
-    repeat?.cancel();
+    clearPress();
     c.removeListener(sync);
     node.removeListener(focusChanged);
     node.dispose();
@@ -110,50 +118,86 @@ class _NumberState extends State<SdkNumberInput> {
     super.dispose();
   }
 
-  void step(int direction) => c.stepBy(
-    direction,
-    size: size,
-    reason: direction > 0
-        ? NumberInputReason.incrementPress
-        : NumberInputReason.decrementPress,
-  );
-  void release() {
-    repeat?.cancel();
-    c.endInteraction();
+  void clearPress() {
+    press?.end(cancelled: true);
+    press = null;
+    finishPress = null;
+    pressedDirection = null;
+    buttonBounds = null;
   }
 
   Widget button(int direction) {
-    final enabled = !disabled && c.canStep(direction);
-    return GestureDetector(
-      excludeFromSemantics: true,
-      onLongPressStart: enabled
-          ? (_) {
-              step(direction);
-              repeat = Timer.periodic(const Duration(milliseconds: 70), (
-                timer,
-              ) {
-                if (c.canStep(direction)) {
-                  step(direction);
-                } else {
-                  timer.cancel();
-                }
-              });
+    final owner = c;
+    final enabled = !disabled && owner.canStep(direction);
+    final reason = direction > 0
+        ? NumberInputReason.incrementPress
+        : NumberInputReason.decrementPress;
+    bool step(bool large) =>
+        owner.stepBy(
+          direction,
+          size: large ? NumberStep.large : NumberStep.normal,
+          reason: reason,
+        ) &&
+        owner.canStep(direction);
+    return SdkActionControl(
+      label: direction > 0 ? widget.incrementLabel : widget.decrementLabel,
+      button: true,
+      pointerActivation: false,
+      activate: enabled
+          ? () {
+              step(HardwareKeyboard.instance.isShiftPressed);
+              owner.endInteraction(only: reason);
             }
           : null,
-      onLongPressEnd: (_) => release(),
-      onLongPressCancel: release,
-      child: SdkActionControl(
-        label: direction > 0 ? widget.incrementLabel : widget.decrementLabel,
-        button: true,
-        activate: enabled
-            ? () {
-                step(direction);
-                release();
-              }
-            : null,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Text(direction > 0 ? '+' : '−'),
+      child: Builder(
+        builder: (context) => DirectDragSurface(
+          claimRelease: true,
+          start: (event) {
+            if (press != null || !enabled || !owner.canStep(direction))
+              return false;
+            final source = activationSource(event.kind),
+                large = HardwareKeyboard.instance.isShiftPressed;
+            final box = context.findRenderObject() as RenderBox;
+            buttonBounds = MatrixUtils.transformRect(
+              box.getTransformTo(null),
+              Offset.zero & box.size,
+            );
+            pressedDirection = direction;
+            final held = press = RepeatPress(
+              deferTap:
+                  source == ChangeSource.touch || source == ChangeSource.pen,
+              disabled: () => !mounted || disabled || !owner.canStep(direction),
+              step: () => withActivationSource(source, () => step(large)),
+            );
+            finishPress = (cancelled) {
+              press = null;
+              finishPress = null;
+              pressedDirection = null;
+              buttonBounds = null;
+              withActivationSource(source, () {
+                held.end(
+                  cancelled: cancelled,
+                  tap: () => step(HardwareKeyboard.instance.isShiftPressed),
+                );
+                owner.endInteraction(only: reason);
+              });
+            };
+            if (source == ChangeSource.mouse) node.requestFocus();
+            held.start();
+            return true;
+          },
+          move: (event) {
+            if (pressedDirection != direction) return false;
+            press?.inside = buttonBounds?.contains(event.position) ?? false;
+            return event.kind == PointerDeviceKind.mouse;
+          },
+          end: (cancelled) {
+            if (pressedDirection == direction) finishPress?.call(cancelled);
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(direction > 0 ? '+' : '−'),
+          ),
         ),
       ),
     );

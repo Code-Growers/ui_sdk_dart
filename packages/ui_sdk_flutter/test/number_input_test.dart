@@ -1,9 +1,144 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'stepper press distinguishes mouse, pen, touch and keyboard and pauses outside',
+    (tester) async {
+      final commits = <double?>[], sources = <ChangeSource>[];
+      final c = NumberInputController(
+        initial: 0,
+        onCommit: (value, _) => commits.add(value),
+        onChange: (_) => sources.add(currentChangeSource),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkNumberInput(controller: c, label: 'Quantity'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final plus = find.text('+'), point = tester.getCenter(plus);
+      final editor = tester
+          .widget<EditableText>(find.byType(EditableText))
+          .focusNode;
+      final touch = await tester.startGesture(point);
+      expect(c.value, 0);
+      await touch.up();
+      expect(c.value, 1);
+      expect(commits, [1]);
+      expect(editor.hasFocus, false);
+      final pen = await tester.startGesture(
+        point,
+        kind: PointerDeviceKind.stylus,
+      );
+      await tester.pump(const Duration(milliseconds: 399));
+      expect(c.value, 1);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(c.value, 2);
+      await pen.up();
+      expect(commits, [1, 2]);
+      final canceled = await tester.startGesture(point);
+      await canceled.cancel();
+      expect(c.value, 2);
+      final mouse = await tester.startGesture(
+        point,
+        kind: PointerDeviceKind.mouse,
+      );
+      expect(c.value, 3);
+      await tester.pump();
+      expect(editor.hasFocus, true);
+      await mouse.moveBy(const Offset(0, 100));
+      await tester.pump(const Duration(milliseconds: 460));
+      expect(c.value, 3);
+      await mouse.moveTo(point);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(c.value, 4);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 250));
+      await mouse.up();
+      expect(commits, [1, 2, 4]);
+      Focus.of(tester.element(plus)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(commits, [1, 2, 4, 5]);
+      expect(sources, [
+        ChangeSource.touch,
+        ChangeSource.pen,
+        ChangeSource.mouse,
+        ChangeSource.mouse,
+        ChangeSource.keyboard,
+      ]);
+    },
+  );
+
+  testWidgets(
+    'backgrounding the app ends a held stepper and commits its last value',
+    (tester) async {
+      final commits = <double?>[];
+      final c = NumberInputController(
+        initial: 1,
+        onCommit: (value, _) => commits.add(value),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkNumberInput(controller: c, label: 'Quantity'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final mouse = await tester.startGesture(
+        tester.getCenter(find.text('+')),
+        kind: PointerDeviceKind.mouse,
+      );
+      expect(c.value, 2);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump(const Duration(seconds: 1));
+      expect(commits, [2]);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await mouse.up();
+      expect(c.value, 2);
+    },
+  );
+  testWidgets('scrolling from a touch stepper cancels the pending tap', (
+    tester,
+  ) async {
+    final c = NumberInputController(initial: 2);
+    final scroll = ScrollController();
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff333333),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => SingleChildScrollView(
+            controller: scroll,
+            child: Column(
+              children: [
+                const SizedBox(height: 150),
+                SdkNumberInput(controller: c, label: 'Quantity'),
+                const SizedBox(height: 900),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('+'), const Offset(0, -100));
+    await tester.pumpAndSettle();
+    expect(scroll.offset, greaterThan(0));
+    expect(c.value, 2);
+  });
   testWidgets(
     'external scrub handle updates editor and forms save, reset and validate',
     (tester) async {

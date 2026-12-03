@@ -73,6 +73,25 @@ enum TreeReason {
 
 enum TreeCheckStrategy { leaf, trunk, branch, independent }
 
+enum TreeAnnouncementType { expanded, collapsed, loading, loadFailed }
+
+class TreeAnnouncement {
+  const TreeAnnouncement(this.type, this.value, this.label);
+  final TreeAnnouncementType type;
+  final String value, label;
+
+  bool get focusOnly =>
+      type == TreeAnnouncementType.expanded ||
+      type == TreeAnnouncementType.collapsed;
+
+  String get defaultText => switch (type) {
+    TreeAnnouncementType.expanded => 'Expanded',
+    TreeAnnouncementType.collapsed => 'Collapsed',
+    TreeAnnouncementType.loading => 'Loading',
+    TreeAnnouncementType.loadFailed => "Couldn't load $label.",
+  };
+}
+
 typedef TreeChange = void Function(ValueChange<List<String>, TreeReason>);
 
 class TreeController with ControllerNotifications {
@@ -267,6 +286,22 @@ class TreeController with ControllerNotifications {
   final TreeChange? onSelect, onExpand, onCheck;
   final FutureOr<void> Function(String value)? onAction;
   final String pendingAnnouncement;
+  final _announcementListeners = <void Function(TreeAnnouncement)>{};
+
+  void addAnnouncementListener(void Function(TreeAnnouncement) listener) =>
+      _announcementListeners.add(listener);
+  void removeAnnouncementListener(void Function(TreeAnnouncement) listener) =>
+      _announcementListeners.remove(listener);
+
+  void _announce(TreeAnnouncementType type, String value) {
+    final node = _items[value];
+    if (node == null || _announcementListeners.isEmpty) return;
+    final change = TreeAnnouncement(type, value, node.label);
+    for (final listener in _announcementListeners.toList()) {
+      if (_announcementListeners.contains(listener)) listener(change);
+    }
+  }
+
   final _actions = <String, ButtonAction>{};
   final _timers = <String, Timer>{};
   final _announced = <String>{};
@@ -320,6 +355,7 @@ class TreeController with ControllerNotifications {
     }
     _timers.clear();
     _announced.clear();
+    _announcementListeners.clear();
     _actions.clear();
     for (final request in _loading.values) {
       request._cancel.complete();
@@ -333,7 +369,11 @@ class TreeController with ControllerNotifications {
     TreeReason reason,
   ) async {
     try {
-      final children = await loadChildren!(value, request);
+      final result = loadChildren!(value, request);
+      if (result is Future<Iterable<TreeItem>> && !request.cancelled) {
+        _announce(TreeAnnouncementType.loading, value);
+      }
+      final children = await result;
       if (request.cancelled) return;
       final affected = {value, ..._ancestors(value)};
       TreeItem replace(TreeItem node) => !affected.contains(node.value)
@@ -354,6 +394,7 @@ class TreeController with ControllerNotifications {
       _loading.remove(value);
       _failures[value] = error;
       if (_stepInto?.parent == value) cancelPendingNavigation();
+      _announce(TreeAnnouncementType.loadFailed, value);
       notifyListeners();
     }
   }
@@ -650,7 +691,9 @@ class TreeController with ControllerNotifications {
       if (!request.cancelled) unawaited(_load(v, request, reason));
       return true;
     }
-    return setExpanded({..._expanded, v}, reason: reason);
+    final accepted = setExpanded({..._expanded, v}, reason: reason);
+    if (accepted) _announce(TreeAnnouncementType.expanded, v);
+    return accepted;
   }
 
   /// Closes a branch or cancels an outstanding request to open it.
@@ -668,6 +711,7 @@ class TreeController with ControllerNotifications {
       pending._cancel.complete();
       notifyListeners();
     }
+    if (changed) _announce(TreeAnnouncementType.collapsed, v);
     return changed || pending != null;
   }
 

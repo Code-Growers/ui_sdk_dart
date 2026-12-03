@@ -1,11 +1,53 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'a focused branch announces accepted disclosure changes on Apple platforms',
+    (tester) async {
+      final tree = TreeController(treeFromPaths(['folder/file']));
+      final messages = <String>[];
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, _) => Center(
+            child: SdkTree(
+              label: 'Files',
+              controller: tree,
+              announcement: (event) {
+                messages.add(event.defaultText);
+                return '${event.label}: ${event.defaultText}';
+              },
+            ),
+          ),
+        ),
+      );
+      tree.expand('folder');
+      tree.collapse('folder');
+      expect(messages, isEmpty);
+      Focus.of(tester.element(find.text('folder'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump(const Duration(milliseconds: 110));
+      final apple = defaultTargetPlatform == TargetPlatform.macOS;
+      expect(messages, apple ? ['Expanded'] : isEmpty);
+      if (apple)
+        expect(find.bySemanticsLabel('folder: Expanded'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(messages, apple ? ['Expanded', 'Collapsed'] : isEmpty);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.android,
+    }),
+  );
+
   testWidgets(
     'reveal scrolls a virtual row into view and gives its tree keyboard focus',
     (tester) async {

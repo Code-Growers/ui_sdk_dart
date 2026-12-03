@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'shortcuts.dart' show appleShortcuts;
 import 'virtual_list.dart';
 import 'disclosure_panel.dart';
 import 'field.dart';
@@ -19,12 +22,16 @@ class SdkTree extends StatefulWidget {
     this.rowBuilder,
     this.keepMounted = false,
     this.keepGroupMounted,
+    this.announcement,
     this.duration = Duration.zero,
     this.viewportExtent,
   });
 
   /// Overrides [keepMounted] for a nested branch. Null uses the tree default.
   final bool? Function(String value)? keepGroupMounted;
+
+  /// Formats screen-reader feedback for a branch. Return null to silence the event.
+  final String? Function(TreeAnnouncement)? announcement;
 
   final double? viewportExtent;
   final TreeController controller;
@@ -45,7 +52,26 @@ class _TreeState extends State<SdkTree> {
     super.initState();
     lastFocusRequest = controller.focusRequest;
     controller.addListener(syncReveal);
+    controller.addAnnouncementListener(announceBranch);
     if (widget.viewportExtent != null) window = TreeWindow(controller);
+  }
+
+  String branchMessage = '';
+  Timer? announcementTimer;
+  void announceBranch(TreeAnnouncement event) {
+    if (event.focusOnly &&
+        (!appleShortcuts ||
+            !focus.hasFocus ||
+            controller.active != event.value))
+      return;
+    final formatter = widget.announcement;
+    final text = formatter == null ? event.defaultText : formatter(event);
+    if (text == null || text.isEmpty) return;
+    announcementTimer?.cancel();
+    if (branchMessage.isNotEmpty) setState(() => branchMessage = '');
+    announcementTimer = Timer(const Duration(milliseconds: 100), () {
+      if (mounted) setState(() => branchMessage = text);
+    });
   }
 
   late int lastFocusRequest;
@@ -82,6 +108,8 @@ class _TreeState extends State<SdkTree> {
   @override
   void dispose() {
     controller.removeListener(syncReveal);
+    controller.removeAnnouncementListener(announceBranch);
+    announcementTimer?.cancel();
     window?.dispose();
     focus.dispose();
     super.dispose();
@@ -92,8 +120,12 @@ class _TreeState extends State<SdkTree> {
     super.didUpdateWidget(old);
     if (old.controller != controller) {
       old.controller.removeListener(syncReveal);
+      old.controller.removeAnnouncementListener(announceBranch);
+      announcementTimer?.cancel();
+      branchMessage = '';
       lastFocusRequest = controller.focusRequest;
       controller.addListener(syncReveal);
+      controller.addAnnouncementListener(announceBranch);
     }
     if (old.controller != controller ||
         (old.viewportExtent == null) != (widget.viewportExtent == null)) {
@@ -327,6 +359,12 @@ class _TreeState extends State<SdkTree> {
               )
             else
               for (final item in controller.roots) row(item, 0),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              label: branchMessage,
+              child: const SizedBox.shrink(),
+            ),
             if (controller.announcement.isNotEmpty)
               Semantics(liveRegion: true, child: Text(controller.announcement)),
           ],

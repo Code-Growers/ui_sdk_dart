@@ -5,6 +5,50 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'tree announcements track pending requests and skip cancelled or synchronous loads',
+    () async {
+      final results = <Completer<List<TreeItem>>>[];
+      final tree = TreeController(
+        [
+          TreeItem('sync', 'Local', children: []),
+          TreeItem('async', 'Remote', children: []),
+        ],
+        loadChildren: (value, _) {
+          if (value == 'sync') return [TreeItem('local', 'Local child')];
+          final pending = Completer<List<TreeItem>>();
+          results.add(pending);
+          return pending.future;
+        },
+      );
+      final messages = <String>[];
+      void collect(TreeAnnouncement event) =>
+          messages.add('${event.value}: ${event.defaultText}');
+      tree.addAnnouncementListener(collect);
+      tree.expand('sync');
+      await Future<void>.delayed(Duration.zero);
+      expect(messages, isEmpty);
+      tree.expand('async');
+      tree.collapse('async');
+      tree.expand('async');
+      results.first.completeError(StateError('cancelled'));
+      await Future<void>.delayed(Duration.zero);
+      expect(messages, ['async: Loading', 'async: Loading']);
+      results.last.completeError(StateError('offline'));
+      await Future<void>.delayed(Duration.zero);
+      expect(messages.last, "async: Couldn't load Remote.");
+      tree.expand('async');
+      results.last.complete([]);
+      await Future<void>.delayed(Duration.zero);
+      expect(messages.last, 'async: Loading');
+      tree.collapse('async');
+      expect(messages.last, 'async: Collapsed');
+      tree.removeAnnouncementListener(collect);
+      tree.expand('async');
+      expect(messages.last, 'async: Collapsed');
+    },
+  );
+
+  test(
     'bulk expansion follows new branches until collapseAll and leaves lazy rows unloaded',
     () {
       final requests = <List<String>>[];

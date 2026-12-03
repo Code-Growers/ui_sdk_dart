@@ -1,3 +1,5 @@
+import 'announce.dart';
+import 'shortcuts.dart' show appleShortcuts;
 import 'disclosure_panel.dart';
 import 'fieldset_state.dart';
 import 'dom_tree.dart'
@@ -23,6 +25,7 @@ class SdkTree extends StatefulComponent {
     this.rowBuilder,
     this.keepMounted = false,
     this.keepGroupMounted,
+    this.announcement,
     this.viewportExtent,
     this.hiddenUntilFound = false,
     this.findGroupInPage,
@@ -30,6 +33,9 @@ class SdkTree extends StatefulComponent {
 
   /// Overrides [keepMounted] for a nested branch. Null uses the tree default.
   final bool? Function(String value)? keepGroupMounted;
+
+  /// Formats screen-reader feedback for a branch. Return null to silence the event.
+  final String? Function(TreeAnnouncement)? announcement;
 
   final double? viewportExtent;
   final TreeController controller;
@@ -58,6 +64,20 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
       root == null ? null : elementInTree(root, '${id(value)}:label'),
       c.item(value).label,
     );
+  }
+
+  void announceBranch(TreeAnnouncement change) {
+    if (!kIsWeb) return;
+    final root = observationRoot.currentNode;
+    if (root == null) return;
+    if (change.focusOnly &&
+        (!appleShortcuts || activeElementInTree(root)?.id != id(change.value)))
+      return;
+    final label = labelForSearch(change.value);
+    final event = TreeAnnouncement(change.type, change.value, label);
+    final formatter = component.announcement;
+    final text = formatter == null ? event.defaultText : formatter(event);
+    if (text != null) announce(text, document: root.ownerDocument);
   }
 
   void focus() {
@@ -107,6 +127,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
     if (component.viewportExtent != null) window = TreeWindow(c);
     lastFocusRequest = c.focusRequest;
     c.addListener(syncActiveFocus);
+    c.addAnnouncementListener(announceBranch);
   }
 
   @override
@@ -119,8 +140,10 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
     }
     if (old.controller != c) {
       old.controller.removeListener(syncActiveFocus);
+      old.controller.removeAnnouncementListener(announceBranch);
       lastFocusRequest = c.focusRequest;
       c.addListener(syncActiveFocus);
+      c.addAnnouncementListener(announceBranch);
     }
   }
 
@@ -128,6 +151,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
   void dispose() {
     window?.dispose();
     c.removeListener(syncActiveFocus);
+    c.removeAnnouncementListener(announceBranch);
     super.dispose();
   }
 

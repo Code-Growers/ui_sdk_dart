@@ -10,6 +10,58 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'tree announces loading and failure with the rendered branch label and allows silencing retries',
+    (tester) async {
+      final loads = <Completer<List<TreeItem>>>[],
+          events = <TreeAnnouncement>[];
+      var muted = false;
+      final tree = TreeController(
+        [TreeItem('r', 'r', children: [])],
+        loadChildren: (_, _) {
+          final load = Completer<List<TreeItem>>();
+          loads.add(load);
+          return load.future;
+        },
+      );
+      tester.pumpComponent(
+        SdkTree(
+          id: 'speech',
+          controller: tree,
+          label: 'Files',
+          rowBuilder: (_) => span([.text('Remote files')]),
+          announcement: (event) {
+            events.add(event);
+            return muted ? null : event.defaultText;
+          },
+        ),
+      );
+      await pumpEventQueue();
+      final branch = web.document.getElementById('speech-r') as web.HTMLElement;
+      branch.focus();
+      tree.expand('r');
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      final region = web.document.querySelector('[data-ui-sdk-announcer=""]')!;
+      expect(region.textContent, 'Loading');
+      loads.single.completeError(StateError('offline'));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(region.textContent, "Couldn't load Remote files.");
+      expect(events.last.label, 'Remote files');
+      expect(events.last.value, 'r');
+      muted = true;
+      tree.expand('r');
+      tree.collapse('r');
+      loads.last.completeError(StateError('cancelled'));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(region.textContent, "Couldn't load Remote files.");
+      expect(events.map((e) => e.type), [
+        TreeAnnouncementType.loading,
+        TreeAnnouncementType.loadFailed,
+        TreeAnnouncementType.loading,
+      ]);
+    },
+  );
+
   for (final virtual in [false, true]) {
     testClient(
       'controlled reveal focuses a nested row from outside the tree (virtual=$virtual)',

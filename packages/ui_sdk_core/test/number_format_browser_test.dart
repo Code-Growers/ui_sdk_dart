@@ -59,6 +59,20 @@ void main() {
         for (final (options, nativeOptions, value, end) in [
           (
             const NumberInputFormat(
+              minimumFractionDigits: 3,
+              maximumFractionDigits: 3,
+              roundingIncrement: 2,
+            ),
+            {
+              'minimumFractionDigits': 3,
+              'maximumFractionDigits': 3,
+              'roundingIncrement': 2,
+            },
+            123456789012345.38,
+            123456789012346.38,
+          ),
+          (
+            const NumberInputFormat(
               style: NumberInputStyle.currency,
               currency: 'EUR',
             ),

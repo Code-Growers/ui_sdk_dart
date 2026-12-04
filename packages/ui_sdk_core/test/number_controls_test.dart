@@ -4,6 +4,121 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('native general increments use exact decimal endpoints in ranges', () {
+    final f = numberFormatter(
+      locale: 'en',
+      options: const NumberInputFormat(
+        minimumFractionDigits: 3,
+        maximumFractionDigits: 3,
+        roundingIncrement: 2,
+      ),
+    );
+    const x = 123456789012345.38;
+    expect(f.formatToParts(x).last, (type: 'fraction', value: '400'));
+    expect(f.formatRangeToParts(x, x).last, (
+      type: 'fraction',
+      value: '380',
+      source: 'shared',
+    ));
+  }, testOn: 'vm');
+
+  test('cash rounding uses the fixed precision of the displayed currency', () {
+    const cash = NumberInputFormat(
+      style: NumberInputStyle.currency,
+      currency: 'USD',
+      roundingIncrement: 5,
+      roundingMode: NumberRoundingMode.halfEven,
+    );
+    final field = NumberInputController(
+      locale: 'en',
+      initial: 1.075,
+      formatOptions: cash,
+    );
+    expect(field.text, r'$1.10');
+    expect(field.value, 1.075);
+    expect(field.parse(field.text), 1.1);
+    final f = numberFormatter(locale: 'en', options: cash);
+    expect(f.format(-1.025), r'-$1.00');
+    expect(f.formatRange(1.021, 1.024), r'~$1.00');
+    expect(f.formatRange(1.021, 1.026), r'$1.00 – $1.05');
+    final percent = numberFormatter(
+      locale: 'en',
+      options: const NumberInputFormat(
+        style: NumberInputStyle.percent,
+        roundingIncrement: 25,
+      ),
+    );
+    expect(percent.format(.62), '50%');
+    expect(percent.format(.63), '75%');
+  });
+
+  test('compact increments round again at a magnitude boundary', () {
+    final f = numberFormatter(
+      locale: 'en',
+      options: const NumberInputFormat(
+        compactDisplay: NumberCompactDisplay.short,
+        maximumFractionDigits: 0,
+        roundingIncrement: 2,
+      ),
+    );
+    expect(f.format(998.5), '998');
+    expect(f.format(999.5), '2K');
+    expect(f.format(-999500), '-2M');
+    final coarse = numberFormatter(
+      locale: 'en',
+      options: const NumberInputFormat(
+        compactDisplay: NumberCompactDisplay.short,
+        maximumFractionDigits: 0,
+        roundingIncrement: 1000,
+        roundingMode: NumberRoundingMode.ceil,
+      ),
+    );
+    expect(coarse.format(.01), '1000K');
+    expect(coarse.format(1000), '1000M');
+  });
+
+  test(
+    'increment validation uses resolved fraction digits and control steps',
+    () {
+      for (final options in [
+        const NumberInputFormat(roundingIncrement: 0),
+        const NumberInputFormat(roundingIncrement: 3, maximumFractionDigits: 0),
+        const NumberInputFormat(roundingIncrement: 5),
+        const NumberInputFormat(
+          roundingIncrement: 5,
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 2,
+        ),
+        const NumberInputFormat(
+          roundingIncrement: 5,
+          compactDisplay: NumberCompactDisplay.short,
+        ),
+      ]) {
+        expect(
+          () => numberFormatter(locale: 'en', options: options),
+          throwsArgumentError,
+        );
+      }
+      const cash = NumberInputFormat(
+        style: NumberInputStyle.currency,
+        currency: 'USD',
+        roundingIncrement: 5,
+      );
+      expect(
+        () => numberFormatter(locale: 'en', options: cash, step: .001),
+        throwsArgumentError,
+      );
+      const precise = NumberInputFormat(
+        roundingIncrement: 25,
+        minimumFractionDigits: 4,
+      );
+      expect(
+        numberFormatter(locale: 'en', options: precise).format(.1263),
+        '0.1275',
+      );
+    },
+  );
+
   test('rounding modes resolve positive and negative decimal ties', () {
     for (final (mode, expected) in [
       (NumberRoundingMode.ceil, ['-2', '-2', '3', '3']),

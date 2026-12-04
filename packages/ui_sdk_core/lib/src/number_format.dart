@@ -42,6 +42,7 @@ class NumberInputFormat {
     this.unit,
     this.unitDisplay = NumberUnitDisplay.short,
     this.minimumIntegerDigits = 1,
+    this.roundingIncrement = 1,
     this.roundingMode = NumberRoundingMode.halfExpand,
     this.trailingZeroDisplay = NumberTrailingZeroDisplay.auto,
     this.minimumFractionDigits,
@@ -67,6 +68,10 @@ class NumberInputFormat {
   /// Unicode numbering system identifier, such as latn, arab or hanidec.
   final String? numberingSystem;
   final int minimumIntegerDigits;
+
+  /// Increment in units of the least significant displayed fraction digit.
+  /// For example, 5 with two fraction digits rounds to multiples of 0.05.
+  final int roundingIncrement;
   final NumberRoundingMode roundingMode;
   final NumberTrailingZeroDisplay trailingZeroDisplay;
   final int? minimumFractionDigits, maximumFractionDigits;
@@ -125,13 +130,54 @@ class NumberInputFormat {
                 symbol: currencySymbol,
               ),
     };
+    if (!_roundingIncrements.contains(roundingIncrement)) {
+      throw ArgumentError.value(roundingIncrement, 'roundingIncrement');
+    }
+    if (roundingIncrement != 1 && compactDisplay != null) {
+      // Compact currency takes its fraction defaults from decimal notation.
+      if (min == null && max == null) {
+        throw ArgumentError(
+          'Compact rounding increments require fraction digits.',
+        );
+      }
+      format.minimumFractionDigits = 0;
+      format.maximumFractionDigits = style == NumberInputStyle.percent ? 0 : 3;
+    }
     format.minimumIntegerDigits = minimumIntegerDigits;
     if (min != null) format.minimumFractionDigits = min;
     if (max != null) format.maximumFractionDigits = max;
+    _checkIncrementPrecision(format);
     if (!useGrouping) format.turnOffGrouping();
     return format;
   }
+
+  void _checkIncrementPrecision(NumberFormat format) {
+    if (roundingIncrement != 1 &&
+        format.minimumFractionDigits != format.maximumFractionDigits) {
+      throw ArgumentError(
+        'Rounding increments require equal minimum and maximum fraction digits.',
+      );
+    }
+  }
 }
+
+const _roundingIncrements = {
+  1,
+  2,
+  5,
+  10,
+  20,
+  25,
+  50,
+  100,
+  200,
+  250,
+  500,
+  1000,
+  2000,
+  2500,
+  5000,
+};
 
 final _unicodeType = RegExp(r'^[a-zA-Z0-9]{3,8}(?:-[a-zA-Z0-9]{3,8})*$');
 
@@ -145,6 +191,7 @@ typedef _FormatKey = (
   String?,
   String?,
   String?,
+  int,
   int,
   NumberRoundingMode,
   NumberTrailingZeroDisplay,
@@ -170,11 +217,20 @@ final class LocaleNumberFormatter {
   final String _locale;
   final NumberInputFormat _options;
   final double? _step;
+  bool get _binaryIncrement =>
+      !const bool.fromEnvironment('dart.library.js_interop') &&
+      _options.roundingIncrement != 1 &&
+      _options.roundingIncrement != 5;
+
+  late final PlatformNumberFormat? _rangeDisplay = _binaryIncrement
+      ? _displayFormatter(_digits, _locale, _options, _step)
+      : _display;
   late final PlatformNumberFormat? _display = _displayFormatter(
     _digits,
     _locale,
     _options,
     _step,
+    binaryIncrement: _binaryIncrement,
   );
 
   late final bool _usesDigitGrouping = () {
@@ -200,7 +256,7 @@ final class LocaleNumberFormatter {
   String formatRange(num start, num end) {
     if (start.isNaN || end.isNaN)
       throw ArgumentError('A number range cannot contain NaN.');
-    final native = _display?.range(start, end);
+    final native = _rangeDisplay?.range(start, end);
     if (native != null) return native;
     return _rangeParts(start, end).map((part) => part.value).join();
   }
@@ -209,11 +265,13 @@ final class LocaleNumberFormatter {
   List<NumberRangeFormatPart> formatRangeToParts(num start, num end) {
     if (start.isNaN || end.isNaN)
       throw ArgumentError('A number range cannot contain NaN.');
-    return _display?.rangeParts(start, end) ?? _rangeParts(start, end);
+    return _rangeDisplay?.rangeParts(start, end) ?? _rangeParts(start, end);
   }
 
   List<NumberRangeFormatPart> _rangeParts(num start, num end) {
-    final a = formatToParts(start), b = formatToParts(end);
+    final display = _rangeDisplay;
+    final a = display?.parts(start) ?? formatToParts(start),
+        b = display?.parts(end) ?? formatToParts(end);
     if (!const bool.fromEnvironment('dart.library.js_interop') &&
         _options.runtimeType == NumberInputFormat)
       return numberRangeParts(
@@ -283,8 +341,9 @@ PlatformNumberFormat? _displayFormatter(
   NumberFormat formatter,
   String? locale,
   NumberInputFormat options,
-  double? step,
-) {
+  double? step, {
+  bool binaryIncrement = false,
+}) {
   if (options.runtimeType != NumberInputFormat) return null;
   final compact = options.compactDisplay;
   final max = compact == null
@@ -301,6 +360,7 @@ PlatformNumberFormat? _displayFormatter(
     {
       'style': options.style.name,
       'minimumIntegerDigits': options.minimumIntegerDigits,
+      'roundingIncrement': options.roundingIncrement,
       'roundingMode': options.roundingMode.name,
       'trailingZeroDisplay': options.trailingZeroDisplay.name,
       if (options.numberingSystem != null)
@@ -352,7 +412,7 @@ PlatformNumberFormat? _displayFormatter(
           currency: currency,
           currencySymbol: options.currencySymbol,
           round: (value, scale) =>
-              _compactMagnitude(value, scale, options, max),
+              _compactMagnitude(value, scale, options, max, binaryIncrement),
           digitParts: (digits) =>
               _digitParts(digits, null, grouping, symbols).toList(),
         );
@@ -364,6 +424,8 @@ PlatformNumberFormat? _displayFormatter(
       formatter.minimumFractionDigits,
       formatter.maximumFractionDigits,
       roundingMode: options.roundingMode,
+      roundingIncrement: options.roundingIncrement,
+      binaryIncrement: binaryIncrement,
     );
     return _digitParts(digits, null, grouping, symbols).toList();
   }
@@ -404,7 +466,13 @@ PlatformNumberFormat? _displayFormatter(
     numberRange: compactFormat?.rangeParts,
     compactUnitMagnitude: compact == null
         ? null
-        : (value) => _compactMagnitude(value, percent ? 2 : 0, options, max),
+        : (value) => _compactMagnitude(
+            value,
+            percent ? 2 : 0,
+            options,
+            max,
+            binaryIncrement,
+          ),
   );
 }
 
@@ -413,6 +481,7 @@ String _compactMagnitude(
   int scale,
   NumberInputFormat options,
   int? maximum,
+  bool binaryIncrement,
 ) {
   final minimum = options.minimumFractionDigits;
   if (maximum == null && minimum == null) {
@@ -428,6 +497,8 @@ String _compactMagnitude(
     maximum ??
         math.max(options.style == NumberInputStyle.percent ? 0 : 3, minimum!),
     roundingMode: options.roundingMode,
+    roundingIncrement: options.roundingIncrement,
+    binaryIncrement: binaryIncrement,
     stripIfInteger:
         options.trailingZeroDisplay == NumberTrailingZeroDisplay.stripIfInteger,
   );
@@ -806,6 +877,7 @@ LocaleNumberFormatter numberFormatter({
     options.currencySymbol,
     options.numberingSystem,
     options.minimumIntegerDigits,
+    options.roundingIncrement,
     options.roundingMode,
     options.trailingZeroDisplay,
     options.minimumFractionDigits,
@@ -818,7 +890,10 @@ LocaleNumberFormatter numberFormatter({
   var formatter = cacheable ? _formatters[key] : null;
   if (formatter == null) {
     final digits = options.createFormatter(numberDataLocale(language));
-    if (precisionStep != null) showStepPrecision(digits, precisionStep);
+    if (precisionStep != null) {
+      showStepPrecision(digits, precisionStep);
+      options._checkIncrementPrecision(digits);
+    }
     formatter = LocaleNumberFormatter._(
       digits,
       language,

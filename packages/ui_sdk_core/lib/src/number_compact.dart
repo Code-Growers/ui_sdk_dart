@@ -49,18 +49,27 @@ class CompactNumberFormat implements PlatformNumberFormat {
   (String, String) _quantity(num value) {
     final exponent =
         int.parse(value.toStringAsExponential().split('e').last) + percentScale;
-    var (divisor, forms) = _row(exponent);
+    var divisor = _row(exponent).$1;
     var digits = round(value, percentScale - divisor);
     var fields = digits.split('.');
-    // A carry can promote a quantity to the next compact pattern.
-    if (fields.first != '0' && fields.first.length - 1 + divisor > exponent) {
-      final next = _row(exponent + 1);
-      forms = next.$2;
-      if (next.$1 != divisor) {
-        digits = round(value, percentScale - next.$1);
+    int magnitude() {
+      if (fields.first != '0') return fields.first.length - 1;
+      final nonzero = fields.length == 1 ? -1 : fields.last.indexOf(_nonzero);
+      return nonzero < 0 ? 0 : -1 - nonzero;
+    }
+
+    // ICU rescales the already-rounded quantity when a carry changes the
+    // divisor, then selects the pattern using the final displayed magnitude.
+    if (magnitude() + divisor != exponent && digits.contains(_nonzero)) {
+      final next = _row(exponent + 1).$1;
+      if (next != divisor) {
+        final rounded = num.parse(digits);
+        digits = round(value.isNegative ? -rounded : rounded, divisor - next);
         fields = digits.split('.');
+        divisor = next;
       }
     }
+    final forms = _row(magnitude() + divisor).$2;
     var id = forms.first;
     if (forms.length > 1) {
       final whole = fields.first, tail = fields.length == 1 ? '' : fields.last;
@@ -209,6 +218,7 @@ class CompactNumberFormat implements PlatformNumberFormat {
       rangeParts(start, end).map((p) => p.value).join();
 }
 
+final _nonzero = RegExp('[1-9]');
 final _tokens = RegExp(r'\{0\}|[-¤\u061c\u200e\u200f]');
 final _directionOnly = RegExp(r'^[\u061c\u200e\u200f]+$');
 final _digit = RegExp(r'^\p{Nd}$', unicode: true);

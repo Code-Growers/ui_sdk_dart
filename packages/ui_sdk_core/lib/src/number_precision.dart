@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
 
@@ -49,37 +50,40 @@ enum NumberRoundingMode {
   halfEven,
 }
 
-bool _roundMagnitudeUp(
-  String discarded,
-  int retainedDigit,
-  bool negative,
-  NumberRoundingMode mode,
-) {
-  final first = discarded.codeUnitAt(0);
-  switch (mode) {
-    case NumberRoundingMode.ceil:
-      return !negative && discarded.contains(_nonzeroDigit);
-    case NumberRoundingMode.floor:
-      return negative && discarded.contains(_nonzeroDigit);
-    case NumberRoundingMode.expand:
-      return discarded.contains(_nonzeroDigit);
-    case NumberRoundingMode.trunc:
-      return false;
-    case NumberRoundingMode.halfExpand:
-      return first >= 0x35;
-    default:
-      if (first != 0x35) return first > 0x35;
-      if (discarded.substring(1).contains(_nonzeroDigit)) return true;
-      return switch (mode) {
-        NumberRoundingMode.halfEven => retainedDigit.isOdd,
-        NumberRoundingMode.halfCeil => !negative,
-        NumberRoundingMode.halfFloor => negative,
-        _ => false,
-      };
-  }
-}
+bool _roundUp(NumberRoundingMode mode, bool negative, bool odd, int halfway) =>
+    switch (mode) {
+      NumberRoundingMode.ceil => !negative,
+      NumberRoundingMode.floor => negative,
+      NumberRoundingMode.expand => true,
+      NumberRoundingMode.trunc => false,
+      NumberRoundingMode.halfCeil => halfway > 0 || halfway == 0 && !negative,
+      NumberRoundingMode.halfFloor => halfway > 0 || halfway == 0 && negative,
+      NumberRoundingMode.halfExpand => halfway >= 0,
+      NumberRoundingMode.halfTrunc => halfway > 0,
+      NumberRoundingMode.halfEven => halfway > 0 || halfway == 0 && odd,
+    };
 
 final _nonzeroDigit = RegExp('[1-9]');
+
+// ICU's general increment operation consumes the initial binary64 quantity.
+// Range endpoints and increments of 1 or 5 use the exact decimal input.
+String _incrementMagnitude(num value) {
+  var n = value.toDouble().abs();
+  final bits = ByteData(8)..setFloat64(0, n);
+  final exponent = ((bits.getUint32(0) >> 20) & 0x7ff) - 1023;
+  if (exponent == -1023 || exponent <= 52 && n == n.truncateToDouble()) {
+    return value.abs().toString();
+  }
+  final places = ((52 - exponent) / 3.321928094887362).truncate();
+  var remaining = places.abs();
+  while (remaining >= 22) {
+    n = places >= 0 ? n * 1e22 : n / 1e22;
+    remaining -= 22;
+  }
+  final power = math.pow(10.0, remaining).toDouble();
+  n = places >= 0 ? n * power : n / power;
+  return '${(n + .5).floor()}e${-places}';
+}
 
 /// Formats an unsigned magnitude from the shortest decimal representation.
 /// Applying scaling and rounding directly to decimal digits avoids both
@@ -90,10 +94,16 @@ String fixedNumberMagnitude(
   int minimum,
   int maximum, {
   bool stripIfInteger = false,
+  bool binaryIncrement = false,
+  int roundingIncrement = 1,
   NumberRoundingMode roundingMode = NumberRoundingMode.halfExpand,
 }) {
   final scientific =
-      (value.isNegative ? value.toString().substring(1) : value.toString())
+      (binaryIncrement
+              ? _incrementMagnitude(value)
+              : value.isNegative
+              ? value.toString().substring(1)
+              : value.toString())
           .split('e');
   final mantissa = scientific.first;
   final point = mantissa.indexOf('.');
@@ -110,24 +120,47 @@ String fixedNumberMagnitude(
       : decimal < digits.length
       ? digits.substring(decimal)
       : '';
-  if (fraction.length > maximum) {
-    final roundUp = _roundMagnitudeUp(
-      fraction.substring(maximum),
-      maximum == 0
-          ? integer.codeUnitAt(integer.length - 1)
-          : fraction.codeUnitAt(maximum - 1),
-      value.isNegative,
-      roundingMode,
-    );
+  BigInt? rounded;
+  if (roundingIncrement != 1) {
+    final precision = math.max(maximum, fraction.length);
+    final units = BigInt.parse(integer + fraction.padRight(precision, '0'));
+    final increment = BigInt.from(roundingIncrement);
+    final divisor = increment * BigInt.from(10).pow(precision - maximum);
+    final lower = units ~/ divisor;
+    final remainder = units.remainder(divisor);
+    final up =
+        remainder != BigInt.zero &&
+        _roundUp(
+          roundingMode,
+          value.isNegative,
+          lower.isOdd,
+          (remainder << 1).compareTo(divisor),
+        );
+    rounded = (up ? lower + BigInt.one : lower) * increment;
+  } else if (fraction.length > maximum) {
+    final discarded = fraction.substring(maximum);
     fraction = fraction.substring(0, maximum);
-    if (roundUp) {
-      final rounded = (BigInt.parse(integer + fraction) + BigInt.one)
-          .toString()
-          .padLeft(maximum + 1, '0');
-      final at = rounded.length - maximum;
-      integer = rounded.substring(0, at);
-      fraction = rounded.substring(at);
+    final last = fraction.isEmpty ? integer : fraction;
+    final first = discarded.codeUnitAt(0);
+    final halfway =
+        first == 0x35 && discarded.substring(1).contains(_nonzeroDigit)
+        ? 1
+        : first - 0x35;
+    if (discarded.contains(_nonzeroDigit) &&
+        _roundUp(
+          roundingMode,
+          value.isNegative,
+          last.codeUnitAt(last.length - 1).isOdd,
+          halfway,
+        )) {
+      rounded = BigInt.parse(integer + fraction) + BigInt.one;
     }
+  }
+  if (rounded != null) {
+    final digits = rounded.toString().padLeft(maximum + 1, '0');
+    final at = digits.length - maximum;
+    integer = digits.substring(0, at);
+    fraction = digits.substring(at);
   }
   integer = integer.replaceFirst(RegExp(r'^0+(?=[0-9])'), '');
   fraction = fraction.replaceFirst(RegExp(r'0+$'), '');

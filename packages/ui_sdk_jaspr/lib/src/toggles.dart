@@ -4,11 +4,14 @@ import 'button_element.dart';
 import 'input_source.dart';
 export 'check_controls.dart';
 import 'primitive.dart';
+import 'dom_part.dart';
+import 'part_styles.dart';
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 class SdkToggle extends StatefulComponent {
@@ -78,6 +81,121 @@ class _Toggle extends State<SdkToggle> {
       },
     );
   }
+}
+
+/// A decorative icon inside a toggle. Directional icons can mirror in RTL.
+class SdkToggleIcon extends StatelessComponent {
+  const SdkToggleIcon({super.key, required this.child, this.mirror = false});
+  final Component child;
+  final bool mirror;
+
+  @override
+  Component build(BuildContext context) {
+    final instance = togglePrimitive.maybeOf(context, nearest: true);
+    Component icon(bool flip) => SdkDomPart(
+      slot: 'icon',
+      dataSlot: 'toggle-icon',
+      tag: 'span',
+      attributes: {'aria-hidden': 'true', if (flip) 'data-mirror': ''},
+      bind: _bindToggleIcon,
+      children: [child],
+    );
+    if (instance == null) return icon(mirror);
+    return SdkPrimitivePart(
+      slot: 'icon',
+      properties: {'mirror': mirror},
+      builder: (props) => icon(
+        instance.parts.icon
+            .resolve(ToggleIconProps(mirror: props['mirror'] == true))
+            .mirror,
+      ),
+    );
+  }
+}
+
+final _itemIcons = Expando<int>(), _groupIcons = Expando<int>();
+void Function() _bindToggleIcon(web.Element el) {
+  web.Element? item, group;
+  late final web.MutationObserver observer;
+  final path = <web.Node, web.Node>{};
+
+  void mark(web.Element? node, Expando<int> counts, String attr, int delta) {
+    if (node == null) return;
+    final count = (counts[node] ?? 0) + delta;
+    counts[node] = count == 0 ? null : count;
+    if (count == 0) {
+      node.removeAttribute(attr);
+    } else if (!node.hasAttribute(attr)) {
+      node.setAttribute(attr, '');
+    }
+  }
+
+  void sync() {
+    observer.disconnect();
+    path.clear();
+    ensureMirrorStyle(el);
+    final nextItem = el.parentElement?.closest(
+      '[data-slot=toggle], [aria-pressed]',
+    );
+    final nextGroup = nextItem?.parentElement?.closest(
+      '[data-slot=toggle-group]',
+    );
+    if (nextItem != item) mark(item, _itemIcons, 'data-has-icon', -1);
+    if (nextGroup != group) mark(group, _groupIcons, 'data-has-icons', -1);
+    // Jaspr reconciles DOM attributes when the owner rebuilds. Restore a
+    // removed marker without counting its icon twice.
+    mark(nextItem, _itemIcons, 'data-has-icon', nextItem == item ? 0 : 1);
+    mark(nextGroup, _groupIcons, 'data-has-icons', nextGroup == group ? 0 : 1);
+    item = nextItem;
+    group = nextGroup;
+
+    final changes = web.MutationObserverInit(
+      childList: true,
+      attributeFilter: [
+        'data-slot'.toJS,
+        'aria-pressed'.toJS,
+        'data-has-icon'.toJS,
+        'data-has-icons'.toJS,
+      ].toJS,
+    );
+    for (web.Node child = el; child.parentNode != null;) {
+      final parent = child.parentNode!;
+      path[parent] = child;
+      observer.observe(parent, changes);
+      child = parent;
+    }
+    final doc = el.ownerDocument;
+    if (!el.isConnected && doc != null) {
+      observer.observe(
+        doc,
+        web.MutationObserverInit(childList: true, subtree: true),
+      );
+    }
+  }
+
+  void changed(JSArray<web.MutationRecord> records) {
+    for (final record in records.toDart) {
+      if (record.type == 'attributes' || !path.containsKey(record.target)) {
+        sync();
+        return;
+      }
+      final child = path[record.target];
+      for (var i = 0; i < record.removedNodes.length; i++) {
+        if (record.removedNodes.item(i) == child) {
+          sync();
+          return;
+        }
+      }
+    }
+  }
+
+  observer = web.MutationObserver(changed.toJS);
+  sync();
+  return () {
+    observer.disconnect();
+    mark(item, _itemIcons, 'data-has-icon', -1);
+    mark(group, _groupIcons, 'data-has-icons', -1);
+  };
 }
 
 class SdkCollapsible extends StatefulComponent {

@@ -72,6 +72,32 @@ class _Toggle extends State<SdkToggle> {
   }
 }
 
+/// A decorative icon inside a toggle. Directional icons can mirror in RTL.
+class SdkToggleIcon extends StatelessWidget {
+  const SdkToggleIcon({super.key, required this.child, this.mirror = false});
+  final Widget child;
+  final bool mirror;
+  @override
+  Widget build(BuildContext context) {
+    final instance = togglePrimitive.maybeOf(context, nearest: true);
+    Widget icon(bool flip) => ExcludeSemantics(
+      child: flip && Directionality.of(context) == TextDirection.rtl
+          ? Transform.flip(flipX: true, child: child)
+          : child,
+    );
+    if (instance == null) return icon(mirror);
+    return SdkPrimitivePart(
+      slot: 'icon',
+      properties: {'mirror': mirror},
+      builder: (props) => icon(
+        instance.parts.icon
+            .resolve(ToggleIconProps(mirror: props['mirror'] == true))
+            .mirror,
+      ),
+    );
+  }
+}
+
 class SdkCollapsible extends StatefulWidget {
   const SdkCollapsible({
     super.key,

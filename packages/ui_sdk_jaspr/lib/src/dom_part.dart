@@ -10,6 +10,7 @@ class SdkDomPart extends StatefulComponent {
     super.key,
     required this.slot,
     required this.tag,
+    this.dataSlot,
     this.id,
     this.classes,
     this.attributes = const {},
@@ -18,6 +19,9 @@ class SdkDomPart extends StatefulComponent {
     this.bind,
   });
   final String slot, tag;
+
+  /// The DOM styling name when it differs from the primitive's logical slot.
+  final String? dataSlot;
   final String? id, classes;
   final Map<String, String> attributes;
   final Map<String, EventCallback> events;
@@ -74,7 +78,10 @@ class _DomPartState extends State<SdkDomPart> {
       tag: component.tag,
       id: component.id,
       classes: component.classes,
-      attributes: {...component.attributes, 'data-slot': component.slot},
+      attributes: {
+        ...component.attributes,
+        'data-slot': component.dataSlot ?? component.slot,
+      },
       events: component.events,
       children: component.children,
     );

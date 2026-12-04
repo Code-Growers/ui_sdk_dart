@@ -3,6 +3,43 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'toggle icon semantics and mirroring follow direction and props',
+    (tester) async {
+      for (final direction in TextDirection.values) {
+        for (final mirror in [false, true]) {
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: direction,
+              child: SdkToggle(
+                child: Row(
+                  children: [
+                    SdkToggleIcon(
+                      mirror: mirror,
+                      child: const Text('Decorative'),
+                    ),
+                    const Text('Back'),
+                  ],
+                ),
+              ),
+            ),
+          );
+          expect(find.bySemanticsLabel(RegExp('Decorative')), findsNothing);
+          expect(find.bySemanticsLabel('Back'), findsOneWidget);
+          final flip = find.descendant(
+            of: find.byType(SdkToggleIcon),
+            matching: find.byType(Transform),
+          );
+          if (mirror && direction == TextDirection.rtl) {
+            expect(tester.widget<Transform>(flip).transform.storage[0], -1);
+          } else {
+            expect(flip, findsNothing);
+          }
+        }
+      }
+    },
+  );
+
   testWidgets('a Flutter Toggle supplies touch input to the change callback', (
     tester,
   ) async {

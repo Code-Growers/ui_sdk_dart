@@ -97,7 +97,17 @@ typedef ToggleRoot = ({
   bool disabled,
   bool Function([Object? event]) press,
 });
-typedef ToggleParts = ({PrimitiveSlot<void, ToggleRoot> root});
+
+class ToggleIconProps {
+  const ToggleIconProps({this.mirror = false});
+  final bool mirror;
+}
+
+typedef ToggleIconState = ({bool mirror});
+typedef ToggleParts = ({
+  PrimitiveSlot<void, ToggleRoot> root,
+  PrimitiveSlot<ToggleIconProps, ToggleIconState> icon,
+});
 final togglePrimitive =
     PrimitiveDefinition<ToggleOptions, bool, ToggleApi, ToggleParts>(
       name: 'toggle',
@@ -123,6 +133,9 @@ final togglePrimitive =
             disabled: api.disabled,
             press: api.press,
           ),
+        ),
+        icon: PrimitiveSlot<ToggleIconProps, ToggleIconState>(
+          (props) => (mirror: props.mirror),
         ),
       ),
     );

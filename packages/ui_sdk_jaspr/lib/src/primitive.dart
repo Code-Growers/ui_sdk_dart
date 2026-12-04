@@ -238,14 +238,26 @@ class _PrimitiveScope<O, S, A, P> extends InheritedComponent {
 /// Reads the owning primitive from a separately composed part. Descendants
 /// rebuild when the primitive state or owner options change.
 extension PrimitiveScopeLookup<O, S, A, P> on PrimitiveDefinition<O, S, A, P> {
-  PrimitiveInstance<O, S, A, P> of(BuildContext context) {
+  PrimitiveInstance<O, S, A, P>? maybeOf(
+    BuildContext context, {
+    bool nearest = false,
+  }) {
     final instance = context
         .dependOnInheritedComponentOfExactType<_PrimitiveScope<O, S, A, P>>()
         ?.instance;
-    if (instance == null || !identical(this, instance.definition))
-      throw StateError('No matching $name primitive above this part.');
+    if (instance == null || !identical(this, instance.definition)) return null;
+    if (nearest &&
+        context
+                .dependOnInheritedComponentOfExactType<_SchemaScope>()
+                ?.mountPart !=
+            instance.mountPart)
+      return null;
     return instance;
   }
+
+  PrimitiveInstance<O, S, A, P> of(BuildContext context) =>
+      maybeOf(context) ??
+      (throw StateError('No matching $name primitive above this part.'));
 }
 
 class _SchemaScope extends InheritedComponent {

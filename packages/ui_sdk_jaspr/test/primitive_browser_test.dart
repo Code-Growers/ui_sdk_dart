@@ -4,6 +4,8 @@ library;
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:ui_sdk_jaspr/src/observation_names.dart'
+    show nativeAccessibleName;
 import 'package:universal_web/web.dart' as web;
 
 class _Trigger extends StatelessComponent {
@@ -24,6 +26,126 @@ class _Trigger extends StatelessComponent {
 }
 
 void main() {
+  testClient('toggle icons keep a stable authored slot and follow direction', (
+    tester,
+  ) async {
+    late PrimitiveContext<ToggleOptions, bool> owner;
+    late void Function(void Function()) update;
+    var mirror = true;
+    tester.pumpComponent(
+      StatefulBuilder(
+        builder: (_, setState) {
+          update = setState;
+          return SdkPrimitive(
+            definition: togglePrimitive,
+            options: const ToggleOptions(),
+            builder: (instance) {
+              owner = instance.context;
+              return SdkDomPart(
+                slot: 'root',
+                tag: 'button',
+                id: 'authored',
+                attributes: const {'dir': 'rtl', 'aria-pressed': 'false'},
+                children: [
+                  SdkToggleIcon(
+                    mirror: mirror,
+                    child: const Component.text('Arrow'),
+                  ),
+                  const Component.text('Back'),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
+    await pumpEventQueue();
+    final button = web.document.getElementById('authored') as web.HTMLElement;
+    final part = elements(owner, 'icon').single;
+    expect(part.key, isNotEmpty);
+    expect(part.el.getAttribute('data-slot'), 'toggle-icon');
+    expect(part.el.getAttribute('aria-hidden'), 'true');
+    expect(part.props['mirror'], true);
+    expect(nativeAccessibleName(button), 'Back');
+    String scale() =>
+        web.window.getComputedStyle(part.el).getPropertyValue('scale');
+    expect(scale(), '-1 1');
+    button.setAttribute('dir', 'ltr');
+    expect(scale(), 'none');
+    button.setAttribute('dir', 'rtl');
+    update(() => mirror = false);
+    await pumpEventQueue();
+    final updated = elements(owner, 'icon').single;
+    expect(updated.key, part.key);
+    expect(updated.el, part.el);
+    expect(updated.props['mirror'], false);
+    expect(part.el.hasAttribute('data-mirror'), false);
+    expect(scale(), 'none');
+  });
+
+  testClient('toggle group icon markers last until the final icon unmounts', (
+    tester,
+  ) async {
+    final controller = ToggleGroupController(const [
+      ToggleItem('a', 'Align'),
+      ToggleItem('b', 'Bold'),
+    ]);
+    late void Function(void Function()) update;
+    int count = 3;
+    tester.pumpComponent(
+      StatefulBuilder(
+        builder: (_, setState) {
+          update = setState;
+          return SdkToggleGroup(
+            id: 'format',
+            controller: controller,
+            builder: (item, _) => Component.fragment([
+              Component.text(item.label),
+              if (item.value == 'a' && count >= 2)
+                const SdkToggleIcon(child: Component.text('One')),
+              if (item.value == 'a' && count >= 3)
+                const SdkToggleIcon(child: Component.text('Two')),
+              if (item.value == 'b' && count >= 1)
+                const SdkToggleIcon(child: Component.text('Three')),
+            ]),
+          );
+        },
+      ),
+    );
+    await pumpEventQueue();
+    final a = web.document.getElementById('format-a')!;
+    final b = web.document.getElementById('format-b')!;
+    final icon = b.querySelector('[data-slot=toggle-icon]')!;
+    a.appendChild(icon);
+    await pumpEventQueue();
+    expect(b.hasAttribute('data-has-icon'), false);
+    expect(a.hasAttribute('data-has-icon'), true);
+    b.appendChild(icon);
+    await pumpEventQueue();
+    expect(b.hasAttribute('data-has-icon'), true);
+    for (final n in [3, 2, 1, 0]) {
+      update(() => count = n);
+      await pumpEventQueue();
+      final group = web.document.getElementById('format')!;
+      expect(group.querySelectorAll('[data-slot=toggle-icon]').length, n);
+      expect(
+        group.hasAttribute('data-has-icons'),
+        n > 0,
+        reason: 'group with $n icons',
+      );
+      expect(
+        web.document.getElementById('format-a')!.hasAttribute('data-has-icon'),
+        n >= 2,
+        reason: 'first item with $n icons',
+      );
+      expect(
+        web.document.getElementById('format-b')!.hasAttribute('data-has-icon'),
+        n >= 1,
+        reason: 'second item with $n icons',
+      );
+    }
+  });
+
   testClient(
     'custom Toggle root supplies focus and follows its fieldset on controller writes',
     (tester) async {

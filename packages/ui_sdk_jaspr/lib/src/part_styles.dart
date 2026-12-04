@@ -9,6 +9,15 @@ void ensureHiddenPartsStyle(web.Element? element) {
 ''');
 }
 
+void ensureMirrorStyle(web.Element element) {
+  _installStyle(element, 'data-ui-sdk-mirror', '''
+@layer ui-sdk {
+  :where([data-mirror][aria-hidden]) { display: inline-block }
+  :where([data-mirror][aria-hidden]:dir(rtl)) { scale: -1 1 }
+}
+''');
+}
+
 void ensureSliderEdgeStyle(web.Element element) {
   _installStyle(element, 'data-ui-sdk-slider-edge', '''
 @layer ui-sdk {

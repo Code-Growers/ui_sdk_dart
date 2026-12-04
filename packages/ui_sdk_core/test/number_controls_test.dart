@@ -85,6 +85,53 @@ void main() {
     },
   );
 
+  test(
+    'number parts preserve grouped digits, signs and custom currency symbols',
+    () {
+      const currency = NumberInputFormat(
+        style: NumberInputStyle.currency,
+        currency: 'USD',
+        currencySymbol: '-',
+      );
+      expect(formatNumberToParts(-1234.5, locale: 'en', options: currency), [
+        (type: 'minusSign', value: '-'),
+        (type: 'currency', value: '-'),
+        (type: 'integer', value: '1'),
+        (type: 'group', value: ','),
+        (type: 'integer', value: '234'),
+        (type: 'decimal', value: '.'),
+        (type: 'fraction', value: '50'),
+      ]);
+      const percent = NumberInputFormat(style: NumberInputStyle.percent);
+      for (final locale in ['de', 'ar_EG', 'fa', 'bn', 'hi', 'fr_CA']) {
+        final parts = formatNumberToParts(
+          -.125,
+          locale: locale,
+          options: percent,
+          step: .001,
+        );
+        expect(
+          parts.map((part) => part.value).join(),
+          formatNumber(-.125, locale: locale, options: percent, step: .001),
+        );
+        expect(
+          parts.map((part) => part.type),
+          containsAll(['minusSign', 'percentSign', 'integer', 'fraction']),
+        );
+      }
+      expect(formatNumberToParts(1, format: (_) => ''), [
+        (type: 'literal', value: ''),
+      ]);
+      expect(
+        formatNumberToParts(
+          double.nan,
+          format: (_) => fail('unexpected callback'),
+        ),
+        isEmpty,
+      );
+    },
+  );
+
   test('logarithmic and custom scales round trip and clamp positions', () {
     expect(
       fractionOf(10, min: 1, max: 100, scale: NumberScale.log),

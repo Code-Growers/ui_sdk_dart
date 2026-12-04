@@ -120,6 +120,93 @@ String formatNumberRange(
   return range ?? '${formatter.format(start)}–${formatter.format(end)}';
 }
 
+/// One ordered part of a number label, using the type names from Intl.NumberFormat.
+typedef NumberFormatPart = ({String type, String value});
+
+/// Splits the number's displayed text into digits, separators, signs and units.
+/// A custom label is a single literal, including when that label is empty.
+List<NumberFormatPart> formatNumberToParts(
+  num? value, {
+  String? locale,
+  NumberInputFormat options = const NumberInputFormat(),
+  String Function(num)? format,
+  double? step,
+}) {
+  if (value == null || !value.isFinite) return [];
+  if (format != null) return [(type: 'literal', value: format(value))];
+  final formatter = _formatter(locale, options, step);
+  final text = formatter.format(value);
+  if (options.runtimeType != NumberInputFormat) {
+    return [(type: 'literal', value: text)];
+  }
+  // Mark the currency position in the affixes even when its symbol is a digit
+  // or matches the locale's minus sign.
+  const currencyMark = '\uFFFC';
+  final pattern = options.style == NumberInputStyle.currency
+      ? _formatter(
+          locale,
+          NumberInputFormat(
+            style: options.style,
+            currency: options.currency,
+            currencySymbol: currencyMark,
+          ),
+          null,
+        )
+      : formatter;
+  final parts = <NumberFormatPart>[];
+  final symbols = formatter.symbols;
+  final affixTokens = {
+    currencyMark: 'currency',
+    '-': 'minusSign',
+    '+': 'plusSign',
+    symbols.MINUS_SIGN.replaceAll(_directionMarks, ''): 'minusSign',
+    symbols.PLUS_SIGN.replaceAll(_directionMarks, ''): 'plusSign',
+    symbols.PERCENT.replaceAll(_directionMarks, ''): 'percentSign',
+  }..remove('');
+  void affix(String pattern) {
+    var literal = 0, index = 0;
+    while (index < pattern.length) {
+      final token = affixTokens.keys
+          .where((key) => pattern.startsWith(key, index))
+          .firstOrNull;
+      if (token == null) {
+        index++;
+        continue;
+      }
+      if (index > literal)
+        parts.add((type: 'literal', value: pattern.substring(literal, index)));
+      final label = token == currencyMark ? formatter.currencySymbol : token;
+      if (label.isNotEmpty)
+        parts.add((type: affixTokens[token]!, value: label));
+      index += token.length;
+      literal = index;
+    }
+    if (literal < pattern.length)
+      parts.add((type: 'literal', value: pattern.substring(literal)));
+  }
+
+  final negative = value.isNegative;
+  affix(negative ? pattern.negativePrefix : pattern.positivePrefix);
+  final prefix = negative ? formatter.negativePrefix : formatter.positivePrefix;
+  final suffix = negative ? formatter.negativeSuffix : formatter.positiveSuffix;
+  final body = text.substring(prefix.length, text.length - suffix.length);
+  final decimal = body.indexOf(symbols.DECIMAL_SEP);
+  final integer = decimal < 0 ? body : body.substring(0, decimal);
+  for (final group in integer.split(symbols.GROUP_SEP).indexed) {
+    if (group.$1 > 0) parts.add((type: 'group', value: symbols.GROUP_SEP));
+    if (group.$2.isNotEmpty) parts.add((type: 'integer', value: group.$2));
+  }
+  if (decimal >= 0) {
+    parts.add((type: 'decimal', value: symbols.DECIMAL_SEP));
+    final fraction = body.substring(decimal + symbols.DECIMAL_SEP.length);
+    if (fraction.isNotEmpty) parts.add((type: 'fraction', value: fraction));
+  }
+  affix(negative ? pattern.negativeSuffix : pattern.positiveSuffix);
+  return parts;
+}
+
+final _directionMarks = RegExp(r'[\u061c\u200e\u200f]');
+
 NumberFormat _formatter(
   String? locale,
   NumberInputFormat options,

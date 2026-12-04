@@ -15,6 +15,35 @@ List<BoundDomPart> elements<O, S>(
 ) => _elementReaders[context]?.call(slot) ?? const [];
 
 extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
+  List<String> _toggleOrder(ToggleGroupApi group) {
+    final members = <web.HTMLElement, String>{};
+    void collect(Element element) {
+      if (element is StatefulElement && element.state is _PrimitiveState) {
+        final child = (element.state as _PrimitiveState).instance;
+        if (child.api is ToggleGroupApi) return;
+        if (child.api case ToggleApi api) {
+          if (child.context.options is ToggleOptions &&
+              (child.context.options as ToggleOptions).group == group) {
+            final node =
+                elements(child.context, 'root').firstOrNull?.el ??
+                element.slot.target?.renderObject.node;
+            if (node != null &&
+                node.isConnected &&
+                node.isA<web.HTMLElement>() &&
+                api.groupValue != null) {
+              members[node as web.HTMLElement] = api.groupValue!;
+            }
+          }
+          return;
+        }
+      }
+      element.visitChildElements(collect);
+    }
+
+    context.visitChildElements(collect);
+    return [for (final node in _inDocumentOrder(members)) members[node]!];
+  }
+
   void _bindAccordion(AccordionApi api) {
     final owner = instance.context;
     void focus(String key) {
@@ -227,9 +256,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
   }
 }
 
-List<web.HTMLElement> _inDocumentOrder(
-  Map<web.HTMLElement, List<BoundDomPart>> found,
-) {
+List<web.HTMLElement> _inDocumentOrder(Map<web.HTMLElement, Object?> found) {
   final entries = found.keys.toList();
   if (entries.length < 2) return entries;
   bool contiguous = true;
@@ -249,8 +276,7 @@ List<web.HTMLElement> _inDocumentOrder(
       node != null && budget-- > 0;
       node = node.nextSibling
     ) {
-      final match = found[node]?.first.el;
-      if (match != null) ordered.add(match);
+      if (found.containsKey(node)) ordered.add(node as web.HTMLElement);
       if (ordered.length == entries.length) return ordered;
     }
   } else if (entries.length >= 16) {
@@ -272,8 +298,7 @@ List<web.HTMLElement> _inDocumentOrder(
         node != null && budget-- > 0;
         node = walker.nextNode()
       ) {
-        final match = found[node]?.first.el;
-        if (match != null) ordered.add(match);
+        if (found.containsKey(node)) ordered.add(node as web.HTMLElement);
         if (ordered.length == entries.length) return ordered;
       }
     }

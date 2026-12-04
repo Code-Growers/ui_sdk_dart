@@ -338,9 +338,10 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
     bool next, {
     required ToggleGroupReason reason,
     required bool hearItem,
+    ToggleItem? sourceItem,
     Object? event,
   }) {
-    final item = items.where((i) => i.value == key).firstOrNull;
+    final item = sourceItem ?? items.where((i) => i.value == key).firstOrNull;
     if (disabled ||
         disabledByForm ||
         item?.disabled == true ||

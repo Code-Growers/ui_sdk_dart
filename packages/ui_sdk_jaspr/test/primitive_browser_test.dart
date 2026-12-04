@@ -27,6 +27,97 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'separately authored toggles join their group, rove in DOM order and release membership',
+    (tester) async {
+      final c = ToggleGroupController([], multiple: true);
+      final events = <ToggleChange>[];
+      final italic = ToggleController();
+      late void Function(void Function()) update;
+      var show = true, veto = true;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return SdkPrimitive(
+              definition: toggleGroupPrimitive,
+              options: ToggleGroupOptions(controller: c),
+              builder: (_) => SdkDomPart(
+                slot: 'group',
+                tag: 'div',
+                dataSlot: 'toggle-group',
+                id: 'custom',
+                attributes: const {'role': 'group'},
+                children: [
+                  const SdkToggle(
+                    id: 'first',
+                    value: 'a',
+                    child: Component.text('Align'),
+                  ),
+                  if (show)
+                    SdkToggle(
+                      id: 'italic',
+                      tag: 'span',
+                      value: 'i',
+                      label: 'Italic',
+                      controller: italic,
+                      onChange: (change) {
+                        events.add(change);
+                        if (veto) change.cancel();
+                      },
+                      child: const Component.text('Italic'),
+                    ),
+                  const SdkToggle(
+                    id: 'last',
+                    value: 'b',
+                    disabled: true,
+                    child: Component.text('Bold'),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      void key(web.HTMLElement node, String key) => node.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: key, bubbles: true),
+        ),
+      );
+      expect(el('first').tabIndex, 0);
+      expect(el('italic').tabIndex, -1);
+      el('italic').click();
+      expect(web.document.activeElement, el('italic'));
+      expect(c.value, isEmpty);
+      expect(events.single.event, isA<web.MouseEvent>());
+      veto = false;
+      expect(italic.setPressed(true), true);
+      expect(italic.isPressed, true);
+      el('custom').insertBefore(el('italic'), el('first'));
+      c.setValue(['a', 'i']);
+      expect(c.value, ['i', 'a']);
+      c.focus('i');
+      key(el('italic'), 'ArrowRight');
+      expect(web.document.activeElement, el('first'));
+      key(el('first'), 'End');
+      expect(web.document.activeElement, el('last'));
+      expect(el('last').getAttribute('aria-disabled'), 'true');
+      update(() => show = false);
+      await pumpEventQueue();
+      expect(c.items.map((item) => item.value), ['a', 'b']);
+      expect(c.value, ['i', 'a']);
+      expect(italic.setPressed(false), false);
+      update(() => show = true);
+      await pumpEventQueue();
+      expect(italic.isPressed, true);
+      expect(el('italic').getAttribute('aria-pressed'), 'true');
+    },
+  );
+
+  testClient(
     'portalled typed toggle group inherits the fieldset around its group slot',
     (tester) async {
       final c = ToggleGroupController(const [ToggleItem('a', 'Align')]);

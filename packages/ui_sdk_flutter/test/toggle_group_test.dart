@@ -7,6 +7,67 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'separately composed toggles follow selection and keyboard focus across reordering',
+    (tester) async {
+      final c = ToggleGroupController([], multiple: true);
+      final child = ToggleController();
+      final events = <ToggleChange>[];
+      Future<void> render(List<String> keys) => tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkPrimitive(
+            definition: toggleGroupPrimitive,
+            options: ToggleGroupOptions(controller: c),
+            builder: (_) => SdkPrimitivePart(
+              slot: 'group',
+              builder: (_) => Row(
+                children: [
+                  for (final key in keys)
+                    SdkToggle(
+                      key: ValueKey(key),
+                      value: key,
+                      controller: key == 'b' ? child : null,
+                      disabled: key == 'c',
+                      onChange: events.add,
+                      child: Text(key),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await render(['a', 'b', 'c']);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('b'));
+      await tester.pumpAndSettle();
+      expect(c.value, ['b']);
+      expect(child.isPressed, true);
+      expect(events.single.event, isA<TapUpDetails>());
+      await render(['b', 'a', 'c']);
+      await tester.pumpAndSettle();
+      c.focus('b');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(c.active, 'a');
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(c.value, ['b', 'a']);
+      expect(events.last.event, isA<KeyDownEvent>());
+      await render(['a', 'c']);
+      await tester.pumpAndSettle();
+      expect(c.items.map((i) => i.value), ['a', 'c']);
+      expect(child.setPressed(false), false);
+      await render(['a', 'b', 'c']);
+      await tester.pumpAndSettle();
+      expect(child.isPressed, true);
+      await tester.pumpWidget(const SizedBox());
+      expect(c.hasListeners, false);
+    },
+  );
+
+  testWidgets(
     'a custom group slot follows Flutter fieldset and selection changes',
     (tester) async {
       final c = ToggleGroupController(const [ToggleItem('a', 'Align')]);

@@ -1,8 +1,7 @@
-import 'control.dart' show withActivationSource, activationSource;
+import 'grouped_toggle_control.dart';
 import 'field.dart' show SdkFieldSet;
 import 'primitive.dart' show SdkObservationScope;
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
@@ -79,18 +78,6 @@ class _Group extends State<SdkToggleGroup> {
     super.dispose();
   }
 
-  void press(ToggleItem item, ChangeSource source, [Object? event]) {
-    if (fieldsetDisabled || c.disabled || item.disabled) return;
-    final node = nodes[item.value];
-    if (node != null && node.canRequestFocus) {
-      node.requestFocus();
-      // Flutter applies focus on the next microtask. Change callbacks can
-      // already query which item holds the group's tab stop.
-      c.didFocus(item.value);
-    }
-    withActivationSource(source, () => c.press(item.value, event: event));
-  }
-
   @override
   Widget build(BuildContext context) {
     c.bindObservation(
@@ -108,65 +95,18 @@ class _Group extends State<SdkToggleGroup> {
         direction: c.roving.vertical ? Axis.vertical : Axis.horizontal,
         children: [
           for (final item in c.items)
-            Semantics(
-              button: true,
-              toggled: c.pressed(item.value),
-              onTap: fieldsetDisabled || c.disabled || item.disabled
-                  ? null
-                  : () => press(item, ChangeSource.virtual),
-              enabled: !fieldsetDisabled && !c.disabled && !item.disabled,
-              child: Focus(
-                focusNode: nodes.putIfAbsent(item.value, FocusNode.new),
-                skipTraversal: c.active != item.value,
-                onFocusChange: (f) {
-                  if (f) c.didFocus(item.value);
-                },
-                onKeyEvent: (_, e) {
-                  if (e is KeyUpEvent) return KeyEventResult.ignored;
-                  if (e.logicalKey == LogicalKeyboardKey.space ||
-                      e.logicalKey == LogicalKeyboardKey.enter) {
-                    if (e is KeyDownEvent)
-                      press(item, ChangeSource.keyboard, e);
-                    return KeyEventResult.handled;
-                  }
-                  final key = {
-                    LogicalKeyboardKey.arrowUp: 'ArrowUp',
-                    LogicalKeyboardKey.arrowDown: 'ArrowDown',
-                    LogicalKeyboardKey.arrowRight: 'ArrowRight',
-                    LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
-                    LogicalKeyboardKey.home: 'Home',
-                    LogicalKeyboardKey.end: 'End',
-                  }[e.logicalKey];
-                  final kb = HardwareKeyboard.instance;
-                  return key != null &&
-                          c.roving.key(
-                            item.value,
-                            key,
-                            rtl:
-                                Directionality.of(context) == TextDirection.rtl,
-                            modified:
-                                kb.isShiftPressed ||
-                                kb.isMetaPressed ||
-                                kb.isControlPressed ||
-                                kb.isAltPressed,
-                          )
-                      ? KeyEventResult.handled
-                      : KeyEventResult.ignored;
-                },
-                child: GestureDetector(
-                  excludeFromSemantics: true,
-                  onTapUp: fieldsetDisabled || c.disabled || item.disabled
-                      ? null
-                      : (details) => press(
-                          item,
-                          activationSource(details.kind),
-                          details,
-                        ),
-                  child:
-                      widget.builder?.call(item, c.pressed(item.value)) ??
-                      Text(item.label),
-                ),
-              ),
+            GroupedToggleControl(
+              node: nodes.putIfAbsent(item.value, FocusNode.new),
+              tabStop: c.active == item.value,
+              pressed: c.pressed(item.value),
+              disabled: fieldsetDisabled || c.disabled || item.disabled,
+              didFocus: () => c.didFocus(item.value),
+              move: (key, {rtl = false, modified = false}) =>
+                  c.roving.key(item.value, key, rtl: rtl, modified: modified),
+              activate: (event) => c.press(item.value, event: event),
+              child:
+                  widget.builder?.call(item, c.pressed(item.value)) ??
+                  Text(item.label),
             ),
         ],
       ),

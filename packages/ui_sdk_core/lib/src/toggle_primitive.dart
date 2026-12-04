@@ -1,6 +1,7 @@
 import 'controller.dart';
 import 'change_source.dart';
 import 'primitive.dart';
+import 'toggle_group.dart';
 
 enum PressReason { press, imperative }
 
@@ -16,12 +17,17 @@ class ToggleChange extends ValueChange<bool, PressReason> {
 class ToggleOptions {
   const ToggleOptions({
     this.pressed,
+    this.group,
+    this.value,
+    this.label,
     this.defaultPressed = false,
     this.disabled = false,
     this.onChange,
     this.controller,
     this.onFocus,
   });
+  final ToggleGroupApi? group;
+  final String? value, label;
   final ToggleController? controller;
   final void Function()? onFocus;
   final bool? pressed;
@@ -45,22 +51,85 @@ class ToggleController {
 class ToggleApi {
   ToggleApi(this._context) {
     ToggleController? attached;
-    void bind(ToggleOptions options) {
-      if (identical(options.controller, attached)) return;
-      if (attached?._api == this) attached?._api = null;
-      attached = options.controller;
-      attached?._api = this;
+    ToggleItem item() {
+      final options = _context.options;
+      return ToggleItem(
+        _key!,
+        options.label ?? _key!,
+        disabled: options.disabled || _context.formDisabled,
+        onChange: options.onChange,
+      );
     }
 
+    void syncMember() => _membership?.update(item());
+
+    void groupChanged() {
+      final owner = _group;
+      if (owner == null || !_context.mounted) return;
+      if (!_context.setState(owner.isPressed(_key!)))
+        _context.notifyListeners();
+    }
+
+    void bind(ToggleOptions options) {
+      if (!identical(options.controller, attached)) {
+        if (attached?._api == this) attached?._api = null;
+        attached = options.controller;
+        attached?._api = this;
+      }
+      final group = options.group;
+      if (!identical(_group, group) || _declaredKey != options.value) {
+        _unsubscribe?.call();
+        _membership?.dispose();
+        _unsubscribe = null;
+        _membership = null;
+        _group = group;
+        _declaredKey = options.value;
+        _key = group == null ? null : options.value ?? group.createItemKey();
+        if (group != null) {
+          _membership = group.registerItem(item(), focus: focus);
+          _unsubscribe = group.subscribe(groupChanged);
+          groupChanged();
+        }
+      } else {
+        syncMember();
+      }
+    }
+
+    _context.listenTo(_context, syncMember);
     bind(_context.options);
     _context.onOptions(bind);
     _context.onDispose(() {
+      _unsubscribe?.call();
+      _membership?.dispose();
+      _membership = null;
+      _group = null;
       focusRenderedRoot = null;
       if (attached?._api == this) attached?._api = null;
     });
   }
+  ToggleGroupApi? _group;
+  ToggleGroupItemBinding? _membership;
+  void Function()? _unsubscribe;
+  String? _declaredKey, _key;
+  String? get groupValue => _key;
   bool get isPressed => _context.state;
-  bool get disabled => _context.options.disabled || _context.formDisabled;
+  int? get tabIndex =>
+      _group == null ? null : (_group!.isTabStop(_key!) ? 0 : -1);
+  ToggleGroupOrientation? get orientation => _group == null
+      ? null
+      : (_group!.controller.roving.vertical
+            ? ToggleGroupOrientation.vertical
+            : ToggleGroupOrientation.horizontal);
+  void didFocus() {
+    if (_group != null) _group!.controller.didFocus(_key!);
+  }
+
+  bool move(String key, {bool rtl = false, bool modified = false}) =>
+      _group?.move(_key!, key, rtl: rtl, modified: modified) ?? false;
+  bool get disabled =>
+      _context.options.disabled ||
+      _context.formDisabled ||
+      _group?.disabled == true;
   void Function()? focusRenderedRoot;
   void focus() {
     if (_context.mounted)
@@ -73,7 +142,9 @@ class ToggleApi {
     PressReason reason = PressReason.imperative,
     Object? event,
   }) {
-    if (disabled) return false;
+    if (!_context.mounted || disabled) return false;
+    if (_membership case final member?)
+      return member.setPressed(next, reason: reason, event: event);
     final options = _context.options;
     final change = ToggleChange(next, reason, event: event);
     return withChangeSource(
@@ -123,8 +194,12 @@ final togglePrimitive =
             },
       restore: (api, value) => api.setPressed(value),
       observedKey: 'pressed',
-      initial: (options) => options.pressed ?? options.defaultPressed,
-      sync: (options, previous) => options.pressed ?? previous,
+      secretOptions: (options) => options.group?.controller.secret == true,
+      initial: (options) => options.group == null
+          ? options.pressed ?? options.defaultPressed
+          : options.value != null && options.group!.isPressed(options.value!),
+      sync: (options, previous) =>
+          options.group == null ? options.pressed ?? previous : previous,
       api: ToggleApi.new,
       parts: (context, api) => (
         root: PrimitiveSlot<void, ToggleRoot>(

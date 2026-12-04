@@ -144,6 +144,26 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         (key) => focusPart('trigger', key),
         focusFirst: () => focusPart('trigger'),
       );
+    } else if (instance.api case ToggleGroupApi api) {
+      api.bindItemOrder(() {
+        final keys = <String>[];
+        void collect(Element element) {
+          if (element is StatefulElement && element.state is _PrimitiveState) {
+            final child = (element.state as _PrimitiveState).instance;
+            if (child.api is ToggleGroupApi) return;
+            if (child.api case ToggleApi toggle) {
+              final options = child.context.options as ToggleOptions;
+              if (options.group == api && toggle.groupValue != null)
+                keys.add(toggle.groupValue!);
+              return;
+            }
+          }
+          element.visitChildElements(collect);
+        }
+
+        context.visitChildElements(collect);
+        return keys;
+      });
     } else if (instance.api case CollapsibleApi api) {
       api.focusRenderedTrigger = () => focusPart('trigger');
     } else if (instance.api case ToggleApi api) {

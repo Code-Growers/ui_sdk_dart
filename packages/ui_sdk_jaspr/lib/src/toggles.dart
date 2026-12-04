@@ -18,6 +18,8 @@ class SdkToggle extends StatefulComponent {
   const SdkToggle({
     super.key,
     this.pressed,
+    this.value,
+    this.label,
     this.onChanged,
     required this.child,
     this.id,
@@ -32,6 +34,7 @@ class SdkToggle extends StatefulComponent {
   final String? id;
   final String tag;
   final Map<String, String> attributes;
+  final String? value, label;
   final bool? pressed, disabled;
   final bool defaultPressed, focusableWhenDisabled;
   final void Function(bool)? onChanged;
@@ -47,14 +50,22 @@ class _Toggle extends State<SdkToggle> {
   @override
   Component build(BuildContext context) {
     final w = component;
+    final group = toggleGroupPrimitive.maybeOf(context, nearest: true)?.api;
     return SdkPrimitive(
       definition: togglePrimitive,
+      observationLabel: w.label,
       options: ToggleOptions(
+        group: group,
+        value: w.value ?? w.id,
+        label: w.label,
         pressed: w.pressed,
         defaultPressed: w.defaultPressed,
         disabled:
             w.disabled ??
-            (w.pressed != null && w.onChanged == null && w.onChange == null),
+            (group == null &&
+                w.pressed != null &&
+                w.onChanged == null &&
+                w.onChange == null),
         controller: w.controller,
         onFocus: () => element.node.currentNode?.focus(),
         onChange: (event) {
@@ -68,12 +79,38 @@ class _Toggle extends State<SdkToggle> {
           tag: w.tag,
           id: w.id,
           disabled: root.disabled,
-          focusableWhenDisabled: w.focusableWhenDisabled,
-          activate: root.press,
+          focusableWhenDisabled: group != null || w.focusableWhenDisabled,
+          tabIndex: instance.api.tabIndex,
+          onFocus: group == null ? null : instance.api.didFocus,
+          onKeyDown: group == null
+              ? null
+              : (event) => instance.api.move(
+                  event.key,
+                  rtl:
+                      web.window
+                          .getComputedStyle(event.currentTarget as web.Element)
+                          .direction ==
+                      'rtl',
+                  modified:
+                      event.shiftKey ||
+                      event.ctrlKey ||
+                      event.altKey ||
+                      event.metaKey,
+                ),
+          activate: (event) {
+            if (group != null) {
+              final el = event.currentTarget as web.HTMLElement;
+              if (!el.matches(':focus'))
+                el.focus(web.FocusOptions(preventScroll: true));
+            }
+            root.press(event);
+          },
           child: w.child,
           attributes: {
             ...w.attributes,
             'data-slot': 'toggle',
+            if (instance.api.orientation case final direction?)
+              'data-orientation': direction.name,
             'aria-pressed': root.pressed.toString(),
             if (root.pressed) 'data-pressed': '',
           },

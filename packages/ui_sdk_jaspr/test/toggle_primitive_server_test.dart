@@ -7,6 +7,41 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 
 void main() {
   testServer(
+    'a composed group renders the selected tab stop and releases all members per request',
+    (tester) async {
+      final c = ToggleGroupController([], initial: ['b'], vertical: true);
+      tester.pumpComponent(
+        SdkPrimitive(
+          definition: toggleGroupPrimitive,
+          options: ToggleGroupOptions(controller: c),
+          builder: (_) => const SdkDomPart(
+            slot: 'group',
+            tag: 'div',
+            children: [
+              SdkToggle(value: 'a', child: Component.text('A')),
+              SdkToggle(value: 'b', child: Component.text('B')),
+              SdkToggle(disabled: true, child: Component.text('Disabled')),
+            ],
+          ),
+        ),
+      );
+      for (var i = 0; i < 2; i++) {
+        final result = await tester.request('/');
+        final buttons = result.document!.querySelectorAll('button');
+        expect(buttons.map((b) => b.attributes['tabindex']), ['-1', '0', '-1']);
+        expect(buttons.map((b) => b.attributes['aria-pressed']), [
+          'false',
+          'true',
+          'false',
+        ]);
+        expect(buttons.last.attributes['data-orientation'], 'vertical');
+        expect(c.items, isEmpty);
+        expect(c.hasListeners, false);
+      }
+    },
+  );
+
+  testServer(
     'toggle icons render their accessible and directional attributes before hydration',
     (tester) async {
       tester.pumpComponent(

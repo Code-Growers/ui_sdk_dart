@@ -72,6 +72,9 @@ class ButtonElementBinding {
     required bool disabled,
     required bool focusableWhenDisabled,
     bool pending = false,
+    int? tabIndex,
+    void Function()? onFocus,
+    bool Function(web.KeyboardEvent)? onKeyDown,
     required void Function(web.Event event) activate,
   }) {
     final native = tag == 'button';
@@ -85,7 +88,9 @@ class ButtonElementBinding {
         if (native) 'type': type.name,
         if (native && disabled && !focusableWhenDisabled) 'disabled': '',
         if (custom) 'role': 'button',
-        if (!native && disabled && !focusableWhenDisabled)
+        if (tabIndex != null)
+          'tabindex': tabIndex.toString()
+        else if (!native && disabled && !focusableWhenDisabled)
           'tabindex': '-1'
         else if (custom)
           'tabindex': '0',
@@ -97,7 +102,15 @@ class ButtonElementBinding {
       events: {
         'pointerdown': (_) => keyboardClick = false,
         'blur': (_) => keyboardClick = false,
-        'keydown': (event) => key(event as web.KeyboardEvent, true, custom),
+        if (onFocus != null) 'focus': (_) => onFocus(),
+        'keydown': (event) {
+          final e = event as web.KeyboardEvent;
+          if (onKeyDown?.call(e) == true) {
+            e.preventDefault();
+          } else {
+            key(e, true, custom);
+          }
+        },
         'keyup': (event) => key(event as web.KeyboardEvent, false, custom),
         'click': (event) {
           if (disabled || pending) {

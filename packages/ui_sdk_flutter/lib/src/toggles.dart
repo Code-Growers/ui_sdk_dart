@@ -6,11 +6,14 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'control.dart';
+import 'grouped_toggle_control.dart';
 
 class SdkToggle extends StatefulWidget {
   const SdkToggle({
     super.key,
     this.pressed,
+    this.value,
+    this.label,
     this.onChanged,
     required this.child,
     this.defaultPressed = false,
@@ -19,6 +22,7 @@ class SdkToggle extends StatefulWidget {
     this.controller,
     this.onChange,
   });
+  final String? value, label;
   final bool? pressed, disabled;
   final bool defaultPressed, focusableWhenDisabled;
   final ValueChanged<bool>? onChanged;
@@ -40,9 +44,14 @@ class _Toggle extends State<SdkToggle> {
   @override
   Widget build(BuildContext context) {
     final w = widget;
+    final group = toggleGroupPrimitive.maybeOf(context, nearest: true)?.api;
     return SdkPrimitive(
       definition: togglePrimitive,
+      observationLabel: w.label,
       options: ToggleOptions(
+        group: group,
+        value: w.value,
+        label: w.label,
         pressed: w.pressed,
         defaultPressed: w.defaultPressed,
         disabled:
@@ -57,6 +66,18 @@ class _Toggle extends State<SdkToggle> {
       ),
       builder: (instance) {
         final root = instance.parts.root.resolve(null);
+        if (instance.api.tabIndex case final tabIndex?) {
+          return GroupedToggleControl(
+            node: node,
+            tabStop: tabIndex == 0,
+            pressed: root.pressed,
+            disabled: root.disabled,
+            didFocus: instance.api.didFocus,
+            move: instance.api.move,
+            activate: root.press,
+            child: w.child,
+          );
+        }
         return SdkActionControl(
           focusNode: node,
           button: true,

@@ -3,6 +3,48 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'a grouped Toggle keeps its generated value, hears its own veto and leaves on disposal',
+    () async {
+      final group = toggleGroupPrimitive.create(
+        const ToggleGroupOptions.declarative(),
+      );
+      final events = <ToggleChange>[];
+      final item = togglePrimitive.create(
+        ToggleOptions(group: group.api, onChange: events.add),
+      );
+      final key = item.api.groupValue!;
+      await Future<void>.value();
+      expect(key, isNotEmpty);
+      expect(item.api.tabIndex, 0);
+      item.updateOptions(
+        ToggleOptions(group: group.api, label: 'New', onChange: events.add),
+      );
+      expect(item.api.groupValue, key);
+      final second = togglePrimitive.create(
+        ToggleOptions(
+          group: group.api,
+          value: key,
+          onChange: (c) => c.cancel(),
+        ),
+      );
+      expect(second.api.press(), false);
+      final event = Object();
+      expect(item.api.press(event), true);
+      expect(events.single.event, same(event));
+      expect(second.api.isPressed, true);
+      expect(group.api.value, [key]);
+      item.context.setFormDisabled(true);
+      expect(item.api.toggle(), false);
+      item.context.setFormDisabled(false);
+      second.dispose();
+      expect(group.api.controller.items.single.label, 'New');
+      group.dispose();
+      expect(item.api.toggle(), false);
+      item.dispose();
+    },
+  );
+
+  test(
     'declarative groups keep live registrations, late values, and focus across options',
     () async {
       final instance = toggleGroupPrimitive.create(

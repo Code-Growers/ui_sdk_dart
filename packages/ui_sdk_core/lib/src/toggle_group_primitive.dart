@@ -53,6 +53,26 @@ class ToggleGroupItemBinding {
     if (changed) owner.controller._refreshMembers();
   }
 
+  bool setPressed(
+    bool next, {
+    PressReason reason = PressReason.imperative,
+    Object? event,
+  }) {
+    final owner = _owner;
+    return owner != null &&
+        !owner.disabled &&
+        owner.controller._setItemPressed(
+          _item.value,
+          next,
+          reason: reason == PressReason.press
+              ? ToggleGroupReason.itemPress
+              : ToggleGroupReason.imperative,
+          hearItem: true,
+          sourceItem: _item,
+          event: event,
+        );
+  }
+
   void dispose() {
     final owner = _owner;
     if (owner == null) return;
@@ -95,6 +115,7 @@ class ToggleGroupApi {
     void unbind() {
       controller.removeListener(sync);
       detachForm?.call();
+      _releaseOrder?.call();
       controller._members.removeAll(_members);
       if (_members.isNotEmpty) controller._refreshMembers();
       if (previous?.controller == null) controller.dispose();
@@ -116,6 +137,8 @@ class ToggleGroupApi {
         request = controller.roving.focusRequest;
         controller._members.addAll(_members);
         if (_members.isNotEmpty) controller._refreshMembers();
+        if (_itemOrder case final read?)
+          _releaseOrder = controller.bindItemOrder(read);
         detachForm = controller.bindFormDisabled(() => disabled);
         controller.addListener(sync);
       } else if (options.controller == null) {
@@ -149,6 +172,58 @@ class ToggleGroupApi {
   late ToggleGroupController _controller;
   ToggleGroupController get controller => _controller;
   final _members = <ToggleGroupItemBinding>{};
+
+  Iterable<String> Function()? _itemOrder;
+  void Function()? _releaseOrder;
+  void bindItemOrder(Iterable<String> Function() read) {
+    if (!_context.mounted) return;
+    _releaseOrder?.call();
+    _itemOrder = read;
+    _releaseOrder = controller.bindItemOrder(read);
+  }
+
+  int _nextKey = 0;
+  String createItemKey() {
+    String key;
+    do {
+      key = 'ui-toggle-${++_nextKey}';
+    } while (controller.items.any((item) => item.value == key));
+    return key;
+  }
+
+  /// Children follow controller replacement and inherited state at the group.
+  void Function() subscribe(void Function() listener) =>
+      _context.listenTo(_context, listener);
+
+  bool isTabStop(String key) {
+    final active = controller.active;
+    if (active != null) return active == key;
+    // During SSR, a selected child may be rendered after this one.
+    if (!disabled && value.isNotEmpty) {
+      return controller.items
+              .where((item) => !item.disabled && isPressed(item.value))
+              .firstOrNull
+              ?.value ==
+          key;
+    }
+    return controller._preferred(controller.items.map((item) => item.value)) ==
+        key;
+  }
+
+  bool move(
+    String key,
+    String direction, {
+    bool rtl = false,
+    bool modified = false,
+  }) =>
+      _context.mounted &&
+      controller.roving.key(
+        key,
+        direction,
+        rtl: rtl,
+        modified: modified,
+        renderedOrder: controller._itemOrder,
+      );
 
   ToggleGroupItemBinding registerItem(
     ToggleItem item, {

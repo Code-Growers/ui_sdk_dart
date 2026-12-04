@@ -1,3 +1,4 @@
+export 'src/hold.dart' show bindHold;
 export 'src/reorder.dart';
 export 'src/transfer.dart';
 export 'src/drag_preview.dart';

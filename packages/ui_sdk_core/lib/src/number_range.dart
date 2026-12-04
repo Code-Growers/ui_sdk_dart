@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'number_precision.dart';
 
+enum GridRounding { nearest, down, up }
+
 enum NumberStep { normal, large, small }
 
 typedef NumberScrub = ({double value, double? point});
@@ -47,13 +49,32 @@ class NumberRange {
     return _gridValue(_count(max, unit).floorToDouble(), unit);
   }
 
+  /// Snaps to the grid without clamping, for the edge of a drawn interval.
+  double onGrid(double value, {GridRounding rounding = GridRounding.nearest}) =>
+      _onGrid(value, step, rounding);
+
+  double _onGrid(double value, double unit, GridRounding rounding) {
+    if (unit <= 0 || !value.isFinite) return value;
+    final count = _count(value, unit);
+    final lower = count.floorToDouble();
+    final tick = switch (rounding) {
+      GridRounding.down => lower,
+      GridRounding.up => count.ceilToDouble(),
+      GridRounding.nearest => count - lower >= .5 ? lower + 1 : lower,
+    };
+    return _gridValue(tick, unit);
+  }
+
   double snapToStep(double value) => _snap(value, step);
 
   double _snap(double value, double unit) {
     final bounded = value.clamp(min, max);
     if (unit <= 0 || !bounded.isFinite) return bounded;
-    final count = (_count(bounded, unit) + .5).floorToDouble();
-    return _gridValue(count, unit).clamp(min, maxOnGrid(grid: unit));
+    return _onGrid(
+      bounded,
+      unit,
+      GridRounding.nearest,
+    ).clamp(min, maxOnGrid(grid: unit));
   }
 
   /// Moves from an off-grid value to the next grid point in the direction

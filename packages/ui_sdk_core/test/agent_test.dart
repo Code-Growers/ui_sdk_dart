@@ -234,28 +234,52 @@ void main() {
     },
   );
 
-  test('agent group actions preserve a disabled pressed member', () async {
-    final registry = ObservationRegistry();
-    final group = ToggleGroupController(
-      const [ToggleItem('a', 'A', disabled: true), ToggleItem('b', 'B')],
-      initial: ['a'],
-      deselectable: false,
-    );
-    final binding = ValueObservationBinding<List<String>>();
-    group.bindObservation(binding, registry, label: 'Choices');
-    for (final step in [
-      AgentStep('Choices', 'toggle', ['b']),
-      AgentStep('Choices', 'setValue', [
-        ['b'],
-      ]),
-      AgentStep('Choices', 'setValue', [[]]),
-    ]) {
-      expect((await registry.act([step])).status, AgentStatus.refused);
+  test(
+    'single selection can replace a disabled pressed item while direct release stays blocked',
+    () async {
+      final registry = ObservationRegistry();
+      final items = const [
+        ToggleItem('a', 'A', disabled: true),
+        ToggleItem('b', 'B'),
+      ];
+      final group = ToggleGroupController(
+        items,
+        initial: ['a'],
+        deselectable: false,
+      );
+      final binding = ValueObservationBinding<List<String>>();
+      group.bindObservation(binding, registry, label: 'Choices');
+      Future<AgentStatus> act(String action, Object argument) async =>
+          (await registry.act([
+            AgentStep('Choices', action, [argument]),
+          ])).status;
+      expect(await act('setValue', []), AgentStatus.refused);
+      expect(await act('toggle', 'a'), AgentStatus.refused);
       expect(group.value, ['a']);
-    }
-    binding.dispose();
-    group.dispose();
-  });
+      for (final (action, arg) in [
+        ('toggle', 'b'),
+        ('setValue', ['b']),
+      ]) {
+        group.sync(['a']);
+        expect(await act(action, arg), AgentStatus.completed);
+        expect(group.value, ['b']);
+        expect(await act('setValue', ['a']), AgentStatus.refused);
+      }
+      final multiple = ToggleGroupController(
+        items,
+        initial: ['a'],
+        multiple: true,
+      );
+      group.dispose();
+      multiple.bindObservation(binding, registry, label: 'Choices');
+      expect(await act('setValue', ['b']), AgentStatus.refused);
+      expect(await act('toggle', 'b'), AgentStatus.completed);
+      expect(multiple.value, ['a', 'b']);
+      expect(await act('toggle', 'a'), AgentStatus.refused);
+      binding.dispose();
+      multiple.dispose();
+    },
+  );
 
   test('confirmation expires and a late reply cannot run the action', () {
     fakeAsync((clock) {

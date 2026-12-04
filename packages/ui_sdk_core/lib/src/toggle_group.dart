@@ -226,6 +226,10 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
     bool lockedItem(ToggleItem i) =>
         i.disabled || itemDisabled?.call(i.value) == true;
     final ids = next.toSet();
+    // Choosing another single-select toggle releases the old one as part of
+    // pressing the new item. Clearing it or removing a multi-select item is
+    // a direct release and still respects that item's disabled state.
+    final replacesSingle = !multiple && ids.length == 1;
     if (ids.length != next.length ||
         (!multiple && ids.length > 1) ||
         (!multiple && !deselectable && ids.isEmpty) ||
@@ -233,7 +237,9 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
         items.any(
           (item) =>
               lockedItem(item) &&
-              ids.contains(item.value) != pressed(item.value),
+              (ids.contains(item.value)
+                  ? !pressed(item.value)
+                  : pressed(item.value) && !replacesSingle),
         )) {
       return false;
     }

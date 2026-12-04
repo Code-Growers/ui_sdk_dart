@@ -17,6 +17,12 @@ void ensureSliderEdgeStyle(web.Element element) {
 ''');
 }
 
+void ensureDrawerDragStyle(web.Element element) {
+  _installStyle(element, 'data-ui-sdk-drawer-drag', """
+[data-sheet-pointer-drag] { user-select: none !important }
+""");
+}
+
 void ensureScrollGuardStyle(web.Element element) {
   _installStyle(element, 'data-ui-sdk-scroll-guard', '''
 @layer ui-sdk {

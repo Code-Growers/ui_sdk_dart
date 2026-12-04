@@ -68,11 +68,13 @@ class DomDragSession {
     required this.move,
     required this.end,
     this.thresholded = false,
+    this.capture = false,
   });
 
   /// A thresholded gesture starts when [move] first returns true. Until then,
   /// Escape belongs to the surrounding UI.
   final bool thresholded;
+  final bool capture;
   final bool Function(web.PointerEvent e) move;
   final void Function(bool cancelled) end;
   final _click = DragClickGuard();
@@ -90,9 +92,9 @@ class DomDragSession {
     markDragPress(e);
     _pointer = e.pointerId;
     _dragged = false;
-    web.document.addEventListener('pointermove', _move);
-    web.document.addEventListener('pointerup', _up);
-    web.document.addEventListener('pointercancel', _up);
+    web.document.addEventListener('pointermove', _move, capture.toJS);
+    web.document.addEventListener('pointerup', _up, capture.toJS);
+    web.document.addEventListener('pointercancel', _up, capture.toJS);
     web.document.addEventListener('keydown', _key, true.toJS);
     web.window.addEventListener('blur', _blur);
     return true;
@@ -123,9 +125,9 @@ class DomDragSession {
   void _finish(bool cancelled, [web.Event? event]) {
     _pointer = null;
     _owner.release();
-    web.document.removeEventListener('pointermove', _move);
-    web.document.removeEventListener('pointerup', _up);
-    web.document.removeEventListener('pointercancel', _up);
+    web.document.removeEventListener('pointermove', _move, capture.toJS);
+    web.document.removeEventListener('pointerup', _up, capture.toJS);
+    web.document.removeEventListener('pointercancel', _up, capture.toJS);
     web.document.removeEventListener('keydown', _key, true.toJS);
     web.window.removeEventListener('blur', _blur);
     _endEvent = event;

@@ -46,6 +46,129 @@ bool send(
 }
 
 void main() {
+  for (final device in ['mouse', 'pen']) {
+    testClient(
+      'drawer body follows a $device outside the panel and keeps controls and text selectable until the drag',
+      (tester) async {
+        const low = DrawerSnap.pixels(250), high = DrawerSnap.pixels(400);
+        final c = DrawerController<void, void>(points: [low, high]);
+        var clicks = 0;
+        tester.pumpComponent(
+          SdkDrawer(
+            id: 'sheet',
+            title: 'Files',
+            trigger: 'Open',
+            driver: DrawerDriver.pointer,
+            controller: c,
+            content: (_) => div([
+              span(id: 'copy', [.text('Drag or select this text')]),
+              button(id: 'action', onClick: () => clicks++, [
+                span(id: 'caption', [.text('Save')]),
+              ]),
+              div(id: 'edit', attributes: {'contenteditable': 'true'}, []),
+              div(id: 'no-drag', attributes: {'data-drawer-no-drag': ''}, []),
+              div(id: 'focusable', attributes: {'tabindex': '0'}, []),
+              div(id: 'slider', attributes: {'role': 'slider'}, []),
+            ]),
+          ),
+        );
+        c.open();
+        await pumpEventQueue();
+        final doc = web.document;
+        final sheet = doc.getElementById('sheet')! as web.HTMLElement;
+        final copy = doc.getElementById('copy')!;
+        void pointer(
+          String type,
+          web.EventTarget target,
+          int y, {
+          int x = 25,
+          int id = 12,
+        }) {
+          target.dispatchEvent(
+            web.PointerEvent(
+              type,
+              web.PointerEventInit(
+                bubbles: true,
+                cancelable: true,
+                pointerType: device,
+                pointerId: id,
+                isPrimary: true,
+                button: 0,
+                buttons: type == 'pointerup' ? 0 : 1,
+                clientX: x,
+                clientY: y,
+              ),
+            ),
+          );
+        }
+
+        void selectCopy() {
+          final range = doc.createRange()..selectNodeContents(copy);
+          doc.getSelection()!.removeAllRanges();
+          doc.getSelection()!.addRange(range);
+        }
+
+        for (final id in [
+          'caption',
+          'edit',
+          'no-drag',
+          'focusable',
+          'slider',
+        ]) {
+          final el = doc.getElementById(id)!;
+          pointer('pointerdown', el, 200);
+          pointer('pointermove', doc, 125);
+          expect(c.dragging, isFalse, reason: id);
+          pointer('pointerup', doc, 125);
+        }
+        (doc.getElementById('action')! as web.HTMLElement).click();
+        expect(clicks, 1);
+        selectCopy();
+        pointer('pointerdown', copy, 200);
+        pointer('pointermove', doc, 198, x: 60);
+        pointer('pointermove', doc, 125);
+        expect(c.dragging, isFalse);
+        expect(doc.getSelection()!.isCollapsed, isFalse);
+        pointer('pointerup', doc, 125);
+
+        pointer('pointerdown', copy, 200);
+        pointer('pointermove', doc, 140, id: 13);
+        pointer('pointermove', doc, 198);
+        expect(c.dragging, isFalse);
+        expect(doc.getSelection()!.isCollapsed, isFalse);
+        pointer('pointermove', doc, 185);
+        expect(c.extent, device == 'mouse' ? 261 : 257);
+        expect(doc.getSelection()!.isCollapsed, isTrue);
+        await pumpEventQueue();
+        expect(web.window.getComputedStyle(sheet).userSelect, 'none');
+        pointer('pointermove', doc, 62);
+        await Future<void>.delayed(const Duration(milliseconds: 65));
+        pointer('pointerup', doc, 62);
+        expect(c.snap, high);
+        expect(sheet.hasAttribute('data-sheet-pointer-drag'), isFalse);
+        final click = web.PointerEvent(
+          'click',
+          web.PointerEventInit(
+            bubbles: true,
+            cancelable: true,
+            pointerId: 12,
+            pointerType: device,
+          ),
+        );
+        expect(copy.dispatchEvent(click), isFalse);
+        expect(
+          copy.dispatchEvent(
+            web.MouseEvent(
+              'click',
+              web.MouseEventInit(bubbles: true, cancelable: true),
+            ),
+          ),
+          isTrue,
+        );
+        c.close();
+      },
+    );
+  }
   for (final expand in [true, false]) {
     testClient(
       'pointer drawer hands a body touch between its sheet and list (expand=$expand)',

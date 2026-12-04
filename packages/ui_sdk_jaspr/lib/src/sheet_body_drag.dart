@@ -4,14 +4,19 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'drag_press.dart' show isDragPress;
+import 'drag_session.dart';
+import 'pointer_position.dart';
+import 'part_styles.dart' show ensureDrawerDragStyle;
 import 'dom_tree.dart' show composedClosest, composedParent;
 
-enum _Phase { pending, nativeScroll, dragging }
+enum _Phase { pending, nativeScroll, dragging, offAxis }
 
-/// Transfers a touch between a pointer-driven sheet and its nested scroll area.
-class SheetBodyTouch {
-  SheetBodyTouch(this.sheet, this.controller) {
+/// Handles body drags and scrolling inside a pointer-driven sheet.
+class SheetBodyDrag {
+  SheetBodyDrag(this.sheet, this.controller) {
     final active = web.AddEventListenerOptions(passive: false, capture: true);
+    sheet.addEventListener('pointerdown', pointerDown);
     sheet.addEventListener('touchstart', start, active);
     sheet.addEventListener('touchmove', move, active);
     sheet.addEventListener('touchend', end, active);
@@ -26,7 +31,16 @@ class SheetBodyTouch {
   late DrawerSide side;
   late bool rtl;
   late double origin, crossOrigin, last;
-  int? finger;
+  int? finger, pointer;
+  bool selectionLocked = false;
+  web.PointerEvent? touchPress;
+  late final pointerDown = _pointerDown.toJS;
+  late final pointerSession = DomDragSession(
+    capture: true,
+    thresholded: true,
+    move: _pointerMove,
+    end: _pointerEnd,
+  );
   _Phase phase = _Phase.pending;
   web.HTMLElement? area;
   bool forwarding = false;
@@ -35,8 +49,6 @@ class SheetBodyTouch {
   bool get vertical => controller.vertical;
   int get direction =>
       side == DrawerSide.bottom || side == DrawerSide.right ? 1 : -1;
-  double along(web.Touch t) => vertical ? t.clientY : t.clientX;
-  double across(web.Touch t) => vertical ? t.clientX : t.clientY;
   double get largest => controller.resolve(controller.ordered.last);
 
   web.HTMLElement? scrollArea(web.Element target) {
@@ -86,34 +98,113 @@ class SheetBodyTouch {
     }
   }
 
-  void _start(web.TouchEvent e) {
-    stopCoast();
+  static const _controls =
+      'a[href],button,label,summary,[role=button],[role=link],[role=slider],[tabindex]:not([tabindex="-1"])';
+  static const _ignored =
+      'input,textarea,select,[contenteditable]:not([contenteditable=false]),[data-drawer-no-drag],[data-slot=drawer-handle]';
+
+  web.Element? dragTarget(web.Event e, {bool controls = false}) {
+    final target = e.composedPath().toDart.firstOrNull;
+    if (target == null || !target.isA<web.Element>()) return null;
+    final el = target as web.Element;
+    if (composedClosest(el, 'dialog,[popover]') != sheet ||
+        composedClosest(el, controls ? '$_ignored,$_controls' : _ignored) !=
+            null)
+      return null;
+    return el;
+  }
+
+  void _pointerDown(web.PointerEvent e) {
+    if (e.pointerType == 'touch') {
+      touchPress = e;
+      return;
+    }
     if (finger != null ||
+        pointer != null ||
+        isDragPress(e) ||
+        !controller.isOpen ||
+        controller.dragging)
+      return;
+    final el = dragTarget(e, controls: true);
+    if (el == null) return;
+    pointerSession.start(e, () {
+      pointer = e.pointerId;
+      begin(el, e.viewportX, e.viewportY, e.timeStamp);
+      return true;
+    });
+  }
+
+  bool _pointerMove(web.PointerEvent e) {
+    for (final sample in e.coalescedSamples) {
+      velocity.add(
+        sample.timeStamp,
+        vertical ? sample.viewportY : sample.viewportX,
+      );
+    }
+    moveBody(
+      e,
+      e.viewportX,
+      e.viewportY,
+      e.pointerType == 'pen'
+          ? controller.physics.touchSlop
+          : controller.physics.mouseSlop,
+    );
+    if (phase != _Phase.dragging) return false;
+    if (!selectionLocked) {
+      selectionLocked = true;
+      sheet.ownerDocument?.getSelection()?.removeAllRanges();
+      ensureDrawerDragStyle(sheet);
+      sheet.setAttribute('data-sheet-pointer-drag', '');
+      if (e.isTrusted) {
+        try {
+          sheet.setPointerCapture(e.pointerId);
+        } catch (_) {
+          // A document listener continues following the pointer without capture.
+        }
+      }
+    }
+    return true;
+  }
+
+  void _pointerEnd(bool cancelled) {
+    final id = pointer;
+    pointer = null;
+    if (id != null && sheet.hasPointerCapture(id))
+      sheet.releasePointerCapture(id);
+    if (selectionLocked) {
+      selectionLocked = false;
+      sheet.removeAttribute('data-sheet-pointer-drag');
+    }
+    release(cancelled, pointerSession.endEvent?.timeStamp ?? 0);
+  }
+
+  void _start(web.TouchEvent e) {
+    final press = touchPress;
+    touchPress = null;
+    if (finger != null ||
+        pointer != null ||
+        press != null && isDragPress(press) ||
         e.touches.length != 1 ||
         !controller.isOpen ||
         controller.dragging)
       return;
-    final target = e.composedPath().toDart.firstOrNull;
-    if (target == null || !target.isA<web.Element>()) return;
-    final el = target as web.Element;
-    if (composedClosest(el, 'dialog,[popover]') != sheet ||
-        composedClosest(
-              el,
-              'input,textarea,select,[contenteditable]:not([contenteditable=false]),[data-drawer-no-drag],[data-slot=drawer-handle]',
-            ) !=
-            null)
-      return;
+    final el = dragTarget(e);
     final t = e.changedTouches.item(0);
-    if (t == null) return;
+    if (el == null || t == null) return;
+    finger = t.identifier;
+    begin(el, t.clientX, t.clientY, e.timeStamp);
+  }
+
+  void begin(web.Element el, double x, double y, double time) {
+    stopCoast();
     rtl = web.window.getComputedStyle(sheet).direction == 'rtl';
     side = controller.physical(rtl);
     area = scrollArea(el);
-    origin = last = along(t);
-    crossOrigin = across(t);
+    origin = last = vertical ? y : x;
+    crossOrigin = vertical ? x : y;
     velocity.reset();
-    velocity.add(e.timeStamp, origin);
+    velocity.add(time, origin);
     phase = _Phase.pending;
-    finger = t.identifier;
     forwarding = false;
     if (controller.motion != null) {
       final bounds = sheet.getBoundingClientRect();
@@ -137,13 +228,17 @@ class SheetBodyTouch {
   void _move(web.TouchEvent e) {
     final t = changed(e);
     if (t == null) return;
-    final at = along(t), travel = at - origin;
-    final cross = (across(t) - crossOrigin).abs();
+    moveBody(e, t.clientX, t.clientY, controller.physics.touchSlop);
+  }
+
+  void moveBody(web.Event e, double x, double y, double slop) {
+    if (phase == _Phase.offAxis) return;
+    final at = vertical ? y : x, travel = at - origin;
+    final cross = ((vertical ? x : y) - crossOrigin).abs();
     velocity.add(e.timeStamp, at);
     if (phase == _Phase.pending) {
-      final slop = controller.physics.touchSlop;
       if (cross > travel.abs()) {
-        if (cross >= slop) finger = null;
+        if (cross >= slop) phase = _Phase.offAxis;
         return;
       }
       final expanding = travel * direction < 0;
@@ -152,7 +247,7 @@ class SheetBodyTouch {
           (expanding
               ? controller.expandOnScroll && controller.extent < largest - .5
               : position <= .5);
-      if (owns && e.cancelable) e.preventDefault();
+      if (finger != null && owns && e.cancelable) e.preventDefault();
       if (travel.abs() < slop) return;
       if (!owns) {
         phase = _Phase.nativeScroll;
@@ -171,7 +266,7 @@ class SheetBodyTouch {
       controller.startDrag();
       if (e.cancelable) {
         e.preventDefault();
-      } else {
+      } else if (finger != null) {
         final style = area!.style;
         savedBounce = (
           style.getPropertyValue(overscrollAxis),
@@ -202,8 +297,11 @@ class SheetBodyTouch {
 
   void _end(web.TouchEvent e) {
     if (changed(e) == null) return;
-    final cancelled = e.type == 'touchcancel';
-    final speed = cancelled ? 0.0 : velocity.velocity(e.timeStamp);
+    release(e.type == 'touchcancel', e.timeStamp);
+  }
+
+  void release(bool cancelled, double time) {
+    final speed = cancelled ? 0.0 : velocity.velocity(time);
     finish(cancelled, speed);
     if (forwarding && !cancelled && controller.isOpen && area != null)
       coast(-direction * speed);
@@ -257,6 +355,8 @@ class SheetBodyTouch {
   void dispose() {
     stopCoast();
     if (finger != null) finish(true, 0);
+    pointerSession.dispose();
+    sheet.removeEventListener('pointerdown', pointerDown);
     sheet.removeEventListener('touchstart', start, true.toJS);
     sheet.removeEventListener('touchmove', move, true.toJS);
     sheet.removeEventListener('touchend', end, true.toJS);

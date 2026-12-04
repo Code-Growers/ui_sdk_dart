@@ -1,7 +1,7 @@
 import 'pointer_position.dart';
 import 'drag_session.dart';
 import 'sheet_scroll_areas.dart';
-import 'sheet_body_touch.dart';
+import 'sheet_body_drag.dart';
 import 'dom_tree.dart' show hasDomProperty;
 import 'viewport.dart' show PopupKeyboardViewport;
 
@@ -129,18 +129,18 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
     },
   );
 
-  SheetBodyTouch? bodyTouch;
-  void syncBodyTouch() {
+  SheetBodyDrag? bodyDrag;
+  void syncBodyDrag() {
     if (!mounted) return;
     final sheet = c.isOpen && !scrollSnap
         ? web.document.getElementById(component.id) as web.HTMLElement?
         : null;
-    if (bodyTouch?.sheet == sheet &&
-        (sheet == null || bodyTouch?.controller == c)) return;
-    final previous = bodyTouch;
-    bodyTouch = null;
+    if (bodyDrag?.sheet == sheet &&
+        (sheet == null || bodyDrag?.controller == c)) return;
+    final previous = bodyDrag;
+    bodyDrag = null;
     previous?.dispose();
-    if (sheet != null) bodyTouch = SheetBodyTouch(sheet, c);
+    if (sheet != null) bodyDrag = SheetBodyDrag(sheet, c);
   }
 
   web.ResizeObserver? observer;
@@ -288,7 +288,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
   void dispose() {
     c.removeListener(update);
     if (kIsWeb) handleSession.dispose();
-    bodyTouch?.dispose();
+    bodyDrag?.dispose();
     keyboard.dispose();
     tint.release();
     if (kIsWeb) web.document.removeEventListener('touchstart', edgeTouch);
@@ -304,7 +304,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
       context.binding.addPostFrameCallback(() {
         measure();
         measureBody();
-        syncBodyTouch();
+        syncBodyDrag();
       });
     }
     final edge = switch (c.side) {
@@ -361,6 +361,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
         'data-slot': 'drawer-content',
         'data-side': c.side.name,
         if (c.dragging) 'data-dragging': '',
+        if (bodyDrag?.selectionLocked == true) 'data-sheet-pointer-drag': '',
         'style': scrollSnap
             ? 'position:fixed;inset:0 0 var(--keyboard-inset,0px);width:100%;height:auto;max-width:none;max-height:none;overflow:hidden;background:transparent;margin:0;padding:0;border:0;pointer-events:none'
             : '${transition}position:fixed;margin:0;inset:auto;$edge:$edgeInset;${c.vertical ? 'inset-inline-start' : 'top'}:0;box-sizing:border-box;$dimension:${c.extent}px;$cross:100%;max-width:100%;max-height:calc(100% - var(--keyboard-inset,0px));overflow:auto',

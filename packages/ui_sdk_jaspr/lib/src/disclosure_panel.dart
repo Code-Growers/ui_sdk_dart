@@ -2,97 +2,14 @@ import 'dart:async';
 
 import 'part_styles.dart';
 import 'findable.dart';
+import 'presence.dart';
+
+export 'presence.dart' show waitForElementMotion, waitForExitMotion;
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
-
-bool _startedBeforeThisFrame(web.Animation animation) {
-  final start = animation.startTime;
-  if (animation.pending || start == null || !start.isA<JSNumber>())
-    return false;
-  final clock = animation.timeline?.currentTime;
-  if (clock == null || !clock.isA<JSNumber>()) return true;
-  if ((start as JSNumber).toDartDouble >= (clock as JSNumber).toDartDouble)
-    return false;
-  // Firefox rounds startTime and the timeline separately. Its first sample
-  // can still be at zero even when those two readings differ slightly.
-  final local = animation.effect?.getComputedTiming().localTime;
-  return !(animation.playbackRate > 0 &&
-      local != null &&
-      local.isA<JSNumber>() &&
-      (local as JSNumber).toDartDouble == 0);
-}
-
-Iterable<({web.Animation animation, double remainingMs})> _timedMotion(
-  web.HTMLElement element, {
-  bool subtree = true,
-  bool Function(web.Animation)? ignore,
-}) sync* {
-  final animations = element.getAnimations(
-    web.GetAnimationsOptions(subtree: subtree),
-  );
-  for (final animation in animations.toDart) {
-    if (ignore?.call(animation) == true) continue;
-    final timing = animation.effect?.getComputedTiming();
-    final endTime = timing?.endTime;
-    // Scroll timelines use percentages. Infinite effects have no exit deadline.
-    if (endTime == null || !endTime.isA<JSNumber>()) continue;
-    final end = (endTime as JSNumber).toDartDouble;
-    if (!end.isFinite) continue;
-    final localTime = timing?.localTime;
-    final elapsed = localTime != null && localTime.isA<JSNumber>()
-        ? (localTime as JSNumber).toDartDouble
-        : 0.0;
-    final rate = animation.playbackRate;
-    final remaining = rate < 0 ? elapsed : end - elapsed;
-    yield (
-      animation: animation,
-      remainingMs: remaining / (rate == 0 ? 1 : rate.abs()),
-    );
-  }
-}
-
-Future<void> waitForElementMotion(web.HTMLElement element) =>
-    _waitForMotion(_timedMotion(element).toList());
-
-/// An exit waits for effects started this frame, including a script-driven
-/// sheet release. Older animations on the element or its children can continue.
-Future<void>? waitForExitMotion(
-  web.HTMLElement element, {
-  Set<web.Animation>? previous,
-}) {
-  final running = _timedMotion(
-    element,
-    ignore: previous?.contains ?? _startedBeforeThisFrame,
-  ).toList();
-  return running.isEmpty ? null : _waitForMotion(running);
-}
-
-Future<void> _waitForMotion(
-  List<({web.Animation animation, double remainingMs})> running,
-) async {
-  if (running.isEmpty) return;
-  var longest = 0.0;
-  for (final motion in running) {
-    if (motion.remainingMs > longest) longest = motion.remainingMs;
-  }
-  // A paused animation never resolves finished. Leave room for the final paint.
-  const maxTimerMilliseconds = 0x7fffffff;
-  final deadline = Duration(
-    milliseconds: (longest + 50).clamp(0, maxTimerMilliseconds).ceil(),
-  );
-  await Future.wait(
-    running.map((motion) async {
-      try {
-        await motion.animation.finished.toDart;
-      } catch (_) {
-        // Cancelled transitions are already settled.
-      }
-    }),
-  ).timeout(deadline, onTimeout: () => []);
-}
 
 /// Keeps a closing disclosure mounted until its CSS motion and child animations finish.
 class DisclosurePanel extends StatefulComponent {
@@ -162,54 +79,16 @@ class _PanelState extends State<DisclosurePanel> {
     panel.style.setProperty('--${component.slot}-width', width);
   }
 
-  void finishOpeningMotion(web.HTMLElement panel) {
-    for (final motion in _timedMotion(panel, subtree: false)) {
-      if (motion.animation.playbackRate != 0) motion.animation.finish();
-    }
-  }
-
   Future<void> startOpening(web.HTMLElement panel) {
-    final before = <(web.Element?, String)>{};
-    bool panelWasMoving = false;
-    List<web.CSSTransition> transitions() => panel
-        .getAnimations(web.GetAnimationsOptions(subtree: true))
-        .toDart
-        .where((a) => a.isA<web.CSSTransition>())
-        .cast<web.CSSTransition>()
-        .toList();
-    (web.Element?, String) property(web.CSSTransition transition) => (
-      (transition.effect as web.KeyframeEffect?)?.target,
-      transition.transitionProperty,
-    );
-    for (final transition in transitions()) {
-      final key = property(transition);
-      before.add(key);
-      if (key.$1 == panel) panelWasMoving = true;
-    }
-    panel.setAttribute('data-starting-style', '');
-    if (!panelWasMoving) {
-      // Jump to the starting style while leaving existing child transitions alone.
-      for (final transition in transitions()) {
-        if (!before.contains(property(transition))) transition.finish();
-      }
-    }
     final painted = Completer<void>();
-    Timer? timer;
-    void finish() {
+    final stop = paintStartingStyle(panel, () {
       cancelStartingFrame = null;
-      panel.removeAttribute('data-starting-style');
       painted.complete();
-    }
-
-    final frame = web.window.requestAnimationFrame(
-      ((num _) {
-        timer = Timer(Duration.zero, finish);
-      }).toJS,
-    );
+    });
     cancelStartingFrame = () {
-      web.window.cancelAnimationFrame(frame);
-      timer?.cancel();
-      finish();
+      stop();
+      cancelStartingFrame = null;
+      painted.complete();
     };
     return painted.future;
   }
@@ -254,7 +133,7 @@ class _PanelState extends State<DisclosurePanel> {
       previousAnimations = panel
           .getAnimations(web.GetAnimationsOptions(subtree: true))
           .toDart
-          .where(_startedBeforeThisFrame)
+          .where(startedBeforeThisFrame)
           .toSet();
       if (panel.matches(':focus-within') ||
           panel.contains(panel.ownerDocument?.activeElement)) {

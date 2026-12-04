@@ -1,6 +1,7 @@
 import 'grouped_toggle_control.dart';
 import 'field.dart' show SdkFieldSet;
 import 'primitive.dart' show SdkObservationScope;
+import 'toolbar.dart' show JoinedToolbar, JoinedToolbarMember, joinedToolbar;
 
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -20,6 +21,21 @@ class SdkToggleGroup extends StatefulWidget {
 }
 
 class _Group extends State<SdkToggleGroup> {
+  static var _groups = 0;
+  // Toolbar stops for this group's buttons, distinct from other groups'.
+  final toolbarPrefix = 'ui-toggle-group-${++_groups}';
+  String toolbarValue(String key) =>
+      '$toolbarPrefix-${Uri.encodeComponent(key)}';
+  JoinedToolbar? toolbar;
+  final joined = <String>{};
+
+  void leaveToolbar(Iterable<String> values) {
+    for (final value in values.toList()) {
+      toolbar?.leave(value);
+      joined.remove(value);
+    }
+  }
+
   final observation = ValueObservationBinding<List<String>>();
   ToggleGroupController get c => widget.controller;
   final nodes = <String, FocusNode>{};
@@ -43,7 +59,11 @@ class _Group extends State<SdkToggleGroup> {
     setState(() {});
     if (request != c.roving.focusRequest) {
       request = c.roving.focusRequest;
-      nodes[c.active]?.requestFocus();
+      final node = nodes[c.active];
+      node?.requestFocus();
+      // Like the toolbar's own focus requests, do not wait for the event.
+      if (node != null && c.active != null)
+        toolbar?.didFocus(toolbarValue(c.active!));
     }
   }
 
@@ -69,6 +89,7 @@ class _Group extends State<SdkToggleGroup> {
 
   @override
   void dispose() {
+    leaveToolbar(joined);
     releaseForm();
     observation.dispose();
     c.removeListener(update);
@@ -86,6 +107,63 @@ class _Group extends State<SdkToggleGroup> {
       label: widget.label,
       inheritedDisabled: () => fieldsetDisabled,
     );
+    final toolbar = joinedToolbar(context);
+    if (!identical(toolbar, this.toolbar)) {
+      leaveToolbar(joined);
+      this.toolbar = toolbar;
+    }
+    final current = {
+      if (toolbar != null)
+        for (final item in c.items) toolbarValue(item.value),
+    };
+    leaveToolbar(joined.difference(current));
+    Widget control(ToggleItem item) {
+      final node = nodes.putIfAbsent(item.value, FocusNode.new);
+      final disabled =
+          fieldsetDisabled ||
+          c.disabled ||
+          item.disabled ||
+          toolbar?.disabled == true;
+      if (toolbar == null) {
+        return GroupedToggleControl(
+          node: node,
+          tabStop: c.active == item.value,
+          pressed: c.pressed(item.value),
+          disabled: disabled,
+          didFocus: () => c.didFocus(item.value),
+          move: (key, {rtl = false, modified = false}) =>
+              c.roving.key(item.value, key, rtl: rtl, modified: modified),
+          activate: (event) => c.press(item.value, event: event),
+          child:
+              widget.builder?.call(item, c.pressed(item.value)) ??
+              Text(item.label),
+        );
+      }
+      final value = toolbarValue(item.value);
+      joined.add(value);
+      toolbar.join(value, node.requestFocus);
+      return JoinedToolbarMember(
+        toolbar: toolbar,
+        item: ToolbarItem.button(value, item.label, disabled: disabled),
+        child: GroupedToggleControl(
+          node: node,
+          tabStop: toolbar.tabStop(value),
+          pressed: c.pressed(item.value),
+          disabled: disabled,
+          didFocus: () {
+            c.didFocus(item.value);
+            toolbar.didFocus(value);
+          },
+          move: (key, {rtl = false, modified = false}) =>
+              toolbar.move(value, key, rtl: rtl, modified: modified),
+          activate: (event) => c.press(item.value, event: event),
+          child:
+              widget.builder?.call(item, c.pressed(item.value)) ??
+              Text(item.label),
+        ),
+      );
+    }
+
     return Semantics(
       container: true,
       label: widget.label,
@@ -93,22 +171,7 @@ class _Group extends State<SdkToggleGroup> {
       child: Flex(
         mainAxisSize: MainAxisSize.min,
         direction: c.roving.vertical ? Axis.vertical : Axis.horizontal,
-        children: [
-          for (final item in c.items)
-            GroupedToggleControl(
-              node: nodes.putIfAbsent(item.value, FocusNode.new),
-              tabStop: c.active == item.value,
-              pressed: c.pressed(item.value),
-              disabled: fieldsetDisabled || c.disabled || item.disabled,
-              didFocus: () => c.didFocus(item.value),
-              move: (key, {rtl = false, modified = false}) =>
-                  c.roving.key(item.value, key, rtl: rtl, modified: modified),
-              activate: (event) => c.press(item.value, event: event),
-              child:
-                  widget.builder?.call(item, c.pressed(item.value)) ??
-                  Text(item.label),
-            ),
-        ],
+        children: [for (final item in c.items) control(item)],
       ),
     );
   }

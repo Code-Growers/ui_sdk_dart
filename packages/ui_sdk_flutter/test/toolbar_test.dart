@@ -309,6 +309,90 @@ void main() {
   );
 
   testWidgets(
+    'built-in toggle groups join a composed toolbar without sharing item values',
+    (tester) async {
+      final toolbar = ToolbarController([]);
+      final format = ToggleGroupController(const [
+        ToggleItem('bold', 'Bold'),
+        ToggleItem('italic', 'Italic', disabled: true),
+      ], multiple: true);
+      final heading = ToggleGroupController(const [
+        ToggleItem('bold', 'Heading'),
+      ]);
+      final showHeading = ValueNotifier(true);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkToolbar(
+                label: 'Edit',
+                controller: toolbar,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: showHeading,
+                  builder: (_, show, _) => Row(
+                    children: [
+                      const SdkToolbarMember(
+                        item: ToolbarItem.button('undo', 'Undo'),
+                      ),
+                      SdkToggleGroup(label: 'Format', controller: format),
+                      if (show)
+                        SdkToggleGroup(label: 'Heading', controller: heading),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      FocusNode node(String text) => Focus.of(tester.element(find.text(text)));
+      String? focused() => ['Bold', 'Italic', 'Heading']
+          .where((text) => find.text(text).evaluate().isNotEmpty)
+          .where((text) => node(text).hasPrimaryFocus)
+          .firstOrNull;
+
+      expect(toolbar.items, hasLength(4));
+      expect(toolbar.active, 'undo');
+      expect(node('Bold').skipTraversal, isTrue);
+      toolbar.focus('undo');
+      await tester.pump();
+      final visited = <String?>[];
+      for (var i = 0; i < 4; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump();
+        visited.add(focused() ?? toolbar.active);
+      }
+      expect(visited, ['Bold', 'Italic', 'Heading', 'undo']);
+      await tester.tap(find.text('Heading'));
+      await tester.pumpAndSettle();
+      expect(heading.value, ['bold']);
+      expect(format.value, isEmpty);
+      expect(node('Heading').skipTraversal, isFalse);
+      expect(node('Bold').skipTraversal, isTrue);
+      await tester.tap(find.text('Italic'));
+      await tester.pumpAndSettle();
+      expect(format.value, isEmpty);
+      format.focus('bold');
+      await tester.pumpAndSettle();
+      expect(focused(), 'Bold');
+      expect(node('Heading').skipTraversal, isTrue);
+      showHeading.value = false;
+      await tester.pumpAndSettle();
+      expect(toolbar.items, hasLength(3));
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pump();
+      expect(focused(), 'Italic');
+      await tester.pumpWidget(const SizedBox());
+      expect(toolbar.items, isEmpty);
+      showHeading.dispose();
+      format.dispose();
+      heading.dispose();
+    },
+  );
+
+  testWidgets(
     'independent toolbar members follow mounted order across keyed moves',
     (tester) async {
       final toolbar = ToolbarController([]);

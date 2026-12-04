@@ -139,6 +139,93 @@ void main() {
   );
 
   testClient(
+    'built-in toggle groups join a composed toolbar without sharing item values',
+    (tester) async {
+      final toolbar = ToolbarController([]);
+      final format = ToggleGroupController(const [
+        ToggleItem('bold', 'Bold'),
+        ToggleItem('italic', 'Italic', disabled: true),
+      ], multiple: true);
+      final heading = ToggleGroupController(const [
+        ToggleItem('bold', 'Bold heading'),
+      ]);
+      addTearDown(format.dispose);
+      addTearDown(heading.dispose);
+      late void Function(void Function()) update;
+      var showHeading = true;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return SdkToolbar(
+              id: 'tb',
+              label: 'Edit',
+              controller: toolbar,
+              child: div([
+                const SdkToolbarMember(
+                  item: ToolbarItem.button('undo', 'Undo'),
+                ),
+                SdkToggleGroup(id: 'format', controller: format),
+                if (showHeading)
+                  SdkToggleGroup(id: 'heading', controller: heading),
+              ]),
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      void key(String key) => web.document.activeElement!.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+        ),
+      );
+      List<String> stops() {
+        final nodes = el('tb').querySelectorAll('[tabindex="0"]');
+        return [
+          for (var i = 0; i < nodes.length; i++)
+            (nodes.item(i) as web.Element).id,
+        ];
+      }
+
+      expect(toolbar.items, hasLength(4));
+      expect(stops(), ['tb-undo']);
+      el('tb-undo').focus();
+      final visited = <String>[];
+      for (var i = 0; i < 4; i++) {
+        key('ArrowRight');
+        visited.add(web.document.activeElement!.id);
+      }
+      expect(visited, [
+        'format-bold',
+        'format-italic',
+        'heading-bold',
+        'tb-undo',
+      ]);
+      el('heading-bold').click();
+      await pumpEventQueue();
+      expect(heading.value, ['bold']);
+      expect(format.value, isEmpty);
+      expect(stops(), ['heading-bold']);
+      el('format-italic').click();
+      expect(format.value, isEmpty);
+      format.focus('bold');
+      await pumpEventQueue();
+      expect(web.document.activeElement, el('format-bold'));
+      expect(stops(), ['format-bold']);
+      key('Home');
+      expect(web.document.activeElement, el('tb-undo'));
+      update(() => showHeading = false);
+      await pumpEventQueue();
+      expect(toolbar.items, hasLength(3));
+      key('End');
+      expect(web.document.activeElement, el('format-italic'));
+    },
+  );
+
+  testClient(
     'pressing a grouped toggle focuses it before change and exposes orientation and disabled state',
     (tester) async {
       String? focusedDuringChange;

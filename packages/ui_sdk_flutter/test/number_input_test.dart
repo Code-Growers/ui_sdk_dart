@@ -8,6 +8,58 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'restart restores a numeric or empty value into a new localized editor',
+    (tester) async {
+      final reasons = <NumberInputReason>[];
+      NumberInputController controller({bool controlled = false}) =>
+          NumberInputController(
+            initial: 1,
+            step: .25,
+            locale: 'de',
+            controlled: controlled,
+            onChange: (e) => reasons.add(e.reason),
+          );
+      var c = controller();
+      await tester.pumpWidget(
+        WidgetsApp(
+          restorationScopeId: 'app',
+          color: const Color(0xff333333),
+          builder: (_, _) => SdkNumberInput(
+            restorationId: 'quantity',
+            label: 'Quantity',
+            controller: c,
+          ),
+        ),
+      );
+      expect(reasons, isEmpty);
+      c.setValue(2.5);
+      await tester.pump();
+      c = controller();
+      await tester.restartAndRestore();
+      expect(c.value, 2.5);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        '2,5',
+      );
+      expect(reasons.last, NumberInputReason.restore);
+      c.setValue(null);
+      await tester.pump();
+      c = controller();
+      await tester.restartAndRestore();
+      expect(c.value, isNull);
+      expect(c.text, '');
+      c.setValue(3.5);
+      await tester.pump();
+      c = controller(controlled: true);
+      reasons.clear();
+      await tester.restartAndRestore();
+      expect(reasons, [NumberInputReason.restore]);
+      expect(c.value, 1);
+      expect(c.text, '1');
+    },
+  );
+
+  testWidgets(
     'a scrub outside the field set follows its editor across disable, enable and unmount',
     (tester) async {
       final c = NumberInputController(initial: 2);

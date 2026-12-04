@@ -4,6 +4,40 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'restoring reads serialized values independently of the editor locale',
+    () {
+      final changes = <NumberInputReason>[], formEvents = <NumberFormEvent>[];
+      final c = NumberInputController(
+        initial: 1,
+        step: .25,
+        locale: 'de',
+        onChange: (event) {
+          changes.add(event.reason);
+          if (event.value == 3) event.cancel();
+        },
+      );
+      c.listenFormEvents(formEvents.add);
+      expect(c.restoreFormValue('2.51'), true);
+      expect(c.text, '2,5');
+      expect(c.restoreFormValue('3'), false);
+      expect(c.value, 2.5);
+      expect(c.restoreFormValue(''), true);
+      expect(c.value, isNull);
+      c.type('-');
+      for (final invalid in ['NaN', 'Infinity', '2,5', 'bad']) {
+        expect(c.restoreFormValue(invalid), false);
+      }
+      expect(c.text, '-');
+      expect(changes, [
+        NumberInputReason.restore,
+        NumberInputReason.restore,
+        NumberInputReason.restore,
+      ]);
+      expect(formEvents, isEmpty);
+    },
+  );
+
+  test(
     'percent and currency options expose fine steps and honor explicit precision',
     () {
       final percent = NumberInputController(

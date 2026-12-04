@@ -334,6 +334,14 @@ class NumberInputController with ControllerNotifications {
     return changed;
   }
 
+  /// Restores the serialized numeric form value. The empty string clears the
+  /// field. Keep the saved number independent of the current display locale.
+  bool restoreFormValue(String saved) {
+    final number = double.tryParse(saved);
+    if (saved.isNotEmpty && (number == null || !number.isFinite)) return false;
+    return setValue(number, reason: NumberInputReason.restore);
+  }
+
   bool reset() {
     if (controlled && !_hasDefault) return false;
     _edited = false;

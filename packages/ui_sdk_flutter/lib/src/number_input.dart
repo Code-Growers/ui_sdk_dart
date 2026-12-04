@@ -19,6 +19,7 @@ class SdkNumberInput extends StatefulWidget {
     super.key,
     required this.controller,
     required this.label,
+    this.restorationId,
     this.required = false,
     this.onSaved,
     this.validator,
@@ -37,6 +38,9 @@ class SdkNumberInput extends StatefulWidget {
   final FormFieldSetter<double>? onSaved;
   final FormFieldValidator<double>? validator;
   final String requiredMessage;
+
+  /// Restores the numeric value when the enclosing restoration scope resumes.
+  final String? restorationId;
   final String? scrubLabel;
   final bool verticalScrub;
   final double pixelsPerStep;
@@ -44,7 +48,7 @@ class SdkNumberInput extends StatefulWidget {
   State<SdkNumberInput> createState() => _NumberState();
 }
 
-class _NumberState extends State<SdkNumberInput> {
+class _NumberState extends State<SdkNumberInput> with RestorationMixin {
   final observation = ValueObservationBinding<double?>();
 
   NumberInputController get c => widget.controller;
@@ -101,7 +105,22 @@ class _NumberState extends State<SdkNumberInput> {
     );
   });
 
+  late final _saved = RestorableString(c.formValue);
+  bool _registered = false;
+  @override
+  String? get restorationId => widget.restorationId;
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    final hasValue = bucket?.contains('value') == true;
+    registerForRestoration(_saved, 'value');
+    _registered = true;
+    if (hasValue) c.restoreFormValue(_saved.value);
+    _saved.value = c.formValue;
+  }
+
   void sync() {
+    if (_registered) _saved.value = c.formValue;
     if (!resetting && field.currentState?.value != c.value)
       field.currentState?.didChange(c.value);
     if (request != c.focusRequest) {
@@ -169,6 +188,7 @@ class _NumberState extends State<SdkNumberInput> {
     node.removeListener(focusChanged);
     node.dispose();
     editor.dispose();
+    _saved.dispose();
     super.dispose();
   }
 

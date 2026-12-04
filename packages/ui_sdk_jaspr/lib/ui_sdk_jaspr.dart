@@ -1,3 +1,4 @@
+export 'src/area.dart' show SdkArea;
 export 'src/swipe_actions.dart' show SdkSwipeRow;
 export 'src/repeat.dart' show bindRepeat;
 export 'src/hold.dart' show bindHold;

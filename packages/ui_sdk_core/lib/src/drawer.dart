@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'change_request.dart';
 import 'controller.dart';
 import 'spring.dart';
+import 'gesture.dart';
 import 'dialog.dart';
 import 'observation.dart';
 
@@ -65,27 +66,15 @@ class DrawerPhysics {
   final double projectionRate, minFlingVelocity, dim;
   final bool skipSnapPoints;
 
-  int target(List<double> points, double extent, double velocity) {
-    final flinging = velocity.abs() >= minFlingVelocity && velocity != 0;
-    final projected =
-        extent +
-        (flinging ? velocity * projectionRate / (1 - projectionRate) : 0);
-    var best = 0;
-    for (var i = 1; i < points.length; i++)
-      if ((points[i] - projected).abs() < (points[best] - projected).abs())
-        best = i;
-    if (!flinging) return best;
-    final beyond = velocity > 0
-        ? points.indexWhere((p) => p > extent + .5)
-        : points.lastIndexWhere((p) => p < extent - .5);
-    if (beyond < 0) return best;
-    if (!skipSnapPoints ||
-        (velocity > 0
-            ? points[best] <= extent + .5
-            : points[best] >= extent - .5))
-      return beyond;
-    return best;
-  }
+  int target(List<double> points, double extent, double velocity) =>
+      chooseSnapTarget(
+        points,
+        extent,
+        velocity,
+        rate: projectionRate,
+        minFlingVelocity: minFlingVelocity,
+        skipSnapPoints: skipSnapPoints,
+      );
 }
 
 class DrawerController<P, R> extends DialogController<P, R> {

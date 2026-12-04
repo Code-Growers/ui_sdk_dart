@@ -17,6 +17,13 @@ void main() {
       isFalse,
     );
     expect(f.formatRange(-.05, -.02), '-5–2%');
+    expect(f.formatRangeToParts(-.05, -.02), [
+      (type: 'minusSign', value: '-', source: 'shared'),
+      (type: 'integer', value: '5', source: 'startRange'),
+      (type: 'literal', value: '–', source: 'shared'),
+      (type: 'integer', value: '2', source: 'endRange'),
+      (type: 'percentSign', value: '%', source: 'shared'),
+    ]);
     expect(f.format(double.infinity), '∞%');
     expect(f.formatToParts(double.nan), [
       (type: 'nan', value: 'NaN'),

@@ -12,10 +12,12 @@ extension type _IntlFormat._(JSObject _) implements JSObject {
   external String format(num value);
   external String formatRange(num start, num end);
   external JSArray<_Part> formatToParts(num value);
+  external JSArray<_Part> formatRangeToParts(num start, num end);
 }
 
 extension type _Part._(JSObject _) implements JSObject {
   external String get type;
+  external String get source;
   external String get value;
 }
 
@@ -79,6 +81,12 @@ void main() {
             expect(formatter.formatToParts(n), [
               for (final part in intl.formatToParts(n).toDart)
                 (type: part.type, value: part.value),
+            ]);
+          }
+          for (final (a, b) in [(value, end), (-end, -value), (value, value)]) {
+            expect(formatter.formatRangeToParts(a, b), [
+              for (final p in intl.formatRangeToParts(a, b).toDart)
+                (type: p.type, value: p.value, source: p.source),
             ]);
           }
           expect(

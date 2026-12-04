@@ -52,15 +52,27 @@ class UnitNumberFormat implements PlatformNumberFormat {
   String format(num value) => parts(value).map((part) => part.value).join();
 
   @override
-  String range(num start, num end) {
+  String range(num start, num end) =>
+      rangeParts(start, end).map((part) => part.value).join();
+
+  @override
+  List<NumberRangeFormatPart> rangeParts(num start, num end) {
     final first = numberParts(start), last = numberParts(end);
-    final number = numberRangeLabel(first, last, locale);
     final from = _plural(first, start), to = _plural(last, end);
     final same =
         first.map((p) => p.value).join() == last.map((p) => p.value).join();
     final ranges = numberLocaleData(numberRangePlurals, locale);
     final plural = same ? from : ranges?[from * 6 + to] ?? 0;
-    return _unitPattern(plural).replaceAll('{0}', number);
+    final pattern = _unitPattern(plural);
+    final index = pattern.indexOf('{0}');
+    if (index < 0) return [(type: 'unit', value: pattern, source: 'shared')];
+    return [
+      for (final part in numberAffixParts(pattern.substring(0, index), 'unit'))
+        numberRangePart(part, 'shared'),
+      ...numberRangeParts(first, last, locale),
+      for (final part in numberAffixParts(pattern.substring(index + 3), 'unit'))
+        numberRangePart(part, 'shared'),
+    ];
   }
 
   int _plural(List<NumberFormatPart> number, num value) {

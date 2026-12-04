@@ -10,7 +10,8 @@ import 'number_format_stub.dart'
     if (dart.library.js_interop) 'number_format_web.dart'
     as platform;
 
-export 'number_format_platform.dart' show NumberFormatPart;
+export 'number_format_platform.dart'
+    show NumberFormatPart, NumberRangeFormatPart;
 
 enum NumberCompactDisplay { short, long }
 
@@ -140,15 +141,26 @@ final class LocaleNumberFormatter {
       throw ArgumentError('A number range cannot contain NaN.');
     final native = _display?.range(start, end);
     if (native != null) return native;
+    return _rangeParts(start, end).map((part) => part.value).join();
+  }
+
+  /// Attributes each part of the range to an endpoint or to both endpoints.
+  List<NumberRangeFormatPart> formatRangeToParts(num start, num end) {
+    if (start.isNaN || end.isNaN)
+      throw ArgumentError('A number range cannot contain NaN.');
+    return _display?.rangeParts(start, end) ?? _rangeParts(start, end);
+  }
+
+  List<NumberRangeFormatPart> _rangeParts(num start, num end) {
+    final a = formatToParts(start), b = formatToParts(end);
     if (!const bool.fromEnvironment('dart.library.js_interop') &&
-        _options.runtimeType == NumberInputFormat) {
-      return numberRangeLabel(
-        formatToParts(start),
-        formatToParts(end),
-        _locale,
-      );
-    }
-    return '${format(start)}–${format(end)}';
+        _options.runtimeType == NumberInputFormat)
+      return numberRangeParts(a, b, _locale);
+    return [
+      for (final part in a) numberRangePart(part, 'startRange'),
+      (type: 'literal', value: '–', source: 'shared'),
+      for (final part in b) numberRangePart(part, 'endRange'),
+    ];
   }
 }
 
@@ -306,6 +318,9 @@ class _AffixedFormat implements PlatformNumberFormat {
 
   @override
   String? range(num start, num end) => null;
+
+  @override
+  List<NumberRangeFormatPart>? rangeParts(num start, num end) => null;
 
   @override
   List<NumberFormatPart> parts(num value) {

@@ -18,6 +18,7 @@ extension type _IntlNumberFormat._(JSObject _) implements JSObject {
 extension type _Part._(JSObject _) implements JSObject {
   external String get type;
   external String get value;
+  external String get source;
 }
 
 class _BrowserFormat implements PlatformNumberFormat {
@@ -38,6 +39,15 @@ class _BrowserFormat implements PlatformNumberFormat {
   String format(num value) => currencySymbol == null
       ? intl.format(value)
       : intl.formatToParts(value).toDart.map(_text).join();
+
+  @override
+  List<NumberRangeFormatPart>? rangeParts(num start, num end) =>
+      intl.has('formatRangeToParts')
+      ? [
+          for (final p in intl.formatRangeToParts(start, end).toDart)
+            (type: p.type, value: _text(p), source: p.source),
+        ]
+      : null;
 
   @override
   String? range(num start, num end) {

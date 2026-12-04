@@ -1,10 +1,17 @@
 /// One ordered part of a number label, using the type names from Intl.NumberFormat.
 typedef NumberFormatPart = ({String type, String value});
 
+/// Part of a localized range, attributed to startRange, endRange or shared.
+typedef NumberRangeFormatPart = ({String type, String value, String source});
+
+NumberRangeFormatPart numberRangePart(NumberFormatPart part, String source) =>
+    (type: part.type, value: part.value, source: source);
+
 abstract interface class PlatformNumberFormat {
   String format(num value);
   List<NumberFormatPart> parts(num value);
   String? range(num start, num end);
+  List<NumberRangeFormatPart>? rangeParts(num start, num end);
 }
 
 Iterable<NumberFormatPart> numberAffixParts(String text, String type) sync* {

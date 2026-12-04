@@ -4,10 +4,12 @@ import 'change_request.dart';
 import 'controller.dart';
 import 'observation.dart';
 import 'number_parse.dart';
+import 'number_format.dart';
 import 'number_precision.dart';
 import 'number_keys.dart';
 import 'number_range.dart';
 
+export 'number_format.dart' show NumberInputStyle, NumberInputFormat;
 export 'number_range.dart' show NumberStep;
 
 enum NumberInputReason {
@@ -26,62 +28,6 @@ enum NumberInputReason {
 enum NumberFormEvent { input, change }
 
 enum NumberInputMode { text, numeric, decimal }
-
-enum NumberInputStyle { decimal, percent, currency }
-
-/// Locale-dependent options for numeric controls. Without an explicit maximum,
-/// the display includes enough decimal places to show a fine step.
-class NumberInputFormat {
-  const NumberInputFormat({
-    this.style = NumberInputStyle.decimal,
-    this.currency,
-    this.currencySymbol,
-    this.minimumFractionDigits,
-    this.maximumFractionDigits,
-    this.useGrouping = true,
-  });
-
-  final NumberInputStyle style;
-  final String? currency, currencySymbol;
-  final int? minimumFractionDigits, maximumFractionDigits;
-  final bool useGrouping;
-
-  /// Creates a formatter that the control can adjust to its step precision.
-  NumberFormat createFormatter(String locale) {
-    final min = minimumFractionDigits, max = maximumFractionDigits;
-    if (min != null && (min < 0 || max != null && min > max) ||
-        max != null && max < 0) {
-      throw ArgumentError('Invalid fraction digit range.');
-    }
-    if (style == NumberInputStyle.currency &&
-        (currency == null || !RegExp(r'^[A-Za-z]{3}$').hasMatch(currency!))) {
-      throw ArgumentError.value(
-        currency,
-        'currency',
-        'Expected a three-letter currency code.',
-      );
-    }
-    final format = switch (style) {
-      NumberInputStyle.decimal => NumberFormat.decimalPattern(locale),
-      NumberInputStyle.percent => NumberFormat.percentPattern(locale),
-      NumberInputStyle.currency =>
-        currencySymbol == null
-            ? NumberFormat.simpleCurrency(
-                locale: locale,
-                name: currency!.toUpperCase(),
-              )
-            : NumberFormat.currency(
-                locale: locale,
-                name: currency!.toUpperCase(),
-                symbol: currencySymbol,
-              ),
-    };
-    if (min != null) format.minimumFractionDigits = min;
-    if (max != null) format.maximumFractionDigits = max;
-    if (!useGrouping) format.turnOffGrouping();
-    return format;
-  }
-}
 
 class NumberInputController with ControllerNotifications {
   NumberInputController({
@@ -237,7 +183,7 @@ class NumberInputController with ControllerNotifications {
     return session;
   }
 
-  String display(double? value) => value == null ? '' : format.format(value);
+  String display(double? value) => formatNumber(value, format: format.format);
   String get formValue =>
       value == null ? '' : value!.toString().replaceFirst(RegExp(r'\.0$'), '');
   int _focusRequest = 0;

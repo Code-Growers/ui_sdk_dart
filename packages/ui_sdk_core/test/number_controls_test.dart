@@ -4,6 +4,41 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'number labels use locale, step precision and a finite custom value',
+    () {
+      const percent = NumberInputFormat(style: NumberInputStyle.percent);
+      expect(formatNumber(1234.5, locale: 'de-DE'), '1.234,5');
+      expect(formatNumber(.12345, locale: 'en', options: percent), '12%');
+      expect(
+        formatNumber(.12345, locale: 'en', step: .00001, options: percent),
+        '12.345%',
+      );
+      expect(formatNumber(.12345, locale: 'en', options: percent), '12%');
+      expect(
+        formatNumber(
+          1.23456,
+          locale: 'en',
+          options: const NumberInputFormat(maximumFractionDigits: 2),
+          step: .00001,
+        ),
+        '1.23',
+      );
+      expect(formatNumber(23, format: (value) => '#$value'), '#23');
+      for (final value in [
+        null,
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+      ]) {
+        expect(
+          formatNumber(value, format: (_) => fail('unexpected callback')),
+          '',
+        );
+      }
+    },
+  );
+
   test('logarithmic and custom scales round trip and clamp positions', () {
     expect(
       fractionOf(10, min: 1, max: 100, scale: NumberScale.log),

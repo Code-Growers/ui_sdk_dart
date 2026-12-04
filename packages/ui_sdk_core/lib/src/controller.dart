@@ -13,6 +13,22 @@ mixin ControllerNotifications {
   }
 }
 
+/// Tracks fieldset inheritance when a controller drives one or more views.
+mixin MountedFieldsets {
+  final _formDisabledReaders = <Object, bool Function()>{};
+
+  void Function() bindFormDisabled(bool Function() read) {
+    final binding = Object();
+    _formDisabledReaders[binding] = read;
+    return () => _formDisabledReaders.remove(binding);
+  }
+
+  /// A shared controller can still operate through any enabled view.
+  bool get disabledByForm =>
+      _formDisabledReaders.isNotEmpty &&
+      _formDisabledReaders.values.every((read) => read());
+}
+
 class ValueChange<T, R> {
   ValueChange(this.value, this.reason);
   final T value;

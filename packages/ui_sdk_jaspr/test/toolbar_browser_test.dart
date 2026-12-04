@@ -10,6 +10,30 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'Toggle Group controller respects the fieldset and its first legend',
+    (tester) async {
+      final c = ToggleGroupController(const [ToggleItem('a', 'Align')]);
+      addTearDown(c.dispose);
+      tester.pumpComponent(
+        fieldset(id: 'set', disabled: true, [
+          legend(id: 'first', []),
+          SdkToggleGroup(id: 'group', controller: c),
+        ]),
+      );
+      await pumpEventQueue();
+      expect(c.toggle('a'), false);
+      expect(c.setValue(['a']), true);
+      expect(c.toggle('a'), false);
+      web.document
+          .getElementById('first')!
+          .appendChild(web.document.getElementById('group')!);
+      await pumpEventQueue();
+      expect(c.toggle('a'), true);
+      expect(c.value, isEmpty);
+    },
+  );
+
+  testClient(
     'Toggle Group uses moved buttons for selection, focus and arrow keys',
     (tester) async {
       final c = ToggleGroupController(const [

@@ -22,7 +22,7 @@ class AccordionChange<T> extends ValueChange<T, AccordionReason> {
   final ChangeSource source;
 }
 
-class AccordionController with ControllerNotifications {
+class AccordionController with ControllerNotifications, MountedFieldsets {
   AccordionController(
     Iterable<String> items, {
     Iterable<String> initial = const [],
@@ -335,20 +335,7 @@ class AccordionController with ControllerNotifications {
     };
   }
 
-  final _formDisabledReaders = <Object, bool Function()>{};
-
-  /// Supplies a mounted view's inherited disabled state for bulk commands.
-  /// A shared controller can still operate through any enabled view.
-  void Function() bindFormDisabled(bool Function() read) {
-    final binding = Object();
-    _formDisabledReaders[binding] = read;
-    return () => _formDisabledReaders.remove(binding);
-  }
-
-  bool get _bulkDisabled =>
-      disabled ||
-      (_formDisabledReaders.isNotEmpty &&
-          _formDisabledReaders.values.every((read) => read()));
+  bool get _bulkDisabled => disabled || disabledByForm;
 
   bool _openAll(
     Iterable<String> enabled, {

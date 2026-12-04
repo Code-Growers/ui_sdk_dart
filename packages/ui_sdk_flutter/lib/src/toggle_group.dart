@@ -1,4 +1,5 @@
 import 'control.dart' show withActivationSource, activationSource;
+import 'field.dart' show SdkFieldSet;
 import 'primitive.dart' show SdkObservationScope;
 
 import 'package:flutter/services.dart';
@@ -24,6 +25,21 @@ class _Group extends State<SdkToggleGroup> {
   ToggleGroupController get c => widget.controller;
   final nodes = <String, FocusNode>{};
   int request = 0;
+  bool fieldsetDisabled = false;
+  late void Function() releaseForm;
+
+  void attach() {
+    releaseForm = c.bindFormDisabled(() => fieldsetDisabled);
+    request = c.roving.focusRequest;
+    c.addListener(update);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    fieldsetDisabled = SdkFieldSet.disabledOf(context);
+  }
+
   void update() {
     setState(() {});
     if (request != c.roving.focusRequest) {
@@ -35,8 +51,7 @@ class _Group extends State<SdkToggleGroup> {
   @override
   void initState() {
     super.initState();
-    request = c.roving.focusRequest;
-    c.addListener(update);
+    attach();
   }
 
   @override
@@ -44,8 +59,8 @@ class _Group extends State<SdkToggleGroup> {
     super.didUpdateWidget(old);
     if (old.controller != c) {
       old.controller.removeListener(update);
-      c.addListener(update);
-      request = c.roving.focusRequest;
+      releaseForm();
+      attach();
       final ids = c.items.map((i) => i.value).toSet();
       for (final id in nodes.keys.where((i) => !ids.contains(i)).toList()) {
         nodes.remove(id)!.dispose();
@@ -55,6 +70,7 @@ class _Group extends State<SdkToggleGroup> {
 
   @override
   void dispose() {
+    releaseForm();
     observation.dispose();
     c.removeListener(update);
     for (final node in nodes.values) {
@@ -64,7 +80,8 @@ class _Group extends State<SdkToggleGroup> {
   }
 
   void press(String key, ChangeSource source, [Object? event]) {
-    withActivationSource(source, () => c.press(key, event: event));
+    if (!fieldsetDisabled)
+      withActivationSource(source, () => c.press(key, event: event));
   }
 
   @override
@@ -73,6 +90,7 @@ class _Group extends State<SdkToggleGroup> {
       observation,
       SdkObservationScope.of(context, placement: observation),
       label: widget.label,
+      inheritedDisabled: () => fieldsetDisabled,
     );
     return Semantics(
       container: true,
@@ -86,10 +104,10 @@ class _Group extends State<SdkToggleGroup> {
             Semantics(
               button: true,
               toggled: c.pressed(item.value),
-              onTap: c.disabled || item.disabled
+              onTap: fieldsetDisabled || c.disabled || item.disabled
                   ? null
                   : () => press(item.value, ChangeSource.virtual),
-              enabled: !c.disabled && !item.disabled,
+              enabled: !fieldsetDisabled && !c.disabled && !item.disabled,
               child: Focus(
                 focusNode: nodes.putIfAbsent(item.value, FocusNode.new),
                 skipTraversal: c.active != item.value,
@@ -130,7 +148,7 @@ class _Group extends State<SdkToggleGroup> {
                 },
                 child: GestureDetector(
                   excludeFromSemantics: true,
-                  onTapUp: c.disabled || item.disabled
+                  onTapUp: fieldsetDisabled || c.disabled || item.disabled
                       ? null
                       : (details) {
                           nodes[item.value]?.requestFocus();

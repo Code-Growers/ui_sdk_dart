@@ -29,7 +29,7 @@ class ToggleItem {
   final void Function(ToggleChange)? onChange;
 }
 
-class ToggleGroupController with ControllerNotifications {
+class ToggleGroupController with ControllerNotifications, MountedFieldsets {
   ToggleGroupController(
     Iterable<ToggleItem> items, {
     Iterable<String> initial = const [],
@@ -224,7 +224,9 @@ class ToggleGroupController with ControllerNotifications {
     bool notifyItems = false,
     ToggleItem? pressedItem,
   }) {
-    if (disabled && currentChangeSource == ChangeSource.agent) return false;
+    if ((disabled || disabledByForm) &&
+        currentChangeSource == ChangeSource.agent)
+      return false;
     final ordered = _ordered(next);
     if (ordered.length == value.length &&
         ordered.indexed.every((e) => e.$2 == value[e.$1]))
@@ -276,6 +278,7 @@ class ToggleGroupController with ControllerNotifications {
   }) {
     final item = items.where((i) => i.value == key).firstOrNull;
     if (disabled ||
+        disabledByForm ||
         item?.disabled == true ||
         next && item == null && items.isNotEmpty ||
         pressed(key) == next ||

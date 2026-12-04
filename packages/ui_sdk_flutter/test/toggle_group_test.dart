@@ -4,6 +4,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'fieldset blocks Toggle Group controller and observed presses until release',
+    (tester) async {
+      final c = ToggleGroupController(const [ToggleItem('a', 'Align')]);
+      final registry = ObservationRegistry();
+      addTearDown(c.dispose);
+      Future<void> render(bool disabled) => tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkObservationScope(
+            registry: registry,
+            child: SdkFieldSet(
+              legend: 'Tools',
+              disabled: disabled,
+              children: [SdkToggleGroup(label: 'Format', controller: c)],
+            ),
+          ),
+        ),
+      );
+      await render(true);
+      expect(c.toggle('a'), false);
+      expect(registry.snapshot().single.actions, isEmpty);
+      expect(c.setValue(['a']), true);
+      await render(false);
+      expect(registry.snapshot().single.actions, contains('toggle'));
+      expect(c.toggle('a'), true);
+      await render(true);
+      await tester.pumpWidget(const SizedBox());
+      expect(c.toggle('a'), true);
+    },
+  );
+
   testWidgets('grouped Toggle callbacks retain the touch and keyboard events', (
     tester,
   ) async {

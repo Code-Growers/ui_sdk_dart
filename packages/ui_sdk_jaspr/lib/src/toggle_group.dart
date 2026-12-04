@@ -54,9 +54,12 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
 
   Iterable<String> itemOrder() =>
       renderedItems().map((entry) => entry.item.value);
-  void Function()? releaseOrder;
+  void Function()? releaseOrder, releaseForm;
   void attach() {
-    if (kIsWeb) releaseOrder = c.bindItemOrder(itemOrder);
+    if (kIsWeb) {
+      releaseOrder = c.bindItemOrder(itemOrder);
+      releaseForm = c.bindFormDisabled(() => fieldsetDisabled);
+    }
     request = c.roving.focusRequest;
     c.addListener(update);
   }
@@ -87,6 +90,7 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
     if (old.controller != c) {
       old.controller.removeListener(update);
       releaseOrder?.call();
+      releaseForm?.call();
       attach();
     }
   }
@@ -95,6 +99,7 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
   void dispose() {
     if (kIsWeb) input.dispose();
     releaseOrder?.call();
+    releaseForm?.call();
     observation.dispose();
     c.removeListener(update);
     super.dispose();

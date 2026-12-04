@@ -5,6 +5,31 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'numbering systems drive displayed digits, range parts and editable text',
+    () {
+      final arabic = numberFormatter(locale: 'en-u-nu-arab');
+      expect(arabic.format(-1234.5), '؜-١٬٢٣٤٫٥');
+      final devanagari = numberFormatter(locale: 'en-u-ca-gregory-nu-deva');
+      expect(devanagari.formatRange(1234, 2345), '१,२३४–२,३४५');
+      final bold = NumberInputController(
+        locale: 'en-u-nu-mathbold',
+        initial: 1234.5,
+      );
+      expect(bold.text, '𝟏,𝟐𝟑𝟒.𝟓');
+      expect(bold.parse(bold.text), 1234.5);
+      final han = numberFormatter(locale: 'en-u-nu-hanidec');
+      expect(han.formatToParts(10.2), [
+        (type: 'integer', value: '一〇'),
+        (type: 'decimal', value: '.'),
+        (type: 'fraction', value: '二'),
+      ]);
+      expect(parseNumber('一〇.二', locale: 'en-u-nu-hanidec'), 10.2);
+      expect(formatNumber(-1.5, locale: 'ar-EG-u-nu-latn'), '‎-1.5');
+      expect(formatNumber(12, locale: 'en-x-u-nu-arab'), '12');
+      expect(formatNumber(12, locale: 'en-u-nu-unknown'), '12');
+    },
+  );
+  test(
     'currency uses the regional symbol, alphabetic spacing and direction marks',
     () {
       LocaleNumberFormatter currency(

@@ -1,0 +1,80 @@
+// Run with Node ICU 78.3 and the unpacked cldr-numbers-full 48.1.0 directory.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const root = process.argv[2];
+if (JSON.parse(readFileSync(join(root, 'package.json'))).version !== '48.1.0' || process.versions.icu !== '78.3')
+  throw Error('Expected CLDR 48.1.0 and ICU 78.3');
+const quote = s => JSON.stringify(s).replaceAll('$', '\\$');
+function table() {
+  const values = [], ids = new Map();
+  return {values, intern(value) {
+    const key = JSON.stringify(value);
+    if (!ids.has(key)) { ids.set(key, values.length); values.push(value); }
+    return ids.get(key);
+  }};
+}
+const systems = Intl.supportedValuesOf('numberingSystem');
+const templates = table(), profiles = table(), rows = table(), locales = new Map(), resolved = new Map();
+function template(parts) {
+  const result = [];
+  for (const {type, value} of parts) {
+    if (['integer','group','decimal','fraction'].includes(type)) {
+      if (result.at(-1)?.[0] !== 'integer') result.push(['integer','1']);
+    } else result.push([type,value]);
+  }
+  return templates.intern(result);
+}
+function profile(locale, numberingSystem) {
+  const options = {numberingSystem};
+  const dec = new Intl.NumberFormat(locale, {...options, useGrouping:'always'});
+  const percent = new Intl.NumberFormat(locale, {...options, style:'percent'});
+  const auto = new Intl.NumberFormat(locale, options);
+  const parts = dec.formatToParts(123456789.5);
+  const groups = parts.filter(p => p.type === 'integer').map(p => [...p.value].length);
+  const primary = groups.at(-1), secondary = groups.at(-2) ?? primary;
+  let min = 1;
+  while (min < 10 && !auto.formatToParts(10 ** (primary + min - 1)).some(p=>p.type === 'group')) min++;
+  const sep = type => parts.find(p=>p.type===type)?.value ?? '';
+  const between = dec.formatRangeToParts(1,2).find(p=>p.source==='shared' && p.type==='literal')?.value ?? '–';
+  const approximate = dec.formatRangeToParts(1,1).find(p=>p.type==='approximatelySign')?.value ?? '~';
+  const special = n => dec.formatToParts(n).find(p=>p.type!=='literal');
+  const nan = special(NaN), infinity = special(Infinity);
+  return profiles.intern([primary,secondary,min,sep('group'),sep('decimal'),
+    between,approximate,nan.type,nan.value,infinity.type,infinity.value,
+    ...[dec,percent].flatMap(f=>[1,-1].map(n=>template(f.formatToParts(n))))]);
+}
+for (const locale of readdirSync(join(root, 'main')).sort()) {
+  const {locale:lang, numberingSystem:defaultSystem} = new Intl.NumberFormat([locale,'en']).resolvedOptions();
+  if (!resolved.has(lang)) {
+    const indices = systems.map(system => profile(lang,system));
+    const counts = new Map();
+    for (const i of indices) counts.set(i,(counts.get(i) ?? 0)+1);
+    const common = [...counts].sort((a,b)=>b[1]-a[1])[0][0];
+    const variants = systems.flatMap((s,i)=>indices[i]===common?[]:[[s,indices[i]]]);
+    resolved.set(lang,[defaultSystem, common, rows.intern(variants)]);
+  }
+  locales.set(locale,resolved.get(lang));
+}
+console.log('// Generated from ICU 78.3 and CLDR 48.1.0 by tool/generate_numbering_systems.mjs.');
+console.log('const numberingDigits = <String, String>{');
+for (const system of systems) {
+  const f = new Intl.NumberFormat('en',{numberingSystem:system,useGrouping:false});
+  const digits=Array.from({length:10},(_,i)=>f.format(i)).join('');
+  if ([...digits].length!==10) throw Error(system);
+  console.log('  '+quote(system)+': '+quote(digits)+',');
+}
+console.log('};\nconst numberingLocales = <String, (String, int, int)>{');
+for (const [locale,row] of locales) {
+  const parent=locale.includes('-')?locale.slice(0,locale.lastIndexOf('-')):'en';
+  if(locale==='en'||String(row)!==String(locales.get(parent)))
+    console.log('  '+quote(locale)+': ('+quote(row[0])+', '+row[1]+', '+row[2]+'),');
+}
+console.log('};\nconst numberingVariants = <Map<String,int>>[');
+for (const row of rows.values) console.log('  {'+row.map(([s,v])=>quote(s)+': '+v).join(', ')+'},');
+console.log('];\nconst numberingProfiles = <({int primary, int secondary, int minimum, String group, String decimal, (String,String) range, (String,String) nan, (String,String) infinity, int positive, int negative, int percentPositive, int percentNegative})>[');
+for (const [primary,secondary,minimum,g,d,range,approx,nt,n,it,inf,p,m,pp,pm] of profiles.values)
+  console.log(`  (primary: ${primary}, secondary: ${secondary}, minimum: ${minimum}, group: ${quote(g)}, decimal: ${quote(d)}, range: (${quote(range)}, ${quote(approx)}), nan: (${quote(nt)}, ${quote(n)}), infinity: (${quote(it)}, ${quote(inf)}), positive: ${p}, negative: ${m}, percentPositive: ${pp}, percentNegative: ${pm}),`);
+console.log('];\nconst numberingTemplates = <List<({String type, String value})>>[');
+for (const row of templates.values) console.log('  ['+row.map(([t,v])=>'(type: '+quote(t)+', value: '+quote(v)+')').join(', ')+'],');
+console.log('];');

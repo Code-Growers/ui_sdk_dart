@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import 'number_precision.dart';
 import 'number_currency.dart';
+import 'numbering_system.dart';
 import 'number_range_label.dart';
 import 'number_range_data.dart' show numberGroupSizes;
 import 'number_format_platform.dart';
@@ -277,65 +278,64 @@ PlatformNumberFormat? _displayFormatter(
     options.currencySymbol,
   );
   if (native != null) return native;
+  final language = locale ?? formatter.locale;
+  final symbols = const bool.fromEnvironment('dart.library.js_interop')
+      ? null
+      : NativeNumberSymbols.of(language);
   final compactFormat = compact == null
       ? null
-      : _compactFormatter(compact, formatter, locale, options, max);
-  if (!const bool.fromEnvironment('dart.library.js_interop') &&
-      options.style == NumberInputStyle.currency) {
-    final language = locale ?? formatter.locale;
+      : _compactFormatter(compact, formatter, locale, options, max, symbols);
+  if (symbols == null) return compactFormat;
+
+  final grouping = _groupingRules(language, options, symbols);
+  List<NumberFormatPart> magnitude(num value) {
+    if (compactFormat != null && value.isFinite)
+      return compactFormat.magnitude(value);
+    if (!value.isFinite) return [symbols.special(value)];
+    final text = formatter.format(value);
+    final digits = text.substring(
+      formatter.positivePrefix.length,
+      text.length - formatter.positiveSuffix.length,
+    );
+    return _digitParts(digits, formatter, grouping, symbols).toList();
+  }
+
+  if (options.style == NumberInputStyle.currency) {
     final currency = CurrencyNumberSymbols(
       language,
       options.currency!.toUpperCase(),
     );
-    final grouping = _groupingRules(language, options);
-    List<NumberFormatPart> magnitude(num value) {
-      if (!value.isFinite)
-        return [value.isNaN ? currency.nan : currency.infinity];
-      final text = formatter.format(value);
-      final digits = text.substring(
-        formatter.positivePrefix.length,
-        text.length - formatter.positiveSuffix.length,
-      );
-      return _digitParts(digits, formatter, grouping).toList();
-    }
-
     return _CurrencyFormat(
       language,
       options.currencySymbol,
-      (value) => compactFormat != null && value.isFinite
-          ? compactFormat.magnitude(value)
-          : magnitude(value),
+      magnitude,
       currency.template(1),
       currency.template(-1),
       specialTemplate: currency.template,
     );
   }
-  // Browsers supply their own unit data, so only native builds need the CLDR tables.
-  if (!const bool.fromEnvironment('dart.library.js_interop') &&
-      options.style == NumberInputStyle.unit) {
-    final magnitude =
-        compactFormat?.parts ??
-        (num value) => _standardParts(value, locale, options, formatter);
-    if (options.unit == 'percent' &&
-        options.unitDisplay != NumberUnitDisplay.long) {
-      final percent = NumberFormat.percentPattern(formatter.locale);
-      List<NumberFormatPart> template(int value) => [
-        for (final part in _standardParts(value, locale, options, percent))
-          part.type == 'percentSign' ? (type: 'unit', value: part.value) : part,
-      ];
-      return _AffixedFormat(magnitude, template(1), template(-1));
-    }
-    return UnitNumberFormat(
-      locale: locale == null || locale.isEmpty
-          ? Intl.getCurrentLocale()
-          : locale,
-      digits: formatter,
-      unit: options.unit!,
-      width: options.unitDisplay.index,
-      numberParts: magnitude,
-    );
+  final percent = options.style == NumberInputStyle.percent;
+  final signed = _AffixedFormat(
+    magnitude,
+    symbols.template(negative: false, percent: percent),
+    symbols.template(negative: true, percent: percent),
+  );
+  if (options.style != NumberInputStyle.unit) return signed;
+  if (options.unit == 'percent' &&
+      options.unitDisplay != NumberUnitDisplay.long) {
+    List<NumberFormatPart> template(bool negative) => [
+      for (final part in symbols.template(negative: negative, percent: true))
+        part.type == 'percentSign' ? (type: 'unit', value: part.value) : part,
+    ];
+    return _AffixedFormat(magnitude, template(false), template(true));
   }
-  return compactFormat;
+  return UnitNumberFormat(
+    locale: language,
+    symbols: symbols,
+    unit: options.unit!,
+    width: options.unitDisplay.index,
+    numberParts: signed.parts,
+  );
 }
 
 _AffixedFormat _compactFormatter(
@@ -344,6 +344,7 @@ _AffixedFormat _compactFormatter(
   String? locale,
   NumberInputFormat options,
   int? max,
+  NativeNumberSymbols? symbols,
 ) {
   final digits = compact == NumberCompactDisplay.long
       ? NumberFormat.compactLong(locale: formatter.locale)
@@ -353,17 +354,20 @@ _AffixedFormat _compactFormatter(
   if (options.minimumFractionDigits case final min?)
     digits.minimumFractionDigits = min;
   if (max != null) digits.maximumFractionDigits = max;
-  final grouping = _groupingRules(locale ?? formatter.locale, options);
+  final grouping = _groupingRules(locale ?? formatter.locale, options, symbols);
   return _AffixedFormat(
     (value) => value.isFinite
         ? _compactParts(
             digits.format(value * formatter.multiplier),
             digits,
             grouping,
+            symbols,
           )
         : [_specialPart(value, digits)],
-    _standardParts(1, locale, options, formatter),
-    _standardParts(-1, locale, options, formatter),
+    symbols?.template(negative: false) ??
+        _standardParts(1, locale, options, formatter),
+    symbols?.template(negative: true) ??
+        _standardParts(-1, locale, options, formatter),
   );
 }
 
@@ -451,6 +455,7 @@ List<NumberFormatPart> _compactParts(
   String text,
   NumberFormat digits,
   _Grouping grouping,
+  NativeNumberSymbols? symbols,
 ) {
   final parts = <NumberFormatPart>[];
   // Dart intl numbers use a contiguous block of ten BMP digits.
@@ -467,7 +472,7 @@ List<NumberFormatPart> _compactParts(
   } else {
     parts.addAll(numberAffixParts(text.substring(0, first), 'compact'));
     parts.addAll(
-      _digitParts(text.substring(first, last + 1), digits, grouping),
+      _digitParts(text.substring(first, last + 1), digits, grouping, symbols),
     );
     parts.addAll(numberAffixParts(text.substring(last + 1), 'compact'));
   }
@@ -573,9 +578,14 @@ NumberFormatPart _specialPart(num value, NumberFormat digits) => value.isNaN
 
 typedef _Grouping = ({int minimum, int primary, int secondary});
 
-_Grouping _groupingRules(String locale, NumberInputFormat options) {
-  final (minimum, primary, secondary) =
-      numberLocaleData(numberGroupSizes, locale) ?? (1, 3, 3);
+_Grouping _groupingRules(
+  String locale,
+  NumberInputFormat options, [
+  NativeNumberSymbols? symbols,
+]) {
+  final (minimum, primary, secondary) = symbols == null
+      ? numberLocaleData(numberGroupSizes, locale) ?? (1, 3, 3)
+      : (symbols.minimum, symbols.primary, symbols.secondary);
   return (
     minimum: switch (options.grouping) {
       NumberGrouping.auto =>
@@ -592,8 +602,11 @@ _Grouping _groupingRules(String locale, NumberInputFormat options) {
 Iterable<NumberFormatPart> _digitParts(
   String body,
   NumberFormat formatter,
-  _Grouping grouping,
-) sync* {
+  _Grouping grouping, [
+  NativeNumberSymbols? target,
+]) sync* {
+  String localize(String digits) =>
+      target?.localize(digits, formatter.localeZero) ?? digits;
   final symbols = formatter.symbols;
   final decimal = body.indexOf(symbols.DECIMAL_SEP);
   final integer = (decimal < 0 ? body : body.substring(0, decimal)).replaceAll(
@@ -602,7 +615,7 @@ Iterable<NumberFormatPart> _digitParts(
   );
   final leading = integer.length - grouping.primary;
   if (grouping.minimum == 0 || leading < grouping.minimum) {
-    if (integer.isNotEmpty) yield (type: 'integer', value: integer);
+    if (integer.isNotEmpty) yield (type: 'integer', value: localize(integer));
   } else {
     var start = 0;
     for (
@@ -610,16 +623,17 @@ Iterable<NumberFormatPart> _digitParts(
       end <= leading;
       end += grouping.secondary
     ) {
-      yield (type: 'integer', value: integer.substring(start, end));
-      yield (type: 'group', value: symbols.GROUP_SEP);
+      yield (type: 'integer', value: localize(integer.substring(start, end)));
+      yield (type: 'group', value: target?.group ?? symbols.GROUP_SEP);
       start = end;
     }
-    yield (type: 'integer', value: integer.substring(start));
+    yield (type: 'integer', value: localize(integer.substring(start)));
   }
   if (decimal >= 0) {
-    yield (type: 'decimal', value: symbols.DECIMAL_SEP);
+    yield (type: 'decimal', value: target?.decimal ?? symbols.DECIMAL_SEP);
     final fraction = body.substring(decimal + symbols.DECIMAL_SEP.length);
-    if (fraction.isNotEmpty) yield (type: 'fraction', value: fraction);
+    if (fraction.isNotEmpty)
+      yield (type: 'fraction', value: localize(fraction));
   }
 }
 

@@ -1,5 +1,5 @@
 import 'number_format_platform.dart';
-import 'number_range_data.dart';
+import 'numbering_system.dart';
 
 /// ICU shares a matching affix longer than one code point. When the start
 /// repeats an affix, spaces separate the endpoints.
@@ -8,8 +8,7 @@ List<NumberRangeFormatPart> numberRangeParts(
   List<NumberFormatPart> last,
   String locale,
 ) {
-  final (separator, approximately) =
-      numberLocaleData(numberRangeSymbols, locale) ?? numberRangeSymbols['en']!;
+  final (separator, approximately) = NativeNumberSymbols.of(locale).range;
   String join(Iterable<NumberFormatPart> parts) =>
       parts.map((p) => p.value).join();
   if (join(first) == join(last)) {

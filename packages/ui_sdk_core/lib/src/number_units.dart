@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import 'number_format_platform.dart';
+import 'numbering_system.dart';
 import 'number_unit_data.dart';
 import 'number_range_data.dart';
 import 'number_range_label.dart';
@@ -14,7 +15,7 @@ bool isNumberUnit(String? unit) {
 class UnitNumberFormat implements PlatformNumberFormat {
   UnitNumberFormat({
     required this.locale,
-    required this.digits,
+    required this.symbols,
     required String unit,
     required int width,
     required this.numberParts,
@@ -24,7 +25,7 @@ class UnitNumberFormat implements PlatformNumberFormat {
        units = unitIds.containsKey(unit) ? [unit] : unit.split('-per-');
 
   final String locale;
-  final NumberFormat digits;
+  final NativeNumberSymbols symbols;
   final List<NumberFormatPart> Function(num) numberParts;
   final List<int> row;
   final List<String> units;
@@ -83,9 +84,7 @@ class UnitNumberFormat implements PlatformNumberFormat {
       if (part.type == 'compact') compact = true;
       if (part.type != 'integer' && part.type != 'fraction') continue;
       final buffer = part.type == 'integer' ? integer : fraction;
-      for (final code in part.value.runes) {
-        buffer.writeCharCode(48 + code - digits.localeZero);
-      }
+      buffer.write(symbols.ascii(part.value));
     }
     final tail = fraction.toString();
     final whole = integer.isEmpty ? '1' : integer.toString();

@@ -7,7 +7,6 @@ const read = file => JSON.parse(readFileSync(file, 'utf8'));
 for (const dir of [numbers, core]) {
   if (read(join(dir, 'package.json')).version !== '48.1.0') throw Error('Expected CLDR 48.1.0');
 }
-const byLocale = new Map();
 const grouping = new Map();
 for (const locale of readdirSync(join(numbers, 'main')).sort()) {
   const bundle = read(join(numbers, 'main', locale, 'numbers.json'));
@@ -17,21 +16,8 @@ for (const locale of readdirSync(join(numbers, 'main')).sort()) {
   const groups = decimal.standard.split('.')[0].split(',');
   grouping.set(locale, [Number(data.minimumGroupingDigits), groups.at(-1).length,
     groups.length > 2 ? groups.at(-2).length : groups.at(-1).length]);
-  const symbols = data['symbols-numberSystem-' + system] ?? data['symbols-numberSystem-latn'];
-  const patterns = data['miscPatterns-numberSystem-' + system] ?? data['miscPatterns-numberSystem-latn'];
-  const separator = /^\{0\}(.+)\{1\}$/u.exec(patterns.range)?.[1];
-  if (!separator) throw Error(locale + ': ' + patterns.range);
-  byLocale.set(locale, [separator, symbols.approximatelySign ?? '~']);
 }
 console.log('// Generated from Unicode CLDR 48.1.0 by tool/generate_number_ranges.mjs.');
-console.log('const numberRangeSymbols = <String, (String, String)>{');
-for (const [locale, symbols] of byLocale) {
-  const parent = locale.includes('-') ? locale.slice(0, locale.lastIndexOf('-')) : 'en';
-  if (locale === 'en' || String(symbols) !== String(byLocale.get(parent))) {
-    console.log('  ' + JSON.stringify(locale) + ': (' + symbols.map(x => JSON.stringify(x)).join(', ') + '),');
-  }
-}
-console.log('};');
 console.log('const numberGroupSizes = <String, (int, int, int)>{');
 for (const [locale, sizes] of grouping) {
   const parent = locale.includes('-') ? locale.slice(0, locale.lastIndexOf('-')) : 'en';

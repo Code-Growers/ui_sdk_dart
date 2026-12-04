@@ -1,3 +1,4 @@
+export 'src/swipe_actions.dart';
 export 'src/overlays.dart';
 export 'src/field.dart';
 export 'src/spring.dart';

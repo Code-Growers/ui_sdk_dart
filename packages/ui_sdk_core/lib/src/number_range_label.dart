@@ -4,12 +4,14 @@ import 'number_range_data.dart';
 ({String prefix, String number, String suffix}) _segments(
   List<NumberFormatPart> parts,
 ) {
-  final first = parts.indexWhere((p) => p.type == 'integer');
+  bool magnitude(NumberFormatPart p) =>
+      p.type == 'integer' || p.type == 'infinity';
+  final first = parts.indexWhere(magnitude);
   String join(Iterable<NumberFormatPart> parts) =>
       parts.map((p) => p.value).join();
   if (first < 0) return (prefix: '', number: '', suffix: join(parts));
   final last = parts.lastIndexWhere(
-    (p) => p.type == 'fraction' || p.type == 'integer',
+    (p) => p.type == 'fraction' || magnitude(p),
   );
   return (
     prefix: join(parts.take(first)),

@@ -64,6 +64,7 @@ class UnitNumberFormat implements PlatformNumberFormat {
   }
 
   int _plural(List<NumberFormatPart> number, num value) {
+    if (!value.isFinite) return 0;
     final integer = StringBuffer(), fraction = StringBuffer();
     var compact = false;
     for (final part in number) {

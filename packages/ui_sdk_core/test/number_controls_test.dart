@@ -4,6 +4,49 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('a reusable number formatter exposes raw localized formatting', () {
+    NumberInputFormat percent() =>
+        NumberInputFormat(style: NumberInputStyle.percent);
+    final f = numberFormatter(locale: 'en-US', options: percent());
+    expect(
+      identical(f, numberFormatter(locale: 'en-US', options: percent())),
+      isTrue,
+    );
+    expect(
+      identical(f, numberFormatter(locale: 'de', options: percent())),
+      isFalse,
+    );
+    expect(f.formatRange(-.05, -.02), '-5–2%');
+    expect(f.format(double.infinity), '∞%');
+    expect(f.formatToParts(double.nan), [
+      (type: 'nan', value: 'NaN'),
+      (type: 'percentSign', value: '%'),
+    ]);
+    expect(f.formatRange(double.infinity, double.infinity), '~∞%');
+    expect(() => f.formatRange(0, double.nan), throwsArgumentError);
+    const days = NumberInputFormat(
+      style: NumberInputStyle.unit,
+      unit: 'day',
+      unitDisplay: NumberUnitDisplay.long,
+    );
+    final unit = numberFormatter(locale: 'ar-EG', options: days);
+    expect(unit.format(-2), unit.format(2));
+    expect(
+      formatNumber(-2, locale: 'ar-EG', options: days),
+      isNot(unit.format(-2)),
+    );
+    final compact = numberFormatter(
+      locale: 'en',
+      options: const NumberInputFormat(
+        compactDisplay: NumberCompactDisplay.short,
+      ),
+    );
+    expect(compact.format(double.negativeInfinity), '-∞');
+    expect(compact.formatToParts(double.infinity), [
+      (type: 'infinity', value: '∞'),
+    ]);
+  });
+
   test(
     'number labels use locale, step precision and a finite custom value',
     () {

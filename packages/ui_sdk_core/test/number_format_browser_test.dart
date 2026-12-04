@@ -67,6 +67,24 @@ void main() {
           ),
         ]) {
           final intl = _IntlFormat(locale, nativeOptions.jsify() as JSObject);
+          final formatter = numberFormatter(locale: locale, options: options);
+          for (final n in [
+            value,
+            -value,
+            double.infinity,
+            double.negativeInfinity,
+            double.nan,
+          ]) {
+            expect(formatter.format(n), intl.format(n));
+            expect(formatter.formatToParts(n), [
+              for (final part in intl.formatToParts(n).toDart)
+                (type: part.type, value: part.value),
+            ]);
+          }
+          expect(
+            formatter.formatRange(-end, -value),
+            intl.formatRange(-end, -value),
+          );
           expect(
             formatNumber(value, locale: locale, options: options),
             intl.format(value),

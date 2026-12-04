@@ -101,7 +101,56 @@ typedef _FormatKey = (
   double?,
 );
 
-final _formatters = <_FormatKey, NumberFormat>{};
+final _formatters = <_FormatKey, LocaleNumberFormatter>{};
+
+/// A reusable locale formatter for custom numeric components. The raw methods
+/// follow Intl, including word-only quantities and shared signs in ranges.
+final class LocaleNumberFormatter {
+  LocaleNumberFormatter._(
+    this._digits,
+    this._locale,
+    this._options,
+    this._step,
+  );
+
+  final NumberFormat _digits;
+  final String _locale;
+  final NumberInputFormat _options;
+  final double? _step;
+  late final PlatformNumberFormat? _display = _displayFormatter(
+    _digits,
+    _locale,
+    _options,
+    _step,
+  );
+
+  String format(num value) {
+    if (_display case final display?) return display.format(value);
+    if (value.isFinite || _options.runtimeType != NumberInputFormat)
+      return _digits.format(value);
+    return formatToParts(value).map((part) => part.value).join();
+  }
+
+  List<NumberFormatPart> formatToParts(num value) =>
+      _display?.parts(value) ??
+      _standardParts(value, _locale, _options, _digits);
+
+  String formatRange(num start, num end) {
+    if (start.isNaN || end.isNaN)
+      throw ArgumentError('A number range cannot contain NaN.');
+    final native = _display?.range(start, end);
+    if (native != null) return native;
+    if (!const bool.fromEnvironment('dart.library.js_interop') &&
+        _options.runtimeType == NumberInputFormat) {
+      return numberRangeLabel(
+        formatToParts(start),
+        formatToParts(end),
+        _locale,
+      );
+    }
+    return '${format(start)}–${format(end)}';
+  }
+}
 
 /// Formats a finite value using the requested options or a custom callback.
 /// A step increases display precision unless the caller supplied a maximum.
@@ -114,14 +163,16 @@ String formatNumber(
 }) {
   if (value == null || !value.isFinite) return '';
   if (format != null) return format(value);
-  final formatter = _formatter(locale, options, step);
-  final display = _displayFormatter(formatter, locale, options, step);
-  if (display == null) return formatter.format(value);
-  final text = display.format(value);
+  final formatter = numberFormatter(
+    locale: locale,
+    options: options,
+    step: step,
+  );
+  final text = formatter.format(value);
   if (value < 0 &&
       options.style == NumberInputStyle.unit &&
-      !display.parts(value).any((part) => part.type == 'integer')) {
-    final exemplar = display.parts(-3);
+      !formatter.formatToParts(value).any((part) => part.type == 'integer')) {
+    final exemplar = formatter.formatToParts(-3);
     final sign = exemplar.indexWhere((part) => part.type == 'minusSign');
     return exemplar.take(sign + 1).map((part) => part.value).join() + text;
   }
@@ -141,30 +192,15 @@ String formatNumberRange(
 }) {
   if (!start.isFinite || !end.isFinite) return '';
   if (format != null) return '${format(start)} – ${format(end)}';
-  final formatter = _formatter(locale, options, step);
-  final native = _displayFormatter(formatter, locale, options, step);
-  final bothNegative = start < 0 && end < 0;
-  if (!bothNegative) {
-    final range = native?.range(start, end);
-    if (range != null) return range;
-    if (!const bool.fromEnvironment('dart.library.js_interop') &&
-        options.runtimeType == NumberInputFormat) {
-      final parts =
-          native?.parts ??
-          (num value) => _standardParts(value, locale, options, formatter);
-      return numberRangeLabel(
-        parts(start),
-        parts(end),
-        locale ?? formatter.locale,
-      );
-    }
-  }
-  final label = native?.format ?? formatter.format;
-  final separator = bothNegative ? ' – ' : '–';
-  return '${label(start)}$separator${label(end)}';
+  final formatter = numberFormatter(
+    locale: locale,
+    options: options,
+    step: step,
+  );
+  if (start < 0 && end < 0)
+    return '${formatter.format(start)} – ${formatter.format(end)}';
+  return formatter.formatRange(start, end);
 }
-
-final _displays = Expando<PlatformNumberFormat>();
 
 PlatformNumberFormat? _displayFormatter(
   NumberFormat formatter,
@@ -173,8 +209,6 @@ PlatformNumberFormat? _displayFormatter(
   double? step,
 ) {
   if (options.runtimeType != NumberInputFormat) return null;
-  final cached = _displays[formatter];
-  if (cached != null) return cached;
   final compact = options.compactDisplay;
   final max = compact == null
       ? formatter.maximumFractionDigits
@@ -206,7 +240,7 @@ PlatformNumberFormat? _displayFormatter(
     },
     options.currencySymbol,
   );
-  if (native != null) return _displays[formatter] = native;
+  if (native != null) return native;
   final compactFormat = compact == null
       ? null
       : _compactFormatter(compact, formatter, locale, options, max);
@@ -223,13 +257,9 @@ PlatformNumberFormat? _displayFormatter(
         for (final part in _standardParts(value, locale, options, percent))
           part.type == 'percentSign' ? (type: 'unit', value: part.value) : part,
       ];
-      return _displays[formatter] = _AffixedFormat(
-        magnitude,
-        template(1),
-        template(-1),
-      );
+      return _AffixedFormat(magnitude, template(1), template(-1));
     }
-    return _displays[formatter] = UnitNumberFormat(
+    return UnitNumberFormat(
       locale: locale == null || locale.isEmpty
           ? Intl.getCurrentLocale()
           : locale,
@@ -239,7 +269,7 @@ PlatformNumberFormat? _displayFormatter(
       numberParts: magnitude,
     );
   }
-  return _displays[formatter] = compactFormat;
+  return compactFormat;
 }
 
 _AffixedFormat _compactFormatter(
@@ -258,8 +288,9 @@ _AffixedFormat _compactFormatter(
     digits.minimumFractionDigits = min;
   if (max != null) digits.maximumFractionDigits = max;
   return _AffixedFormat(
-    (value) =>
-        _compactParts(digits.format(value * formatter.multiplier), digits),
+    (value) => value.isFinite
+        ? _compactParts(digits.format(value * formatter.multiplier), digits)
+        : [_specialPart(value, digits)],
     _standardParts(1, locale, options, formatter),
     _standardParts(-1, locale, options, formatter),
   );
@@ -323,10 +354,11 @@ List<NumberFormatPart> formatNumberToParts(
 }) {
   if (value == null || !value.isFinite) return [];
   if (format != null) return [(type: 'literal', value: format(value))];
-  final formatter = _formatter(locale, options, step);
-  final native = _displayFormatter(formatter, locale, options, step);
-  if (native != null) return native.parts(value);
-  return _standardParts(value, locale, options, formatter);
+  return numberFormatter(
+    locale: locale,
+    options: options,
+    step: step,
+  ).formatToParts(value);
 }
 
 List<NumberFormatPart> _standardParts(
@@ -335,23 +367,21 @@ List<NumberFormatPart> _standardParts(
   NumberInputFormat options,
   NumberFormat formatter,
 ) {
-  final text = formatter.format(value);
   if (options.runtimeType != NumberInputFormat) {
-    return [(type: 'literal', value: text)];
+    return [(type: 'literal', value: formatter.format(value))];
   }
   // Mark the currency position in the affixes even when its symbol is a digit
   // or matches the locale's minus sign.
   const currencyMark = '\uFFFC';
   final pattern = options.style == NumberInputStyle.currency
-      ? _formatter(
-          locale,
-          NumberInputFormat(
+      ? numberFormatter(
+          locale: locale,
+          options: NumberInputFormat(
             style: options.style,
             currency: options.currency,
             currencySymbol: currencyMark,
           ),
-          null,
-        )
+        )._digits
       : formatter;
   final parts = <NumberFormatPart>[];
   final symbols = formatter.symbols;
@@ -389,11 +419,20 @@ List<NumberFormatPart> _standardParts(
   affix(negative ? pattern.negativePrefix : pattern.positivePrefix);
   final prefix = negative ? formatter.negativePrefix : formatter.positivePrefix;
   final suffix = negative ? formatter.negativeSuffix : formatter.positiveSuffix;
-  final body = text.substring(prefix.length, text.length - suffix.length);
-  parts.addAll(_digitParts(body, formatter));
+  if (value.isFinite) {
+    final text = formatter.format(value);
+    final body = text.substring(prefix.length, text.length - suffix.length);
+    parts.addAll(_digitParts(body, formatter));
+  } else {
+    parts.add(_specialPart(value, formatter));
+  }
   affix(negative ? pattern.negativeSuffix : pattern.positiveSuffix);
   return parts;
 }
+
+NumberFormatPart _specialPart(num value, NumberFormat digits) => value.isNaN
+    ? (type: 'nan', value: digits.symbols.NAN)
+    : (type: 'infinity', value: digits.symbols.INFINITY);
 
 Iterable<NumberFormatPart> _digitParts(
   String body,
@@ -415,11 +454,13 @@ Iterable<NumberFormatPart> _digitParts(
 
 final _directionMarks = RegExp(r'[\u061c\u200e\u200f]');
 
-NumberFormat _formatter(
+/// Retrieves a formatter shared by equivalent locale, options and step values.
+/// Subclasses that supply a custom formatter are constructed per request.
+LocaleNumberFormatter numberFormatter({
   String? locale,
-  NumberInputFormat options,
+  NumberInputFormat options = const NumberInputFormat(),
   double? step,
-) {
+}) {
   final language = locale == null || locale.isEmpty
       ? Intl.getCurrentLocale()
       : locale;
@@ -446,8 +487,14 @@ NumberFormat _formatter(
       NumberFormat.localeExists,
       onFailure: (_) => 'en',
     )!;
-    formatter = options.createFormatter(resolved);
-    if (precisionStep != null) showStepPrecision(formatter, precisionStep);
+    final digits = options.createFormatter(resolved);
+    if (precisionStep != null) showStepPrecision(digits, precisionStep);
+    formatter = LocaleNumberFormatter._(
+      digits,
+      language,
+      options,
+      precisionStep,
+    );
     if (cacheable) {
       if (_formatters.length >= 64) _formatters.remove(_formatters.keys.first);
       _formatters[key] = formatter;

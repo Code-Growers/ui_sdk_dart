@@ -4,6 +4,27 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('unit patterns and plurals follow the resolved number locale', () {
+    const days = NumberInputFormat(
+      style: NumberInputStyle.unit,
+      unit: 'day',
+      unitDisplay: NumberUnitDisplay.long,
+    );
+    final fallback = numberFormatter(locale: 'zz', options: days);
+    expect(fallback.format(1), '1 day');
+    expect(fallback.format(2), '2 days');
+    final marked = numberFormatter(
+      locale: 'zz',
+      options: const NumberInputFormat(
+        style: NumberInputStyle.unit,
+        unit: 'day',
+        unitDisplay: NumberUnitDisplay.long,
+        numberingSystem: 'arab',
+      ),
+    );
+    expect(marked.format(1), '١ day');
+  });
+
   test('compact percentages use localized unit parts after scaling', () {
     const percent = NumberInputFormat(
       style: NumberInputStyle.percent,

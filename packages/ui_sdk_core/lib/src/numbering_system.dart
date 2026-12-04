@@ -3,7 +3,7 @@ import 'numbering_system_data.dart';
 
 /// Digits, signs, separators and grouping for a locale's Unicode nu key.
 class NativeNumberSymbols {
-  NativeNumberSymbols._(this._profile, this.system)
+  NativeNumberSymbols._(this._profile, this.system, this.locale)
     : _digits = numberingDigits[system]!.runes.toList();
 
   static final _cache = <(String, String?), NativeNumberSymbols>{};
@@ -26,6 +26,10 @@ class NativeNumberSymbols {
     return NativeNumberSymbols._(
       numberingVariants[variants][system] ?? common,
       system,
+      numberLocaleData(numberingLocaleOverrides, locale) ??
+          (numberingLanguages.contains(language)
+              ? numberLanguageTag(locale)
+              : 'en'),
     );
   }
 
@@ -42,6 +46,7 @@ class NativeNumberSymbols {
   }
 
   final String system;
+  final String locale;
   final int _profile;
   final List<int> _digits;
   late final _data = numberingProfiles[_profile];

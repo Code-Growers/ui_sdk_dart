@@ -52,8 +52,10 @@ function profile(locale, numberingSystem) {
     between,approximate,nan.type,nan.value,infinity.type,infinity.value,
     ...[dec,percent].flatMap(f=>[1,-1].map(n=>template(f.formatToParts(n))))]);
 }
+const dataLocales = new Map();
 for (const locale of readdirSync(join(root, 'main')).sort()) {
   const {locale:lang, numberingSystem:defaultSystem} = new Intl.NumberFormat([locale,'en']).resolvedOptions();
+  dataLocales.set(locale, lang);
   if (!resolved.has(lang)) {
     const indices = systems.map(system => profile(lang,system));
     const counts = new Map();
@@ -83,6 +85,20 @@ for (const length of [2,3]) {
     const language=Array.from({length},(_,n)=>String.fromCharCode(97+Math.floor(i/26**(length-1-n))%26)).join('');
     const tag=new Intl.Locale(language).baseName;
     if (tag!==language && supported.has(tag.split('-')[0])) console.log('  '+quote(language)+': '+quote(tag)+',');
+  }
+}
+console.log('};\nconst numberingLocaleOverrides = <String, String>{');
+const overrides = new Map();
+for (const [locale, data] of dataLocales) {
+  let parent = locale;
+  while (parent.includes('-')) {
+    parent = parent.slice(0, parent.lastIndexOf('-'));
+    if (overrides.has(parent)) break;
+  }
+  const inferred = overrides.get(parent) ?? (supported.has(locale.split('-')[0]) ? locale : 'en');
+  if (data !== inferred) {
+    overrides.set(locale, data);
+    console.log('  ' + quote(locale) + ': ' + quote(data) + ',');
   }
 }
 console.log('};\nconst numberingLocales = <String, (String, int, int)>{');

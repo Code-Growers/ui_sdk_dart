@@ -382,7 +382,7 @@ PlatformNumberFormat? _displayFormatter(
     return _AffixedFormat(magnitude, template(false), template(true));
   }
   return UnitNumberFormat(
-    locale: language,
+    locale: symbols.locale,
     symbols: symbols,
     unit: percent ? 'percent' : options.unit!,
     width: percent ? NumberUnitDisplay.short.index : options.unitDisplay.index,
@@ -469,7 +469,7 @@ List<NumberFormatPart> Function(num) _nativeCompactParts(
           !value.isNegative && whole == '1' && !tail.contains(RegExp('[1-9]'));
       final form = exactOne && forms.length > 6 && forms[6] >= 0
           ? 6
-          : numberPluralForm(locale, whole, tail);
+          : numberPluralForm(symbols.locale, whole, tail);
       if (form < forms.length && forms[form] >= 0) pattern = forms[form];
     }
     final affix = compactPatterns[pattern];

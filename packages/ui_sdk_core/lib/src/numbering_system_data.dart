@@ -298,6 +298,23 @@ const numberingLanguageAliases = <String, String>{
   "zsm": "ms",
   "zul": "zu",
 };
+const numberingLocaleOverrides = <String, String>{
+  "az-Arab": "az",
+  "be-tarask": "be",
+  "bm-Nkoo": "bm",
+  "ca-ES-valencia": "ca-ES",
+  "el-polyton": "el",
+  "en-Dsrt": "en",
+  "en-Shaw": "en",
+  "ha-Arab": "ha",
+  "ku-Arab": "ku",
+  "mn-Mong": "mn",
+  "mni-Mtei": "mni",
+  "ms-Arab": "ms",
+  "nb-SJ": "nb",
+  "sat-Deva": "sat",
+  "zh-Latn": "zh",
+};
 const numberingLocales = <String, (String, int, int)>{
   "af": ("latn", 3, 0),
   "agq": ("latn", 3, 0),

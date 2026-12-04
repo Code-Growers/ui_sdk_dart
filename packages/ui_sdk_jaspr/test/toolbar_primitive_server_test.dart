@@ -74,4 +74,41 @@ void main() {
       }
     },
   );
+
+  testServer('toggles in a typed toolbar render its one tab stop', (
+    tester,
+  ) async {
+    final format = ToggleGroupController(const [ToggleItem('bold', 'Bold')]);
+    tester.pumpComponent(
+      SdkPrimitive(
+        definition: toolbarPrimitive,
+        options: const SdkToolbarOptions.declarative(),
+        builder: (_) => SdkDomPart(
+          slot: 'root',
+          tag: 'div',
+          attributes: const {'role': 'toolbar'},
+          children: [
+            SdkPrimitivePart(
+              slot: 'group',
+              properties: const {'disabled': true},
+              builder: (_) => div(const [
+                SdkToggle(id: 'wrap', child: Component.text('Wrap')),
+              ]),
+            ),
+            const SdkToggle(id: 'mark', child: Component.text('Mark')),
+            SdkToggleGroup(id: 'format', controller: format),
+          ],
+        ),
+      ),
+    );
+    for (var i = 0; i < 2; i++) {
+      final result = await tester.request('/');
+      final buttons = result.document!.querySelectorAll('button');
+      expect(buttons.map((b) => b.id), ['wrap', 'mark', 'format-bold']);
+      expect(buttons.map((b) => b.attributes['tabindex']), ['-1', '0', '-1']);
+      expect(buttons.first.attributes['aria-disabled'], 'true');
+      await pumpEventQueue();
+      expect(format.hasListeners, isFalse);
+    }
+  });
 }

@@ -79,6 +79,18 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
         for (final slot in const ['button', 'link', 'input'])
           for (final part in elements(owner, slot)) part.el: part,
       };
+      // Joined controls, such as toggles, mark their root with their id.
+      final joined = api.joinedIds.toSet();
+      if (joined.isNotEmpty && kIsWeb) {
+        final nodes = web.document.querySelectorAll('[data-toolbar-member]');
+        for (var i = 0; i < nodes.length; i++) {
+          final el = nodes.item(i) as web.HTMLElement;
+          final id = el.getAttribute('data-toolbar-member');
+          if (id != null && joined.contains(id)) {
+            byElement[el] = (el: el, key: id, props: const {});
+          }
+        }
+      }
       return [for (final el in _inDocumentOrder(byElement)) byElement[el]!];
     }
 

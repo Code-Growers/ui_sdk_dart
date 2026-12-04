@@ -244,6 +244,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       child: _SchemaScope(
         mountPart: instance.mountPart,
         ancestors: const {},
+        parent: context.dependOnInheritedComponentOfExactType<_SchemaScope>(),
         child: component.builder(instance),
       ),
     );
@@ -286,13 +287,35 @@ class _SchemaScope extends InheritedComponent {
   const _SchemaScope({
     required this.mountPart,
     required this.ancestors,
+    this.parent,
     required super.child,
   });
   final MountedPrimitivePart Function(String slot) mountPart;
   final Map<String, Object?> ancestors;
+
+  /// The part scope of the primitive that renders this one.
+  final _SchemaScope? parent;
   @override
   bool updateShouldNotify(_SchemaScope old) =>
-      old.mountPart != mountPart || old.ancestors != ancestors;
+      old.mountPart != mountPart ||
+      old.ancestors != ancestors ||
+      old.parent != parent;
+}
+
+/// The resolved parts of [instance] that enclose [context], by slot. Parts of
+/// the primitives rendered in between are skipped.
+Map<String, Object?> enclosingParts(
+  BuildContext context,
+  PrimitiveInstance<Object?, Object?, Object?, Object?> instance,
+) {
+  for (
+    var scope = context.dependOnInheritedComponentOfExactType<_SchemaScope>();
+    scope != null;
+    scope = scope.parent
+  ) {
+    if (scope.mountPart == instance.mountPart) return scope.ancestors;
+  }
+  return const {};
 }
 
 /// Resolves this slot's attributes and inherited properties before building its
@@ -341,6 +364,7 @@ class _PrimitivePartState extends State<SdkPrimitivePart> {
     return _SchemaScope(
       mountPart: scope.mountPart,
       ancestors: {...scope.ancestors, component.slot: resolved.inherited},
+      parent: scope.parent,
       child: component.builder(resolved.own),
     );
   }

@@ -220,4 +220,156 @@ void main() {
       expect(stops(), isEmpty);
     },
   );
+
+  testClient(
+    'toggles and toggle groups join a typed toolbar and its disabled groups',
+    (tester) async {
+      final align = ToggleGroupController([]);
+      final format = ToggleGroupController(const [
+        ToggleItem('bold', 'Bold'),
+        ToggleItem('italic', 'Italic'),
+      ], multiple: true);
+      addTearDown(format.dispose);
+      late ToolbarApi api;
+      final wrapped = <bool>[];
+      late void Function(void Function()) update;
+      var showAlign = true;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return SdkPrimitive(
+              definition: toolbarPrimitive,
+              options: const SdkToolbarOptions.declarative(),
+              builder: (instance) {
+                api = instance.api;
+                return SdkDomPart(
+                  slot: 'root',
+                  tag: 'div',
+                  id: 'tb',
+                  attributes: const {'role': 'toolbar'},
+                  children: [
+                    const _Item('button', 'cut'),
+                    if (showAlign)
+                      SdkPrimitive(
+                        definition: toggleGroupPrimitive,
+                        options: ToggleGroupOptions(controller: align),
+                        builder: (_) => SdkDomPart(
+                          slot: 'group',
+                          tag: 'div',
+                          dataSlot: 'toggle-group',
+                          id: 'align',
+                          attributes: const {'role': 'group'},
+                          children: const [
+                            SdkToggle(
+                              id: 'left',
+                              value: 'left',
+                              child: Component.text('Left'),
+                            ),
+                            SdkToggle(
+                              id: 'right',
+                              value: 'right',
+                              child: Component.text('Right'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    SdkToggleGroup(id: 'format', controller: format),
+                    SdkPrimitivePart(
+                      slot: 'group',
+                      properties: const {'disabled': true},
+                      builder: (_) => div(id: 'locked', [
+                        SdkToggle(
+                          id: 'wrap',
+                          label: 'Wrap',
+                          onChanged: wrapped.add,
+                          child: const Component.text('Wrap'),
+                        ),
+                      ]),
+                    ),
+                    const _Item('button', 'more'),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      web.Element? active() => web.document.activeElement;
+      void key(String key) => active()!.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+        ),
+      );
+      List<String> stops() {
+        final nodes = el('tb').querySelectorAll('[tabindex="0"]');
+        return [
+          for (var i = 0; i < nodes.length; i++)
+            (nodes.item(i) as web.Element).id,
+        ];
+      }
+
+      expect(api.controller.items, hasLength(7));
+      expect(stops(), ['cut']);
+      expect(el('left').getAttribute('data-orientation'), 'horizontal');
+      expect(el('wrap').getAttribute('aria-disabled'), 'true');
+      el('cut').focus();
+      final visited = <String>[];
+      for (var i = 0; i < 7; i++) {
+        key('ArrowRight');
+        visited.add(active()!.id);
+      }
+      expect(visited, [
+        'left',
+        'right',
+        'format-bold',
+        'format-italic',
+        'wrap',
+        'more',
+        'cut',
+      ]);
+      key('End');
+      expect(active(), el('more'));
+      key('ArrowLeft');
+      expect(active(), el('wrap'));
+
+      // The disabled group keeps the toggle focusable but blocks its press.
+      el('wrap').click();
+      await pumpEventQueue();
+      expect(wrapped, isEmpty);
+      el('right').click();
+      await pumpEventQueue();
+      expect(align.value, ['right']);
+      expect(stops(), ['right']);
+      el('format-italic').click();
+      await pumpEventQueue();
+      expect(format.value, ['italic']);
+      expect(align.value, ['right']);
+      expect(stops(), ['format-italic']);
+
+      align.focus('left');
+      await pumpEventQueue();
+      expect(active(), el('left'));
+      expect(stops(), ['left']);
+      format.focus('bold');
+      await pumpEventQueue();
+      expect(active(), el('format-bold'));
+      expect(stops(), ['format-bold']);
+
+      update(() => showAlign = false);
+      await pumpEventQueue();
+      expect(api.controller.items, hasLength(5));
+      el('cut').focus();
+      key('ArrowRight');
+      expect(active(), el('format-bold'));
+      update(() => showAlign = true);
+      await pumpEventQueue();
+      key('ArrowLeft');
+      expect(active(), el('right'));
+    },
+  );
 }

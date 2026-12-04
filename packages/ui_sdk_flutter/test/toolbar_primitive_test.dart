@@ -151,4 +151,159 @@ void main() {
       disabled.dispose();
     },
   );
+
+  testWidgets(
+    'toggles and toggle groups join a typed toolbar and its disabled groups',
+    (tester) async {
+      late ToolbarApi api;
+      final align = ToggleGroupController([]);
+      final format = ToggleGroupController(const [
+        ToggleItem('bold', 'Bold'),
+        ToggleItem('italic', 'Italic'),
+      ], multiple: true);
+      addTearDown(format.dispose);
+      final showAlign = ValueNotifier(true);
+      final wrapped = <bool>[];
+      final nodes = <String, FocusNode>{};
+      Widget tracked(String key) => Builder(
+        builder: (context) {
+          nodes[key] = Focus.of(context);
+          return Text(key);
+        },
+      );
+      Widget toggle(String key, {String? value}) => SdkToggle(
+        key: ValueKey(key),
+        value: value,
+        label: key,
+        onChanged: value == null ? wrapped.add : null,
+        child: tracked(key),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkPrimitive(
+                definition: toolbarPrimitive,
+                options: const SdkToolbarOptions.declarative(),
+                builder: (instance) {
+                  api = instance.api;
+                  return ValueListenableBuilder<bool>(
+                    valueListenable: showAlign,
+                    builder: (_, show, _) => Wrap(
+                      children: [
+                        const _Item('button', 'cut'),
+                        if (show)
+                          SdkPrimitive(
+                            definition: toggleGroupPrimitive,
+                            options: ToggleGroupOptions(controller: align),
+                            builder: (_) => SdkPrimitivePart(
+                              slot: 'group',
+                              builder: (_) => Wrap(
+                                children: [
+                                  toggle('left', value: 'left'),
+                                  toggle('right', value: 'right'),
+                                ],
+                              ),
+                            ),
+                          ),
+                        SdkToggleGroup(
+                          label: 'Format',
+                          controller: format,
+                          builder: (item, _) => tracked(item.value),
+                        ),
+                        SdkPrimitivePart(
+                          slot: 'group',
+                          properties: const {'disabled': true},
+                          builder: (_) => toggle('wrap'),
+                        ),
+                        const _Item('button', 'more'),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      String? focused() =>
+          nodes.entries
+              .where((entry) => entry.value.hasPrimaryFocus)
+              .firstOrNull
+              ?.key ??
+          api.controller.active;
+      List<String> stops() => [
+        for (final entry in nodes.entries)
+          if (!entry.value.skipTraversal &&
+              entry.value.context?.mounted == true)
+            entry.key,
+      ];
+
+      expect(api.controller.items, hasLength(7));
+      expect(stops(), isEmpty);
+      api.focus('cut');
+      await tester.pump();
+      final visited = <String?>[];
+      for (var i = 0; i < 7; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump();
+        visited.add(focused());
+      }
+      expect(visited, [
+        'left',
+        'right',
+        'bold',
+        'italic',
+        'wrap',
+        'more',
+        'cut',
+      ]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(focused(), 'wrap');
+      expect(find.text('wrap'), findsOneWidget);
+
+      // The disabled group keeps the toggle focusable but blocks its press.
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.tap(find.text('wrap'));
+      await tester.pumpAndSettle();
+      expect(wrapped, isEmpty);
+      await tester.tap(find.text('right'));
+      await tester.pumpAndSettle();
+      expect(align.value, ['right']);
+      expect(stops(), ['right']);
+      await tester.tap(find.text('italic'));
+      await tester.pumpAndSettle();
+      expect(format.value, ['italic']);
+      expect(align.value, ['right']);
+      expect(stops(), ['italic']);
+
+      align.focus('left');
+      await tester.pumpAndSettle();
+      expect(focused(), 'left');
+      expect(stops(), ['left']);
+      format.focus('bold');
+      await tester.pumpAndSettle();
+      expect(focused(), 'bold');
+      expect(stops(), ['bold']);
+
+      showAlign.value = false;
+      await tester.pumpAndSettle();
+      expect(api.controller.items, hasLength(5));
+      api.focus('cut');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(focused(), 'bold');
+      showAlign.value = true;
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(focused(), 'right');
+    },
+  );
 }

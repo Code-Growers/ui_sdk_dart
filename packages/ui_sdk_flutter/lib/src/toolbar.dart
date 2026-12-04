@@ -1,4 +1,5 @@
 import 'separator.dart';
+import 'primitive.dart' show PrimitiveScopeLookup, enclosingParts;
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -34,7 +35,7 @@ class _ToolbarState extends State<SdkToolbar> {
   bool scanPending = false;
   bool refreshPending = false;
   final joined = <String, VoidCallback>{};
-  late final joint = JoinedToolbar._(this);
+  late final joint = _ComposedJoint(this);
 
   void scheduleScan() {
     if (scanPending || widget.child == null) return;
@@ -49,7 +50,8 @@ class _ToolbarState extends State<SdkToolbar> {
         if (part is SdkToolbar || part is Offstage && part.offstage) return;
         final item = switch (part) {
           SdkToolbarMember() => part.item,
-          JoinedToolbarMember() when part.toolbar._host == this => part.item,
+          JoinedToolbarMember() when identical(part.toolbar, joint) =>
+            part.item,
           _ => null,
         };
         if (item != null) {
@@ -354,27 +356,51 @@ class _ToolbarScope extends InheritedWidget {
   bool updateShouldNotify(_ToolbarScope old) => true;
 }
 
-/// A stop in a composed toolbar for a control another widget renders.
-class JoinedToolbar {
-  JoinedToolbar._(this._host);
+/// A stop in a toolbar for a control another widget renders, such as a
+/// toggle. The control wraps itself in a [JoinedToolbarMember].
+sealed class JoinedToolbar {
+  bool get disabled;
+  bool tabStop(String value);
+  void join(String value, ToolbarItem item, VoidCallback focus);
+  void leave(String value);
+  void didFocus(String value);
+  bool move(
+    String value,
+    String key, {
+    bool rtl = false,
+    bool modified = false,
+  });
+
+  /// Whether this joins the typed toolbar that [api] belongs to.
+  bool joins(ToolbarApi api) => false;
+}
+
+class _ComposedJoint extends JoinedToolbar {
+  _ComposedJoint(this._host);
   final _ToolbarState _host;
+  @override
   bool get disabled => _host.c.disabled;
+  @override
   bool tabStop(String value) =>
       (_host.composition?.tabStop ?? _host.c.active) == value;
 
-  void join(String value, VoidCallback focus) {
+  @override
+  void join(String value, ToolbarItem item, VoidCallback focus) {
     _host.joined[value] = focus;
     _host.scheduleScan();
   }
 
+  @override
   void leave(String value) {
     if (_host.joined.remove(value) != null && _host.mounted)
       _host.scheduleScan();
   }
 
+  @override
   void didFocus(String value) =>
       _host.c.didFocus(value, layout: _host.composition);
 
+  @override
   bool move(
     String value,
     String key, {
@@ -389,12 +415,58 @@ class JoinedToolbar {
   );
 }
 
-/// The nearest composed toolbar, for controls that take one of its stops.
+typedef _TypedToolbar =
+    PrimitiveInstance<SdkToolbarOptions, String?, ToolbarApi, ToolbarParts>;
+
+/// Joins a typed [toolbarPrimitive] as one of its buttons.
+class _TypedJoint extends JoinedToolbar {
+  _TypedJoint(this._toolbar);
+  static final _joints = Expando<_TypedJoint>();
+  static _TypedJoint of(_TypedToolbar toolbar) =>
+      _joints[toolbar] ??= _TypedJoint(toolbar);
+  final _TypedToolbar _toolbar;
+  ToolbarApi get _api => _toolbar.api;
+  ToolbarItemState _view(String value) => _toolbar.parts.button.resolve(value);
+
+  @override
+  bool joins(ToolbarApi api) => identical(api, _api);
+  @override
+  bool get disabled => _api.disabled;
+  @override
+  bool tabStop(String value) => _view(value).tabStop;
+
+  @override
+  void join(String value, ToolbarItem item, VoidCallback focus) => _api.join(
+    value,
+    focus: focus,
+    disabled: item.disabled,
+    focusableWhenDisabled: item.focusableWhenDisabled,
+  );
+
+  @override
+  void leave(String value) => _api.leave(value);
+
+  @override
+  void didFocus(String value) => _view(value).didFocus();
+
+  @override
+  bool move(
+    String value,
+    String key, {
+    bool rtl = false,
+    bool modified = false,
+  }) => _view(value).navigate(key, rtl: rtl, modified: modified);
+}
+
+/// The nearest composed toolbar or typed [toolbarPrimitive], for controls
+/// that take one of its stops.
 JoinedToolbar? joinedToolbar(BuildContext context) {
   final host = context
       .dependOnInheritedWidgetOfExactType<_ToolbarScope>()
       ?.host;
-  return host == null || host.widget.child == null ? null : host.joint;
+  if (host != null && host.widget.child != null) return host.joint;
+  final typed = toolbarPrimitive.maybeOf(context);
+  return typed == null ? null : _TypedJoint.of(typed);
 }
 
 /// Marks a joined control's position in the toolbar's traversal order.
@@ -473,12 +545,19 @@ class _ToolbarGroupScope extends InheritedWidget {
   bool updateShouldNotify(_ToolbarGroupScope old) => old.disabled != disabled;
 }
 
-/// Whether a disabled [SdkToolbarGroup] contains [context].
-bool toolbarGroupDisabled(BuildContext context) =>
-    context
-        .dependOnInheritedWidgetOfExactType<_ToolbarGroupScope>()
-        ?.disabled ==
-    true;
+/// Whether a disabled [SdkToolbarGroup], or a disabled group part of a typed
+/// toolbar, contains [context].
+bool toolbarGroupDisabled(BuildContext context) {
+  if (context
+          .dependOnInheritedWidgetOfExactType<_ToolbarGroupScope>()
+          ?.disabled ==
+      true)
+    return true;
+  final typed = toolbarPrimitive.maybeOf(context);
+  if (typed == null) return false;
+  final group = enclosingParts(context, typed)['group'];
+  return group is Map && group['disabled'] == true;
+}
 
 /// A structural divider perpendicular to the nearest toolbar.
 class SdkToolbarSeparator extends StatelessWidget {

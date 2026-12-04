@@ -147,10 +147,11 @@ class _Group extends State<SdkToggleGroup> {
       }
       final value = toolbarValue(item.value);
       joined.add(value);
-      toolbar.join(value, node.requestFocus);
+      final member = ToolbarItem.button(value, item.label, disabled: disabled);
+      toolbar.join(value, member, node.requestFocus);
       return JoinedToolbarMember(
         toolbar: toolbar,
-        item: ToolbarItem.button(value, item.label, disabled: disabled),
+        item: member,
         child: GroupedToggleControl(
           node: node,
           tabStop: toolbar.tabStop(value),

@@ -38,7 +38,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 export 'src/avatar.dart';
 export 'src/separator.dart';
-export 'src/primitive.dart';
+export 'src/primitive.dart' hide enclosingParts;
 export 'src/accordion.dart';
 export 'src/button.dart';
 export 'src/pagination.dart';

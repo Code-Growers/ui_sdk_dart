@@ -53,7 +53,7 @@ import 'package:universal_web/web.dart' as web;
 
 export 'src/avatar.dart';
 export 'src/separator.dart';
-export 'src/primitive.dart';
+export 'src/primitive.dart' hide enclosingParts;
 export 'src/dom_part.dart';
 export 'src/dom_observation.dart' show SdkDomObservation;
 export 'src/accordion.dart';

@@ -117,7 +117,8 @@ class ToolbarApi {
         request = controller.focusRequest;
         final active = controller.active;
         if (active != null && controller.ownsFocusRequest(_layout)) {
-          _focus?.call(active);
+          final joined = _joined[active];
+          joined != null ? joined() : _focus?.call(active);
         }
       }
       if (!_context.setState(controller.active)) _context.notifyListeners();
@@ -151,6 +152,7 @@ class ToolbarApi {
     _context.onDispose(() {
       unbind();
       _items.clear();
+      _joined.clear();
       _order = null;
       _focus = null;
     });
@@ -161,6 +163,7 @@ class ToolbarApi {
   ToolbarController get controller => _controller;
   ToolbarComposition? _layout;
   final _items = <String, _ToolbarPartItem>{};
+  final _joined = <String, void Function()>{};
   Iterable<String> Function()? _order;
   void Function(String id)? _focus;
 
@@ -203,6 +206,47 @@ class ToolbarApi {
         _scheduleSync();
       },
     );
+  }
+
+  /// Ids of the buttons that other components render through [join].
+  Iterable<String> get joinedIds => _joined.keys;
+
+  /// Gives a stop to a button that another component renders, such as a
+  /// toggle. Calling it again updates the button. The renderer includes the
+  /// button in [bindItemOrder], and [focus] moves focus to it.
+  void join(
+    String id, {
+    required void Function() focus,
+    bool disabled = false,
+    bool focusableWhenDisabled = true,
+  }) {
+    if (!_context.mounted) return;
+    final props = {
+      'id': id,
+      'disabled': disabled,
+      'focusableWhenDisabled': focusableWhenDisabled,
+    };
+    final part = _items[id];
+    if (part != null && !_joined.containsKey(id)) {
+      throw ArgumentError('Toolbar part ids must be unique and nonempty.');
+    }
+    _joined[id] = focus;
+    if (part == null) {
+      if (id.isEmpty) {
+        throw ArgumentError('Toolbar part ids must be unique and nonempty.');
+      }
+      _items[id] = _ToolbarPartItem(ToolbarKind.button, props);
+      _scheduleSync();
+    } else if (part.update(props)) {
+      _scheduleSync();
+    }
+  }
+
+  /// Removes a button added through [join].
+  void leave(String id) {
+    if (!_context.mounted || _joined.remove(id) == null) return;
+    _items.remove(id);
+    _scheduleSync();
   }
 
   bool _syncPending = false;

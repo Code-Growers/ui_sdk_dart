@@ -89,14 +89,15 @@ class _Toggle extends State<SdkToggle> {
       builder: (instance) {
         final root = instance.parts.root.resolve(null);
         if (toolbar != null) {
-          toolbar.join(toolbarValue, node.requestFocus);
+          final item = ToolbarItem.button(
+            toolbarValue,
+            w.label ?? '',
+            disabled: root.disabled,
+          );
+          toolbar.join(toolbarValue, item, node.requestFocus);
           return JoinedToolbarMember(
             toolbar: toolbar,
-            item: ToolbarItem.button(
-              toolbarValue,
-              w.label ?? '',
-              disabled: root.disabled,
-            ),
+            item: item,
             child: GroupedToggleControl(
               node: node,
               tabStop: toolbar.tabStop(toolbarValue),

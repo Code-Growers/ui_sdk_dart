@@ -3,6 +3,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'field.dart' show SdkFieldSet;
 import 'observation_choices.dart';
+import 'toolbar.dart' show JoinedToolbarMember;
 
 class _WidgetObservationPosition implements ObservationPosition {
   _WidgetObservationPosition(this.path);
@@ -162,12 +163,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         }
       };
     } else if (instance.api case ToolbarApi api) {
-      api.bindItemOrder(
-        () => renderedParts(
-          'button',
-          slots: _toolbarSlots,
-        ).map((part) => part.props['id'] as String),
-      );
+      api.bindItemOrder(() => _toolbarOrder(api));
       api.bindFocusHandler(
         (id) => focusPart('button', id, 'id', _toolbarSlots),
       );
@@ -221,6 +217,32 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   }
 
   static const _toolbarSlots = {'button', 'link', 'input'};
+
+  /// Authored toolbar parts and joined controls, such as toggles, in tree order.
+  List<String> _toolbarOrder(ToolbarApi api) {
+    final ids = <String>[];
+    void collect(Element element, bool nested) {
+      final child = element.widget;
+      if (child is Offstage && child.offstage) return;
+      if (child is JoinedToolbarMember && child.toolbar.joins(api)) {
+        ids.add(child.item.value);
+        return;
+      }
+      if (!nested &&
+          child is SdkPrimitivePart &&
+          _toolbarSlots.contains(child.slot) &&
+          element is StatefulElement) {
+        final props = (element.state as _PrimitivePartState).renderedProps;
+        if (props?['id'] case final String id) ids.add(id);
+      }
+      // A nested primitive, such as a toggle group, can contain joined toggles.
+      final inner = nested || child is SdkPrimitive;
+      element.visitChildElements((next) => collect(next, inner));
+    }
+
+    context.visitChildElements((element) => collect(element, false));
+    return ids;
+  }
 
   /// Parts of [slot], or of any of [slots], in tree order.
   List<({Element element, Map<String, Object?> props})> renderedParts(
@@ -377,6 +399,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     child: _SchemaScope(
       mountPart: instance.mountPart,
       ancestors: const {},
+      parent: context.dependOnInheritedWidgetOfExactType<_SchemaScope>(),
       child: widget.builder(instance),
     ),
   );
@@ -416,13 +439,35 @@ class _SchemaScope extends InheritedWidget {
   const _SchemaScope({
     required this.mountPart,
     required this.ancestors,
+    this.parent,
     required super.child,
   });
   final MountedPrimitivePart Function(String slot) mountPart;
   final Map<String, Object?> ancestors;
+
+  /// The part scope of the primitive that renders this one.
+  final _SchemaScope? parent;
   @override
   bool updateShouldNotify(_SchemaScope old) =>
-      old.mountPart != mountPart || old.ancestors != ancestors;
+      old.mountPart != mountPart ||
+      old.ancestors != ancestors ||
+      old.parent != parent;
+}
+
+/// The resolved parts of [instance] that enclose [context], by slot. Parts of
+/// the primitives rendered in between are skipped.
+Map<String, Object?> enclosingParts(
+  BuildContext context,
+  PrimitiveInstance<Object?, Object?, Object?, Object?> instance,
+) {
+  for (
+    var scope = context.dependOnInheritedWidgetOfExactType<_SchemaScope>();
+    scope != null;
+    scope = scope.parent
+  ) {
+    if (scope.mountPart == instance.mountPart) return scope.ancestors;
+  }
+  return const {};
 }
 
 /// Resolves this slot's attributes and inherited properties before building its
@@ -472,6 +517,7 @@ class _PrimitivePartState extends State<SdkPrimitivePart> {
     return _SchemaScope(
       mountPart: scope.mountPart,
       ancestors: {...scope.ancestors, widget.slot: resolved.inherited},
+      parent: scope.parent,
       child: widget.builder(resolved.own),
     );
   }

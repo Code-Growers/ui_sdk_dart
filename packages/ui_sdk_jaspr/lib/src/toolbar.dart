@@ -1,4 +1,5 @@
 import 'client_render.dart';
+import 'primitive.dart' show PrimitiveScopeLookup, enclosingParts;
 import 'fieldset_state.dart';
 import 'separator.dart';
 import 'button_element.dart' show activateCustomButtonKey;
@@ -39,7 +40,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
   bool scanPending = false;
   String? initialStop;
   final joined = <String, ({ToolbarItem item, void Function() focus})>{};
-  late final joint = JoinedToolbar._(this);
+  late final joint = _ComposedJoint(this);
 
   web.MutationObserver? observer;
   void scheduleScan() {
@@ -377,32 +378,52 @@ class _ToolbarScope extends InheritedComponent {
   bool updateShouldNotify(_ToolbarScope old) => true;
 }
 
-/// A stop in a composed toolbar for a control another component renders.
-/// The control marks its root with `data-toolbar-member` set to its value.
-class JoinedToolbar {
-  JoinedToolbar._(this._host);
+/// A stop in a toolbar for a control another component renders, such as a
+/// toggle. The control marks its root with `data-toolbar-member` set to its
+/// value.
+sealed class JoinedToolbar {
+  bool get disabled;
+  String get orientation;
+  void join(String value, ToolbarItem item, void Function() focus);
+  void leave(String value);
+  int tabIndex(String value, bool disabled);
+  void didFocus(String value);
+
+  /// Moves focus for an arrow, Home or End key and stops its propagation.
+  bool key(String value, web.KeyboardEvent e);
+}
+
+class _ComposedJoint extends JoinedToolbar {
+  _ComposedJoint(this._host);
   final _ToolbarState _host;
+  @override
   bool get disabled => _host.c.disabled;
+  @override
   String get orientation => _host.orientation;
 
+  @override
   void join(String value, ToolbarItem item, void Function() focus) {
     _host.joined[value] = (item: item, focus: focus);
     _host.scheduleScan();
   }
 
+  @override
   void leave(String value) {
     if (_host.joined.remove(value) != null && _host.mounted)
       _host.scheduleScan();
   }
 
+  @override
   int tabIndex(String value, bool disabled) =>
       _host.memberTabIndex(value, disabled);
 
+  @override
   void didFocus(String value) {
     _host.syncMembers();
     _host.c.didFocus(value, layout: _host.composition);
   }
 
+  @override
   bool key(String value, web.KeyboardEvent e) {
     if (e.defaultPrevented || e.isComposing) return false;
     _host.syncMembers();
@@ -412,18 +433,80 @@ class JoinedToolbar {
   }
 }
 
-/// Whether a disabled [SdkToolbarGroup] contains [context].
-bool toolbarGroupDisabled(BuildContext context) =>
-    context
-        .dependOnInheritedComponentOfExactType<_ToolbarGroupScope>()
-        ?.disabled ==
-    true;
+typedef _TypedToolbar =
+    PrimitiveInstance<SdkToolbarOptions, String?, ToolbarApi, ToolbarParts>;
 
-/// The nearest composed toolbar, for controls that take one of its stops.
+/// Joins a typed [toolbarPrimitive] as one of its buttons.
+class _TypedJoint extends JoinedToolbar {
+  _TypedJoint(this._toolbar);
+  static final _joints = Expando<_TypedJoint>();
+  static _TypedJoint of(_TypedToolbar toolbar) =>
+      _joints[toolbar] ??= _TypedJoint(toolbar);
+  final _TypedToolbar _toolbar;
+  ToolbarApi get _api => _toolbar.api;
+  ToolbarItemState _view(String value) => _toolbar.parts.button.resolve(value);
+
+  @override
+  bool get disabled => _api.disabled;
+  @override
+  String get orientation => _api.orientation.name;
+
+  @override
+  void join(String value, ToolbarItem item, void Function() focus) => _api.join(
+    value,
+    focus: focus,
+    disabled: item.disabled,
+    focusableWhenDisabled: item.focusableWhenDisabled,
+  );
+
+  @override
+  void leave(String value) => _api.leave(value);
+
+  @override
+  int tabIndex(String value, bool disabled) => _view(value).tabStop ? 0 : -1;
+
+  @override
+  void didFocus(String value) => _view(value).didFocus();
+
+  @override
+  bool key(String value, web.KeyboardEvent e) {
+    if (e.defaultPrevented || e.isComposing) return false;
+    final handled = _view(value).navigate(
+      e.key,
+      rtl:
+          web.window
+              .getComputedStyle(e.currentTarget as web.Element)
+              .direction ==
+          'rtl',
+      modified: e.shiftKey || e.altKey || e.ctrlKey || e.metaKey,
+    );
+    if (handled) e.stopPropagation();
+    return handled;
+  }
+}
+
+/// Whether a disabled [SdkToolbarGroup], or a disabled group part of a typed
+/// toolbar, contains [context].
+bool toolbarGroupDisabled(BuildContext context) {
+  if (context
+          .dependOnInheritedComponentOfExactType<_ToolbarGroupScope>()
+          ?.disabled ==
+      true)
+    return true;
+  final typed = toolbarPrimitive.maybeOf(context);
+  if (typed == null) return false;
+  final group = enclosingParts(context, typed)['group'];
+  return group is Map && group['disabled'] == true;
+}
+
+/// The nearest composed toolbar or typed [toolbarPrimitive], for controls
+/// that take one of its stops.
 JoinedToolbar? joinedToolbar(BuildContext context) {
   final scope = context.dependOnInheritedComponentOfExactType<_ToolbarScope>();
   final host = scope?.host;
-  return host == null || host.component.child == null ? null : host.joint;
+  if (host != null && host.component.child != null) return host.joint;
+  final typed = toolbarPrimitive.maybeOf(context);
+  return typed == null ? null : _TypedJoint.of(typed);
 }
 
 /// A toolbar control mounted by a descendant of a composed [SdkToolbar].

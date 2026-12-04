@@ -121,6 +121,57 @@ void main() {
       expect(controller.items, isEmpty);
     },
   );
+
+  test(
+    'joined buttons take stops and focus through their own callback',
+    () async {
+      final instance = toolbarPrimitive.create(
+        const SdkToolbarOptions.declarative(),
+      );
+      final api = instance.api;
+      final rendered = <String>[], joined = <String>[];
+      var order = <String>['bold', 'toggle', 'clear'];
+      api.bindItemOrder(() => order);
+      api.bindFocusHandler(rendered.add);
+      instance.mountPart('button').update(const {}, {'id': 'bold'}, const {});
+      instance.mountPart('button').update(const {}, {'id': 'clear'}, const {});
+      api.join('toggle', focus: () => joined.add('toggle'), disabled: true);
+      expect(api.joinedIds, ['toggle']);
+      expect(
+        () => api.join('bold', focus: () {}),
+        throwsArgumentError,
+        reason: 'An authored part keeps its id.',
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(api.controller.items.map((item) => item.value), [
+        'bold',
+        'toggle',
+        'clear',
+      ]);
+      final buttons = instance.parts.button;
+      final toggle = buttons.resolve('toggle');
+      expect((toggle.disabled, toggle.focusable), (true, true));
+
+      expect(buttons.resolve('bold').navigate('ArrowRight'), isTrue);
+      expect(joined, ['toggle']);
+      expect(rendered, isEmpty);
+      expect(buttons.resolve('toggle').tabStop, isTrue);
+      api.join('toggle', focus: () => joined.add('again'));
+      await Future<void>.delayed(Duration.zero);
+      expect(buttons.resolve('toggle').disabled, isFalse);
+      expect(buttons.resolve('toggle').navigate('ArrowRight'), isTrue);
+      expect(rendered, ['clear']);
+      api.focus('toggle');
+      expect(joined, ['toggle', 'again']);
+
+      order = ['bold', 'clear'];
+      api.leave('toggle');
+      await Future<void>.delayed(Duration.zero);
+      expect(api.joinedIds, isEmpty);
+      expect(api.controller.items.map((item) => item.value), ['bold', 'clear']);
+      instance.dispose();
+    },
+  );
 }
 
 String unnamedId(ToolbarApi api) => api.controller.items

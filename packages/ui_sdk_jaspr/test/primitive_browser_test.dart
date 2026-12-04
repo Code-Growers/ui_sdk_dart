@@ -25,6 +25,85 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'composed accordion items register inherited values across edits and removal',
+    (tester) async {
+      bool visible = true, disabled = true;
+      String? value;
+      late AccordionController controller;
+      late void Function(void Function()) update;
+      final heard = <bool>[];
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return SdkPrimitive(
+              definition: accordionPrimitive,
+              options: const AccordionOptions.declarative(multiple: true),
+              builder: (instance) {
+                controller = instance.api.controller;
+                return Component.fragment([
+                  if (visible)
+                    SdkPrimitivePart(
+                      slot: 'item',
+                      properties: {
+                        if (value != null) 'value': value,
+                        'disabled': disabled,
+                        'onOpenChange': (AccordionChange<bool> e) =>
+                            heard.add(e.value),
+                      },
+                      builder: (_) => SdkPrimitivePart(
+                        slot: 'trigger',
+                        builder: (props) {
+                          final id = props['value'] as String;
+                          final trigger = instance.parts.trigger.resolve(
+                            AccordionTriggerProps(id),
+                          );
+                          return Component.element(
+                            tag: 'button',
+                            id: 'authored-trigger',
+                            attributes: {
+                              'data-value': id,
+                              'aria-expanded': '${trigger.open}',
+                            },
+                            events: {'click': (e) => trigger.press(e)},
+                            children: [Component.text('Details')],
+                          );
+                        },
+                      ),
+                    ),
+                ]);
+              },
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement button() =>
+          web.document.getElementById('authored-trigger') as web.HTMLElement;
+      final generated = button().getAttribute('data-value')!;
+      expect(generated, isNotEmpty);
+      expect(controller.items, [generated]);
+      button().click();
+      expect(heard, isEmpty);
+      update(() => disabled = false);
+      await pumpEventQueue();
+      expect(button().getAttribute('data-value'), generated);
+      button().click();
+      await pumpEventQueue();
+      expect(controller.value, [generated]);
+      expect(button().getAttribute('aria-expanded'), 'true');
+      update(() => value = 'renamed');
+      await pumpEventQueue();
+      expect(controller.items, ['renamed']);
+      expect(controller.openAll(), true);
+      expect(heard, [true, true]);
+      update(() => visible = false);
+      await pumpEventQueue();
+      expect(controller.items, isEmpty);
+      expect(web.document.getElementById('authored-trigger'), isNull);
+    },
+  );
+  testClient(
     'a tinted popover backdrop covers the viewport and accepts authored bounds',
     (tester) async {
       tester.pumpComponent(

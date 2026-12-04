@@ -18,7 +18,7 @@ void main() {
   testWidgets(
     'composed accordion parts inherit the item value and track the controller',
     (tester) async {
-      final sections = AccordionController(['billing']);
+      final sections = AccordionController([]);
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
@@ -46,6 +46,7 @@ void main() {
           ),
         ),
       );
+      expect(sections.items, ['billing']);
       await tester.tap(find.text('Open billing'));
       await tester.pump();
       expect(sections.value, ['billing']);
@@ -53,6 +54,8 @@ void main() {
       sections.closeAll();
       await tester.pump();
       expect(find.text('Open billing'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      expect(sections.items, isEmpty);
     },
   );
 

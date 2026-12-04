@@ -15,6 +15,71 @@ typedef PrimitivePartResolver =
       Map<String, Object?> ancestors,
     );
 
+/// The resources a primitive attaches to one mounted part.
+typedef PrimitivePartBinding = ({
+  void Function(Map<String, Object?> props) update,
+  void Function() dispose,
+});
+typedef PrimitivePartBinder =
+    PrimitivePartBinding Function(Map<String, Object?> props);
+
+/// Resolves each render of a mounted part and releases its binding on removal.
+class MountedPrimitivePart {
+  MountedPrimitivePart._(
+    this.slot,
+    this._resolve,
+    this._bind,
+    this._idField,
+    this._newId,
+    this._forget,
+  );
+  final String slot;
+  final PrimitivePartResolver _resolve;
+  final PrimitivePartBinder? _bind;
+  final String? _idField;
+  final String Function() _newId;
+  final void Function(MountedPrimitivePart) _forget;
+  String? _generatedId;
+  Object? _key;
+  PrimitivePartBinding? _binding;
+  bool _disposed = false;
+
+  PrimitivePartProps update(
+    Map<String, String> attributes,
+    Map<String, Object?> properties,
+    Map<String, Object?> ancestors,
+  ) {
+    if (_disposed) throw StateError('The primitive part is disposed.');
+    var resolved = _resolve(slot, attributes, properties, ancestors);
+    if (_idField case final field? when resolved.own[field] == null) {
+      resolved = _resolve(slot, attributes, {
+        ...properties,
+        field: _generatedId ??= _newId(),
+      }, ancestors);
+    }
+    final key = _idField == null ? resolved.own['id'] : resolved.own[_idField];
+    if (_bind case final bind?) {
+      if (_binding == null || key != _key) {
+        _binding?.dispose();
+        _binding = null;
+        _binding = bind(resolved.own);
+        _key = key;
+      } else {
+        _binding!.update(resolved.own);
+      }
+    }
+    return resolved;
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _forget(this);
+    _binding?.dispose();
+    _binding = null;
+  }
+}
+
 /// Matches string and numeric form keys, and uses a domain item's value or id.
 String _defaultItemKey(Object? value) {
   if (value == null) return '';
@@ -60,12 +125,15 @@ class PrimitiveDefinition<O, S, A, P> {
     this.restore,
     this.agentActions,
     this.agentItems,
+    this.bindings,
     this.keyOf,
     PrimitiveSchema? schema,
   }) : _schema = schema;
   final PrimitiveSchema? _schema;
   PrimitiveSchema? get schema => _schema ?? primitiveSchemas[name];
   final String name;
+  final Map<String, PrimitivePartBinder> Function(A api)? bindings;
+
   /// Overrides how a keyed slot identifies its item, using this mount's API.
   final String Function(A api, Object? value)? keyOf;
   final Map<String, AgentMethod> Function(O options, A api)? agentActions;
@@ -233,6 +301,7 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
     try {
       api = definition.api(context);
       parts = definition.parts(context, api);
+      _bindings = definition.bindings?.call(api) ?? const {};
     } catch (_) {
       context._dispose();
       rethrow;
@@ -242,6 +311,28 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
   final PrimitiveContext<O, S> context;
   late final A api;
   late final P parts;
+
+  late final Map<String, PrimitivePartBinder> _bindings;
+  int _nextPartId = 0;
+
+  MountedPrimitivePart mountPart(String slot) {
+    if (!context.mounted) throw StateError('The primitive is disposed.');
+    final fields = definition.schema?.slots[slot];
+    final idField = fields?.entries
+        .where((field) => field.value.kind == 'id')
+        .firstOrNull
+        ?.key;
+    final part = MountedPrimitivePart._(
+      slot,
+      resolvePart,
+      _bindings[slot],
+      idField,
+      () => 'ui-${definition.name}-$slot-${++_nextPartId}',
+      (part) => context._cleanups.remove(part.dispose),
+    );
+    context.onDispose(part.dispose);
+    return part;
+  }
 
   /// The item builder receives its domain value. Nested slots receive its id.
   PrimitivePartProps resolvePart(
@@ -274,6 +365,7 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
   }
 
   ObservationRegistry? _registry;
+
   /// Supplies a live renderer name when the author did not give an observation label.
   String? Function()? resolveRenderedLabel;
 

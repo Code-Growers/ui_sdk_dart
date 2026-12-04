@@ -194,7 +194,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   Widget build(BuildContext context) => _PrimitiveScope<O, S, A, P>(
     instance: instance,
     child: _SchemaScope(
-      resolvePart: instance.resolvePart,
+      mountPart: instance.mountPart,
       ancestors: const {},
       child: widget.builder(instance),
     ),
@@ -223,20 +223,20 @@ extension PrimitiveScopeLookup<O, S, A, P> on PrimitiveDefinition<O, S, A, P> {
 
 class _SchemaScope extends InheritedWidget {
   const _SchemaScope({
-    required this.resolvePart,
+    required this.mountPart,
     required this.ancestors,
     required super.child,
   });
-  final PrimitivePartResolver resolvePart;
+  final MountedPrimitivePart Function(String slot) mountPart;
   final Map<String, Object?> ancestors;
   @override
   bool updateShouldNotify(_SchemaScope old) =>
-      old.resolvePart != resolvePart || old.ancestors != ancestors;
+      old.mountPart != mountPart || old.ancestors != ancestors;
 }
 
 /// Resolves this slot's attributes and inherited properties before building its
 /// view. Explicit Dart properties take precedence over the attribute values.
-class SdkPrimitivePart extends StatelessWidget {
+class SdkPrimitivePart extends StatefulWidget {
   const SdkPrimitivePart({
     super.key,
     required this.slot,
@@ -249,20 +249,37 @@ class SdkPrimitivePart extends StatelessWidget {
   final Map<String, Object?> properties;
   final Widget Function(Map<String, Object?> props) builder;
   @override
+  State<SdkPrimitivePart> createState() => _PrimitivePartState();
+}
+
+class _PrimitivePartState extends State<SdkPrimitivePart> {
+  MountedPrimitivePart? mountedPart;
+  MountedPrimitivePart Function(String)? owner;
+  @override
+  void dispose() {
+    mountedPart?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_SchemaScope>();
     if (scope == null)
       throw StateError('A primitive part requires an SdkPrimitive host.');
-    final resolved = scope.resolvePart(
-      slot,
-      attributes,
-      properties,
+    if (owner != scope.mountPart || mountedPart?.slot != widget.slot) {
+      mountedPart?.dispose();
+      owner = scope.mountPart;
+      mountedPart = scope.mountPart(widget.slot);
+    }
+    final resolved = mountedPart!.update(
+      widget.attributes,
+      widget.properties,
       scope.ancestors,
     );
     return _SchemaScope(
-      resolvePart: scope.resolvePart,
-      ancestors: {...scope.ancestors, slot: resolved.inherited},
-      child: builder(resolved.own),
+      mountPart: scope.mountPart,
+      ancestors: {...scope.ancestors, widget.slot: resolved.inherited},
+      child: widget.builder(resolved.own),
     );
   }
 }

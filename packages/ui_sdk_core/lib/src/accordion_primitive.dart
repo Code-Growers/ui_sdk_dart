@@ -216,6 +216,19 @@ class AccordionApi {
 
   AccordionController get controller => _controller;
 
+  PrimitivePartBinding _bindItem(Map<String, Object?> props) {
+    AccordionItemProps read(Map<String, Object?> values) => AccordionItemProps(
+      values['value'] as String,
+      disabled: values['disabled'] as bool? ?? false,
+      onOpenChange:
+          values['onOpenChange'] as void Function(AccordionChange<bool>)?,
+      onOpenChangeComplete:
+          values['onOpenChangeComplete'] as void Function(bool)?,
+    );
+    final item = registerItem(read(props));
+    return (update: (next) => item.update(read(next)), dispose: item.call);
+  }
+
   AccordionItemBinding registerItem(AccordionItemProps props) {
     if (!_context.mounted) throw StateError('The accordion is disposed.');
     if (props.value.isEmpty)
@@ -369,6 +382,7 @@ final accordionPrimitive =
       AccordionParts
     >(
       name: 'accordion',
+      bindings: (api) => {'item': api._bindItem},
       initial: (options) =>
           options.controller?.value ??
           AccordionController._selection(

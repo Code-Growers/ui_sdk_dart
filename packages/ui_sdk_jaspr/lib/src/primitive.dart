@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:jaspr/jaspr.dart';
 
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -92,7 +94,15 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       confirm: component.confirm,
     );
     if (kIsWeb) instance.resolveRenderedLabel = renderedLabel;
-    instance.context.addListener(refresh);
+    if (context.binding.isClient) {
+      instance.context.addListener(refresh);
+    } else {
+      // A server request renders once, then releases controller and part bindings.
+      final current = instance;
+      context.binding.addPostFrameCallback(
+        () => scheduleMicrotask(current.dispose),
+      );
+    }
   }
 
   String? renderedLabel() {
@@ -167,7 +177,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       try {
         instance.updateOptions(component.options);
       } finally {
-        instance.context.addListener(refresh);
+        if (context.binding.isClient) instance.context.addListener(refresh);
       }
     }
   }
@@ -182,7 +192,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   Component build(BuildContext context) => _PrimitiveScope<O, S, A, P>(
     instance: instance,
     child: _SchemaScope(
-      resolvePart: instance.resolvePart,
+      mountPart: instance.mountPart,
       ancestors: const {},
       child: component.builder(instance),
     ),
@@ -211,20 +221,20 @@ extension PrimitiveScopeLookup<O, S, A, P> on PrimitiveDefinition<O, S, A, P> {
 
 class _SchemaScope extends InheritedComponent {
   const _SchemaScope({
-    required this.resolvePart,
+    required this.mountPart,
     required this.ancestors,
     required super.child,
   });
-  final PrimitivePartResolver resolvePart;
+  final MountedPrimitivePart Function(String slot) mountPart;
   final Map<String, Object?> ancestors;
   @override
   bool updateShouldNotify(_SchemaScope old) =>
-      old.resolvePart != resolvePart || old.ancestors != ancestors;
+      old.mountPart != mountPart || old.ancestors != ancestors;
 }
 
 /// Resolves this slot's attributes and inherited properties before building its
 /// view. Explicit Dart properties take precedence over the attribute values.
-class SdkPrimitivePart extends StatelessComponent {
+class SdkPrimitivePart extends StatefulComponent {
   const SdkPrimitivePart({
     super.key,
     required this.slot,
@@ -237,20 +247,37 @@ class SdkPrimitivePart extends StatelessComponent {
   final Map<String, Object?> properties;
   final Component Function(Map<String, Object?> props) builder;
   @override
+  State<SdkPrimitivePart> createState() => _PrimitivePartState();
+}
+
+class _PrimitivePartState extends State<SdkPrimitivePart> {
+  MountedPrimitivePart? mountedPart;
+  MountedPrimitivePart Function(String)? owner;
+  @override
+  void dispose() {
+    mountedPart?.dispose();
+    super.dispose();
+  }
+
+  @override
   Component build(BuildContext context) {
     final scope = context.dependOnInheritedComponentOfExactType<_SchemaScope>();
     if (scope == null)
       throw StateError('A primitive part requires an SdkPrimitive host.');
-    final resolved = scope.resolvePart(
-      slot,
-      attributes,
-      properties,
+    if (owner != scope.mountPart || mountedPart?.slot != component.slot) {
+      mountedPart?.dispose();
+      owner = scope.mountPart;
+      mountedPart = scope.mountPart(component.slot);
+    }
+    final resolved = mountedPart!.update(
+      component.attributes,
+      component.properties,
       scope.ancestors,
     );
     return _SchemaScope(
-      resolvePart: scope.resolvePart,
-      ancestors: {...scope.ancestors, slot: resolved.inherited},
-      child: builder(resolved.own),
+      mountPart: scope.mountPart,
+      ancestors: {...scope.ancestors, component.slot: resolved.inherited},
+      child: component.builder(resolved.own),
     );
   }
 }

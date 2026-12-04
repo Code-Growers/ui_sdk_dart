@@ -3,6 +3,46 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'item and group share the input cause and a veto discards a synchronous owner echo',
+    () {
+      final event = Object();
+      final items = <ToggleChange>[], groups = <ToggleGroupChange>[];
+      late ToggleGroupController c;
+      bool veto = true;
+      c = ToggleGroupController(
+        [
+          ToggleItem(
+            'a',
+            'A',
+            onChange: (change) {
+              items.add(change);
+              c.sync(['a']);
+              if (veto) change.cancel();
+            },
+          ),
+        ],
+        controlled: true,
+        onChange: groups.add,
+      );
+      addTearDown(c.dispose);
+      bool press() =>
+          withChangeSource(ChangeSource.pen, () => c.press('a', event: event));
+      expect(press(), false);
+      expect(c.value, isEmpty);
+      expect(groups, isEmpty);
+      veto = false;
+      expect(press(), true);
+      expect(c.value, ['a']);
+      expect(items.last.reason, PressReason.press);
+      expect(groups.single.reason, ToggleGroupReason.itemPress);
+      expect(items.last.source, ChangeSource.pen);
+      expect(groups.single.source, ChangeSource.pen);
+      expect(items.last.event, same(event));
+      expect(groups.single.event, same(event));
+    },
+  );
+
+  test(
     'standalone toggle reports the event and source before the owner can veto',
     () {
       final c = ToggleController(), event = Object();

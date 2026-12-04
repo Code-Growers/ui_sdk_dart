@@ -1,11 +1,21 @@
 import 'agent_string_list.dart';
 import 'change_request.dart';
+import 'change_source.dart';
 import 'observation.dart';
 import 'controller.dart';
 import 'toolbar.dart';
 import 'toggle_primitive.dart';
 
 enum ToggleGroupReason { itemPress, imperative }
+
+class ToggleGroupChange extends ValueChange<List<String>, ToggleGroupReason> {
+  ToggleGroupChange(super.value, super.reason, {this.event})
+    : source = resolveChangeSource(
+        programmatic: reason == ToggleGroupReason.imperative,
+      );
+  final Object? event;
+  final ChangeSource source;
+}
 
 class ToggleItem {
   const ToggleItem(
@@ -16,7 +26,7 @@ class ToggleItem {
   });
   final String value, label;
   final bool disabled;
-  final void Function(ValueChange<bool, PressReason>)? onChange;
+  final void Function(ToggleChange)? onChange;
 }
 
 class ToggleGroupController with ControllerNotifications {
@@ -47,7 +57,7 @@ class ToggleGroupController with ControllerNotifications {
   final List<ToggleItem> items;
   final bool multiple, deselectable, disabled, controlled, secret;
   late final ToolbarController roving;
-  final void Function(ValueChange<List<String>, ToggleGroupReason>)? onChange;
+  final void Function(ToggleGroupChange)? onChange;
   late List<String> _value;
   List<String> get value => _value;
   String? get active => roving.active;
@@ -166,41 +176,61 @@ class ToggleGroupController with ControllerNotifications {
   bool setValue(
     Iterable<String> next, {
     ToggleGroupReason reason = ToggleGroupReason.imperative,
-  }) => _setValue(next, reason: reason);
+    Object? event,
+  }) => _setValue(
+    next,
+    reason: reason,
+    event: event,
+    notifyItems: currentChangeSource == ChangeSource.agent,
+  );
 
   bool _setValue(
     Iterable<String> next, {
     ToggleGroupReason reason = ToggleGroupReason.imperative,
+    Object? event,
     bool notifyItems = false,
+    ToggleItem? pressedItem,
   }) {
     if (disabled) return false;
     final ordered = _ordered(next);
     if (ordered.length == value.length &&
         ordered.indexed.every((e) => e.$2 == value[e.$1]))
       return false;
-    return _request.run(
-      () {
-        final change = ValueChange(ordered, reason);
-        if (notifyItems) {
-          for (final id in [
-            ...ordered.where((id) => !pressed(id)),
-            ...value.where((id) => !ordered.contains(id)),
-          ]) {
-            final item = items.where((item) => item.value == id).firstOrNull;
-            final pressedChange = ValueChange(
-              ordered.contains(id),
-              PressReason.imperative,
-            );
-            item?.onChange?.call(pressedChange);
-            if (pressedChange.cancelled) return false;
+    final change = ToggleGroupChange(ordered, reason, event: event);
+    final itemReason = reason == ToggleGroupReason.itemPress
+        ? PressReason.press
+        : PressReason.imperative;
+    bool heard(ToggleItem item) {
+      final details = ToggleChange(
+        ordered.contains(item.value),
+        itemReason,
+        event: event,
+      );
+      item.onChange?.call(details);
+      return !details.cancelled;
+    }
+
+    return withChangeSource(
+      change.source,
+      () => _request.run(
+        () {
+          if (pressedItem != null && !heard(pressedItem)) return false;
+          if (notifyItems) {
+            for (final id in [
+              ...ordered.where((id) => !pressed(id)),
+              ...value.where((id) => !ordered.contains(id)),
+            ]) {
+              final item = items.where((item) => item.value == id).firstOrNull;
+              if (item != null && !heard(item)) return false;
+            }
           }
-        }
-        onChange?.call(change);
-        return !change.cancelled;
-      },
-      () {
-        if (!controlled) sync(ordered);
-      },
+          onChange?.call(change);
+          return !change.cancelled;
+        },
+        () {
+          if (!controlled) sync(ordered);
+        },
+      ),
     );
   }
 
@@ -208,6 +238,7 @@ class ToggleGroupController with ControllerNotifications {
     String key,
     bool pressed, {
     PressReason reason = PressReason.imperative,
+    Object? event,
   }) {
     final item = items.where((i) => i.value == key).firstOrNull;
     if (disabled ||
@@ -215,18 +246,17 @@ class ToggleGroupController with ControllerNotifications {
         this.pressed(key) == pressed ||
         !pressed && !multiple && !deselectable)
       return false;
-    final change = ValueChange(pressed, reason);
-    item?.onChange?.call(change);
-    if (change.cancelled) return false;
-    return setValue(
+    return _setValue(
       [if (multiple) ...value.where((v) => v != key), if (pressed) key],
       reason: reason == PressReason.press
           ? ToggleGroupReason.itemPress
           : ToggleGroupReason.imperative,
+      event: event,
+      pressedItem: item,
     );
   }
 
-  bool press(String key) =>
-      setPressed(key, !pressed(key), reason: PressReason.press);
+  bool press(String key, {Object? event}) =>
+      setPressed(key, !pressed(key), reason: PressReason.press, event: event);
   void dispose() => roving.removeListener(notifyListeners);
 }

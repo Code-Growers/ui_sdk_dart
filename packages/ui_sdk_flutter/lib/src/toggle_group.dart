@@ -1,4 +1,6 @@
+import 'control.dart' show withActivationSource, activationSource;
 import 'primitive.dart' show SdkObservationScope;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -61,6 +63,10 @@ class _Group extends State<SdkToggleGroup> {
     super.dispose();
   }
 
+  void press(String key, ChangeSource source, [Object? event]) {
+    withActivationSource(source, () => c.press(key, event: event));
+  }
+
   @override
   Widget build(BuildContext context) {
     c.bindObservation(
@@ -80,6 +86,9 @@ class _Group extends State<SdkToggleGroup> {
             Semantics(
               button: true,
               toggled: c.pressed(item.value),
+              onTap: c.disabled || item.disabled
+                  ? null
+                  : () => press(item.value, ChangeSource.virtual),
               enabled: !c.disabled && !item.disabled,
               child: Focus(
                 focusNode: nodes.putIfAbsent(item.value, FocusNode.new),
@@ -91,7 +100,8 @@ class _Group extends State<SdkToggleGroup> {
                   if (e is KeyUpEvent) return KeyEventResult.ignored;
                   if (e.logicalKey == LogicalKeyboardKey.space ||
                       e.logicalKey == LogicalKeyboardKey.enter) {
-                    if (e is KeyDownEvent) c.press(item.value);
+                    if (e is KeyDownEvent)
+                      press(item.value, ChangeSource.keyboard, e);
                     return KeyEventResult.handled;
                   }
                   final key = {
@@ -119,11 +129,16 @@ class _Group extends State<SdkToggleGroup> {
                       : KeyEventResult.ignored;
                 },
                 child: GestureDetector(
-                  onTap: c.disabled || item.disabled
+                  excludeFromSemantics: true,
+                  onTapUp: c.disabled || item.disabled
                       ? null
-                      : () {
+                      : (details) {
                           nodes[item.value]?.requestFocus();
-                          c.press(item.value);
+                          press(
+                            item.value,
+                            activationSource(details.kind),
+                            details,
+                          );
                         },
                   child:
                       widget.builder?.call(item, c.pressed(item.value)) ??

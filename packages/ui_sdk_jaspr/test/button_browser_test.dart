@@ -9,6 +9,25 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('Toggle Group forwards the same DOM event to the item and group', (
+    tester,
+  ) async {
+    late ToggleChange item;
+    late ToggleGroupChange group;
+    final c = ToggleGroupController([
+      ToggleItem('a', 'A', onChange: (change) => item = change),
+    ], onChange: (change) => group = change);
+    addTearDown(c.dispose);
+    tester.pumpComponent(SdkToggleGroup(id: 'controls', controller: c));
+    await pumpEventQueue();
+    final event = web.MouseEvent('click');
+    web.document.getElementById('controls-a')!.dispatchEvent(event);
+    expect(item.event, event);
+    expect(group.event, event);
+    expect(item.source, ChangeSource.programmatic);
+    expect(c.value, ['a']);
+  });
+
   testClient('Toggle change retains its DOM click before a veto', (
     tester,
   ) async {

@@ -5,6 +5,7 @@ import 'dom_observation.dart'
         observationSecret,
         observationItemDisabled;
 import 'fieldset_state.dart';
+import 'input_source.dart';
 import 'primitive.dart' show SdkObservationScope;
 
 import 'package:jaspr/dom.dart';
@@ -35,6 +36,7 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
   web.HTMLElement? get fieldsetControl => root.currentNode;
   final observation = ValueObservationBinding<List<String>>();
   ToggleGroupController get c => component.controller;
+  final input = InputSource();
   int request = 0;
   String id(String key) => '${component.id}-${Uri.encodeComponent(key)}';
   void update() {
@@ -50,6 +52,7 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
   @override
   void initState() {
     super.initState();
+    if (kIsWeb) input.attach();
     request = c.roving.focusRequest;
     c.addListener(update);
   }
@@ -66,6 +69,7 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
 
   @override
   void dispose() {
+    if (kIsWeb) input.dispose();
     observation.dispose();
     c.removeListener(update);
     super.dispose();
@@ -110,6 +114,13 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
                 'aria-disabled': 'true',
             },
             events: {
+              'click': (event) {
+                if (!fieldsetDisabled)
+                  InputSource.run(
+                    event,
+                    () => c.press(item.value, event: event),
+                  );
+              },
               'focus': (_) => c.didFocus(item.value),
               'keydown': (event) {
                 final e = event as web.KeyboardEvent;
@@ -126,7 +137,6 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
                   e.preventDefault();
               },
             },
-            onClick: () => c.press(item.value),
             [
               component.builder?.call(item, c.pressed(item.value)) ??
                   .text(item.label),

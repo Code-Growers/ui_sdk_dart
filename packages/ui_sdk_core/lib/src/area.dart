@@ -57,8 +57,9 @@ class AreaController with ControllerNotifications {
   late AreaValue _value;
   AreaValue get value => _value;
   AreaValue get fractions => (x: x.fraction(value.x), y: y.fraction(value.y));
-  String get description {
-    final f = fractions;
+  String get description => describe(value);
+  String describe(AreaValue value) {
+    final f = (x: x.fraction(value.x), y: y.fraction(value.y));
     return valueText?.call(value) ??
         '${x.label ?? "X"} ${(f.x * 100).round()}%, ${y.label ?? "Y"} ${(f.y * 100).round()}%';
   }

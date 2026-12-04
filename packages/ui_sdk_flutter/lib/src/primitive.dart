@@ -165,6 +165,19 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       api.focusRenderedTrigger = () => focusPart('trigger');
     } else if (instance.api case ToggleApi api) {
       api.focusRenderedRoot = () => focusPart('root');
+      api.renderedActionDisabled = () {
+        bool excluded = false;
+        context.visitAncestorElements((element) {
+          excluded = excludesObservedChoice(element.widget);
+          return !excluded;
+        });
+        if (excluded) return true;
+        final details = mountedChoiceDetails(
+          context,
+          exclude: (widget) => widget is SdkPrimitive,
+        );
+        return details == null || details.disabled;
+      };
     }
     instance.context.addListener(refresh);
   }

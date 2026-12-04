@@ -104,6 +104,7 @@ class ToggleApi {
       _membership = null;
       _group = null;
       focusRenderedRoot = null;
+      renderedActionDisabled = null;
       if (attached?._api == this) attached?._api = null;
     });
   }
@@ -131,6 +132,11 @@ class ToggleApi {
       _context.formDisabled ||
       _group?.disabled == true;
   void Function()? focusRenderedRoot;
+
+  /// Reads renderer-only marks immediately before exposing or replaying an action.
+  bool Function()? renderedActionDisabled;
+  bool get _canAct =>
+      _context.mounted && !disabled && renderedActionDisabled?.call() != true;
   void focus() {
     if (_context.mounted)
       (_context.options.onFocus ?? focusRenderedRoot)?.call();
@@ -182,7 +188,7 @@ typedef ToggleParts = ({
 final togglePrimitive =
     PrimitiveDefinition<ToggleOptions, bool, ToggleApi, ToggleParts>(
       name: 'toggle',
-      agentActions: (_, api) => api.disabled
+      agentActions: (_, api) => !api._canAct
           ? const {}
           : {
               'setPressed': (args) =>
@@ -192,7 +198,7 @@ final togglePrimitive =
                       api.setPressed(args.first as bool) &&
                           api.isPressed == args.first),
             },
-      restore: (api, value) => api.setPressed(value),
+      restore: (api, value) => api._canAct && api.setPressed(value),
       observedKey: 'pressed',
       privateParent: (options) => options.group?.secret == true,
       initial: (options) => options.group == null

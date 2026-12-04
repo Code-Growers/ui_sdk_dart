@@ -7,6 +7,46 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a direct Toggle action rechecks exclusion after asynchronous confirmation',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final c = ToggleController();
+      Future<void> render(bool hidden) => tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkObservationScope(
+            registry: registry,
+            child: ExcludeSemantics(
+              excluding: hidden,
+              child: SdkToggle(
+                label: 'Back',
+                controller: c,
+                child: const Text('Back'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await render(false);
+      final step = AgentStep('Back', 'setPressed', [true]);
+      expect(
+        (await registry.act(
+          [step],
+          allow: (_, _) async {
+            await render(true);
+            return true;
+          },
+        )).status,
+        AgentStatus.unavailable,
+      );
+      expect(c.isPressed, false);
+      await render(false);
+      expect((await registry.act([step])).status, AgentStatus.completed);
+      expect(c.isPressed, true);
+    },
+  );
+
+  testWidgets(
     'a custom group observes current visible semantic labels and disabled children',
     (tester) async {
       final registry = ObservationRegistry();

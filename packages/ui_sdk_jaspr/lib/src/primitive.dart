@@ -116,8 +116,23 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         _bindRenderedRoot();
       } else if (instance.api case ToggleApi api) {
         final owner = instance.context;
-        api.focusRenderedRoot = () =>
-            elements(owner, 'root').firstOrNull?.el.focus();
+        web.HTMLElement? renderedRoot() {
+          final node =
+              elements(owner, 'root').firstOrNull?.el ??
+              (context as Element).slot.target?.renderObject.node;
+          return node != null && node.isConnected && node.isA<web.HTMLElement>()
+              ? node as web.HTMLElement
+              : null;
+        }
+
+        api.focusRenderedRoot = () => renderedRoot()?.focus();
+        api.renderedActionDisabled = () {
+          final node = renderedRoot();
+          return node == null ||
+              !visibleObservationChoice(node) ||
+              disabledObservationChoice(node) ||
+              node.hasAttribute('data-disabled');
+        };
         _bindRenderedRoot();
       }
     }

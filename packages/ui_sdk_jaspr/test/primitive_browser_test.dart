@@ -27,6 +27,55 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'individual Toggle observation checks the rendered button again after confirmation',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final c = ToggleController();
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: Component.element(
+            tag: 'div',
+            id: 'wrapper',
+            children: [
+              SdkToggle(
+                id: 'back',
+                label: 'Back',
+                controller: c,
+                child: const Component.text('Back'),
+              ),
+            ],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      final el = web.document.getElementById('back')!,
+          wrapper = web.document.getElementById('wrapper')!;
+      Future<AgentStatus> press({void Function()? pending}) async =>
+          (await registry.act(
+            [
+              AgentStep('Back', 'setPressed', [true]),
+            ],
+            allow: (_, _) {
+              pending?.call();
+              return true;
+            },
+          )).status;
+      expect(
+        await press(pending: () => el.setAttribute('aria-disabled', 'true')),
+        AgentStatus.unavailable,
+      );
+      expect(c.isPressed, false);
+      el.removeAttribute('aria-disabled');
+      wrapper.setAttribute('inert', '');
+      expect(await press(), AgentStatus.unavailable);
+      wrapper.removeAttribute('inert');
+      expect(await press(), AgentStatus.completed);
+      expect(c.isPressed, true);
+    },
+  );
+
+  testClient(
     'portalled group privacy follows its mounted slot and redacts separately mounted toggles',
     (tester) async {
       final registry = ObservationRegistry();

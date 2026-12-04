@@ -14,4 +14,17 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 See the [quickstart](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/get-started.md) for SDK requirements and Git setup. The [agent installation guide](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/install-with-an-agent.md) includes a setup prompt and instructions for the bundled skill. The [runtime guide](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/connect-an-agent.md) shows discovery, a path into a closed view, and a typed action.
 
+## Formatting numbers
+
+`formatNumber`, `formatNumberRange`, and `formatNumberToParts` accept a locale and the same decimal, currency, and percent options as Slider. Parts expose their type and text for styling digits or currency symbols.
+
+```dart
+const percent = NumberInputFormat(style: NumberInputStyle.percent);
+final label = formatNumber(0.125, locale: 'de', options: percent, step: 0.001);
+final range = formatNumberRange(0.05, 0.10, locale: 'de', options: percent);
+final parts = formatNumberToParts(0.125, locale: 'de', options: percent, step: 0.001);
+```
+
+Browsers use their locale’s range pattern when available. On the Dart VM, ranges join the localized endpoints with a dash. Both platforms preserve both signs when the endpoints are negative.
+
 The port follows Vercel UI SDK revision `3fe7192`. See the [coverage audit](https://github.com/Code-Growers/ui_sdk_dart/blob/main/COVERAGE.md) for renderer behavior and open parity work.

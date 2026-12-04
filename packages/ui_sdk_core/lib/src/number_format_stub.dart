@@ -1,10 +1,10 @@
 import 'package:intl/intl.dart';
 
-String? localizedRange(
+import 'number_format_platform.dart';
+
+PlatformNumberFormat? platformFormatter(
   NumberFormat formatter,
   String locale,
-  num start,
-  num end,
   String style,
   bool useGrouping,
   String? currencySymbol,

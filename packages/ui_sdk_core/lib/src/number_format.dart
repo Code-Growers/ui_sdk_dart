@@ -1,9 +1,12 @@
 import 'package:intl/intl.dart';
 
 import 'number_precision.dart';
-import 'number_range_format_stub.dart'
-    if (dart.library.js_interop) 'number_range_format_web.dart'
+import 'number_format_platform.dart';
+import 'number_format_stub.dart'
+    if (dart.library.js_interop) 'number_format_web.dart'
     as platform;
+
+export 'number_format_platform.dart' show NumberFormatPart;
 
 enum NumberInputStyle { decimal, percent, currency }
 
@@ -86,7 +89,9 @@ String formatNumber(
 }) {
   if (value == null || !value.isFinite) return '';
   if (format != null) return format(value);
-  return _formatter(locale, options, step).format(value);
+  final formatter = _formatter(locale, options, step);
+  return _platformFormatter(formatter, locale, options)?.format(value) ??
+      formatter.format(value);
 }
 
 /// Formats two endpoints in the locale's range pattern when available.
@@ -103,25 +108,30 @@ String formatNumberRange(
   if (!start.isFinite || !end.isFinite) return '';
   if (format != null) return '${format(start)} – ${format(end)}';
   final formatter = _formatter(locale, options, step);
-  if (start < 0 && end < 0) {
-    return '${formatter.format(start)} – ${formatter.format(end)}';
+  final native = _platformFormatter(formatter, locale, options);
+  final bothNegative = start < 0 && end < 0;
+  if (!bothNegative) {
+    final range = native?.range(start, end);
+    if (range != null) return range;
   }
-  final range = options.runtimeType == NumberInputFormat
-      ? platform.localizedRange(
-          formatter,
-          locale == null || locale.isEmpty ? Intl.getCurrentLocale() : locale,
-          start,
-          end,
-          options.style.name,
-          options.useGrouping,
-          options.currencySymbol,
-        )
-      : null;
-  return range ?? '${formatter.format(start)}–${formatter.format(end)}';
+  final label = native?.format ?? formatter.format;
+  final separator = bothNegative ? ' – ' : '–';
+  return '${label(start)}$separator${label(end)}';
 }
 
-/// One ordered part of a number label, using the type names from Intl.NumberFormat.
-typedef NumberFormatPart = ({String type, String value});
+PlatformNumberFormat? _platformFormatter(
+  NumberFormat formatter,
+  String? locale,
+  NumberInputFormat options,
+) => options.runtimeType == NumberInputFormat
+    ? platform.platformFormatter(
+        formatter,
+        locale == null || locale.isEmpty ? Intl.getCurrentLocale() : locale,
+        options.style.name,
+        options.useGrouping,
+        options.currencySymbol,
+      )
+    : null;
 
 /// Splits the number's displayed text into digits, separators, signs and units.
 /// A custom label is a single literal, including when that label is empty.
@@ -135,6 +145,8 @@ List<NumberFormatPart> formatNumberToParts(
   if (value == null || !value.isFinite) return [];
   if (format != null) return [(type: 'literal', value: format(value))];
   final formatter = _formatter(locale, options, step);
+  final native = _platformFormatter(formatter, locale, options);
+  if (native != null) return native.parts(value);
   final text = formatter.format(value);
   if (options.runtimeType != NumberInputFormat) {
     return [(type: 'literal', value: text)];

@@ -61,29 +61,36 @@ void main() {
     },
   );
 
-  test(
-    'range patterns share units and mark equal endpoints in the browser',
-    () {
-      const percent = NumberInputFormat(style: NumberInputStyle.percent);
-      const currency = NumberInputFormat(
-        style: NumberInputStyle.currency,
-        currency: 'EUR',
-        currencySymbol: 'credits',
-      );
-      const web = bool.fromEnvironment('dart.library.js_interop');
+  test('range patterns share units and mark equal endpoints in the browser', () {
+    const percent = NumberInputFormat(style: NumberInputStyle.percent);
+    const currency = NumberInputFormat(
+      style: NumberInputStyle.currency,
+      currency: 'EUR',
+      currencySymbol: 'credits',
+    );
+    const web = bool.fromEnvironment('dart.library.js_interop');
+    expect(
+      formatNumberRange(.05, .1, locale: 'de', options: percent),
+      web ? '5–10 %' : '5 %–10 %',
+    );
+    expect(formatNumberRange(5, 5, locale: 'ja'), web ? '約5' : '5–5');
+    if (web) {
+      const locale = 'en-u-nu-arab';
+      expect(formatNumber(12, locale: locale), '١٢');
+      expect(formatNumberToParts(12, locale: locale), [
+        (type: 'integer', value: '١٢'),
+      ]);
+      final negatives = formatNumberRange(-2, -1, locale: locale);
       expect(
-        formatNumberRange(.05, .1, locale: 'de', options: percent),
-        web ? '5–10 %' : '5 %–10 %',
+        negatives,
+        '${formatNumber(-2, locale: locale)} – ${formatNumber(-1, locale: locale)}',
       );
-      expect(formatNumberRange(5, 5, locale: 'ja'), web ? '約5' : '5–5');
-      if (web) {
-        final arabicDigits = formatNumberRange(1, 2, locale: 'en-u-nu-arab');
-        expect(arabicDigits, allOf(contains('١'), contains('٢')));
-      }
-      final label = formatNumberRange(2, 4, locale: 'de', options: currency);
-      expect(label, web ? '2,00–4,00 credits' : '2,00 credits–4,00 credits');
-    },
-  );
+      final arabicDigits = formatNumberRange(1, 2, locale: 'en-u-nu-arab');
+      expect(arabicDigits, allOf(contains('١'), contains('٢')));
+    }
+    final label = formatNumberRange(2, 4, locale: 'de', options: currency);
+    expect(label, web ? '2,00–4,00 credits' : '2,00 credits–4,00 credits');
+  });
 
   test(
     'number parts preserve grouped digits, signs and custom currency symbols',

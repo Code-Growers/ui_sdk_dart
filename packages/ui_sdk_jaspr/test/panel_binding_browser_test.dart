@@ -1,0 +1,209 @@
+@TestOn('browser')
+library;
+
+import 'dart:async';
+
+import 'package:test/test.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/js_interop.dart';
+import 'package:universal_web/web.dart' as web;
+
+void main() {
+  late web.HTMLDivElement panel, content;
+  late web.HTMLButtonElement trigger, inside;
+  late web.HTMLStyleElement css;
+  late bool open, exiting, searchable;
+  late PanelOpening opening;
+  late List<bool> settled;
+  late int exits;
+  void Function()? listener, unbind;
+  void bind({void Function()? onExited}) {
+    unbind = bindPanel(
+      panel,
+      PanelBinding(
+        size: (element, h, w) {
+          element.style.setProperty('--height', h);
+          element.style.setProperty('--width', w);
+        },
+        isOpen: () => open,
+        isExiting: () => exiting,
+        isFindable: () => searchable,
+        opening: () => opening,
+        trigger: () => trigger,
+        reveal: (_) {
+          opening = PanelOpening.instant;
+          open = true;
+          listener!();
+        },
+        subscribe: (callback) {
+          listener = callback;
+          return () => listener = null;
+        },
+        settled: (value) {
+          settled.add(value);
+        },
+        exited: () {
+          exits++;
+          onExited?.call();
+          exiting = false;
+          listener?.call();
+        },
+      ),
+    );
+  }
+
+  Future<void> waitFor(bool Function() check) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 3));
+    while (!check() && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 8));
+    }
+    expect(check(), true);
+  }
+
+  setUp(() {
+    open = false;
+    exiting = false;
+    searchable = true;
+    opening = PanelOpening.animate;
+    exits = 0;
+    settled = [];
+    panel = web.HTMLDivElement()..id = 'bound-panel';
+    content = web.HTMLDivElement()..style.cssText = 'width:120px;height:80px';
+    inside = web.HTMLButtonElement();
+    content.append(inside);
+    panel.append(content);
+    trigger = web.HTMLButtonElement();
+    css = web.HTMLStyleElement()
+      ..textContent = '#bound-panel {width:max-content}';
+    web.document.head!.append(css);
+    web.document.body!
+      ..append(trigger)
+      ..append(panel);
+    listener = null;
+    unbind = null;
+  });
+  tearDown(() {
+    unbind?.call();
+    css.remove();
+    trigger.remove();
+    panel.remove();
+  });
+
+  test(
+    'a mounted closed panel handles search, owner updates, and focus return',
+    () {
+      bind();
+      expect(panel.style.getPropertyValue('--height'), '0px');
+      expect(panel.getAttribute('hidden'), 'until-found');
+      searchable = false;
+      listener!();
+      expect(panel.getAttribute('hidden'), '');
+      searchable = true;
+      listener!();
+      panel.dispatchEvent(web.Event('beforematch'));
+      panel.removeAttribute('hidden'); // The browser reveals a native match.
+      expect(settled, [true]);
+      expect(panel.style.getPropertyValue('--width'), 'auto');
+      inside.focus();
+      expect(web.document.activeElement, inside);
+      open = false;
+      listener!();
+      expect(web.document.activeElement, trigger);
+      expect(settled, [true, false]);
+      expect(exits, 0);
+      unbind!();
+      expect(listener, isNull);
+      panel.dispatchEvent(web.Event('beforematch'));
+      expect(open, false);
+    },
+  );
+
+  test('an exit can unmount its binding before the settled callback', () {
+    open = true;
+    opening = PanelOpening.mount;
+    bind(onExited: () => unbind!());
+    exiting = true;
+    open = false;
+    listener!();
+    expect(exits, 1);
+    expect(settled, [false]);
+    expect(listener, isNull);
+  });
+
+  test('mount skips entrance keyframes and never reports an opening', () async {
+    css.textContent = css.textContent! + '@keyframes first {from{opacity:0}to{opacity:1}} #bound-panel{animation:first 30s linear}';
+    open = true;
+    opening = PanelOpening.mount;
+    bind();
+    expect(panel.style.getPropertyValue('--height'), 'auto');
+    await waitFor(() => panel.getAnimations().toDart.isEmpty);
+    expect(settled, isEmpty);
+  });
+
+  test('opening measures both axes and settles at automatic size', () async {
+    css.textContent = css.textContent! + '#bound-panel {transition:opacity 3s;opacity:1} #bound-panel[data-starting-style]{opacity:0}';
+    bind();
+    open = true;
+    listener!();
+    expect(panel.hasAttribute('hidden'), false);
+    expect(panel.hasAttribute('data-open'), true);
+    expect(panel.hasAttribute('data-starting-style'), true);
+    expect(panel.style.getPropertyValue('--height'), '80px');
+    expect(panel.style.getPropertyValue('--width'), '120px');
+    await waitFor(() => !panel.hasAttribute('data-starting-style'));
+    for (final a in panel.getAnimations().toDart) {
+      a.finish();
+    }
+    await waitFor(() => settled.isNotEmpty);
+    expect(settled, [true]);
+    expect(panel.style.getPropertyValue('--height'), 'auto');
+  });
+
+  test('content added during a close updates both exit measurements', () async {
+    css.textContent = css.textContent! + '@keyframes end {from{opacity:1}to{opacity:0}} #bound-panel[data-ending-style]{animation:end 30s linear}';
+    open = true;
+    opening = PanelOpening.mount;
+    bind();
+    inside.focus();
+    open = false;
+    exiting = true;
+    listener!();
+    expect(web.document.activeElement, trigger);
+    expect(panel.hasAttribute('inert'), true);
+    expect(panel.style.getPropertyValue('--height'), '80px');
+    content.style.cssText = 'width:180px;height:100px';
+    await Future<void>.delayed(Duration.zero);
+    expect(panel.style.getPropertyValue('--height'), '100px');
+    expect(panel.style.getPropertyValue('--width'), '180px');
+    expect(settled, isEmpty);
+    panel.getAnimations().toDart.single.finish();
+    await waitFor(() => exits == 1);
+    expect(settled, [false]);
+    expect(panel.style.getPropertyValue('--height'), '0px');
+    expect(panel.getAttribute('hidden'), 'until-found');
+  });
+
+  test(
+    'an interrupted exit and a detached entrance suppress stale callbacks',
+    () async {
+      css.textContent = css.textContent! + '@keyframes end {from{opacity:1}to{opacity:0}} #bound-panel[data-ending-style]{animation:end 10s linear}';
+      open = true;
+      opening = PanelOpening.mount;
+      bind();
+      open = false;
+      exiting = true;
+      listener!();
+      open = true;
+      exiting = false;
+      opening = PanelOpening.animate;
+      listener!();
+      expect(panel.hasAttribute('inert'), false);
+      expect(panel.hasAttribute('data-starting-style'), true);
+      unbind!();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(exits, 0);
+      expect(settled, isEmpty);
+      expect(panel.hasAttribute('data-starting-style'), false);
+    },
+  );
+}

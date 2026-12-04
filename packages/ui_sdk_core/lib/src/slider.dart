@@ -2,6 +2,7 @@ import 'number_precision.dart';
 import 'number_scale.dart' as scale;
 import 'number_keys.dart';
 import 'number_range.dart';
+import 'number_input.dart' show NumberFormEvent;
 import 'package:intl/intl.dart';
 import 'change_request.dart';
 import 'controller.dart';
@@ -269,7 +270,7 @@ class SliderController with ControllerNotifications {
 
 /// Shared pointer interaction, including thumb choice when two handles overlap.
 class SliderDrag {
-  SliderDrag(this.controller, double target, {int? thumb})
+  SliderDrag(this.controller, double target, {int? thumb, this.onFormEvent})
     : _start = controller.values {
     var nearest = thumb ?? 0;
     if (thumb == null) {
@@ -286,6 +287,9 @@ class SliderDrag {
     if (thumb == null) update(target, press: true);
   }
   final SliderController controller;
+
+  /// Native form notifications belong to the surface where this gesture began.
+  final void Function(NumberFormEvent)? onFormEvent;
   final List<double> _start;
   late final int _first, _last;
   late final double _origin, _offset;
@@ -300,7 +304,13 @@ class SliderDrag {
     if (_ended) return;
     _ended = true;
     if (controller.length == _start.length) {
-      controller._write(_start, _changed ?? SliderReason.trackPress, index);
+      if (controller._write(
+        _start,
+        _changed ?? SliderReason.trackPress,
+        index,
+      )) {
+        onFormEvent?.call(NumberFormEvent.input);
+      }
     }
   }
 
@@ -310,7 +320,10 @@ class SliderDrag {
     if (index == null && target == _origin && _first != _last) return;
     final thumb = index ??= target > _origin ? _last : _first;
     final reason = press ? SliderReason.trackPress : SliderReason.drag;
-    if (controller.move(thumb, target, reason)) _changed = reason;
+    if (controller.move(thumb, target, reason)) {
+      _changed = reason;
+      onFormEvent?.call(NumberFormEvent.input);
+    }
   }
 
   /// Ends the gesture now. Renderers rebuilding a locked slider can deliver
@@ -319,13 +332,17 @@ class SliderDrag {
     if (_ended) return;
     _ended = true;
     final notify = controller.onCommit;
-    if (notify == null || _changed == null || controller.matches(_start))
-      return;
+    if (_changed == null || controller.matches(_start)) return;
     final change = SliderChange(controller.values, _changed!, index);
+    void deliver() {
+      notify?.call(change);
+      onFormEvent?.call(NumberFormEvent.change);
+    }
+
     if (scheduleCommit == null) {
-      notify(change);
+      deliver();
     } else {
-      scheduleCommit(() => notify(change));
+      scheduleCommit(deliver);
     }
   }
 }

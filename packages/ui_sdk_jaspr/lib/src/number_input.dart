@@ -1,3 +1,4 @@
+import 'number_form_events.dart';
 import 'input_event.dart';
 import 'drag_session.dart';
 import 'dom_tree.dart' show pageLocale;
@@ -87,27 +88,13 @@ class _NumberState extends State<SdkNumberInput>
   void bindFormEvents() {
     stopFormEvents?.call();
     final owner = c;
-    stopFormEvents = owner.listenFormEvents((event) {
-      final input = formInput.currentNode;
-      if (input == null) return;
-      scheduleMicrotask(() {
-        if (!mounted ||
-            owner != c ||
-            !input.isConnected ||
-            formInput.currentNode != input)
-          return;
-        input.value = owner.formValue;
-        input.dispatchEvent(
-          web.Event(
-            event.name,
-            web.EventInit(
-              bubbles: true,
-              composed: event == NumberFormEvent.input,
-            ),
-          ),
-        );
-      });
-    });
+    stopFormEvents = owner.listenFormEvents(
+      (event) => dispatchNumberFormEvent(
+        formInput,
+        event,
+        () => mounted && c == owner ? owner.formValue : null,
+      ),
+    );
   }
 
   late final reset = ((web.Event e) {

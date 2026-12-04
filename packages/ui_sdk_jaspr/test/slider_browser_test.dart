@@ -472,6 +472,127 @@ void main() {
     },
   );
 
+  testClient('only the edited slider bubbles form events through its proxy', (
+    tester,
+  ) async {
+    var veto = false;
+    late SliderController c;
+    c = SliderController(
+      initial: [20, 80],
+      controlled: true,
+      onChange: (event) {
+        c.syncValues(event.value);
+        if (veto) event.cancel();
+      },
+    );
+    tester.pumpComponent(
+      form(
+        id: 'sliders',
+        attributes: {'style': 'width:200px'},
+        [
+          for (final id in ['price', 'mirror'])
+            SdkSlider(
+              id: id,
+              controller: c,
+              name: id,
+              thumbLabel: (i) => 'Price $i',
+            ),
+        ],
+      ),
+    );
+    await pumpEventQueue();
+    final formNode = web.document.getElementById('sliders')!;
+    final thumb =
+        web.document.getElementById('price-thumb-0') as web.HTMLInputElement;
+    final events = <(String, String, String, bool)>[];
+    for (final type in ['input', 'change']) {
+      formNode.addEventListener(
+        type,
+        ((web.Event event) {
+          final field = event.target as web.HTMLInputElement;
+          events.add((event.type, field.name, field.value, event.composed));
+        }).toJS,
+      );
+    }
+    void key(String type) => thumb.dispatchEvent(
+      web.KeyboardEvent(
+        type,
+        web.KeyboardEventInit(bubbles: true, key: 'ArrowRight'),
+      ),
+    );
+    for (final type in ['keydown', 'keydown', 'keyup']) {
+      key(type);
+      await pumpEventQueue();
+    }
+    expect(events, [
+      ('input', 'price', '21/80', true),
+      ('input', 'price', '22/80', true),
+      ('change', 'price', '22/80', false),
+    ]);
+    events.clear();
+    veto = true;
+    key('keydown');
+    key('keyup');
+    await pumpEventQueue();
+    expect(events, isEmpty);
+    veto = false;
+
+    final root = web.document.getElementById('price') as web.HTMLElement;
+    final rect = root.getBoundingClientRect();
+    void pointer(String type, int x) => root.dispatchEvent(
+      web.PointerEvent(
+        type,
+        web.PointerEventInit(
+          button: 0,
+          pointerId: 7,
+          bubbles: true,
+          clientX: rect.left.round() + x,
+        ),
+      ),
+    );
+    pointer('pointerdown', 60);
+    await pumpEventQueue();
+    pointer('pointermove', 80);
+    await pumpEventQueue();
+    pointer('pointerup', 80);
+    await pumpEventQueue();
+    expect(events, [
+      ('input', 'price', '30/80', true),
+      ('input', 'price', '40/80', true),
+      ('change', 'price', '40/80', false),
+    ]);
+
+    events.clear();
+    pointer('pointerdown', 60);
+    await pumpEventQueue();
+    thumb.dispatchEvent(
+      web.KeyboardEvent(
+        'keydown',
+        web.KeyboardEventInit(key: 'Escape', bubbles: true),
+      ),
+    );
+    pointer('pointerup', 60);
+    await pumpEventQueue();
+    expect(events, [
+      ('input', 'price', '30/80', true),
+      ('input', 'price', '40/80', true),
+    ]);
+
+    events.clear();
+    thumb.value = '49';
+    for (final type in ['input', 'change']) {
+      thumb.dispatchEvent(web.Event(type, web.EventInit(bubbles: true)));
+    }
+    await pumpEventQueue();
+    expect(events, [('input', '', '49', false), ('change', '', '49', false)]);
+    expect(c.values, [49, 80]);
+    events.clear();
+    c.setValues([1, 90]);
+    c.restoreFormValue('3/85');
+    await pumpEventQueue();
+    expect(events, isEmpty);
+  });
+
   testClient(
     'controlled slider reset uses its explicit default only when accepted',
     (tester) async {

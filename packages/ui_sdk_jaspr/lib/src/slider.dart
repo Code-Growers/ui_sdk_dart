@@ -1,3 +1,4 @@
+import 'number_form_events.dart';
 import 'pointer_position.dart';
 import 'input_event.dart';
 import 'drag_session.dart' show DragClickGuard;
@@ -53,6 +54,7 @@ class SdkSlider extends StatefulComponent {
 class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
   final rootKey = GlobalNodeKey<web.HTMLElement>();
   String? inheritedLocale;
+  final formInput = GlobalNodeKey<web.HTMLInputElement>();
   final clickGuard = DragClickGuard();
   SliderDrag? drag;
   web.Element? captureTarget;
@@ -108,6 +110,13 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
     }
   }
 
+  void formEvent(SliderController owner, NumberFormEvent event) =>
+      dispatchNumberFormEvent(
+        formInput,
+        event,
+        () => mounted && c == owner ? owner.formValue : null,
+      );
+
   late final reset = ((web.Event event) {
     final first = inputAt(0), owner = c;
     if (first == null || event.target != first.form) return;
@@ -159,8 +168,11 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
   }
 
   void finishKey() {
-    if (keyThumb case final i? when !c.matches(keyStart!))
-      c.commit(i, SliderReason.stepKey);
+    if (keyThumb case final i? when !c.matches(keyStart!)) {
+      final owner = c;
+      owner.commit(i, SliderReason.stepKey);
+      formEvent(owner, NumberFormEvent.change);
+    }
     keyStart = null;
     keyThumb = null;
   }
@@ -202,9 +214,11 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
             0,
       );
       final index = int.tryParse(thumb?.getAttribute('data-thumb') ?? '');
+      final owner = c;
       drag = SliderDrag(
-        c,
+        owner,
         target(),
+        onFormEvent: (event) => formEvent(owner, event),
         thumb: index != null && index >= 0 && index < c.length ? index : null,
       );
       setState(() {});
@@ -316,7 +330,8 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
               event.preventDefault();
               if (!interactive) return;
               keyStart ??= c.values;
-              if (c.key(
+              final owner = c;
+              if (owner.key(
                 i,
                 key,
                 shift: event.shiftKey,
@@ -326,8 +341,10 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
                         .getComputedStyle(event.currentTarget as web.Element)
                         .direction ==
                     'rtl',
-              ))
+              )) {
                 keyThumb = i;
+                formEvent(owner, NumberFormEvent.input);
+              }
             },
             'keyup': (_) => finishKey(),
             'blur': (_) => finishKey(),
@@ -429,14 +446,14 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
             },
             children: [Component.text(c.values.map(format).join(' – '))],
           ),
-        if (component.name case final name?)
-          input(
-            type: InputType.hidden,
-            name: name,
-            value: c.formValue,
-            disabled: component.disabled,
-            attributes: {if (component.form case final form?) 'form': form},
-          ),
+        input(
+          key: formInput,
+          type: InputType.hidden,
+          name: component.name,
+          value: c.formValue,
+          disabled: component.disabled,
+          attributes: {if (component.form case final form?) 'form': form},
+        ),
       ],
     ),
   );

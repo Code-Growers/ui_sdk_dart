@@ -150,6 +150,22 @@ void main() {
     final all = registry.query(within: 'Foods').single.items;
     expect(all.map((item) => item.value), ['a', 'b', 'y/z']);
     expect(all[1].disabled, isTrue);
+    almond.setAttribute('style', 'display: contents');
+    final label = web.document.createElement('span')..textContent = 'Almond';
+    almond.appendChild(label);
+    Iterable<String> visible() =>
+        registry.snapshot().single.items.map((item) => item.value);
+    expect(visible(), ['y/z', 'a', 'b']);
+    label.setAttribute('data-agent-secret', '');
+    expect(visible(), ['y/z', 'b']);
+    label.removeAttribute('data-agent-secret');
+    label.setAttribute('style', 'visibility: hidden');
+    expect(visible(), ['y/z', 'b']);
+    label.removeAttribute('style');
+    almond.setAttribute('data-ending-style', '');
+    expect(visible(), ['y/z', 'b']);
+    almond.removeAttribute('data-ending-style');
+    expect(visible(), ['y/z', 'a', 'b']);
     almond.setAttribute('hidden', '');
     expect(registry.snapshot().single.items.map((item) => item.value), [
       'y/z',

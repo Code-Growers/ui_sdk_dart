@@ -1,4 +1,5 @@
 import 'option_groups.dart';
+import 'observation_names.dart' show visibleObservationChoice;
 import 'list_option_reveal.dart';
 import 'dom_tree.dart' show elementInTree, typeaheadLabel;
 import 'dart:async';
@@ -94,12 +95,7 @@ class _ListboxState extends State<SdkListbox> {
     for (var i = 0; i < nodes.length; i++) {
       final node = nodes.item(i) as web.HTMLElement;
       if (node.closest('[role=listbox]') != root ||
-          node.closest(
-                '[hidden], [aria-hidden=true], [inert], [data-agent-hidden], [data-agent-secret]',
-              ) !=
-              null ||
-          node.getClientRects().length == 0 ||
-          web.window.getComputedStyle(node).visibility != 'visible')
+          !visibleObservationChoice(node))
         continue;
       final option = byId.remove(node.id);
       if (option != null) items.add(option.agentItem);

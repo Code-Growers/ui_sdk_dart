@@ -256,14 +256,27 @@ String? popupObservationRow(
   return name.isEmpty ? null : name.substring(0, name.length.clamp(0, 200));
 }
 
-bool visibleObservationChoice(web.HTMLElement node) =>
-    composedClosest(
-          node,
-          '[inert], [hidden], [aria-hidden=true], [data-agent-hidden], [data-agent-secret]',
-        ) ==
-        null &&
-    node.getClientRects().length > 0 &&
-    web.window.getComputedStyle(node).visibility == 'visible';
+bool visibleObservationChoice(web.HTMLElement node) {
+  const excluded =
+      '$_privateNameSource, [inert], [hidden], [aria-hidden=true], [data-ending-style]';
+  if (composedClosest(node, excluded) != null) return false;
+  final style = web.window.getComputedStyle(node);
+  if (style.display != 'contents') {
+    return style.visibility == 'visible' && node.getClientRects().length > 0;
+  }
+  for (
+    var child = node.firstElementChild;
+    child != null;
+    child = child.nextElementSibling
+  ) {
+    if (!child.matches(excluded) &&
+        child.getClientRects().length > 0 &&
+        web.window.getComputedStyle(child).visibility == 'visible') {
+      return true;
+    }
+  }
+  return false;
+}
 
 bool disabledObservationChoice(web.HTMLElement node) =>
     node.matches(':disabled') ||

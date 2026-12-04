@@ -70,7 +70,7 @@ class UnitNumberFormat implements PlatformNumberFormat {
     return [
       for (final part in numberAffixParts(pattern.substring(0, index), 'unit'))
         numberRangePart(part, 'shared'),
-      ...numberRangeParts(first, last, locale),
+      ...numberRangeParts(first, last, symbols),
       for (final part in numberAffixParts(pattern.substring(index + 3), 'unit'))
         numberRangePart(part, 'shared'),
     ];

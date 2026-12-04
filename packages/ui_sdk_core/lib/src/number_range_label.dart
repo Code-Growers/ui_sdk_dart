@@ -6,9 +6,9 @@ import 'numbering_system.dart';
 List<NumberRangeFormatPart> numberRangeParts(
   List<NumberFormatPart> first,
   List<NumberFormatPart> last,
-  String locale,
+  NativeNumberSymbols symbols,
 ) {
-  final (separator, approximately) = NativeNumberSymbols.of(locale).range;
+  final (separator, approximately) = symbols.range;
   String join(Iterable<NumberFormatPart> parts) =>
       parts.map((p) => p.value).join();
   if (join(first) == join(last)) {

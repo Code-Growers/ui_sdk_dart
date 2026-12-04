@@ -5,6 +5,36 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'an explicit numbering system overrides the locale in labels and input',
+    () {
+      const options = NumberInputFormat(numberingSystem: 'hanidec');
+      final f = numberFormatter(locale: 'en-u-nu-arab', options: options);
+      expect(f.format(301.5), '三〇一.五');
+      expect(f.formatRange(1, 2), '一–二');
+      final c = NumberInputController(
+        initial: 301.5,
+        locale: 'en-u-nu-arab',
+        formatOptions: options,
+      );
+      expect(c.parse(c.text), 301.5);
+      expect(c.acceptsDraft('二.一'), isTrue);
+      expect(
+        numberFormatter(
+          locale: 'en-u-nu-arab',
+          options: const NumberInputFormat(numberingSystem: 'unknown'),
+        ).format(3),
+        '٣',
+      );
+      expect(
+        () => numberFormatter(
+          options: const NumberInputFormat(numberingSystem: 'nu-arab'),
+        ),
+        throwsArgumentError,
+      );
+    },
+  );
+
+  test(
     'numbering systems drive displayed digits, range parts and editable text',
     () {
       final arabic = numberFormatter(locale: 'en-u-nu-arab');

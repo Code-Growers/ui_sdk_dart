@@ -65,7 +65,14 @@ class _OptionSymbols {
                 _symbols(p.value).trim(),
           }.where((s) => s.isNotEmpty).toList()
           ..sort((a, b) => b.length.compareTo(a.length));
-    final separators = formatNumberToParts(12345.6, locale: locale);
+    final decimalOptions = NumberInputFormat(
+      numberingSystem: options.numberingSystem,
+    );
+    final separators = formatNumberToParts(
+      12345.6,
+      locale: locale,
+      options: decimalOptions,
+    );
     String separator(String type, String fallback) =>
         [
           ...parts,
@@ -75,7 +82,8 @@ class _OptionSymbols {
     group = separator('group', ',');
     decimal = separator('decimal', '.');
     for (var i = 0; i < 10; i++) {
-      digits[formatNumber(i, locale: locale)] = i.toString();
+      digits[formatNumber(i, locale: locale, options: decimalOptions)] = i
+          .toString();
     }
   }
   final words = <String, String>{}, digits = <String, String>{};

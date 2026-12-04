@@ -33,6 +33,7 @@ class NumberInputFormat {
     this.style = NumberInputStyle.decimal,
     this.currency,
     this.currencySymbol,
+    this.numberingSystem,
     this.compactDisplay,
     this.unit,
     this.unitDisplay = NumberUnitDisplay.short,
@@ -55,12 +56,23 @@ class NumberInputFormat {
   final String? unit;
   final NumberUnitDisplay unitDisplay;
   final String? currency, currencySymbol;
+
+  /// Unicode numbering system identifier, such as latn, arab or hanidec.
+  final String? numberingSystem;
   final int? minimumFractionDigits, maximumFractionDigits;
   final NumberGrouping grouping;
   bool get useGrouping => grouping != NumberGrouping.never;
 
   /// Creates a formatter that the control can adjust to its step precision.
   NumberFormat createFormatter(String locale) {
+    if (numberingSystem case final system?) {
+      if (!_unicodeType.hasMatch(system))
+        throw ArgumentError.value(
+          system,
+          'numberingSystem',
+          'Expected a Unicode locale type.',
+        );
+    }
     final min = minimumFractionDigits, max = maximumFractionDigits;
     if (min != null && (min < 0 || max != null && min > max) ||
         max != null && max < 0) {
@@ -104,6 +116,8 @@ class NumberInputFormat {
   }
 }
 
+final _unicodeType = RegExp(r'^[a-zA-Z0-9]{3,8}(?:-[a-zA-Z0-9]{3,8})*$');
+
 // Each formatter stays private because NumberFormat exposes mutable digit limits.
 typedef _FormatKey = (
   String,
@@ -111,6 +125,7 @@ typedef _FormatKey = (
   NumberCompactDisplay?,
   String?,
   NumberUnitDisplay,
+  String?,
   String?,
   String?,
   int?,
@@ -179,7 +194,11 @@ final class LocaleNumberFormatter {
     final a = formatToParts(start), b = formatToParts(end);
     if (!const bool.fromEnvironment('dart.library.js_interop') &&
         _options.runtimeType == NumberInputFormat)
-      return numberRangeParts(a, b, _locale);
+      return numberRangeParts(
+        a,
+        b,
+        NativeNumberSymbols.of(_locale, _options.numberingSystem),
+      );
     return [
       for (final part in a) numberRangePart(part, 'startRange'),
       (type: 'literal', value: '–', source: 'shared'),
@@ -259,6 +278,8 @@ PlatformNumberFormat? _displayFormatter(
     locale == null || locale.isEmpty ? Intl.getCurrentLocale() : locale,
     {
       'style': options.style.name,
+      if (options.numberingSystem != null)
+        'numberingSystem': options.numberingSystem!,
       if (options.style == NumberInputStyle.unit) ...{
         'unit': options.unit!,
         'unitDisplay': options.unitDisplay.name,
@@ -281,7 +302,7 @@ PlatformNumberFormat? _displayFormatter(
   final language = locale ?? formatter.locale;
   final symbols = const bool.fromEnvironment('dart.library.js_interop')
       ? null
-      : NativeNumberSymbols.of(language);
+      : NativeNumberSymbols.of(language, options.numberingSystem);
   final compactFormat = compact == null
       ? null
       : _compactFormatter(compact, formatter, locale, options, max, symbols);
@@ -307,7 +328,7 @@ PlatformNumberFormat? _displayFormatter(
       options.currency!.toUpperCase(),
     );
     return _CurrencyFormat(
-      language,
+      symbols,
       options.currencySymbol,
       magnitude,
       currency,
@@ -420,7 +441,7 @@ class _AffixedFormat implements PlatformNumberFormat {
 // decides whether a range repeats the original symbol or shares it.
 class _CurrencyFormat extends _AffixedFormat {
   _CurrencyFormat(
-    this.locale,
+    this.symbols,
     this.symbol,
     List<NumberFormatPart> Function(num) magnitude,
     this.currency,
@@ -431,7 +452,7 @@ class _CurrencyFormat extends _AffixedFormat {
         specialTemplate: currency.template,
       );
   final CurrencyNumberSymbols currency;
-  final String locale;
+  final NativeNumberSymbols symbols;
   final String? symbol;
 
   @override
@@ -458,7 +479,7 @@ class _CurrencyFormat extends _AffixedFormat {
             ))
               numberRangePart(p, 'shared'),
           ]
-        : numberRangeParts(a, b, locale);
+        : numberRangeParts(a, b, symbols);
     if (symbol == null) return raw;
     return [
       for (final part in raw)
@@ -683,6 +704,7 @@ LocaleNumberFormatter numberFormatter({
     options.unitDisplay,
     options.currency,
     options.currencySymbol,
+    options.numberingSystem,
     options.minimumFractionDigits,
     options.maximumFractionDigits,
     options.grouping,

@@ -6,14 +6,16 @@ class NativeNumberSymbols {
   NativeNumberSymbols._(this._profile, this.system)
     : _digits = numberingDigits[system]!.runes.toList();
 
-  static final _cache = <String, NativeNumberSymbols>{};
-  static NativeNumberSymbols of(String locale) =>
-      _cache[locale] ??= _resolve(locale);
+  static final _cache = <(String, String?), NativeNumberSymbols>{};
+  static NativeNumberSymbols of(String locale, [String? option]) =>
+      _cache[(locale, option)] ??= _resolve(locale, option);
 
-  static NativeNumberSymbols _resolve(String locale) {
+  static NativeNumberSymbols _resolve(String locale, String? option) {
     final (fallback, common, variants) =
         numberLocaleData(numberingLocales, locale) ?? numberingLocales['en']!;
-    final requested = _system(locale);
+    final requested = numberingDigits.containsKey(option)
+        ? option
+        : _system(locale);
     final system = numberingDigits.containsKey(requested)
         ? requested!
         : fallback;

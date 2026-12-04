@@ -27,6 +27,95 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'custom group observation reads live names and rechecks member availability after approval',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final c = ToggleGroupController([], multiple: true);
+      tester.pumpComponent(
+        SdkPrimitive(
+          definition: toggleGroupPrimitive,
+          options: ToggleGroupOptions(controller: c),
+          observer: registry,
+          observationLabel: 'Format',
+          builder: (_) => const SdkDomPart(
+            slot: 'group',
+            tag: 'div',
+            id: 'format',
+            children: [
+              SdkToggle(
+                id: 'first',
+                value: 'a',
+                child: Component.fragment([
+                  SdkToggleIcon(child: Component.text('Decoration')),
+                  Component.text('Align'),
+                ]),
+              ),
+              SdkToggle(
+                id: 'second',
+                value: 'b',
+                child: Component.text('Bold'),
+              ),
+            ],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      final first = web.document.getElementById('first')!,
+          second = web.document.getElementById('second')!;
+      List<String> labels() => registry
+          .query(within: 'Format')
+          .single
+          .items
+          .map((item) => item.label)
+          .toList();
+      expect(labels(), ['Align', 'Bold']);
+      second.setAttribute('aria-label', 'Italic');
+      first.setAttribute('hidden', '');
+      expect(labels(), ['Italic']);
+      Future<AgentStatus> select(
+        String key, {
+        void Function()? approve,
+      }) async => (await registry.act(
+        [
+          AgentStep('Format', 'setValue', [
+            [key],
+          ]),
+        ],
+        allow: (_, _) {
+          approve?.call();
+          return true;
+        },
+      )).status;
+      expect(await select('a'), AgentStatus.refused);
+      expect(
+        await select(
+          'b',
+          approve: () => second.setAttribute('aria-disabled', 'true'),
+        ),
+        AgentStatus.refused,
+      );
+      expect(c.value, isEmpty);
+      first.removeAttribute('hidden');
+      second.removeAttribute('aria-disabled');
+      expect(await select('b'), AgentStatus.completed);
+      await pumpEventQueue();
+      web.document
+          .getElementById('format')!
+          .setAttribute('data-agent-secret', '');
+      expect(registry.snapshot().single.state, {'value': '[redacted]'});
+      expect(
+        await select(
+          'a',
+          approve: () => second.setAttribute('aria-disabled', 'true'),
+        ),
+        AgentStatus.refused,
+      );
+      second.removeAttribute('aria-disabled');
+      expect(await select('a'), AgentStatus.completed);
+    },
+  );
+
+  testClient(
     'separately authored toggles join their group, rove in DOM order and release membership',
     (tester) async {
       final c = ToggleGroupController([], multiple: true);

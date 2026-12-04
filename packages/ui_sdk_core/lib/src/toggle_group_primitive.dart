@@ -165,6 +165,7 @@ class ToggleGroupApi {
         member._owner = null;
       }
       _members.clear();
+      renderedItems = null;
     });
   }
 
@@ -225,6 +226,49 @@ class ToggleGroupApi {
         renderedOrder: controller._itemOrder,
       );
 
+  /// Renderer names and availability are sampled for each observation or action.
+  /// A null label omits a hidden member from the list of choices.
+  Iterable<({String key, String? label, bool disabled})> Function()?
+  renderedItems;
+
+  Iterable<AgentItem> _choices() sync* {
+    final declared = {for (final item in controller.items) item.value: item};
+    if (renderedItems case final read?) {
+      for (final entry in read()) {
+        final item = declared.remove(entry.key);
+        if (item == null || entry.label == null) continue;
+        yield AgentItem(
+          entry.key,
+          entry.label!.isEmpty ? item.label : entry.label!,
+          disabled: disabled || item.disabled || entry.disabled,
+        );
+      }
+    }
+    for (final item in declared.values) {
+      // A renderer can supply an ordinary controller without composing Toggle children.
+      if (renderedItems != null &&
+          _members.any((member) => member._item.value == item.value))
+        continue;
+      yield AgentItem(
+        item.value,
+        item.label,
+        disabled: disabled || item.disabled,
+      );
+    }
+  }
+
+  Set<String> _blockedItems() {
+    final entries = renderedItems?.call();
+    if (entries == null) return {};
+    final missing = _members.map((member) => member._item.value).toSet();
+    final disabled = <String>{};
+    for (final entry in entries) {
+      missing.remove(entry.key);
+      if (entry.disabled) disabled.add(entry.key);
+    }
+    return disabled..addAll(missing);
+  }
+
   ToggleGroupItemBinding registerItem(
     ToggleItem item, {
     void Function()? focus,
@@ -278,18 +322,20 @@ final toggleGroupPrimitive =
       api: ToggleGroupApi._,
       observedKey: 'value',
       restore: (api, value) =>
-          !api.disabled && api.controller._setAgentValue(value),
-      agentActions: (_, api) =>
-          api.disabled ? const {} : api.controller._agentActions(),
-      agentItems: (_, api) => api.controller.items.map(
-        (item) => AgentItem(
-          item.value,
-          item.label,
-          disabled: api.disabled || item.disabled,
-        ),
-      ),
+          !api.disabled &&
+          api.controller._setAgentValue(
+            value,
+            itemDisabled: api._blockedItems().contains,
+          ),
+      agentActions: (_, api) => api.disabled
+          ? const {}
+          : api.controller._agentActions(
+              itemDisabled: api._blockedItems().contains,
+            ),
+      agentItems: (_, api) => api._choices(),
       secretOptions: (options) => options.controller?.secret == true,
       canReplaceSecretSelection: (api) =>
+          api._blockedItems().isEmpty &&
           !api.controller.items.any((item) => item.disabled),
       parts: (context, api) => (
         group: PrimitiveSlot<void, ToggleGroupState>(

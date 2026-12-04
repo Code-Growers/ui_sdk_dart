@@ -15,7 +15,7 @@ List<BoundDomPart> elements<O, S>(
 ) => _elementReaders[context]?.call(slot) ?? const [];
 
 extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
-  List<String> _toggleOrder(ToggleGroupApi group) {
+  Map<web.HTMLElement, String> _toggleNodes(ToggleGroupApi group) {
     final members = <web.HTMLElement, String>{};
     void collect(Element element) {
       if (element is StatefulElement && element.state is _PrimitiveState) {
@@ -41,7 +41,32 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     }
 
     context.visitChildElements(collect);
-    return [for (final node in _inDocumentOrder(members)) members[node]!];
+    return members;
+  }
+
+  void _bindToggleGroup(ToggleGroupApi api) {
+    api.bindItemOrder(() {
+      final nodes = _toggleNodes(api);
+      return [for (final el in _inDocumentOrder(nodes)) nodes[el]!];
+    });
+    api.renderedItems = () sync* {
+      final nodes = _toggleNodes(api);
+      final root = elements(instance.context, 'group').firstOrNull?.el;
+      final secret =
+          component.secret || api.controller.secret || observationSecret(root);
+      for (final node in _inDocumentOrder(nodes)) {
+        final visible = visibleObservationChoice(node, includeSecret: secret);
+        yield (
+          key: nodes[node]!,
+          label: visible ? nativeAccessibleName(node) : null,
+          disabled:
+              !visible ||
+              disabledObservationChoice(node) ||
+              node.hasAttribute('data-disabled'),
+        );
+      }
+    };
+    _bindRenderedRoot(slot: 'group');
   }
 
   void _bindAccordion(AccordionApi api) {

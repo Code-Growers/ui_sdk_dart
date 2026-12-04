@@ -12,6 +12,9 @@ import 'fieldset_state.dart' show ancestorFieldsets, disabledByFieldset;
 import 'dom_tree.dart' show DomObservationPosition, composedClosest;
 import 'observation_names.dart'
     show
+        disabledObservationChoice,
+        visibleObservationChoice,
+        nativeAccessibleName,
         nativeObservationRow,
         nativeObservationSections,
         observationSecret,
@@ -105,8 +108,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       if (instance.api case AccordionApi api) {
         _bindAccordion(api);
       } else if (instance.api case ToggleGroupApi api) {
-        api.bindItemOrder(() => _toggleOrder(api));
-        _bindRenderedRoot(slot: 'group');
+        _bindToggleGroup(api);
       } else if (instance.api case CollapsibleApi api) {
         final owner = instance.context;
         api.focusRenderedTrigger = () =>

@@ -145,31 +145,56 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         focusFirst: () => focusPart('trigger'),
       );
     } else if (instance.api case ToggleGroupApi api) {
-      api.bindItemOrder(() {
-        final keys = <String>[];
-        void collect(Element element) {
-          if (element is StatefulElement && element.state is _PrimitiveState) {
-            final child = (element.state as _PrimitiveState).instance;
-            if (child.api is ToggleGroupApi) return;
-            if (child.api case ToggleApi toggle) {
-              final options = child.context.options as ToggleOptions;
-              if (options.group == api && toggle.groupValue != null)
-                keys.add(toggle.groupValue!);
-              return;
-            }
-          }
-          element.visitChildElements(collect);
+      api.bindItemOrder(() => _toggleMembers(api).map((entry) => entry.key));
+      api.renderedItems = () sync* {
+        for (final entry in _toggleMembers(api)) {
+          final details = entry.hidden
+              ? null
+              : mountedChoiceDetails(
+                  entry.element,
+                  exclude: (widget) => widget is SdkPrimitive,
+                );
+          yield (
+            key: entry.key,
+            label: details?.label,
+            disabled: details == null || details.disabled,
+          );
         }
-
-        context.visitChildElements(collect);
-        return keys;
-      });
+      };
     } else if (instance.api case CollapsibleApi api) {
       api.focusRenderedTrigger = () => focusPart('trigger');
     } else if (instance.api case ToggleApi api) {
       api.focusRenderedRoot = () => focusPart('root');
     }
     instance.context.addListener(refresh);
+  }
+
+  List<({String key, Element element, bool hidden})> _toggleMembers(
+    ToggleGroupApi group,
+  ) {
+    final members = <({String key, Element element, bool hidden})>[];
+    void collect(Element element, bool hidden) {
+      hidden = hidden || excludesObservedChoice(element.widget);
+      if (element is StatefulElement && element.state is _PrimitiveState) {
+        final child = (element.state as _PrimitiveState).instance;
+        if (child.api is ToggleGroupApi) return;
+        if (child.api case ToggleApi toggle) {
+          final options = child.context.options as ToggleOptions;
+          if (options.group == group && toggle.groupValue != null) {
+            members.add((
+              key: toggle.groupValue!,
+              element: element,
+              hidden: hidden,
+            ));
+          }
+          return;
+        }
+      }
+      element.visitChildElements((child) => collect(child, hidden));
+    }
+
+    context.visitChildElements((child) => collect(child, false));
+    return members;
   }
 
   List<({Element element, Map<String, Object?> props})> renderedParts(

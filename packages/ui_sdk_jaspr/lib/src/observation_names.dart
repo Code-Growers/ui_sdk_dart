@@ -256,9 +256,13 @@ String? popupObservationRow(
   return name.isEmpty ? null : name.substring(0, name.length.clamp(0, 200));
 }
 
-bool visibleObservationChoice(web.HTMLElement node) {
-  const excluded =
-      '$_privateNameSource, [inert], [hidden], [aria-hidden=true], [data-ending-style]';
+bool visibleObservationChoice(
+  web.HTMLElement node, {
+  bool includeSecret = false,
+}) {
+  final marks = includeSecret ? '[data-agent-hidden]' : _privateNameSource;
+  final excluded =
+      '$marks, [inert], [hidden], [aria-hidden=true], [data-ending-style]';
   if (composedClosest(node, excluded) != null) return false;
   final style = web.window.getComputedStyle(node);
   if (style.display != 'contents') {

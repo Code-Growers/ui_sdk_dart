@@ -7,6 +7,78 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a custom group observes current visible semantic labels and disabled children',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final c = ToggleGroupController([], multiple: true);
+      Future<void> render(bool hide, bool disabled) => tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkPrimitive(
+            definition: toggleGroupPrimitive,
+            options: ToggleGroupOptions(controller: c),
+            observer: registry,
+            observationLabel: 'Format',
+            builder: (_) => Row(
+              children: [
+                ExcludeSemantics(
+                  excluding: hide,
+                  child: const SdkToggle(
+                    value: 'a',
+                    child: Row(
+                      children: [
+                        SdkToggleIcon(child: Text('Decoration')),
+                        Text('Align'),
+                      ],
+                    ),
+                  ),
+                ),
+                SdkToggle(
+                  value: 'b',
+                  disabled: disabled,
+                  child: Text(hide ? 'Italic' : 'Bold'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await render(false, false);
+      await tester.pumpAndSettle();
+      List<String> labels() => registry
+          .query(within: 'Format')
+          .single
+          .items
+          .map((i) => i.label)
+          .toList();
+      expect(labels(), ['Align', 'Bold']);
+      await render(true, true);
+      await tester.pumpAndSettle();
+      expect(labels(), ['Italic']);
+      expect(
+        registry.query(within: 'Format').single.items.single.disabled,
+        true,
+      );
+      for (final key in ['a', 'b']) {
+        expect(
+          (await registry.act([
+            AgentStep('Format', 'toggle', [key]),
+          ])).status,
+          AgentStatus.refused,
+        );
+      }
+      await render(false, false);
+      await tester.pumpAndSettle();
+      expect(
+        (await registry.act([
+          AgentStep('Format', 'toggle', ['a']),
+        ])).status,
+        AgentStatus.completed,
+      );
+    },
+  );
+
+  testWidgets(
     'separately composed toggles follow selection and keyboard focus across reordering',
     (tester) async {
       final c = ToggleGroupController([], multiple: true);

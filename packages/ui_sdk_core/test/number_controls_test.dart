@@ -4,6 +4,27 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('compact unit labels agree with the rounded full quantity', () {
+    const days = NumberInputFormat(
+      style: NumberInputStyle.unit,
+      unit: 'day',
+      unitDisplay: NumberUnitDisplay.long,
+      compactDisplay: NumberCompactDisplay.short,
+    );
+    final english = numberFormatter(locale: 'en', options: days);
+    expect(english.format(1000), '1K days');
+    final russian = numberFormatter(locale: 'ru', options: days);
+    String word(num value) => russian.formatToParts(value).last.value;
+    expect(word(1000), 'дней');
+    expect(word(1001), 'день');
+    expect(word(1001.5), 'дня');
+    expect(english.formatRangeToParts(1000, 1000).last, (
+      type: 'unit',
+      value: 'days',
+      source: 'shared',
+    ));
+  });
+
   test(
     'large unit values retain the locale’s distinct numeric plural operands',
     () {

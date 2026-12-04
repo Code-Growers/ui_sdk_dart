@@ -1,5 +1,3 @@
-import 'package:intl/intl.dart';
-
 import 'number_format_platform.dart';
 import 'numbering_system.dart';
 import 'number_unit_data.dart';
@@ -19,6 +17,7 @@ class UnitNumberFormat implements PlatformNumberFormat {
     required String unit,
     required int width,
     required this.numberParts,
+    this.compactUnitMagnitude,
   }) : row =
            unitWidths[(numberLocaleData(unitLocales, locale) ??
                unitLocales['en']!)[width]],
@@ -27,6 +26,7 @@ class UnitNumberFormat implements PlatformNumberFormat {
   final String locale;
   final NativeNumberSymbols symbols;
   final List<NumberFormatPart> Function(num) numberParts;
+  final String Function(num)? compactUnitMagnitude;
   final List<int> row;
   final List<String> units;
 
@@ -78,22 +78,22 @@ class UnitNumberFormat implements PlatformNumberFormat {
 
   int _plural(List<NumberFormatPart> number, num value) {
     if (!value.isFinite) return 0;
-    final integer = StringBuffer(), fraction = StringBuffer();
-    var compact = false;
-    for (final part in number) {
-      if (part.type == 'compact') compact = true;
-      if (part.type != 'integer' && part.type != 'fraction') continue;
-      final buffer = part.type == 'integer' ? integer : fraction;
-      buffer.write(symbols.ascii(part.value));
+    String whole, tail;
+    if (compactUnitMagnitude case final magnitude?) {
+      // The unit name agrees with the full quantity before compact scaling.
+      final digits = magnitude(value).split('.');
+      whole = digits.first;
+      tail = digits.length == 1 ? '' : digits.last;
+    } else {
+      final integer = StringBuffer(), fraction = StringBuffer();
+      for (final part in number) {
+        if (part.type != 'integer' && part.type != 'fraction') continue;
+        final buffer = part.type == 'integer' ? integer : fraction;
+        buffer.write(symbols.ascii(part.value));
+      }
+      whole = integer.toString();
+      tail = fraction.toString();
     }
-    final tail = fraction.toString();
-    final whole = integer.isEmpty ? '1' : integer.toString();
-    // In a compact label, the omitted power of ten is CLDR operand e.
-    final exponent = compact
-        ? (NumberFormat.numberOfIntegerDigits(value.abs()) -
-                  whole.replaceFirst(RegExp(r'^0+(?=[0-9])'), '').length)
-              .clamp(0, 309)
-        : 0;
     return numberCardinalForm(
       numberLocaleData(numberCardinalRules, locale),
       double.parse(tail.isEmpty ? whole : '$whole.$tail'),
@@ -103,7 +103,7 @@ class UnitNumberFormat implements PlatformNumberFormat {
       tail.length,
       _fractionOperand(tail),
       _fractionOperand(tail, trim: true),
-      exponent,
+      0,
     );
   }
 

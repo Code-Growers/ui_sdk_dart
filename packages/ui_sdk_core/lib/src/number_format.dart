@@ -381,6 +381,31 @@ PlatformNumberFormat? _displayFormatter(
     unit: options.unit!,
     width: options.unitDisplay.index,
     numberParts: signed.parts,
+    compactUnitMagnitude: compact == null
+        ? null
+        : (value) => _compactUnitMagnitude(value, options, max),
+  );
+}
+
+String _compactUnitMagnitude(
+  num value,
+  NumberInputFormat options,
+  int? maximum,
+) {
+  final minimum = options.minimumFractionDigits;
+  if (maximum == null && minimum == null) {
+    // Default compact rounding keeps at least two significant digits and all
+    // integer digits. The unit is selected before the compact scaling.
+    final exponent = int.parse(value.toStringAsExponential().split('e').last);
+    maximum = math.max(0, 1 - exponent);
+  }
+  return fixedNumberMagnitude(
+    value,
+    0,
+    minimum ?? 0,
+    maximum ?? math.max(3, minimum!),
+    stripIfInteger:
+        options.trailingZeroDisplay == NumberTrailingZeroDisplay.stripIfInteger,
   );
 }
 

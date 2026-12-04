@@ -39,7 +39,13 @@ void showStepPrecision(NumberFormat format, double step) {
 /// Formats an unsigned magnitude from the shortest decimal representation.
 /// Applying the percent scale and half-up rounding to digits avoids both
 /// binary rounding errors and overflow at Intl's 100-fraction-digit limit.
-String fixedNumberMagnitude(num value, int scale, int minimum, int maximum) {
+String fixedNumberMagnitude(
+  num value,
+  int scale,
+  int minimum,
+  int maximum, {
+  bool stripIfInteger = false,
+}) {
   final scientific =
       (value.isNegative ? value.toString().substring(1) : value.toString())
           .split('e');
@@ -71,6 +77,8 @@ String fixedNumberMagnitude(num value, int scale, int minimum, int maximum) {
     }
   }
   integer = integer.replaceFirst(RegExp(r'^0+(?=[0-9])'), '');
-  fraction = fraction.replaceFirst(RegExp(r'0+$'), '').padRight(minimum, '0');
+  fraction = fraction.replaceFirst(RegExp(r'0+$'), '');
+  if (fraction.isNotEmpty || !stripIfInteger)
+    fraction = fraction.padRight(minimum, '0');
   return fraction.isEmpty ? integer : '$integer.$fraction';
 }

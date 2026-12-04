@@ -38,4 +38,46 @@ void main() {
       expect(tracker.velocity(130), 1);
     },
   );
+  test('window, capacity, speed cap and staleness apply independently', () {
+    final capped = PointerVelocity(
+      horizon: 30,
+      staleAfter: 5,
+      maxSpeed: 2,
+      capacity: 3,
+    );
+    for (var i = 0; i < 10; i++) capped.add(i * 10.0, i * 50.0);
+    expect(capped.velocity(95), 2);
+    expect(capped.velocity(95.1), 0);
+    capped.add(102, 480);
+    capped.add(130, 488);
+    expect(capped.velocity(130), closeTo(8 / 28, 1e-10));
+    capped.reset();
+    expect(capped.velocity(130), 0);
+    for (final capacity in [0, 1]) {
+      final tracker = PointerVelocity(capacity: capacity)
+        ..add(0, 0)
+        ..add(10, 100);
+      expect(tracker.velocity(10), 0);
+    }
+    expect(() => PointerVelocity(horizon: -1), throwsArgumentError);
+  });
+
+  test(
+    'a least squares fit returns an unclamped slope for the chosen samples',
+    () {
+      expect(
+        leastSquaresVelocity(
+          [0, 1, 2, 3, 4, 5],
+          [100, 1, 4, 9, 16, 0],
+          start: 1,
+          end: 5,
+        ),
+        closeTo(8, 1e-8),
+      );
+      expect(leastSquaresVelocity([18, 19], [3, 15]), 12);
+      expect(leastSquaresVelocity([1, 1, 1, 1], [0, 2, 3, 4]), 0);
+      expect(leastSquaresVelocity([], []), 0);
+      expect(() => leastSquaresVelocity([0, 1], [0]), throwsRangeError);
+    },
+  );
 }

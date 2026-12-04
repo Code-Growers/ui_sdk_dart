@@ -1,14 +1,11 @@
 import 'dart:async';
 
+import 'package:ui_sdk_core/ui_sdk_core.dart' show PanelOpening;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 import 'findable.dart';
 import 'presence.dart';
-
-/// Mount skips entrance keyframes on the first frame. Instant openings, such
-/// as a find-in-page match, settle immediately. Animate plays the entrance.
-enum PanelOpening { mount, instant, animate }
 
 /// Connects a DOM panel to its owner's visibility, measurements and lifecycle.
 class PanelBinding {

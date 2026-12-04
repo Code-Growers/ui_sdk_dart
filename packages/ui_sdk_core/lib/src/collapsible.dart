@@ -3,6 +3,17 @@ import 'primitive.dart';
 
 enum DisclosureReason { triggerPress, findInPage, imperative }
 
+/// Mount skips entrance keyframes. A search match opens immediately.
+enum PanelOpening { mount, instant, animate }
+
+class CollapsiblePanelProps {
+  const CollapsiblePanelProps({
+    this.keepMounted = false,
+    this.hiddenUntilFound = false,
+  });
+  final bool keepMounted, hiddenUntilFound;
+}
+
 class CollapsibleOptions {
   const CollapsibleOptions({
     this.open,
@@ -11,9 +22,11 @@ class CollapsibleOptions {
     this.onChange,
     this.controller,
     this.onFocus,
+    this.onOpenChangeComplete,
   });
   final CollapsibleController? controller;
   final void Function()? onFocus;
+  final void Function(bool open)? onOpenChangeComplete;
   final bool? open;
   final bool defaultOpen, disabled;
   final void Function(ValueChange<bool, DisclosureReason>)? onChange;
@@ -22,10 +35,16 @@ class CollapsibleOptions {
 class CollapsibleController {
   CollapsibleApi? _api;
   bool get isOpen => _api?.isOpen ?? false;
-  bool setOpen(bool value) => _api?.setOpen(value) ?? false;
-  bool open() => setOpen(true);
-  bool close() => setOpen(false);
-  bool toggle() => _api?.setOpen(!isOpen) ?? false;
+  bool setOpen(
+    bool value, {
+    DisclosureReason reason = DisclosureReason.imperative,
+  }) => _api?.setOpen(value, reason: reason) ?? false;
+  bool open({DisclosureReason reason = DisclosureReason.imperative}) =>
+      setOpen(true, reason: reason);
+  bool close({DisclosureReason reason = DisclosureReason.imperative}) =>
+      setOpen(false, reason: reason);
+  bool toggle({DisclosureReason reason = DisclosureReason.imperative}) =>
+      _api?.toggle(reason: reason) ?? false;
   void focus() => _api?.focus();
 }
 
@@ -39,12 +58,61 @@ class CollapsibleApi {
       attached?._api = this;
     }
 
+    _context.watch((open) => open, (open) {
+      final recent = _requestTime?.elapsedMilliseconds;
+      final matched =
+          recent != null &&
+          recent < 100 &&
+          _reason == DisclosureReason.findInPage;
+      _opening = !open
+          ? PanelOpening.mount
+          : matched
+          ? PanelOpening.instant
+          : PanelOpening.animate;
+      _requestTime = null;
+      _exiting = !open && _panels > 0;
+    });
     bind(_context.options);
     _context.onOptions(bind);
     _context.onDispose(() {
       if (attached?._api == this) attached?._api = null;
     });
   }
+  int _panels = 0;
+  bool _registered = false, _exiting = false;
+  PanelOpening _opening = PanelOpening.mount;
+  DisclosureReason? _reason;
+  Stopwatch? _requestTime;
+
+  /// Call when an authored panel mounts and use the returned cleanup on removal.
+  void Function() registerPanel() {
+    if (!_context.mounted) return () {};
+    _registered = true;
+    if (++_panels == 1) _context.notifyListeners();
+    var attached = true;
+    return () {
+      if (!attached || !_context.mounted) return;
+      attached = false;
+      if (--_panels == 0) {
+        _exiting = false;
+        _context.notifyListeners();
+      }
+    };
+  }
+
+  /// Releases the mounted panel once its exit animation finishes.
+  void exited() {
+    if (!_exiting || !_context.mounted) return;
+    _exiting = false;
+    _context.notifyListeners();
+  }
+
+  void settled(bool open) {
+    if (!_context.mounted || open != isOpen) return;
+    _opening = PanelOpening.mount;
+    _context.options.onOpenChangeComplete?.call(open);
+  }
+
   bool get isOpen => _context.state;
   void focus() => _context.options.onFocus?.call();
   final PrimitiveContext<CollapsibleOptions, bool> _context;
@@ -53,22 +121,52 @@ class CollapsibleApi {
     DisclosureReason reason = DisclosureReason.imperative,
   }) {
     final options = _context.options;
-    if (options.disabled && reason == DisclosureReason.triggerPress)
-      return false;
-    return _context.change(
+    if (!_context.mounted || next == isOpen) return false;
+    _reason = reason;
+    final request = _requestTime = Stopwatch()..start();
+    final changed = _context.change(
       next,
       reason,
       controlled: options.open != null,
       onChange: options.onChange,
     );
+    if (!changed && identical(_requestTime, request)) _requestTime = null;
+    return changed;
   }
 
+  bool open({DisclosureReason reason = DisclosureReason.imperative}) =>
+      setOpen(true, reason: reason);
+  bool close({DisclosureReason reason = DisclosureReason.imperative}) =>
+      setOpen(false, reason: reason);
+  bool toggle({DisclosureReason reason = DisclosureReason.imperative}) =>
+      setOpen(!isOpen, reason: reason);
+  bool reveal() => open(reason: DisclosureReason.findInPage);
+
   bool press() =>
-      setOpen(!_context.state, reason: DisclosureReason.triggerPress);
+      !_context.options.disabled &&
+      toggle(reason: DisclosureReason.triggerPress);
 }
 
 typedef CollapsibleRoot = ({bool open, bool disabled, bool Function() press});
-typedef CollapsibleParts = ({PrimitiveSlot<void, CollapsibleRoot> root});
+typedef CollapsibleTrigger = ({
+  bool open,
+  bool disabled,
+  bool panelPresent,
+  bool Function() press,
+});
+typedef CollapsiblePanel = ({
+  bool open,
+  bool disabled,
+  bool present,
+  bool exiting,
+  PanelOpening opening,
+  bool Function() reveal,
+});
+typedef CollapsibleParts = ({
+  PrimitiveSlot<void, CollapsibleRoot> root,
+  PrimitiveSlot<void, CollapsibleTrigger> trigger,
+  PrimitiveSlot<CollapsiblePanelProps, CollapsiblePanel> panel,
+});
 final collapsiblePrimitive =
     PrimitiveDefinition<
       CollapsibleOptions,
@@ -98,6 +196,28 @@ final collapsiblePrimitive =
             open: context.state,
             disabled: context.options.disabled,
             press: api.press,
+          ),
+        ),
+        trigger: PrimitiveSlot<void, CollapsibleTrigger>(
+          (_) => (
+            open: context.state,
+            disabled: context.options.disabled,
+            panelPresent: api._registered ? api._panels > 0 : context.state,
+            press: api.press,
+          ),
+        ),
+        panel: PrimitiveSlot<CollapsiblePanelProps, CollapsiblePanel>(
+          (props) => (
+            open: context.state,
+            disabled: context.options.disabled,
+            present:
+                context.state ||
+                api._exiting ||
+                props.keepMounted ||
+                props.hiddenUntilFound,
+            exiting: api._exiting,
+            opening: api._opening,
+            reveal: api.reveal,
           ),
         ),
       ),

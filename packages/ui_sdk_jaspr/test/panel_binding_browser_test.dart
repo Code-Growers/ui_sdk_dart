@@ -118,6 +118,55 @@ void main() {
     },
   );
 
+  test(
+    'a custom collapsible binds its public slots through search and exit',
+    () async {
+      final instance = collapsiblePrimitive.create(
+        CollapsibleOptions(onOpenChangeComplete: settled.add),
+      );
+      final detach = instance.api.registerPanel();
+      CollapsiblePanel slot() => instance.parts.panel.resolve(
+        const CollapsiblePanelProps(hiddenUntilFound: true),
+      );
+      unbind = bindPanel(
+        panel,
+        PanelBinding(
+          size: (el, height, width) => el.style.setProperty('--height', height),
+          isOpen: () => slot().open,
+          isExiting: () => slot().exiting,
+          isFindable: () => true,
+          opening: () => slot().opening,
+          reveal: (_) => slot().reveal(),
+          trigger: () => trigger,
+          subscribe: (callback) {
+            instance.context.addListener(callback);
+            return () => instance.context.removeListener(callback);
+          },
+          settled: instance.api.settled,
+          exited: instance.api.exited,
+        ),
+      );
+      try {
+        expect(panel.getAttribute('hidden'), 'until-found');
+        panel.dispatchEvent(web.Event('beforematch'));
+        panel.removeAttribute('hidden');
+        expect(settled, [true]);
+        inside.focus();
+        expect(instance.parts.trigger.resolve(null).press(), isTrue);
+        await waitFor(() => settled.length == 2);
+        expect(settled, [true, false]);
+        expect(slot().exiting, isFalse);
+        expect(panel.getAttribute('hidden'), 'until-found');
+        expect(web.document.activeElement, trigger);
+      } finally {
+        unbind!();
+        unbind = null;
+        detach();
+        instance.dispose();
+      }
+    },
+  );
+
   test('an exit can unmount its binding before the settled callback', () {
     open = true;
     opening = PanelOpening.mount;

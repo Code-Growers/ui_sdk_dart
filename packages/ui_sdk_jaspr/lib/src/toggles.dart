@@ -127,6 +127,7 @@ class _Collapsible extends State<SdkCollapsible>
         defaultOpen: w.defaultOpen,
         disabled: fieldsetDisabled || (w.disabled ?? false),
         controller: w.controller,
+        onOpenChangeComplete: w.onOpenChangeComplete,
         onFocus: () => node.currentNode?.focus(),
         onChange: (change) {
           w.onChange?.call(change);
@@ -135,6 +136,13 @@ class _Collapsible extends State<SdkCollapsible>
       ),
       builder: (instance) {
         final root = instance.parts.root.resolve(null);
+        final trigger = instance.parts.trigger.resolve(null);
+        final panel = instance.parts.panel.resolve(
+          CollapsiblePanelProps(
+            keepMounted: w.keepMounted,
+            hiddenUntilFound: w.hiddenUntilFound,
+          ),
+        );
         final attrs = {
           if (root.open) 'data-open': '' else 'data-closed': '',
           if (root.disabled) 'data-disabled': '',
@@ -146,29 +154,26 @@ class _Collapsible extends State<SdkCollapsible>
               id: w.id,
               slot: 'collapsible-panel',
               animateOnToggle: true,
-              open: root.open,
+              open: panel.open,
               keepMounted: w.keepMounted,
               hiddenUntilFound: w.hiddenUntilFound,
               attributes: {if (root.disabled) 'data-disabled': ''},
-              onComplete: w.onOpenChangeComplete,
+              onComplete: instance.api.settled,
               focusTrigger: () => node.currentNode?.focus(
                 web.FocusOptions(preventScroll: true),
               ),
-              onReveal: () => instance.api.setOpen(
-                true,
-                reason: DisclosureReason.findInPage,
-              ),
+              onReveal: panel.reveal,
               triggerBuilder: (present) => button(
                 key: node,
                 type: ButtonType.button,
                 attributes: {
                   ...attrs,
                   'data-slot': 'collapsible-trigger',
-                  'aria-expanded': '${root.open}',
+                  'aria-expanded': '${trigger.open}',
                   if (present) 'aria-controls': w.id,
                   if (root.disabled) 'aria-disabled': 'true',
                 },
-                onClick: root.press,
+                onClick: trigger.press,
                 [w.trigger],
               ),
               builder: () => w.content,

@@ -121,6 +121,7 @@ class _Collapsible extends State<SdkCollapsible> {
         defaultOpen: w.defaultOpen,
         disabled: SdkFieldSet.disabledOf(context) || (w.disabled ?? false),
         controller: w.controller,
+        onOpenChangeComplete: w.onOpenChangeComplete,
         onFocus: node.requestFocus,
         onChange: (change) {
           w.onChange?.call(change);
@@ -128,23 +129,26 @@ class _Collapsible extends State<SdkCollapsible> {
         },
       ),
       builder: (instance) {
-        final root = instance.parts.root.resolve(null);
+        final trigger = instance.parts.trigger.resolve(null);
+        final panel = instance.parts.panel.resolve(
+          CollapsiblePanelProps(keepMounted: w.keepMounted),
+        );
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             SdkActionControl(
               focusNode: node,
               button: true,
-              expanded: root.open,
+              expanded: trigger.open,
               focusableWhenDisabled: true,
-              activate: root.disabled ? null : root.press,
+              activate: trigger.disabled ? null : trigger.press,
               child: w.trigger,
             ),
             DisclosurePanel(
-              open: root.open,
+              open: panel.open,
               keepMounted: w.keepMounted,
               duration: w.duration,
-              onComplete: w.onOpenChangeComplete,
+              onComplete: instance.api.settled,
               focusTrigger: node.requestFocus,
               builder: (_) => w.content,
             ),

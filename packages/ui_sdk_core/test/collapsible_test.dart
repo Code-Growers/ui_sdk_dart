@@ -31,4 +31,93 @@ void main() {
       expect(second.open(), false);
     },
   );
+
+  test('custom slots keep the closing panel present until exit completes', () {
+    final completions = <bool>[];
+    final reasons = <DisclosureReason>[];
+    final controller = CollapsibleController();
+    final instance = collapsiblePrimitive.create(
+      CollapsibleOptions(
+        controller: controller,
+        onChange: (change) => reasons.add(change.reason),
+        onOpenChangeComplete: completions.add,
+      ),
+    );
+    addTearDown(instance.dispose);
+    CollapsibleTrigger trigger() => instance.parts.trigger.resolve(null);
+    CollapsiblePanel panel([
+      CollapsiblePanelProps props = const CollapsiblePanelProps(),
+    ]) => instance.parts.panel.resolve(props);
+    expect(trigger().panelPresent, isFalse);
+    expect(panel().present, isFalse);
+    expect(
+      panel(const CollapsiblePanelProps(keepMounted: true)).present,
+      isTrue,
+    );
+    expect(
+      panel(const CollapsiblePanelProps(hiddenUntilFound: true)).present,
+      isTrue,
+    );
+    expect(trigger().press(), isTrue);
+    expect(panel().opening, PanelOpening.animate);
+    final detach = instance.api.registerPanel();
+    instance.api.settled(true);
+    expect(panel().opening, PanelOpening.mount);
+    expect(controller.close(), isTrue);
+    expect(panel().exiting, isTrue);
+    expect(panel().present, isTrue);
+    expect(trigger().panelPresent, isTrue);
+    instance.api.settled(
+      true,
+    ); // A superseded opening cannot complete the close.
+    expect(completions, [true]);
+    instance.api.exited();
+    expect(panel().present, isFalse);
+    expect(trigger().panelPresent, isTrue);
+    detach();
+    detach();
+    expect(trigger().panelPresent, isFalse);
+    instance.api.settled(false);
+    expect(completions, [true, false]);
+    expect(reasons, [
+      DisclosureReason.triggerPress,
+      DisclosureReason.imperative,
+    ]);
+  });
+
+  test(
+    'only an accepted recent search request opens a controlled panel instantly',
+    () async {
+      bool veto = true;
+      final reasons = <DisclosureReason>[];
+      CollapsibleOptions options(bool open) => CollapsibleOptions(
+        open: open,
+        disabled: true,
+        onChange: (change) {
+          reasons.add(change.reason);
+          if (veto) change.cancel();
+        },
+      );
+      final instance = collapsiblePrimitive.create(options(false));
+      addTearDown(instance.dispose);
+      CollapsiblePanel panel() =>
+          instance.parts.panel.resolve(const CollapsiblePanelProps());
+      expect(instance.parts.trigger.resolve(null).press(), isFalse);
+      expect(panel().reveal(), isFalse);
+      instance.updateOptions(options(true));
+      expect(panel().opening, PanelOpening.animate);
+      instance.updateOptions(options(false));
+      veto = false;
+      expect(panel().reveal(), isTrue);
+      expect(panel().open, isFalse);
+      instance.updateOptions(options(true));
+      expect(panel().opening, PanelOpening.instant);
+      instance.updateOptions(options(false));
+      expect(panel().reveal(), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      instance.updateOptions(options(true));
+      expect(panel().opening, PanelOpening.animate);
+      expect(reasons, List.filled(3, DisclosureReason.findInPage));
+    },
+  );
 }

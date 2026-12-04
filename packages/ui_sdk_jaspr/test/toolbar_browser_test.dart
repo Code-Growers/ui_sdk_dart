@@ -10,6 +10,50 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'moving a mounted Toggle Group between fieldsets releases the old ancestry',
+    (tester) async {
+      final c = ToggleGroupController(const [ToggleItem('a', 'Align')]);
+      addTearDown(c.dispose);
+      tester.pumpComponent(
+        div([
+          div(id: 'plain', [
+            div(id: 'wrapper', [SdkToggleGroup(id: 'group', controller: c)]),
+          ]),
+          fieldset(id: 'locked', disabled: true, [div(id: 'body', [])]),
+          fieldset(id: 'other', [
+            legend(id: 'first-legend', []),
+            div(id: 'other-body', []),
+          ]),
+        ]),
+      );
+      await pumpEventQueue();
+      web.Element node(String id) => web.document.getElementById(id)!;
+      final wrapper = node('wrapper');
+      node('body').appendChild(wrapper);
+      await pumpEventQueue();
+      expect(c.toggle('a'), false);
+      expect(node('group').hasAttribute('data-disabled'), true);
+      node('other-body').appendChild(wrapper);
+      await pumpEventQueue();
+      expect(c.toggle('a'), true);
+      node('other').setAttribute('disabled', '');
+      await pumpEventQueue();
+      expect(c.toggle('a'), false);
+      node('first-legend').appendChild(wrapper);
+      await pumpEventQueue();
+      expect(c.toggle('a'), true);
+      wrapper.remove();
+      await pumpEventQueue();
+      node('body').appendChild(wrapper);
+      await pumpEventQueue();
+      expect(c.toggle('a'), false);
+      node('plain').appendChild(wrapper);
+      await pumpEventQueue();
+      expect(c.toggle('a'), true);
+    },
+  );
+
+  testClient(
     'Toggle Group controller respects the fieldset and its first legend',
     (tester) async {
       final c = ToggleGroupController(const [ToggleItem('a', 'Align')]);

@@ -72,49 +72,80 @@ mixin FieldsetState<T extends StatefulComponent> on State<T> {
     _writtenLegend = name;
   }
 
+  // Each parent watches its direct child on the path to the control. Moving
+  // a wrapper changes fieldset inheritance without changing the control.
+  final _path = <web.Node, web.Node>{};
+  final _fieldsets = <web.Element>{};
+  bool _waitingForMount = false;
+
+  void _changed(JSArray<web.MutationRecord> records) {
+    if (!mounted) return;
+    if (_waitingForMount && fieldsetControl?.isConnected == true) {
+      _bindFieldsets();
+      return;
+    }
+    for (final record in records.toDart) {
+      if (record.type == 'attributes' || _fieldsets.contains(record.target)) {
+        _bindFieldsets();
+        return;
+      }
+      final child = _path[record.target];
+      if (child == null) continue;
+      for (var i = 0; i < record.removedNodes.length; i++) {
+        if (record.removedNodes.item(i) == child) {
+          _bindFieldsets();
+          return;
+        }
+      }
+    }
+  }
+
   void _bindFieldsets() {
     if (!mounted) return;
     _observer?.disconnect();
+    _path.clear();
+    _fieldsets.clear();
     final control = fieldsetControl;
     if (control == null) return;
     refreshLegendName();
-    final ancestors = ancestorFieldsets(control).toList();
-    void check() {
-      final disabled = disabledByFieldset(control, ancestors);
-      if (mounted && fieldsetDisabled != disabled) {
-        setState(() => fieldsetDisabled = disabled);
-        onFieldsetDisabledChanged(disabled);
-      }
+    _fieldsets.addAll(ancestorFieldsets(control));
+    final observer = _observer ??= web.MutationObserver(_changed.toJS);
+    _waitingForMount = !control.isConnected;
+    if (_waitingForMount) {
+      final doc = control.ownerDocument;
+      if (doc != null)
+        observer.observe(
+          doc,
+          web.MutationObserverInit(childList: true, subtree: true),
+        );
     }
-
-    if (ancestors.isNotEmpty || useLegendName) {
-      final observer = _observer ??= web.MutationObserver(
-        (() {
-          refreshLegendName();
-          check();
-        }).toJS,
+    final moves = web.MutationObserverInit(childList: true);
+    final fieldsetChanges = web.MutationObserverInit(
+      childList: true,
+      attributeFilter: ['disabled'.toJS].toJS,
+    );
+    for (web.Node child = control; child.parentNode != null;) {
+      final parent = child.parentNode!;
+      _path[parent] = child;
+      observer.observe(
+        parent,
+        _fieldsets.contains(parent) ? fieldsetChanges : moves,
       );
-      if (useLegendName) {
-        observer.observe(
-          control,
-          web.MutationObserverInit(
-            attributes: true,
-            attributeFilter: ['aria-label'.toJS, 'aria-labelledby'.toJS].toJS,
-          ),
-        );
-      }
-      for (final set in ancestors) {
-        observer.observe(
-          set,
-          web.MutationObserverInit(
-            attributes: true,
-            attributeFilter: ['disabled'.toJS].toJS,
-            childList: true,
-          ),
-        );
-      }
+      child = parent;
     }
-    check();
+    if (useLegendName) {
+      observer.observe(
+        control,
+        web.MutationObserverInit(
+          attributeFilter: ['aria-label'.toJS, 'aria-labelledby'.toJS].toJS,
+        ),
+      );
+    }
+    final disabled = disabledByFieldset(control, _fieldsets);
+    if (fieldsetDisabled != disabled) {
+      setState(() => fieldsetDisabled = disabled);
+      onFieldsetDisabledChanged(disabled);
+    }
   }
 
   @override

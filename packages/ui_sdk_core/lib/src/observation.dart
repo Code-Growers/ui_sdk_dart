@@ -1,3 +1,4 @@
+import 'observed_value.dart';
 import 'dart:async';
 import 'change_source.dart';
 export 'change_source.dart'
@@ -673,7 +674,7 @@ class ObservedControl {
       if (state == null || !state.containsKey(key))
         return AgentStatus.unavailable;
       final value = state[key];
-      if (_sameObservedValue(value, expected)) return AgentStatus.completed;
+      if (sameObservedValue(value, expected)) return AgentStatus.completed;
       if (key == 'value' && expected is String) {
         final items = _items?.call() ?? const [];
         if (items.any(
@@ -960,18 +961,6 @@ class ButtonObservationBinding with ObservationPlacement {
   }
 }
 
-bool _sameObservedValue(Object? a, Object? b) {
-  if (a is Map && b is Map)
-    return a.length == b.length &&
-        a.entries.every(
-          (e) => b.containsKey(e.key) && _sameObservedValue(e.value, b[e.key]),
-        );
-  if (a is List && b is List)
-    return a.length == b.length &&
-        a.indexed.every((pair) => _sameObservedValue(pair.$2, b[pair.$1]));
-  return a == b;
-}
-
 /// Exposes the mounted renderer's value through its ordinary controller.
 /// List-valued getters may allocate a fresh immutable copy on every read.
 class ValueObservationBinding<T> with ObservationPlacement {
@@ -1059,7 +1048,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
           final normalized = normalize(value);
           // History holds committed values. A label that now identifies another
           // choice must never substitute for the recorded value during undo.
-          if (restoring && !_sameObservedValue(value, normalized)) return false;
+          if (restoring && !sameObservedValue(value, normalized)) return false;
           value = normalized;
         } on FormatException {
           return false;
@@ -1081,8 +1070,8 @@ class ValueObservationBinding<T> with ObservationPlacement {
       }
       if (value is! T) return false;
       try {
-        return _sameObservedValue(_read(), value) ||
-            _write(value) && _sameObservedValue(_read(), value);
+        return sameObservedValue(_read(), value) ||
+            _write(value) && sameObservedValue(_read(), value);
       } on ArgumentError {
         return false;
       }
@@ -1117,7 +1106,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
             },
       restore: (field, expected, value) =>
           field == key &&
-          _sameObservedValue(_read(), expected) &&
+          sameObservedValue(_read(), expected) &&
           set(value, restoring: true),
     );
     controller.addListener(_changed);
@@ -1125,7 +1114,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
 
   void _changed() {
     final value = _read(), before = _previous;
-    if (_sameObservedValue(value, before)) return;
+    if (sameObservedValue(value, before)) return;
     _previous = value;
     _entry?.change(_identity!.$4, before, value, 'change');
   }
@@ -1238,7 +1227,7 @@ Future<StagedChanges> stageChanges(
             final state = control._read?.call();
             return state != null &&
                 state.containsKey(key) &&
-                _sameObservedValue(state[key], change.value);
+                sameObservedValue(state[key], change.value);
           },
         ) ==
         AgentStatus.completed;

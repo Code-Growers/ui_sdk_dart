@@ -57,7 +57,10 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     api.bindFocusHandler(focus, focusFirst: focusFirst, itemOrder: () => order);
   }
 
-  void _bindRenderedRoot({void Function(List<BoundDomPart>)? onItems}) {
+  void _bindRenderedRoot({
+    String slot = 'root',
+    void Function(List<BoundDomPart>)? onItems,
+  }) {
     final owner = instance.context;
     late final web.MutationObserver observer;
     void sync() {
@@ -79,7 +82,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
 
       final root = (context as Element).slot.target?.renderObject.node;
       final boundRoot =
-          elements(owner, 'root').firstOrNull?.el ??
+          elements(owner, slot).firstOrNull?.el ??
           (root != null && root.isA<web.Element>()
               ? root as web.Element
               : null);

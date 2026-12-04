@@ -2,6 +2,93 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('typed group follows replacement, fieldset state and disposal', () {
+    final a = ToggleGroupController(
+      const [ToggleItem('a', 'Align')],
+      initial: ['a'],
+    );
+    final b = ToggleGroupController(
+      const [ToggleItem('b', 'Bold')],
+      multiple: true,
+      vertical: true,
+    );
+    final instance = toggleGroupPrimitive.create(
+      ToggleGroupOptions(controller: a),
+    );
+    final api = instance.api;
+    ToggleGroupState group() => instance.parts.group.resolve(null);
+    expect(group(), (
+      value: a.value,
+      multiple: false,
+      disabled: false,
+      orientation: ToggleGroupOrientation.horizontal,
+    ));
+    instance.context.setFormDisabled(true);
+    expect(a.toggle('a'), false);
+    expect(api.toggle('a'), false);
+    expect(api.setValue([]), true);
+    instance.updateOptions(ToggleGroupOptions(controller: b));
+    expect(a.hasListeners, false);
+    expect(a.toggle('a'), true);
+    expect(b.toggle('b'), false);
+    expect(group().disabled, true);
+    expect(group().multiple, true);
+    expect(group().orientation, ToggleGroupOrientation.vertical);
+    instance.context.setFormDisabled(false);
+    expect(b.toggle('b'), true);
+    expect(group().value, ['b']);
+    instance.dispose();
+    expect(b.hasListeners, false);
+    expect(api.toggle('b'), false);
+    expect(api.setValue([]), false);
+    expect(b.toggle('b'), true);
+    a.dispose();
+    b.dispose();
+  });
+
+  test(
+    'typed group agent actions share vetoes, keep secrets and restore list history',
+    () async {
+      final registry = ObservationRegistry();
+      final history = SdkHistory(registry);
+      addTearDown(history.dispose);
+      final c = ToggleGroupController([
+        ToggleItem('a', 'Align'),
+        ToggleItem('v', 'Veto', onChange: (c) => c.cancel()),
+      ]);
+      final instance = toggleGroupPrimitive.create(
+        ToggleGroupOptions(controller: c),
+        observer: registry,
+        label: 'Format',
+      );
+      addTearDown(instance.dispose);
+      Future<AgentStatus> toggle(String id) async => (await registry.act([
+        AgentStep('Format', 'toggle', [id]),
+      ])).status;
+      expect(await toggle('v'), AgentStatus.refused);
+      expect(await toggle('a'), AgentStatus.completed);
+      expect(registry.snapshot().single.state, {
+        'value': ['a'],
+      });
+      expect(history.seek(0), true);
+      expect(instance.api.value, isEmpty);
+      final secret = ToggleGroupController(const [
+        ToggleItem('private', 'Private', disabled: true),
+      ], secret: true);
+      instance.updateOptions(ToggleGroupOptions(controller: secret));
+      expect(registry.snapshot().single.state, {'value': '[redacted]'});
+      expect(await toggle('private'), AgentStatus.unavailable);
+      expect(
+        (await registry.act([
+          AgentStep('Format', 'setValue', [
+            ['private'],
+          ]),
+        ])).status,
+        AgentStatus.refused,
+      );
+    },
+  );
+
   test(
     'group controller toggles known values and single selection uses the first requested key',
     () {

@@ -1,6 +1,7 @@
 import 'controller.dart';
 import 'primitive_schema.dart';
 import 'observation.dart';
+import 'observed_value.dart';
 
 typedef PrimitivePartProps = ({
   Map<String, Object?> own,
@@ -125,6 +126,8 @@ class PrimitiveDefinition<O, S, A, P> {
     this.restore,
     this.agentActions,
     this.agentItems,
+    this.secretOptions,
+    this.canReplaceSecretSelection,
     this.bindings,
     this.keyOf,
     PrimitiveSchema? schema,
@@ -138,6 +141,8 @@ class PrimitiveDefinition<O, S, A, P> {
   final String Function(A api, Object? value)? keyOf;
   final Map<String, AgentMethod> Function(O options, A api)? agentActions;
   final Iterable<AgentItem> Function(O options, A api)? agentItems;
+  final bool Function(O options)? secretOptions;
+  final bool Function(A api)? canReplaceSecretSelection;
   final String? observedKey;
   final bool Function(A api, S value)? restore;
   final S Function(O options) initial;
@@ -407,7 +412,12 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
       resolvePosition: currentPosition,
       resolveSections: currentSections,
       resolveRow: currentRow,
-      resolveSecret: isInSecretScope,
+      resolveSecret: () =>
+          isInSecretScope() ||
+          definition.secretOptions?.call(context.options) == true,
+      canReplaceSecretSelection: definition.canReplaceSecretSelection == null
+          ? null
+          : () => definition.canReplaceSecretSelection!(api),
       hidden: isInHiddenScope,
       resolveLabel: () => label ?? resolveRenderedLabel?.call(),
       label: label,
@@ -421,11 +431,11 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
       restore: (key, expected, value) {
         if (key != definition.observedKey ||
             value is! S ||
-            context.state != expected)
+            !sameObservedValue(context.state, expected))
           return false;
-        return context.state == value ||
+        return sameObservedValue(context.state, value) ||
             definition.restore?.call(api, value) == true &&
-                context.state == value;
+                sameObservedValue(context.state, value);
       },
     );
   }

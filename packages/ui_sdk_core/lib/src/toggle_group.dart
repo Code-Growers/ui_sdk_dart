@@ -3,8 +3,12 @@ import 'change_request.dart';
 import 'change_source.dart';
 import 'observation.dart';
 import 'controller.dart';
+import 'primitive.dart';
+import 'primitive_schema.dart';
 import 'toolbar.dart';
 import 'toggle_primitive.dart';
+
+part 'toggle_group_primitive.dart';
 
 enum ToggleGroupReason { itemPress, imperative }
 
@@ -140,28 +144,6 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
     bool Function()? resolveSecret,
     bool Function(String)? itemDisabled,
   }) {
-    bool lockedItem(ToggleItem i) =>
-        i.disabled || itemDisabled?.call(i.value) == true;
-    bool setAgentValue(List<String> next) {
-      final ids = next.toSet();
-      if (ids.length != next.length ||
-          (!multiple && ids.length > 1) ||
-          (!multiple && !deselectable && ids.isEmpty) ||
-          !ids.every((id) => items.any((item) => item.value == id)) ||
-          items.any(
-            (item) =>
-                lockedItem(item) &&
-                ids.contains(item.value) != pressed(item.value),
-          )) {
-        return false;
-      }
-      final ordered = _ordered(next);
-      bool applied() =>
-          ordered.length == value.length &&
-          ordered.indexed.every((entry) => entry.$2 == value[entry.$1]);
-      return applied() || _setValue(ordered, notifyItems: true) && applied();
-    }
-
     binding.bind(
       registry,
       this,
@@ -171,28 +153,60 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
       resolveLabel: resolveLabel,
       resolveSections: resolveSections,
       resolveSecret: () => secret || resolveSecret?.call() == true,
-      canReplaceSecretSelection: () => !items.any(lockedItem),
+      canReplaceSecretSelection: () =>
+          !items.any((i) => i.disabled || itemDisabled?.call(i.value) == true),
       action: 'setValue',
       read: () => value,
-      write: setAgentValue,
+      write: (next) => _setAgentValue(next, itemDisabled: itemDisabled),
       locked: () => disabled || (inheritedDisabled?.call() ?? false),
-      extraActions: () => {
-        'setValue': (args) {
-          final keys = args.length == 1 ? agentStringList(args.single) : null;
-          return keys != null && setAgentValue(keys);
-        },
-        'toggle': (args) {
-          if (args.length != 1 || args.single is! String) return false;
-          final key = args.single as String, next = !pressed(key);
-          if (!items.any((item) => item.value == key)) return false;
-          return setAgentValue([
-            if (multiple) ...value.where((id) => id != key),
-            if (next) key,
-          ]);
-        },
-      },
+      extraActions: () => _agentActions(itemDisabled: itemDisabled),
     );
   }
+
+  bool _sameValue(List<String> next) =>
+      next.length == value.length &&
+      next.indexed.every((entry) => entry.$2 == value[entry.$1]);
+
+  bool _setAgentValue(
+    List<String> next, {
+    bool Function(String)? itemDisabled,
+  }) {
+    bool lockedItem(ToggleItem i) =>
+        i.disabled || itemDisabled?.call(i.value) == true;
+    final ids = next.toSet();
+    if (ids.length != next.length ||
+        (!multiple && ids.length > 1) ||
+        (!multiple && !deselectable && ids.isEmpty) ||
+        !ids.every((id) => items.any((item) => item.value == id)) ||
+        items.any(
+          (item) =>
+              lockedItem(item) &&
+              ids.contains(item.value) != pressed(item.value),
+        )) {
+      return false;
+    }
+    final ordered = _ordered(next);
+    return _sameValue(ordered) ||
+        _setValue(ordered, notifyItems: true) && _sameValue(ordered);
+  }
+
+  Map<String, AgentMethod> _agentActions({
+    bool Function(String)? itemDisabled,
+  }) => {
+    'setValue': (args) {
+      final keys = args.length == 1 ? agentStringList(args.single) : null;
+      return keys != null && _setAgentValue(keys, itemDisabled: itemDisabled);
+    },
+    'toggle': (args) {
+      if (args.length != 1 || args.single is! String) return false;
+      final key = args.single as String, next = !pressed(key);
+      if (!items.any((item) => item.value == key)) return false;
+      return _setAgentValue([
+        if (multiple) ...value.where((id) => id != key),
+        if (next) key,
+      ], itemDisabled: itemDisabled);
+    },
+  };
 
   final _request = ChangeRequest();
   void sync(Iterable<String> next) => _request.sync(() {
@@ -228,9 +242,7 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
         currentChangeSource == ChangeSource.agent)
       return false;
     final ordered = _ordered(next);
-    if (ordered.length == value.length &&
-        ordered.indexed.every((e) => e.$2 == value[e.$1]))
-      return false;
+    if (_sameValue(ordered)) return false;
     final change = ToggleGroupChange(ordered, reason, event: event);
     final itemReason = reason == ToggleGroupReason.itemPress
         ? PressReason.press

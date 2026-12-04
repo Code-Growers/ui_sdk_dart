@@ -26,6 +26,61 @@ class _Trigger extends StatelessComponent {
 }
 
 void main() {
+  testClient(
+    'portalled typed toggle group inherits the fieldset around its group slot',
+    (tester) async {
+      final c = ToggleGroupController(const [ToggleItem('a', 'Align')]);
+      tester.pumpComponent(
+        Component.element(
+          tag: 'main',
+          children: [
+            const Component.element(
+              tag: 'fieldset',
+              attributes: {'disabled': ''},
+              children: [
+                Component.element(tag: 'legend', id: 'exempt'),
+                Component.element(tag: 'div', id: 'inside'),
+              ],
+            ),
+            SdkPrimitive(
+              definition: toggleGroupPrimitive,
+              options: ToggleGroupOptions(controller: c),
+              builder: (instance) {
+                final group = instance.parts.group.resolve(null);
+                return SdkPortal(
+                  container: '#inside',
+                  child: SdkDomPart(
+                    slot: 'group',
+                    tag: 'section',
+                    id: 'typed',
+                    attributes: {
+                      'role': 'group',
+                      'aria-label': 'Format',
+                      if (group.disabled) 'data-disabled': '',
+                      'data-value': group.value.join(','),
+                    },
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final group = web.document.getElementById('typed')!;
+      expect(group.hasAttribute('data-disabled'), true);
+      expect(c.toggle('a'), false);
+      web.document
+          .getElementById('exempt')!
+          .appendChild(web.document.getElementById('inside')!);
+      await pumpEventQueue();
+      expect(group.hasAttribute('data-disabled'), false);
+      expect(c.toggle('a'), true);
+      await pumpEventQueue();
+      expect(group.getAttribute('data-value'), 'a');
+    },
+  );
+
   testClient('toggle icons keep a stable authored slot and follow direction', (
     tester,
   ) async {

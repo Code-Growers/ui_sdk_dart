@@ -232,6 +232,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
 
   void syncFieldset() {
     if (instance.api is AccordionApi ||
+        instance.api is ToggleGroupApi ||
         instance.api is CollapsibleApi ||
         instance.api is ToggleApi) {
       instance.context.setFormDisabled(SdkFieldSet.disabledOf(context));

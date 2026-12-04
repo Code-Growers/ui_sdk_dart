@@ -74,11 +74,18 @@ class _AccordionState extends State<SdkAccordion>
     );
   }
 
+  void Function()? releaseForm;
+  void attachController() {
+    controller.addFocusHandler(focusItem, itemOrder: kIsWeb ? itemOrder : null);
+    if (kIsWeb)
+      releaseForm = controller.bindFormDisabled(() => fieldsetDisabled);
+  }
+
   @override
   void initState() {
     super.initState();
     if (kIsWeb) input.attach();
-    controller.addFocusHandler(focusItem, itemOrder: kIsWeb ? itemOrder : null);
+    attachController();
   }
 
   @override
@@ -86,15 +93,14 @@ class _AccordionState extends State<SdkAccordion>
     super.didUpdateComponent(old);
     if (old.controller != controller) {
       old.controller.removeFocusHandler(focusItem);
-      controller.addFocusHandler(
-        focusItem,
-        itemOrder: kIsWeb ? itemOrder : null,
-      );
+      releaseForm?.call();
+      attachController();
     }
   }
 
   @override
   void dispose() {
+    releaseForm?.call();
     controller.removeFocusHandler(focusItem);
     if (kIsWeb) input.dispose();
     super.dispose();

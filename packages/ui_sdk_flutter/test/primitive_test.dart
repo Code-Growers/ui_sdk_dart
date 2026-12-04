@@ -16,6 +16,56 @@ class _Trigger extends StatelessWidget {
 
 void main() {
   testWidgets(
+    'fieldset changes reach custom slots and built-in Accordion controllers',
+    (tester) async {
+      final builtIn = AccordionController(['built-in'], multiple: true);
+      final custom = AccordionController(['custom'], multiple: true);
+      late AccordionTrigger trigger;
+      Future<void> render(bool disabled) => tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkFieldSet(
+            legend: 'Sections',
+            disabled: disabled,
+            children: [
+              SdkAccordion(
+                controller: builtIn,
+                triggerBuilder: (key, _) => Text(key),
+                panelBuilder: Text.new,
+              ),
+              SdkPrimitive(
+                definition: accordionPrimitive,
+                options: AccordionOptions(controller: custom),
+                builder: (instance) {
+                  trigger = instance.parts.trigger.resolve(
+                    const AccordionTriggerProps('custom'),
+                  );
+                  return Text(trigger.disabled ? 'Disabled' : 'Enabled');
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+      await render(true);
+      expect(find.text('Disabled'), findsOneWidget);
+      expect(trigger.press(), false);
+      expect(builtIn.openAll(), false);
+      expect(custom.openAll(), false);
+      expect(custom.open('custom'), true);
+      expect(custom.closeAll(), false);
+      await render(false);
+      expect(find.text('Enabled'), findsOneWidget);
+      expect(trigger.press(), true);
+      expect(builtIn.openAll(), true);
+      await render(true);
+      await tester.pumpWidget(const SizedBox());
+      expect(builtIn.closeAll(), true);
+      expect(custom.openAll(), true);
+    },
+  );
+
+  testWidgets(
     'composed accordion parts inherit the item value and track the controller',
     (tester) async {
       final sections = AccordionController([]);

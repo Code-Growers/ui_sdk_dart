@@ -225,7 +225,7 @@ void main() {
   testClient(
     'accordion respects per-trigger disabling, inherited state, mounted panels and imperative focus',
     (tester) async {
-      final c = AccordionController(['a', 'b']);
+      final c = AccordionController(['a', 'b'], multiple: true);
       tester.pumpComponent(
         fieldset(id: 'set', [
           SdkAccordion(
@@ -260,7 +260,12 @@ void main() {
       await pumpEventQueue();
       expect(b.getAttribute('aria-disabled'), 'true');
       b.click();
+      expect(c.openAll(), false);
+      expect(c.closeAll(), false);
       expect(c.value, ['a']);
+      web.document.getElementById('set')!.removeAttribute('disabled');
+      await pumpEventQueue();
+      expect(c.openAll(), true);
     },
   );
 }

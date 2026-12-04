@@ -38,10 +38,23 @@ class _AccordionState extends State<SdkAccordion> {
   final nodes = <String, FocusNode>{};
   AccordionController get controller => widget.controller;
   void focusItem(String value) => nodes[value]?.requestFocus();
+  late void Function() releaseForm;
+  bool fieldsetDisabled = false;
+  void attachController() {
+    controller.addFocusHandler(focusItem);
+    releaseForm = controller.bindFormDisabled(() => fieldsetDisabled);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    fieldsetDisabled = SdkFieldSet.disabledOf(context);
+  }
+
   @override
   void initState() {
     super.initState();
-    controller.addFocusHandler(focusItem);
+    attachController();
   }
 
   @override
@@ -49,7 +62,8 @@ class _AccordionState extends State<SdkAccordion> {
     super.didUpdateWidget(old);
     if (old.controller != controller) {
       old.controller.removeFocusHandler(focusItem);
-      controller.addFocusHandler(focusItem);
+      releaseForm();
+      attachController();
       for (final key in nodes.keys.toList()) {
         if (!controller.items.contains(key)) nodes.remove(key)!.dispose();
       }
@@ -58,6 +72,7 @@ class _AccordionState extends State<SdkAccordion> {
 
   @override
   void dispose() {
+    releaseForm();
     controller.removeFocusHandler(focusItem);
     for (final node in nodes.values) {
       node.dispose();
@@ -118,7 +133,7 @@ class _AccordionState extends State<SdkAccordion> {
         disabled:
             controller.isDisabled(value) ||
             widget.triggerDisabled?.call(value) == true ||
-            SdkFieldSet.disabledOf(context),
+            fieldsetDisabled,
       );
     }
   }
@@ -130,15 +145,12 @@ class _AccordionState extends State<SdkAccordion> {
       binding,
       registry,
       choices: observedSections,
-      locked: () => controller.disabled || SdkFieldSet.disabledOf(context),
+      locked: () => controller.disabled || fieldsetDisabled,
       label: widget.observationLabel,
     ),
     builder: () => Column(
       mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final v in controller.items)
-          item(v, SdkFieldSet.disabledOf(context)),
-      ],
+      children: [for (final v in controller.items) item(v, fieldsetDisabled)],
     ),
   );
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+import 'field.dart' show SdkFieldSet;
+
 class _WidgetObservationPosition implements ObservationPosition {
   _WidgetObservationPosition(this.path);
   final List<Element> path;
@@ -138,6 +140,12 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     instance.context.addListener(refresh);
   }
 
+  void syncFieldset() {
+    if (instance.api case AccordionApi api) {
+      api.setFormDisabled(SdkFieldSet.disabledOf(context));
+    }
+  }
+
   ObservationRegistry? inheritedRegistry;
   void bindObserver() => instance.setObserver(
     widget.observer ?? inheritedRegistry,
@@ -149,6 +157,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    syncFieldset();
     inheritedRegistry = SdkObservationScope.of(context, placement: instance);
     bindObserver();
   }
@@ -171,6 +180,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     if (old.definition != widget.definition) {
       detach();
       attach();
+      syncFieldset();
       inheritedRegistry = SdkObservationScope.of(context, placement: instance);
       bindObserver();
     } else {

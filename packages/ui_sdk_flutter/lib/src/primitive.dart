@@ -202,6 +202,11 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
             renderedParts('root').map((part) => part.props['value'] as String),
       );
       api.bindFocusHandler((value) => focusPart('root', value));
+    } else if (instance.api case TabsApi api) {
+      api.bindItemOrder(
+        () => renderedParts('tab').map((part) => part.props['value'] as String),
+      );
+      api.bindFocusHandler((value) => focusPart('tab', value));
     } else if (instance.api case CheckApi api) {
       api.bindFocusHandler(() => focusPart('root'));
     } else if (instance.api case CollapsibleApi api) {

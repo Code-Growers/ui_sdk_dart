@@ -80,6 +80,7 @@ export "src/date_input.dart";
 export "src/rating.dart";
 export "src/radio.dart";
 export "src/radio_group_primitive.dart";
+export "src/tabs_primitive.dart";
 export "src/slider.dart";
 export "src/gauge.dart";
 export "src/toggle.dart";

@@ -162,6 +162,22 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     _bindRenderedRoot();
   }
 
+  void _bindTabs(TabsApi api) {
+    final owner = instance.context;
+    web.HTMLElement? tab(String value) => elements(
+      owner,
+      'tab',
+    ).where((part) => part.key == value).firstOrNull?.el;
+    api.bindItemOrder(() => elements(owner, 'tab').map((part) => part.key));
+    api.bindFocusHandler((value) => tab(value)?.focus());
+    api.bindItemLabels((value) {
+      final el = tab(value);
+      if (el == null) return null;
+      final label = nativeAccessibleName(el);
+      return label.isEmpty ? null : label;
+    });
+  }
+
   void _bindCheckboxGroup(CheckboxGroupApi api) {
     final owner = instance.context;
     web.HTMLInputElement? input() {

@@ -27,9 +27,8 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     }
 
     void focusFirst() => elements(owner, 'trigger').firstOrNull?.el.focus();
-    var controller = api.controller;
     api.renderedChoices = () => observedAccordionTriggers(
-      controller,
+      api.controller,
       elements(owner, 'trigger').map(
         (part) => (
           key: part.key,
@@ -55,19 +54,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
         });
       },
     );
-    void attach() => controller.addFocusHandler(
-      focus,
-      focusFirst: focusFirst,
-      itemOrder: () => order,
-    );
-    attach();
-    owner.onOptions((_) {
-      if (identical(controller, api.controller)) return;
-      controller.removeFocusHandler(focus);
-      controller = api.controller;
-      attach();
-    });
-    owner.onDispose(() => controller.removeFocusHandler(focus));
+    api.bindFocusHandler(focus, focusFirst: focusFirst, itemOrder: () => order);
   }
 
   void _bindRenderedRoot({void Function(List<BoundDomPart>)? onItems}) {

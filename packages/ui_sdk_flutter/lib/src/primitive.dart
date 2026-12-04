@@ -140,46 +140,88 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     );
     if (instance.api case AccordionApi api) {
       api.renderedChoices = () => accordionChoices(api);
+      api.bindFocusHandler(focusTrigger, focusFirst: focusTrigger);
+    } else if (instance.api case CollapsibleApi api) {
+      api.focusRenderedTrigger = focusTrigger;
     }
     instance.context.addListener(refresh);
   }
 
-  List<AgentItem> accordionChoices(AccordionApi api) {
-    final result = <AgentItem>[];
-    final available = api.controller.items.toSet();
+  List<({Element element, Map<String, Object?> props})> renderedParts(
+    String slot, {
+    bool observed = false,
+  }) {
+    final parts = <({Element element, Map<String, Object?> props})>[];
     void collect(Element element) {
       final child = element.widget;
-      if (child is SdkPrimitive || excludesObservedChoice(child)) return;
+      if (child is SdkPrimitive ||
+          child is Offstage && child.offstage ||
+          observed && excludesObservedChoice(child))
+        return;
       if (child is SdkPrimitivePart &&
-          child.slot == 'trigger' &&
+          child.slot == slot &&
           element is StatefulElement) {
         final props = (element.state as _PrimitivePartState).renderedProps;
-        final key = props?['value'];
-        if (key is String && available.contains(key)) {
-          final details = mountedChoiceDetails(
-            element,
-            exclude: (widget) => widget is SdkPrimitive,
-          );
-          if (details != null) {
-            available.remove(key);
-            result.add(
-              AgentItem(
-                key,
-                details.label.isEmpty ? key : details.label,
-                disabled:
-                    api.disabled ||
-                    api.controller.isDisabled(key) ||
-                    props?['disabled'] == true ||
-                    details.disabled,
-              ),
-            );
-          }
-        }
+        if (props != null) parts.add((element: element, props: props));
       }
       element.visitChildElements(collect);
     }
 
     context.visitChildElements(collect);
+    return parts;
+  }
+
+  void focusTrigger([String? key]) {
+    for (final part in renderedParts('trigger')) {
+      if (key != null && part.props['value'] != key) continue;
+      final outside = Focus.maybeOf(part.element, createDependency: false);
+      FocusNode? target;
+      void collect(Element element) {
+        final child = element.widget;
+        if (target != null ||
+            child is SdkPrimitive ||
+            child is Offstage && child.offstage)
+          return;
+        final node = Focus.maybeOf(element, createDependency: false);
+        if (node != null && node != outside && node.canRequestFocus) {
+          target = node;
+          return;
+        }
+        element.visitChildElements(collect);
+      }
+
+      part.element.visitChildElements(collect);
+      if (target != null) {
+        target!.requestFocus();
+        return;
+      }
+    }
+  }
+
+  List<AgentItem> accordionChoices(AccordionApi api) {
+    final result = <AgentItem>[];
+    final available = api.controller.items.toSet();
+    for (final part in renderedParts('trigger', observed: true)) {
+      final key = part.props['value'];
+      if (key is! String || !available.contains(key)) continue;
+      final details = mountedChoiceDetails(
+        part.element,
+        exclude: (widget) => widget is SdkPrimitive,
+      );
+      if (details == null) continue;
+      available.remove(key);
+      result.add(
+        AgentItem(
+          key,
+          details.label.isEmpty ? key : details.label,
+          disabled:
+              api.disabled ||
+              api.controller.isDisabled(key) ||
+              part.props['disabled'] == true ||
+              details.disabled,
+        ),
+      );
+    }
     return result;
   }
 

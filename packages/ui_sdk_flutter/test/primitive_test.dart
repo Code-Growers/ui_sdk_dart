@@ -16,6 +16,101 @@ class _Trigger extends StatelessWidget {
 
 void main() {
   testWidgets(
+    'custom disclosure controllers focus mounted triggers in widget order',
+    (tester) async {
+      final a = FocusNode(),
+          b = FocusNode(),
+          single = FocusNode(),
+          outside = FocusNode();
+      final nested = FocusNode(), hidden = FocusNode();
+      final collapse = CollapsibleController();
+      final first = AccordionController([
+        'absent',
+        'a',
+        'b',
+        'nested',
+        'hidden',
+      ]);
+      final replacement = AccordionController(first.items);
+      addTearDown(() {
+        for (final node in [a, b, single, nested, hidden, outside]) {
+          node.dispose();
+        }
+      });
+      Widget trigger(String key, FocusNode node) => SdkPrimitivePart(
+        key: ValueKey(key),
+        slot: 'trigger',
+        properties: {'value': key},
+        builder: (_) => Focus(focusNode: node, child: Text(key)),
+      );
+      Future<void> render(
+        AccordionController accordion, {
+        bool swapped = false,
+      }) => tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Column(
+            children: [
+              Focus(focusNode: outside, child: const Text('Outside')),
+              SdkPrimitive(
+                definition: accordionPrimitive,
+                options: AccordionOptions(controller: accordion),
+                builder: (_) => Column(
+                  children: [
+                    Offstage(child: trigger('hidden', hidden)),
+                    SdkPrimitive(
+                      definition: accordionPrimitive,
+                      options: const AccordionOptions.declarative(),
+                      builder: (_) => trigger('nested', nested),
+                    ),
+                    if (!swapped) trigger('a', a),
+                    trigger('b', b),
+                    if (swapped) trigger('a', a),
+                  ],
+                ),
+              ),
+              SdkPrimitive(
+                definition: collapsiblePrimitive,
+                options: CollapsibleOptions(controller: collapse),
+                builder: (_) => SdkPrimitivePart(
+                  slot: 'trigger',
+                  builder: (_) =>
+                      Focus(focusNode: single, child: const Text('Details')),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await render(first);
+      first.focus();
+      await tester.pump();
+      expect(a.hasPrimaryFocus, true);
+      collapse.focus();
+      await tester.pump();
+      expect(single.hasPrimaryFocus, true);
+      first.focus('b');
+      await tester.pump();
+      expect(b.hasPrimaryFocus, true);
+      await render(replacement, swapped: true);
+      outside.requestFocus();
+      await tester.pump();
+      first.focus('b');
+      replacement.focus('hidden');
+      replacement.focus('nested');
+      await tester.pump();
+      expect(outside.hasPrimaryFocus, true);
+      replacement.focus();
+      await tester.pump();
+      expect(b.hasPrimaryFocus, true);
+      await tester.pumpWidget(const SizedBox());
+      replacement.focus();
+      collapse.focus();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'a custom Collapsible follows fieldset and explicit disabled state',
     (tester) async {
       final controller = CollapsibleController();

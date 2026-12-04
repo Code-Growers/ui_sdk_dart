@@ -227,6 +227,29 @@ class AccordionApi {
     if (_context.mounted) controller.focus(key);
   }
 
+  /// Keeps the renderer focus binding attached when the owner replaces its controller.
+  void bindFocusHandler(
+    void Function(String) focus, {
+    void Function()? focusFirst,
+    Iterable<String> Function()? itemOrder,
+  }) {
+    if (!_context.mounted) return;
+    var bound = controller;
+    void attach() => bound.addFocusHandler(
+      focus,
+      focusFirst: focusFirst,
+      itemOrder: itemOrder,
+    );
+    attach();
+    _context.onOptions((_) {
+      if (identical(bound, controller)) return;
+      bound.removeFocusHandler(focus);
+      bound = controller;
+      attach();
+    });
+    _context.onDispose(() => bound.removeFocusHandler(focus));
+  }
+
   bool setValue(
     Iterable<String> next, {
     AccordionReason reason = AccordionReason.imperative,

@@ -55,6 +55,9 @@ async function verify() {
       window.searchEvents.push({id:event.target.id, trusted:event.isTrusted});
     }, true);
   `);
+  const disabledTrigger = "document.getElementById('sections-data-trigger')";
+  assert.equal(await contents.executeJavaScript(`${disabledTrigger}.getAttribute('aria-disabled')`), 'true');
+  await contents.executeJavaScript(`${disabledTrigger}.click()`);
   for (const [component, id, first, second] of [
     ['accordion', 'sections-data-panel', 'Maple receipts', 'cedar invoices'],
     ['collapsible', 'details', 'Copper inventory', 'tin inventory'],

@@ -99,7 +99,7 @@ class AccordionController with ControllerNotifications {
     String item, {
     AccordionReason reason = AccordionReason.imperative,
   }) {
-    if (isOpen(item) || isDisabled(item)) return false;
+    if (isOpen(item) || !items.contains(item)) return false;
     return setValue([if (multiple) ...value, item], reason: reason);
   }
 
@@ -107,7 +107,7 @@ class AccordionController with ControllerNotifications {
     String item, {
     AccordionReason reason = AccordionReason.imperative,
   }) {
-    if (!isOpen(item) || !canToggle(item)) return false;
+    if (!isOpen(item) || (!multiple && !collapsible)) return false;
     return setValue(value.where((v) => v != item), reason: reason);
   }
 

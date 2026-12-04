@@ -27,6 +27,35 @@ void main() {
     expect(seen, ['a=false', 'b=true', 'b']);
     expect(c.value, ['b']);
   });
+  test(
+    'disabled triggers leave item controllers and find in page available',
+    () {
+      for (final groupDisabled in [false, true]) {
+        final accordion = AccordionController(
+          ['item'],
+          disabled: groupDisabled,
+          disabledItems: groupDisabled ? {} : {'item'},
+        );
+        expect(accordion.canToggle('item'), isFalse);
+        expect(
+          accordion.open('item', reason: AccordionReason.findInPage),
+          isTrue,
+        );
+        expect(accordion.toggle('item'), isTrue);
+        expect(accordion.open('item'), isTrue);
+        expect(accordion.close('item'), isTrue);
+        expect(accordion.open('missing'), isFalse);
+      }
+      final locked = AccordionController(
+        ['item'],
+        initial: ['item'],
+        disabled: true,
+        collapsible: false,
+      );
+      expect(locked.close('item'), isFalse);
+      expect(locked.toggle('item'), isFalse);
+    },
+  );
   test('single expansion can require a section to stay open', () {
     final c = AccordionController(['one', 'two'], collapsible: false);
     expect(c.open('one'), isTrue);

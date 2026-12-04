@@ -9,6 +9,7 @@ void main() {
   final root = web.document.documentElement!;
   final sections = AccordionController(
     ['data', 'other'],
+    disabledItems: {'data'},
     onChange: (event) {
       root.setAttribute(
         'data-accordion-request',

@@ -2,6 +2,14 @@ import 'dart:math' as math;
 
 import 'package:intl/intl.dart';
 
+/// Resolves Dart intl's data for a language while retaining the complete
+/// locale separately for formatters that can apply its Unicode extensions.
+String numberDataLocale(String language) => Intl.verifiedLocale(
+  language.replaceAll('_', '-').split(RegExp('-[a-zA-Z0-9]-')).first,
+  NumberFormat.localeExists,
+  onFailure: (_) => 'en',
+)!;
+
 /// The fractional precision of the shortest decimal representation, including
 /// exponents. Whole numbers have zero fractional digits.
 int decimalsOf(double value) {

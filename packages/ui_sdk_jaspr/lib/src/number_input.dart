@@ -1,7 +1,7 @@
 import 'number_form_events.dart';
 import 'input_event.dart';
 import 'drag_session.dart';
-import 'dom_tree.dart' show pageLocale;
+import 'dom_tree.dart' show PageLocaleObserver;
 import 'fieldset_state.dart';
 import 'primitive.dart';
 import 'portal.dart';
@@ -78,10 +78,12 @@ class _NumberState extends State<SdkNumberInput>
     setState(() {});
   }
 
+  final localeObserver = PageLocaleObserver();
   void readLocaleAfterBuild() {
     context.binding.addPostFrameCallback(() {
-      final input = el;
-      if (mounted && input != null) c.setInheritedLocale(pageLocale(input));
+      if (mounted) {
+        localeObserver.bind(c.inheritsLocale ? el : null, c.setInheritedLocale);
+      }
     });
   }
 
@@ -143,6 +145,7 @@ class _NumberState extends State<SdkNumberInput>
   @override
   void dispose() {
     observation.dispose();
+    localeObserver.dispose();
     stopFormEvents?.call();
     if (kIsWeb) stepper.dispose();
     wheel?.cancel();

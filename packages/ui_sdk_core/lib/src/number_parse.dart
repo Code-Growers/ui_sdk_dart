@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import 'number_format.dart';
+import 'number_precision.dart';
 
 final _formatMarks = RegExp(r'[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]');
 final _minus = RegExp(r'[\u2212\u2012\u2013\ufe63\uff0d]');
@@ -85,7 +86,7 @@ class _OptionSymbols {
 final _optionSymbols = <(String, NumberInputFormat), _OptionSymbols>{};
 
 _OptionSymbols? _readOptions(NumberInputFormat? options, String? locale) {
-  if (options == null) return null;
+  if (options == null || options.runtimeType != NumberInputFormat) return null;
   final key = (locale ?? Intl.getCurrentLocale(), options);
   final cached = _optionSymbols[key];
   if (cached != null) return cached;
@@ -162,15 +163,9 @@ String? _normalize(
 }
 
 NumberFormat _parseFormatter(String? locale, NumberInputFormat? options) =>
-    options == null
-    ? NumberFormat.decimalPattern(locale)
-    : options.createFormatter(
-        Intl.verifiedLocale(
-          locale ?? Intl.getCurrentLocale(),
-          NumberFormat.localeExists,
-          onFailure: (_) => 'en',
-        )!,
-      );
+    (options ?? const NumberInputFormat()).createFormatter(
+      numberDataLocale(locale ?? Intl.getCurrentLocale()),
+    );
 
 /// Reads locale digits, grouping, decimal and sign characters, including those
 /// used in the supplied currency, percent or custom affix pattern.
@@ -184,7 +179,10 @@ double? parseNumber(
   final digits = _normalize(
     text,
     formatter,
-    _readOptions(options, locale ?? formatter.locale),
+    _readOptions(
+      options ?? (format == null ? const NumberInputFormat() : null),
+      locale ?? formatter.locale,
+    ),
     partial: false,
   );
   if (digits == null || !_complete.hasMatch(digits)) return null;
@@ -208,7 +206,10 @@ bool isPartialNumber(
   final digits = _normalize(
     text,
     formatter,
-    _readOptions(options, locale ?? formatter.locale),
+    _readOptions(
+      options ?? (format == null ? const NumberInputFormat() : null),
+      locale ?? formatter.locale,
+    ),
     partial: true,
   );
   return digits != null &&

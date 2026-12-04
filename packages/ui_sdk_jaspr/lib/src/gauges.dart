@@ -1,11 +1,10 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
-import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 import 'primitive.dart';
-import 'dom_tree.dart' show pageLocale, composedParent;
+import 'dom_tree.dart' show PageLocaleObserver;
 
 abstract class _Gauge extends StatefulComponent {
   const _Gauge({
@@ -90,33 +89,14 @@ class SdkMeter extends _Gauge {
 class _GaugeState extends State<_Gauge> {
   final root = GlobalNodeKey<web.HTMLElement>();
   String language = 'en';
-  web.MutationObserver? observer;
-
-  void updateLocale() {
-    final element = root.currentNode;
-    if (!mounted || element == null || component.locale != null) return;
-    final next = pageLocale(element) ?? 'en';
-    if (next != language) setState(() => language = next);
-  }
+  final observer = PageLocaleObserver();
 
   void bindLocale() {
-    observer?.disconnect();
-    if (!mounted || component.locale != null) return;
-    updateLocale();
-    final watcher = observer ??= web.MutationObserver(
-      (() => updateLocale()).toJS,
-    );
-    final options = web.MutationObserverInit(
-      attributes: true,
-      attributeFilter: ['lang'.toJS].toJS,
-    );
-    for (
-      web.Element? element = root.currentNode;
-      element != null;
-      element = composedParent(element)
-    ) {
-      watcher.observe(element, options);
-    }
+    if (!mounted) return;
+    observer.bind(component.locale == null ? root.currentNode : null, (locale) {
+      final next = locale ?? 'en';
+      if (language != next) setState(() => language = next);
+    });
   }
 
   @override
@@ -133,7 +113,7 @@ class _GaugeState extends State<_Gauge> {
 
   @override
   void dispose() {
-    observer?.disconnect();
+    observer.dispose();
     super.dispose();
   }
 

@@ -147,6 +147,30 @@ String? pageLocale(web.Element root) {
       );
 }
 
+/// Watches the nearest HTML language, including ancestors across shadow roots.
+class PageLocaleObserver {
+  web.MutationObserver? _observer;
+  void bind(web.Element? root, void Function(String?) changed) {
+    dispose();
+    if (root == null) return;
+    void read() => changed(pageLocale(root));
+    read();
+    final observer = _observer = web.MutationObserver(read.toJS);
+    final options = web.MutationObserverInit(
+      attributes: true,
+      attributeFilter: ['lang'.toJS].toJS,
+    );
+    for (web.Element? el = root; el != null; el = composedParent(el)) {
+      observer.observe(el, options);
+    }
+  }
+
+  void dispose() {
+    _observer?.disconnect();
+    _observer = null;
+  }
+}
+
 bool canUsePopupTrigger(web.Element? node) =>
     node != null &&
     node.isConnected &&

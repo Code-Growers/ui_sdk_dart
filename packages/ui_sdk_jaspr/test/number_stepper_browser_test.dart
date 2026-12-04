@@ -270,6 +270,21 @@ void main() {
       expect(c.value, 2.5);
       expect(editor.value, '2,5');
       expect(web.FormData(editor.form!).get('qty')?.dartify(), '2.5');
+      final section = editor.closest('[lang]')!;
+      section.setAttribute('lang', 'en-u-nu-arab');
+      await pumpEventQueue();
+      expect(editor.value, '٢٫٥');
+      expect(c.acceptsDraft('٣٫٧'), isTrue);
+      expect(c.parse('٣٫٧'), 3.7);
+      section.setAttribute('lang', 'en-u-nu-deva');
+      await pumpEventQueue();
+      expect(editor.value, '२.५');
+      expect(editor.getAttribute('aria-valuetext'), '२.५');
+      expect(fixed.value, '1.5');
+      expect(web.FormData(editor.form!).get('qty')?.dartify(), '2.5');
+      expect(parseNumber('४.५', locale: 'en-u-nu-deva'), 4.5);
+      expect(isPartialNumber('४.', locale: 'en-u-nu-deva'), isTrue);
+
     },
   );
 

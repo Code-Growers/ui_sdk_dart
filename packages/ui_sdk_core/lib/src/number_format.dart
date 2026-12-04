@@ -497,12 +497,7 @@ LocaleNumberFormatter numberFormatter({
   final cacheable = options.runtimeType == NumberInputFormat;
   var formatter = cacheable ? _formatters[key] : null;
   if (formatter == null) {
-    final resolved = Intl.verifiedLocale(
-      language,
-      NumberFormat.localeExists,
-      onFailure: (_) => 'en',
-    )!;
-    final digits = options.createFormatter(resolved);
+    final digits = options.createFormatter(numberDataLocale(language));
     if (precisionStep != null) showStepPrecision(digits, precisionStep);
     formatter = LocaleNumberFormatter._(
       digits,

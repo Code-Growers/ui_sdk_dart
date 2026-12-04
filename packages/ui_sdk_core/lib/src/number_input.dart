@@ -53,7 +53,7 @@ class NumberInputController with ControllerNotifications {
        _format =
            format ??
            (formatOptions ?? const NumberInputFormat()).createFormatter(
-             locale ?? 'en',
+             numberDataLocale(locale ?? 'en'),
            ) {
     if (format != null && formatOptions != null) {
       throw ArgumentError('Supply either format or formatOptions.');
@@ -90,6 +90,10 @@ class NumberInputController with ControllerNotifications {
   final double min, max;
   late final double step, largeStep, smallStep;
   final String? locale;
+  String _inheritedLocale = 'en';
+  String get _displayLocale =>
+      locale ?? (_explicitFormat ? format.locale : _inheritedLocale);
+  bool get inheritsLocale => locale == null && !_explicitFormat;
   final NumberInputFormat? formatOptions;
   late int _configuredFractionDigits;
   NumberFormat _format;
@@ -104,18 +108,18 @@ class NumberInputController with ControllerNotifications {
   /// Uses the surrounding language for the default formatter. A locale or
   /// formatter supplied by the caller always takes precedence.
   void setInheritedLocale(String? language) {
-    if (locale != null || _explicitFormat) return;
-    final resolved = Intl.verifiedLocale(
-      language ?? 'en',
-      NumberFormat.localeExists,
-      onFailure: (_) => 'en',
-    )!;
-    if (format.locale == resolved) return;
-    _format = (formatOptions ?? const NumberInputFormat()).createFormatter(
-      resolved,
-    );
-    _configuredFractionDigits = format.maximumFractionDigits;
-    _setPrecision();
+    if (!inheritsLocale) return;
+    final next = language == null || language.isEmpty ? 'en' : language;
+    if (_inheritedLocale == next) return;
+    _inheritedLocale = next;
+    final resolved = numberDataLocale(next);
+    if (format.locale != resolved) {
+      _format = (formatOptions ?? const NumberInputFormat()).createFormatter(
+        resolved,
+      );
+      _configuredFractionDigits = format.maximumFractionDigits;
+      _setPrecision();
+    }
     if (!_edited) _text = display(value);
     notifyListeners();
   }
@@ -183,19 +187,21 @@ class NumberInputController with ControllerNotifications {
     return session;
   }
 
+  double get _displayStep =>
+      decimalsOf(smallStep) > decimalsOf(step) ? smallStep : step;
+
   String display(double? value) {
-    final options = formatOptions;
-    if (options != null &&
-        (options.compactDisplay != null ||
-            options.style == NumberInputStyle.unit)) {
-      return formatNumber(
-        value,
-        locale: locale ?? format.locale,
-        options: options,
-        step: smallStep,
-      );
+    if (_explicitFormat ||
+        formatOptions != null &&
+            formatOptions.runtimeType != NumberInputFormat) {
+      return formatNumber(value, format: format.format);
     }
-    return formatNumber(value, format: format.format);
+    return formatNumber(
+      value,
+      locale: _displayLocale,
+      options: formatOptions ?? const NumberInputFormat(),
+      step: _displayStep,
+    );
   }
 
   String get formValue =>
@@ -230,21 +236,21 @@ class NumberInputController with ControllerNotifications {
 
   bool canStep(int direction, {NumberStep size = NumberStep.normal}) =>
       direction != 0 && !locked && !atBound(direction, size: size);
-  NumberInputFormat? get _unitOptions =>
-      formatOptions?.style == NumberInputStyle.unit ? formatOptions : null;
+  NumberInputFormat? get _parseOptions =>
+      _explicitFormat ? null : formatOptions ?? const NumberInputFormat();
 
   bool acceptsDraft(String raw) => isPartialNumber(
     raw,
-    locale: locale ?? format.locale,
+    locale: _displayLocale,
     format: format,
-    options: _unitOptions,
+    options: _parseOptions,
     allowNegative: min < 0,
   );
   double? parse(String raw) => parseNumber(
     raw,
-    locale: locale ?? format.locale,
+    locale: _displayLocale,
     format: format,
-    options: _unitOptions,
+    options: _parseOptions,
   );
 
   final _formListeners = <void Function(NumberFormEvent)>{};

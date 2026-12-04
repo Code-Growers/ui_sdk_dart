@@ -1,3 +1,5 @@
+export 'src/number_keys.dart';
+export 'src/number_scale.dart';
 export 'src/span_controller.dart';
 export 'src/spans.dart';
 export 'src/area.dart';

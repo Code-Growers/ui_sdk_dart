@@ -1,4 +1,7 @@
 import 'number_precision.dart';
+import 'number_scale.dart' as scale;
+import 'number_keys.dart';
+import 'number_range.dart';
 import 'package:intl/intl.dart';
 import 'change_request.dart';
 import 'controller.dart';
@@ -38,7 +41,19 @@ class SliderTravel {
   }
 }
 
-enum SliderKey { left, right, up, down, home, end, pageUp, pageDown }
+enum SliderKey {
+  left('ArrowLeft'),
+  right('ArrowRight'),
+  up('ArrowUp'),
+  down('ArrowDown'),
+  home('Home'),
+  end('End'),
+  pageUp('PageUp'),
+  pageDown('PageDown');
+
+  const SliderKey(this.eventKey);
+  final String eventKey;
+}
 
 class SliderChange extends ValueChange<List<double>, SliderReason> {
   SliderChange(super.value, super.reason, this.thumb);
@@ -79,6 +94,12 @@ class SliderController with ControllerNotifications {
     _initial = values;
   }
   final double min, max, step, largeStep;
+  late final _range = NumberRange(
+    min: min,
+    max: max,
+    step: step,
+    largeStep: largeStep,
+  );
   final int minStepsBetweenThumbs;
   final void Function(SliderChange)? onChange, onCommit;
   late final int _end;
@@ -127,9 +148,9 @@ class SliderController with ControllerNotifications {
   double valueAt(int index) => _values[index];
   List<double> get values => List.unmodifiable(_values);
   double fraction(int index) =>
-      max == min ? 0 : ((valueAt(index) - min) / (max - min)).clamp(0, 1);
+      scale.fractionOf(valueAt(index), min: min, max: max);
   double valueForFraction(double fraction) =>
-      min + (max - min) * fraction.clamp(0, 1);
+      scale.valueAt(fraction, min: min, max: max);
   (double, double) bounds(int index) => _bounds(_values, index);
 
   (double, double) _bounds(List<double> values, int index) {
@@ -200,25 +221,15 @@ class SliderController with ControllerNotifications {
     SliderReason reason = SliderReason.stepKey,
   }) {
     final (lo, hi) = bounds(index);
-    final amount = shift || key == SliderKey.pageUp || key == SliderKey.pageDown
-        ? largeStep
-        : step;
-    final value = valueAt(index);
-    final position = (value - min) / step;
-    final offGrid = (position - position.round()).abs() > 1e-10;
-    final up = offGrid && amount == step
-        ? _value(position.ceil())
-        : value + amount;
-    final down = offGrid && amount == step
-        ? _value(position.floor())
-        : value - amount;
-    final target = switch (key) {
-      SliderKey.home => lo,
-      SliderKey.end => hi,
-      SliderKey.up || SliderKey.pageUp => up,
-      SliderKey.down || SliderKey.pageDown => down,
-      SliderKey.left => rtl && !vertical ? up : down,
-      SliderKey.right => rtl && !vertical ? down : up,
+    final command = stepFromKey(
+      key.eventKey,
+      shift: shift,
+      rtl: rtl,
+      vertical: vertical,
+    )!;
+    final target = switch (command) {
+      NumberBoundMove(:final bound) => bound == NumberBound.min ? lo : hi,
+      NumberStepMove() => command.apply(valueAt(index), _range),
     };
     return move(index, target, reason);
   }

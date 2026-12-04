@@ -5,6 +5,7 @@ import 'controller.dart';
 import 'observation.dart';
 import 'number_parse.dart';
 import 'number_precision.dart';
+import 'number_keys.dart';
 import 'number_range.dart';
 
 export 'number_range.dart' show NumberStep;
@@ -423,8 +424,15 @@ class NumberInputController with ControllerNotifications {
       return false;
     }
     if (alt && !key.startsWith('Arrow')) return false;
-    if (key == 'Home' || key == 'End') {
-      final bound = key == 'Home' ? min : _range.maxOnGrid();
+    final move = stepFromKey(
+      key,
+      shift: shift,
+      alt: alt,
+      arrows: NumberArrows.vertical,
+    );
+    if (move == null) return false;
+    if (move is NumberBoundMove) {
+      final bound = move.apply(value ?? 0, _range);
       if (!bound.isFinite) return false;
       _change(bound, NumberInputReason.stepKey, interaction: true);
       _edited = false;
@@ -432,21 +440,13 @@ class NumberInputController with ControllerNotifications {
       notifyListeners();
       return true;
     }
-    final direction = switch (key) {
-      'ArrowUp' || 'PageUp' => 1,
-      'ArrowDown' || 'PageDown' => -1,
-      _ => 0,
-    };
-    if (direction == 0) return false;
-    stepBy(
-      direction,
-      size: shift || key.startsWith('Page')
-          ? NumberStep.large
-          : alt
-          ? NumberStep.small
-          : NumberStep.normal,
-      reason: NumberInputReason.stepKey,
-    );
+    if (move is NumberStepMove) {
+      stepBy(
+        move.direction,
+        size: move.size,
+        reason: NumberInputReason.stepKey,
+      );
+    }
     return true;
   }
 }

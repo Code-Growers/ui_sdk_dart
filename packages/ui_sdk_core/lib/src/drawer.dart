@@ -3,6 +3,7 @@ import 'change_request.dart';
 import 'controller.dart';
 import 'spring.dart';
 import 'gesture.dart';
+import 'pointer_velocity.dart';
 import 'dialog.dart';
 import 'observation.dart';
 
@@ -50,6 +51,9 @@ class DrawerPhysics {
     this.minFlingVelocity = .5,
     this.dim = .2,
     this.skipSnapPoints = true,
+    this.mouseSlop = 4,
+    this.touchSlop = 8,
+    this.velocityHorizon = 70,
   }) : assert(response > 0),
        assert(dampingRatio >= 0),
        assert(momentumDampingRatio >= 0),
@@ -57,7 +61,8 @@ class DrawerPhysics {
        assert(rubberBandDimension == null || rubberBandDimension > 0),
        assert(projectionRate >= 0 && projectionRate < 1),
        assert(minFlingVelocity >= 0),
-       assert(dim >= 0 && dim <= 1);
+       assert(dim >= 0 && dim <= 1),
+       assert(mouseSlop >= 0 && touchSlop >= 0 && velocityHorizon >= 0);
   final double response,
       dampingRatio,
       momentumDampingRatio,
@@ -65,6 +70,7 @@ class DrawerPhysics {
   final double? rubberBandDimension;
   final double projectionRate, minFlingVelocity, dim;
   final bool skipSnapPoints;
+  final double mouseSlop, touchSlop, velocityHorizon;
 
   int target(List<double> points, double extent, double velocity) =>
       chooseSnapTarget(
@@ -203,6 +209,7 @@ class DrawerController<P, R> extends DialogController<P, R> {
   DrawerSnap? _nextOpeningSnap;
   @override
   void prepareOpening() {
+    _handle = null;
     _drag = null;
     _motion = null;
     if (!controlled) _snap = _nextOpeningSnap ?? _initial;
@@ -303,7 +310,25 @@ class DrawerController<P, R> extends DialogController<P, R> {
     return step(key == larger ? 1 : -1);
   }
 
+  DrawerHandleDrag? _handle;
+
+  DrawerHandleDrag? beginHandleDrag(
+    double x,
+    double y,
+    double time, {
+    bool mouse = false,
+    bool rtl = false,
+  }) {
+    if (!isOpen || dragging || _handle != null) return null;
+    return _handle = DrawerHandleDrag._(this, x, y, time, mouse, rtl);
+  }
+
   void startDrag() {
+    _handle = null;
+    _startDrag();
+  }
+
+  void _startDrag() {
     if (isOpen) {
       _motion = null;
       _drag = extent;
@@ -321,6 +346,7 @@ class DrawerController<P, R> extends DialogController<P, R> {
   }
 
   void endDrag({bool cancel = false, double velocity = 0, bool rtl = false}) {
+    _handle = null;
     if (!dragging) return;
     final at = extent;
     _drag = null;
@@ -354,5 +380,59 @@ class DrawerController<P, R> extends DialogController<P, R> {
       );
     }
     notifyListeners();
+  }
+}
+
+/// Follows a drawer handle along its opening axis after the device threshold.
+class DrawerHandleDrag {
+  DrawerHandleDrag._(
+    this._owner,
+    double x,
+    double y,
+    double time,
+    bool mouse,
+    this._rtl,
+  ) : _origin = _owner.vertical ? y : x,
+      _cross = _owner.vertical ? x : y,
+      _slop = mouse ? _owner.physics.mouseSlop : _owner.physics.touchSlop,
+      _velocity = PointerVelocity(horizon: _owner.physics.velocityHorizon) {
+    _velocity.add(time, _origin);
+  }
+  final DrawerController _owner;
+  final bool _rtl;
+  final double _origin, _cross, _slop;
+  final PointerVelocity _velocity;
+  double? _last;
+
+  bool move(double x, double y, double time) {
+    if (_owner._handle != this || !_owner.isOpen) return false;
+    final at = _owner.vertical ? y : x;
+    _velocity.add(time, at);
+    var last = _last;
+    if (last == null) {
+      final along = at - _origin, across = (_owner.vertical ? x : y) - _cross;
+      if (math.max(along.abs(), across.abs()) < _slop) return false;
+      if (across.abs() > along.abs()) {
+        _owner._handle = null;
+        return false;
+      }
+      last = _origin + along.sign * _slop;
+      _owner._startDrag();
+    }
+    _last = at;
+    _owner.dragBy(at - last, rtl: _rtl);
+    return true;
+  }
+
+  void finish({required double time, bool cancelled = false}) {
+    if (_owner._handle != this) return;
+    _owner._handle = null;
+    if (_last != null) {
+      _owner.endDrag(
+        cancel: cancelled,
+        velocity: _velocity.velocity(time),
+        rtl: _rtl,
+      );
+    }
   }
 }

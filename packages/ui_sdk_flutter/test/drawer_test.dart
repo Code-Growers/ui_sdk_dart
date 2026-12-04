@@ -118,6 +118,41 @@ void main() {
   );
 
   testWidgets(
+    'a touch on the drawer handle moves only the distance beyond slop',
+    (tester) async {
+      const low = DrawerSnap.pixels(100), high = DrawerSnap.pixels(280);
+      final c = DrawerController<void, void>(
+        points: [low, high],
+        physics: const DrawerPhysics(touchSlop: 12),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => SdkDrawer<void, void>(
+              title: 'Logs',
+              trigger: 'Open',
+              controller: c,
+              content: (_) => const Text('Ready'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Resize drawer')),
+      );
+      await gesture.moveBy(const Offset(0, -10));
+      expect(c.dragging, false);
+      await gesture.moveBy(const Offset(0, -7));
+      expect(c.extent, 105);
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(c.extent, 100);
+    },
+  );
+  testWidgets(
     'dragging the drawer handle changes snaps and close settles the route',
     (tester) async {
       const small = DrawerSnap.pixels(150), large = DrawerSnap.pixels(300);

@@ -2,6 +2,43 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'handle follows its axis beyond the device slop and leaves cross-axis motion alone',
+    () {
+      const low = DrawerSnap.pixels(120), high = DrawerSnap.pixels(300);
+      final c =
+          DrawerController<void, void>(
+              points: [low, high],
+              physics: const DrawerPhysics(
+                touchSlop: 10,
+                mouseSlop: 4,
+                velocityHorizon: 15,
+              ),
+            )
+            ..measure(500, 500)
+            ..open();
+      final pending = c.beginHandleDrag(50, 100, 0)!;
+      expect(c.beginHandleDrag(0, 0, 1), isNull);
+      expect(pending.move(54, 94, 5), false);
+      expect(c.dragging, false);
+      expect(pending.move(51, 85, 10), true);
+      expect(c.extent, 125);
+      expect(pending.move(51, 65, 20), true);
+      expect(c.extent, 145);
+      pending.finish(time: 20);
+      expect(c.snap, high);
+      final across = c.beginHandleDrag(10, 10, 30, mouse: true)!;
+      expect(across.move(25, 11, 45), false);
+      expect(across.move(25, 45, 50), false);
+      final mouse = c.beginHandleDrag(0, 0, 60, mouse: true)!;
+      expect(mouse.move(0, 6, 65), true);
+      expect(c.extent, 298);
+      across.finish(time: 70);
+      expect(c.dragging, true);
+      mouse.finish(time: 75, cancelled: true);
+      expect(c.extent, 300);
+    },
+  );
   test('owner acknowledgements wait for the request to be accepted', () {
     const lower = DrawerSnap.fraction(.25), upper = DrawerSnap.fraction(.75);
     var veto = true;

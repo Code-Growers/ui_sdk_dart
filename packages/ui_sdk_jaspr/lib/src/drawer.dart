@@ -1,4 +1,5 @@
 import 'pointer_position.dart';
+import 'drag_session.dart';
 import 'viewport.dart' show PopupKeyboardViewport;
 
 import 'dart:async';
@@ -95,9 +96,27 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
     final host = web.document.getElementById(component.id);
     if (host?.contains(e.target as web.Node?) == true) e.preventDefault();
   }).toJS;
-  int? pointer;
-  double last = 0;
-  final velocity = PointerVelocity();
+  DrawerHandleDrag? handleDrag;
+  web.HTMLElement? captured;
+  int? capturedPointer;
+  late final DomDragSession handleSession = DomDragSession(
+    thresholded: true,
+    move: (event) =>
+        handleDrag?.move(event.viewportX, event.viewportY, event.timeStamp) ??
+        false,
+    end: (cancelled) {
+      final source = handleSession.endEvent;
+      final target = captured, id = capturedPointer;
+      captured = null;
+      capturedPointer = null;
+      if (target != null && id != null && target.hasPointerCapture(id))
+        target.releasePointerCapture(id);
+      final handle = handleDrag;
+      handleDrag = null;
+      handle?.finish(time: source?.timeStamp ?? 0, cancelled: cancelled);
+    },
+  );
+
   web.ResizeObserver? observer;
   final observed = <web.Element>{};
   bool get scrollSnap =>
@@ -163,7 +182,6 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
       ..addAll(parts);
   }
 
-  bool moved = false;
   late final resize = ((web.Event _) => measure()).toJS;
   void measure() {
     if (!mounted) return;
@@ -231,6 +249,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
     super.didUpdateComponent(old);
     if (old.controller != c) {
       old.controller.removeListener(update);
+      handleSession.cancel();
       c.addListener(update);
     }
     if (kIsWeb) {
@@ -241,11 +260,12 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
 
   @override
   void dispose() {
+    c.removeListener(update);
+    if (kIsWeb) handleSession.dispose();
     keyboard.dispose();
     tint.release();
     if (kIsWeb) web.document.removeEventListener('touchstart', edgeTouch);
     observer?.disconnect();
-    c.removeListener(update);
     if (kIsWeb) web.window.removeEventListener('resize', resize);
     super.dispose();
   }
@@ -341,47 +361,33 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
                 if (c.key(e.key, rtl: rtl)) e.preventDefault();
               },
               'pointerdown': (event) {
+                if (scrollSnap) return;
                 final e = event as web.PointerEvent;
-                if (scrollSnap || pointer != null || e.button != 0) return;
-                pointer = e.pointerId;
-                moved = false;
-                last = c.vertical ? e.viewportY : e.viewportX;
-                velocity
-                  ..reset()
-                  ..add(e.timeStamp, last);
-                (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
-                c.startDrag();
-              },
-              'pointermove': (event) {
-                final e = event as web.PointerEvent;
-                if (pointer != e.pointerId) return;
-                final pos = c.vertical ? e.viewportY : e.viewportX;
-                velocity.add(e.timeStamp, pos);
-                if ((pos - last).abs() < 3 && !moved) return;
-                moved = true;
-                c.dragBy(pos - last, rtl: rtl);
-                last = pos;
-              },
-              'pointerup': (event) {
-                if (pointer != (event as web.PointerEvent).pointerId) return;
-                pointer = null;
-                c.endDrag(
-                  cancel: !moved,
-                  velocity: velocity.velocity(event.timeStamp),
-                  rtl: rtl,
-                );
-              },
-              'lostpointercapture': (event) {
-                if (pointer != (event as web.PointerEvent).pointerId) return;
-                pointer = null;
-                c.endDrag(cancel: true);
+                handleSession.start(e, () {
+                  handleDrag = c.beginHandleDrag(
+                    e.viewportX,
+                    e.viewportY,
+                    e.timeStamp,
+                    mouse: e.pointerType == 'mouse',
+                    rtl: rtl,
+                  );
+                  if (handleDrag == null) return false;
+                  final element = e.currentTarget as web.HTMLElement;
+                  if (e.isTrusted) {
+                    try {
+                      element.setPointerCapture(e.pointerId);
+                      captured = element;
+                      capturedPointer = e.pointerId;
+                    } catch (_) {
+                      // The document continues to follow an uncaptured pointer.
+                    }
+                  }
+                  return true;
+                });
               },
             },
-            onClick: () {
-              if (!moved)
-                c.step(1, cycle: true, reason: DrawerSnapReason.handle);
-              moved = false;
-            },
+            onClick: () =>
+                c.step(1, cycle: true, reason: DrawerSnapReason.handle),
             [.text(component.handleLabel)],
           ),
           component.content(p),

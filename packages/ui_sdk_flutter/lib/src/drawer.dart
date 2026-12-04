@@ -9,6 +9,10 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'dialog.dart';
+import 'direct_drag.dart';
+
+import 'package:flutter/gestures.dart' show PointerDeviceKind, PointerEvent;
+
 import 'popup_layout.dart' show popupOverlayMedia;
 import 'control.dart';
 
@@ -58,6 +62,13 @@ class SdkDrawer<P, R> extends StatefulWidget {
 
 class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
   late bool modal;
+  DrawerHandleDrag? handleDrag;
+
+  void cancelHandle() {
+    handleDrag?.finish(time: 0, cancelled: true);
+    handleDrag = null;
+  }
+
   void updateModal() {
     if (modal != c.isModal) setState(() => modal = c.isModal);
   }
@@ -74,6 +85,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
     super.didUpdateWidget(old);
     if (old.controller != c) {
       old.controller.removeListener(updateModal);
+      cancelHandle();
       c.addListener(updateModal);
       modal = c.isModal;
     }
@@ -82,6 +94,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
   @override
   void dispose() {
     c.removeListener(updateModal);
+    cancelHandle();
     super.dispose();
   }
 
@@ -153,20 +166,35 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
                   ? KeyEventResult.handled
                   : KeyEventResult.ignored;
             },
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onPanStart: (_) => c.startDrag(),
-              onPanUpdate: (d) =>
-                  c.dragBy(c.vertical ? d.delta.dy : d.delta.dx, rtl: rtl),
-              onPanEnd: (e) => c.endDrag(
-                velocity:
-                    (c.vertical
-                        ? e.velocity.pixelsPerSecond.dy
-                        : e.velocity.pixelsPerSecond.dx) /
-                    1000,
-                rtl: rtl,
-              ),
-              onPanCancel: () => c.endDrag(cancel: true),
+            child: DirectDragSurface(
+              escapeAfterThreshold: true,
+              start: (event) {
+                handleDrag = c.beginHandleDrag(
+                  event.position.dx,
+                  event.position.dy,
+                  event.timeStamp.inMicroseconds / 1000,
+                  mouse: event.kind == PointerDeviceKind.mouse,
+                  rtl: rtl,
+                );
+                return handleDrag != null;
+              },
+              move: (event) =>
+                  handleDrag?.move(
+                    event.position.dx,
+                    event.position.dy,
+                    event.timeStamp.inMicroseconds / 1000,
+                  ) ??
+                  false,
+              endWithEvent: (cancelled, event) {
+                final handle = handleDrag;
+                handleDrag = null;
+                handle?.finish(
+                  time: event is PointerEvent
+                      ? event.timeStamp.inMicroseconds / 1000
+                      : 0,
+                  cancelled: cancelled,
+                );
+              },
               child: SdkActionControl(
                 button: true,
                 activate: () =>

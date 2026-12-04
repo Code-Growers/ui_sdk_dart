@@ -12,6 +12,55 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'pointer drawer handle applies mouse and touch travel only beyond the configured slop',
+    (tester) async {
+      const low = DrawerSnap.pixels(100), high = DrawerSnap.pixels(280);
+      final c = DrawerController<void, void>(
+        points: [low, high],
+        physics: const DrawerPhysics(mouseSlop: 5, touchSlop: 12),
+      );
+      tester.pumpComponent(
+        SdkDrawer<void, void>(
+          id: 'logs',
+          title: 'Logs',
+          trigger: 'Open logs',
+          driver: DrawerDriver.pointer,
+          controller: c,
+          content: (_) => div([]),
+        ),
+      );
+      await pumpEventQueue();
+      c.open();
+      await pumpEventQueue();
+      final handle = web.document.querySelector('[data-slot=drawer-handle]')!;
+      for (final (kind, slop) in [('mouse', 5), ('touch', 12)]) {
+        void send(String type, int x, int y) =>
+            (type == 'pointerdown' ? handle : web.document).dispatchEvent(
+              web.PointerEvent(
+                type,
+                web.PointerEventInit(
+                  pointerId: 3,
+                  pointerType: kind,
+                  isPrimary: true,
+                  bubbles: true,
+                  buttons: 1,
+                  button: 0,
+                  clientX: x,
+                  clientY: y,
+                ),
+              ),
+            );
+        send('pointerdown', 10, 100);
+        send('pointermove', 10, 101 - slop);
+        expect(c.dragging, false);
+        send('pointermove', 10, 90 - slop);
+        expect(c.extent, 110);
+        send('pointercancel', 10, 90 - slop);
+        expect(c.extent, 100);
+      }
+    },
+  );
   for (final popover in [false, true]) {
     testClient(
       'an outside field keeps focus when a nonmodal popup closes (popover=$popover)',

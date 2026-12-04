@@ -16,7 +16,7 @@ See the [quickstart](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/
 
 ## Formatting numbers
 
-`formatNumber`, `formatNumberRange`, and `formatNumberToParts` accept a locale and the same decimal, currency, and percent options as Slider. Parts expose their type and text for styling digits or currency symbols.
+`formatNumber`, `formatNumberRange`, and `formatNumberToParts` accept a locale and the same decimal, currency, and percent options as Slider. Parts expose their type and text for styling digits or currency symbols. Set `compactDisplay` to `NumberCompactDisplay.short` or `NumberCompactDisplay.long` for labels such as `1.2M` or `1.2 million`.
 
 ```dart
 const percent = NumberInputFormat(style: NumberInputStyle.percent);

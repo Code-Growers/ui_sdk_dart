@@ -183,7 +183,14 @@ class NumberInputController with ControllerNotifications {
     return session;
   }
 
-  String display(double? value) => formatNumber(value, format: format.format);
+  String display(double? value) {
+    final options = formatOptions;
+    if (options != null && options.compactDisplay != null) {
+      return formatNumber(value,
+          locale: locale ?? format.locale, options: options, step: smallStep);
+    }
+    return formatNumber(value, format: format.format);
+  }
   String get formValue =>
       value == null ? '' : value!.toString().replaceFirst(RegExp(r'\.0$'), '');
   int _focusRequest = 0;

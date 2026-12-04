@@ -139,6 +139,67 @@ void main() {
     },
   );
 
+  test(
+    'compact notation follows locale magnitudes and keeps the compact part',
+    () {
+      const short = NumberInputFormat(
+        compactDisplay: NumberCompactDisplay.short,
+      );
+      const long = NumberInputFormat(compactDisplay: NumberCompactDisplay.long);
+      for (final (locale, amount, magnitude) in [
+        ('en-US', '1.2M', 'M'),
+        ('de-DE', '1,2 Mio.', 'Mio.'),
+        ('ja-JP', '123万', '万'),
+        ('zh-CN', '123万', '万'),
+        ('ar-EG', '١٫٢ مليون', 'مليون'),
+        ('hi-IN', '12 लाख', 'लाख'),
+      ]) {
+        final label = formatNumber(1234567, locale: locale, options: short);
+        final parts = formatNumberToParts(
+          1234567,
+          locale: locale,
+          options: short,
+        );
+        expect(label, amount, reason: locale);
+        expect(parts.singleWhere((p) => p.type == 'compact').value, magnitude);
+        expect(parts.map((p) => p.value).join(), label);
+      }
+      expect(
+        formatNumber(-1234567, locale: 'en', options: long),
+        '-1.2 million',
+      );
+      expect(
+        formatNumberRange(-1234567, -9800000, locale: 'en', options: short),
+        '-1.2M – -9.8M',
+      );
+      expect(
+        formatNumber(
+          1234567,
+          locale: 'en',
+          options: const NumberInputFormat(
+            compactDisplay: NumberCompactDisplay.short,
+            maximumFractionDigits: 2,
+          ),
+        ),
+        '1.23M',
+      );
+      expect(formatNumber(1234567, locale: 'en'), '1,234,567');
+      final editor = NumberInputController(
+        initial: 1200,
+        locale: 'en',
+        formatOptions: short,
+      );
+      expect(editor.text, '1.2K');
+      expect(editor.formValue, '1200');
+      expect(
+        SliderController(
+          step: .1,
+        ).formatValue(1200, locale: 'en', formatOptions: short),
+        '1.2K',
+      );
+    },
+  );
+
   test('logarithmic and custom scales round trip and clamp positions', () {
     expect(
       fractionOf(10, min: 1, max: 100, scale: NumberScale.log),

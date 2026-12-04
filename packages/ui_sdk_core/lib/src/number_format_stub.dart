@@ -1,11 +1,7 @@
-import 'package:intl/intl.dart';
-
 import 'number_format_platform.dart';
 
 PlatformNumberFormat? platformFormatter(
-  NumberFormat formatter,
   String locale,
-  String style,
-  bool useGrouping,
+  Map<String, Object> options,
   String? currencySymbol,
 ) => null;

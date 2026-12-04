@@ -1,8 +1,6 @@
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
-import 'package:intl/intl.dart';
-
 import 'number_format_platform.dart';
 
 @JS('Intl.NumberFormat')
@@ -52,31 +50,16 @@ class _BrowserFormat implements PlatformNumberFormat {
   }
 }
 
-final _formats = Expando<_BrowserFormat>();
-
 PlatformNumberFormat? platformFormatter(
-  NumberFormat formatter,
   String locale,
-  String style,
-  bool useGrouping,
+  Map<String, Object> options,
   String? currencySymbol,
 ) {
-  final cached = _formats[formatter];
-  if (cached != null) return cached;
-  final options =
-      {
-            'style': style,
-            if (style == 'currency') 'currency': formatter.currencyName,
-            'minimumFractionDigits': formatter.minimumFractionDigits,
-            'maximumFractionDigits': formatter.maximumFractionDigits,
-            'useGrouping': useGrouping,
-          }.jsify()
-          as JSObject;
   try {
-    return _formats[formatter] = _BrowserFormat(
+    return _BrowserFormat(
       _IntlNumberFormat(
         [locale.replaceAll('_', '-').toJS, 'en'.toJS].toJS,
-        options,
+        options.jsify() as JSObject,
       ),
       currencySymbol,
     );

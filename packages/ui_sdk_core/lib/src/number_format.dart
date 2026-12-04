@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 
 import 'number_precision.dart';
@@ -8,6 +10,8 @@ import 'number_format_stub.dart'
 
 export 'number_format_platform.dart' show NumberFormatPart;
 
+enum NumberCompactDisplay { short, long }
+
 enum NumberInputStyle { decimal, percent, currency }
 
 /// Locale-dependent options for numeric controls. Without an explicit maximum,
@@ -17,12 +21,14 @@ class NumberInputFormat {
     this.style = NumberInputStyle.decimal,
     this.currency,
     this.currencySymbol,
+    this.compactDisplay,
     this.minimumFractionDigits,
     this.maximumFractionDigits,
     this.useGrouping = true,
   });
 
   final NumberInputStyle style;
+  final NumberCompactDisplay? compactDisplay;
   final String? currency, currencySymbol;
   final int? minimumFractionDigits, maximumFractionDigits;
   final bool useGrouping;
@@ -68,6 +74,7 @@ class NumberInputFormat {
 typedef _FormatKey = (
   String,
   NumberInputStyle,
+  NumberCompactDisplay?,
   String?,
   String?,
   int?,
@@ -90,7 +97,7 @@ String formatNumber(
   if (value == null || !value.isFinite) return '';
   if (format != null) return format(value);
   final formatter = _formatter(locale, options, step);
-  return _platformFormatter(formatter, locale, options)?.format(value) ??
+  return _displayFormatter(formatter, locale, options, step)?.format(value) ??
       formatter.format(value);
 }
 
@@ -108,7 +115,7 @@ String formatNumberRange(
   if (!start.isFinite || !end.isFinite) return '';
   if (format != null) return '${format(start)} – ${format(end)}';
   final formatter = _formatter(locale, options, step);
-  final native = _platformFormatter(formatter, locale, options);
+  final native = _displayFormatter(formatter, locale, options, step);
   final bothNegative = start < 0 && end < 0;
   if (!bothNegative) {
     final range = native?.range(start, end);
@@ -119,19 +126,115 @@ String formatNumberRange(
   return '${label(start)}$separator${label(end)}';
 }
 
-PlatformNumberFormat? _platformFormatter(
+final _displays = Expando<PlatformNumberFormat>();
+
+PlatformNumberFormat? _displayFormatter(
   NumberFormat formatter,
   String? locale,
   NumberInputFormat options,
-) => options.runtimeType == NumberInputFormat
-    ? platform.platformFormatter(
-        formatter,
-        locale == null || locale.isEmpty ? Intl.getCurrentLocale() : locale,
-        options.style.name,
-        options.useGrouping,
-        options.currencySymbol,
-      )
-    : null;
+  double? step,
+) {
+  if (options.runtimeType != NumberInputFormat) return null;
+  final cached = _displays[formatter];
+  if (cached != null) return cached;
+  final compact = options.compactDisplay;
+  final max = compact == null
+      ? formatter.maximumFractionDigits
+      : options.maximumFractionDigits ??
+            (step == null
+                ? null
+                : math.max(
+                    options.minimumFractionDigits ?? 0,
+                    decimalsOf(step) - (formatter.multiplier == 100 ? 2 : 0),
+                  ));
+  final native = platform.platformFormatter(
+    locale == null || locale.isEmpty ? Intl.getCurrentLocale() : locale,
+    {
+      'style': options.style.name,
+      if (options.style == NumberInputStyle.currency)
+        'currency': formatter.currencyName!,
+      if (compact != null) 'notation': 'compact',
+      if (compact != null) 'compactDisplay': compact.name,
+      if (compact == null || options.minimumFractionDigits != null)
+        'minimumFractionDigits':
+            options.minimumFractionDigits ?? formatter.minimumFractionDigits,
+      if (max != null) 'maximumFractionDigits': max,
+      if (compact == null || !options.useGrouping)
+        'useGrouping': options.useGrouping,
+    },
+    options.currencySymbol,
+  );
+  if (native != null) return _displays[formatter] = native;
+  if (compact == null) return null;
+  final digits = compact == NumberCompactDisplay.long
+      ? NumberFormat.compactLong(locale: formatter.locale)
+      : NumberFormat.compact(locale: formatter.locale);
+  digits.minimumSignificantDigits = 2;
+  digits.minimumSignificantDigitsStrict = false;
+  if (options.minimumFractionDigits case final min?)
+    digits.minimumFractionDigits = min;
+  if (max != null) digits.maximumFractionDigits = max;
+  return _displays[formatter] = _CompactFormat(
+    digits,
+    formatter.multiplier,
+    _standardParts(1, locale, options, formatter),
+    _standardParts(-1, locale, options, formatter),
+  );
+}
+
+class _CompactFormat implements PlatformNumberFormat {
+  _CompactFormat(this.digits, this.multiplier, this.positive, this.negative);
+  final NumberFormat digits;
+  final int multiplier;
+  final List<NumberFormatPart> positive, negative;
+
+  @override
+  String format(num value) => parts(value).map((part) => part.value).join();
+
+  @override
+  String? range(num start, num end) => null;
+
+  @override
+  List<NumberFormatPart> parts(num value) {
+    final template = value.isNegative ? negative : positive;
+    final start = template.indexWhere((p) => p.type == 'integer');
+    final end = template.lastIndexWhere(
+      (p) => p.type == 'integer' || p.type == 'fraction',
+    );
+    final text = digits.format(value.abs() * multiplier);
+    final parts = <NumberFormatPart>[...template.take(start)];
+    void compactText(String text) {
+      final word = text.trim();
+      if (word.isEmpty) {
+        if (text.isNotEmpty) parts.add((type: 'literal', value: text));
+        return;
+      }
+      final at = text.indexOf(word);
+      if (at > 0) parts.add((type: 'literal', value: text.substring(0, at)));
+      parts.add((type: 'compact', value: word));
+      if (at + word.length < text.length)
+        parts.add((type: 'literal', value: text.substring(at + word.length)));
+    }
+
+    // Dart intl numbers use a contiguous block of ten BMP digits.
+    final zero = digits.localeZero;
+    var first = -1, last = -1;
+    for (var i = 0; i < text.length; i++) {
+      final code = text.codeUnitAt(i);
+      if (code < zero || code > zero + 9) continue;
+      if (first < 0) first = i;
+      last = i;
+    }
+    if (first < 0) {
+      compactText(text);
+    } else {
+      compactText(text.substring(0, first));
+      parts.addAll(_digitParts(text.substring(first, last + 1), digits));
+      compactText(text.substring(last + 1));
+    }
+    return parts..addAll(template.skip(end + 1));
+  }
+}
 
 /// Splits the number's displayed text into digits, separators, signs and units.
 /// A custom label is a single literal, including when that label is empty.
@@ -145,8 +248,17 @@ List<NumberFormatPart> formatNumberToParts(
   if (value == null || !value.isFinite) return [];
   if (format != null) return [(type: 'literal', value: format(value))];
   final formatter = _formatter(locale, options, step);
-  final native = _platformFormatter(formatter, locale, options);
+  final native = _displayFormatter(formatter, locale, options, step);
   if (native != null) return native.parts(value);
+  return _standardParts(value, locale, options, formatter);
+}
+
+List<NumberFormatPart> _standardParts(
+  num value,
+  String? locale,
+  NumberInputFormat options,
+  NumberFormat formatter,
+) {
   final text = formatter.format(value);
   if (options.runtimeType != NumberInputFormat) {
     return [(type: 'literal', value: text)];
@@ -202,19 +314,27 @@ List<NumberFormatPart> formatNumberToParts(
   final prefix = negative ? formatter.negativePrefix : formatter.positivePrefix;
   final suffix = negative ? formatter.negativeSuffix : formatter.positiveSuffix;
   final body = text.substring(prefix.length, text.length - suffix.length);
+  parts.addAll(_digitParts(body, formatter));
+  affix(negative ? pattern.negativeSuffix : pattern.positiveSuffix);
+  return parts;
+}
+
+Iterable<NumberFormatPart> _digitParts(
+  String body,
+  NumberFormat formatter,
+) sync* {
+  final symbols = formatter.symbols;
   final decimal = body.indexOf(symbols.DECIMAL_SEP);
   final integer = decimal < 0 ? body : body.substring(0, decimal);
   for (final group in integer.split(symbols.GROUP_SEP).indexed) {
-    if (group.$1 > 0) parts.add((type: 'group', value: symbols.GROUP_SEP));
-    if (group.$2.isNotEmpty) parts.add((type: 'integer', value: group.$2));
+    if (group.$1 > 0) yield (type: 'group', value: symbols.GROUP_SEP);
+    if (group.$2.isNotEmpty) yield (type: 'integer', value: group.$2);
   }
   if (decimal >= 0) {
-    parts.add((type: 'decimal', value: symbols.DECIMAL_SEP));
+    yield (type: 'decimal', value: symbols.DECIMAL_SEP);
     final fraction = body.substring(decimal + symbols.DECIMAL_SEP.length);
-    if (fraction.isNotEmpty) parts.add((type: 'fraction', value: fraction));
+    if (fraction.isNotEmpty) yield (type: 'fraction', value: fraction);
   }
-  affix(negative ? pattern.negativeSuffix : pattern.positiveSuffix);
-  return parts;
 }
 
 final _directionMarks = RegExp(r'[\u061c\u200e\u200f]');
@@ -231,6 +351,7 @@ NumberFormat _formatter(
   final key = (
     language,
     options.style,
+    options.compactDisplay,
     options.currency,
     options.currencySymbol,
     options.minimumFractionDigits,

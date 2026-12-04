@@ -14,6 +14,7 @@ import 'number_format_stub.dart'
     if (dart.library.js_interop) 'number_format_web.dart'
     as platform;
 
+export 'number_precision.dart' show NumberRoundingMode;
 export 'number_format_platform.dart'
     show NumberFormatPart, NumberRangeFormatPart;
 
@@ -41,6 +42,7 @@ class NumberInputFormat {
     this.unit,
     this.unitDisplay = NumberUnitDisplay.short,
     this.minimumIntegerDigits = 1,
+    this.roundingMode = NumberRoundingMode.halfExpand,
     this.trailingZeroDisplay = NumberTrailingZeroDisplay.auto,
     this.minimumFractionDigits,
     this.maximumFractionDigits,
@@ -65,6 +67,7 @@ class NumberInputFormat {
   /// Unicode numbering system identifier, such as latn, arab or hanidec.
   final String? numberingSystem;
   final int minimumIntegerDigits;
+  final NumberRoundingMode roundingMode;
   final NumberTrailingZeroDisplay trailingZeroDisplay;
   final int? minimumFractionDigits, maximumFractionDigits;
   final NumberGrouping grouping;
@@ -143,6 +146,7 @@ typedef _FormatKey = (
   String?,
   String?,
   int,
+  NumberRoundingMode,
   NumberTrailingZeroDisplay,
   int?,
   int?,
@@ -297,6 +301,7 @@ PlatformNumberFormat? _displayFormatter(
     {
       'style': options.style.name,
       'minimumIntegerDigits': options.minimumIntegerDigits,
+      'roundingMode': options.roundingMode.name,
       'trailingZeroDisplay': options.trailingZeroDisplay.name,
       if (options.numberingSystem != null)
         'numberingSystem': options.numberingSystem!,
@@ -358,6 +363,7 @@ PlatformNumberFormat? _displayFormatter(
       formatter.multiplier == 100 ? 2 : 0,
       formatter.minimumFractionDigits,
       formatter.maximumFractionDigits,
+      roundingMode: options.roundingMode,
     );
     return _digitParts(digits, null, grouping, symbols).toList();
   }
@@ -421,6 +427,7 @@ String _compactMagnitude(
     minimum ?? 0,
     maximum ??
         math.max(options.style == NumberInputStyle.percent ? 0 : 3, minimum!),
+    roundingMode: options.roundingMode,
     stripIfInteger:
         options.trailingZeroDisplay == NumberTrailingZeroDisplay.stripIfInteger,
   );
@@ -799,6 +806,7 @@ LocaleNumberFormatter numberFormatter({
     options.currencySymbol,
     options.numberingSystem,
     options.minimumIntegerDigits,
+    options.roundingMode,
     options.trailingZeroDisplay,
     options.minimumFractionDigits,
     options.maximumFractionDigits,

@@ -4,6 +4,56 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('rounding modes resolve positive and negative decimal ties', () {
+    for (final (mode, expected) in [
+      (NumberRoundingMode.ceil, ['-2', '-2', '3', '3']),
+      (NumberRoundingMode.floor, ['-3', '-3', '2', '2']),
+      (NumberRoundingMode.expand, ['-3', '-3', '3', '3']),
+      (NumberRoundingMode.trunc, ['-2', '-2', '2', '2']),
+      (NumberRoundingMode.halfCeil, ['-3', '-2', '3', '3']),
+      (NumberRoundingMode.halfFloor, ['-3', '-3', '2', '3']),
+      (NumberRoundingMode.halfExpand, ['-3', '-3', '3', '3']),
+      (NumberRoundingMode.halfTrunc, ['-3', '-2', '2', '3']),
+      (NumberRoundingMode.halfEven, ['-3', '-2', '2', '3']),
+    ]) {
+      final f = numberFormatter(
+        locale: 'en',
+        options: NumberInputFormat(
+          maximumFractionDigits: 0,
+          roundingMode: mode,
+        ),
+      );
+      expect(
+        [-2.501, -2.5, 2.5, 2.501].map(f.format),
+        expected,
+        reason: mode.name,
+      );
+    }
+    const cents = NumberInputFormat(
+      maximumFractionDigits: 2,
+      roundingMode: NumberRoundingMode.halfEven,
+    );
+    final field = NumberInputController(
+      locale: 'en',
+      initial: 1.125,
+      formatOptions: cents,
+    );
+    expect(field.text, '1.12');
+    final f = numberFormatter(locale: 'en', options: cents);
+    expect(f.format(-1.135), '-1.14');
+    expect(f.formatRange(1.12, 1.125), '~1.12');
+    final compact = numberFormatter(
+      locale: 'en',
+      options: const NumberInputFormat(
+        compactDisplay: NumberCompactDisplay.short,
+        maximumFractionDigits: 0,
+        roundingMode: NumberRoundingMode.ceil,
+      ),
+    );
+    expect(compact.format(999.1), '1K');
+    expect(compact.format(-999.1), '-999');
+  });
+
   test('ranges place the shared unit inside a compact prefix', () {
     final sw = numberFormatter(
       locale: 'sw',

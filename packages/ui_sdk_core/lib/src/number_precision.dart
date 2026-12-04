@@ -36,8 +36,53 @@ void showStepPrecision(NumberFormat format, double step) {
     format.maximumFractionDigits = scaledDigits;
 }
 
+/// The directional and nearest-value rounding modes of Intl.NumberFormat.
+enum NumberRoundingMode {
+  ceil,
+  floor,
+  expand,
+  trunc,
+  halfCeil,
+  halfFloor,
+  halfExpand,
+  halfTrunc,
+  halfEven,
+}
+
+bool _roundMagnitudeUp(
+  String discarded,
+  int retainedDigit,
+  bool negative,
+  NumberRoundingMode mode,
+) {
+  final first = discarded.codeUnitAt(0);
+  switch (mode) {
+    case NumberRoundingMode.ceil:
+      return !negative && discarded.contains(_nonzeroDigit);
+    case NumberRoundingMode.floor:
+      return negative && discarded.contains(_nonzeroDigit);
+    case NumberRoundingMode.expand:
+      return discarded.contains(_nonzeroDigit);
+    case NumberRoundingMode.trunc:
+      return false;
+    case NumberRoundingMode.halfExpand:
+      return first >= 0x35;
+    default:
+      if (first != 0x35) return first > 0x35;
+      if (discarded.substring(1).contains(_nonzeroDigit)) return true;
+      return switch (mode) {
+        NumberRoundingMode.halfEven => retainedDigit.isOdd,
+        NumberRoundingMode.halfCeil => !negative,
+        NumberRoundingMode.halfFloor => negative,
+        _ => false,
+      };
+  }
+}
+
+final _nonzeroDigit = RegExp('[1-9]');
+
 /// Formats an unsigned magnitude from the shortest decimal representation.
-/// Applying the percent scale and half-up rounding to digits avoids both
+/// Applying scaling and rounding directly to decimal digits avoids both
 /// binary rounding errors and overflow at Intl's 100-fraction-digit limit.
 String fixedNumberMagnitude(
   num value,
@@ -45,6 +90,7 @@ String fixedNumberMagnitude(
   int minimum,
   int maximum, {
   bool stripIfInteger = false,
+  NumberRoundingMode roundingMode = NumberRoundingMode.halfExpand,
 }) {
   final scientific =
       (value.isNegative ? value.toString().substring(1) : value.toString())
@@ -65,7 +111,14 @@ String fixedNumberMagnitude(
       ? digits.substring(decimal)
       : '';
   if (fraction.length > maximum) {
-    final roundUp = fraction.codeUnitAt(maximum) >= 0x35;
+    final roundUp = _roundMagnitudeUp(
+      fraction.substring(maximum),
+      maximum == 0
+          ? integer.codeUnitAt(integer.length - 1)
+          : fraction.codeUnitAt(maximum - 1),
+      value.isNegative,
+      roundingMode,
+    );
     fraction = fraction.substring(0, maximum);
     if (roundUp) {
       final rounded = (BigInt.parse(integer + fraction) + BigInt.one)

@@ -82,6 +82,7 @@ export "src/radio.dart";
 export "src/radio_group_primitive.dart";
 export "src/tabs_primitive.dart";
 export "src/slider.dart";
+export "src/slider_primitive.dart";
 export "src/gauge.dart";
 export "src/toggle.dart";
 export "src/select.dart" hide buildSelectRows;

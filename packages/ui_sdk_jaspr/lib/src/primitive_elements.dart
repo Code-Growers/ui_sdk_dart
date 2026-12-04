@@ -162,6 +162,84 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     _bindRenderedRoot();
   }
 
+  void _bindSlider(SliderApi api) {
+    final owner = instance.context;
+    web.HTMLElement? part(String slot, [int? index]) => elements(owner, slot)
+        .where((part) => index == null || part.props['index'] == index)
+        .firstOrNull
+        ?.el;
+    web.HTMLInputElement? input(String slot, [int? index]) {
+      final el = part(slot, index);
+      return el != null && el.isA<web.HTMLInputElement>()
+          ? el as web.HTMLInputElement
+          : null;
+    }
+
+    // The track decides the travel; the control stands in without one.
+    api.bindTravel(() {
+      final control = part('control');
+      final track = part('track') ?? control;
+      if (control == null || track == null) return null;
+      var box = track.getBoundingClientRect();
+      if ((api.vertical ? box.height : box.width) <= 0) {
+        box = control.getBoundingClientRect();
+      }
+      return SliderTravel(
+        start: api.vertical ? box.top : box.left,
+        extent: api.vertical ? box.height : box.width,
+        vertical: api.vertical,
+        rtl: web.window.getComputedStyle(control).direction == 'rtl',
+      );
+    });
+    api.bindFocusHandler((index) {
+      (part('thumb-input', index) ?? part('thumb', index))?.focus();
+    });
+
+    // Attributes set the initial values. A form reads the live properties.
+    void native() {
+      if (!owner.mounted) return;
+      input('input')?.value = api.controller.formValue;
+      for (var i = 0; i < api.controller.length; i++) {
+        input('thumb-input', i)?.value = '${api.controller.valueAt(i)}';
+      }
+    }
+
+    api.bindFormEventHandler((event) {
+      native();
+      input('input')
+          ?.dispatchEvent(web.Event(event.name, web.EventInit(bubbles: true)));
+    });
+    void changed() => context.binding.addPostFrameCallback(native);
+    owner.addListener(changed);
+    changed();
+
+    final reset = ((web.Event e) {
+      final form = input('input')?.form ?? input('thumb-input', 0)?.form;
+      if (form == null || e.target != form) return;
+      scheduleMicrotask(() {
+        if (!owner.mounted) return;
+        if (!e.defaultPrevented) api.reset();
+        native();
+      });
+    }).toJS;
+    web.document.addEventListener('reset', reset, true.toJS);
+
+    // Like SdkSlider, a slider without a locale follows the page language.
+    void inheritLocale() => context.binding.addPostFrameCallback(() {
+      final root = part('root');
+      if (mounted && owner.mounted && root != null) {
+        api.inheritLocale(pageLocale(root));
+      }
+    });
+    inheritLocale();
+    owner.onOptions((_) => inheritLocale());
+    owner.onDispose(() {
+      owner.removeListener(changed);
+      web.document.removeEventListener('reset', reset, true.toJS);
+    });
+    _bindRenderedRoot();
+  }
+
   void _bindTabs(TabsApi api) {
     final owner = instance.context;
     web.HTMLElement? tab(String value) => elements(

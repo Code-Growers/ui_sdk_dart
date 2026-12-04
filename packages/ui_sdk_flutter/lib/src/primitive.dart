@@ -203,6 +203,34 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
                 .map((part) => part.props['value'] as String),
       );
       api.bindFocusHandler((value) => focusPart(api.itemSlot, value));
+    } else if (instance.api case SliderApi api) {
+      // Pointer positions arrive in global coordinates.
+      api.bindTravel(() {
+        final control = renderedParts('control').firstOrNull?.element;
+        final track = renderedParts('track').firstOrNull?.element ?? control;
+        if (control == null || track == null) return null;
+        var box = track.findRenderObject();
+        if (box is! RenderBox || !box.hasSize) return null;
+        if ((api.vertical ? box.size.height : box.size.width) <= 0) {
+          final outer = control.findRenderObject();
+          if (outer is RenderBox && outer.hasSize) box = outer;
+        }
+        final origin = box.localToGlobal(Offset.zero);
+        return SliderTravel(
+          start: api.vertical ? origin.dy : origin.dx,
+          extent: api.vertical ? box.size.height : box.size.width,
+          vertical: api.vertical,
+          rtl: Directionality.maybeOf(control) == TextDirection.rtl,
+        );
+      });
+      api.bindFocusHandler((index) {
+        if (renderedParts('thumb-input')
+            .any((p) => p.props['index'] == index)) {
+          focusPart('thumb-input', index, 'index');
+        } else {
+          focusPart('thumb', index, 'index');
+        }
+      });
     } else if (instance.api case TabsApi api) {
       api.bindItemOrder(
         () => renderedParts('tab').map((part) => part.props['value'] as String),
@@ -332,7 +360,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
 
   void focusPart(
     String slot, [
-    String? key,
+    Object? key,
     String field = 'value',
     Set<String>? slots,
   ]) {
@@ -397,6 +425,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         instance.api is CheckApi ||
         instance.api is RadioGroupApi ||
         instance.api is CheckboxGroupApi ||
+        instance.api is SliderApi ||
         instance.api is ToggleApi) {
       instance.context.setFormDisabled(SdkFieldSet.disabledOf(context));
     }
@@ -455,10 +484,11 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
 
   /// Like SdkCalendar, a calendar without a locale follows the app's locale.
   void inheritLocale() {
+    final locale = Localizations.maybeLocaleOf(context)?.toLanguageTag();
     if (instance.api case CalendarApi api) {
-      api.controller.setInheritedLocale(
-        Localizations.maybeLocaleOf(context)?.toLanguageTag(),
-      );
+      api.controller.setInheritedLocale(locale);
+    } else if (instance.api case SliderApi api) {
+      api.inheritLocale(locale);
     }
   }
 

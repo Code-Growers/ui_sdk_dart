@@ -119,7 +119,7 @@ class _Collapsible extends State<SdkCollapsible> {
       options: CollapsibleOptions(
         open: w.expanded,
         defaultOpen: w.defaultOpen,
-        disabled: SdkFieldSet.disabledOf(context) || (w.disabled ?? false),
+        disabled: w.disabled ?? false,
         controller: w.controller,
         onOpenChangeComplete: w.onOpenChangeComplete,
         onFocus: node.requestFocus,

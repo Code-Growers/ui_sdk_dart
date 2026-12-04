@@ -16,6 +16,59 @@ class _Trigger extends StatelessWidget {
 
 void main() {
   testWidgets(
+    'a custom Collapsible follows fieldset and explicit disabled state',
+    (tester) async {
+      final controller = CollapsibleController();
+      late CollapsibleTrigger trigger;
+      late CollapsiblePanel panel;
+      Future<void> render(bool fieldset, bool explicit) => tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkFieldSet(
+            legend: 'Group',
+            disabled: fieldset,
+            children: [
+              SdkPrimitive(
+                definition: collapsiblePrimitive,
+                options: CollapsibleOptions(
+                  controller: controller,
+                  disabled: explicit,
+                ),
+                builder: (instance) {
+                  trigger = instance.parts.trigger.resolve(null);
+                  panel = instance.parts.panel.resolve(
+                    const CollapsiblePanelProps(),
+                  );
+                  return Text(
+                    instance.parts.root.resolve(null).disabled
+                        ? 'Disabled'
+                        : 'Enabled',
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+      await render(true, false);
+      expect(find.text('Disabled'), findsOneWidget);
+      expect(trigger.disabled, true);
+      expect(trigger.press(), false);
+      expect(panel.disabled, true);
+      expect(panel.reveal(), true);
+      await tester.pump();
+      expect(panel.opening, PanelOpening.instant);
+      expect(controller.close(), true);
+      await render(false, true);
+      expect(trigger.press(), false);
+      await render(false, false);
+      expect(find.text('Enabled'), findsOneWidget);
+      expect(trigger.press(), true);
+      expect(controller.isOpen, true);
+    },
+  );
+
+  testWidgets(
     'custom Accordion choices follow rendered labels, order, and semantics',
     (tester) async {
       final registry = ObservationRegistry();

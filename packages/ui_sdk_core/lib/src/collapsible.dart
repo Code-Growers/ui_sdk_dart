@@ -124,6 +124,7 @@ class CollapsibleApi {
   }
 
   bool get isOpen => _context.state;
+  bool get disabled => _context.formDisabled || _context.options.disabled;
   void focus() => _context.options.onFocus?.call();
   final PrimitiveContext<CollapsibleOptions, bool> _context;
   bool setOpen(
@@ -165,8 +166,7 @@ class CollapsibleApi {
       open(reason: DisclosureReason.findInPage, event: event);
 
   bool press([Object? event]) =>
-      !_context.options.disabled &&
-      toggle(reason: DisclosureReason.triggerPress, event: event);
+      !disabled && toggle(reason: DisclosureReason.triggerPress, event: event);
 }
 
 typedef CollapsibleRoot = ({bool open, bool disabled, bool Function() press});
@@ -197,7 +197,7 @@ final collapsiblePrimitive =
       CollapsibleParts
     >(
       name: 'collapsible',
-      agentActions: (options, api) => options.disabled
+      agentActions: (_, api) => api.disabled
           ? const {}
           : {
               'setOpen': (args) =>
@@ -214,16 +214,13 @@ final collapsiblePrimitive =
       api: CollapsibleApi.new,
       parts: (context, api) => (
         root: PrimitiveSlot<void, CollapsibleRoot>(
-          (_) => (
-            open: context.state,
-            disabled: context.options.disabled,
-            press: api.press,
-          ),
+          (_) =>
+              (open: context.state, disabled: api.disabled, press: api.press),
         ),
         trigger: PrimitiveSlot<void, CollapsibleTrigger>(
           (_) => (
             open: context.state,
-            disabled: context.options.disabled,
+            disabled: api.disabled,
             panelPresent: api._registered ? api._panels > 0 : context.state,
             press: api.press,
           ),
@@ -231,7 +228,7 @@ final collapsiblePrimitive =
         panel: PrimitiveSlot<CollapsiblePanelProps, CollapsiblePanel>(
           (props) => (
             open: context.state,
-            disabled: context.options.disabled,
+            disabled: api.disabled,
             present:
                 context.state ||
                 api._exiting ||

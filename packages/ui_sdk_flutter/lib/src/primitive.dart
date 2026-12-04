@@ -184,8 +184,8 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   }
 
   void syncFieldset() {
-    if (instance.api case AccordionApi api) {
-      api.setFormDisabled(SdkFieldSet.disabledOf(context));
+    if (instance.api is AccordionApi || instance.api is CollapsibleApi) {
+      instance.context.setFormDisabled(SdkFieldSet.disabledOf(context));
     }
   }
 

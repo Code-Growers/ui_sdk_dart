@@ -88,7 +88,7 @@ class SdkPrimitive<O, S, A, P> extends StatefulComponent {
 
 class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   late PrimitiveInstance<O, S, A, P> instance;
-  void Function()? syncRenderedOrder;
+  void Function()? syncRenderedRoot;
 
   void attach() {
     instance = component.definition.create(
@@ -102,7 +102,11 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     if (kIsWeb) {
       instance.resolveRenderedLabel = renderedLabel;
       _elementReaders[instance.context] = _elements;
-      if (instance.api case AccordionApi api) _bindAccordion(api);
+      if (instance.api case AccordionApi api) {
+        _bindAccordion(api);
+      } else if (instance.api is CollapsibleApi) {
+        _bindRenderedRoot();
+      }
     }
     if (context.binding.isClient) {
       instance.context.addListener(refresh);
@@ -162,7 +166,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   }
 
   void detach() {
-    syncRenderedOrder = null;
+    syncRenderedRoot = null;
     if (kIsWeb) _elementReaders[instance.context] = null;
     instance.context.removeListener(refresh);
     instance.dispose();
@@ -202,7 +206,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
 
   @override
   Component build(BuildContext context) {
-    if (syncRenderedOrder case final sync?) {
+    if (syncRenderedRoot case final sync?) {
       context.binding.addPostFrameCallback(sync);
     }
     return _PrimitiveScope<O, S, A, P>(

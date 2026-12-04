@@ -118,10 +118,7 @@ class SdkCollapsible extends StatefulComponent {
   State<SdkCollapsible> createState() => _Collapsible();
 }
 
-class _Collapsible extends State<SdkCollapsible>
-    with FieldsetState<SdkCollapsible> {
-  @override
-  web.HTMLElement? get fieldsetControl => node.currentNode;
+class _Collapsible extends State<SdkCollapsible> {
   final node = GlobalNodeKey<web.HTMLElement>();
   final input = InputSource();
   @override
@@ -144,7 +141,7 @@ class _Collapsible extends State<SdkCollapsible>
       options: CollapsibleOptions(
         open: w.expanded,
         defaultOpen: w.defaultOpen,
-        disabled: fieldsetDisabled || (w.disabled ?? false),
+        disabled: w.disabled ?? false,
         controller: w.controller,
         onOpenChangeComplete: w.onOpenChangeComplete,
         onFocus: () => node.currentNode?.focus(),

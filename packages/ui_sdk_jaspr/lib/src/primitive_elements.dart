@@ -39,12 +39,45 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       ),
     );
     var order = <String>[];
-    late final web.MutationObserver observer;
     var notifyPending = false;
+    _bindRenderedRoot(
+      onItems: (entries) {
+        final next = entries.map((entry) => entry.key).toList();
+        if (next.length == order.length &&
+            next.indexed.every((entry) => order[entry.$1] == entry.$2))
+          return;
+        order = next;
+        if (notifyPending) return;
+        notifyPending = true;
+        scheduleMicrotask(() {
+          notifyPending = false;
+          if (owner.mounted) owner.notifyListeners();
+        });
+      },
+    );
+    void attach() => controller.addFocusHandler(
+      focus,
+      focusFirst: focusFirst,
+      itemOrder: () => order,
+    );
+    attach();
+    owner.onOptions((_) {
+      if (identical(controller, api.controller)) return;
+      controller.removeFocusHandler(focus);
+      controller = api.controller;
+      attach();
+    });
+    owner.onDispose(() => controller.removeFocusHandler(focus));
+  }
+
+  void _bindRenderedRoot({void Function(List<BoundDomPart>)? onItems}) {
+    final owner = instance.context;
+    late final web.MutationObserver observer;
     void sync() {
       if (!owner.mounted) return;
-      final entries = elements(owner, 'item');
-      final next = entries.map((entry) => entry.key).toList();
+      final entries = onItems == null
+          ? const <BoundDomPart>[]
+          : elements(owner, 'item');
       // Watch moves of items and their containers, including portal ancestors.
       final parents = <web.Node>{};
       void watchParents(web.Node? node) {
@@ -82,39 +115,15 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
         }
         observer.observe(parent, options);
       }
-      api.setFormDisabled(
+      owner.setFormDisabled(
         boundRoot != null && disabledByFieldset(boundRoot, fieldsets),
       );
-      if (next.length == order.length &&
-          next.indexed.every((entry) => order[entry.$1] == entry.$2))
-        return;
-      order = next;
-      if (notifyPending) return;
-      notifyPending = true;
-      scheduleMicrotask(() {
-        notifyPending = false;
-        if (owner.mounted) owner.notifyListeners();
-      });
+      onItems?.call(entries);
     }
 
     observer = web.MutationObserver(sync.toJS);
-    syncRenderedOrder = sync;
-    void attach() => controller.addFocusHandler(
-      focus,
-      focusFirst: focusFirst,
-      itemOrder: () => order,
-    );
-    attach();
-    owner.onOptions((_) {
-      if (identical(controller, api.controller)) return;
-      controller.removeFocusHandler(focus);
-      controller = api.controller;
-      attach();
-    });
-    owner.onDispose(() {
-      observer.disconnect();
-      controller.removeFocusHandler(focus);
-    });
+    syncRenderedRoot = sync;
+    owner.onDispose(() => observer.disconnect());
   }
 
   List<BoundDomPart> _elements(String slot) {

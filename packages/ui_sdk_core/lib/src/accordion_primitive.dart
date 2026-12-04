@@ -293,16 +293,11 @@ class AccordionApi {
     return binding;
   }
 
-  bool _formDisabled = false;
   bool get disabled =>
-      _formDisabled || _context.options.disabled || controller.disabled;
+      _context.formDisabled || _context.options.disabled || controller.disabled;
 
   /// Updates the inherited state of the rendered root when its fieldset changes.
-  void setFormDisabled(bool disabled) {
-    if (!_context.mounted || _formDisabled == disabled) return;
-    _formDisabled = disabled;
-    _context.notifyListeners();
-  }
+  void setFormDisabled(bool disabled) => _context.setFormDisabled(disabled);
 
   void _sync() {
     final next = controller.value;

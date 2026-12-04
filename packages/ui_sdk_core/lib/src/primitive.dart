@@ -175,6 +175,16 @@ class PrimitiveContext<O, S> with ControllerNotifications {
   S get state => _state;
   bool get mounted => !_disposed;
 
+  bool _formDisabled = false;
+
+  /// Whether the rendered root inherits a disabled fieldset.
+  bool get formDisabled => _formDisabled;
+  void setFormDisabled(bool disabled) {
+    if (!mounted || _formDisabled == disabled) return;
+    _formDisabled = disabled;
+    notifyListeners();
+  }
+
   /// Immutable state and Dart equality determine whether subscribers need to run.
   bool setState(S next, {String reason = "imperative"}) {
     if (!mounted || next == _state) return false;

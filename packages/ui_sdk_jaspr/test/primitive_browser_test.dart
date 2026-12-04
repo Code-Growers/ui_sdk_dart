@@ -25,6 +25,104 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'custom Collapsible slots inherit the rendered fieldset and still reveal a match',
+    (tester) async {
+      final controller = CollapsibleController(),
+          registry = ObservationRegistry();
+      final changes = <CollapsibleChange>[];
+      tester.pumpComponent(
+        Component.element(
+          tag: 'main',
+          children: [
+            const Component.element(
+              tag: 'fieldset',
+              id: 'group',
+              attributes: {'disabled': ''},
+              children: [
+                Component.element(tag: 'legend', id: 'legend'),
+                Component.element(tag: 'div', id: 'destination'),
+              ],
+            ),
+            SdkPrimitive(
+              definition: collapsiblePrimitive,
+              observer: registry,
+              observationLabel: 'Details',
+              options: CollapsibleOptions(
+                controller: controller,
+                onChange: changes.add,
+              ),
+              builder: (instance) {
+                final root = instance.parts.root.resolve(null);
+                final trigger = instance.parts.trigger.resolve(null);
+                final panel = instance.parts.panel.resolve(
+                  const CollapsiblePanelProps(hiddenUntilFound: true),
+                );
+                return SdkPortal(
+                  container: '#destination',
+                  child: SdkDomPart(
+                    slot: 'root',
+                    tag: 'section',
+                    id: 'root',
+                    attributes: {'aria-disabled': '${root.disabled}'},
+                    children: [
+                      SdkDomPart(
+                        slot: 'trigger',
+                        tag: 'div',
+                        id: 'press',
+                        attributes: {
+                          'role': 'button',
+                          'aria-disabled': '${trigger.disabled}',
+                        },
+                        events: {'click': (event) => trigger.press(event)},
+                      ),
+                      SdkDomPart(
+                        slot: 'panel',
+                        tag: 'div',
+                        id: 'panel',
+                        attributes: {
+                          'aria-disabled': '${panel.disabled}',
+                          'data-opening': panel.opening.name,
+                          if (!panel.open) 'hidden': 'until-found',
+                        },
+                        events: {'beforematch': (event) => panel.reveal(event)},
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement node(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      for (final id in ['press', 'root', 'panel']) {
+        expect(node(id).getAttribute('aria-disabled'), 'true');
+      }
+      node('press').click();
+      expect(changes, isEmpty);
+      expect(registry.snapshot().single.actions, isNot(contains('setOpen')));
+      final event = web.Event('beforematch');
+      node('panel').dispatchEvent(event);
+      await pumpEventQueue();
+      expect(controller.isOpen, true);
+      expect(changes.single.event, event);
+      expect(changes.single.reason, DisclosureReason.findInPage);
+      expect(node('panel').getAttribute('data-opening'), 'instant');
+      expect(controller.close(), true);
+      expect(controller.open(), true);
+      node('legend').appendChild(node('destination'));
+      await pumpEventQueue();
+      expect(node('press').getAttribute('aria-disabled'), 'false');
+      expect(registry.snapshot().single.actions, contains('setOpen'));
+      node('press').click();
+      expect(controller.isOpen, false);
+      expect(changes.last.reason, DisclosureReason.triggerPress);
+    },
+  );
+
+  testClient(
     'nested authored parts with the same slot retain their own elements and keys',
     (tester) async {
       late PrimitiveContext<AccordionOptions, List<String>> owner;

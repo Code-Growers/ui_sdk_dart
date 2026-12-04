@@ -99,12 +99,22 @@ class CompactNumberFormat implements PlatformNumberFormat {
       )
       .toList();
 
-  List<NumberFormatPart> _parts(num value, {bool approximate = false}) {
+  ({List<NumberFormatPart> parts, bool prefixSpace}) _render(
+    num value, {
+    bool approximate = false,
+  }) {
     if (!value.isFinite)
-      return _ordinary(value, [symbols.special(value)], approximate);
+      return (
+        parts: _ordinary(value, [symbols.special(value)], approximate),
+        prefixSpace: false,
+      );
     final (digits, pattern) = _quantity(value);
     final number = digitParts(digits);
-    if (pattern == '{0}') return _ordinary(value, number, approximate);
+    if (pattern == '{0}')
+      return (
+        parts: _ordinary(value, number, approximate),
+        prefixSpace: currency?.hasAutomaticPrefixSpace(value) ?? false,
+      );
     final variants = pattern.split(';');
     final template = value.isNegative || approximate
         ? (variants.length == 1 ? '-${variants.first}' : variants.last)
@@ -120,6 +130,7 @@ class CompactNumberFormat implements PlatformNumberFormat {
       }
     }
 
+    var prefixSpace = false;
     int start = 0;
     void affix(String raw) => numberAffixParts(raw, 'compact').forEach(add);
     for (final token in _tokens.allMatches(template)) {
@@ -135,8 +146,10 @@ class CompactNumberFormat implements PlatformNumberFormat {
             add((type: 'literal', value: ' '));
           add((type: 'currency', value: symbol));
           if (after &&
-              _currencySpace(number.first.value, symbol, before: false))
+              _currencySpace(number.first.value, symbol, before: false)) {
             add((type: 'literal', value: ' '));
+            prefixSpace = true;
+          }
         case '-':
           if (approximate)
             add((type: 'approximatelySign', value: symbols.range.$2));
@@ -147,12 +160,12 @@ class CompactNumberFormat implements PlatformNumberFormat {
       start = token.end;
     }
     affix(template.substring(start));
-    return result;
+    return (parts: result, prefixSpace: prefixSpace);
   }
 
   @override
   List<NumberFormatPart> parts(num value) => [
-    for (final p in _parts(value))
+    for (final p in _render(value).parts)
       if (p.type == 'currency' && currencySymbol != null)
         (type: p.type, value: currencySymbol!)
       else
@@ -164,16 +177,23 @@ class CompactNumberFormat implements PlatformNumberFormat {
 
   @override
   List<NumberRangeFormatPart> rangeParts(num start, num end) {
-    final first = _parts(start), last = _parts(end);
+    final first = _render(start), last = _render(end);
     final equal =
         start.isNegative == end.isNegative &&
-        first.map((p) => p.value).join() == last.map((p) => p.value).join();
+        first.parts.map((p) => p.value).join() ==
+            last.parts.map((p) => p.value).join();
     final raw = equal
         ? [
-            for (final p in _parts(start, approximate: true))
+            for (final p in _render(start, approximate: true).parts)
               numberRangePart(p, 'shared'),
           ]
-        : numberRangeParts(first, last, symbols);
+        : numberRangeParts(
+            first.parts,
+            last.parts,
+            symbols,
+            firstCurrencySpace: first.prefixSpace,
+            lastCurrencySpace: last.prefixSpace,
+          );
     if (currencySymbol == null) return raw;
     return [
       for (final p in raw)

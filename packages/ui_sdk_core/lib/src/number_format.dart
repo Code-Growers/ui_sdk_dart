@@ -548,7 +548,13 @@ class _CurrencyFormat extends _AffixedFormat {
             ))
               numberRangePart(p, 'shared'),
           ]
-        : numberRangeParts(a, b, symbols);
+        : numberRangeParts(
+            a,
+            b,
+            symbols,
+            firstCurrencySpace: currency.hasAutomaticPrefixSpace(start),
+            lastCurrencySpace: currency.hasAutomaticPrefixSpace(end),
+          );
     if (symbol == null) return raw;
     return [
       for (final part in raw)

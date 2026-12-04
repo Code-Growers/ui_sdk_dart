@@ -4,6 +4,50 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('ranges place the shared unit inside a compact prefix', () {
+    final sw = numberFormatter(
+      locale: 'sw',
+      options: const NumberInputFormat(
+        style: NumberInputStyle.percent,
+        compactDisplay: NumberCompactDisplay.long,
+      ),
+    );
+    expect(sw.formatRange(1000, 2000), 'elfu asilimia 100–200');
+  });
+
+  test('native repeated compact words preserve thin range spaces', () {
+    final mk = numberFormatter(
+      locale: 'mk',
+      options: const NumberInputFormat(
+        compactDisplay: NumberCompactDisplay.long,
+      ),
+    );
+    expect(mk.formatRange(1000, 2000), '1 илјада  –  2 илјади');
+  }, testOn: 'vm');
+
+  test(
+    'native compact currency range parts follow ICU currency spacing spans',
+    () {
+      final amount = numberFormatter(
+        locale: 'en',
+        options: const NumberInputFormat(
+          style: NumberInputStyle.currency,
+          currency: 'XYZ',
+          compactDisplay: NumberCompactDisplay.short,
+        ),
+      );
+      expect(amount.formatRangeToParts(1000, 2000), [
+        (type: 'currency', value: 'XYZ', source: 'shared'),
+        (type: 'literal', value: ' ', source: 'startRange'),
+        (type: 'integer', value: '1', source: 'shared'),
+        (type: 'literal', value: '–', source: 'endRange'),
+        (type: 'integer', value: '2', source: 'shared'),
+        (type: 'compact', value: 'K', source: 'shared'),
+      ]);
+    },
+    testOn: 'vm',
+  );
+
   test('native compact magnitudes follow the locale’s available patterns', () {
     const words = NumberInputFormat(compactDisplay: NumberCompactDisplay.long);
     final pashto = numberFormatter(locale: 'ps-u-nu-latn', options: words);

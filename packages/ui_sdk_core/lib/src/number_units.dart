@@ -69,11 +69,18 @@ class UnitNumberFormat implements PlatformNumberFormat {
     final pattern = _unitPattern(plural);
     final index = pattern.indexOf('{0}');
     if (index < 0) return [(type: 'unit', value: pattern, source: 'shared')];
+    final range =
+        numberRange?.call(start, end) ?? numberRangeParts(first, last, symbols);
+    // ICU adds a shared unit between the shared numeric prefix and the first
+    // endpoint. Equal endpoints keep the scalar unit placement.
+    final split = same
+        ? 0
+        : range.takeWhile((p) => p.source == 'shared').length;
     return [
+      ...range.take(split),
       for (final part in numberAffixParts(pattern.substring(0, index), 'unit'))
         numberRangePart(part, 'shared'),
-      ...(numberRange?.call(start, end) ??
-          numberRangeParts(first, last, symbols)),
+      ...range.skip(split),
       for (final part in numberAffixParts(pattern.substring(index + 3), 'unit'))
         numberRangePart(part, 'shared'),
     ];

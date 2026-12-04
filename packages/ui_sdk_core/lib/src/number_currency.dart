@@ -16,6 +16,18 @@ class CurrencyNumberSymbols {
   late final String symbol;
   late final List<int> patterns;
 
+  // Currency spacing is conditional on the adjacent character being a digit.
+  // ICU excludes that inserted space when it records a range's prefix length.
+  bool hasAutomaticPrefixSpace(num value) {
+    if (!value.isFinite) return false;
+    String prefix(int index) => currencyTemplates[patterns[index]]
+        .takeWhile((p) => p.type != 'integer')
+        .map((p) => p.value)
+        .join();
+    final index = value.isNegative ? 1 : 0;
+    return prefix(index) == '${prefix(index + 2)} ';
+  }
+
   List<NumberFormatPart> template(num value, {bool approximate = false}) {
     final index = value.isNaN
         ? 4

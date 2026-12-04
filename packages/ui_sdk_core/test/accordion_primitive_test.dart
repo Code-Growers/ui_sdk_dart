@@ -3,6 +3,53 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'primitive commands follow controller replacement, causes and disposal',
+    () {
+      final event = Object();
+      final requests = <AccordionChange<List<String>>>[];
+      final initial = AccordionController(
+        ['a', 'b'],
+        multiple: true,
+        onChange: requests.add,
+      );
+      final instance = accordionPrimitive.create(
+        AccordionOptions(controller: initial),
+      );
+      final api = instance.api;
+      expect(
+        api.open('b', reason: AccordionReason.findInPage, event: event),
+        true,
+      );
+      expect(requests.single.reason, AccordionReason.findInPage);
+      expect(requests.single.event, same(event));
+      expect(api.isOpen('b'), true);
+      expect(api.openAll(), true);
+      expect(api.value, ['b', 'a']);
+      expect(api.toggle('a'), true);
+      expect(api.close('b'), true);
+      expect(api.setValue(['b', 'a']), true);
+      expect(api.closeAll(), true);
+      final focus = <String>[];
+      final next = AccordionController([
+        'x',
+      ], onChange: (change) => change.cancel());
+      next.addFocusHandler(focus.add);
+      instance.updateOptions(AccordionOptions(controller: next));
+      expect(api.open('x'), false);
+      expect(api.value, isEmpty);
+      api.focus();
+      expect(focus, ['x']);
+      instance.dispose();
+      next.syncValue(['x']);
+      api.focus('x');
+      expect(focus, ['x']);
+      expect(api.close('x'), false);
+      expect(api.isOpen('x'), false);
+      expect(next.isOpen('x'), true);
+    },
+  );
+
+  test(
     'declarative items mount in order, change their callbacks, and detach independently',
     () async {
       final log = <String>[];

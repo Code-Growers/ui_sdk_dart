@@ -216,6 +216,56 @@ class AccordionApi {
 
   AccordionController get controller => _controller;
 
+  List<String> get value => _context.state;
+  bool isOpen(String key) => value.contains(key);
+
+  void focus([String? key]) {
+    if (_context.mounted) controller.focus(key);
+  }
+
+  bool setValue(
+    Iterable<String> next, {
+    AccordionReason reason = AccordionReason.imperative,
+    Object? event,
+  }) =>
+      _context.mounted &&
+      controller.setValue(next, reason: reason, event: event);
+
+  bool open(
+    String key, {
+    AccordionReason reason = AccordionReason.imperative,
+    Object? event,
+  }) => _context.mounted && controller.open(key, reason: reason, event: event);
+
+  bool close(
+    String key, {
+    AccordionReason reason = AccordionReason.imperative,
+    Object? event,
+  }) => _context.mounted && controller.close(key, reason: reason, event: event);
+
+  bool toggle(
+    String key, {
+    AccordionReason reason = AccordionReason.imperative,
+    Object? event,
+  }) =>
+      _context.mounted && controller.toggle(key, reason: reason, event: event);
+
+  bool openAll({
+    AccordionReason reason = AccordionReason.imperative,
+    Object? event,
+  }) =>
+      _context.mounted &&
+      !_disabled &&
+      controller.openAll(reason: reason, event: event);
+
+  bool closeAll({
+    AccordionReason reason = AccordionReason.imperative,
+    Object? event,
+  }) =>
+      _context.mounted &&
+      !_disabled &&
+      controller.closeAll(reason: reason, event: event);
+
   PrimitivePartBinding _bindItem(Map<String, Object?> props) {
     AccordionItemProps read(Map<String, Object?> values) => AccordionItemProps(
       values['value'] as String,

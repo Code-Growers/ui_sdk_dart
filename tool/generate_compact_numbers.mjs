@@ -19,7 +19,7 @@ const forms = ['other','zero','one','two','few','many','1'];
 const patterns = table(), rows = table(), widths = table();
 const ordinary = patterns.add('{0}');
 const unscaled = rows.add([0,[ordinary]]);
-function width(data) {
+function width(data, reference) {
   const groups = new Map();
   for (const [key, raw] of Object.entries(data)) {
     if (key.includes('-alt-')) continue;
@@ -36,6 +36,18 @@ function width(data) {
     for (const pattern of Object.values(group)) {
       const zeros = pattern.match(/0+/)?.[0];
       if (pattern !== '0' && zeros) { scale = exp + 1 - zeros.length; break; }
+    }
+    // The full CLDR JSON includes inherited patterns at every magnitude.
+    // ICU can stop at an earlier magnitude or leave a lower one unscaled.
+    const referenceParts = reference.formatToParts(3 * 10 ** exp);
+    const integer = referenceParts.filter(p => p.type === 'integer').map(p => p.value).join('');
+    const actualScale = exp + 1 - [...integer].length;
+    if (actualScale !== scale) {
+      const previous = ids.at(-1) ?? unscaled;
+      if (actualScale === 0 && !referenceParts.some(p => p.type === 'compact')) ids.push(unscaled);
+      else if (rows.values[previous][0] === actualScale) ids.push(previous);
+      else throw Error('Unexpected compact scale for ' + reference.resolvedOptions().locale + ' at 10^' + exp);
+      continue;
     }
     const idsByForm = forms.map(form => {
       const raw = group[form];
@@ -67,7 +79,14 @@ for (const locale of locales) {
       const system = key.split('-').at(-1);
       const currency = numbers['currencyFormats-numberSystem-' + system]?.short?.standard ??
         numbers['currencyFormats-numberSystem-latn'].short.standard;
-      variants.set(system, [width(short),width(bundle.long?.decimalFormat ?? short),width(currency)]);
+      const probe = (style, compactDisplay) => new Intl.NumberFormat(tag, {
+        style, currency:'USD', numberingSystem:system, notation:'compact', compactDisplay, useGrouping:false,
+      });
+      variants.set(system, [
+        width(short, probe('decimal','short')),
+        width(bundle.long?.decimalFormat ?? short, probe('decimal','long')),
+        width(currency, probe('currency','short')),
+      ]);
 
     }
     resolved.set(tag, variants);

@@ -4,6 +4,15 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('native compact magnitudes follow the locale’s available patterns', () {
+    const words = NumberInputFormat(compactDisplay: NumberCompactDisplay.long);
+    final pashto = numberFormatter(locale: 'ps-u-nu-latn', options: words);
+    expect(pashto.format(1000), '1000');
+    expect(pashto.format(1e9), '1G');
+    final asturian = numberFormatter(locale: 'ast', options: words);
+    expect(asturian.format(3e9), '3000 millones');
+  }, testOn: 'vm');
+
   test('the currency code can change numeric separators within one locale', () {
     NumberInputController field(String locale, String code) =>
         NumberInputController(

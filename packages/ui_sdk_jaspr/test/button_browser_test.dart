@@ -2,12 +2,38 @@
 library;
 
 import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('Toggle change retains its DOM click before a veto', (
+    tester,
+  ) async {
+    final changes = <ToggleChange>[];
+    final c = ToggleController();
+    tester.pumpComponent(
+      SdkToggle(
+        id: 'toggle-click',
+        controller: c,
+        onChange: (change) {
+          changes.add(change);
+          change.cancel();
+        },
+        child: .text('Mute'),
+      ),
+    );
+    await pumpEventQueue();
+    final click = web.MouseEvent('click');
+    web.document.getElementById('toggle-click')!.dispatchEvent(click);
+    expect(changes.single.event, click);
+    expect(changes.single.reason, PressReason.press);
+    expect(changes.single.source, ChangeSource.programmatic);
+    expect(c.isPressed, false);
+  });
+
   testClient(
     'agent activation uses the accessible name and the native submit path',
     (tester) async {
@@ -171,9 +197,9 @@ void main() {
       await pumpEventQueue();
       final set = web.document.getElementById('set')!;
       final allowed = set.querySelector('legend button')!,
-          button =
-              set.querySelector(':scope > span button')
-                  as web.HTMLButtonElement;
+          button = set.querySelector(
+            ':scope > span button',
+          ) as web.HTMLButtonElement;
       expect(allowed.hasAttribute('data-disabled'), false);
       expect(button.hasAttribute('data-disabled'), true);
       set.removeAttribute('disabled');

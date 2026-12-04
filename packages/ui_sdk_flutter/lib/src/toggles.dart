@@ -22,7 +22,7 @@ class SdkToggle extends StatefulWidget {
   final bool? pressed, disabled;
   final bool defaultPressed, focusableWhenDisabled;
   final ValueChanged<bool>? onChanged;
-  final void Function(ValueChange<bool, PressReason>)? onChange;
+  final void Function(ToggleChange)? onChange;
   final ToggleController? controller;
   final Widget child;
   @override
@@ -62,7 +62,9 @@ class _Toggle extends State<SdkToggle> {
           button: true,
           toggled: root.pressed,
           focusableWhenDisabled: w.focusableWhenDisabled,
-          activate: root.disabled ? null : root.press,
+          activateWithInput: root.disabled
+              ? null
+              : (input) => root.press(input.event),
           child: w.child,
         );
       },

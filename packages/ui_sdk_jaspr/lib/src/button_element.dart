@@ -72,7 +72,7 @@ class ButtonElementBinding {
     required bool disabled,
     required bool focusableWhenDisabled,
     bool pending = false,
-    required void Function() activate,
+    required void Function(web.Event event) activate,
   }) {
     final native = tag == 'button';
     final custom = !native && !(tag == 'a' && attributes.containsKey('href'));
@@ -106,7 +106,7 @@ class ButtonElementBinding {
           }
           withChangeSource(
             buttonActivationSource(event, keyboardClick: keyboardClick),
-            activate,
+            () => activate(event),
           );
           keyboardClick = false;
         },

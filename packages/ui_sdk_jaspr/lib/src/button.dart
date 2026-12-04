@@ -159,7 +159,7 @@ class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
           'data-slot': 'button',
           if (action.error != null) 'data-error': '',
         },
-        activate: () {
+        activate: (_) {
           if (w.action case final run?) {
             Future<void> press() => action.press(run, changed: refresh);
             if (agentActivation) {

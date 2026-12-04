@@ -2,6 +2,47 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'standalone toggle reports the event and source before the owner can veto',
+    () {
+      final c = ToggleController(), event = Object();
+      final heard = <ToggleChange>[];
+      bool veto = true;
+      final instance = togglePrimitive.create(
+        ToggleOptions(
+          controller: c,
+          onChange: (change) {
+            heard.add(change);
+            if (veto) change.cancel();
+          },
+        ),
+      );
+      addTearDown(instance.dispose);
+      final root = instance.parts.root.resolve(null);
+      expect(
+        withChangeSource(ChangeSource.keyboard, () => root.press(event)),
+        false,
+      );
+      expect(c.isPressed, false);
+      expect(heard.single.reason, PressReason.press);
+      expect(heard.single.event, same(event));
+      expect(heard.single.source, ChangeSource.keyboard);
+      veto = false;
+      expect(
+        withChangeSource(ChangeSource.mouse, () => c.toggle(event: event)),
+        true,
+      );
+      expect(heard.last.reason, PressReason.imperative);
+      expect(heard.last.source, ChangeSource.programmatic);
+      expect(heard.last.event, same(event));
+      expect(
+        withChangeSource(ChangeSource.agent, () => c.setPressed(false)),
+        true,
+      );
+      expect(heard.last.source, ChangeSource.agent);
+    },
+  );
+
   test('item hears first and either participant can veto', () {
     final log = <String>[];
     final c = ToggleGroupController(

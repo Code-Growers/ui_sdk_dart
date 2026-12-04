@@ -1,7 +1,17 @@
 import 'controller.dart';
+import 'change_source.dart';
 import 'primitive.dart';
 
 enum PressReason { press, imperative }
+
+class ToggleChange extends ValueChange<bool, PressReason> {
+  ToggleChange(super.value, super.reason, {this.event})
+    : source = resolveChangeSource(
+        programmatic: reason == PressReason.imperative,
+      );
+  final Object? event;
+  final ChangeSource source;
+}
 
 class ToggleOptions {
   const ToggleOptions({
@@ -16,14 +26,19 @@ class ToggleOptions {
   final void Function()? onFocus;
   final bool? pressed;
   final bool defaultPressed, disabled;
-  final void Function(ValueChange<bool, PressReason>)? onChange;
+  final void Function(ToggleChange)? onChange;
 }
 
 class ToggleController {
   ToggleApi? _api;
   bool get isPressed => _api?.isPressed ?? false;
-  bool setPressed(bool value) => _api?.setPressed(value) ?? false;
-  bool toggle() => _api?.setPressed(!isPressed) ?? false;
+  bool setPressed(
+    bool value, {
+    PressReason reason = PressReason.imperative,
+    Object? event,
+  }) => _api?.setPressed(value, reason: reason, event: event) ?? false;
+  bool toggle({PressReason reason = PressReason.imperative, Object? event}) =>
+      _api?.toggle(reason: reason, event: event) ?? false;
   void focus() => _api?.focus();
 }
 
@@ -53,21 +68,35 @@ class ToggleApi {
   }
 
   final PrimitiveContext<ToggleOptions, bool> _context;
-  bool setPressed(bool next, {PressReason reason = PressReason.imperative}) {
-    final options = _context.options;
+  bool setPressed(
+    bool next, {
+    PressReason reason = PressReason.imperative,
+    Object? event,
+  }) {
     if (disabled) return false;
-    return _context.change(
-      next,
-      reason,
-      controlled: options.pressed != null,
-      onChange: options.onChange,
+    final options = _context.options;
+    final change = ToggleChange(next, reason, event: event);
+    return withChangeSource(
+      change.source,
+      () => _context.changeWithDetails(
+        change,
+        controlled: options.pressed != null,
+        onChange: options.onChange,
+      ),
     );
   }
 
-  bool press() => setPressed(!_context.state, reason: PressReason.press);
+  bool toggle({PressReason reason = PressReason.imperative, Object? event}) =>
+      setPressed(!isPressed, reason: reason, event: event);
+  bool press([Object? event]) =>
+      toggle(reason: PressReason.press, event: event);
 }
 
-typedef ToggleRoot = ({bool pressed, bool disabled, bool Function() press});
+typedef ToggleRoot = ({
+  bool pressed,
+  bool disabled,
+  bool Function([Object? event]) press,
+});
 typedef ToggleParts = ({PrimitiveSlot<void, ToggleRoot> root});
 final togglePrimitive =
     PrimitiveDefinition<ToggleOptions, bool, ToggleApi, ToggleParts>(

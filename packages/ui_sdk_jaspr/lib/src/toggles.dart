@@ -32,7 +32,7 @@ class SdkToggle extends StatefulComponent {
   final bool? pressed, disabled;
   final bool defaultPressed, focusableWhenDisabled;
   final void Function(bool)? onChanged;
-  final void Function(ValueChange<bool, PressReason>)? onChange;
+  final void Function(ToggleChange)? onChange;
   final ToggleController? controller;
   final Component child;
   @override

@@ -3,6 +3,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('a Flutter Toggle supplies touch input to the change callback', (
+    tester,
+  ) async {
+    late ToggleChange heard;
+    final c = ToggleController();
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: SdkToggle(
+          controller: c,
+          onChange: (change) => heard = change,
+          child: const Text('Mute'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Mute'));
+    expect(heard.event, isA<TapUpDetails>());
+    expect(heard.source, ChangeSource.touch);
+    expect(heard.reason, PressReason.press);
+    expect(c.isPressed, true);
+  });
+
   testWidgets(
     'private checkbox groups redact child labels, actions and history',
     (tester) async {

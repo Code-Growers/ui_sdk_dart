@@ -90,7 +90,8 @@ class UnitNumberFormat implements PlatformNumberFormat {
     final whole = integer.isEmpty ? '1' : integer.toString();
     // In a compact label, the omitted power of ten is CLDR operand e.
     final exponent = compact
-        ? (NumberFormat.numberOfIntegerDigits(value.abs()) - whole.length)
+        ? (NumberFormat.numberOfIntegerDigits(value.abs()) -
+                  whole.replaceFirst(RegExp(r'^0+(?=[0-9])'), '').length)
               .clamp(0, 309)
         : 0;
     return numberCardinalForm(

@@ -37,6 +37,7 @@ class NumberInputFormat {
     this.compactDisplay,
     this.unit,
     this.unitDisplay = NumberUnitDisplay.short,
+    this.minimumIntegerDigits = 1,
     this.minimumFractionDigits,
     this.maximumFractionDigits,
     bool? useGrouping,
@@ -59,6 +60,7 @@ class NumberInputFormat {
 
   /// Unicode numbering system identifier, such as latn, arab or hanidec.
   final String? numberingSystem;
+  final int minimumIntegerDigits;
   final int? minimumFractionDigits, maximumFractionDigits;
   final NumberGrouping grouping;
   bool get useGrouping => grouping != NumberGrouping.never;
@@ -73,6 +75,12 @@ class NumberInputFormat {
           'Expected a Unicode locale type.',
         );
     }
+    RangeError.checkValueInInterval(
+      minimumIntegerDigits,
+      1,
+      21,
+      'minimumIntegerDigits',
+    );
     final min = minimumFractionDigits, max = maximumFractionDigits;
     if (min != null && (min < 0 || max != null && min > max) ||
         max != null && max < 0) {
@@ -109,6 +117,7 @@ class NumberInputFormat {
                 symbol: currencySymbol,
               ),
     };
+    format.minimumIntegerDigits = minimumIntegerDigits;
     if (min != null) format.minimumFractionDigits = min;
     if (max != null) format.maximumFractionDigits = max;
     if (!useGrouping) format.turnOffGrouping();
@@ -128,6 +137,7 @@ typedef _FormatKey = (
   String?,
   String?,
   String?,
+  int,
   int?,
   int?,
   NumberGrouping,
@@ -278,6 +288,7 @@ PlatformNumberFormat? _displayFormatter(
     locale == null || locale.isEmpty ? Intl.getCurrentLocale() : locale,
     {
       'style': options.style.name,
+      'minimumIntegerDigits': options.minimumIntegerDigits,
       if (options.numberingSystem != null)
         'numberingSystem': options.numberingSystem!,
       if (options.style == NumberInputStyle.unit) ...{
@@ -633,7 +644,12 @@ NumberFormatPart _specialPart(num value, NumberFormat digits) => value.isNaN
     ? (type: 'nan', value: digits.symbols.NAN)
     : (type: 'infinity', value: digits.symbols.INFINITY);
 
-typedef _Grouping = ({int minimum, int primary, int secondary});
+typedef _Grouping = ({
+  int minimum,
+  int primary,
+  int secondary,
+  int integerWidth,
+});
 
 _Grouping _groupingRules(
   String locale,
@@ -654,6 +670,7 @@ _Grouping _groupingRules(
       NumberGrouping.always => 1,
       NumberGrouping.never => 0,
     },
+    integerWidth: options.minimumIntegerDigits,
     primary: primary,
     secondary: secondary,
   );
@@ -670,10 +687,12 @@ Iterable<NumberFormatPart> _digitParts(
       target?.localize(digits, formatter.localeZero) ?? digits;
   final symbols = formatter.symbols;
   final decimal = body.indexOf(symbols.DECIMAL_SEP);
-  final integer = (decimal < 0 ? body : body.substring(0, decimal)).replaceAll(
-    symbols.GROUP_SEP,
-    '',
-  );
+  final integer = (decimal < 0 ? body : body.substring(0, decimal))
+      .replaceAll(symbols.GROUP_SEP, '')
+      .padLeft(
+        grouping.integerWidth,
+        String.fromCharCode(formatter.localeZero),
+      );
   final leading = integer.length - grouping.primary;
   if (grouping.minimum == 0 || leading < grouping.minimum) {
     if (integer.isNotEmpty) yield (type: 'integer', value: localize(integer));
@@ -730,6 +749,7 @@ LocaleNumberFormatter numberFormatter({
     options.currency,
     options.currencySymbol,
     options.numberingSystem,
+    options.minimumIntegerDigits,
     options.minimumFractionDigits,
     options.maximumFractionDigits,
     options.grouping,

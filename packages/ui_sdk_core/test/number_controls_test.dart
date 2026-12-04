@@ -4,6 +4,53 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'integer padding precedes localized grouping and preserves numeric values',
+    () {
+      const padded = NumberInputFormat(minimumIntegerDigits: 4);
+      final field = NumberInputController(
+        locale: 'ar-EG-u-nu-deva',
+        formatOptions: padded,
+        initial: 1.25,
+      );
+      expect(field.text, '०,००१.२५');
+      expect(field.parse(field.text), 1.25);
+      final f = numberFormatter(locale: 'en', options: padded);
+      expect(f.formatRange(1, 2), '0,001–0,002');
+      expect(f.formatToParts(1), [
+        (type: 'integer', value: '0'),
+        (type: 'group', value: ','),
+        (type: 'integer', value: '001'),
+      ]);
+      final compact = numberFormatter(
+        locale: 'en',
+        options: const NumberInputFormat(
+          compactDisplay: NumberCompactDisplay.short,
+          minimumIntegerDigits: 3,
+        ),
+      );
+      expect(compact.format(1234), '001.2K');
+      expect(
+        numberFormatter(
+          locale: 'en',
+          options: const NumberInputFormat(
+            minimumIntegerDigits: 21,
+            useGrouping: false,
+          ),
+        ).format(1),
+        '000000000000000000001',
+      );
+      for (final n in [0, 22]) {
+        expect(
+          () => numberFormatter(
+            options: NumberInputFormat(minimumIntegerDigits: n),
+          ),
+          throwsRangeError,
+        );
+      }
+    },
+  );
+
   test('regional currency separators round-trip through number input', () {
     const usd = NumberInputFormat(
       style: NumberInputStyle.currency,

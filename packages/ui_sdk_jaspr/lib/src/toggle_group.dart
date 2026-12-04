@@ -39,13 +39,38 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
   final input = InputSource();
   int request = 0;
   String id(String key) => '${component.id}-${Uri.encodeComponent(key)}';
+  Iterable<({ToggleItem item, web.HTMLElement el})> renderedItems() sync* {
+    final group = root.currentNode;
+    if (group == null || !group.isConnected) return;
+    final byId = {for (final item in c.items) id(item.value): item};
+    final nodes = group.querySelectorAll('[data-slot=toggle]');
+    for (var index = 0; index < nodes.length; index++) {
+      final el = nodes.item(index) as web.HTMLElement;
+      if (el.closest('[data-slot=toggle-group]') != group) continue;
+      final item = byId.remove(el.id);
+      if (item != null) yield (item: item, el: el);
+    }
+  }
+
+  Iterable<String> itemOrder() =>
+      renderedItems().map((entry) => entry.item.value);
+  void Function()? releaseOrder;
+  void attach() {
+    if (kIsWeb) releaseOrder = c.bindItemOrder(itemOrder);
+    request = c.roving.focusRequest;
+    c.addListener(update);
+  }
+
   void update() {
     setState(() {});
     if (request != c.roving.focusRequest) {
       request = c.roving.focusRequest;
-      if (kIsWeb && c.active != null)
-        (web.document.getElementById(id(c.active!)) as web.HTMLElement?)
-            ?.focus();
+      if (kIsWeb) {
+        final target = renderedItems()
+            .where((entry) => entry.item.value == c.active)
+            .firstOrNull;
+        target?.el.focus();
+      }
     }
   }
 
@@ -53,8 +78,7 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
   void initState() {
     super.initState();
     if (kIsWeb) input.attach();
-    request = c.roving.focusRequest;
-    c.addListener(update);
+    attach();
   }
 
   @override
@@ -62,14 +86,15 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
     super.didUpdateComponent(old);
     if (old.controller != c) {
       old.controller.removeListener(update);
-      request = c.roving.focusRequest;
-      c.addListener(update);
+      releaseOrder?.call();
+      attach();
     }
   }
 
   @override
   void dispose() {
     if (kIsWeb) input.dispose();
+    releaseOrder?.call();
     observation.dispose();
     c.removeListener(update);
     super.dispose();
@@ -127,6 +152,7 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
                 if (c.roving.key(
                   item.value,
                   e.key,
+                  renderedOrder: itemOrder(),
                   rtl:
                       web.window
                           .getComputedStyle(e.currentTarget as web.Element)

@@ -259,6 +259,7 @@ class ToolbarController with ControllerNotifications {
     bool modified = false,
     ToolbarSelection? selection,
     ToolbarComposition? layout,
+    Iterable<String>? renderedOrder,
   }) {
     if (modified || !focusable(from)) return false;
     if (selection != null) {
@@ -284,9 +285,8 @@ class ToolbarController with ControllerNotifications {
       _ => 0,
     };
     if (delta == 0) return false;
-    final stops = layout == null
-        ? _stops
-        : layout.order.where(focusable).toList();
+    final order = renderedOrder ?? layout?.order;
+    final stops = order?.where(focusable).toList() ?? _stops;
     final index = stops.indexOf(from);
     if (index < 0) return false;
     final raw = index + delta;

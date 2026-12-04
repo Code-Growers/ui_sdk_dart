@@ -77,20 +77,52 @@ class ToggleGroupController with ControllerNotifications {
       ),
   ], disabled: disabled);
   bool pressed(String id) => value.contains(id);
+  final _orderReaders = <Object, Iterable<String> Function()>{};
+
+  /// Uses the mounted buttons' order for selection and the initial tab stop.
+  void Function() bindItemOrder(Iterable<String> Function() read) {
+    final token = Object();
+    _orderReaders[token] = read;
+    return () => _orderReaders.remove(token);
+  }
+
+  Iterable<String> get _itemOrder {
+    for (final read in _orderReaders.values) {
+      final keys = read().toSet();
+      if (keys.isNotEmpty) return keys;
+    }
+    return items.map((item) => item.value);
+  }
+
+  String? _preferred(Iterable<String> order) {
+    final enabled = {
+      for (final item in items)
+        if (!disabled && !item.disabled) item.value,
+    };
+    return order
+            .where((key) => enabled.contains(key) && pressed(key))
+            .firstOrNull ??
+        order.where(enabled.contains).firstOrNull ??
+        order.firstOrNull;
+  }
+
   void _preferSelected() {
     if (_focused) return;
-    final preferred =
-        items
-            .where((i) => pressed(i.value) && !disabled && !i.disabled)
-            .firstOrNull ??
-        items.where((i) => !disabled && !i.disabled).firstOrNull ??
-        items.firstOrNull;
-    if (preferred != null) roving.didFocus(preferred.value);
+    final preferred = _preferred(_itemOrder);
+    if (preferred != null) roving.didFocus(preferred);
+  }
+
+  void focus([String? key]) {
+    final order = _itemOrder;
+    final target =
+        key ??
+        (_focused && order.contains(active) ? active : _preferred(order));
+    if (target != null && order.contains(target)) roving.focus(target);
   }
 
   List<String> _ordered(Iterable<String> selected) {
     if (!multiple) return List.unmodifiable(selected.take(1));
-    final ids = selected.toSet(), present = items.map((i) => i.value).toSet();
+    final ids = selected.toSet(), present = _itemOrder.toSet();
     final sorted = [
       ...present.where(ids.contains),
       ...ids.where((id) => !present.contains(id)),

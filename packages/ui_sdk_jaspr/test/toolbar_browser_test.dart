@@ -10,6 +10,57 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'Toggle Group uses moved buttons for selection, focus and arrow keys',
+    (tester) async {
+      final c = ToggleGroupController(const [
+        ToggleItem('a', 'Align'),
+        ToggleItem('b', 'Bold', disabled: true),
+        ToggleItem('c', 'Color'),
+      ], multiple: true);
+      addTearDown(c.dispose);
+      tester.pumpComponent(SdkToggleGroup(id: 'tools', controller: c));
+      await pumpEventQueue();
+      web.HTMLElement node(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      final root = node('tools'),
+          a = node('tools-a'),
+          b = node('tools-b'),
+          color = node('tools-c');
+      root.insertBefore(color, a);
+      expect(c.setValue(['outside', 'a', 'c']), true);
+      expect(c.value, ['c', 'a', 'outside']);
+      c.focus();
+      expect(web.document.activeElement, color);
+      void key(web.HTMLElement el, String key) => el.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: key, bubbles: true),
+        ),
+      );
+      key(color, 'ArrowRight');
+      expect(web.document.activeElement, a);
+      key(a, 'End');
+      expect(web.document.activeElement, b);
+      key(b, 'ArrowRight');
+      expect(web.document.activeElement, color);
+      final parent = root.parentNode!, host = web.document.createElement('div');
+      parent.insertBefore(host, root);
+      final shadow = host.attachShadow(web.ShadowRootInit(mode: 'open'));
+      shadow.appendChild(root);
+      try {
+        c.focus('b');
+        expect(shadow.activeElement, b);
+        key(b, 'Home');
+        expect(shadow.activeElement, color);
+      } finally {
+        parent.insertBefore(root, host);
+        host.remove();
+      }
+      await pumpEventQueue();
+    },
+  );
+
+  testClient(
     'custom separator follows toolbar orientation and arrow keys skip it',
     (tester) async {
       for (final vertical in [false, true]) {

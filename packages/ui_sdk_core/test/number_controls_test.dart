@@ -4,6 +4,36 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'compact currency uses its currency pattern for either display width',
+    () {
+      for (final width in NumberCompactDisplay.values) {
+        final euro = numberFormatter(
+          locale: 'en',
+          options: NumberInputFormat(
+            style: NumberInputStyle.currency,
+            currency: 'EUR',
+            compactDisplay: width,
+          ),
+        );
+        expect(euro.formatToParts(12000), [
+          (type: 'currency', value: '€'),
+          (type: 'integer', value: '12'),
+          (type: 'compact', value: 'K'),
+        ]);
+        final german = numberFormatter(
+          locale: 'de',
+          options: NumberInputFormat(
+            style: NumberInputStyle.currency,
+            currency: 'EUR',
+            compactDisplay: width,
+          ),
+        );
+        expect(german.format(12345), '12.345 €');
+      }
+    },
+  );
+
   test('compact unit labels agree with the rounded full quantity', () {
     const days = NumberInputFormat(
       style: NumberInputStyle.unit,

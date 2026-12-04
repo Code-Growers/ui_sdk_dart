@@ -417,7 +417,11 @@ _AffixedFormat _compactFormatter(
   int? max,
   NativeNumberSymbols? symbols,
 ) {
-  NumberFormat newCompact() => compact == NumberCompactDisplay.long
+  // ICU uses the locale’s compact currency patterns for either display width.
+  final long =
+      compact == NumberCompactDisplay.long &&
+      options.style != NumberInputStyle.currency;
+  NumberFormat newCompact() => long
       ? NumberFormat.compactLong(locale: formatter.locale)
       : NumberFormat.compact(locale: formatter.locale);
   final digits = newCompact();

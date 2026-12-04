@@ -50,6 +50,7 @@ void Function() bindHold(
   }
 
   void finish(web.Event event, {bool cancelled = false}) {
+    if (session == null) return;
     final end = gesture.end(event, cancelled: cancelled);
     if (end == null) return;
     final id = pointer, pressedKey = key;

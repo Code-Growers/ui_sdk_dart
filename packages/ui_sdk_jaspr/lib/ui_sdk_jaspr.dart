@@ -1,3 +1,4 @@
+export 'src/repeat.dart' show bindRepeat;
 export 'src/hold.dart' show bindHold;
 export 'src/reorder.dart';
 export 'src/transfer.dart';

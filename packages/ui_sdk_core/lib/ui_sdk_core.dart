@@ -39,6 +39,7 @@ export 'src/auto_scroll.dart';
 export 'src/reorder.dart';
 export 'src/repeat_while_held.dart';
 export 'src/hold.dart';
+export 'src/repeat.dart';
 export 'src/transfer.dart';
 export 'src/tree_reorder.dart';
 export 'src/move.dart';

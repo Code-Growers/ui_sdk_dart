@@ -365,41 +365,42 @@ const numberCardinalRules = <String, int>{
   "zh": 7,
   "zu": 2,
 };
-int numberCardinalForm(int? rule, int i, int v, int f, int t, int e) {
+int numberCardinalForm(int? rule, double n, double i, int v, double f, double t, int e) {
+  final isWhole = n == n.truncateToDouble();
   switch (rule) {
     case 0:
-      if (((t == 0 && (i == 1)))) return 2;
+      if (((isWhole && (n == 1)))) return 2;
       return 0;
     case 1:
-      if (((t == 0 && ((i >= 0 && i <= 1))))) return 2;
+      if (((isWhole && ((n >= 0 && n <= 1))))) return 2;
       return 0;
     case 2:
-      if (((i == 0)) || ((t == 0 && (i == 1)))) return 2;
+      if (((i == 0)) || ((isWhole && (n == 1)))) return 2;
       return 0;
     case 3:
-      if (((t == 0 && (i == 0)))) return 1;
-      if (((t == 0 && (i == 1)))) return 2;
-      if (((t == 0 && (i == 2)))) return 3;
-      if (((t == 0 && ((i % 100 >= 3 && i % 100 <= 10))))) return 4;
-      if (((t == 0 && ((i % 100 >= 11 && i % 100 <= 99))))) return 5;
+      if (((isWhole && (n == 0)))) return 1;
+      if (((isWhole && (n == 1)))) return 2;
+      if (((isWhole && (n == 2)))) return 3;
+      if (((isWhole && ((n % 100 >= 3 && n % 100 <= 10))))) return 4;
+      if (((isWhole && ((n % 100 >= 11 && n % 100 <= 99))))) return 5;
       return 0;
     case 4:
       if (((i == 1) && (v == 0))) return 2;
       return 0;
     case 5:
-      if (((t == 0 && (i % 10 == 1)) && !(t == 0 && (i % 100 == 11)))) return 2;
-      if (((t == 0 && ((i % 10 >= 2 && i % 10 <= 4))) && !(t == 0 && ((i % 100 >= 12 && i % 100 <= 14))))) return 4;
-      if (((t == 0 && (i % 10 == 0))) || ((t == 0 && ((i % 10 >= 5 && i % 10 <= 9)))) || ((t == 0 && ((i % 100 >= 11 && i % 100 <= 14))))) return 5;
+      if (((isWhole && (n % 10 == 1)) && !(isWhole && (n % 100 == 11)))) return 2;
+      if (((isWhole && ((n % 10 >= 2 && n % 10 <= 4))) && !(isWhole && ((n % 100 >= 12 && n % 100 <= 14))))) return 4;
+      if (((isWhole && (n % 10 == 0))) || ((isWhole && ((n % 10 >= 5 && n % 10 <= 9)))) || ((isWhole && ((n % 100 >= 11 && n % 100 <= 14))))) return 5;
       return 0;
     case 6:
-      if (((t == 0 && (i == 0)))) return 1;
-      if (((t == 0 && (i == 1)))) return 2;
+      if (((isWhole && (n == 0)))) return 1;
+      if (((isWhole && (n == 1)))) return 2;
       return 0;
     case 8:
-      if (((t == 0 && (i % 10 == 1)) && !(t == 0 && (i % 100 == 11 || i % 100 == 71 || i % 100 == 91)))) return 2;
-      if (((t == 0 && (i % 10 == 2)) && !(t == 0 && (i % 100 == 12 || i % 100 == 72 || i % 100 == 92)))) return 3;
-      if (((t == 0 && ((i % 10 >= 3 && i % 10 <= 4) || i % 10 == 9)) && !(t == 0 && ((i % 100 >= 10 && i % 100 <= 19) || (i % 100 >= 70 && i % 100 <= 79) || (i % 100 >= 90 && i % 100 <= 99))))) return 4;
-      if ((!(t == 0 && (i == 0)) && (t == 0 && (i % 1000000 == 0)))) return 5;
+      if (((isWhole && (n % 10 == 1)) && !(isWhole && (n % 100 == 11 || n % 100 == 71 || n % 100 == 91)))) return 2;
+      if (((isWhole && (n % 10 == 2)) && !(isWhole && (n % 100 == 12 || n % 100 == 72 || n % 100 == 92)))) return 3;
+      if (((isWhole && ((n % 10 >= 3 && n % 10 <= 4) || n % 10 == 9)) && !(isWhole && ((n % 100 >= 10 && n % 100 <= 19) || (n % 100 >= 70 && n % 100 <= 79) || (n % 100 >= 90 && n % 100 <= 99))))) return 4;
+      if ((!(isWhole && (n == 0)) && (isWhole && (n % 1000000 == 0)))) return 5;
       return 0;
     case 9:
       if (((v == 0) && (i % 10 == 1) && !(i % 100 == 11)) || ((f % 10 == 1) && !(f % 100 == 11))) return 2;
@@ -418,14 +419,14 @@ int numberCardinalForm(int? rule, int i, int v, int f, int t, int e) {
       if ((!(v == 0))) return 5;
       return 0;
     case 13:
-      if (((t == 0 && (i == 0)))) return 1;
-      if (((t == 0 && (i == 1)))) return 2;
-      if (((t == 0 && (i == 2)))) return 3;
-      if (((t == 0 && (i == 3)))) return 4;
-      if (((t == 0 && (i == 6)))) return 5;
+      if (((isWhole && (n == 0)))) return 1;
+      if (((isWhole && (n == 1)))) return 2;
+      if (((isWhole && (n == 2)))) return 3;
+      if (((isWhole && (n == 3)))) return 4;
+      if (((isWhole && (n == 6)))) return 5;
       return 0;
     case 14:
-      if (((t == 0 && (i == 1))) || (!(t == 0) && (i == 0 || i == 1))) return 2;
+      if (((isWhole && (n == 1))) || (!(t == 0) && (i == 0 || i == 1))) return 2;
       return 0;
     case 15:
       if (((v == 0) && (i % 100 == 1)) || ((f % 100 == 1))) return 2;
@@ -433,7 +434,7 @@ int numberCardinalForm(int? rule, int i, int v, int f, int t, int e) {
       if (((v == 0) && ((i % 100 >= 3 && i % 100 <= 4))) || (((f % 100 >= 3 && f % 100 <= 4)))) return 4;
       return 0;
     case 16:
-      if (((t == 0 && (i == 1)))) return 2;
+      if (((isWhole && (n == 1)))) return 2;
       if (((e == 0) && !(i == 0) && (i % 1000000 == 0) && (v == 0)) || (!((e >= 0 && e <= 5)))) return 5;
       return 0;
     case 17:
@@ -444,15 +445,15 @@ int numberCardinalForm(int? rule, int i, int v, int f, int t, int e) {
       if (((e == 0) && !(i == 0) && (i % 1000000 == 0) && (v == 0)) || (!((e >= 0 && e <= 5)))) return 5;
       return 0;
     case 19:
-      if (((t == 0 && (i == 1)))) return 2;
-      if (((t == 0 && (i == 2)))) return 3;
-      if (((t == 0 && ((i >= 3 && i <= 6))))) return 4;
-      if (((t == 0 && ((i >= 7 && i <= 10))))) return 5;
+      if (((isWhole && (n == 1)))) return 2;
+      if (((isWhole && (n == 2)))) return 3;
+      if (((isWhole && ((n >= 3 && n <= 6))))) return 4;
+      if (((isWhole && ((n >= 7 && n <= 10))))) return 5;
       return 0;
     case 20:
-      if (((t == 0 && (i == 1 || i == 11)))) return 2;
-      if (((t == 0 && (i == 2 || i == 12)))) return 3;
-      if (((t == 0 && ((i >= 3 && i <= 10) || (i >= 13 && i <= 19))))) return 4;
+      if (((isWhole && (n == 1 || n == 11)))) return 2;
+      if (((isWhole && (n == 2 || n == 12)))) return 3;
+      if (((isWhole && ((n >= 3 && n <= 10) || (n >= 13 && n <= 19))))) return 4;
       return 0;
     case 21:
       if (((v == 0) && (i % 10 == 1))) return 2;
@@ -468,41 +469,41 @@ int numberCardinalForm(int? rule, int i, int v, int f, int t, int e) {
       if (((t == 0) && (i % 10 == 1) && !(i % 100 == 11)) || ((t % 10 == 1) && !(t % 100 == 11))) return 2;
       return 0;
     case 24:
-      if (((t == 0 && (i == 1)))) return 2;
-      if (((t == 0 && (i == 2)))) return 3;
+      if (((isWhole && (n == 1)))) return 2;
+      if (((isWhole && (n == 2)))) return 3;
       return 0;
     case 25:
-      if (((t == 0 && (i == 0)))) return 1;
-      if (((t == 0 && (i == 1)))) return 2;
-      if (((t == 0 && (i % 100 == 2 || i % 100 == 22 || i % 100 == 42 || i % 100 == 62 || i % 100 == 82))) || ((t == 0 && (i % 1000 == 0)) && (t == 0 && ((i % 100000 >= 1000 && i % 100000 <= 20000) || i % 100000 == 40000 || i % 100000 == 60000 || i % 100000 == 80000))) || (!(t == 0 && (i == 0)) && (t == 0 && (i % 1000000 == 100000)))) return 3;
-      if (((t == 0 && (i % 100 == 3 || i % 100 == 23 || i % 100 == 43 || i % 100 == 63 || i % 100 == 83)))) return 4;
-      if ((!(t == 0 && (i == 1)) && (t == 0 && (i % 100 == 1 || i % 100 == 21 || i % 100 == 41 || i % 100 == 61 || i % 100 == 81)))) return 5;
+      if (((isWhole && (n == 0)))) return 1;
+      if (((isWhole && (n == 1)))) return 2;
+      if (((isWhole && (n % 100 == 2 || n % 100 == 22 || n % 100 == 42 || n % 100 == 62 || n % 100 == 82))) || ((isWhole && (n % 1000 == 0)) && (isWhole && ((n % 100000 >= 1000 && n % 100000 <= 20000) || n % 100000 == 40000 || n % 100000 == 60000 || n % 100000 == 80000))) || (!(isWhole && (n == 0)) && (isWhole && (n % 1000000 == 100000)))) return 3;
+      if (((isWhole && (n % 100 == 3 || n % 100 == 23 || n % 100 == 43 || n % 100 == 63 || n % 100 == 83)))) return 4;
+      if ((!(isWhole && (n == 1)) && (isWhole && (n % 100 == 1 || n % 100 == 21 || n % 100 == 41 || n % 100 == 61 || n % 100 == 81)))) return 5;
       return 0;
     case 26:
-      if (((t == 0 && (i == 0)))) return 1;
-      if (((i == 0 || i == 1) && !(t == 0 && (i == 0)))) return 2;
+      if (((isWhole && (n == 0)))) return 1;
+      if (((i == 0 || i == 1) && !(isWhole && (n == 0)))) return 2;
       return 0;
     case 27:
-      if (((t == 0 && (i % 10 == 1)) && !(t == 0 && ((i % 100 >= 11 && i % 100 <= 19))))) return 2;
-      if (((t == 0 && ((i % 10 >= 2 && i % 10 <= 9))) && !(t == 0 && ((i % 100 >= 11 && i % 100 <= 19))))) return 4;
+      if (((isWhole && (n % 10 == 1)) && !(isWhole && ((n % 100 >= 11 && n % 100 <= 19))))) return 2;
+      if (((isWhole && ((n % 10 >= 2 && n % 10 <= 9))) && !(isWhole && ((n % 100 >= 11 && n % 100 <= 19))))) return 4;
       if ((!(f == 0))) return 5;
       return 0;
     case 28:
-      if (((t == 0 && (i % 10 == 0))) || ((t == 0 && ((i % 100 >= 11 && i % 100 <= 19)))) || ((v == 2) && ((f % 100 >= 11 && f % 100 <= 19)))) return 1;
-      if (((t == 0 && (i % 10 == 1)) && !(t == 0 && (i % 100 == 11))) || ((v == 2) && (f % 10 == 1) && !(f % 100 == 11)) || (!(v == 2) && (f % 10 == 1))) return 2;
+      if (((isWhole && (n % 10 == 0))) || ((isWhole && ((n % 100 >= 11 && n % 100 <= 19)))) || ((v == 2) && ((f % 100 >= 11 && f % 100 <= 19)))) return 1;
+      if (((isWhole && (n % 10 == 1)) && !(isWhole && (n % 100 == 11))) || ((v == 2) && (f % 10 == 1) && !(f % 100 == 11)) || (!(v == 2) && (f % 10 == 1))) return 2;
       return 0;
     case 29:
       if (((v == 0) && (i % 10 == 1) && !(i % 100 == 11)) || ((f % 10 == 1) && !(f % 100 == 11))) return 2;
       return 0;
     case 30:
       if (((i == 1) && (v == 0))) return 2;
-      if ((!(v == 0)) || ((t == 0 && (i == 0))) || (!(t == 0 && (i == 1)) && (t == 0 && ((i % 100 >= 1 && i % 100 <= 19))))) return 4;
+      if ((!(v == 0)) || ((isWhole && (n == 0))) || (!(isWhole && (n == 1)) && (isWhole && ((n % 100 >= 1 && n % 100 <= 19))))) return 4;
       return 0;
     case 31:
-      if (((t == 0 && (i == 1)))) return 2;
-      if (((t == 0 && (i == 2)))) return 3;
-      if (((t == 0 && (i == 0))) || ((t == 0 && ((i % 100 >= 3 && i % 100 <= 10))))) return 4;
-      if (((t == 0 && ((i % 100 >= 11 && i % 100 <= 19))))) return 5;
+      if (((isWhole && (n == 1)))) return 2;
+      if (((isWhole && (n == 2)))) return 3;
+      if (((isWhole && (n == 0))) || ((isWhole && ((n % 100 >= 3 && n % 100 <= 10))))) return 4;
+      if (((isWhole && ((n % 100 >= 11 && n % 100 <= 19))))) return 5;
       return 0;
     case 32:
       if (((i == 1) && (v == 0))) return 2;
@@ -519,17 +520,17 @@ int numberCardinalForm(int? rule, int i, int v, int f, int t, int e) {
       if (((v == 0) && (i % 10 == 0)) || ((v == 0) && ((i % 10 >= 5 && i % 10 <= 9))) || ((v == 0) && ((i % 100 >= 11 && i % 100 <= 14)))) return 5;
       return 0;
     case 35:
-      if (((t == 0 && (i % 10 == 1)) && !(t == 0 && (i % 100 == 11)))) return 2;
-      if (((t == 0 && (i == 2)))) return 3;
-      if ((!(t == 0 && (i == 2)) && (t == 0 && ((i % 10 >= 2 && i % 10 <= 9))) && !(t == 0 && ((i % 100 >= 11 && i % 100 <= 19))))) return 4;
+      if (((isWhole && (n % 10 == 1)) && !(isWhole && (n % 100 == 11)))) return 2;
+      if (((isWhole && (n == 2)))) return 3;
+      if ((!(isWhole && (n == 2)) && (isWhole && ((n % 10 >= 2 && n % 10 <= 9))) && !(isWhole && ((n % 100 >= 11 && n % 100 <= 19))))) return 4;
       if ((!(f == 0))) return 5;
       return 0;
     case 36:
-      if (((i == 0)) || ((t == 0 && (i == 1)))) return 2;
-      if (((t == 0 && ((i >= 2 && i <= 10))))) return 4;
+      if (((i == 0)) || ((isWhole && (n == 1)))) return 2;
+      if (((isWhole && ((n >= 2 && n <= 10))))) return 4;
       return 0;
     case 37:
-      if (((t == 0 && (i == 0 || i == 1))) || ((i == 0) && (f == 1))) return 2;
+      if (((isWhole && (n == 0 || n == 1))) || ((i == 0) && (f == 1))) return 2;
       return 0;
     case 38:
       if (((v == 0) && (i % 100 == 1))) return 2;
@@ -537,7 +538,7 @@ int numberCardinalForm(int? rule, int i, int v, int f, int t, int e) {
       if (((v == 0) && ((i % 100 >= 3 && i % 100 <= 4))) || (!(v == 0))) return 4;
       return 0;
     case 39:
-      if (((t == 0 && ((i >= 0 && i <= 1)))) || ((t == 0 && ((i >= 11 && i <= 99))))) return 2;
+      if (((isWhole && ((n >= 0 && n <= 1)))) || ((isWhole && ((n >= 11 && n <= 99))))) return 2;
       return 0;
     default: return 0;
   }

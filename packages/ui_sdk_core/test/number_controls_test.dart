@@ -5,6 +5,24 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'large unit values retain the locale’s distinct numeric plural operands',
+    () {
+      const days = NumberInputFormat(
+        style: NumberInputStyle.unit,
+        unit: 'day',
+        unitDisplay: NumberUnitDisplay.long,
+      );
+      String word(String locale, num n) => numberFormatter(
+        locale: locale,
+        options: days,
+      ).formatToParts(n).last.value;
+      expect(word('fr', 1e18), 'jour');
+      expect(word('ar-EG', 1e30), 'يومًا');
+      expect(word('ar-EG', 1e100), 'أيام');
+    },
+  );
+
+  test(
     'fixed precision rounds decimal ties and supports 100 fractional digits',
     () {
       final cents = numberFormatter(

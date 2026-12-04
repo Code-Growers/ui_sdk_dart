@@ -46,14 +46,13 @@ function predicate(atom) {
   const match = /^([niftve])(?: % (\d+))? (!?=) ([\d.,]+)$/.exec(atom);
   if (!match) throw Error(atom);
   const [, operand, modulus, operator, values] = match;
-  const name = operand === 'n' ? 'i' : operand;
-  const left = modulus ? name + ' % ' + modulus : name;
+  const left = modulus ? operand + ' % ' + modulus : operand;
   const clauses = values.split(',').map(span => {
     const [lo, hi] = span.split('..');
     return hi ? '(' + left + ' >= ' + lo + ' && ' + left + ' <= ' + hi + ')' : left + ' == ' + lo;
   });
   const test = '(' + clauses.join(' || ') + ')';
-  const whole = operand === 'n' ? '(t == 0 && ' + test + ')' : test;
+  const whole = operand === 'n' ? '(isWhole && ' + test + ')' : test;
   return operator === '!=' ? '!' + whole : whole;
 }
 const ruleSets = new Map(), localeRules = new Map();
@@ -71,7 +70,7 @@ for (const [locale, rows] of Object.entries(cardinal)) {
 }
 console.log('const numberCardinalRules = <String, int>{');
 for (const [locale, rule] of localeRules) console.log('  ' + JSON.stringify(locale) + ': ' + rule + ',');
-console.log('};\nint numberCardinalForm(int? rule, int i, int v, int f, int t, int e) {\n  switch (rule) {');
+console.log('};\nint numberCardinalForm(int? rule, double n, double i, int v, double f, double t, int e) {\n  final isWhole = n == n.truncateToDouble();\n  switch (rule) {');
 for (const [predicates, index] of ruleSets) {
   if (predicates) console.log('    case ' + index + ':\n' + predicates + '\n      return 0;');
 }

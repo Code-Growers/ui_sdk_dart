@@ -96,10 +96,13 @@ class UnitNumberFormat implements PlatformNumberFormat {
         : 0;
     return numberCardinalForm(
       numberLocaleData(numberCardinalRules, locale),
-      _operand(whole),
+      double.parse(tail.isEmpty ? whole : '$whole.$tail'),
+      double.parse(
+        whole.length > 18 ? whole.substring(whole.length - 18) : whole,
+      ),
       tail.length,
-      _operand(tail),
-      _operand(tail.replaceFirst(RegExp(r'0+$'), '')),
+      _fractionOperand(tail),
+      _fractionOperand(tail, trim: true),
       exponent,
     );
   }
@@ -118,11 +121,24 @@ class UnitNumberFormat implements PlatformNumberFormat {
   }
 }
 
-// CLDR only compares these operands to small integers, or takes a modulus
-// of at most one million. Keep the low digits exact on every Dart platform.
-int _operand(String digits) {
-  final significant = digits.replaceFirst(RegExp(r'^0+'), '');
-  if (significant.length > 12)
-    return 1000000 + int.parse(significant.substring(significant.length - 6));
-  return significant.isEmpty ? 0 : int.parse(significant);
+// ICU reads at most 18 integer positions and accumulates fraction digits until
+// their unsigned value exceeds 10^18. Plural predicates use double operands.
+final _fractionLimit = BigInt.from(10).pow(18);
+
+double _fractionOperand(String digits, {bool trim = false}) {
+  if (trim) digits = digits.replaceFirst(RegExp(r'0+$'), '');
+  if (digits.isEmpty) return 0;
+  if (digits.length <= 18) return double.parse(digits);
+  var value = BigInt.zero;
+  for (final digit in digits.codeUnits) {
+    if (value > _fractionLimit) break;
+    value = value * BigInt.from(10) + BigInt.from(digit - 48);
+  }
+  if (trim && value != BigInt.zero) {
+    final ten = BigInt.from(10);
+    while (value % ten == BigInt.zero) {
+      value = value ~/ ten;
+    }
+  }
+  return value.toDouble();
 }

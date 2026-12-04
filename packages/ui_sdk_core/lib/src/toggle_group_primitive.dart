@@ -282,6 +282,7 @@ class ToggleGroupApi {
     return binding;
   }
 
+  bool get secret => _context.observationSecret;
   bool get disabled =>
       _context.options.disabled || controller.disabled || _context.formDisabled;
   List<String> get value => _context.state;

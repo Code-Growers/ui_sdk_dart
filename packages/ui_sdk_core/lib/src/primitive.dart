@@ -127,6 +127,7 @@ class PrimitiveDefinition<O, S, A, P> {
     this.agentActions,
     this.agentItems,
     this.secretOptions,
+    this.privateParent,
     this.canReplaceSecretSelection,
     this.bindings,
     this.keyOf,
@@ -142,6 +143,9 @@ class PrimitiveDefinition<O, S, A, P> {
   final Map<String, AgentMethod> Function(O options, A api)? agentActions;
   final Iterable<AgentItem> Function(O options, A api)? agentItems;
   final bool Function(O options)? secretOptions;
+
+  /// A private enclosing control also redacts the names of its individual members.
+  final bool Function(O options)? privateParent;
   final bool Function(A api)? canReplaceSecretSelection;
   final String? observedKey;
   final bool Function(A api, S value)? restore;
@@ -184,6 +188,8 @@ class PrimitiveContext<O, S> with ControllerNotifications {
 
   /// Whether the rendered root inherits a disabled fieldset.
   bool get formDisabled => _formDisabled;
+  late final bool Function() _readSecret;
+  bool get observationSecret => !mounted || _readSecret();
   void setFormDisabled(bool disabled) {
     if (!mounted || _formDisabled == disabled) return;
     _formDisabled = disabled;
@@ -305,6 +311,12 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
     String? confirm,
   ) : context = PrimitiveContext._(options, definition.initial(options)) {
     context._key = definition.observedKey;
+    context._readSecret = () =>
+        _secret ||
+        isInSecretScope() ||
+        resolveRenderedSecret?.call() == true ||
+        definition.secretOptions?.call(context.options) == true ||
+        definition.privateParent?.call(context.options) == true;
     setObserver(
       observer,
       label: label,
@@ -383,6 +395,7 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
 
   /// Supplies a live renderer name when the author did not give an observation label.
   String? Function()? resolveRenderedLabel;
+  bool Function()? resolveRenderedSecret;
 
   String? _label, _confirmation;
   bool _secret = false, _offLimits = false;
@@ -412,14 +425,15 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
       resolvePosition: currentPosition,
       resolveSections: currentSections,
       resolveRow: currentRow,
-      resolveSecret: () =>
-          isInSecretScope() ||
-          definition.secretOptions?.call(context.options) == true,
+      resolveSecret: () => context.observationSecret,
       canReplaceSecretSelection: definition.canReplaceSecretSelection == null
           ? null
           : () => definition.canReplaceSecretSelection!(api),
       hidden: isInHiddenScope,
-      resolveLabel: () => label ?? resolveRenderedLabel?.call(),
+      resolveLabel: () =>
+          definition.privateParent?.call(context.options) == true
+          ? null
+          : label ?? resolveRenderedLabel?.call(),
       label: label,
       secret: secret,
       offLimits: offLimits,

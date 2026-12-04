@@ -45,15 +45,17 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
   }
 
   void _bindToggleGroup(ToggleGroupApi api) {
+    instance.resolveRenderedSecret = () {
+      final root = elements(instance.context, 'group').firstOrNull?.el;
+      return root != null && observationSecret(root);
+    };
     api.bindItemOrder(() {
       final nodes = _toggleNodes(api);
       return [for (final el in _inDocumentOrder(nodes)) nodes[el]!];
     });
     api.renderedItems = () sync* {
       final nodes = _toggleNodes(api);
-      final root = elements(instance.context, 'group').firstOrNull?.el;
-      final secret =
-          component.secret || api.controller.secret || observationSecret(root);
+      final secret = api.secret;
       for (final node in _inDocumentOrder(nodes)) {
         final visible = visibleObservationChoice(node, includeSecret: secret);
         yield (

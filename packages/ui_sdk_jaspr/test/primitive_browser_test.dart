@@ -27,6 +27,70 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'portalled group privacy follows its mounted slot and redacts separately mounted toggles',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final history = SdkHistory(registry);
+      addTearDown(history.dispose);
+      final c = ToggleGroupController([], initial: ['private']);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: Component.element(
+            tag: 'main',
+            children: [
+              const Component.element(
+                tag: 'div',
+                id: 'remote',
+                attributes: {'data-agent-secret': ''},
+              ),
+              SdkPrimitive(
+                definition: toggleGroupPrimitive,
+                options: ToggleGroupOptions(controller: c),
+                observationLabel: 'Format',
+                builder: (_) => const SdkPortal(
+                  container: '#remote',
+                  child: SdkDomPart(
+                    slot: 'group',
+                    tag: 'div',
+                    children: [
+                      SdkToggle(
+                        value: 'private',
+                        label: 'Private option',
+                        child: Component.text('Private option'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      final group = registry.snapshot(component: 'toggle-group').single,
+          item = registry.snapshot(component: 'toggle').single;
+      expect(group.state, {'value': '[redacted]'});
+      expect(group.items, isEmpty);
+      expect(item.state, {'value': '[redacted]'});
+      expect(item.label, isNull);
+      expect(item.actions, isEmpty);
+      expect(c.toggle('private'), true);
+      expect(history.entries.last.redacted, true);
+      web.document
+          .getElementById('remote')!
+          .removeAttribute('data-agent-secret');
+      expect(registry.snapshot(component: 'toggle-group').single.state, {
+        'value': [],
+      });
+      expect(
+        registry.snapshot(component: 'toggle').single.label,
+        'Private option',
+      );
+    },
+  );
+
+  testClient(
     'custom group observation reads live names and rechecks member availability after approval',
     (tester) async {
       final registry = ObservationRegistry();

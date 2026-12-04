@@ -194,7 +194,7 @@ final togglePrimitive =
             },
       restore: (api, value) => api.setPressed(value),
       observedKey: 'pressed',
-      secretOptions: (options) => options.group?.controller.secret == true,
+      privateParent: (options) => options.group?.secret == true,
       initial: (options) => options.group == null
           ? options.pressed ?? options.defaultPressed
           : options.value != null && options.group!.isPressed(options.value!),

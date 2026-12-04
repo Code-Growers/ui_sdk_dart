@@ -3,6 +3,35 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'a child observed separately inherits privacy from its group without revealing its name',
+    () {
+      final registry = ObservationRegistry();
+      final group = toggleGroupPrimitive.create(
+        const ToggleGroupOptions.declarative(),
+        secret: true,
+      );
+      final child = togglePrimitive.create(
+        ToggleOptions(group: group.api, value: 'private'),
+        observer: registry,
+        label: 'Private option',
+      );
+      addTearDown(group.dispose);
+      addTearDown(child.dispose);
+      final history = SdkHistory(registry);
+      addTearDown(history.dispose);
+      final entry = registry.snapshot().single;
+      expect(entry.label, isNull);
+      expect(entry.state, {'value': '[redacted]'});
+      expect(entry.actions, isEmpty);
+      expect(child.api.press(), true);
+      expect(history.entries.last.redacted, true);
+      group.setObserver(null, secret: false);
+      expect(registry.snapshot().single.label, 'Private option');
+      expect(registry.snapshot().single.state, {'pressed': true});
+    },
+  );
+
+  test(
     'a grouped Toggle keeps its generated value, hears its own veto and leaves on disposal',
     () async {
       final group = toggleGroupPrimitive.create(

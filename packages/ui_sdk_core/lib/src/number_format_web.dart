@@ -64,7 +64,14 @@ PlatformNumberFormat? platformFormatter(
       currencySymbol,
     );
   } catch (_) {
-    // The Dart formatter can accept locales and digit limits this engine rejects.
+    // Use English for an invalid locale tag, as the Dart formatter does.
+    if (options['style'] == 'unit') {
+      return _BrowserFormat(
+        _IntlNumberFormat(['en'.toJS].toJS, options.jsify() as JSObject),
+        currencySymbol,
+      );
+    }
+    // The Dart formatter also accepts digit limits that some engines reject.
     return null;
   }
 }

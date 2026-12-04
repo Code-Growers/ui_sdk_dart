@@ -16,9 +16,11 @@ See the [quickstart](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/
 
 ## Formatting numbers
 
-`formatNumber`, `formatNumberRange`, and `formatNumberToParts` accept a locale and the same decimal, currency, and percent options as Slider. Parts expose their type and text for styling digits or currency symbols. Set `compactDisplay` to `NumberCompactDisplay.short` or `NumberCompactDisplay.long` for labels such as `1.2M` or `1.2 million`.
+`formatNumber`, `formatNumberRange`, and `formatNumberToParts` accept a locale and the same decimal, currency, percent, and measurement unit options as Slider. Parts expose their type and text for styling digits or currency symbols. Set `compactDisplay` to `NumberCompactDisplay.short` or `NumberCompactDisplay.long` for labels such as `1.2M` or `1.2 million`.
 
 ```dart
+const speed = NumberInputFormat(style: NumberInputStyle.unit, unit: 'kilometer-per-hour');
+final speedLabel = formatNumber(88, locale: 'en-US', options: speed); // 88 km/h
 const percent = NumberInputFormat(style: NumberInputStyle.percent);
 final label = formatNumber(0.125, locale: 'de', options: percent, step: 0.001);
 final range = formatNumberRange(0.05, 0.10, locale: 'de', options: percent);

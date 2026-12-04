@@ -4,7 +4,7 @@ This project is a Dart port of Vercel UI SDK at revision `3fe7192`, with changes
 
 ## Unicode locale data
 
-The Date Picker locale tables are derived from ICU and CLDR data.
+The Date Picker locale tables are derived from ICU and CLDR data. Number formatting uses unit patterns from Unicode CLDR 48.1.0, copyright © 2004–2025 Unicode, Inc.
 
 UNICODE LICENSE V3
 

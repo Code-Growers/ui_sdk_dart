@@ -4,4 +4,4 @@ This project is a Dart port of Vercel UI SDK at revision `3fe7192`, with changes
 
 The Jaspr demo includes the upstream launch image from `apps/docs/public/changelog/ui-sdk-launch.webp`.
 
-The Date Picker includes Unicode locale data. [Unicode license and notice](packages/ui_sdk_core/THIRD_PARTY_NOTICES.md)
+Date Picker and number formatting include Unicode locale data. [Unicode license and notice](packages/ui_sdk_core/THIRD_PARTY_NOTICES.md)

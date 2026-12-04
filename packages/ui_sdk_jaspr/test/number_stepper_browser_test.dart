@@ -12,6 +12,44 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'a word-only unit can be entered, spoken and submitted as a number',
+    (tester) async {
+      final c = NumberInputController(
+        initial: 1,
+        formatOptions: const NumberInputFormat(
+          style: NumberInputStyle.unit,
+          unit: 'day',
+          unitDisplay: NumberUnitDisplay.long,
+        ),
+      );
+      tester.pumpComponent(
+        form(
+          attributes: {'lang': 'ar-EG'},
+          [
+            SdkNumberInput(
+              id: 'days',
+              name: 'days',
+              label: 'Days',
+              controller: c,
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final editor =
+          web.document.getElementById('days')! as web.HTMLInputElement;
+      expect(editor.value, 'يوم');
+      editor.value = '-يومان';
+      editor.dispatchEvent(web.Event('input', web.EventInit(bubbles: true)));
+      editor.dispatchEvent(web.Event('blur'));
+      await pumpEventQueue();
+      expect(c.value, -2);
+      expect(editor.getAttribute('aria-valuetext'), contains('-يومان'));
+      expect(web.FormData(editor.form!).get('days')?.dartify(), '-2');
+    },
+  );
+
+  testClient(
     'a scrub cursor mounts outside transformed ancestors and stays hidden until pointer lock',
     (tester) async {
       final c = NumberInputController(initial: 2);

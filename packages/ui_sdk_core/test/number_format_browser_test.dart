@@ -1,0 +1,86 @@
+@TestOn('browser')
+library;
+
+import 'dart:js_interop';
+
+import 'package:test/test.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+@JS('Intl.NumberFormat')
+extension type _IntlFormat._(JSObject _) implements JSObject {
+  external factory _IntlFormat(String locale, JSObject options);
+  external String format(num value);
+  external String formatRange(num start, num end);
+  external JSArray<_Part> formatToParts(num value);
+}
+
+extension type _Part._(JSObject _) implements JSObject {
+  external String get type;
+  external String get value;
+}
+
+void main() {
+  test(
+    'number labels, parts and ranges match the upstream formatting example',
+    () {
+      for (final locale in [
+        'en-US',
+        'de-DE',
+        'ja-JP',
+        'zh-CN',
+        'ar-EG',
+        'hi-IN',
+      ]) {
+        for (final (options, nativeOptions, value, end) in [
+          (
+            const NumberInputFormat(
+              style: NumberInputStyle.currency,
+              currency: 'EUR',
+            ),
+            {'style': 'currency', 'currency': 'EUR'},
+            1234.5,
+            2500,
+          ),
+          (
+            const NumberInputFormat(
+              style: NumberInputStyle.percent,
+              maximumFractionDigits: 1,
+            ),
+            {'style': 'percent', 'maximumFractionDigits': 1},
+            .256,
+            .5,
+          ),
+          (
+            const NumberInputFormat(compactDisplay: NumberCompactDisplay.short),
+            {'notation': 'compact'},
+            1234567,
+            9800000,
+          ),
+          (
+            const NumberInputFormat(
+              style: NumberInputStyle.unit,
+              unit: 'kilometer-per-hour',
+            ),
+            {'style': 'unit', 'unit': 'kilometer-per-hour'},
+            88,
+            120,
+          ),
+        ]) {
+          final intl = _IntlFormat(locale, nativeOptions.jsify() as JSObject);
+          expect(
+            formatNumber(value, locale: locale, options: options),
+            intl.format(value),
+          );
+          expect(formatNumberToParts(value, locale: locale, options: options), [
+            for (final part in intl.formatToParts(value).toDart)
+              (type: part.type, value: part.value),
+          ]);
+          expect(
+            formatNumberRange(value, end, locale: locale, options: options),
+            intl.formatRange(value, end),
+          );
+        }
+      }
+    },
+  );
+}

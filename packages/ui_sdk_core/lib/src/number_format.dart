@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import 'number_precision.dart';
 import 'number_format_platform.dart';
+import 'number_units.dart';
 import 'number_format_stub.dart'
     if (dart.library.js_interop) 'number_format_web.dart'
     as platform;
@@ -12,7 +13,9 @@ export 'number_format_platform.dart' show NumberFormatPart;
 
 enum NumberCompactDisplay { short, long }
 
-enum NumberInputStyle { decimal, percent, currency }
+enum NumberUnitDisplay { short, long, narrow }
+
+enum NumberInputStyle { decimal, percent, currency, unit }
 
 /// Locale-dependent options for numeric controls. Without an explicit maximum,
 /// the display includes enough decimal places to show a fine step.
@@ -22,6 +25,8 @@ class NumberInputFormat {
     this.currency,
     this.currencySymbol,
     this.compactDisplay,
+    this.unit,
+    this.unitDisplay = NumberUnitDisplay.short,
     this.minimumFractionDigits,
     this.maximumFractionDigits,
     this.useGrouping = true,
@@ -29,6 +34,8 @@ class NumberInputFormat {
 
   final NumberInputStyle style;
   final NumberCompactDisplay? compactDisplay;
+  final String? unit;
+  final NumberUnitDisplay unitDisplay;
   final String? currency, currencySymbol;
   final int? minimumFractionDigits, maximumFractionDigits;
   final bool useGrouping;
@@ -48,8 +55,16 @@ class NumberInputFormat {
         'Expected a three-letter currency code.',
       );
     }
+    if (style == NumberInputStyle.unit && !isNumberUnit(unit)) {
+      throw ArgumentError.value(
+        unit,
+        'unit',
+        'Expected a supported measurement unit.',
+      );
+    }
     final format = switch (style) {
-      NumberInputStyle.decimal => NumberFormat.decimalPattern(locale),
+      NumberInputStyle.decimal ||
+      NumberInputStyle.unit => NumberFormat.decimalPattern(locale),
       NumberInputStyle.percent => NumberFormat.percentPattern(locale),
       NumberInputStyle.currency =>
         currencySymbol == null
@@ -76,6 +91,8 @@ typedef _FormatKey = (
   NumberInputStyle,
   NumberCompactDisplay?,
   String?,
+  NumberUnitDisplay,
+  String?,
   String?,
   int?,
   int?,
@@ -97,8 +114,17 @@ String formatNumber(
   if (value == null || !value.isFinite) return '';
   if (format != null) return format(value);
   final formatter = _formatter(locale, options, step);
-  return _displayFormatter(formatter, locale, options, step)?.format(value) ??
-      formatter.format(value);
+  final display = _displayFormatter(formatter, locale, options, step);
+  if (display == null) return formatter.format(value);
+  final text = display.format(value);
+  if (value < 0 &&
+      options.style == NumberInputStyle.unit &&
+      !display.parts(value).any((part) => part.type == 'integer')) {
+    final exemplar = display.parts(-3);
+    final sign = exemplar.indexWhere((part) => part.type == 'minusSign');
+    return exemplar.take(sign + 1).map((part) => part.value).join() + text;
+  }
+  return text;
 }
 
 /// Formats two endpoints in the locale's range pattern when available.
@@ -151,6 +177,10 @@ PlatformNumberFormat? _displayFormatter(
     locale == null || locale.isEmpty ? Intl.getCurrentLocale() : locale,
     {
       'style': options.style.name,
+      if (options.style == NumberInputStyle.unit) ...{
+        'unit': options.unit!,
+        'unitDisplay': options.unitDisplay.name,
+      },
       if (options.style == NumberInputStyle.currency)
         'currency': formatter.currencyName!,
       if (compact != null) 'notation': 'compact',
@@ -165,7 +195,48 @@ PlatformNumberFormat? _displayFormatter(
     options.currencySymbol,
   );
   if (native != null) return _displays[formatter] = native;
-  if (compact == null) return null;
+  final compactFormat = compact == null
+      ? null
+      : _compactFormatter(compact, formatter, locale, options, max);
+  // Browsers supply their own unit data, so only native builds need the CLDR tables.
+  if (!const bool.fromEnvironment('dart.library.js_interop') &&
+      options.style == NumberInputStyle.unit) {
+    final magnitude =
+        compactFormat?.parts ??
+        (num value) => _standardParts(value, locale, options, formatter);
+    if (options.unit == 'percent' &&
+        options.unitDisplay != NumberUnitDisplay.long) {
+      final percent = NumberFormat.percentPattern(formatter.locale);
+      List<NumberFormatPart> template(int value) => [
+        for (final part in _standardParts(value, locale, options, percent))
+          part.type == 'percentSign' ? (type: 'unit', value: part.value) : part,
+      ];
+      return _displays[formatter] = _AffixedFormat(
+        magnitude,
+        template(1),
+        template(-1),
+      );
+    }
+    return _displays[formatter] = UnitNumberFormat(
+      locale: locale == null || locale.isEmpty
+          ? Intl.getCurrentLocale()
+          : locale,
+      digits: formatter,
+      unit: options.unit!,
+      width: options.unitDisplay.index,
+      numberParts: magnitude,
+    );
+  }
+  return _displays[formatter] = compactFormat;
+}
+
+_AffixedFormat _compactFormatter(
+  NumberCompactDisplay compact,
+  NumberFormat formatter,
+  String? locale,
+  NumberInputFormat options,
+  int? max,
+) {
   final digits = compact == NumberCompactDisplay.long
       ? NumberFormat.compactLong(locale: formatter.locale)
       : NumberFormat.compact(locale: formatter.locale);
@@ -174,18 +245,17 @@ PlatformNumberFormat? _displayFormatter(
   if (options.minimumFractionDigits case final min?)
     digits.minimumFractionDigits = min;
   if (max != null) digits.maximumFractionDigits = max;
-  return _displays[formatter] = _CompactFormat(
-    digits,
-    formatter.multiplier,
+  return _AffixedFormat(
+    (value) =>
+        _compactParts(digits.format(value * formatter.multiplier), digits),
     _standardParts(1, locale, options, formatter),
     _standardParts(-1, locale, options, formatter),
   );
 }
 
-class _CompactFormat implements PlatformNumberFormat {
-  _CompactFormat(this.digits, this.multiplier, this.positive, this.negative);
-  final NumberFormat digits;
-  final int multiplier;
+class _AffixedFormat implements PlatformNumberFormat {
+  _AffixedFormat(this.magnitude, this.positive, this.negative);
+  final List<NumberFormatPart> Function(num) magnitude;
   final List<NumberFormatPart> positive, negative;
 
   @override
@@ -201,39 +271,33 @@ class _CompactFormat implements PlatformNumberFormat {
     final end = template.lastIndexWhere(
       (p) => p.type == 'integer' || p.type == 'fraction',
     );
-    final text = digits.format(value.abs() * multiplier);
-    final parts = <NumberFormatPart>[...template.take(start)];
-    void compactText(String text) {
-      final word = text.trim();
-      if (word.isEmpty) {
-        if (text.isNotEmpty) parts.add((type: 'literal', value: text));
-        return;
-      }
-      final at = text.indexOf(word);
-      if (at > 0) parts.add((type: 'literal', value: text.substring(0, at)));
-      parts.add((type: 'compact', value: word));
-      if (at + word.length < text.length)
-        parts.add((type: 'literal', value: text.substring(at + word.length)));
-    }
-
-    // Dart intl numbers use a contiguous block of ten BMP digits.
-    final zero = digits.localeZero;
-    var first = -1, last = -1;
-    for (var i = 0; i < text.length; i++) {
-      final code = text.codeUnitAt(i);
-      if (code < zero || code > zero + 9) continue;
-      if (first < 0) first = i;
-      last = i;
-    }
-    if (first < 0) {
-      compactText(text);
-    } else {
-      compactText(text.substring(0, first));
-      parts.addAll(_digitParts(text.substring(first, last + 1), digits));
-      compactText(text.substring(last + 1));
-    }
-    return parts..addAll(template.skip(end + 1));
+    return [
+      ...template.take(start),
+      ...magnitude(value.abs()),
+      ...template.skip(end + 1),
+    ];
   }
+}
+
+List<NumberFormatPart> _compactParts(String text, NumberFormat digits) {
+  final parts = <NumberFormatPart>[];
+  // Dart intl numbers use a contiguous block of ten BMP digits.
+  final zero = digits.localeZero;
+  var first = -1, last = -1;
+  for (var i = 0; i < text.length; i++) {
+    final code = text.codeUnitAt(i);
+    if (code < zero || code > zero + 9) continue;
+    if (first < 0) first = i;
+    last = i;
+  }
+  if (first < 0) {
+    parts.addAll(numberAffixParts(text, 'compact'));
+  } else {
+    parts.addAll(numberAffixParts(text.substring(0, first), 'compact'));
+    parts.addAll(_digitParts(text.substring(first, last + 1), digits));
+    parts.addAll(numberAffixParts(text.substring(last + 1), 'compact'));
+  }
+  return parts;
 }
 
 /// Splits the number's displayed text into digits, separators, signs and units.
@@ -352,6 +416,8 @@ NumberFormat _formatter(
     language,
     options.style,
     options.compactDisplay,
+    options.unit,
+    options.unitDisplay,
     options.currency,
     options.currencySymbol,
     options.minimumFractionDigits,

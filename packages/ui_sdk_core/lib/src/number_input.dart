@@ -185,12 +185,19 @@ class NumberInputController with ControllerNotifications {
 
   String display(double? value) {
     final options = formatOptions;
-    if (options != null && options.compactDisplay != null) {
-      return formatNumber(value,
-          locale: locale ?? format.locale, options: options, step: smallStep);
+    if (options != null &&
+        (options.compactDisplay != null ||
+            options.style == NumberInputStyle.unit)) {
+      return formatNumber(
+        value,
+        locale: locale ?? format.locale,
+        options: options,
+        step: smallStep,
+      );
     }
     return formatNumber(value, format: format.format);
   }
+
   String get formValue =>
       value == null ? '' : value!.toString().replaceFirst(RegExp(r'\.0$'), '');
   int _focusRequest = 0;
@@ -223,9 +230,22 @@ class NumberInputController with ControllerNotifications {
 
   bool canStep(int direction, {NumberStep size = NumberStep.normal}) =>
       direction != 0 && !locked && !atBound(direction, size: size);
-  bool acceptsDraft(String raw) =>
-      isPartialNumber(raw, format: format, allowNegative: min < 0);
-  double? parse(String raw) => parseNumber(raw, format: format);
+  NumberInputFormat? get _unitOptions =>
+      formatOptions?.style == NumberInputStyle.unit ? formatOptions : null;
+
+  bool acceptsDraft(String raw) => isPartialNumber(
+    raw,
+    locale: locale ?? format.locale,
+    format: format,
+    options: _unitOptions,
+    allowNegative: min < 0,
+  );
+  double? parse(String raw) => parseNumber(
+    raw,
+    locale: locale ?? format.locale,
+    format: format,
+    options: _unitOptions,
+  );
 
   final _formListeners = <void Function(NumberFormEvent)>{};
 

@@ -8,6 +8,37 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a localized unit editor accepts a pasted label and commits its numeric value',
+    (tester) async {
+      final controller = NumberInputController(
+        initial: 88,
+        locale: 'de',
+        step: .5,
+        formatOptions: const NumberInputFormat(
+          style: NumberInputStyle.unit,
+          unit: 'kilometer-per-hour',
+        ),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          builder: (_, _) => Center(
+            child: SdkNumberInput(label: 'Speed', controller: controller),
+          ),
+        ),
+      );
+      final editor = find.byType(EditableText);
+      expect(tester.widget<EditableText>(editor).controller.text, '88 km/h');
+      await tester.enterText(editor, '120,5 km/h');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(controller.value, 120.5);
+      expect(controller.formValue, '120.5');
+      expect(tester.widget<EditableText>(editor).controller.text, '120,5 km/h');
+    },
+  );
+
+  testWidgets(
     'restart restores a numeric or empty value into a new localized editor',
     (tester) async {
       final reasons = <NumberInputReason>[];

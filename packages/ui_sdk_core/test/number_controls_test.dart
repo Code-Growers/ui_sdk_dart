@@ -200,6 +200,74 @@ void main() {
     },
   );
 
+  test('unit labels, compound units and word-only plurals round trip', () {
+    const speed = NumberInputFormat(
+      style: NumberInputStyle.unit,
+      unit: 'kilometer-per-hour',
+    );
+    for (final (locale, label) in [
+      ('en-US', '88 km/h'),
+      ('de-DE', '88 km/h'),
+      ('ja-JP', '88 km/h'),
+      ('zh-CN', '88 km/h'),
+      ('ar-EG', '٨٨ كم/س'),
+      ('hi-IN', '88 कि॰मी॰/घं॰'),
+    ]) {
+      expect(formatNumber(88, locale: locale, options: speed), label);
+      expect(
+        formatNumberToParts(
+          88,
+          locale: locale,
+          options: speed,
+        ).map((p) => p.value).join(),
+        label,
+      );
+      expect(parseNumber(label, locale: locale, options: speed), 88);
+    }
+    const days = NumberInputFormat(
+      style: NumberInputStyle.unit,
+      unit: 'day',
+      unitDisplay: NumberUnitDisplay.long,
+    );
+    final editor = NumberInputController(
+      locale: 'ar_EG',
+      initial: -2,
+      formatOptions: days,
+    );
+    expect(editor.text, contains('-يومان'));
+    expect(formatNumberToParts(-2, locale: 'ar_EG', options: days), [
+      (type: 'unit', value: 'يومان'),
+    ]);
+    expect(editor.acceptsDraft(editor.text), isTrue);
+    expect(editor.parse(editor.text), -2);
+    expect(editor.parse('يوم'), 1);
+    expect(editor.formValue, '-2');
+    expect(parseNumber('12 km/h', locale: 'en', options: speed), 12);
+    expect(parseNumber('12 unknown', locale: 'en', options: speed), isNull);
+    expect(
+      formatNumber(
+        2,
+        locale: 'en',
+        options: const NumberInputFormat(
+          style: NumberInputStyle.unit,
+          unit: 'gram-per-hour',
+          unitDisplay: NumberUnitDisplay.long,
+        ),
+      ),
+      '2 grams per hour',
+    );
+    expect(
+      () => formatNumber(
+        1,
+        options: const NumberInputFormat(
+          style: NumberInputStyle.unit,
+          unit: 'meter-per-hour-per-mile',
+        ),
+      ),
+      throwsArgumentError,
+    );
+  });
+
   test('logarithmic and custom scales round trip and clamp positions', () {
     expect(
       fractionOf(10, min: 1, max: 100, scale: NumberScale.log),

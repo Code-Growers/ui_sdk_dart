@@ -27,6 +27,6 @@ final range = formatNumberRange(0.05, 0.10, locale: 'de', options: percent);
 final parts = formatNumberToParts(0.125, locale: 'de', options: percent, step: 0.001);
 ```
 
-Browsers use their locale’s range pattern when available. On the Dart VM, ranges join the localized endpoints with a dash. Both platforms preserve both signs when the endpoints are negative.
+Browsers use their built-in range formatter when available. The Dart VM uses CLDR range separators, approximation signs, and plural forms. Both platforms preserve both signs when the endpoints are negative.
 
 The port follows Vercel UI SDK revision `3fe7192`. See the [coverage audit](https://github.com/Code-Growers/ui_sdk_dart/blob/main/COVERAGE.md) for renderer behavior and open parity work.

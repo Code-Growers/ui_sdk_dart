@@ -19,3 +19,26 @@ Iterable<NumberFormatPart> numberAffixParts(String text, String type) sync* {
   if (at + name.length < text.length)
     yield (type: 'literal', value: text.substring(at + name.length));
 }
+
+T? numberLocaleData<T>(Map<String, T> data, String locale) {
+  var tag = locale.replaceAll('_', '-').split(RegExp('-[a-zA-Z0-9]-')).first;
+  final fields = tag.split('-');
+  fields[0] = fields.first.toLowerCase();
+  for (var i = 1; i < fields.length; i++) {
+    final field = fields[i];
+    fields[i] = field.length == 2
+        ? field.toUpperCase()
+        : field.length == 4
+        ? field[0].toUpperCase() + field.substring(1).toLowerCase()
+        : field;
+  }
+  tag = fields.join('-');
+  if (tag == 'zh-TW' || tag == 'zh-HK' || tag == 'zh-MO')
+    tag = 'zh-Hant-${fields.last}';
+  while (!data.containsKey(tag)) {
+    final dash = tag.lastIndexOf('-');
+    if (dash < 0) return null;
+    tag = tag.substring(0, dash);
+  }
+  return data[tag];
+}

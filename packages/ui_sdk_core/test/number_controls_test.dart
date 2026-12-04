@@ -61,7 +61,7 @@ void main() {
     },
   );
 
-  test('range patterns share units and mark equal endpoints in the browser', () {
+  test('range patterns share units and mark equal endpoints', () {
     const percent = NumberInputFormat(style: NumberInputStyle.percent);
     const currency = NumberInputFormat(
       style: NumberInputStyle.currency,
@@ -71,9 +71,9 @@ void main() {
     const web = bool.fromEnvironment('dart.library.js_interop');
     expect(
       formatNumberRange(.05, .1, locale: 'de', options: percent),
-      web ? '5–10 %' : '5 %–10 %',
+      '5–10 %',
     );
-    expect(formatNumberRange(5, 5, locale: 'ja'), web ? '約5' : '5–5');
+    expect(formatNumberRange(5, 5, locale: 'ja'), '約5');
     if (web) {
       const locale = 'en-u-nu-arab';
       expect(formatNumber(12, locale: locale), '١٢');
@@ -89,7 +89,7 @@ void main() {
       expect(arabicDigits, allOf(contains('١'), contains('٢')));
     }
     final label = formatNumberRange(2, 4, locale: 'de', options: currency);
-    expect(label, web ? '2,00–4,00 credits' : '2,00 credits–4,00 credits');
+    expect(label, '2,00–4,00 credits');
   });
 
   test(
@@ -267,6 +267,52 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test(
+    'unit ranges select a range plural and can show digits absent in single labels',
+    () {
+      const days = NumberInputFormat(
+        style: NumberInputStyle.unit,
+        unit: 'day',
+        unitDisplay: NumberUnitDisplay.long,
+      );
+      expect(
+        formatNumberRange(1, 2, locale: 'ar-EG', options: days),
+        '١–٢ يوم',
+      );
+      expect(formatNumberRange(1, 1, locale: 'ar-EG', options: days), 'يوم');
+      expect(
+        formatNumberRange(0, 1, locale: 'en-US', options: days),
+        '0–1 days',
+      );
+      expect(formatNumberRange(0, 1, locale: 'fr', options: days), '0–1 jour');
+      expect(formatNumberRange(-1, 2, locale: 'ja', options: days), '-1 ～ 2 日');
+      expect(
+        formatNumberRange(
+          .256,
+          .5,
+          locale: 'hi-IN',
+          options: const NumberInputFormat(
+            style: NumberInputStyle.unit,
+            unit: 'hour',
+            unitDisplay: NumberUnitDisplay.long,
+          ),
+        ),
+        '0.256–0.5 घंटा',
+      );
+      const compact = NumberInputFormat(
+        compactDisplay: NumberCompactDisplay.short,
+      );
+      expect(
+        formatNumberRange(1234567, 9800000, locale: 'de', options: compact),
+        '1,2–9,8 Mio.',
+      );
+      expect(
+        formatNumberRange(1234567, 9800000, locale: 'en', options: compact),
+        '1.2M – 9.8M',
+      );
+    },
+  );
 
   test('logarithmic and custom scales round trip and clamp positions', () {
     expect(

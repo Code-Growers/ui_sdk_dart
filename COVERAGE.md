@@ -92,6 +92,8 @@ Both renderers expose an overlay host for imperative notifications, queued confi
 
 ## Behavior verification
 
+The shared number formatter handles compact notation and measurement units as labels, parts, and ranges. Chrome and Firefox compare the four upstream example styles across six locales against the browser’s `Intl.NumberFormat`. Native Dart uses CLDR unit and range patterns. Its regression tests include Arabic word-only quantities, Hindi fractional ranges, and compact suffixes that a range shares or repeats.
+
 | Family | Verified behavior | Open parity work |
 | --- | --- | --- |
 | Track spans | Jaspr and Flutter draw intervals, move them across tracks, resize either edge and preserve keyboard focus across moves. Spans share lanes when they overlap. The controller supports optional collision prevention, click-to-create, keyboard edits and a single cancellable change on drop. Flutter tests also verify that a stationary drag extends its draft while a track scrolls. | Physical device and screen reader verification |

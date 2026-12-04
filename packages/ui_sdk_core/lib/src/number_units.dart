@@ -2,6 +2,8 @@ import 'package:intl/intl.dart';
 
 import 'number_format_platform.dart';
 import 'number_unit_data.dart';
+import 'number_range_data.dart';
+import 'number_range_label.dart';
 
 bool isNumberUnit(String? unit) {
   if (unit == null) return false;
@@ -9,39 +11,19 @@ bool isNumberUnit(String? unit) {
   return parts.length <= 2 && parts.every(unitIds.containsKey);
 }
 
-List<int> _widths(String locale) {
-  var tag = locale.replaceAll('_', '-').split(RegExp('-[a-zA-Z0-9]-')).first;
-  final fields = tag.split('-');
-  fields[0] = fields.first.toLowerCase();
-  for (var i = 1; i < fields.length; i++) {
-    final field = fields[i];
-    fields[i] = field.length == 2
-        ? field.toUpperCase()
-        : field.length == 4
-        ? field[0].toUpperCase() + field.substring(1).toLowerCase()
-        : field;
-  }
-  tag = fields.join('-');
-  if (tag == 'zh-TW' || tag == 'zh-HK' || tag == 'zh-MO')
-    tag = 'zh-Hant-${fields.last}';
-  while (!unitLocales.containsKey(tag)) {
-    final dash = tag.lastIndexOf('-');
-    if (dash < 0) return unitLocales['en']!;
-    tag = tag.substring(0, dash);
-  }
-  return unitLocales[tag]!;
-}
-
 class UnitNumberFormat implements PlatformNumberFormat {
   UnitNumberFormat({
-    required String locale,
+    required this.locale,
     required this.digits,
     required String unit,
     required int width,
     required this.numberParts,
-  }) : row = unitWidths[_widths(locale)[width]],
+  }) : row =
+           unitWidths[(numberLocaleData(unitLocales, locale) ??
+               unitLocales['en']!)[width]],
        units = unitIds.containsKey(unit) ? [unit] : unit.split('-per-');
 
+  final String locale;
   final NumberFormat digits;
   final List<NumberFormatPart> Function(num) numberParts;
   final List<int> row;
@@ -70,37 +52,49 @@ class UnitNumberFormat implements PlatformNumberFormat {
   String format(num value) => parts(value).map((part) => part.value).join();
 
   @override
-  String? range(num start, num end) => null;
+  String range(num start, num end) {
+    final first = numberParts(start), last = numberParts(end);
+    final number = numberRangeLabel(first, last, locale);
+    final from = _plural(first, start), to = _plural(last, end);
+    final same =
+        first.map((p) => p.value).join() == last.map((p) => p.value).join();
+    final ranges = numberLocaleData(numberRangePlurals, locale);
+    final plural = same ? from : ranges?[from * 6 + to] ?? 0;
+    return _unitPattern(plural).replaceAll('{0}', number);
+  }
+
+  int _plural(List<NumberFormatPart> number, num value) {
+    final integer = StringBuffer(), fraction = StringBuffer();
+    var compact = false;
+    for (final part in number) {
+      if (part.type == 'compact') compact = true;
+      if (part.type != 'integer' && part.type != 'fraction') continue;
+      final buffer = part.type == 'integer' ? integer : fraction;
+      for (final code in part.value.runes) {
+        buffer.writeCharCode(48 + code - digits.localeZero);
+      }
+    }
+    final tail = fraction.toString();
+    final whole = integer.isEmpty ? '1' : integer.toString();
+    // In a compact label, the omitted power of ten is CLDR operand e.
+    final exponent = compact
+        ? (NumberFormat.numberOfIntegerDigits(value.abs()) - whole.length)
+              .clamp(0, 309)
+        : 0;
+    return numberCardinalForm(
+      numberLocaleData(numberCardinalRules, locale),
+      _operand(whole),
+      tail.length,
+      _operand(tail),
+      _operand(tail.replaceFirst(RegExp(r'0+$'), '')),
+      exponent,
+    );
+  }
 
   @override
   List<NumberFormatPart> parts(num value) {
     final number = numberParts(value);
-    final ascii = StringBuffer();
-    var precision = 0;
-    for (final part in number) {
-      if (part.type != 'integer' && part.type != 'fraction') continue;
-      if (part.type == 'fraction') {
-        ascii.write('.');
-        precision = part.value.length;
-      }
-      for (final code in part.value.runes) {
-        ascii.writeCharCode(48 + code - digits.localeZero);
-      }
-    }
-    final rounded = num.tryParse(ascii.toString()) ?? value.abs();
-    final plural = Intl.pluralLogic(
-      rounded,
-      locale: digits.locale,
-      precision: precision,
-      useExplicitNumberCases: false,
-      other: 0,
-      zero: 1,
-      one: 2,
-      two: 3,
-      few: 4,
-      many: 5,
-    );
-    final pattern = _unitPattern(plural);
+    final pattern = _unitPattern(_plural(number, value));
     final index = pattern.indexOf('{0}');
     if (index < 0) return [(type: 'unit', value: pattern)];
     return [
@@ -109,4 +103,13 @@ class UnitNumberFormat implements PlatformNumberFormat {
       ...numberAffixParts(pattern.substring(index + 3), 'unit'),
     ];
   }
+}
+
+// CLDR only compares these operands to small integers, or takes a modulus
+// of at most one million. Keep the low digits exact on every Dart platform.
+int _operand(String digits) {
+  final significant = digits.replaceFirst(RegExp(r'^0+'), '');
+  if (significant.length > 12)
+    return 1000000 + int.parse(significant.substring(significant.length - 6));
+  return significant.isEmpty ? 0 : int.parse(significant);
 }

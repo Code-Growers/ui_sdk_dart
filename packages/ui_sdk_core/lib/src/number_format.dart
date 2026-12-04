@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:intl/intl.dart';
 
 import 'number_precision.dart';
+import 'number_range_label.dart';
 import 'number_format_platform.dart';
 import 'number_units.dart';
 import 'number_format_stub.dart'
@@ -146,6 +147,17 @@ String formatNumberRange(
   if (!bothNegative) {
     final range = native?.range(start, end);
     if (range != null) return range;
+    if (!const bool.fromEnvironment('dart.library.js_interop') &&
+        options.runtimeType == NumberInputFormat) {
+      final parts =
+          native?.parts ??
+          (num value) => _standardParts(value, locale, options, formatter);
+      return numberRangeLabel(
+        parts(start),
+        parts(end),
+        locale ?? formatter.locale,
+      );
+    }
   }
   final label = native?.format ?? formatter.format;
   final separator = bothNegative ? ' – ' : '–';

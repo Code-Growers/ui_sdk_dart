@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'dart:async';
 import 'package:jaspr/dom.dart';
@@ -194,7 +195,7 @@ class _FileState extends State<SdkFileInput> {
   void initState() {
     super.initState();
     request = c.pickerRequest;
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
     if (kIsWeb) {
       web.document.addEventListener('reset', reset, true.toJS);
       web.document.addEventListener('paste', pagePaste);
@@ -212,7 +213,7 @@ class _FileState extends State<SdkFileInput> {
     if (old.controller != c) {
       old.controller.removeListener(update);
       request = c.pickerRequest;
-      c.addListener(update);
+      if (rendersOnClient(context)) c.addListener(update);
     }
     if (kIsWeb)
       context.binding.addPostFrameCallback(() {

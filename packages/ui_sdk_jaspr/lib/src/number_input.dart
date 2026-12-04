@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'number_form_events.dart';
 import 'input_event.dart';
 import 'drag_session.dart';
@@ -118,7 +119,7 @@ class _NumberState extends State<SdkNumberInput>
   void initState() {
     super.initState();
     request = c.focusRequest;
-    c.addListener(refresh);
+    if (rendersOnClient(context)) c.addListener(refresh);
     if (kIsWeb) {
       bindFormEvents();
       readLocaleAfterBuild();
@@ -137,7 +138,7 @@ class _NumberState extends State<SdkNumberInput>
       old.controller.setFormDisabled(this, false);
       c.setFormDisabled(this, fieldsetDisabled);
       request = c.focusRequest;
-      c.addListener(refresh);
+      if (rendersOnClient(context)) c.addListener(refresh);
       if (kIsWeb) bindFormEvents();
     }
   }

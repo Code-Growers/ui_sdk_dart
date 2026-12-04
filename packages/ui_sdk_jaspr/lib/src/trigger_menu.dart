@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'dom_observation.dart' show nativeObservationSections;
 import 'popup_geometry.dart';
 import 'portal.dart';
@@ -343,7 +344,7 @@ class _TextInputState extends State<_TriggerTextInput> {
   @override
   void initState() {
     super.initState();
-    c.editor.addListener(sync);
+    if (rendersOnClient(context)) c.editor.addListener(sync);
   }
 
   @override
@@ -351,7 +352,7 @@ class _TextInputState extends State<_TriggerTextInput> {
     super.didUpdateComponent(old);
     if (old.controller != c) {
       old.controller.editor.removeListener(sync);
-      c.editor.addListener(sync);
+      if (rendersOnClient(context)) c.editor.addListener(sync);
       sync();
     }
   }

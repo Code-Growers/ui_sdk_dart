@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'dart:async';
 
 import 'pointer_position.dart';
@@ -98,7 +99,7 @@ class _Region extends State<SdkToastRegion> {
       maxVisible: component.maxVisible,
     );
     if (kIsWeb) region.attach();
-    region.addListener(refresh);
+    if (rendersOnClient(context)) region.addListener(refresh);
   }
 
   late final shortcut = ((web.KeyboardEvent e) {

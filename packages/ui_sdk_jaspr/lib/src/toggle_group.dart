@@ -4,6 +4,7 @@ import 'dom_observation.dart'
         nativeObservationSections,
         observationSecret,
         observationItemDisabled;
+import 'client_render.dart';
 import 'fieldset_state.dart';
 import 'input_source.dart';
 import 'primitive.dart' show SdkObservationScope;
@@ -82,7 +83,7 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
       releaseForm = c.bindFormDisabled(() => fieldsetDisabled);
     }
     request = c.roving.focusRequest;
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
   }
 
   void update() {

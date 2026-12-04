@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'pointer_position.dart';
 import 'popup_return_focus.dart';
 import 'select_scroll_arrow.dart';
@@ -326,7 +327,7 @@ class _SelectState extends State<SdkSelect> {
     super.didUpdateComponent(oldWidget);
     if (oldWidget.controller != component.controller) {
       oldWidget.controller.removeListener(refresh);
-      component.controller.addListener(refresh);
+      if (rendersOnClient(context)) component.controller.addListener(refresh);
     }
   }
 
@@ -359,7 +360,7 @@ class _SelectState extends State<SdkSelect> {
   @override
   void initState() {
     super.initState();
-    component.controller.addListener(refresh);
+    if (rendersOnClient(context)) component.controller.addListener(refresh);
     wasOpen = component.controller.isOpen;
     if (wasOpen) {
       if (kIsWeb) returnPath.open(preferBefore: true);

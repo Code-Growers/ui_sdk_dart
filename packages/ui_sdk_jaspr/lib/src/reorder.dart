@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -116,7 +117,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
   void initState() {
     super.initState();
     heard = c.message;
-    c.addListener(changed);
+    if (rendersOnClient(context)) c.addListener(changed);
   }
 
   void changed() {
@@ -331,7 +332,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
       if (kIsWeb) drag.cancel();
       old.controller.cancel();
       heard = c.message;
-      c.addListener(changed);
+      if (rendersOnClient(context)) c.addListener(changed);
     }
   }
 

@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'dom_observation.dart' show sensitiveObservationInput;
 import 'input_source.dart';
 import 'input_event.dart';
@@ -169,7 +170,7 @@ class _InputState extends State<SdkInput> {
   @override
   void initState() {
     super.initState();
-    component.controller.addListener(sync);
+    if (rendersOnClient(context)) component.controller.addListener(sync);
     if (kIsWeb) {
       source.attach();
       context.binding.addPostFrameCallback(registerEditor);
@@ -196,7 +197,7 @@ class _InputState extends State<SdkInput> {
     if (old.controller != component.controller) {
       composingDraft = null;
       old.controller.removeListener(sync);
-      component.controller.addListener(sync);
+      if (rendersOnClient(context)) component.controller.addListener(sync);
     }
   }
 

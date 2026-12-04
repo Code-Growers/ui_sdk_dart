@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'fieldset_state.dart';
 import 'separator.dart';
 import 'button_element.dart' show activateCustomButtonKey;
@@ -139,7 +140,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
   void initState() {
     super.initState();
     request = c.focusRequest;
-    c.addListener(refresh);
+    if (rendersOnClient(context)) c.addListener(refresh);
   }
 
   @override
@@ -153,7 +154,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
       composition?.dispose();
       composition = null;
       request = c.focusRequest;
-      c.addListener(refresh);
+      if (rendersOnClient(context)) c.addListener(refresh);
     }
   }
 

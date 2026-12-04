@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -133,7 +134,7 @@ class _VirtualListState extends State<SdkVirtualList> {
   @override
   void initState() {
     super.initState();
-    c.addListener(refresh);
+    if (rendersOnClient(context)) c.addListener(refresh);
   }
 
   @override
@@ -143,7 +144,7 @@ class _VirtualListState extends State<SdkVirtualList> {
       sizes?.disconnect();
       observed.clear();
       old.controller.removeListener(refresh);
-      c.addListener(refresh);
+      if (rendersOnClient(context)) c.addListener(refresh);
     }
   }
 

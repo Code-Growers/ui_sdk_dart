@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -46,7 +47,7 @@ class _TimelineState extends State<SdkTimeline> {
 
   void listen() {
     request = c.focusRequest;
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
   }
 
   @override

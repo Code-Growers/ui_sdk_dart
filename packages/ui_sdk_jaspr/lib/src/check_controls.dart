@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'choice_indicator.dart';
 import 'dom_observation.dart'
     show
@@ -204,7 +205,7 @@ class _CheckState<T> extends State<_Check<T>> {
         );
     if (component.initial case final initial?) model.setDefault(initial);
     request = model.focusRequest;
-    model.addListener(update);
+    if (rendersOnClient(context)) model.addListener(update);
   }
 
   void update() {
@@ -241,7 +242,7 @@ class _CheckState<T> extends State<_Check<T>> {
       model.removeListener(update);
       if (component.supplied case final value?) model.sync(value);
       if (component.initial case final initial?) model.setDefault(initial);
-      model.addListener(update);
+      if (rendersOnClient(context)) model.addListener(update);
     }
     if (kIsWeb) context.binding.addPostFrameCallback(bindFieldsets);
   }
@@ -406,7 +407,7 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
   @override
   void initState() {
     super.initState();
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
     if (kIsWeb) {
       web.document.addEventListener('reset', reset, true.toJS);
       context.binding.addPostFrameCallback(native);
@@ -418,7 +419,7 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
     super.didUpdateComponent(old);
     if (c != old.controller) {
       old.controller.removeListener(update);
-      c.addListener(update);
+      if (rendersOnClient(context)) c.addListener(update);
     }
     if (kIsWeb) context.binding.addPostFrameCallback(native);
   }

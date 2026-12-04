@@ -1099,10 +1099,17 @@ class MenuTriggerPress {
 
 /// Keeps the parent row active while a pointer crosses toward its open submenu.
 class MenuPointer {
-  MenuPointer(this.controller) {
+  MenuPointer(this.controller);
+  final SdkMenuController controller;
+  // Subscribe on the first pointer interaction. Until then there is nothing
+  // to stop, and a server render that never interacts keeps no listener.
+  bool _listening = false;
+  void _listen() {
+    if (_listening) return;
+    _listening = true;
     controller.addListener(_changed);
   }
-  final SdkMenuController controller;
+
   final _bridge = PopupHoverBridge();
   PointerPosition? _last;
   (int, String)? _from, _pointed;
@@ -1129,6 +1136,7 @@ class MenuPointer {
   void track(PointerPosition point) => _last = point;
 
   void leave(int depth, String id, PointerPosition point) {
+    _listen();
     if (_pointed == (depth, id)) _pointed = null;
     controller.cancelHover();
     if (controller._path.elementAtOrNull(depth) != id) return;
@@ -1144,6 +1152,7 @@ class MenuPointer {
     bool sheet = false,
   }) {
     if (!controller.open || _last == point && controller.active != null) return;
+    _listen();
     _last = point;
     final row = (depth, id);
     _pointed = row;
@@ -1174,5 +1183,6 @@ class MenuPointer {
     _stop();
     controller.cancelHover();
     controller.removeListener(_changed);
+    _listening = false;
   }
 }

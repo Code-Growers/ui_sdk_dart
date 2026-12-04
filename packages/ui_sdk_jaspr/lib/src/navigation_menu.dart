@@ -4,6 +4,7 @@ import 'dom_observation.dart'
         visibleObservationChoice,
         disabledObservationChoice,
         nativeAccessibleName;
+import 'client_render.dart';
 import 'disclosure_panel.dart';
 import 'portal.dart';
 import 'popup_geometry.dart';
@@ -154,7 +155,7 @@ class _Navigation extends State<SdkNavigationMenu> {
     super.initState();
     request = c.focusRequest;
     observedValue = c.value;
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
     if (kIsWeb) {
       web.document.addEventListener('pointerdown', outside);
       web.document.addEventListener('keydown', tab);
@@ -173,7 +174,7 @@ class _Navigation extends State<SdkNavigationMenu> {
       request = c.focusRequest;
       observedValue = c.value;
       settling = null;
-      c.addListener(update);
+      if (rendersOnClient(context)) c.addListener(update);
     }
   }
 

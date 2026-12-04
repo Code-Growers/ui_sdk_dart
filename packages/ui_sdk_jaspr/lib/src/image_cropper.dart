@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'pointer_position.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'package:universal_web/js_interop.dart';
@@ -73,7 +74,7 @@ class _Cropper extends State<SdkImageCropper> {
     bindSource();
     request = c.focusRequest;
     if (kIsWeb) web.document.addEventListener('keydown', escape);
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
   }
 
   void bindSource() {
@@ -97,7 +98,7 @@ class _Cropper extends State<SdkImageCropper> {
       wheel.dispose();
       old.controller.removeListener(update);
       request = c.focusRequest;
-      c.addListener(update);
+      if (rendersOnClient(context)) c.addListener(update);
       pointer = null;
       fingers.clear();
     }

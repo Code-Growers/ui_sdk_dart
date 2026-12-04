@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'announce.dart';
 import 'dom_observation.dart' show nativeObservationSections, observationSecret;
 
@@ -1020,7 +1021,7 @@ class _SuggestionFormState extends State<_SuggestionForm> {
       if (component.controller case final ComboboxController c)
         c.addChipRemovalListener(announceRemoval);
       old.controller.removeListener(syncPresentation);
-      component.controller.addListener(syncPresentation);
+      if (rendersOnClient(context)) component.controller.addListener(syncPresentation);
       wasOpen = false;
       syncPresentation();
     }
@@ -1111,7 +1112,7 @@ class _SuggestionFormState extends State<_SuggestionForm> {
     super.initState();
     if (component.controller case final ComboboxController c)
       c.addChipRemovalListener(announceRemoval);
-    component.controller.addListener(syncPresentation);
+    if (rendersOnClient(context)) component.controller.addListener(syncPresentation);
     syncPresentation();
     if (kIsWeb) web.document.addEventListener('reset', reset, true.toJS);
   }

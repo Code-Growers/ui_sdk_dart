@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'primitive.dart';
 import 'choice_indicator.dart';
 import 'dom_observation.dart'
@@ -100,7 +101,7 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
   void initState() {
     super.initState();
     request = controller.focusRequest;
-    controller.addListener(refresh);
+    if (rendersOnClient(context)) controller.addListener(refresh);
     if (kIsWeb) web.document.addEventListener('reset', reset, true.toJS);
   }
 
@@ -110,7 +111,7 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
     if (old.controller != controller) {
       old.controller.removeListener(refresh);
       request = controller.focusRequest;
-      controller.addListener(refresh);
+      if (rendersOnClient(context)) controller.addListener(refresh);
     }
   }
 

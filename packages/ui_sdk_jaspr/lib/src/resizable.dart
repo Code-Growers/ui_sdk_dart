@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'pointer_position.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'package:jaspr/dom.dart';
@@ -80,7 +81,7 @@ class _ResizableState extends State<SdkResizable> {
   @override
   void initState() {
     super.initState();
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
     if (kIsWeb) web.window.addEventListener('storage', storageChanged);
     if (kIsWeb) context.binding.addPostFrameCallback(observe);
   }
@@ -92,7 +93,7 @@ class _ResizableState extends State<SdkResizable> {
       old.controller.removeListener(update);
       old.controller.end();
       pointer = null;
-      c.addListener(update);
+      if (rendersOnClient(context)) c.addListener(update);
     }
     if (kIsWeb) context.binding.addPostFrameCallback(observe);
   }

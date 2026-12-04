@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'pointer_position.dart';
 import 'drag_session.dart';
 import 'sheet_scroll_areas.dart';
@@ -262,7 +263,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
   @override
   void initState() {
     super.initState();
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
     if (kIsWeb) {
       syncTint();
       web.window.addEventListener('resize', resize);
@@ -276,7 +277,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
     if (old.controller != c) {
       old.controller.removeListener(update);
       handleSession.cancel();
-      c.addListener(update);
+      if (rendersOnClient(context)) c.addListener(update);
     }
     if (kIsWeb) {
       syncTint();
@@ -515,7 +516,7 @@ class _DrawerOutlet extends State<SdkDrawerOutlet> {
   @override
   void initState() {
     super.initState();
-    component.controller.addListener(changed);
+    if (rendersOnClient(context)) component.controller.addListener(changed);
     if (kIsWeb)
       context.binding.addPostFrameCallback(() {
         if (mounted) seek(component.controller.extent);
@@ -527,7 +528,7 @@ class _DrawerOutlet extends State<SdkDrawerOutlet> {
     super.didUpdateComponent(old);
     if (old.controller != component.controller) {
       old.controller.removeListener(changed);
-      component.controller.addListener(changed);
+      if (rendersOnClient(context)) component.controller.addListener(changed);
     }
     if (old.controller != component.controller ||
         old.keyframes != component.keyframes) {

@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'pointer_position.dart';
 import 'part_styles.dart';
 import 'primitive.dart';
@@ -483,7 +484,7 @@ class _Carousel extends State<SdkCarousel> {
     wasDisabled = c.disabled;
     page = c.page;
     visibleCount = c.visibleSlideCount;
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
     if (kIsWeb) context.binding.addPostFrameCallback(setup);
   }
 
@@ -499,7 +500,7 @@ class _Carousel extends State<SdkCarousel> {
       wasDisabled = c.disabled;
       page = c.page;
       visibleCount = c.visibleSlideCount;
-      c.addListener(update);
+      if (rendersOnClient(context)) c.addListener(update);
       if (kIsWeb) context.binding.addPostFrameCallback(setup);
     } else if (component.disabled != old.disabled &&
         component.disabled != null) {

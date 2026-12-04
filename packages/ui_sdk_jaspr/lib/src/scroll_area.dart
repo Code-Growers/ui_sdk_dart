@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -120,7 +121,7 @@ class _Area extends State<SdkScrollArea> {
 
   void update() => setState(() {});
   void attach() {
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
     if (kIsWeb) c.attach(move, animate: animate);
   }
 

@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -78,7 +79,7 @@ class _AreaState extends State<SdkArea> {
   @override
   void initState() {
     super.initState();
-    c.addListener(changed);
+    if (rendersOnClient(context)) c.addListener(changed);
   }
 
   @override
@@ -87,7 +88,7 @@ class _AreaState extends State<SdkArea> {
     if (old.controller != c) {
       old.controller.removeListener(changed);
       detach();
-      c.addListener(changed);
+      if (rendersOnClient(context)) c.addListener(changed);
     }
   }
 

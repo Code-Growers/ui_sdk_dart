@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'dart:async';
 
 import 'primitive.dart' show SdkObservationScope;
@@ -53,7 +54,7 @@ class _ControllerViewState<T> extends State<ControllerView<T>> {
   @override
   void initState() {
     super.initState();
-    component.controller.addListener(refresh);
+    if (rendersOnClient(context)) component.controller.addListener(refresh);
   }
 
   @override
@@ -61,7 +62,7 @@ class _ControllerViewState<T> extends State<ControllerView<T>> {
     super.didUpdateComponent(old);
     if (old.controller != component.controller) {
       old.controller.removeListener(refresh);
-      component.controller.addListener(refresh);
+      if (rendersOnClient(context)) component.controller.addListener(refresh);
     }
   }
 

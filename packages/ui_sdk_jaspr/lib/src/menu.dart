@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'popup_return_focus.dart';
 import 'popup_focus_target.dart';
 import 'input_source.dart';
@@ -625,7 +626,7 @@ class _Menu extends State<SdkMenu> {
     pointer = MenuPointer(c);
     wasOpen = c.open;
     if (wasOpen || component.keepMounted) resolvePresentation();
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
     if (kIsWeb) {
       input.attach();
       bindTriggerKey();
@@ -665,7 +666,7 @@ class _Menu extends State<SdkMenu> {
       pointer.dispose();
       pointer = MenuPointer(c);
       old.controller.removeListener(update);
-      c.addListener(update);
+      if (rendersOnClient(context)) c.addListener(update);
       wasOpen = c.open;
       if (wasOpen) {
         if (kIsWeb) PopupFocusOrder.opened();

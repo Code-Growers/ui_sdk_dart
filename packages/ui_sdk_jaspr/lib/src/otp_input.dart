@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'pointer_position.dart';
 import 'fieldset_state.dart';
 import 'dom_tree.dart' show hasTreeFocus;
@@ -225,7 +226,7 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
   void initState() {
     super.initState();
     request = c.focusRequest;
-    c.addListener(refresh);
+    if (rendersOnClient(context)) c.addListener(refresh);
     if (kIsWeb) {
       context.binding.addPostFrameCallback(() {
         if (!mounted) return;
@@ -247,7 +248,7 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
     if (old.controller != c) {
       old.controller.removeListener(refresh);
       request = c.focusRequest;
-      c.addListener(refresh);
+      if (rendersOnClient(context)) c.addListener(refresh);
       if (kIsWeb)
         context.binding.addPostFrameCallback(() {
           if (mounted) sync();

@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'pointer_position.dart';
 import 'input_source.dart';
 import 'dom_observation.dart'
@@ -493,7 +494,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   @override
   void initState() {
     super.initState();
-    c.addListener(changed);
+    if (rendersOnClient(context)) c.addListener(changed);
     if (kIsWeb) input.attach();
     if (kIsWeb)
       web.document.addEventListener('pointerdown', outsideNonmodal, true.toJS);
@@ -522,7 +523,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       old.controller.removeListener(changed);
       unmountPopupController(old.controller);
       c.bindParent(parent);
-      c.addListener(changed);
+      if (rendersOnClient(context)) c.addListener(changed);
       wasOpen = c.isOpen;
       if (kIsWeb && wasOpen) {
         prepareOpening();

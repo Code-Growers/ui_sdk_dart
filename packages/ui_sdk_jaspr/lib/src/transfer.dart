@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -65,7 +66,7 @@ class _TransferState extends State<SdkTransferBoard> {
   void initState() {
     super.initState();
     heard = c.message;
-    c.addListener(changed);
+    if (rendersOnClient(context)) c.addListener(changed);
   }
 
   void changed() {
@@ -231,7 +232,7 @@ class _TransferState extends State<SdkTransferBoard> {
     old.controller.cancel();
     grabbedFocus = null;
     heard = c.message;
-    c.addListener(changed);
+    if (rendersOnClient(context)) c.addListener(changed);
   }
 
   @override

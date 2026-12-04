@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'popup_return_focus.dart';
 import 'popup_focus_target.dart';
 import 'dom_observation.dart' show nativeObservationSections;
@@ -186,7 +187,7 @@ class _PickerState extends State<SdkDatePicker> {
     super.didUpdateComponent(old);
     if (old.controller != c) {
       old.controller.removeListener(syncFocus);
-      c.addListener(syncFocus);
+      if (rendersOnClient(context)) c.addListener(syncFocus);
       if (kIsWeb) context.binding.addPostFrameCallback(readPageLocale);
       syncFocus();
     }
@@ -214,7 +215,7 @@ class _PickerState extends State<SdkDatePicker> {
   @override
   void initState() {
     super.initState();
-    c.addListener(syncFocus);
+    if (rendersOnClient(context)) c.addListener(syncFocus);
     if (kIsWeb) {
       web.document.addEventListener('pointerdown', outside, true.toJS);
       web.document.addEventListener('focusin', outside, true.toJS);

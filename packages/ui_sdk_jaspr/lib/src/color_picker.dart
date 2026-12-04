@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'pointer_position.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'eye_dropper_stub.dart'
@@ -64,7 +65,7 @@ class _Picker extends State<SdkColorPicker> {
   @override
   void initState() {
     super.initState();
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
     if (kIsWeb)
       context.binding.addPostFrameCallback(() {
         if (mounted && eyeDropperAvailable) setState(() => nativePicker = true);
@@ -79,7 +80,7 @@ class _Picker extends State<SdkColorPicker> {
       sampleGeneration++;
       sampling = false;
       old.controller.removeListener(update);
-      c.addListener(update);
+      if (rendersOnClient(context)) c.addListener(update);
     }
   }
 

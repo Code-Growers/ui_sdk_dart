@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/web.dart' as web;
@@ -169,7 +170,7 @@ class _DateFormState extends State<_DateFormInput> {
   void initState() {
     super.initState();
     if (kIsWeb) {
-      w.controller.addListener(sync);
+      if (rendersOnClient(context)) w.controller.addListener(sync);
       web.document.addEventListener('reset', reset, true.toJS);
       context.binding.addPostFrameCallback(sync);
     }
@@ -181,7 +182,7 @@ class _DateFormState extends State<_DateFormInput> {
     if (!kIsWeb) return;
     if (w.controller != old.owner.controller) {
       old.owner.controller.removeListener(sync);
-      w.controller.addListener(sync);
+      if (rendersOnClient(context)) w.controller.addListener(sync);
     }
     sync();
   }

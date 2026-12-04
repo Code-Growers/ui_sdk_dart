@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr/dom.dart';
 import 'package:universal_web/web.dart' as web;
@@ -110,7 +111,7 @@ class _AvatarState extends State<SdkAvatar> {
   @override
   void initState() {
     super.initState();
-    state.addListener(refresh);
+    if (rendersOnClient(context)) state.addListener(refresh);
     if (kIsWeb) {
       state.mount();
       context.binding.addPostFrameCallback(bind);

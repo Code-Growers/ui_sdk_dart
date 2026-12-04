@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'dart:async' show scheduleMicrotask;
 
 import 'pointer_position.dart';
@@ -644,7 +645,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       if (kIsWeb) captureOpeningFocus();
     }
     if (c case final TooltipController<P> tip when kIsWeb) tip.joinGroup();
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
     if (kIsWeb) {
       input.attach();
       web.document.addEventListener('pointerdown', outside, true.toJS);
@@ -676,7 +677,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       _hoverPeers.remove(old.controller);
       unmountPopupController(old.controller);
       if (c case final TooltipController<P> tip when kIsWeb) tip.joinGroup();
-      c.addListener(update);
+      if (rendersOnClient(context)) c.addListener(update);
     }
     if (kIsWeb) context.binding.addPostFrameCallback(apply);
   }

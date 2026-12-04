@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'announce.dart';
 import 'shortcuts.dart' show appleShortcuts, isTypingTarget;
 import 'disclosure_panel.dart';
@@ -166,7 +167,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
       context.binding.addPostFrameCallback(bindLabelLinks);
     if (component.viewportExtent != null) window = TreeWindow(c);
     lastFocusRequest = c.focusRequest;
-    c.addListener(syncActiveFocus);
+    if (rendersOnClient(context)) c.addListener(syncActiveFocus);
     c.addAnnouncementListener(announceBranch);
   }
 
@@ -184,7 +185,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
       old.controller.removeListener(syncActiveFocus);
       old.controller.removeAnnouncementListener(announceBranch);
       lastFocusRequest = c.focusRequest;
-      c.addListener(syncActiveFocus);
+      if (rendersOnClient(context)) c.addListener(syncActiveFocus);
       c.addAnnouncementListener(announceBranch);
     }
   }

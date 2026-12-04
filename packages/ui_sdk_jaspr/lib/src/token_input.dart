@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'fieldset_state.dart';
 import 'dart:async';
 import 'package:universal_web/js_interop.dart';
@@ -80,7 +81,7 @@ class _TokenEditor extends State<SdkTokenInput>
   void initState() {
     super.initState();
     announcements = TokenAnnouncements(c.value);
-    c.addListener(update);
+    if (rendersOnClient(context)) c.addListener(update);
     if (kIsWeb) web.document.addEventListener('reset', reset, true.toJS);
   }
 
@@ -91,7 +92,7 @@ class _TokenEditor extends State<SdkTokenInput>
       old.controller.removeListener(update);
       announcements = TokenAnnouncements(c.value);
       announcement = '';
-      c.addListener(update);
+      if (rendersOnClient(context)) c.addListener(update);
     }
   }
 

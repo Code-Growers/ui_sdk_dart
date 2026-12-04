@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'primitive.dart';
 import 'dart:async';
 import 'package:jaspr/dom.dart';
@@ -35,7 +36,7 @@ class _PaginationState extends State<SdkPagination> {
   @override
   void initState() {
     super.initState();
-    component.controller.addListener(refresh);
+    if (rendersOnClient(context)) component.controller.addListener(refresh);
   }
 
   @override
@@ -43,7 +44,7 @@ class _PaginationState extends State<SdkPagination> {
     super.didUpdateComponent(oldComponent);
     if (oldComponent.controller != component.controller) {
       oldComponent.controller.removeListener(refresh);
-      component.controller.addListener(refresh);
+      if (rendersOnClient(context)) component.controller.addListener(refresh);
     }
   }
 

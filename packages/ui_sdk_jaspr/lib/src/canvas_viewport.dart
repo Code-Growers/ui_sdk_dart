@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'pointer_position.dart';
 import 'drag_session.dart';
 
@@ -232,7 +233,7 @@ class _CanvasState extends State<SdkCanvasViewport> {
   void bindController() {
     gesture = CanvasViewportGesture(c);
     unbind = c.bindSurface(bounds);
-    c.addListener(paint);
+    if (rendersOnClient(context)) c.addListener(paint);
   }
 
   void attach() {

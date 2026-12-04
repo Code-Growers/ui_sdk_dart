@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -75,7 +76,7 @@ class _SwipeRowState<K extends Object> extends State<SdkSwipeRow<K>> {
   }
 
   void bind() {
-    c.addListener(sync);
+    if (rendersOnClient(context)) c.addListener(sync);
     unbind = c.bindRow(
       row,
       measure: measure,

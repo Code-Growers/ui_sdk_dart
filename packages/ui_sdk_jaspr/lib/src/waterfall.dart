@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'virtual_list.dart';
 import 'package:jaspr/dom.dart';
@@ -55,7 +56,7 @@ class _WaterfallState extends State<SdkWaterfall> {
     super.initState();
     if (component.viewportExtent != null) window = WaterfallWindow(c);
     request = c.focusRequest;
-    c.addListener(refresh);
+    if (rendersOnClient(context)) c.addListener(refresh);
   }
 
   @override
@@ -69,7 +70,7 @@ class _WaterfallState extends State<SdkWaterfall> {
     if (old.controller != c) {
       old.controller.removeListener(refresh);
       request = c.focusRequest;
-      c.addListener(refresh);
+      if (rendersOnClient(context)) c.addListener(refresh);
     }
   }
 

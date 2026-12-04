@@ -1,3 +1,4 @@
+import 'client_render.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -77,7 +78,7 @@ class _ResizeState extends State<_ResizePart> {
   void bind() {
     final owner = c;
     heard = c.lastResize;
-    if (component is SdkResizeBox) c.addListener(paint);
+    if (component is SdkResizeBox && rendersOnClient(context)) c.addListener(paint);
     drag = DomDragSession(
       move: (e) => owner.updateDrag(
         point(e),

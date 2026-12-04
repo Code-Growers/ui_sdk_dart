@@ -1,3 +1,4 @@
+import 'pointer_position.dart';
 import 'layout_box.dart' show layoutAxis;
 
 import 'dart:math' as math;
@@ -6,17 +7,8 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
-// Pointer events can report fractional CSS pixels even though MouseEvent's
-// generated clientX and clientY bindings read integers.
-extension type _ClientCoordinates(JSObject _) implements JSObject {
-  external double get clientX;
-  external double get clientY;
-}
-
-PointerPosition popupPointerPosition(web.MouseEvent event) {
-  final coordinates = _ClientCoordinates(event);
-  return (x: coordinates.clientX, y: coordinates.clientY);
-}
+PointerPosition popupPointerPosition(web.MouseEvent event) =>
+    (x: event.viewportX, y: event.viewportY);
 
 AnchorBox popupViewport() {
   final visible = web.window.visualViewport;

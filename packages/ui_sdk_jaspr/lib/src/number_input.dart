@@ -3,6 +3,8 @@ import 'drag_session.dart';
 import 'dom_tree.dart' show pageLocale;
 import 'fieldset_state.dart';
 import 'primitive.dart';
+import 'portal.dart';
+import 'pointer_position.dart';
 import 'input_source.dart';
 import 'repeat_press.dart';
 import 'viewport.dart' show isIOS;
@@ -414,14 +416,14 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
     final active = session;
     if (active == null) return false;
     locked = web.document.pointerLockElement == handle;
-    final dx = locked ? e.movementX.toDouble() : e.clientX - x;
-    final dy = locked ? e.movementY.toDouble() : e.clientY - y;
+    final dx = locked ? e.movementX.toDouble() : e.viewportX - x;
+    final dy = locked ? e.movementY.toDouble() : e.viewportY - y;
     if (locked) {
       x = (x + dx) % web.window.innerWidth;
       y = (y + dy) % web.window.innerHeight;
     } else {
-      x = e.clientX.toDouble();
-      y = e.clientY.toDouble();
+      x = e.viewportX;
+      y = e.viewportY;
     }
     dragged |= locked || (x - originX).abs() >= 3 || (y - originY).abs() >= 3;
     if (dragged && e.pointerType == 'mouse' && !requested) {
@@ -484,6 +486,7 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
     if (handle == null) return;
     if (web.document.pointerLockElement == handle) {
       locked = true;
+      if (mounted) setState(() {});
     } else if (locked) {
       drag.cancel();
     }
@@ -533,8 +536,8 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
           session = active;
           dragged = false;
           pointer = e.pointerId;
-          x = originX = e.clientX.toDouble();
-          y = originY = e.clientY.toDouble();
+          x = originX = e.viewportX;
+          y = originY = e.viewportY;
           handle = e.currentTarget as web.HTMLElement;
           try {
             handle!.setPointerCapture(e.pointerId);
@@ -547,24 +550,22 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
           return true;
         });
       },
-      'lostpointercapture': (event) {
-        if ((event as web.PointerEvent).pointerId == pointer &&
-            !locked &&
-            web.document.pointerLockElement != handle)
-          drag.cancel();
-      },
     },
     [
       component.child,
-      if (locked)
-        span(
-          attributes: {
-            'data-slot': 'number-input-scrub-area-cursor',
-            'aria-hidden': 'true',
-            'style':
-                'position:fixed;left:${x}px;top:${y}px;pointer-events:none;z-index:2147483647',
-          },
-          [Component.text(component.vertical ? '↕' : '↔')],
+      if (session != null)
+        SdkPortal(
+          container: 'body',
+          child: span(
+            attributes: {
+              'data-slot': 'number-input-scrub-area-cursor',
+              'aria-hidden': 'true',
+              'style':
+                  'position:fixed;left:0;top:0;pointer-events:none;z-index:2147483647;'
+                  '${locked ? "translate:${x}px ${y}px" : "visibility:hidden"}',
+            },
+            [Component.text(component.vertical ? '↕' : '↔')],
+          ),
         ),
     ],
   );

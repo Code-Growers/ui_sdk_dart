@@ -12,6 +12,61 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'a scrub cursor mounts outside transformed ancestors and stays hidden until pointer lock',
+    (tester) async {
+      final c = NumberInputController(initial: 2);
+      tester.pumpComponent(
+        div(
+          id: 'transformed',
+          attributes: {'style': 'transform:translate(50px,30px)'},
+          [
+            SdkNumberInput(
+              id: 'qty',
+              label: 'Quantity',
+              controller: c,
+              scrubLabel: 'Drag',
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final handle = web.document.querySelector(
+        '[data-slot=number-input-scrub-area]',
+      )!;
+      web.Element? cursor() => web.document.querySelector(
+        '[data-slot=number-input-scrub-area-cursor]',
+      );
+      expect(cursor(), isNull);
+      void send(web.EventTarget target, String type, double x) =>
+          target.dispatchEvent(
+            web.PointerEvent(
+              type,
+              {
+                    'pointerType': 'pen',
+                    'pointerId': 6,
+                    'isPrimary': true,
+                    'clientX': x,
+                    'clientY': 12.5,
+                    'bubbles': true,
+                  }.jsify()
+                  as web.PointerEventInit,
+            ),
+          );
+      send(handle, 'pointerdown', 10.25);
+      await pumpEventQueue();
+      expect(cursor()!.closest('#transformed'), isNull);
+      expect(web.document.body!.contains(cursor()), true);
+      expect(web.window.getComputedStyle(cursor()!).visibility, 'hidden');
+      // A declined pointer lock can release capture while the button is down.
+      send(handle, 'lostpointercapture', 10.25);
+      send(web.document, 'pointermove', 16.25);
+      send(web.document, 'pointerup', 16.25);
+      await pumpEventQueue();
+      expect(c.value, 5);
+      expect(cursor(), isNull);
+    },
+  );
+  testClient(
     'a disabled fieldset locks an external scrub handle and exempts its first legend',
     (tester) async {
       final c = NumberInputController(initial: 2),

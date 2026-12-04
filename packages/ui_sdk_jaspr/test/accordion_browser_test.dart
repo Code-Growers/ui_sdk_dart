@@ -184,6 +184,45 @@ void main() {
   );
 
   testClient(
+    'controller focus and openAll follow mounted item order within the accordion',
+    (tester) async {
+      final sections = AccordionController(['a', 'b', 'c'], multiple: true);
+      tester.pumpComponent(
+        SdkAccordion(
+          id: 'ordered',
+          controller: sections,
+          triggerBuilder: (key, _) => .text(key),
+          panelBuilder: (key) => .text(key),
+        ),
+      );
+      await pumpEventQueue();
+      final root = web.document.getElementById('ordered')!;
+      final b = web.document.getElementById('ordered-b-trigger')!;
+      final item = b.closest('[data-slot=accordion-item]')!;
+      root.insertBefore(item, root.firstElementChild);
+      sections.focus();
+      expect(web.document.activeElement?.id, 'ordered-b-trigger');
+      expect(sections.openAll(), isTrue);
+      expect(sections.value, ['b', 'a', 'c']);
+      await pumpEventQueue();
+      final host = web.HTMLDivElement();
+      final parent = root.parentNode!;
+      parent.appendChild(host);
+      final shadow = host.attachShadow(web.ShadowRootInit(mode: 'open'));
+      shadow.appendChild(root);
+      try {
+        sections.focus('c');
+        expect(shadow.activeElement?.id, 'ordered-c-trigger');
+        sections.focus();
+        expect(shadow.activeElement, b);
+      } finally {
+        parent.insertBefore(root, host);
+        host.remove();
+      }
+    },
+  );
+
+  testClient(
     'accordion respects per-trigger disabling, inherited state, mounted panels and imperative focus',
     (tester) async {
       final c = AccordionController(['a', 'b']);

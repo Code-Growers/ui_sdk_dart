@@ -39,17 +39,29 @@ class AccordionController with ControllerNotifications {
     }
     _value = _normalize(initial);
   }
-  final _focusHandlers = <void Function(String)>{};
-  void addFocusHandler(void Function(String) handler) =>
-      _focusHandlers.add(handler);
+  final _focusHandlers =
+      <void Function(String), Iterable<String> Function()?>{};
+  void addFocusHandler(
+    void Function(String) handler, {
+    Iterable<String> Function()? itemOrder,
+  }) => _focusHandlers[handler] = itemOrder;
   void removeFocusHandler(void Function(String) handler) =>
       _focusHandlers.remove(handler);
   void focus([String? value]) {
-    final item = value ?? items.firstOrNull;
-    if (item == null || !items.contains(item)) return;
-    for (final handler in _focusHandlers.toList()) {
-      handler(item);
+    if (value != null && !items.contains(value)) return;
+    for (final entry in _focusHandlers.entries.toList()) {
+      final item =
+          value ?? entry.value?.call().firstOrNull ?? items.firstOrNull;
+      if (item != null) entry.key(item);
     }
+  }
+
+  Iterable<String> get _orderedItems {
+    for (final order in _focusHandlers.values.nonNulls) {
+      final mounted = order().toSet();
+      if (mounted.isNotEmpty) return mounted..addAll(items);
+    }
+    return items;
   }
 
   final List<String> items;
@@ -279,7 +291,7 @@ class AccordionController with ControllerNotifications {
     AccordionReason reason = AccordionReason.imperative,
     Object? event,
   }) => _openAll(
-    items.where((key) => !isDisabled(key)),
+    _orderedItems.where((key) => !isDisabled(key)),
     reason: reason,
     event: event,
   );

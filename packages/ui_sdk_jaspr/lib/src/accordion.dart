@@ -11,6 +11,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'controller_view.dart';
+import 'dom_tree.dart' show elementInTree;
 import 'fieldset_state.dart';
 import 'input_source.dart';
 
@@ -62,19 +63,22 @@ class _AccordionState extends State<SdkAccordion>
   final input = InputSource();
   AccordionController get controller => component.controller;
   void focusItem(String value, {bool preventScroll = false}) {
-    if (kIsWeb)
-      (web.document.getElementById(
-        '${component.id}-${Uri.encodeComponent(value)}-trigger',
-      ) as web.HTMLElement?)?.focus(
-        web.FocusOptions(preventScroll: preventScroll),
-      );
+    if (!kIsWeb) return;
+    final root = node.currentNode;
+    if (root == null) return;
+    (elementInTree(
+      root,
+      '${component.id}-${Uri.encodeComponent(value)}-trigger',
+    ) as web.HTMLElement?)?.focus(
+      web.FocusOptions(preventScroll: preventScroll),
+    );
   }
 
   @override
   void initState() {
     super.initState();
     if (kIsWeb) input.attach();
-    controller.addFocusHandler(focusItem);
+    controller.addFocusHandler(focusItem, itemOrder: kIsWeb ? itemOrder : null);
   }
 
   @override
@@ -82,7 +86,10 @@ class _AccordionState extends State<SdkAccordion>
     super.didUpdateComponent(old);
     if (old.controller != controller) {
       old.controller.removeFocusHandler(focusItem);
-      controller.addFocusHandler(focusItem);
+      controller.addFocusHandler(
+        focusItem,
+        itemOrder: kIsWeb ? itemOrder : null,
+      );
     }
   }
 
@@ -174,6 +181,24 @@ class _AccordionState extends State<SdkAccordion>
     );
   }
 
+  Iterable<(String, web.HTMLElement)> triggersInOrder() sync* {
+    final root = node.currentNode;
+    if (root == null) return;
+    final values = {
+      for (final value in controller.items)
+        '${component.id}-${Uri.encodeComponent(value)}-trigger': value,
+    };
+    final nodes = root.querySelectorAll('[data-slot=accordion-trigger]');
+    for (var index = 0; index < nodes.length; index++) {
+      final trigger = nodes.item(index) as web.HTMLElement;
+      if (trigger.closest('[data-slot=accordion-root]') != root) continue;
+      final value = values.remove(trigger.id);
+      if (value != null) yield (value, trigger);
+    }
+  }
+
+  Iterable<String> itemOrder() => triggersInOrder().map((entry) => entry.$1);
+
   Iterable<AgentItem> observedSections() sync* {
     if (!kIsWeb) {
       for (final value in controller.items) {
@@ -187,20 +212,8 @@ class _AccordionState extends State<SdkAccordion>
       }
       return;
     }
-    final root = node.currentNode;
-    if (root == null) return;
-    final values = {
-      for (final value in controller.items)
-        '${component.id}-${Uri.encodeComponent(value)}-trigger': value,
-    };
-    final nodes = root.querySelectorAll('[data-slot=accordion-trigger]');
-    for (var index = 0; index < nodes.length; index++) {
-      final trigger = nodes.item(index) as web.HTMLElement;
-      if (trigger.closest('[data-slot=accordion-root]') != root ||
-          !visibleObservationChoice(trigger))
-        continue;
-      final value = values.remove(trigger.id);
-      if (value == null) continue;
+    for (final (value, trigger) in triggersInOrder()) {
+      if (!visibleObservationChoice(trigger)) continue;
       final label = nativeAccessibleName(trigger);
       yield AgentItem(
         value,

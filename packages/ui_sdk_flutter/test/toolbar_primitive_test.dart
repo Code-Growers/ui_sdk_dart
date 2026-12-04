@@ -306,4 +306,98 @@ void main() {
       expect(focused(), 'right');
     },
   );
+
+  testWidgets('arrow keys enter an authored field at the edge they came from', (
+    tester,
+  ) async {
+    late ToolbarApi api;
+    final text = TextEditingController(text: 'abc');
+    final node = FocusNode();
+    addTearDown(text.dispose);
+    addTearDown(node.dispose);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => Center(
+            child: SdkPrimitive(
+              definition: toolbarPrimitive,
+              options: const SdkToolbarOptions.declarative(),
+              builder: (instance) {
+                api = instance.api;
+                return Wrap(
+                  children: [
+                    const _Item('button', 'bold'),
+                    SdkPrimitivePart(
+                      slot: 'input',
+                      properties: const {'id': 'find'},
+                      builder: (props) {
+                        final view = instance.parts.input.resolve('find');
+                        return Focus(
+                          onKeyEvent: (_, event) {
+                            final key = switch (event.logicalKey) {
+                              LogicalKeyboardKey.arrowLeft => 'ArrowLeft',
+                              LogicalKeyboardKey.arrowRight => 'ArrowRight',
+                              _ => null,
+                            };
+                            if (event is KeyUpEvent || key == null) {
+                              return KeyEventResult.ignored;
+                            }
+                            final selection = text.selection;
+                            return view.navigate(
+                                  key,
+                                  selection: (
+                                    start: selection.start,
+                                    end: selection.end,
+                                    length: text.text.length,
+                                  ),
+                                )
+                                ? KeyEventResult.handled
+                                : KeyEventResult.ignored;
+                          },
+                          child: SizedBox(
+                            width: 80,
+                            child: EditableText(
+                              controller: text,
+                              focusNode: node,
+                              style: const TextStyle(),
+                              cursorColor: const Color(0xff000000),
+                              backgroundCursorColor: const Color(0xff888888),
+                              onChanged: (_) {},
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    const _Item('button', 'more'),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    text.selection = const TextSelection.collapsed(offset: 1);
+    api.focus('bold');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(node.hasPrimaryFocus, isTrue);
+    expect(text.selection, const TextSelection.collapsed(offset: 3));
+    // A caret inside the field moves within it.
+    text.selection = const TextSelection.collapsed(offset: 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(node.hasPrimaryFocus, isTrue);
+    text.selection = const TextSelection.collapsed(offset: 3);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(api.controller.active, 'more');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(node.hasPrimaryFocus, isTrue);
+    expect(text.selection, const TextSelection.collapsed(offset: 0));
+  });
 }

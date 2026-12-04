@@ -164,9 +164,23 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       };
     } else if (instance.api case ToolbarApi api) {
       api.bindItemOrder(() => _toolbarOrder(api));
-      api.bindFocusHandler(
-        (id) => focusPart('button', id, 'id', _toolbarSlots),
-      );
+      api.bindFocusHandler((id) {
+        for (final part in renderedParts('input')) {
+          if (part.props['id'] != id) continue;
+          final editor = _editorIn(part.element);
+          if (editor == null) break;
+          // Typing needs the editor's own node, not a wrapper around it.
+          editor.focusNode.requestFocus();
+          // Arrow keys enter a field at the edge they came from.
+          if (api.controller.caretAtEnd case final atEnd?) {
+            editor.controller.selection = TextSelection.collapsed(
+              offset: atEnd ? editor.controller.text.length : 0,
+            );
+          }
+          return;
+        }
+        focusPart('button', id, 'id', _toolbarSlots);
+      });
     } else if (instance.api case CollapsibleApi api) {
       api.focusRenderedTrigger = () => focusPart('trigger');
     } else if (instance.api case ToggleApi api) {
@@ -217,6 +231,23 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   }
 
   static const _toolbarSlots = {'button', 'link', 'input'};
+
+  /// The first text editor inside [part].
+  EditableText? _editorIn(Element part) {
+    EditableText? found;
+    void collect(Element element) {
+      final child = element.widget;
+      if (found != null || child is SdkPrimitive) return;
+      if (child is EditableText) {
+        found = child;
+        return;
+      }
+      element.visitChildElements(collect);
+    }
+
+    part.visitChildElements(collect);
+    return found;
+  }
 
   /// Authored toolbar parts and joined controls, such as toggles, in tree order.
   List<String> _toolbarOrder(ToolbarApi api) {

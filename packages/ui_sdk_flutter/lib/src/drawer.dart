@@ -10,6 +10,9 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'dialog.dart';
 import 'direct_drag.dart';
+import 'drawer_body.dart';
+
+export 'drawer_body.dart' show SdkDrawerNoDrag;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind, PointerEvent;
 
@@ -235,36 +238,43 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
             curve: animated ? _DrawerCurve(motion) : Curves.linear,
             height: c.vertical ? c.extent : double.infinity,
             width: c.vertical ? double.infinity : c.extent,
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (n) {
-                if (n is ScrollUpdateNotification &&
-                    n.dragDetails != null &&
-                    c.expandOnScroll &&
-                    (n.scrollDelta ?? 0) > 0) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) c.expandFromScroll(n.scrollDelta!);
-                  });
-                }
-                return false;
+            child: DrawerBodySurface(
+              controller: c,
+              visibleExtent: () {
+                final size = panelKey.currentContext?.size;
+                return c.vertical ? size?.height : size?.width;
               },
-              child: SingleChildScrollView(
-                scrollDirection: c.vertical ? Axis.vertical : Axis.horizontal,
-                child: NotificationListener<SizeChangedLayoutNotification>(
-                  onNotification: (_) {
-                    WidgetsBinding.instance.addPostFrameCallback(
-                      (_) => measureBody(),
-                    );
-                    return false;
-                  },
-                  child: SizeChangedLayoutNotifier(
-                    child: KeyedSubtree(
-                      key: bodyKey,
-                      child: c.vertical
-                          ? panel
-                          : ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: limit),
-                              child: SingleChildScrollView(child: panel),
-                            ),
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (n) {
+                  if (n is ScrollUpdateNotification &&
+                      n.dragDetails != null &&
+                      c.expandOnScroll &&
+                      (n.scrollDelta ?? 0) > 0) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) c.expandFromScroll(n.scrollDelta!);
+                    });
+                  }
+                  return false;
+                },
+                child: SingleChildScrollView(
+                  scrollDirection: c.vertical ? Axis.vertical : Axis.horizontal,
+                  child: NotificationListener<SizeChangedLayoutNotification>(
+                    onNotification: (_) {
+                      WidgetsBinding.instance.addPostFrameCallback(
+                        (_) => measureBody(),
+                      );
+                      return false;
+                    },
+                    child: SizeChangedLayoutNotifier(
+                      child: KeyedSubtree(
+                        key: bodyKey,
+                        child: c.vertical
+                            ? panel
+                            : ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: limit),
+                                child: SingleChildScrollView(child: panel),
+                              ),
+                      ),
                     ),
                   ),
                 ),

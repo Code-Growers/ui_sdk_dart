@@ -1,8 +1,85 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'drawer body drags respect pointer slop, buttons and opt-out content',
+    (tester) async {
+      const low = DrawerSnap.pixels(220), high = DrawerSnap.pixels(420);
+      final c = DrawerController<void, void>(
+        points: [low, high],
+        physics: const DrawerPhysics(touchSlop: 12, mouseSlop: 3),
+      );
+      var taps = 0;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => SdkDrawer<void, void>(
+              title: 'Log',
+              trigger: 'Open',
+              controller: c,
+              content: (_) => Column(
+                children: [
+                  const Text('Body'),
+                  GestureDetector(
+                    onTap: () => taps++,
+                    child: const Text('Button'),
+                  ),
+                  const SdkDrawerNoDrag(child: Text('Editor')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      for (final kind in [
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.stylus,
+      ]) {
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('Body')),
+          kind: kind,
+        );
+        await gesture.moveBy(const Offset(0, -2));
+        expect(c.dragging, false);
+        await gesture.moveBy(const Offset(0, -30));
+        expect(c.extent, kind == PointerDeviceKind.mouse ? 249 : 240);
+        await gesture.cancel();
+        await tester.pumpAndSettle();
+        expect(c.snap, low);
+      }
+      await tester.tap(find.text('Button'));
+      expect(taps, 1);
+      for (final (target, kind) in [
+        ('Button', PointerDeviceKind.mouse),
+        ('Editor', PointerDeviceKind.touch),
+      ]) {
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text(target)),
+          kind: kind,
+        );
+        await gesture.moveBy(const Offset(0, -70));
+        expect(c.dragging, false);
+        await gesture.up();
+      }
+      final across = await tester.startGesture(
+        tester.getCenter(find.text('Body')),
+      );
+      await across.moveBy(const Offset(40, -5));
+      await across.moveBy(const Offset(0, -60));
+      expect(c.dragging, false);
+      await across.up();
+      c.close();
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets(
     'detached drawer outlet follows continuous expansion and the fade threshold',
     (tester) async {

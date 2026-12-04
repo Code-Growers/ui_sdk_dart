@@ -109,10 +109,14 @@ class ToolbarController with ControllerNotifications {
   }) {
     final items = <String, ToolbarItem>{}, text = <String, String>{};
     final unavailable = <String>{}, sources = <ControllerNotifications>{};
-    void index(Iterable<ToolbarPart> children, bool inherited) {
+    void index(
+      Iterable<ToolbarPart> children,
+      bool inherited, [
+      Set<String> groupDisabled = const {},
+    ]) {
       for (final part in children) {
         if (part is ToolbarGroup)
-          index(part.children, inherited || part.disabled);
+          index(part.children, inherited || part.disabled, groupDisabled);
         if (part is! ToolbarItem) continue;
         final id = part.value;
         if (id.isEmpty || items.containsKey(id)) {
@@ -120,7 +124,8 @@ class ToolbarController with ControllerNotifications {
         }
         items[id] = part;
         if (part.changes case final source?) sources.add(source);
-        if (inherited || part.disabled) unavailable.add(id);
+        if (inherited || part.disabled || groupDisabled.contains(id))
+          unavailable.add(id);
         if (part.kind == ToolbarKind.input)
           text[id] = _text[id] ?? part.initial;
       }
@@ -129,8 +134,12 @@ class ToolbarController with ControllerNotifications {
     index(next, disabled);
     // A controller may drive multiple views. Shared values describe the same
     // control, while each view supplies its own traversal order to key().
-    for (final members in layouts.values) {
-      index(members.where((item) => !items.containsKey(item.value)), disabled);
+    for (final MapEntry(key: layout, value: members) in layouts.entries) {
+      index(
+        members.where((item) => !items.containsKey(item.value)),
+        disabled,
+        layout._groupDisabled,
+      );
     }
     if (hasListeners) {
       for (final source in _sources.difference(sources)) {
@@ -305,7 +314,7 @@ class ToolbarComposition {
   ToolbarComposition(this.controller);
   final ToolbarController controller;
   List<ToolbarItem> get _members => controller._layouts[this] ?? const [];
-  Set<String> _ids = {};
+  Set<String> _ids = {}, _groupDisabled = {};
   Iterable<String> get order => _ids;
 
   String? get tabStop {
@@ -315,9 +324,19 @@ class ToolbarComposition {
         order.where(controller.focusable).firstOrNull;
   }
 
-  void sync(List<ToolbarItem> members) {
+  /// [groupDisabled] lists members inside a disabled toolbar group. They stay
+  /// focusable when their item allows it, but cannot be activated or edited.
+  void sync(List<ToolbarItem> members, {Set<String> groupDisabled = const {}}) {
     final current = _members;
-    if (current.length == members.length &&
+    final groups = {
+      for (final item in members)
+        if (groupDisabled.contains(item.value)) item.value,
+    };
+    final sameGroups =
+        groups.length == _groupDisabled.length &&
+        _groupDisabled.containsAll(groups);
+    if (sameGroups &&
+        current.length == members.length &&
         members.indexed.every(
           (entry) => identical(current[entry.$1], entry.$2),
         ))
@@ -329,9 +348,11 @@ class ToolbarComposition {
       );
     }
     _ids = Set.unmodifiable(ids);
+    _groupDisabled = Set.unmodifiable(groups);
     // Rebuilding a member may supply a fresh callback. Keep it current without
     // triggering another rebuild when its appearance and order are unchanged.
     final changed =
+        !sameGroups ||
         current.length != members.length ||
         members.indexed.any(
           (entry) => !entry.$2._sameAppearance(current[entry.$1]),

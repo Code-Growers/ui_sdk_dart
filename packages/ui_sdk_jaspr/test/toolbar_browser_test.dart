@@ -226,6 +226,109 @@ void main() {
   );
 
   testClient(
+    'a disabled composed toolbar group keeps members focusable and blocks their actions',
+    (tester) async {
+      final toolbar = ToolbarController([]);
+      var presses = 0;
+      final pressed = <bool>[];
+      late void Function(void Function()) update;
+      var disabled = true;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return SdkToolbar(
+              id: 'tb',
+              label: 'Edit',
+              controller: toolbar,
+              child: div([
+                const SdkToolbarMember(item: ToolbarItem.button('a', 'Undo')),
+                SdkToolbarGroup(
+                  label: 'Format',
+                  disabled: disabled,
+                  child: span([
+                    SdkToolbarMember(
+                      item: ToolbarItem.button(
+                        'b',
+                        'Bold',
+                        onActivate: () => presses++,
+                      ),
+                    ),
+                    SdkToggle(
+                      id: 'wrap',
+                      label: 'Wrap',
+                      onChanged: pressed.add,
+                      child: const Component.text('Wrap'),
+                    ),
+                    const SdkToolbarGroup(
+                      label: 'Nested',
+                      child: SdkToolbarMember(
+                        item: ToolbarItem.button(
+                          'c',
+                          'Clear',
+                          focusableWhenDisabled: false,
+                        ),
+                      ),
+                    ),
+                  ]),
+                ),
+              ]),
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      void key(String key) => web.document.activeElement!.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+        ),
+      );
+      final groups = el('tb').querySelectorAll('[data-slot=toolbar-group]');
+      expect(groups.length, 2);
+      final format = groups.item(0) as web.Element;
+      expect(format.getAttribute('role'), 'group');
+      expect(format.getAttribute('aria-label'), 'Format');
+      expect(format.getAttribute('aria-disabled'), 'true');
+      expect(
+        (groups.item(1) as web.Element).getAttribute('aria-disabled'),
+        'true',
+      );
+      expect(el('tb-b').getAttribute('aria-disabled'), 'true');
+      expect(el('wrap').getAttribute('aria-disabled'), 'true');
+      expect(el('tb-c').hasAttribute('disabled'), true);
+      expect(el('tb-a').tabIndex, 0);
+      expect(toolbar.isDisabled('b'), true);
+      el('tb-a').focus();
+      key('ArrowRight');
+      expect(web.document.activeElement, el('tb-b'));
+      key('ArrowRight');
+      expect(web.document.activeElement, el('wrap'));
+      key('ArrowRight');
+      expect(web.document.activeElement, el('tb-a'));
+      el('tb-b').click();
+      el('wrap').click();
+      expect(presses, 0);
+      expect(pressed, isEmpty);
+
+      update(() => disabled = false);
+      await pumpEventQueue();
+      expect(format.hasAttribute('aria-disabled'), false);
+      expect(el('tb-b').hasAttribute('aria-disabled'), false);
+      expect(toolbar.isDisabled('b'), false);
+      el('tb-b').click();
+      el('wrap').click();
+      expect(presses, 1);
+      expect(pressed, [true]);
+      el('wrap').focus();
+      key('ArrowRight');
+      expect(web.document.activeElement, el('tb-c'));
+    },
+  );
+
+  testClient(
     'pressing a grouped toggle focuses it before change and exposes orientation and disabled state',
     (tester) async {
       String? focusedDuringChange;

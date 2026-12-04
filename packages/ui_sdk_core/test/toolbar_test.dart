@@ -131,6 +131,43 @@ void main() {
     },
   );
 
+  test('composed members inside a disabled group stay focusable but inert', () {
+    var presses = 0;
+    final toolbar = ToolbarController([]);
+    final layout = ToolbarComposition(toolbar);
+    final bold = ToolbarItem.button(
+      'bold',
+      'Bold',
+      onActivate: () => presses++,
+    );
+    const strict = ToolbarItem.button(
+      'strict',
+      'Strict',
+      focusableWhenDisabled: false,
+    );
+    const find = ToolbarItem.input('find', 'Find');
+    var notified = 0;
+    toolbar.addListener(() => notified++);
+    layout.sync([bold, strict, find], groupDisabled: {'bold', 'strict', 'x'});
+    expect(toolbar.isDisabled('bold'), isTrue);
+    expect(toolbar.focusable('bold'), isTrue);
+    expect(toolbar.focusable('strict'), isFalse);
+    expect(layout.tabStop, 'find');
+    expect(toolbar.activate('bold'), isFalse);
+    expect(presses, 0);
+    toolbar.focus('find');
+    expect(toolbar.key('find', 'ArrowRight', layout: layout), isTrue);
+    expect(toolbar.active, 'bold');
+    final before = notified;
+    layout.sync([bold, strict, find], groupDisabled: {'bold', 'strict', 'x'});
+    expect(notified, before);
+    layout.sync([bold, strict, find]);
+    expect(notified, greaterThan(before));
+    expect(toolbar.isDisabled('bold'), isFalse);
+    expect(toolbar.activate('bold'), isTrue);
+    expect(presses, 1);
+  });
+
   test('disabled groups remain discoverable and suppress actions', () {
     var presses = 0;
     final c = ToolbarController([

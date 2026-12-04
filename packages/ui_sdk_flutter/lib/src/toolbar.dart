@@ -43,22 +43,28 @@ class _ToolbarState extends State<SdkToolbar> {
       scanPending = false;
       if (!mounted || widget.child == null) return;
       final members = <ToolbarItem>[];
-      void visit(Element element) {
+      final groupDisabled = <String>{};
+      void visit(Element element, bool inGroup) {
         final part = element.widget;
         if (part is SdkToolbar || part is Offstage && part.offstage) return;
-        if (part is SdkToolbarMember) {
-          members.add(part.item);
+        final item = switch (part) {
+          SdkToolbarMember() => part.item,
+          JoinedToolbarMember() when part.toolbar._host == this => part.item,
+          _ => null,
+        };
+        if (item != null) {
+          members.add(item);
+          if (inGroup) groupDisabled.add(item.value);
           return;
         }
-        if (part is JoinedToolbarMember && part.toolbar._host == this) {
-          members.add(part.item);
-          return;
-        }
-        element.visitChildElements(visit);
+        final disabled = inGroup || part is SdkToolbarGroup && part.disabled;
+        element.visitChildElements((next) => visit(next, disabled));
       }
 
-      context.visitChildElements(visit);
-      (composition ??= ToolbarComposition(c)).sync(members);
+      context.visitChildElements((child) => visit(child, false));
+      (composition ??= ToolbarComposition(
+        c,
+      )).sync(members, groupDisabled: groupDisabled);
       // A keyed subtree can move without rebuilding its members. Check after
       // the next scheduled frame, without requesting a frame while idle.
       scheduleScan();
@@ -212,7 +218,11 @@ class _ToolbarState extends State<SdkToolbar> {
     crossAxisAlignment: WrapCrossAlignment.center,
     children: children,
   );
-  Widget part(ToolbarPart p, {ToolbarActionBuilder? actionBuilder}) {
+  Widget part(
+    ToolbarPart p, {
+    ToolbarActionBuilder? actionBuilder,
+    bool groupDisabled = false,
+  }) {
     if (p is ToolbarSeparator) return const SdkToolbarSeparator();
     if (p is ToolbarGroup)
       return Semantics(
@@ -224,7 +234,11 @@ class _ToolbarState extends State<SdkToolbar> {
     final item = p as ToolbarItem,
         id = item.value,
         node = nodes.putIfAbsent(id, () => FocusNode(debugLabel: item.label)),
-        enabled = !c.disabled && !item.disabled && !c.isDisabled(id);
+        enabled =
+            !c.disabled &&
+            !groupDisabled &&
+            !item.disabled &&
+            !c.isDisabled(id);
     if (item.kind == ToolbarKind.input) {
       node.canRequestFocus = enabled || item.focusableWhenDisabled;
       node.skipTraversal = (composition?.tabStop ?? c.active) != id;
@@ -415,9 +429,56 @@ class SdkToolbarMember extends StatelessWidget {
     if (scope == null)
       throw StateError('SdkToolbarMember requires a composed SdkToolbar.');
     scope.host.scheduleScan();
-    return scope.host.part(item, actionBuilder: actionBuilder);
+    return scope.host.part(
+      item,
+      actionBuilder: actionBuilder,
+      groupDisabled: toolbarGroupDisabled(context),
+    );
   }
 }
+
+/// A labelled group of composed toolbar controls. Disabling the group keeps
+/// its members focusable when their items allow it, but prevents actions.
+class SdkToolbarGroup extends StatelessWidget {
+  const SdkToolbarGroup({
+    super.key,
+    required this.label,
+    this.disabled = false,
+    required this.child,
+  });
+  final String label;
+  final bool disabled;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<_ToolbarScope>();
+    if (scope == null)
+      throw StateError('SdkToolbarGroup requires a composed SdkToolbar.');
+    scope.host.scheduleScan();
+    final inherited = disabled || toolbarGroupDisabled(context);
+    return Semantics(
+      container: true,
+      label: label,
+      explicitChildNodes: true,
+      enabled: inherited || scope.host.c.disabled ? false : null,
+      child: _ToolbarGroupScope(disabled: inherited, child: child),
+    );
+  }
+}
+
+class _ToolbarGroupScope extends InheritedWidget {
+  const _ToolbarGroupScope({required this.disabled, required super.child});
+  final bool disabled;
+  @override
+  bool updateShouldNotify(_ToolbarGroupScope old) => old.disabled != disabled;
+}
+
+/// Whether a disabled [SdkToolbarGroup] contains [context].
+bool toolbarGroupDisabled(BuildContext context) =>
+    context
+        .dependOnInheritedWidgetOfExactType<_ToolbarGroupScope>()
+        ?.disabled ==
+    true;
 
 /// A structural divider perpendicular to the nearest toolbar.
 class SdkToolbarSeparator extends StatelessWidget {

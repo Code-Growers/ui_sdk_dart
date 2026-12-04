@@ -393,6 +393,109 @@ void main() {
   );
 
   testWidgets(
+    'a disabled composed toolbar group keeps members focusable and blocks their actions',
+    (tester) async {
+      final toolbar = ToolbarController([]);
+      final disabled = ValueNotifier(true);
+      var presses = 0;
+      final pressed = <bool>[];
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkToolbar(
+                label: 'Edit',
+                controller: toolbar,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: disabled,
+                  builder: (_, off, _) => Row(
+                    children: [
+                      const SdkToolbarMember(
+                        item: ToolbarItem.button('a', 'Undo'),
+                      ),
+                      SdkToolbarGroup(
+                        label: 'Format',
+                        disabled: off,
+                        child: Row(
+                          children: [
+                            SdkToolbarMember(
+                              item: ToolbarItem.button(
+                                'b',
+                                'Bold',
+                                onActivate: () => presses++,
+                              ),
+                            ),
+                            SdkToggle(
+                              label: 'Wrap',
+                              onChanged: pressed.add,
+                              child: const Text('Wrap'),
+                            ),
+                            const SdkToolbarGroup(
+                              label: 'Nested',
+                              child: SdkToolbarMember(
+                                item: ToolbarItem.button(
+                                  'c',
+                                  'Clear',
+                                  focusableWhenDisabled: false,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      FocusNode node(String text) => Focus.of(tester.element(find.text(text)));
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Format')),
+        matchesSemantics(label: 'Format', hasEnabledState: true),
+      );
+      expect(toolbar.isDisabled('b'), isTrue);
+      expect(toolbar.isDisabled('c'), isTrue);
+      expect(toolbar.active, 'a');
+      toolbar.focus('a');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(toolbar.active, 'b');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(node('Wrap').hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(toolbar.active, 'a');
+      await tester.tap(find.text('Bold'));
+      await tester.tap(find.text('Wrap'));
+      await tester.pumpAndSettle();
+      expect(presses, 0);
+      expect(pressed, isEmpty);
+
+      disabled.value = false;
+      await tester.pumpAndSettle();
+      expect(toolbar.isDisabled('b'), isFalse);
+      await tester.tap(find.text('Bold'));
+      await tester.tap(find.text('Wrap'));
+      await tester.pumpAndSettle();
+      expect(presses, 1);
+      expect(pressed, [true]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(toolbar.active, 'c');
+      semantics.dispose();
+      disabled.dispose();
+    },
+  );
+
+  testWidgets(
     'independent toolbar members follow mounted order across keyed moves',
     (tester) async {
       final toolbar = ToolbarController([]);

@@ -74,17 +74,20 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
     final element = root.currentNode;
     if (element == null) return;
     final declared = <String, ToolbarItem>{};
-    void visit(Element child) {
+    final groupDisabled = <String>{};
+    void visit(Element child, bool inGroup) {
       final part = child.component;
       if (part is SdkToolbar) return;
       if (part is SdkToolbarMember) {
         declared[id(part.item.value)] = part.item;
+        if (inGroup) groupDisabled.add(part.item.value);
         return;
       }
-      child.visitChildElements(visit);
+      final disabled = inGroup || part is SdkToolbarGroup && part.disabled;
+      child.visitChildElements((next) => visit(next, disabled));
     }
 
-    context.visitChildElements(visit);
+    context.visitChildElements((child) => visit(child, false));
     final nodes = element.querySelectorAll('[data-toolbar-member]');
     final members = <ToolbarItem>[];
     for (var i = 0; i < nodes.length; i++) {
@@ -100,7 +103,9 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
           : joined[joinedValue]?.item;
       if (item != null) members.add(item);
     }
-    (composition ??= ToolbarComposition(c)).sync(members);
+    (composition ??= ToolbarComposition(
+      c,
+    )).sync(members, groupDisabled: groupDisabled);
   }
 
   String id(String value) => '${component.id}-${Uri.encodeComponent(value)}';
@@ -406,6 +411,13 @@ class JoinedToolbar {
   }
 }
 
+/// Whether a disabled [SdkToolbarGroup] contains [context].
+bool toolbarGroupDisabled(BuildContext context) =>
+    context
+        .dependOnInheritedComponentOfExactType<_ToolbarGroupScope>()
+        ?.disabled ==
+    true;
+
 /// The nearest composed toolbar, for controls that take one of its stops.
 JoinedToolbar? joinedToolbar(BuildContext context) {
   final scope = context.dependOnInheritedComponentOfExactType<_ToolbarScope>();
@@ -435,8 +447,62 @@ class SdkToolbarMember extends StatelessComponent {
     if (scope == null)
       throw StateError('SdkToolbarMember requires a composed SdkToolbar.');
     scope.host.scheduleScan();
-    return scope.host.part(item, scope.host.c.disabled, member: this);
+    return scope.host.part(
+      item,
+      scope.host.c.disabled || toolbarGroupDisabled(context),
+      member: this,
+    );
   }
+}
+
+/// A labelled group of composed toolbar controls. Disabling the group keeps
+/// its members focusable when their items allow it, but prevents actions.
+class SdkToolbarGroup extends StatelessComponent {
+  const SdkToolbarGroup({
+    super.key,
+    required this.label,
+    this.disabled = false,
+    this.tag = 'div',
+    this.attributes = const {},
+    required this.child,
+  });
+  final String label, tag;
+  final bool disabled;
+  final Map<String, String> attributes;
+  final Component child;
+  @override
+  Component build(BuildContext context) {
+    final scope = context
+        .dependOnInheritedComponentOfExactType<_ToolbarScope>();
+    if (scope == null)
+      throw StateError('SdkToolbarGroup requires a composed SdkToolbar.');
+    scope.host.scheduleScan();
+    final inactive =
+        disabled || scope.host.c.disabled || toolbarGroupDisabled(context);
+    return _ToolbarGroupScope(
+      disabled: disabled || toolbarGroupDisabled(context),
+      child: Component.element(
+        tag: tag,
+        attributes: {
+          ...attributes,
+          'role': 'group',
+          'aria-label': label,
+          'data-slot': 'toolbar-group',
+          'data-orientation': scope.host.orientation,
+          if (inactive) 'aria-disabled': 'true',
+          if (inactive) 'data-disabled': '',
+        },
+        children: [child],
+      ),
+    );
+  }
+}
+
+class _ToolbarGroupScope extends InheritedComponent {
+  const _ToolbarGroupScope({required this.disabled, required super.child});
+  final bool disabled;
+  @override
+  bool updateShouldNotify(_ToolbarGroupScope old) => old.disabled != disabled;
 }
 
 /// A structural divider perpendicular to the nearest toolbar.

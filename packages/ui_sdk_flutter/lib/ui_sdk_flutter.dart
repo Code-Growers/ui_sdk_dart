@@ -45,7 +45,11 @@ export 'src/pagination.dart';
 export "src/calendar.dart";
 export "src/tree.dart";
 export "src/toolbar.dart"
-    hide JoinedToolbar, JoinedToolbarMember, joinedToolbar;
+    hide
+        JoinedToolbar,
+        JoinedToolbarMember,
+        joinedToolbar,
+        toolbarGroupDisabled;
 export "src/popover.dart";
 export "src/toast.dart";
 export "src/resizable.dart";

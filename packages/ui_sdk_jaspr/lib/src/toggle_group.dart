@@ -7,7 +7,7 @@ import 'dom_observation.dart'
 import 'fieldset_state.dart';
 import 'input_source.dart';
 import 'primitive.dart' show SdkObservationScope;
-import 'toolbar.dart' show JoinedToolbar, joinedToolbar;
+import 'toolbar.dart' show JoinedToolbar, joinedToolbar, toolbarGroupDisabled;
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -155,7 +155,9 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
       }),
     );
     final disabled =
-        c.disabled || fieldsetDisabled || toolbar?.disabled == true;
+        c.disabled ||
+        fieldsetDisabled ||
+        toolbar != null && (toolbar.disabled || toolbarGroupDisabled(context));
     String? join(ToggleItem item) {
       if (toolbar == null) return null;
       final value = toolbarValue(item.value);

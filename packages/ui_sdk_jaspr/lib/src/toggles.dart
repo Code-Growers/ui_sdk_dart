@@ -6,7 +6,7 @@ export 'check_controls.dart';
 import 'primitive.dart';
 import 'dom_part.dart';
 import 'part_styles.dart';
-import 'toolbar.dart' show JoinedToolbar, joinedToolbar;
+import 'toolbar.dart' show JoinedToolbar, joinedToolbar, toolbarGroupDisabled;
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -85,7 +85,8 @@ class _Toggle extends State<SdkToggle> {
                     w.pressed != null &&
                     w.onChanged == null &&
                     w.onChange == null)) ||
-            toolbar?.disabled == true,
+            toolbar != null &&
+                (toolbar.disabled || toolbarGroupDisabled(context)),
         controller: w.controller,
         onFocus: () {
           final el = element.node.currentNode;

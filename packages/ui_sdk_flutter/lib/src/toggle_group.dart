@@ -1,7 +1,12 @@
 import 'grouped_toggle_control.dart';
 import 'field.dart' show SdkFieldSet;
 import 'primitive.dart' show SdkObservationScope;
-import 'toolbar.dart' show JoinedToolbar, JoinedToolbarMember, joinedToolbar;
+import 'toolbar.dart'
+    show
+        JoinedToolbar,
+        JoinedToolbarMember,
+        joinedToolbar,
+        toolbarGroupDisabled;
 
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -123,7 +128,8 @@ class _Group extends State<SdkToggleGroup> {
           fieldsetDisabled ||
           c.disabled ||
           item.disabled ||
-          toolbar?.disabled == true;
+          toolbar != null &&
+              (toolbar.disabled || toolbarGroupDisabled(context));
       if (toolbar == null) {
         return GroupedToggleControl(
           node: node,

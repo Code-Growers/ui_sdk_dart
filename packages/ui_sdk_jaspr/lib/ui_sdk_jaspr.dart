@@ -61,7 +61,8 @@ export 'src/button.dart';
 export 'src/pagination.dart';
 export "src/calendar.dart";
 export "src/tree.dart";
-export "src/toolbar.dart" hide JoinedToolbar, joinedToolbar;
+export "src/toolbar.dart"
+    hide JoinedToolbar, joinedToolbar, toolbarGroupDisabled;
 export "src/popover.dart";
 export "src/toast.dart";
 export "src/resizable.dart";

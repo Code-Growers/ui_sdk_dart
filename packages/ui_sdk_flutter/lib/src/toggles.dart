@@ -7,7 +7,12 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'control.dart';
 import 'grouped_toggle_control.dart';
-import 'toolbar.dart' show JoinedToolbar, JoinedToolbarMember, joinedToolbar;
+import 'toolbar.dart'
+    show
+        JoinedToolbar,
+        JoinedToolbarMember,
+        joinedToolbar,
+        toolbarGroupDisabled;
 
 class SdkToggle extends StatefulWidget {
   const SdkToggle({
@@ -72,7 +77,8 @@ class _Toggle extends State<SdkToggle> {
                 (w.pressed != null &&
                     w.onChange == null &&
                     w.onChanged == null)) ||
-            toolbar?.disabled == true,
+            toolbar != null &&
+                (toolbar.disabled || toolbarGroupDisabled(context)),
         controller: w.controller,
         onFocus: node.requestFocus,
         onChange: (e) {

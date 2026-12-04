@@ -1,3 +1,4 @@
+export 'src/swipe_actions.dart' show SdkSwipeRow;
 export 'src/repeat.dart' show SdkRepeat;
 export 'src/hold.dart' show SdkHold;
 export 'src/reorder.dart';

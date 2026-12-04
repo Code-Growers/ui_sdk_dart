@@ -31,14 +31,16 @@ class DirectDragSurface extends StatelessWidget {
     super.key,
     required this.start,
     required this.move,
-    required this.end,
+    this.end,
+    this.endWithEvent,
     required this.child,
     this.escapeAfterThreshold = false,
     this.claimRelease = false,
-  });
+  }) : assert((end == null) != (endWithEvent == null));
   final bool Function(PointerDownEvent) start;
   final bool Function(PointerMoveEvent) move;
-  final void Function(bool cancelled) end;
+  final void Function(bool cancelled)? end;
+  final void Function(bool cancelled, Object? event)? endWithEvent;
   final Widget child;
   final bool escapeAfterThreshold, claimRelease;
 
@@ -54,7 +56,7 @@ class DirectDragSurface extends StatelessWidget {
           ..escapeAfterThreshold = escapeAfterThreshold
           ..start = start
           ..move = move
-          ..end = end,
+          ..end = endWithEvent ?? (cancelled, _) => end!(cancelled),
       ),
     },
     child: child,
@@ -67,7 +69,7 @@ class _DirectDrag extends OneSequenceGestureRecognizer
     : super(allowedButtonsFilter: (buttons) => buttons == kPrimaryButton);
   late bool Function(PointerDownEvent) start;
   late bool Function(PointerMoveEvent) move;
-  late void Function(bool cancelled) end;
+  late void Function(bool cancelled, Object? event) end;
   bool escapeAfterThreshold = false, claimRelease = false;
   int? _pointer, _viewId;
   bool _dragged = false;
@@ -90,12 +92,13 @@ class _DirectDrag extends OneSequenceGestureRecognizer
   @override
   void didChangeViewFocus(ViewFocusEvent event) {
     if (event.viewId == _viewId && event.state == ViewFocusState.unfocused)
-      _finish(cancelled: true);
+      _finish(cancelled: true, event: event);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _finish(cancelled: true);
+    if (state != AppLifecycleState.resumed)
+      _finish(cancelled: true, event: state);
   }
 
   // Bare canvas widgets can receive hardware input before any focus node is primary.
@@ -107,7 +110,7 @@ class _DirectDrag extends OneSequenceGestureRecognizer
         event is KeyUpEvent ||
         escapeAfterThreshold && !_dragged)
       return KeyEventResult.ignored;
-    _finish(cancelled: true);
+    _finish(cancelled: true, event: event);
     return KeyEventResult.handled;
   }
 
@@ -118,11 +121,11 @@ class _DirectDrag extends OneSequenceGestureRecognizer
       _dragged = true;
       resolve(GestureDisposition.accepted);
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {
-      _finish(cancelled: event is PointerCancelEvent);
+      _finish(cancelled: event is PointerCancelEvent, event: event);
     }
   }
 
-  void _finish({required bool cancelled}) {
+  void _finish({required bool cancelled, Object? event}) {
     final pointer = _pointer;
     if (pointer == null) return;
     _pointer = null;
@@ -136,7 +139,7 @@ class _DirectDrag extends OneSequenceGestureRecognizer
           ? GestureDisposition.accepted
           : GestureDisposition.rejected,
     );
-    end(cancelled);
+    end(cancelled, event);
   }
 
   @override

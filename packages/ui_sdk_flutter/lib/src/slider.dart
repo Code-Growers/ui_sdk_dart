@@ -23,6 +23,7 @@ class SdkSlider extends StatefulWidget {
     this.readOnly = false,
     this.format,
     this.locale,
+    this.restorationId,
     this.onSaved,
   });
   final SliderController controller;
@@ -30,7 +31,7 @@ class SdkSlider extends StatefulWidget {
   final String Function(int) thumbLabel;
   final String Function(double)? format;
   final Widget Function(int index, double value, bool focused) thumbBuilder;
-  final String? locale;
+  final String? locale, restorationId;
   final FormFieldSetter<List<double>>? onSaved;
   final Widget track;
   final bool vertical, disabled, readOnly;
@@ -38,7 +39,8 @@ class SdkSlider extends StatefulWidget {
   State<SdkSlider> createState() => _SliderState();
 }
 
-class _SliderState extends State<SdkSlider> {
+class _SliderState extends State<SdkSlider>
+    with RestorationMixin, ControllerFormRestoration<SdkSlider> {
   final nodes = <int, FocusNode>{};
   SliderDrag? drag;
   late SliderTravel travel;
@@ -50,9 +52,24 @@ class _SliderState extends State<SdkSlider> {
   bool get rtl =>
       !widget.vertical && Directionality.of(context) == TextDirection.rtl;
   @override
+  String? get restorationId => widget.restorationId;
+  @override
+  String get serializedValue => c.formValue;
+  @override
+  void restoreValue(String saved) => c.restoreFormValue(saved);
+  @override
+  void initState() {
+    super.initState();
+    c.addListener(saveFormState);
+  }
+
+  @override
   void didUpdateWidget(SdkSlider old) {
     super.didUpdateWidget(old);
     if (old.controller != c) {
+      old.controller.removeListener(saveFormState);
+      c.addListener(saveFormState);
+      saveFormState();
       drag = null;
       pointer = null;
       keyThumb = null;
@@ -83,6 +100,7 @@ class _SliderState extends State<SdkSlider> {
 
   @override
   void dispose() {
+    c.removeListener(saveFormState);
     for (final node in nodes.values) {
       node.dispose();
     }

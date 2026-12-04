@@ -410,13 +410,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
           input(
             type: InputType.hidden,
             name: name,
-            value: c.values
-                .map(
-                  (v) => v == v.truncateToDouble()
-                      ? v.toInt().toString()
-                      : v.toString(),
-                )
-                .join('/'),
+            value: c.formValue,
             disabled: component.disabled,
             attributes: {if (component.form case final form?) 'form': form},
           ),

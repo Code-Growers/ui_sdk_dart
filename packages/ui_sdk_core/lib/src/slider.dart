@@ -196,6 +196,22 @@ class SliderController with ControllerNotifications {
     return _write(sorted, reason, null);
   }
 
+  String get formValue => _values
+      .map((v) => v.toString().replaceFirst(RegExp(r'\.0$'), ''))
+      .join('/');
+
+  /// Restores every thumb as one change, using the same normalized values
+  /// as an imperative write. A malformed entry leaves the entire range alone.
+  bool restoreFormValue(String saved) {
+    final values = <double>[];
+    for (final part in saved.split('/')) {
+      final number = double.tryParse(part);
+      if (number == null || !number.isFinite) return false;
+      values.add(number);
+    }
+    return setValues(values, reason: SliderReason.restore);
+  }
+
   bool reset() => _write(_initial, SliderReason.reset, null);
 
   double adjustedValue(int index, double target) =>

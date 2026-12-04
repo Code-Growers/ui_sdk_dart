@@ -4,6 +4,52 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('restart restores a disabled range as one owner request', (
+    tester,
+  ) async {
+    final reasons = <SliderReason>[];
+    SliderController controller({bool owned = false}) => SliderController(
+      initial: [1, 9],
+      step: .5,
+      controlled: owned,
+      onChange: (e) => reasons.add(e.reason),
+    );
+    var c = controller();
+    await tester.pumpWidget(
+      WidgetsApp(
+        restorationScopeId: 'app',
+        color: const Color(0xff333333),
+        builder: (_, _) => Center(
+          child: SizedBox(
+            width: 160,
+            height: 30,
+            child: SdkSlider(
+              controller: c,
+              disabled: true,
+              restorationId: 'range',
+              thumbLabel: (i) => 'Handle $i',
+              thumbBuilder: (i, v, _) => Text('$v'),
+              track: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(reasons, isEmpty);
+    c.setValues([3.5, 6]);
+    await tester.pump();
+    c = controller();
+    reasons.clear();
+    await tester.restartAndRestore();
+    expect(reasons, [SliderReason.restore]);
+    expect(c.values, [3.5, 6]);
+    c = controller(owned: true);
+    reasons.clear();
+    await tester.restartAndRestore();
+    expect(reasons, [SliderReason.restore]);
+    expect(c.values, [1, 9]);
+  });
+
   testWidgets(
     'stacking follows the active and last changed thumb while Tab follows index',
     (tester) async {

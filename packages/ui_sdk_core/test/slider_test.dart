@@ -2,6 +2,29 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('restoring all slider thumbs is atomic, snapped and cancellable', () {
+    final requests = <SliderChange>[], commits = <SliderChange>[];
+    final c = SliderController(
+      initial: [10, 20],
+      step: .5,
+      onChange: (e) {
+        requests.add(e);
+        if (e.value.length != 2) e.cancel();
+      },
+      onCommit: commits.add,
+    );
+    expect(c.restoreFormValue('55.4/2.1'), true);
+    expect(c.formValue, '2/55.5');
+    expect(requests.single.reason, SliderReason.restore);
+    for (final invalid in ['', '8/', '/8', '8/x', '8/NaN', 'Infinity/1']) {
+      expect(c.restoreFormValue(invalid), false);
+    }
+    expect(requests.length, 1);
+    expect(c.restoreFormValue('5'), false);
+    expect(c.values, [2, 55.5]);
+    expect(commits, isEmpty);
+  });
+
   test('only an accepted thumb change takes stacking priority', () {
     var veto = true;
     final c = SliderController(

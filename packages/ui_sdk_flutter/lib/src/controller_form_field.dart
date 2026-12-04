@@ -38,3 +38,32 @@ class _ControllerFormFieldState<T> extends FormFieldState<T> {
     setValue((widget as ControllerFormField<T>).readValue());
   }
 }
+
+/// Persists the same serialized value as the native form. A controlled owner
+/// can veto restoration, in which case its current value stays in the bucket.
+mixin ControllerFormRestoration<W extends StatefulWidget>
+    on State<W>, RestorationMixin<W> {
+  late final _saved = RestorableString(serializedValue);
+  bool _registered = false;
+  String get serializedValue;
+  void restoreValue(String saved);
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    final hasValue = bucket?.contains('value') == true;
+    registerForRestoration(_saved, 'value');
+    _registered = true;
+    if (hasValue) restoreValue(_saved.value);
+    saveFormState();
+  }
+
+  void saveFormState() {
+    if (_registered) _saved.value = serializedValue;
+  }
+
+  @override
+  void dispose() {
+    _saved.dispose();
+    super.dispose();
+  }
+}

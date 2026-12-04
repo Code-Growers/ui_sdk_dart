@@ -7,6 +7,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'control.dart';
 import 'grouped_toggle_control.dart';
+import 'toolbar.dart' show JoinedToolbar, JoinedToolbarMember, joinedToolbar;
 
 class SdkToggle extends StatefulWidget {
   const SdkToggle({
@@ -34,9 +35,16 @@ class SdkToggle extends StatefulWidget {
 }
 
 class _Toggle extends State<SdkToggle> {
+  static var _toolbarMembers = 0;
   final node = FocusNode();
+  // A toolbar stop for this toggle. Toggles in different groups may share a
+  // value, so the toolbar tracks each mounted toggle separately.
+  final toolbarValue = 'ui-toggle-${++_toolbarMembers}';
+  JoinedToolbar? toolbar;
+
   @override
   void dispose() {
+    toolbar?.leave(toolbarValue);
     node.dispose();
     super.dispose();
   }
@@ -45,6 +53,11 @@ class _Toggle extends State<SdkToggle> {
   Widget build(BuildContext context) {
     final w = widget;
     final group = toggleGroupPrimitive.maybeOf(context, nearest: true)?.api;
+    final toolbar = joinedToolbar(context);
+    if (!identical(toolbar, this.toolbar)) {
+      this.toolbar?.leave(toolbarValue);
+      this.toolbar = toolbar;
+    }
     return SdkPrimitive(
       definition: togglePrimitive,
       observationLabel: w.label,
@@ -55,8 +68,11 @@ class _Toggle extends State<SdkToggle> {
         pressed: w.pressed,
         defaultPressed: w.defaultPressed,
         disabled:
-            w.disabled ??
-            (w.pressed != null && w.onChange == null && w.onChanged == null),
+            (w.disabled ??
+                (w.pressed != null &&
+                    w.onChange == null &&
+                    w.onChanged == null)) ||
+            toolbar?.disabled == true,
         controller: w.controller,
         onFocus: node.requestFocus,
         onChange: (e) {
@@ -66,6 +82,31 @@ class _Toggle extends State<SdkToggle> {
       ),
       builder: (instance) {
         final root = instance.parts.root.resolve(null);
+        if (toolbar != null) {
+          toolbar.join(toolbarValue, node.requestFocus);
+          return JoinedToolbarMember(
+            toolbar: toolbar,
+            item: ToolbarItem.button(
+              toolbarValue,
+              w.label ?? '',
+              disabled: root.disabled,
+            ),
+            child: GroupedToggleControl(
+              node: node,
+              tabStop: toolbar.tabStop(toolbarValue),
+              pressed: root.pressed,
+              disabled: root.disabled,
+              didFocus: () {
+                instance.api.didFocus();
+                toolbar.didFocus(toolbarValue);
+              },
+              move: (key, {rtl = false, modified = false}) =>
+                  toolbar.move(toolbarValue, key, rtl: rtl, modified: modified),
+              activate: root.press,
+              child: w.child,
+            ),
+          );
+        }
         if (instance.api.tabIndex case final tabIndex?) {
           return GroupedToggleControl(
             node: node,

@@ -42,6 +42,53 @@ void main() {
   );
 
   testServer(
+    'toggles in a composed toolbar render one toolbar tab stop before hydration',
+    (tester) async {
+      final toolbar = ToolbarController([]);
+      final c = ToggleGroupController([], initial: ['b']);
+      tester.pumpComponent(
+        SdkToolbar(
+          id: 'tb',
+          label: 'Format',
+          controller: toolbar,
+          child: Component.fragment([
+            const SdkToggle(disabled: true, child: Component.text('Off')),
+            SdkPrimitive(
+              definition: toggleGroupPrimitive,
+              options: ToggleGroupOptions(controller: c),
+              builder: (_) => const SdkDomPart(
+                slot: 'group',
+                tag: 'div',
+                children: [
+                  SdkToggle(value: 'a', child: Component.text('A')),
+                  SdkToggle(value: 'b', child: Component.text('B')),
+                ],
+              ),
+            ),
+            const SdkToolbarMember(item: ToolbarItem.button('x', 'X')),
+          ]),
+        ),
+      );
+      for (var i = 0; i < 2; i++) {
+        final result = await tester.request('/');
+        final buttons = result.document!.querySelectorAll('button');
+        expect(buttons.map((b) => b.attributes['tabindex']), [
+          '-1',
+          '0',
+          '-1',
+          '-1',
+        ]);
+        expect(
+          buttons.take(3).map((b) => b.attributes['data-toolbar-member']),
+          everyElement(isNotEmpty),
+        );
+        expect(buttons[2].attributes['aria-pressed'], 'true');
+        expect(c.hasListeners, false);
+      }
+    },
+  );
+
+  testServer(
     'toggle icons render their accessible and directional attributes before hydration',
     (tester) async {
       tester.pumpComponent(

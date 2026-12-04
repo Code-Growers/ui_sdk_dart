@@ -45,10 +45,12 @@ export "src/trigger_menu.dart";
 export "src/token_input.dart";
 export "src/timeline.dart";
 import 'src/selection_indicator.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
+
 export 'src/avatar.dart';
 export 'src/separator.dart';
 export 'src/primitive.dart';
@@ -59,7 +61,7 @@ export 'src/button.dart';
 export 'src/pagination.dart';
 export "src/calendar.dart";
 export "src/tree.dart";
-export "src/toolbar.dart";
+export "src/toolbar.dart" hide JoinedToolbar, joinedToolbar;
 export "src/popover.dart";
 export "src/toast.dart";
 export "src/resizable.dart";
@@ -79,7 +81,9 @@ export "src/rating.dart";
 export "src/radio.dart";
 export "src/segmented_control.dart";
 export "src/slider.dart";
+
 export 'package:ui_sdk_core/ui_sdk_core.dart';
+
 export "src/select.dart";
 export "src/gauges.dart";
 export "src/toggles.dart";
@@ -153,8 +157,7 @@ class _TabsState extends State<SdkTabs> {
         value,
         name.isEmpty ? value : name,
         disabled:
-            tabs.disabled.contains(value) ||
-            disabledObservationChoice(node),
+            tabs.disabled.contains(value) || disabledObservationChoice(node),
       );
     }
   }
@@ -250,7 +253,8 @@ class _TabsState extends State<SdkTabs> {
                 'focus': (_) => tabs.didFocus(v),
                 'keydown': (event) {
                   final key = event as web.KeyboardEvent;
-                  if (key.altKey || key.defaultPrevented || key.isComposing) return;
+                  if (key.altKey || key.defaultPrevented || key.isComposing)
+                    return;
                   final direction = tabs.movementForKey(
                     key.key,
                     rtl: (key.currentTarget as web.Element).matches(
@@ -261,9 +265,9 @@ class _TabsState extends State<SdkTabs> {
                   key.preventDefault();
                   final next = tabs.move(direction);
                   if (next != null) {
-                    (web.document.getElementById(id('tab', next))
-                            as web.HTMLElement?)
-                        ?.focus();
+                    (web.document.getElementById(
+                      id('tab', next),
+                    ) as web.HTMLElement?)?.focus();
                   }
                 },
               },

@@ -165,6 +165,150 @@ void main() {
   );
 
   testWidgets(
+    'composed toggles share the toolbar tab stop and arrow keys while the group keeps selection',
+    (tester) async {
+      final toolbar = ToolbarController([]);
+      final align = ToggleGroupController([]);
+      final showGroup = ValueNotifier(true);
+      final wrapped = <bool>[];
+      final nodes = <String, FocusNode>{};
+      Widget toggle(String key, {bool disabled = false, String? value}) =>
+          SdkToggle(
+            key: ValueKey(key),
+            value: value,
+            label: key,
+            disabled: disabled ? true : null,
+            onChanged: value == null ? wrapped.add : null,
+            child: Builder(
+              builder: (context) {
+                nodes[key] = Focus.of(context);
+                return Text(key);
+              },
+            ),
+          );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkToolbar(
+                label: 'Format',
+                controller: toolbar,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: showGroup,
+                  builder: (_, show, _) => Row(
+                    children: [
+                      const SdkToolbarMember(
+                        item: ToolbarItem.button('cut', 'Cut'),
+                      ),
+                      if (show)
+                        SdkPrimitive(
+                          definition: toggleGroupPrimitive,
+                          options: ToggleGroupOptions(controller: align),
+                          builder: (_) => SdkPrimitivePart(
+                            slot: 'group',
+                            builder: (_) => Row(
+                              children: [
+                                toggle('left', value: 'left'),
+                                toggle(
+                                  'center',
+                                  value: 'center',
+                                  disabled: true,
+                                ),
+                                toggle('right', value: 'right'),
+                              ],
+                            ),
+                          ),
+                        ),
+                      toggle('wrap'),
+                      const SdkToolbarMember(
+                        item: ToolbarItem.button('more', 'More'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      String? focused() =>
+          nodes.entries
+              .where((entry) => entry.value.hasPrimaryFocus)
+              .firstOrNull
+              ?.key ??
+          toolbar.active;
+      List<String> stops() => [
+        for (final entry in nodes.entries)
+          if (!entry.value.skipTraversal &&
+              entry.value.context?.mounted == true)
+            entry.key,
+      ];
+
+      expect(toolbar.items, hasLength(6));
+      expect(toolbar.active, 'cut');
+      expect(stops(), isEmpty);
+      toolbar.focus('cut');
+      await tester.pump();
+      final visited = <String?>[];
+      for (var i = 0; i < 6; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump();
+        visited.add(focused());
+      }
+      expect(visited, ['left', 'center', 'right', 'wrap', 'more', 'cut']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pump();
+      expect(toolbar.active, 'more');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(focused(), 'wrap');
+
+      await tester.tap(find.text('right'));
+      await tester.pumpAndSettle();
+      expect(align.value, ['right']);
+      expect(focused(), 'right');
+      expect(stops(), ['right']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(wrapped, [true]);
+      expect(align.value, ['right']);
+      expect(stops(), ['wrap']);
+      await tester.tap(find.text('center'));
+      await tester.pumpAndSettle();
+      expect(align.value, ['right']);
+
+      align.focus('left');
+      await tester.pumpAndSettle();
+      expect(focused(), 'left');
+      expect(stops(), ['left']);
+
+      showGroup.value = false;
+      await tester.pumpAndSettle();
+      expect(toolbar.items, hasLength(3));
+      toolbar.focus('cut');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(focused(), 'wrap');
+      showGroup.value = true;
+      await tester.pumpAndSettle();
+      expect(toolbar.items, hasLength(6));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(focused(), 'right');
+      expect(align.value, ['right']);
+      await tester.pumpWidget(const SizedBox());
+      expect(toolbar.items, isEmpty);
+      expect(align.hasListeners, false);
+      showGroup.dispose();
+    },
+  );
+
+  testWidgets(
     'independent toolbar members follow mounted order across keyed moves',
     (tester) async {
       final toolbar = ToolbarController([]);

@@ -6,6 +6,7 @@ export 'check_controls.dart';
 import 'primitive.dart';
 import 'dom_part.dart';
 import 'part_styles.dart';
+import 'toolbar.dart' show JoinedToolbar, joinedToolbar;
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -46,11 +47,29 @@ class SdkToggle extends StatefulComponent {
 }
 
 class _Toggle extends State<SdkToggle> {
+  static var _toolbarMembers = 0;
   final element = ButtonElementBinding();
+  // A toolbar stop for this toggle. Toggles in different groups may share a
+  // value, so the toolbar tracks each mounted toggle separately.
+  final toolbarValue = 'ui-toggle-${++_toolbarMembers}';
+  JoinedToolbar? toolbar;
+
+  @override
+  void dispose() {
+    toolbar?.leave(toolbarValue);
+    super.dispose();
+  }
+
   @override
   Component build(BuildContext context) {
     final w = component;
     final group = toggleGroupPrimitive.maybeOf(context, nearest: true)?.api;
+    final toolbar = joinedToolbar(context);
+    if (!identical(toolbar, this.toolbar)) {
+      this.toolbar?.leave(toolbarValue);
+      this.toolbar = toolbar;
+    }
+    final roving = group != null || toolbar != null;
     return SdkPrimitive(
       definition: togglePrimitive,
       observationLabel: w.label,
@@ -61,13 +80,20 @@ class _Toggle extends State<SdkToggle> {
         pressed: w.pressed,
         defaultPressed: w.defaultPressed,
         disabled:
-            w.disabled ??
-            (group == null &&
-                w.pressed != null &&
-                w.onChanged == null &&
-                w.onChange == null),
+            (w.disabled ??
+                (group == null &&
+                    w.pressed != null &&
+                    w.onChanged == null &&
+                    w.onChange == null)) ||
+            toolbar?.disabled == true,
         controller: w.controller,
-        onFocus: () => element.node.currentNode?.focus(),
+        onFocus: () {
+          final el = element.node.currentNode;
+          if (el == null) return;
+          el.focus();
+          // Like the toolbar's own focus requests, do not wait for the event.
+          toolbar?.didFocus(toolbarValue);
+        },
         onChange: (event) {
           w.onChange?.call(event);
           if (!event.cancelled) w.onChanged?.call(event.value);
@@ -75,14 +101,36 @@ class _Toggle extends State<SdkToggle> {
       ),
       builder: (instance) {
         final root = instance.parts.root.resolve(null);
+        void claimToolbarStop() {
+          instance.api.didFocus();
+          toolbar!.didFocus(toolbarValue);
+        }
+
+        toolbar?.join(
+          toolbarValue,
+          ToolbarItem.button(
+            toolbarValue,
+            w.label ?? '',
+            disabled: root.disabled,
+          ),
+          () => element.node.currentNode?.focus(),
+        );
         return element.render(
           tag: w.tag,
           id: w.id,
           disabled: root.disabled,
-          focusableWhenDisabled: group != null || w.focusableWhenDisabled,
-          tabIndex: instance.api.tabIndex,
-          onFocus: group == null ? null : instance.api.didFocus,
-          onKeyDown: group == null
+          focusableWhenDisabled: roving || w.focusableWhenDisabled,
+          tabIndex: toolbar != null
+              ? toolbar.tabIndex(toolbarValue, root.disabled)
+              : instance.api.tabIndex,
+          onFocus: toolbar != null
+              ? claimToolbarStop
+              : group == null
+              ? null
+              : instance.api.didFocus,
+          onKeyDown: toolbar != null
+              ? (event) => toolbar.key(toolbarValue, event)
+              : group == null
               ? null
               : (event) => instance.api.move(
                   event.key,
@@ -98,10 +146,13 @@ class _Toggle extends State<SdkToggle> {
                       event.metaKey,
                 ),
           activate: (event) {
-            if (group != null) {
+            if (roving) {
               final el = event.currentTarget as web.HTMLElement;
               if (!el.matches(':focus'))
                 el.focus(web.FocusOptions(preventScroll: true));
+              // The focus event does not fire while the window is inactive.
+              // The press still makes this toggle the toolbar's tab stop.
+              if (toolbar != null) claimToolbarStop();
             }
             root.press(event);
           },
@@ -109,8 +160,10 @@ class _Toggle extends State<SdkToggle> {
           attributes: {
             ...w.attributes,
             'data-slot': 'toggle',
-            if (instance.api.orientation case final direction?)
-              'data-orientation': direction.name,
+            if (toolbar != null) 'data-toolbar-member': toolbarValue,
+            if (instance.api.orientation?.name ?? toolbar?.orientation
+                case final direction?)
+              'data-orientation': direction,
             'aria-pressed': root.pressed.toString(),
             if (root.pressed) 'data-pressed': '',
           },

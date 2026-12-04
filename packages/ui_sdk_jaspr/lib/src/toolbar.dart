@@ -37,6 +37,8 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
   ToolbarComposition? composition;
   bool scanPending = false;
   String? initialStop;
+  final joined = <String, ({ToolbarItem item, void Function() focus})>{};
+  late final joint = JoinedToolbar._(this);
 
   web.MutationObserver? observer;
   void scheduleScan() {
@@ -92,7 +94,10 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
           node.getClientRects().length == 0 ||
           web.window.getComputedStyle(node).visibility != 'visible')
         continue;
-      final item = declared[node.id];
+      final joinedValue = node.getAttribute('data-toolbar-member');
+      final item = joinedValue == null || joinedValue.isEmpty
+          ? declared[node.id]
+          : joined[joinedValue]?.item;
       if (item != null) members.add(item);
     }
     (composition ??= ToolbarComposition(c)).sync(members);
@@ -107,6 +112,8 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
           ? elementInTree(toolbar, id(c.active!)) as web.HTMLElement?
           : null;
       target?.focus();
+      if (target == null && toolbar != null && c.ownsFocusRequest(composition))
+        joined[c.active]?.focus();
       if (target != null &&
           target.tagName == 'TEXTAREA' &&
           c.caretAtEnd != null) {
@@ -154,6 +161,29 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
   }
 
   String get orientation => c.vertical ? 'vertical' : 'horizontal';
+
+  /// Tab index of a composed member. Before the first scan, the first enabled
+  /// member rendered by this build holds the stop.
+  int memberTabIndex(String value, bool disabled) {
+    if (composition == null && !disabled) initialStop ??= value;
+    final stop = composition?.tabStop ?? initialStop;
+    return !fieldsetDisabled && stop == value ? 0 : -1;
+  }
+
+  bool memberKey(
+    String value,
+    web.KeyboardEvent e, {
+    ToolbarSelection? selection,
+  }) => c.key(
+    value,
+    e.key,
+    layout: composition,
+    rtl:
+        web.window.getComputedStyle(e.currentTarget as web.Element).direction ==
+        'rtl',
+    modified: e.shiftKey || e.altKey || e.ctrlKey || e.metaKey,
+    selection: selection,
+  );
   Component part(ToolbarPart part, bool inherited, {SdkToolbarMember? member}) {
     if (part is ToolbarSeparator) return const SdkToolbarSeparator();
     if (part is ToolbarGroup)
@@ -177,11 +207,9 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
             item.disabled ||
             c.isDisabled(value);
     String fieldText() => c.fieldText(value) ?? item.initial;
-    if (member != null && composition == null && !disabled)
-      initialStop ??= value;
-    final stop = member != null
-        ? composition?.tabStop ?? initialStop
-        : c.active;
+    final tabIndex = member != null
+        ? memberTabIndex(value, disabled)
+        : (!fieldsetDisabled && c.active == value ? 0 : -1);
     final tag = item.kind == ToolbarKind.link
         ? 'a'
         : member?.buttonTag ?? 'button';
@@ -191,7 +219,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
         !(tag == 'a' && member?.attributes.containsKey('href') == true);
     final attrs = {
       ...?member?.attributes,
-      'tabindex': !fieldsetDisabled && stop == value ? '0' : '-1',
+      'tabindex': '$tabIndex',
       'data-slot': 'toolbar-${item.kind.name}',
       if (member != null) 'data-toolbar-member': '',
       'data-orientation': orientation,
@@ -233,14 +261,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
             );
           }
         }
-        if (c.key(
-          value,
-          e.key,
-          layout: composition,
-          rtl: web.window.getComputedStyle(el).direction == 'rtl',
-          modified: e.shiftKey || e.altKey || e.ctrlKey || e.metaKey,
-          selection: selection,
-        )) {
+        if (memberKey(value, e, selection: selection)) {
           e.preventDefault();
           e.stopPropagation();
         }
@@ -348,6 +369,48 @@ class _ToolbarScope extends InheritedComponent {
   final _ToolbarState host;
   @override
   bool updateShouldNotify(_ToolbarScope old) => true;
+}
+
+/// A stop in a composed toolbar for a control another component renders.
+/// The control marks its root with `data-toolbar-member` set to its value.
+class JoinedToolbar {
+  JoinedToolbar._(this._host);
+  final _ToolbarState _host;
+  bool get disabled => _host.c.disabled;
+  String get orientation => _host.orientation;
+
+  void join(String value, ToolbarItem item, void Function() focus) {
+    _host.joined[value] = (item: item, focus: focus);
+    _host.scheduleScan();
+  }
+
+  void leave(String value) {
+    if (_host.joined.remove(value) != null && _host.mounted)
+      _host.scheduleScan();
+  }
+
+  int tabIndex(String value, bool disabled) =>
+      _host.memberTabIndex(value, disabled);
+
+  void didFocus(String value) {
+    _host.syncMembers();
+    _host.c.didFocus(value, layout: _host.composition);
+  }
+
+  bool key(String value, web.KeyboardEvent e) {
+    if (e.defaultPrevented || e.isComposing) return false;
+    _host.syncMembers();
+    final handled = _host.memberKey(value, e);
+    if (handled) e.stopPropagation();
+    return handled;
+  }
+}
+
+/// The nearest composed toolbar, for controls that take one of its stops.
+JoinedToolbar? joinedToolbar(BuildContext context) {
+  final scope = context.dependOnInheritedComponentOfExactType<_ToolbarScope>();
+  final host = scope?.host;
+  return host == null || host.component.child == null ? null : host.joint;
 }
 
 /// A toolbar control mounted by a descendant of a composed [SdkToolbar].

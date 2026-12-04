@@ -33,6 +33,8 @@ class _ToolbarState extends State<SdkToolbar> {
   ToolbarComposition? composition;
   bool scanPending = false;
   bool refreshPending = false;
+  final joined = <String, VoidCallback>{};
+  late final joint = JoinedToolbar._(this);
 
   void scheduleScan() {
     if (scanPending || widget.child == null) return;
@@ -45,6 +47,10 @@ class _ToolbarState extends State<SdkToolbar> {
         final part = element.widget;
         if (part is SdkToolbar || part is Offstage && part.offstage) return;
         if (part is SdkToolbarMember) {
+          members.add(part.item);
+          return;
+        }
+        if (part is JoinedToolbarMember && part.toolbar._host == this) {
           members.add(part.item);
           return;
         }
@@ -69,6 +75,8 @@ class _ToolbarState extends State<SdkToolbar> {
     final ids = <String>{}, inputs = <String>{};
     for (final item in c.items) {
       final id = item.value;
+      // A joined control owns its focus node.
+      if (joined.containsKey(id)) continue;
       ids.add(id);
       final node = nodes.putIfAbsent(
         id,
@@ -110,7 +118,12 @@ class _ToolbarState extends State<SdkToolbar> {
     if (request != c.focusRequest) {
       request = c.focusRequest;
       if (c.ownsFocusRequest(composition)) {
-        nodes[c.active]?.requestFocus();
+        final focusJoined = joined[c.active];
+        if (focusJoined != null) {
+          focusJoined();
+        } else {
+          nodes[c.active]?.requestFocus();
+        }
       }
       final editor = editors[c.active];
       if (editor != null && c.caretAtEnd != null)
@@ -325,6 +338,64 @@ class _ToolbarScope extends InheritedWidget {
   final _ToolbarState host;
   @override
   bool updateShouldNotify(_ToolbarScope old) => true;
+}
+
+/// A stop in a composed toolbar for a control another widget renders.
+class JoinedToolbar {
+  JoinedToolbar._(this._host);
+  final _ToolbarState _host;
+  bool get disabled => _host.c.disabled;
+  bool tabStop(String value) =>
+      (_host.composition?.tabStop ?? _host.c.active) == value;
+
+  void join(String value, VoidCallback focus) {
+    _host.joined[value] = focus;
+    _host.scheduleScan();
+  }
+
+  void leave(String value) {
+    if (_host.joined.remove(value) != null && _host.mounted)
+      _host.scheduleScan();
+  }
+
+  void didFocus(String value) =>
+      _host.c.didFocus(value, layout: _host.composition);
+
+  bool move(
+    String value,
+    String key, {
+    bool rtl = false,
+    bool modified = false,
+  }) => _host.c.key(
+    value,
+    key,
+    layout: _host.composition,
+    rtl: rtl,
+    modified: modified,
+  );
+}
+
+/// The nearest composed toolbar, for controls that take one of its stops.
+JoinedToolbar? joinedToolbar(BuildContext context) {
+  final host = context
+      .dependOnInheritedWidgetOfExactType<_ToolbarScope>()
+      ?.host;
+  return host == null || host.widget.child == null ? null : host.joint;
+}
+
+/// Marks a joined control's position in the toolbar's traversal order.
+class JoinedToolbarMember extends StatelessWidget {
+  const JoinedToolbarMember({
+    super.key,
+    required this.toolbar,
+    required this.item,
+    required this.child,
+  });
+  final JoinedToolbar toolbar;
+  final ToolbarItem item;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => child;
 }
 
 /// Builds a focusable button or link using the toolbar's node and activation.

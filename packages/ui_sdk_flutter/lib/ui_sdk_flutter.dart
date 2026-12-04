@@ -29,11 +29,13 @@ export "src/menu.dart";
 export "src/trigger_menu.dart";
 export "src/token_input.dart";
 export "src/timeline.dart";
+
 import "dart:ui" show SemanticsRole;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 export 'src/avatar.dart';
 export 'src/separator.dart';
 export 'src/primitive.dart';
@@ -42,7 +44,8 @@ export 'src/button.dart';
 export 'src/pagination.dart';
 export "src/calendar.dart";
 export "src/tree.dart";
-export "src/toolbar.dart";
+export "src/toolbar.dart"
+    hide JoinedToolbar, JoinedToolbarMember, joinedToolbar;
 export "src/popover.dart";
 export "src/toast.dart";
 export "src/resizable.dart";
@@ -62,7 +65,9 @@ export "src/rating.dart";
 export "src/radio.dart";
 export "src/segmented_control.dart";
 export "src/slider.dart";
+
 export 'package:ui_sdk_core/ui_sdk_core.dart';
+
 export "src/select.dart";
 export "src/gauges.dart";
 export "src/toggles.dart";
@@ -202,7 +207,8 @@ class _TabsState extends State<SdkTabs> {
             activate();
             return KeyEventResult.handled;
           }
-          if (HardwareKeyboard.instance.isAltPressed) return KeyEventResult.ignored;
+          if (HardwareKeyboard.instance.isAltPressed)
+            return KeyEventResult.ignored;
           final name = {
             LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
             LogicalKeyboardKey.arrowRight: 'ArrowRight',

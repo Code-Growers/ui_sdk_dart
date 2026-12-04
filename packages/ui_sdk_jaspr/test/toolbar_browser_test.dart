@@ -10,6 +10,135 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'composed toggles share the toolbar tab stop and arrow keys while the group keeps selection',
+    (tester) async {
+      final toolbar = ToolbarController([]);
+      final align = ToggleGroupController([]);
+      final wrapped = <bool>[];
+      late void Function(void Function()) update;
+      var showGroup = true;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return SdkToolbar(
+              id: 'tb',
+              label: 'Format',
+              controller: toolbar,
+              child: div([
+                const SdkToolbarMember(item: ToolbarItem.button('cut', 'Cut')),
+                if (showGroup)
+                  SdkPrimitive(
+                    definition: toggleGroupPrimitive,
+                    options: ToggleGroupOptions(controller: align),
+                    builder: (_) => SdkDomPart(
+                      slot: 'group',
+                      tag: 'div',
+                      dataSlot: 'toggle-group',
+                      id: 'align',
+                      attributes: const {'role': 'group'},
+                      children: const [
+                        SdkToggle(
+                          id: 'left',
+                          value: 'left',
+                          child: Component.text('Left'),
+                        ),
+                        SdkToggle(
+                          id: 'center',
+                          value: 'center',
+                          disabled: true,
+                          child: Component.text('Center'),
+                        ),
+                        SdkToggle(
+                          id: 'right',
+                          value: 'right',
+                          child: Component.text('Right'),
+                        ),
+                      ],
+                    ),
+                  ),
+                SdkToggle(
+                  id: 'wrap',
+                  label: 'Wrap',
+                  onChanged: wrapped.add,
+                  child: const Component.text('Wrap'),
+                ),
+                const SdkToolbarMember(
+                  item: ToolbarItem.button('more', 'More'),
+                ),
+              ]),
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      void key(String key) => web.document.activeElement!.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+        ),
+      );
+      List<String> stops() {
+        final nodes = el('tb').querySelectorAll('[tabindex="0"]');
+        return [
+          for (var i = 0; i < nodes.length; i++)
+            (nodes.item(i) as web.Element).id,
+        ];
+      }
+
+      expect(toolbar.items, hasLength(6));
+      expect(stops(), ['tb-cut']);
+      expect(el('wrap').getAttribute('data-orientation'), 'horizontal');
+      el('tb-cut').focus();
+      final visited = <String>[];
+      for (var i = 0; i < 6; i++) {
+        key('ArrowRight');
+        visited.add(web.document.activeElement!.id);
+      }
+      expect(visited, ['left', 'center', 'right', 'wrap', 'tb-more', 'tb-cut']);
+      key('End');
+      expect(web.document.activeElement, el('tb-more'));
+      key('ArrowLeft');
+      expect(web.document.activeElement, el('wrap'));
+      key('Home');
+      expect(web.document.activeElement, el('tb-cut'));
+
+      el('right').click();
+      await pumpEventQueue();
+      expect(align.value, ['right']);
+      expect(stops(), ['right']);
+      el('wrap').click();
+      await pumpEventQueue();
+      expect(wrapped, [true]);
+      expect(align.value, ['right']);
+      expect(stops(), ['wrap']);
+      el('center').click();
+      expect(align.value, ['right']);
+
+      align.focus('left');
+      await pumpEventQueue();
+      expect(web.document.activeElement, el('left'));
+      expect(stops(), ['left']);
+
+      update(() => showGroup = false);
+      await pumpEventQueue();
+      expect(toolbar.items, hasLength(3));
+      expect(stops(), ['tb-cut']);
+      el('tb-cut').focus();
+      key('ArrowRight');
+      expect(web.document.activeElement, el('wrap'));
+      update(() => showGroup = true);
+      await pumpEventQueue();
+      expect(toolbar.items, hasLength(6));
+      expect(el('right').getAttribute('aria-pressed'), 'true');
+      key('ArrowLeft');
+      expect(web.document.activeElement, el('right'));
+    },
+  );
+
+  testClient(
     'pressing a grouped toggle focuses it before change and exposes orientation and disabled state',
     (tester) async {
       String? focusedDuringChange;

@@ -1,0 +1,381 @@
+import 'check_control.dart';
+import 'controller.dart';
+import 'observation.dart';
+import 'primitive.dart';
+import 'primitive_schema.dart';
+import 'toggle.dart';
+
+/// Settings shared by [SdkCheckboxOptions] and [SdkSwitchOptions].
+abstract class SdkCheckOptions<T> {
+  const SdkCheckOptions._({
+    required this.controller,
+    required this.checked,
+    required this.defaultChecked,
+    required this.onCheckedChange,
+    required this.disabled,
+    required this.readOnly,
+    required this.required,
+    required this.name,
+    required this.value,
+    required this.form,
+  });
+
+  final CheckController<T>? controller;
+
+  /// A non-null value gives ownership of the checked state to the caller.
+  final T? checked;
+  final T defaultChecked;
+  final void Function(ValueChange<T, CheckReason>)? onCheckedChange;
+  final bool disabled, readOnly, required;
+
+  /// The native form field's name, submitted value and form owner.
+  final String? name, form;
+  final String value;
+}
+
+class SdkCheckboxOptions extends SdkCheckOptions<CheckState> {
+  /// Renders [controller]'s state.
+  const SdkCheckboxOptions({
+    required CheckboxController controller,
+    bool disabled = false,
+    bool readOnly = false,
+    bool required = false,
+    String? name,
+    String value = 'on',
+    String? form,
+  }) : super._(
+         controller: controller,
+         checked: null,
+         defaultChecked: CheckState.unchecked,
+         onCheckedChange: null,
+         disabled: disabled,
+         readOnly: readOnly,
+         required: required,
+         name: name,
+         value: value,
+         form: form,
+       );
+
+  /// Creates a checkbox for each mount.
+  const SdkCheckboxOptions.declarative({
+    CheckState? checked,
+    CheckState defaultChecked = CheckState.unchecked,
+    void Function(ValueChange<CheckState, CheckReason>)? onCheckedChange,
+    bool disabled = false,
+    bool readOnly = false,
+    bool required = false,
+    String? name,
+    String value = 'on',
+    String? form,
+  }) : super._(
+         controller: null,
+         checked: checked,
+         defaultChecked: defaultChecked,
+         onCheckedChange: onCheckedChange,
+         disabled: disabled,
+         readOnly: readOnly,
+         required: required,
+         name: name,
+         value: value,
+         form: form,
+       );
+}
+
+class SdkSwitchOptions extends SdkCheckOptions<bool> {
+  /// Renders [controller]'s state.
+  const SdkSwitchOptions({
+    required SwitchController controller,
+    bool disabled = false,
+    bool readOnly = false,
+    bool required = false,
+    String? name,
+    String value = 'on',
+    String? form,
+  }) : super._(
+         controller: controller,
+         checked: null,
+         defaultChecked: false,
+         onCheckedChange: null,
+         disabled: disabled,
+         readOnly: readOnly,
+         required: required,
+         name: name,
+         value: value,
+         form: form,
+       );
+
+  /// Creates a switch for each mount.
+  const SdkSwitchOptions.declarative({
+    bool? checked,
+    bool defaultChecked = false,
+    void Function(ValueChange<bool, CheckReason>)? onCheckedChange,
+    bool disabled = false,
+    bool readOnly = false,
+    bool required = false,
+    String? name,
+    String value = 'on',
+    String? form,
+  }) : super._(
+         controller: null,
+         checked: checked,
+         defaultChecked: defaultChecked,
+         onCheckedChange: onCheckedChange,
+         disabled: disabled,
+         readOnly: readOnly,
+         required: required,
+         name: name,
+         value: value,
+         form: form,
+       );
+}
+
+/// The agent-facing form of a checked value: true, false or 'indeterminate'.
+Object _observed(Object? value) => switch (value) {
+  CheckState.checked || true => true,
+  CheckState.mixed => 'indeterminate',
+  _ => false,
+};
+
+/// The checkbox or switch button.
+typedef CheckRootState<T> = ({
+  T checked,
+  bool on,
+  bool mixed,
+  bool disabled,
+  bool readOnly,
+  bool required,
+  bool Function([Object? event]) press,
+});
+
+/// The hidden native input that takes part in forms.
+typedef CheckInputState = ({
+  bool on,
+  bool mixed,
+  bool disabled,
+  bool required,
+  String? name,
+  String value,
+  String? form,
+});
+typedef CheckIndicatorState = ({bool present, bool on, bool mixed});
+typedef SwitchThumbState = ({bool on, bool disabled});
+
+typedef CheckboxParts = ({
+  PrimitiveSlot<void, CheckRootState<CheckState>> root,
+  PrimitiveSlot<void, CheckInputState> input,
+  PrimitiveSlot<bool, CheckIndicatorState> indicator,
+});
+typedef SwitchParts = ({
+  PrimitiveSlot<void, CheckRootState<bool>> root,
+  PrimitiveSlot<void, CheckInputState> input,
+  PrimitiveSlot<void, SwitchThumbState> thumb,
+});
+
+class CheckApi<T> {
+  CheckApi._(this._context, this._next) {
+    SdkCheckOptions<T>? previous;
+    void Function()? detach;
+    var request = 0;
+    void sync() {
+      if (request != controller.focusRequest) {
+        request = controller.focusRequest;
+        _focus?.call();
+      }
+      if (!_context.setState(_observed(controller.value))) {
+        _context.notifyListeners();
+      }
+    }
+
+    void bind(SdkCheckOptions<T> options) {
+      final old = previous;
+      previous = options;
+      final supplied = options.controller;
+      final replace =
+          old == null ||
+          !identical(old.controller, supplied) ||
+          supplied == null &&
+              (old.checked == null) != (options.checked == null);
+      if (replace) {
+        detach?.call();
+        _controller =
+            supplied ??
+            CheckController<T>(
+              initial: options.checked ?? options.defaultChecked,
+              next: _next,
+              controlled: options.checked != null,
+              onChange: (change) =>
+                  _context.options.onCheckedChange?.call(change),
+            );
+        if (supplied == null) _controller.setDefault(options.defaultChecked);
+        request = controller.focusRequest;
+        detach = _context.listenTo(controller, sync);
+      } else if (supplied == null) {
+        if (options.checked case final checked?) controller.sync(checked);
+        controller.setDefault(options.defaultChecked);
+      }
+      sync();
+    }
+
+    bind(_context.options);
+    _context.onOptions(bind);
+    _context.onDispose(() {
+      detach?.call();
+      _focus = null;
+      _pressed = null;
+    });
+  }
+
+  final PrimitiveContext<SdkCheckOptions<T>, Object> _context;
+  final T Function(T) _next;
+  late CheckController<T> _controller;
+  CheckController<T> get controller => _controller;
+  void Function()? _focus, _pressed;
+
+  T get checked => controller.value;
+  bool get on => _observed(checked) == true;
+  bool get mixed => checked == CheckState.mixed;
+  bool get disabled =>
+      _context.options.disabled || controller.disabled || _context.formDisabled;
+  bool get readOnly => _context.options.readOnly || controller.readOnly;
+  bool get required => _context.options.required || controller.required;
+
+  /// The renderer focuses the rendered root.
+  void bindFocusHandler(void Function() focus) {
+    if (_context.mounted) _focus = focus;
+  }
+
+  /// Runs after a press changes the value, so a renderer can notify its form.
+  void bindPressHandler(void Function() pressed) {
+    if (_context.mounted) _pressed = pressed;
+  }
+
+  /// Updates the inherited state of the rendered root when its fieldset changes.
+  void setFormDisabled(bool disabled) => _context.setFormDisabled(disabled);
+
+  void focus() {
+    if (_context.mounted && !disabled) _focus?.call();
+  }
+
+  bool setChecked(T next, {CheckReason reason = CheckReason.imperative}) =>
+      _context.mounted &&
+      (reason == CheckReason.reset ||
+          reason == CheckReason.restore ||
+          !disabled && !readOnly) &&
+      controller.setChecked(next, reason: reason);
+
+  bool press([Object? event]) {
+    if (!_context.mounted || disabled || readOnly) return false;
+    final changed = controller.toggle();
+    if (changed) _pressed?.call();
+    return changed;
+  }
+
+  /// Restores the default value when the owning form resets.
+  bool reset() => _context.mounted && controller.reset();
+
+  T? _parse(Object? input) {
+    if (checked is CheckState) {
+      final state = switch (input) {
+        true => CheckState.checked,
+        false => CheckState.unchecked,
+        'indeterminate' => CheckState.mixed,
+        _ => null,
+      };
+      return state as T?;
+    }
+    return input is T ? input : null;
+  }
+
+  Map<String, AgentMethod> _actions() => disabled || readOnly
+      ? const {}
+      : {
+          'setChecked': (args) {
+            if (args.length != 1) return false;
+            final next = _parse(args.single);
+            return next != null &&
+                (checked == next || setChecked(next) && checked == next);
+          },
+        };
+
+  bool _restore(Object value) {
+    final next = _parse(value);
+    return next != null &&
+        !disabled &&
+        !readOnly &&
+        controller.setChecked(next, reason: CheckReason.restore);
+  }
+
+  CheckRootState<T> _root() => (
+    checked: checked,
+    on: on,
+    mixed: mixed,
+    disabled: disabled,
+    readOnly: readOnly,
+    required: required,
+    press: press,
+  );
+
+  CheckInputState _input() {
+    final options = _context.options;
+    return (
+      on: on,
+      mixed: mixed,
+      disabled: disabled,
+      required: required,
+      name: options.name,
+      value: options.value,
+      form: options.form,
+    );
+  }
+}
+
+final checkboxPrimitive =
+    PrimitiveDefinition<
+      SdkCheckboxOptions,
+      Object,
+      CheckApi<CheckState>,
+      CheckboxParts
+    >(
+      name: 'checkbox',
+      schema: primitiveSchemas['checkbox']!,
+      initial: (options) => _observed(
+        options.controller?.value ?? options.checked ?? options.defaultChecked,
+      ),
+      api: (context) => CheckApi<CheckState>._(context, toggleCheck),
+      observedKey: 'checked',
+      restore: (api, value) => api._restore(value),
+      agentActions: (_, api) => api._actions(),
+      parts: (context, api) => (
+        root: PrimitiveSlot<void, CheckRootState<CheckState>>(
+          (_) => api._root(),
+        ),
+        input: PrimitiveSlot<void, CheckInputState>((_) => api._input()),
+        indicator: PrimitiveSlot<bool, CheckIndicatorState>(
+          (keepMounted) => (
+            present: keepMounted || api.checked != CheckState.unchecked,
+            on: api.on,
+            mixed: api.mixed,
+          ),
+        ),
+      ),
+    );
+
+final switchPrimitive =
+    PrimitiveDefinition<SdkSwitchOptions, Object, CheckApi<bool>, SwitchParts>(
+      name: 'switch',
+      schema: primitiveSchemas['switchPrimitive']!,
+      initial: (options) => _observed(
+        options.controller?.value ?? options.checked ?? options.defaultChecked,
+      ),
+      api: (context) => CheckApi<bool>._(context, (value) => !value),
+      observedKey: 'checked',
+      restore: (api, value) => api._restore(value),
+      agentActions: (_, api) => api._actions(),
+      parts: (context, api) => (
+        root: PrimitiveSlot<void, CheckRootState<bool>>((_) => api._root()),
+        input: PrimitiveSlot<void, CheckInputState>((_) => api._input()),
+        thumb: PrimitiveSlot<void, SwitchThumbState>(
+          (_) => (on: api.on, disabled: api.disabled),
+        ),
+      ),
+    );

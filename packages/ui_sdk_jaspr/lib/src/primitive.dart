@@ -113,6 +113,8 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         _bindToolbar(api);
       } else if (instance.api case CalendarApi api) {
         _bindCalendar(api);
+      } else if (instance.api case CheckApi api) {
+        _bindCheck(api);
       } else if (instance.api case CollapsibleApi api) {
         final owner = instance.context;
         api.focusRenderedTrigger = () =>

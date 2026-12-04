@@ -196,6 +196,8 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         });
         WidgetsBinding.instance.ensureVisualUpdate();
       });
+    } else if (instance.api case CheckApi api) {
+      api.bindFocusHandler(() => focusPart('root'));
     } else if (instance.api case CollapsibleApi api) {
       api.focusRenderedTrigger = () => focusPart('trigger');
     } else if (instance.api case ToggleApi api) {
@@ -380,6 +382,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         instance.api is ToggleGroupApi ||
         instance.api is CollapsibleApi ||
         instance.api is ToolbarApi ||
+        instance.api is CheckApi ||
         instance.api is ToggleApi) {
       instance.context.setFormDisabled(SdkFieldSet.disabledOf(context));
     }

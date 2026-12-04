@@ -115,6 +115,53 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     _bindRenderedRoot();
   }
 
+  void _bindCheck(CheckApi api) {
+    final owner = instance.context;
+    web.HTMLInputElement? input() {
+      final el = elements(owner, 'input').firstOrNull?.el;
+      return el != null && el.isA<web.HTMLInputElement>()
+          ? el as web.HTMLInputElement
+          : null;
+    }
+
+    // Attributes set the initial state. A form reads the live properties.
+    void native() {
+      if (!owner.mounted) return;
+      final el = input();
+      if (el == null) return;
+      el.checked = api.on;
+      el.indeterminate = api.mixed;
+    }
+
+    api.bindFocusHandler(() => elements(owner, 'root').firstOrNull?.el.focus());
+    api.bindPressHandler(() {
+      native();
+      final el = input();
+      for (final name in ['input', 'change']) {
+        el?.dispatchEvent(web.Event(name, web.EventInit(bubbles: true)));
+      }
+    });
+    void changed() => context.binding.addPostFrameCallback(native);
+    owner.addListener(changed);
+    changed();
+
+    final reset = ((web.Event e) {
+      final form = input()?.form;
+      if (form == null || e.target != form) return;
+      scheduleMicrotask(() {
+        if (!owner.mounted) return;
+        if (!e.defaultPrevented) api.reset();
+        native();
+      });
+    }).toJS;
+    web.document.addEventListener('reset', reset, true.toJS);
+    owner.onDispose(() {
+      owner.removeListener(changed);
+      web.document.removeEventListener('reset', reset, true.toJS);
+    });
+    _bindRenderedRoot();
+  }
+
   void _bindCalendar(CalendarApi api) {
     final owner = instance.context;
     bool focusDay() {

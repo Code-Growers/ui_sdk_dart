@@ -20,6 +20,7 @@ import 'src/controller.dart';
 import 'src/observation.dart';
 
 export "src/check_control.dart";
+export "src/check_primitive.dart";
 export "src/toggle_group.dart";
 export "src/separator.dart";
 export "src/image_cropper.dart";

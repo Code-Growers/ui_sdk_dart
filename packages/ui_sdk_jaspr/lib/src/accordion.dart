@@ -115,7 +115,7 @@ class _AccordionState extends State<SdkAccordion>
             'aria-labelledby': '$stem-trigger',
           },
           focusTrigger: () => focusItem(value, preventScroll: true),
-          onReveal: () =>
+          onReveal: (_) =>
               controller.open(value, reason: AccordionReason.findInPage),
           onComplete: (open) =>
               component.onItemChangeComplete?.call(value, open),

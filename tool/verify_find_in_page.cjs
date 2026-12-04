@@ -80,7 +80,31 @@ async function verify() {
     }
     assert.equal(await contents.executeJavaScript("document.getElementById('sections-other-panel').getAttribute('hidden')"), 'until-found');
   }
-  console.log('Chromium ' + process.versions.chrome + ' verified vetoed and accepted page searches for Accordion and Collapsible.');
+  const cause = () => contents.executeJavaScript("document.documentElement.getAttribute('data-collapsible-cause')");
+  assert.match(await cause(), /^beforematch:true:/);
+  const position = await contents.executeJavaScript(`(() => {
+    const rect = document.querySelector('[aria-controls="details"]').getBoundingClientRect();
+    return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+  })()`);
+  contents.debugger.attach();
+  try {
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await contents.debugger.sendCommand('Input.dispatchMouseEvent', {
+        type, ...position, button: 'left', clickCount: 1, force: type === 'mousePressed' ? 0.5 : 0,
+      });
+    }
+    await waitFor(async () => await cause() === 'click:true:mouse', 'Trusted mouse click did not reach Collapsible');
+    for (const type of ['keyDown', 'keyUp']) {
+      await contents.debugger.sendCommand('Input.dispatchKeyEvent', {
+        type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13,
+        text: type === 'keyDown' ? '\r' : '',
+      });
+    }
+    await waitFor(async () => await cause() === 'click:true:keyboard', 'Trusted Enter activation did not reach Collapsible');
+  } finally {
+    contents.debugger.detach();
+  }
+  console.log('Chromium ' + process.versions.chrome + ' verified vetoed and accepted page searches for Accordion and Collapsible, and trusted mouse and keyboard activation for Collapsible.');
 }
 
 app.whenReady().then(verify).then(() => app.quit()).catch(error => {

@@ -329,7 +329,7 @@ class _Navigation extends State<SdkNavigationMenu> {
         'style': 'position:fixed',
       if (c.motion(i.id) case final motion?) 'data-motion': motion,
     },
-    onReveal: () => c.setValue(i.id, reason: NavigationReason.findInPage),
+    onReveal: (_) => c.setValue(i.id, reason: NavigationReason.findInPage),
     builder: () => div(
       events: {
         'pointerenter': (_) => c.cancelHover(),

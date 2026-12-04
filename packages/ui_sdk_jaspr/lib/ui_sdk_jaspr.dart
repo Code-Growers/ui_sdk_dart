@@ -297,7 +297,7 @@ class _TabsState extends State<SdkTabs> {
             'tabindex': v == tabs.selected ? '0' : '-1',
             'aria-labelledby': id('tab', v),
           },
-          onReveal: () => tabs.select(v, reason: TabChangeReason.findInPage),
+          onReveal: (_) => tabs.select(v, reason: TabChangeReason.findInPage),
           builder: () => component.panel(v),
         ),
     ]);

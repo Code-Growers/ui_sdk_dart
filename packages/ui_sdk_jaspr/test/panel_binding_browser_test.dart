@@ -136,7 +136,7 @@ void main() {
           isExiting: () => slot().exiting,
           isFindable: () => true,
           opening: () => slot().opening,
-          reveal: (_) => slot().reveal(),
+          reveal: (event) => slot().reveal(event),
           trigger: () => trigger,
           subscribe: (callback) {
             instance.context.addListener(callback);

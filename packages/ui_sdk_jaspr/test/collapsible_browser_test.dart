@@ -674,6 +674,43 @@ void main() {
     },
   );
 
+  testClient(
+    'a press focuses its trigger and delivers the original event, including on veto',
+    (tester) async {
+      final changes = <CollapsibleChange>[];
+      web.Element? focusAtRequest;
+      tester.pumpComponent(
+        SdkCollapsible(
+          id: 'events',
+          hiddenUntilFound: true,
+          trigger: .text('Details'),
+          content: .text('Needle'),
+          onChange: (change) {
+            changes.add(change);
+            focusAtRequest = web.document.activeElement;
+            change.cancel();
+          },
+        ),
+      );
+      await pumpEventQueue();
+      final trigger = web.document.querySelector(
+        '[aria-controls="events"]',
+      ) as web.HTMLElement;
+      final click = web.MouseEvent('click');
+      trigger.dispatchEvent(click);
+      expect(focusAtRequest, trigger);
+      expect(changes.single.event, click);
+      expect(changes.single.reason, DisclosureReason.triggerPress);
+      expect(changes.single.source, ChangeSource.programmatic);
+      final match = web.Event('beforematch');
+      final panel = web.document.getElementById('events')!;
+      panel.dispatchEvent(match);
+      expect(changes.last.event, match);
+      expect(changes.last.reason, DisclosureReason.findInPage);
+      expect(panel.getAttribute('hidden'), 'until-found');
+    },
+  );
+
   testClient('find-in-page and imperative calls reveal a disabled disclosure', (
     tester,
   ) async {

@@ -1,6 +1,7 @@
 import 'disclosure_panel.dart';
 import 'button_element.dart';
 import 'fieldset_state.dart';
+import 'input_source.dart';
 export 'check_controls.dart';
 import 'primitive.dart';
 
@@ -105,7 +106,7 @@ class SdkCollapsible extends StatefulComponent {
   final bool? expanded, disabled;
   final bool defaultOpen, keepMounted;
   final void Function(bool)? onChanged, onOpenChangeComplete;
-  final void Function(ValueChange<bool, DisclosureReason>)? onChange;
+  final void Function(CollapsibleChange)? onChange;
   final CollapsibleController? controller;
   final Component trigger, content;
   @override
@@ -117,6 +118,19 @@ class _Collapsible extends State<SdkCollapsible>
   @override
   web.HTMLElement? get fieldsetControl => node.currentNode;
   final node = GlobalNodeKey<web.HTMLElement>();
+  final input = InputSource();
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) input.attach();
+  }
+
+  @override
+  void dispose() {
+    if (kIsWeb) input.dispose();
+    super.dispose();
+  }
+
   @override
   Component build(BuildContext context) {
     final w = component;
@@ -163,19 +177,38 @@ class _Collapsible extends State<SdkCollapsible>
               focusTrigger: () => node.currentNode?.focus(
                 web.FocusOptions(preventScroll: true),
               ),
-              onReveal: panel.reveal,
-              triggerBuilder: (present) => button(
+              onReveal: (event) =>
+                  InputSource.run(event, () => panel.reveal(event)),
+              triggerBuilder: (present) => Component.element(
+                tag: 'button',
                 key: node,
-                type: ButtonType.button,
                 attributes: {
+                  'type': 'button',
                   ...attrs,
                   'data-slot': 'collapsible-trigger',
                   'aria-expanded': '${trigger.open}',
                   if (present) 'aria-controls': w.id,
                   if (root.disabled) 'aria-disabled': 'true',
                 },
-                onClick: trigger.press,
-                [w.trigger],
+                events: {
+                  'click': (event) {
+                    if (trigger.disabled) {
+                      event.preventDefault();
+                      return;
+                    }
+                    final el = node.currentNode;
+                    if (el != null && el.ownerDocument?.activeElement != el) {
+                      el.focus(
+                        web.FocusOptions(
+                          preventScroll: true,
+                          focusVisible: false,
+                        ),
+                      );
+                    }
+                    InputSource.run(event, () => trigger.press(event));
+                  },
+                },
+                children: [w.trigger],
               ),
               builder: () => w.content,
             ),

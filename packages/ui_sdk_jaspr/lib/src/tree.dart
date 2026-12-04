@@ -425,7 +425,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
                 (web.document.getElementById(id(v)) as web.HTMLElement?)?.focus(
                   web.FocusOptions(preventScroll: true),
                 ),
-            onReveal: () => c.revealBranch(v, reason: TreeReason.findInPage),
+            onReveal: (_) => c.revealBranch(v, reason: TreeReason.findInPage),
             builder: () => Component.fragment([
               for (final (i, n) in node.children!.indexed)
                 row(n, depth + 1, i + 1, node.children!.length),

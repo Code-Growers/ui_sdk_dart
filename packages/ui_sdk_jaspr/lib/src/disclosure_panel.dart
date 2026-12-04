@@ -38,7 +38,8 @@ class DisclosurePanel extends StatefulComponent {
   /// Builds an adjacent trigger with a reference only while the panel exists.
   final Component Function(bool panelPresent)? triggerBuilder;
   final Map<String, String> attributes;
-  final void Function()? onReveal, focusTrigger;
+  final void Function(web.Event)? onReveal;
+  final void Function()? focusTrigger;
   final void Function(bool)? onComplete;
   @override
   State<DisclosurePanel> createState() => _PanelState();
@@ -100,10 +101,10 @@ class _PanelState extends State<DisclosurePanel> {
     return painted.future;
   }
 
-  void reveal() {
+  void reveal(web.Event event) {
     if (component.open || component.onReveal == null) return;
     setState(() => matchPending = true);
-    component.onReveal!();
+    component.onReveal!(event);
     // A veto or an unchanged controlled value leaves later openings animated.
     context.binding.addPostFrameCallback(() => matchPending = false);
   }
@@ -241,8 +242,8 @@ class _PanelState extends State<DisclosurePanel> {
         panel,
         shown: () => !mounted || component.open || changing,
         findable: () => component.hiddenUntilFound,
-        reveal: (_) {
-          if (component.hiddenUntilFound) reveal();
+        reveal: (event) {
+          if (component.hiddenUntilFound) reveal(event);
         },
       );
     } else {

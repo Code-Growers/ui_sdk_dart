@@ -1,7 +1,18 @@
+import 'change_source.dart';
 import 'controller.dart';
 import 'primitive.dart';
 
 enum DisclosureReason { triggerPress, findInPage, imperative }
+
+/// An open or close request, including the interaction that caused it.
+class CollapsibleChange extends ValueChange<bool, DisclosureReason> {
+  CollapsibleChange(super.value, super.reason, {this.event})
+    : source = resolveChangeSource(
+        programmatic: reason == DisclosureReason.imperative,
+      );
+  final Object? event;
+  final ChangeSource source;
+}
 
 /// Mount skips entrance keyframes. A search match opens immediately.
 enum PanelOpening { mount, instant, animate }
@@ -29,7 +40,7 @@ class CollapsibleOptions {
   final void Function(bool open)? onOpenChangeComplete;
   final bool? open;
   final bool defaultOpen, disabled;
-  final void Function(ValueChange<bool, DisclosureReason>)? onChange;
+  final void Function(CollapsibleChange)? onChange;
 }
 
 class CollapsibleController {
@@ -38,13 +49,20 @@ class CollapsibleController {
   bool setOpen(
     bool value, {
     DisclosureReason reason = DisclosureReason.imperative,
-  }) => _api?.setOpen(value, reason: reason) ?? false;
-  bool open({DisclosureReason reason = DisclosureReason.imperative}) =>
-      setOpen(true, reason: reason);
-  bool close({DisclosureReason reason = DisclosureReason.imperative}) =>
-      setOpen(false, reason: reason);
-  bool toggle({DisclosureReason reason = DisclosureReason.imperative}) =>
-      _api?.toggle(reason: reason) ?? false;
+    Object? event,
+  }) => _api?.setOpen(value, reason: reason, event: event) ?? false;
+  bool open({
+    DisclosureReason reason = DisclosureReason.imperative,
+    Object? event,
+  }) => setOpen(true, reason: reason, event: event);
+  bool close({
+    DisclosureReason reason = DisclosureReason.imperative,
+    Object? event,
+  }) => setOpen(false, reason: reason, event: event);
+  bool toggle({
+    DisclosureReason reason = DisclosureReason.imperative,
+    Object? event,
+  }) => _api?.toggle(reason: reason, event: event) ?? false;
   void focus() => _api?.focus();
 }
 
@@ -119,32 +137,43 @@ class CollapsibleApi {
   bool setOpen(
     bool next, {
     DisclosureReason reason = DisclosureReason.imperative,
+    Object? event,
   }) {
     final options = _context.options;
     if (!_context.mounted || next == isOpen) return false;
     _reason = reason;
     final request = _requestTime = Stopwatch()..start();
-    final changed = _context.change(
-      next,
-      reason,
-      controlled: options.open != null,
-      onChange: options.onChange,
+    final details = CollapsibleChange(next, reason, event: event);
+    final changed = withChangeSource(
+      details.source,
+      () => _context.changeWithDetails(
+        details,
+        controlled: options.open != null,
+        onChange: options.onChange,
+      ),
     );
     if (!changed && identical(_requestTime, request)) _requestTime = null;
     return changed;
   }
 
-  bool open({DisclosureReason reason = DisclosureReason.imperative}) =>
-      setOpen(true, reason: reason);
-  bool close({DisclosureReason reason = DisclosureReason.imperative}) =>
-      setOpen(false, reason: reason);
-  bool toggle({DisclosureReason reason = DisclosureReason.imperative}) =>
-      setOpen(!isOpen, reason: reason);
-  bool reveal() => open(reason: DisclosureReason.findInPage);
+  bool open({
+    DisclosureReason reason = DisclosureReason.imperative,
+    Object? event,
+  }) => setOpen(true, reason: reason, event: event);
+  bool close({
+    DisclosureReason reason = DisclosureReason.imperative,
+    Object? event,
+  }) => setOpen(false, reason: reason, event: event);
+  bool toggle({
+    DisclosureReason reason = DisclosureReason.imperative,
+    Object? event,
+  }) => setOpen(!isOpen, reason: reason, event: event);
+  bool reveal([Object? event]) =>
+      open(reason: DisclosureReason.findInPage, event: event);
 
-  bool press() =>
+  bool press([Object? event]) =>
       !_context.options.disabled &&
-      toggle(reason: DisclosureReason.triggerPress);
+      toggle(reason: DisclosureReason.triggerPress, event: event);
 }
 
 typedef CollapsibleRoot = ({bool open, bool disabled, bool Function() press});
@@ -152,7 +181,7 @@ typedef CollapsibleTrigger = ({
   bool open,
   bool disabled,
   bool panelPresent,
-  bool Function() press,
+  bool Function([Object? event]) press,
 });
 typedef CollapsiblePanel = ({
   bool open,
@@ -160,7 +189,7 @@ typedef CollapsiblePanel = ({
   bool present,
   bool exiting,
   PanelOpening opening,
-  bool Function() reveal,
+  bool Function([Object? event]) reveal,
 });
 typedef CollapsibleParts = ({
   PrimitiveSlot<void, CollapsibleRoot> root,

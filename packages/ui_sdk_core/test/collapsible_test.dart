@@ -32,6 +32,41 @@ void main() {
     },
   );
 
+  test(
+    'change details preserve controller events, cancellation, and source',
+    () {
+      final controller = CollapsibleController();
+      final changes = <CollapsibleChange>[];
+      final event = Object();
+      final instance = collapsiblePrimitive.create(
+        CollapsibleOptions(
+          controller: controller,
+          onChange: (change) {
+            expect(change.source, currentChangeSource);
+            changes.add(change);
+            if (!change.value) change.cancel();
+          },
+        ),
+      );
+      addTearDown(instance.dispose);
+      withChangeSource(ChangeSource.keyboard, () {
+        expect(
+          controller.open(reason: DisclosureReason.triggerPress, event: event),
+          isTrue,
+        );
+        expect(controller.close(event: event), isFalse);
+      });
+      withChangeSource(ChangeSource.agent, () => controller.toggle());
+      expect(changes.map((c) => c.source), [
+        ChangeSource.keyboard,
+        ChangeSource.programmatic,
+        ChangeSource.agent,
+      ]);
+      expect(changes.map((c) => c.event), [event, event, null]);
+      expect(controller.isOpen, isTrue);
+    },
+  );
+
   test('custom slots keep the closing panel present until exit completes', () {
     final completions = <bool>[];
     final reasons = <DisclosureReason>[];

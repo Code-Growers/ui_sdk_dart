@@ -1,8 +1,39 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'a custom change handler receives tap details and keyboard attribution',
+    (tester) async {
+      final changes = <CollapsibleChange>[];
+      final controller = CollapsibleController();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkCollapsible(
+            controller: controller,
+            onChange: changes.add,
+            trigger: const Text('Details'),
+            content: const Text('Contents'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(changes.single.source, ChangeSource.touch);
+      expect(changes.single.event, isA<TapUpDetails>());
+      controller.focus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(changes.last.source, ChangeSource.keyboard);
+      expect(changes.last.reason, DisclosureReason.triggerPress);
+      expect(controller.isOpen, isFalse);
+    },
+  );
+
   for (final accordion in [false, true]) {
     testWidgets(
       'closing a panel restores focus only from its contents (accordion=$accordion)',

@@ -96,7 +96,7 @@ class SdkCollapsible extends StatefulWidget {
   final bool defaultOpen, keepMounted;
   final void Function(bool)? onChanged, onOpenChangeComplete;
   final Duration duration;
-  final void Function(ValueChange<bool, DisclosureReason>)? onChange;
+  final void Function(CollapsibleChange)? onChange;
   final CollapsibleController? controller;
   final Widget trigger, content;
   @override
@@ -141,7 +141,9 @@ class _Collapsible extends State<SdkCollapsible> {
               button: true,
               expanded: trigger.open,
               focusableWhenDisabled: true,
-              activate: trigger.disabled ? null : trigger.press,
+              activateWithInput: trigger.disabled
+                  ? null
+                  : (input) => trigger.press(input.event),
               child: w.trigger,
             ),
             DisclosurePanel(

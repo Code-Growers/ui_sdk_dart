@@ -123,13 +123,28 @@ class PrimitiveContext<O, S> with ControllerNotifications {
     R reason, {
     void Function(ValueChange<S, R>)? onChange,
     bool controlled = false,
+  }) => changeWithDetails(
+    ValueChange(next, reason),
+    onChange: onChange,
+    controlled: controlled,
+  );
+
+  /// Applies the same veto and ownership rules to renderer-specific details.
+  bool changeWithDetails<D extends ValueChange<S, Object?>>(
+    D details, {
+    void Function(D)? onChange,
+    bool controlled = false,
   }) {
-    if (!mounted || next == state) return false;
-    final event = ValueChange(next, reason);
-    onChange?.call(event);
-    if (!mounted || event.cancelled) return false;
-    if (!controlled)
-      setState(next, reason: reason is Enum ? reason.name : reason.toString());
+    if (!mounted || details.value == state) return false;
+    onChange?.call(details);
+    if (!mounted || details.cancelled) return false;
+    if (!controlled) {
+      final reason = details.reason;
+      setState(
+        details.value,
+        reason: reason is Enum ? reason.name : reason.toString(),
+      );
+    }
     return true;
   }
 

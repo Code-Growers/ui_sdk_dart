@@ -40,6 +40,11 @@ void main() {
             'data-collapsible-request',
             '${++collapsibleRequests}-${event.reason.name}',
           );
+          final native = event.event as web.Event;
+          root.setAttribute(
+            'data-collapsible-cause',
+            '${native.type}:${native.isTrusted}:${event.source.name}',
+          );
           if (collapsibleRequests == 1) event.cancel();
         },
       ),

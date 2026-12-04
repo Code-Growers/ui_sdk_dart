@@ -4,6 +4,38 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('compact percentages use localized unit parts after scaling', () {
+    const percent = NumberInputFormat(
+      style: NumberInputStyle.percent,
+      compactDisplay: NumberCompactDisplay.short,
+    );
+    final field = NumberInputController(
+      locale: 'de',
+      formatOptions: percent,
+      initial: .25,
+    );
+    expect(field.text, '25 %');
+    expect(field.parse(field.text), .25);
+    expect(numberFormatter(locale: 'de', options: percent).formatToParts(.25), [
+      (type: 'integer', value: '25'),
+      (type: 'literal', value: ' '),
+      (type: 'unit', value: '%'),
+    ]);
+    expect(
+      numberFormatter(locale: 'sw', options: percent).format(1.25),
+      'asilimia 125',
+    );
+    final unit = numberFormatter(
+      locale: 'de',
+      options: const NumberInputFormat(
+        style: NumberInputStyle.unit,
+        unit: 'percent',
+        compactDisplay: NumberCompactDisplay.short,
+      ),
+    );
+    expect(unit.format(.25), '0,25 %');
+  });
+
   test('compact patterns use signed exact values and rounded plural forms', () {
     const words = NumberInputFormat(compactDisplay: NumberCompactDisplay.long);
     final french = numberFormatter(locale: 'fr', options: words);

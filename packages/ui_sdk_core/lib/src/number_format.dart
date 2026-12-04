@@ -367,11 +367,13 @@ PlatformNumberFormat? _displayFormatter(
   final percent = options.style == NumberInputStyle.percent;
   final signed = _AffixedFormat(
     magnitude,
-    symbols.template(negative: false, percent: percent),
-    symbols.template(negative: true, percent: percent),
+    symbols.template(negative: false, percent: percent && compact == null),
+    symbols.template(negative: true, percent: percent && compact == null),
   );
-  if (options.style != NumberInputStyle.unit) return signed;
-  if (options.unit == 'percent' &&
+  if (options.style != NumberInputStyle.unit && !(percent && compact != null))
+    return signed;
+  if (compact == null &&
+      options.unit == 'percent' &&
       options.unitDisplay != NumberUnitDisplay.long) {
     List<NumberFormatPart> template(bool negative) => [
       for (final part in symbols.template(negative: negative, percent: true))
@@ -382,12 +384,12 @@ PlatformNumberFormat? _displayFormatter(
   return UnitNumberFormat(
     locale: language,
     symbols: symbols,
-    unit: options.unit!,
-    width: options.unitDisplay.index,
+    unit: percent ? 'percent' : options.unit!,
+    width: percent ? NumberUnitDisplay.short.index : options.unitDisplay.index,
     numberParts: signed.parts,
     compactUnitMagnitude: compact == null
         ? null
-        : (value) => _compactMagnitude(value, 0, options, max),
+        : (value) => _compactMagnitude(value, percent ? 2 : 0, options, max),
   );
 }
 
@@ -758,7 +760,9 @@ _DigitLayout _digitLayout(
   final (minimum, primary, secondary) = symbols == null
       ? numberLocaleData(numberGroupSizes, locale) ?? (1, 3, 3)
       : symbols.groups(
-          percent: options.style == NumberInputStyle.percent,
+          percent:
+              options.compactDisplay == null &&
+              options.style == NumberInputStyle.percent,
           currency: options.style == NumberInputStyle.currency,
         );
   return (

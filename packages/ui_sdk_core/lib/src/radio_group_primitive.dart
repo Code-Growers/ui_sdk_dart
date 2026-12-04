@@ -87,7 +87,7 @@ typedef RadioGroupParts = ({
 });
 
 class RadioGroupApi {
-  RadioGroupApi._(this._context) {
+  RadioGroupApi._(this._context, {this.itemSlot = 'root'}) {
     SdkRadioGroupOptions? previous;
     void Function()? detach;
     var request = 0;
@@ -143,6 +143,11 @@ class RadioGroupApi {
   }
 
   final PrimitiveContext<SdkRadioGroupOptions, String?> _context;
+
+  /// The slot of each radio: `root` in a radio group, `item` in a segmented
+  /// control. The group root is `group` or `root` respectively.
+  final String itemSlot;
+  String get groupSlot => itemSlot == 'root' ? 'group' : 'root';
   late RadioController<String> _controller;
   RadioController<String> get controller => _controller;
   final _items = <String, bool>{};
@@ -395,6 +400,110 @@ final radioGroupPrimitive =
           (props) => (
             present: props.keepMounted || api.value == props.value,
             checked: api.value == props.value,
+          ),
+        ),
+      ),
+    );
+
+class SdkSegmentedControlOptions extends SdkRadioGroupOptions {
+  /// Renders [controller]'s selection, availability and looping. Its items
+  /// must include the value of every rendered segment.
+  const SdkSegmentedControlOptions({
+    required super.controller,
+    super.disabled,
+    super.readOnly,
+    super.required,
+    super.name,
+    super.form,
+    this.orientation = SegmentedControlOrientation.horizontal,
+  });
+
+  /// Creates a segmented control for each mount. A non-null [value] gives
+  /// ownership of the selection to the caller.
+  const SdkSegmentedControlOptions.declarative({
+    super.value,
+    super.defaultValue,
+    super.onValueChange,
+    super.disabled,
+    super.readOnly,
+    super.required,
+    super.name,
+    super.form,
+    super.loop,
+    this.orientation = SegmentedControlOrientation.horizontal,
+  }) : super.declarative();
+
+  /// The layout direction, for `aria-orientation` and the indicator. Arrow
+  /// keys on both axes move the selection.
+  final SegmentedControlOrientation orientation;
+}
+
+/// A segmented control's layout direction.
+enum SegmentedControlOrientation { horizontal, vertical }
+
+typedef SegmentedControlState = ({
+  String? value,
+  bool disabled,
+  bool readOnly,
+  bool required,
+  SegmentedControlOrientation orientation,
+});
+typedef SegmentedIndicatorState = ({
+  String? value,
+  SegmentedControlOrientation orientation,
+  bool followHover,
+});
+typedef SegmentedControlParts = ({
+  PrimitiveSlot<void, SegmentedControlState> root,
+  PrimitiveSlot<String, RadioState> item,
+  PrimitiveSlot<String, RadioInputState> input,
+  PrimitiveSlot<bool, SegmentedIndicatorState> indicator,
+});
+
+SegmentedControlOrientation _orientation(RadioGroupApi api) =>
+    switch (api._context.options) {
+      SdkSegmentedControlOptions(:final orientation) => orientation,
+      _ => SegmentedControlOrientation.horizontal,
+    };
+
+final segmentedControlPrimitive =
+    PrimitiveDefinition<
+      SdkSegmentedControlOptions,
+      String?,
+      RadioGroupApi,
+      SegmentedControlParts
+    >(
+      name: 'segmented-control',
+      schema: primitiveSchemas['segmentedControl']!,
+      initial: (options) =>
+          options.controller?.value ?? options.value ?? options.defaultValue,
+      api: (context) => RadioGroupApi._(context, itemSlot: 'item'),
+      bindings: (api) => {'item': api._bindRoot},
+      observedKey: 'value',
+      restore: (api, value) =>
+          !api.disabled &&
+          !api.readOnly &&
+          (value == null || api.isEnabled(value)) &&
+          api.controller.restore(value),
+      agentActions: (_, api) => api._actions(),
+      agentItems: (_, api) => api._choices(),
+      parts: (context, api) => (
+        root: PrimitiveSlot<void, SegmentedControlState>(
+          (_) => (
+            value: api.value,
+            disabled: api.disabled,
+            readOnly: api.readOnly,
+            required: api.required,
+            orientation: _orientation(api),
+          ),
+        ),
+        item: PrimitiveSlot<String, RadioState>(api._root),
+        input: PrimitiveSlot<String, RadioInputState>(api._input),
+        indicator: PrimitiveSlot<bool, SegmentedIndicatorState>(
+          (followHover) => (
+            value: api.value,
+            orientation: _orientation(api),
+            followHover: followHover,
           ),
         ),
       ),

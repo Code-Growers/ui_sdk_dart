@@ -216,9 +216,10 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
 
   void _bindRadioGroup(RadioGroupApi api) {
     final owner = instance.context;
+    final items = api.itemSlot;
     web.HTMLElement? radio(String value) => elements(
       owner,
-      'root',
+      items,
     ).where((part) => part.key == value).firstOrNull?.el;
     List<web.HTMLInputElement> inputs() => [
       for (final part in elements(owner, 'input'))
@@ -236,7 +237,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       }
     }
 
-    api.bindItemOrder(() => elements(owner, 'root').map((part) => part.key));
+    api.bindItemOrder(() => elements(owner, items).map((part) => part.key));
     api.bindFocusHandler((value) => radio(value)?.focus());
     api.bindItemLabels((value) {
       final el = radio(value);
@@ -272,7 +273,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       owner.removeListener(changed);
       web.document.removeEventListener('reset', reset, true.toJS);
     });
-    _bindRenderedRoot(slot: 'group');
+    _bindRenderedRoot(slot: api.groupSlot);
   }
 
   void _bindCalendar(CalendarApi api) {

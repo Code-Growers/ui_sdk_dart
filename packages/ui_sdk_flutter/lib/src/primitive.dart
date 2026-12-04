@@ -199,9 +199,10 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     } else if (instance.api case RadioGroupApi api) {
       api.bindItemOrder(
         () =>
-            renderedParts('root').map((part) => part.props['value'] as String),
+            renderedParts(api.itemSlot)
+                .map((part) => part.props['value'] as String),
       );
-      api.bindFocusHandler((value) => focusPart('root', value));
+      api.bindFocusHandler((value) => focusPart(api.itemSlot, value));
     } else if (instance.api case TabsApi api) {
       api.bindItemOrder(
         () => renderedParts('tab').map((part) => part.props['value'] as String),

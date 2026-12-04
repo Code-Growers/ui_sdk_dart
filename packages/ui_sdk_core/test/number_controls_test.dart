@@ -4,6 +4,30 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('compact patterns use signed exact values and rounded plural forms', () {
+    const words = NumberInputFormat(compactDisplay: NumberCompactDisplay.long);
+    final french = numberFormatter(locale: 'fr', options: words);
+    expect(french.format(1000), 'mille');
+    expect(french.format(-1000), '-1 millier');
+    final italian = numberFormatter(
+      locale: 'it',
+      options: const NumberInputFormat(
+        compactDisplay: NumberCompactDisplay.long,
+        maximumFractionDigits: 1,
+      ),
+    );
+    expect(italian.format(1234.5), '1,2 mila');
+    expect(french.format(999995), '1 million');
+    final wide = numberFormatter(
+      locale: 'en',
+      options: const NumberInputFormat(
+        compactDisplay: NumberCompactDisplay.long,
+        minimumFractionDigits: 100,
+      ),
+    );
+    expect(wide.format(1234.5), '1.2345${'0' * 96} thousand');
+  });
+
   test(
     'compact precision preserves decimal ties below the first abbreviation',
     () {

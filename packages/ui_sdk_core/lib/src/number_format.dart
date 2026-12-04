@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import 'number_precision.dart';
 import 'number_currency.dart';
+import 'number_compact_data.dart';
 import 'numbering_system.dart';
 import 'number_range_label.dart';
 import 'number_range_data.dart' show numberGroupSizes;
@@ -322,16 +323,19 @@ PlatformNumberFormat? _displayFormatter(
   final symbols = const bool.fromEnvironment('dart.library.js_interop')
       ? null
       : NativeNumberSymbols.of(language, options.numberingSystem);
-  final compactFormat = compact == null
-      ? null
-      : _compactFormatter(compact, formatter, locale, options, max, symbols);
-  if (symbols == null) return compactFormat;
+  if (symbols == null) {
+    return compact == null
+        ? null
+        : _compactFormatter(compact, formatter, locale, options, max);
+  }
 
   final grouping = _digitLayout(language, options, symbols);
+  final compactParts = compact == null
+      ? null
+      : _nativeCompactParts(language, options, max, symbols, grouping);
   List<NumberFormatPart> magnitude(num value) {
-    if (compactFormat != null && value.isFinite)
-      return compactFormat.magnitude(value);
     if (!value.isFinite) return [symbols.special(value)];
+    if (compactParts != null) return compactParts(value);
     final digits = fixedNumberMagnitude(
       value,
       formatter.multiplier == 100 ? 2 : 0,
@@ -411,13 +415,78 @@ String _compactMagnitude(
   );
 }
 
+List<NumberFormatPart> Function(num) _nativeCompactParts(
+  String locale,
+  NumberInputFormat options,
+  int? maximum,
+  NativeNumberSymbols symbols,
+  _DigitLayout layout,
+) {
+  final variants = compactNumberingVariants[symbols.system];
+  final widths =
+      (variants == null ? null : numberLocaleData(variants, locale)) ??
+      numberLocaleData(compactLocales, locale) ??
+      compactLocales['en']!;
+  final currency = options.style == NumberInputStyle.currency;
+  final long = !currency && options.compactDisplay == NumberCompactDisplay.long;
+  final rows = compactWidths[long ? widths.$2 : widths.$1];
+  final percentScale = options.style == NumberInputStyle.percent ? 2 : 0;
+  (int, List<int>) row(int exponent) => exponent < 3
+      ? compactMagnitudes.first
+      : compactMagnitudes[rows[math.min(exponent - 3, rows.length - 1)]];
+
+  return (value) {
+    final exponent =
+        int.parse(value.toStringAsExponential().split('e').last) + percentScale;
+    var (divisor, forms) = row(exponent);
+    var digits = _compactMagnitude(
+      value,
+      percentScale - divisor,
+      options,
+      maximum,
+    );
+    var fields = digits.split('.');
+    // A carry can change the abbreviation, for example 999.99K to 1M.
+    if (fields.first != '0' && fields.first.length - 1 + divisor > exponent) {
+      final next = row(exponent + 1);
+      forms = next.$2;
+      if (next.$1 != divisor) {
+        digits = _compactMagnitude(
+          value,
+          percentScale - next.$1,
+          options,
+          maximum,
+        );
+        fields = digits.split('.');
+      }
+    }
+    var pattern = forms.first;
+    if (forms.length > 1) {
+      final whole = fields.first, tail = fields.length == 1 ? '' : fields.last;
+      final exactOne =
+          !value.isNegative && whole == '1' && !tail.contains(RegExp('[1-9]'));
+      final form = exactOne && forms.length > 6 && forms[6] >= 0
+          ? 6
+          : numberPluralForm(locale, whole, tail);
+      if (form < forms.length && forms[form] >= 0) pattern = forms[form];
+    }
+    final affix = compactPatterns[pattern];
+    final at = affix.indexOf('{0}');
+    if (at < 0) return numberAffixParts(affix, 'compact').toList();
+    return [
+      ...numberAffixParts(affix.substring(0, at), 'compact'),
+      ..._digitParts(digits, null, layout, symbols, currency),
+      ...numberAffixParts(affix.substring(at + 3), 'compact'),
+    ];
+  };
+}
+
 _AffixedFormat _compactFormatter(
   NumberCompactDisplay compact,
   NumberFormat formatter,
   String? locale,
   NumberInputFormat options,
   int? max,
-  NativeNumberSymbols? symbols,
 ) {
   // ICU uses the locale’s compact currency patterns for either display width.
   final long =
@@ -432,54 +501,17 @@ _AffixedFormat _compactFormatter(
   if (options.minimumFractionDigits case final min?)
     digits.minimumFractionDigits = min;
   if (max != null) digits.maximumFractionDigits = max;
-  final layout = _digitLayout(locale ?? formatter.locale, options, symbols);
-  late final wholeDigits = newCompact()..maximumFractionDigits = 0;
-  List<NumberFormatPart> magnitude(num value) {
-    if (!value.isFinite) return [_specialPart(value, digits)];
-    final scaled = value * formatter.multiplier;
-    // CLDR compact patterns start at 10³. Rounding just below it can promote
-    // a value into the first compact pattern.
-    if (symbols != null && scaled.abs() < 1000) {
-      final full = _compactMagnitude(
-        value,
-        formatter.multiplier == 100 ? 2 : 0,
-        options,
-        max,
-      );
-      if (!full.startsWith('1000')) {
-        return _digitParts(
-          full,
-          null,
-          layout,
-          symbols,
-          options.style == NumberInputStyle.currency,
-        ).toList();
-      }
-    }
-    List<NumberFormatPart> parts(NumberFormat f) => _compactParts(
-      f.format(scaled),
-      f,
-      layout,
-      symbols,
-      options.style == NumberInputStyle.currency,
-    );
-    final raw = parts(digits);
-    // CLDR may use a different compact word for 1 than for 1.00.
-    if (layout.stripIfInteger &&
-        (options.minimumFractionDigits ?? 0) > 0 &&
-        raw.any((p) => p.type == 'compact') &&
-        !raw.any((p) => p.type == 'fraction')) {
-      return parts(wholeDigits);
-    }
-    return raw;
-  }
-
+  final layout = _digitLayout(locale ?? formatter.locale, options);
   return _AffixedFormat(
-    magnitude,
-    symbols?.template(negative: false) ??
-        _standardParts(1, locale, options, formatter),
-    symbols?.template(negative: true) ??
-        _standardParts(-1, locale, options, formatter),
+    (value) => value.isFinite
+        ? _compactParts(
+            digits.format(value.abs() * formatter.multiplier),
+            digits,
+            layout,
+          )
+        : [_specialPart(value, digits)],
+    _standardParts(1, locale, options, formatter),
+    _standardParts(-1, locale, options, formatter),
   );
 }
 
@@ -523,7 +555,7 @@ class _AffixedFormat implements PlatformNumberFormat {
     );
     return [
       ...template.take(start),
-      ...magnitude(value.abs()),
+      ...magnitude(value),
       ...template.skip(end + 1),
     ];
   }
@@ -590,8 +622,6 @@ List<NumberFormatPart> _compactParts(
   String text,
   NumberFormat digits,
   _DigitLayout grouping,
-  NativeNumberSymbols? symbols,
-  bool currency,
 ) {
   final parts = <NumberFormatPart>[];
   // Dart intl numbers use a contiguous block of ten BMP digits.
@@ -608,13 +638,7 @@ List<NumberFormatPart> _compactParts(
   } else {
     parts.addAll(numberAffixParts(text.substring(0, first), 'compact'));
     parts.addAll(
-      _digitParts(
-        text.substring(first, last + 1),
-        digits,
-        grouping,
-        symbols,
-        currency,
-      ),
+      _digitParts(text.substring(first, last + 1), digits, grouping),
     );
     parts.addAll(numberAffixParts(text.substring(last + 1), 'compact'));
   }

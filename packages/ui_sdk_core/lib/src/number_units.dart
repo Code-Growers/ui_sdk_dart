@@ -94,17 +94,7 @@ class UnitNumberFormat implements PlatformNumberFormat {
       whole = integer.toString();
       tail = fraction.toString();
     }
-    return numberCardinalForm(
-      numberLocaleData(numberCardinalRules, locale),
-      double.parse(tail.isEmpty ? whole : '$whole.$tail'),
-      double.parse(
-        whole.length > 18 ? whole.substring(whole.length - 18) : whole,
-      ),
-      tail.length,
-      _fractionOperand(tail),
-      _fractionOperand(tail, trim: true),
-      0,
-    );
+    return numberPluralForm(locale, whole, tail);
   }
 
   @override
@@ -119,6 +109,20 @@ class UnitNumberFormat implements PlatformNumberFormat {
       ...numberAffixParts(pattern.substring(index + 3), 'unit'),
     ];
   }
+}
+
+int numberPluralForm(String locale, String whole, String tail) {
+  return numberCardinalForm(
+    numberLocaleData(numberCardinalRules, locale),
+    double.parse(tail.isEmpty ? whole : '$whole.$tail'),
+    double.parse(
+      whole.length > 18 ? whole.substring(whole.length - 18) : whole,
+    ),
+    tail.length,
+    _fractionOperand(tail),
+    _fractionOperand(tail, trim: true),
+    0,
+  );
 }
 
 // ICU reads at most 18 integer positions and accumulates fraction digits until

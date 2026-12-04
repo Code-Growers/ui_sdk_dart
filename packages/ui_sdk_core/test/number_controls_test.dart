@@ -4,6 +4,45 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'currency uses the regional symbol, alphabetic spacing and direction marks',
+    () {
+      LocaleNumberFormatter currency(
+        String locale,
+        String code, {
+        String? symbol,
+      }) => numberFormatter(
+        locale: locale,
+        options: NumberInputFormat(
+          style: NumberInputStyle.currency,
+          currency: code,
+          currencySymbol: symbol,
+        ),
+      );
+      final mexico = currency('es-MX', 'EUR');
+      expect(mexico.format(12), 'EUR 12.00');
+      expect(mexico.format(double.infinity), 'EUR∞');
+      expect(currency('en-CA', 'USD').format(12), r'US$12.00');
+      expect(currency('fr', 'USD').format(12), '12,00 \$US');
+      expect(currency('en', 'XYZ').format(-12), '-XYZ 12.00');
+      expect(
+        currency('es-MX', 'EUR', symbol: 'credits').format(12),
+        'credits 12.00',
+      );
+      expect(
+        currency('en', 'USD', symbol: 'credits').formatRange(1, 2),
+        'credits1.00 – credits2.00',
+      );
+      expect(
+        currency('en', 'CHF', symbol: 'c').formatRange(1, 2),
+        'c 1.00–2.00',
+      );
+      final parts = currency('ar-EG', 'EGP').formatToParts(-1);
+      expect(parts.first, (type: 'literal', value: '؜'));
+      expect(parts.last, (type: 'literal', value: '‏'));
+      expect(parts.where((p) => p.type == 'currency').single.value, 'ج.م.');
+    },
+  );
   test('grouping follows locale, rounded magnitude and compact defaults', () {
     String label(
       String locale,

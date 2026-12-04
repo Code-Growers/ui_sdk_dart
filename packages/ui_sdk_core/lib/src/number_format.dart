@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:intl/intl.dart';
 
 import 'number_precision.dart';
+import 'number_currency.dart';
 import 'number_range_label.dart';
 import 'number_range_data.dart' show numberGroupSizes;
 import 'number_format_platform.dart';
@@ -279,6 +280,36 @@ PlatformNumberFormat? _displayFormatter(
   final compactFormat = compact == null
       ? null
       : _compactFormatter(compact, formatter, locale, options, max);
+  if (!const bool.fromEnvironment('dart.library.js_interop') &&
+      options.style == NumberInputStyle.currency) {
+    final language = locale ?? formatter.locale;
+    final currency = CurrencyNumberSymbols(
+      language,
+      options.currency!.toUpperCase(),
+    );
+    final grouping = _groupingRules(language, options);
+    List<NumberFormatPart> magnitude(num value) {
+      if (!value.isFinite)
+        return [value.isNaN ? currency.nan : currency.infinity];
+      final text = formatter.format(value);
+      final digits = text.substring(
+        formatter.positivePrefix.length,
+        text.length - formatter.positiveSuffix.length,
+      );
+      return _digitParts(digits, formatter, grouping).toList();
+    }
+
+    return _CurrencyFormat(
+      language,
+      options.currencySymbol,
+      (value) => compactFormat != null && value.isFinite
+          ? compactFormat.magnitude(value)
+          : magnitude(value),
+      currency.template(1),
+      currency.template(-1),
+      specialTemplate: currency.template,
+    );
+  }
   // Browsers supply their own unit data, so only native builds need the CLDR tables.
   if (!const bool.fromEnvironment('dart.library.js_interop') &&
       options.style == NumberInputStyle.unit) {
@@ -337,7 +368,13 @@ _AffixedFormat _compactFormatter(
 }
 
 class _AffixedFormat implements PlatformNumberFormat {
-  _AffixedFormat(this.magnitude, this.positive, this.negative);
+  _AffixedFormat(
+    this.magnitude,
+    this.positive,
+    this.negative, {
+    this.specialTemplate,
+  });
+  final List<NumberFormatPart> Function(num)? specialTemplate;
   final List<NumberFormatPart> Function(num) magnitude;
   final List<NumberFormatPart> positive, negative;
 
@@ -352,7 +389,11 @@ class _AffixedFormat implements PlatformNumberFormat {
 
   @override
   List<NumberFormatPart> parts(num value) {
-    final template = value.isNegative ? negative : positive;
+    final template = !value.isFinite && specialTemplate != null
+        ? specialTemplate!(value)
+        : value.isNegative
+        ? negative
+        : positive;
     final start = template.indexWhere((p) => p.type == 'integer');
     final end = template.lastIndexWhere(
       (p) => p.type == 'integer' || p.type == 'fraction',
@@ -363,6 +404,47 @@ class _AffixedFormat implements PlatformNumberFormat {
       ...template.skip(end + 1),
     ];
   }
+}
+
+// A caller's currency symbol replaces each currency part after the locale
+// decides whether a range repeats the original symbol or shares it.
+class _CurrencyFormat extends _AffixedFormat {
+  _CurrencyFormat(
+    this.locale,
+    this.symbol,
+    super.magnitude,
+    super.positive,
+    super.negative, {
+    super.specialTemplate,
+  });
+  final String locale;
+  final String? symbol;
+
+  @override
+  List<NumberFormatPart> parts(num value) {
+    final raw = super.parts(value);
+    if (symbol == null) return raw;
+    return [
+      for (final part in raw)
+        part.type == 'currency' ? (type: part.type, value: symbol!) : part,
+    ];
+  }
+
+  @override
+  List<NumberRangeFormatPart> rangeParts(num start, num end) {
+    final raw = numberRangeParts(super.parts(start), super.parts(end), locale);
+    if (symbol == null) return raw;
+    return [
+      for (final part in raw)
+        part.type == 'currency'
+            ? (type: part.type, value: symbol!, source: part.source)
+            : part,
+    ];
+  }
+
+  @override
+  String range(num start, num end) =>
+      rangeParts(start, end).map((part) => part.value).join();
 }
 
 List<NumberFormatPart> _compactParts(

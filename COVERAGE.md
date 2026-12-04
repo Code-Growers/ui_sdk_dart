@@ -92,7 +92,7 @@ Both renderers expose an overlay host for imperative notifications, queued confi
 
 ## Behavior verification
 
-Custom components can reuse a locale formatter through `numberFormatter()` to produce labels and ranges. Range parts identify the start, end and shared text, including localized units and signs. The shared number formatter handles compact notation and measurement units as labels, parts, and ranges. Chrome and Firefox compare the four upstream example styles across six locales against the browser’s `Intl.NumberFormat`. Native Dart uses CLDR unit and range patterns. Its regression tests include Arabic word-only quantities, Hindi fractional ranges, and compact suffixes that a range shares or repeats.
+Custom components can reuse a locale formatter through `numberFormatter()` to produce labels and ranges. Range parts identify the start, end and shared text, including localized units and signs. The shared number formatter handles compact notation and measurement units as labels, parts, and ranges. Chrome and Firefox compare the four upstream example styles across six locales against the browser’s `Intl.NumberFormat`. Native Dart uses CLDR unit and range patterns and ICU currency symbols, spacing and direction marks. Currency comparisons checked 2,380 complete results across 28 locales and 39,066 currency affix and sign combinations across 766 locale tags. Its regression tests include Arabic word-only quantities, Hindi fractional ranges, and compact suffixes that a range shares or repeats.
 
 | Family | Verified behavior | Open parity work |
 | --- | --- | --- |

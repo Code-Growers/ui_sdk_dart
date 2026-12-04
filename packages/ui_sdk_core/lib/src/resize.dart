@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'canvas_viewport.dart';
 import 'change_request.dart';
 import 'controller.dart';
+import 'drag_pointer.dart';
 import 'move.dart';
 
 typedef ResizeBox = ({double x, double y, double width, double height});
@@ -366,7 +367,7 @@ class ResizeController with ControllerNotifications {
     final screenX = screen.x - press.origin.x,
         screenY = screen.y - press.origin.y;
     if (_draft == null) {
-      if (screenX.abs() < 3 && screenY.abs() < 3) return false;
+      if (!isDrag(screenX, screenY)) return false;
       _publish(ResizeDraft(press.key, press.handle, press.from));
       if (_press != press) return false;
     }

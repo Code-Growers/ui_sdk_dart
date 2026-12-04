@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'canvas_viewport.dart';
 import 'change_request.dart';
 import 'controller.dart';
+import 'drag_pointer.dart';
 import 'number_range.dart';
 import 'spans.dart';
 
@@ -361,8 +362,7 @@ class SpanDrag<T> {
   }) {
     if (!active) return false;
     if (!dragging &&
-        (point.x - origin.x).abs() < 3 &&
-        (point.y - origin.y).abs() < 3)
+        !isDrag(point.x - origin.x, point.y - origin.y))
       return false;
     final c = _owner;
     c._draft = this;

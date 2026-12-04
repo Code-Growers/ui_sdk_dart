@@ -1,3 +1,4 @@
+export 'src/drag_pointer.dart';
 export 'src/number_keys.dart';
 export 'src/number_scale.dart';
 export 'src/span_controller.dart';

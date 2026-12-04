@@ -1,6 +1,7 @@
 import 'canvas_viewport.dart';
 import 'change_request.dart';
 import 'controller.dart';
+import 'drag_pointer.dart';
 
 typedef SnapGuide = ({double x1, double y1, double x2, double y2});
 
@@ -201,7 +202,7 @@ class MoveController with ControllerNotifications {
     if (origin == null || key == null) return false;
     final dx = screen.x - origin.x, dy = screen.y - origin.y;
     if (_draft == null) {
-      if (dx.abs() < 3 && dy.abs() < 3) return false;
+      if (!isDrag(dx, dy)) return false;
       _publish(MoveDraft(_group(key), const MoveOffset(0, 0)));
     }
     final current = _draft;

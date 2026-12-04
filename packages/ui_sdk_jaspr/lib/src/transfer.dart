@@ -158,7 +158,7 @@ class _TransferState extends State<SdkTransferBoard> {
     if (key == null) return false;
     pointer = (x: e.viewportX, y: e.viewportY);
     if (preview == null) {
-      if ((pointer.x - origin.x).abs() < 3 && (pointer.y - origin.y).abs() < 3)
+      if (!isDrag(pointer.x - origin.x, pointer.y - origin.y))
         return false;
       final el = row(key);
       if (el == null || !c.grab(key, pointer: true)) return false;

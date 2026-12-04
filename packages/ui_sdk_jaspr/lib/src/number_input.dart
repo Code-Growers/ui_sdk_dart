@@ -412,7 +412,7 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
       x = e.viewportX;
       y = e.viewportY;
     }
-    dragged |= locked || (x - originX).abs() >= 3 || (y - originY).abs() >= 3;
+    dragged |= locked || isDrag(x - originX, y - originY);
     if (dragged && e.pointerType == 'mouse' && !requested) {
       requested = true;
       requestLock(handle!, active);

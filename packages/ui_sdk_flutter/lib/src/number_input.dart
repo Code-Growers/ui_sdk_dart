@@ -486,7 +486,7 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
       onPointerMove: (e) {
         if (e.pointer != pointer) return;
         final offset = e.position - origin;
-        dragged |= offset.dx.abs() >= 3 || offset.dy.abs() >= 3;
+        dragged |= isDrag(offset.dx, offset.dy);
         session?.move(
           widget.vertical ? -e.delta.dy : e.delta.dx,
           size: HardwareKeyboard.instance.isShiftPressed

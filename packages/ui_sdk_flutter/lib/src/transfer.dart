@@ -145,7 +145,7 @@ class _TransferState extends State<SdkTransferBoard> {
     pointer = event.position;
     if (!started) {
       final delta = pointer - origin;
-      if (delta.dx.abs() < 3 && delta.dy.abs() < 3) return false;
+      if (!isDrag(delta.dx, delta.dy)) return false;
       if (!c.grab(key, pointer: true)) return false;
       started = true;
       preview = bindDragPreview(rows[key]!.boundary.currentContext!, (

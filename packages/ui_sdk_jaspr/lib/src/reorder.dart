@@ -213,7 +213,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
     if (key == null) return false;
     pointer = (x: e.viewportX, y: e.viewportY);
     if (!started) {
-      if ((pointer.x - origin.x).abs() < 3 && (pointer.y - origin.y).abs() < 3)
+      if (!isDrag(pointer.x - origin.x, pointer.y - origin.y))
         return false;
       final node = row(key);
       if (node == null || !c.grab(key, pointer: true)) return false;

@@ -204,7 +204,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
     pointer = event.position;
     if (!started) {
       final delta = pointer - origin;
-      if (delta.dx.abs() < 3 && delta.dy.abs() < 3) return false;
+      if (!isDrag(delta.dx, delta.dy)) return false;
       if (!c.grab(key, pointer: true)) return false;
       started = true;
       if (widget.preview) {

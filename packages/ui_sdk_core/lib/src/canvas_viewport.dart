@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'change_request.dart';
 import 'controller.dart';
+import 'drag_pointer.dart';
 
 typedef CanvasPoint = ({double x, double y});
 typedef CanvasRect = ({double left, double top, double right, double bottom});
@@ -281,7 +282,7 @@ class CanvasViewportGesture {
     _pointers[id] = point;
     final center = _center;
     final dx = center.x - _startCenter.x, dy = center.y - _startCenter.y;
-    _dragged |= _pointers.length > 1 || dx.abs() >= 3 || dy.abs() >= 3;
+    _dragged |= _pointers.length > 1 || isDrag(dx, dy);
     if (_pointers.length > 1 && _startDistance > 0) {
       final zoom = (_startView.zoom * _distance / _startDistance)
           .clamp(controller.minZoom, controller.maxZoom)

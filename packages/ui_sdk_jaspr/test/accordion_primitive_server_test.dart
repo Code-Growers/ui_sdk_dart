@@ -22,6 +22,7 @@ void main() {
                 builder: (_) => SdkPrimitivePart(
                   slot: 'trigger',
                   builder: (props) {
+                    expect(elements(instance.context, 'item'), isEmpty);
                     final key = props['value'] as String;
                     final trigger = instance.parts.trigger.resolve(
                       AccordionTriggerProps(key),

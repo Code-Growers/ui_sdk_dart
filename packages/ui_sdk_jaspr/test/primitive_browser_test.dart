@@ -25,6 +25,149 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'elements orders large collections of bound leaves after their containers move',
+    (tester) async {
+      late PrimitiveContext<AccordionOptions, List<String>> owner;
+      tester.pumpComponent(
+        SdkPrimitive(
+          definition: accordionPrimitive,
+          options: const AccordionOptions.declarative(),
+          builder: (instance) {
+            owner = instance.context;
+            return Component.element(
+              tag: 'main',
+              id: 'groups',
+              children: [
+                for (var group = 0; group < 3; group++)
+                  Component.element(
+                    tag: 'section',
+                    id: 'block-$group',
+                    children: [
+                      for (var row = 0; row < 12; row++)
+                        SdkDomPart(
+                          slot: 'item',
+                          tag: 'div',
+                          attributes: {'value': '$group-$row'},
+                        ),
+                    ],
+                  ),
+              ],
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      final root = web.document.getElementById('groups')!;
+      root.insertBefore(
+        web.document.getElementById('block-2')!,
+        root.firstElementChild,
+      );
+      expect(elements(owner, 'item').map((part) => part.key), [
+        for (final group in [2, 0, 1])
+          for (var row = 0; row < 12; row++) '$group-$row',
+      ]);
+    },
+  );
+
+  testClient(
+    'elements returns live connected parts in DOM order within one primitive',
+    (tester) async {
+      late PrimitiveContext<AccordionOptions, List<String>> owner;
+      late void Function(void Function()) update;
+      var disabled = false, mounted = true;
+      final options = const AccordionOptions.declarative();
+      Component row(String key) => SdkPrimitivePart(
+        slot: 'item',
+        properties: {'value': key, 'disabled': disabled},
+        builder: (_) => SdkDomPart(
+          slot: 'item',
+          tag: 'section',
+          id: 'row-$key',
+          children: [
+            SdkDomPart(slot: 'trigger', tag: 'button', id: 'press-$key'),
+          ],
+        ),
+      );
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return Component.element(
+              tag: 'main',
+              children: [
+                const Component.element(tag: 'div', id: 'remote-rows'),
+                if (mounted)
+                  SdkPrimitive(
+                    definition: accordionPrimitive,
+                    options: options,
+                    builder: (instance) {
+                      owner = instance.context;
+                      return Component.element(
+                        tag: 'div',
+                        id: 'rows',
+                        children: [
+                          row('a'),
+                          row('b'),
+                          SdkPrimitivePart(
+                            slot: 'item',
+                            properties: {
+                              'value': 'ported',
+                              'disabled': disabled,
+                            },
+                            builder: (_) => SdkPortal(
+                              container: '#remote-rows',
+                              child: const SdkDomPart(
+                                slot: 'item',
+                                tag: 'section',
+                                id: 'row-ported',
+                                children: [
+                                  SdkDomPart(slot: 'trigger', tag: 'button'),
+                                ],
+                              ),
+                            ),
+                          ),
+                          SdkPrimitive(
+                            definition: accordionPrimitive,
+                            options: options,
+                            builder: (_) => row('nested'),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+              ],
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      List<String> keys(String slot) =>
+          elements(owner, slot).map((part) => part.key).toList();
+      expect(keys('item'), ['ported', 'a', 'b']);
+      expect(keys('trigger'), ['ported', 'a', 'b']);
+      expect(elements(owner, 'item').first.el.id, 'row-ported');
+      expect(elements(owner, 'item').first.props['disabled'], false);
+      update(() => disabled = true);
+      await pumpEventQueue();
+      expect(elements(owner, 'item').last.props['disabled'], true);
+      final rows = web.document.getElementById('rows')!;
+      final a = web.document.getElementById('row-a')!,
+          b = web.document.getElementById('row-b')!;
+      rows.insertBefore(b, a);
+      expect(keys('item'), ['ported', 'b', 'a']);
+      b.remove();
+      try {
+        expect(keys('trigger'), ['ported', 'a']);
+      } finally {
+        rows.insertBefore(b, a);
+      }
+      update(() => mounted = false);
+      await pumpEventQueue();
+      expect(keys('item'), isEmpty);
+    },
+  );
+
+  testClient(
     'composed accordion items register inherited values across edits and removal',
     (tester) async {
       bool visible = true, disabled = true;

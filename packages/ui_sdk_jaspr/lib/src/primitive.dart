@@ -15,6 +15,8 @@ import 'observation_names.dart'
         observationSecret,
         primitiveObservationName;
 
+part 'primitive_elements.dart';
+
 class SdkObservationScope extends InheritedComponent {
   const SdkObservationScope({
     super.key,
@@ -93,7 +95,10 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       offLimits: component.offLimits,
       confirm: component.confirm,
     );
-    if (kIsWeb) instance.resolveRenderedLabel = renderedLabel;
+    if (kIsWeb) {
+      instance.resolveRenderedLabel = renderedLabel;
+      _elementReaders[instance.context] = _elements;
+    }
     if (context.binding.isClient) {
       instance.context.addListener(refresh);
     } else {
@@ -152,6 +157,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   }
 
   void detach() {
+    if (kIsWeb) _elementReaders[instance.context] = null;
     instance.context.removeListener(refresh);
     instance.dispose();
   }
@@ -251,6 +257,7 @@ class SdkPrimitivePart extends StatefulComponent {
 }
 
 class _PrimitivePartState extends State<SdkPrimitivePart> {
+  PrimitivePartProps? renderedProps;
   MountedPrimitivePart? mountedPart;
   MountedPrimitivePart Function(String)? owner;
   @override
@@ -269,7 +276,7 @@ class _PrimitivePartState extends State<SdkPrimitivePart> {
       owner = scope.mountPart;
       mountedPart = scope.mountPart(component.slot);
     }
-    final resolved = mountedPart!.update(
+    final resolved = renderedProps = mountedPart!.update(
       component.attributes,
       component.properties,
       scope.ancestors,

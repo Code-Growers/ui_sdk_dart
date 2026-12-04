@@ -175,7 +175,7 @@ class AccordionApi {
         if (old != null) unbind();
         _controller =
             options.controller ?? _OwnedAccordionController(this, options);
-        detachForm = controller.bindFormDisabled(() => _disabled);
+        detachForm = controller.bindFormDisabled(() => disabled);
         _controller._itemSources.add(_items);
         if (_items.isNotEmpty) _controller._itemsChanged();
         detach = _context.listenTo(controller, _sync);
@@ -202,6 +202,7 @@ class AccordionApi {
     _context.onOptions(bind);
     _context.onDispose(() {
       unbind();
+      renderedChoices = null;
       for (final items in _items.values) {
         for (final binding in items) {
           binding._owner = null;
@@ -258,7 +259,7 @@ class AccordionApi {
     Object? event,
   }) =>
       _context.mounted &&
-      !_disabled &&
+      !disabled &&
       controller.openAll(reason: reason, event: event);
 
   bool closeAll({
@@ -266,7 +267,7 @@ class AccordionApi {
     Object? event,
   }) =>
       _context.mounted &&
-      !_disabled &&
+      !disabled &&
       controller.closeAll(reason: reason, event: event);
 
   PrimitivePartBinding _bindItem(Map<String, Object?> props) {
@@ -293,7 +294,7 @@ class AccordionApi {
   }
 
   bool _formDisabled = false;
-  bool get _disabled =>
+  bool get disabled =>
       _formDisabled || _context.options.disabled || controller.disabled;
 
   /// Updates the inherited state of the rendered root when its fieldset changes.
@@ -320,7 +321,7 @@ class AccordionApi {
 
   AccordionItemState _item(String key) => (
     open: controller.isOpen(key),
-    disabled: _disabled || controller.isDisabled(key),
+    disabled: disabled || controller.isDisabled(key),
     index: controller._orderedItems.toList().indexOf(key),
   );
 
@@ -367,7 +368,7 @@ class AccordionApi {
       press: ([event]) =>
           _context.mounted &&
           !props.disabled &&
-          !_disabled &&
+          !disabled &&
           !controller.isDisabled(key) &&
           controller.toggle(
             key,
@@ -405,17 +406,21 @@ class AccordionApi {
     );
   }
 
+  /// Reads the current trigger labels and availability from the mounted view.
+  Iterable<AgentItem> Function()? renderedChoices;
+
   Iterable<AgentItem> _choices() =>
       _context.options.choices?.call() ??
+      renderedChoices?.call() ??
       controller._orderedItems.map(
         (key) => AgentItem(
           key,
           key,
-          disabled: _disabled || controller.isDisabled(key),
+          disabled: disabled || controller.isDisabled(key),
         ),
       );
 
-  Map<String, AgentMethod> _actions() => _disabled
+  Map<String, AgentMethod> _actions() => disabled
       ? const {}
       : {
           ...controller.observationActions(choices: _choices),
@@ -464,7 +469,7 @@ final accordionPrimitive =
           (_) => (
             value: context.state,
             multiple: api.controller.multiple,
-            disabled: api._disabled,
+            disabled: api.disabled,
           ),
         ),
         item: PrimitiveSlot<String, AccordionItemState>(api._item),

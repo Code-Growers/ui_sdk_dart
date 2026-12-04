@@ -28,6 +28,16 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
 
     void focusFirst() => elements(owner, 'trigger').firstOrNull?.el.focus();
     var controller = api.controller;
+    api.renderedChoices = () => observedAccordionTriggers(
+      controller,
+      elements(owner, 'trigger').map(
+        (part) => (
+          key: part.key,
+          el: part.el,
+          disabled: part.props['disabled'] == true || api.disabled,
+        ),
+      ),
+    );
     var order = <String>[];
     late final web.MutationObserver observer;
     var notifyPending = false;

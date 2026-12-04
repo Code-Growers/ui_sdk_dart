@@ -25,6 +25,75 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'custom Accordion actions resolve live visible trigger labels and availability',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final sections = AccordionController([
+        'a',
+        'b',
+        'c',
+        'd',
+        'unmounted',
+      ], multiple: true);
+      tester.pumpComponent(
+        SdkPrimitive(
+          definition: accordionPrimitive,
+          options: AccordionOptions(controller: sections),
+          observer: registry,
+          observationLabel: 'Help',
+          builder: (_) => Component.element(
+            tag: 'section',
+            id: 'help-root',
+            children: [
+              for (final (key, name) in [
+                ('a', 'Billing'),
+                ('b', 'Help desk'),
+                ('c', 'Returns'),
+                ('d', 'Private'),
+              ])
+                SdkPrimitivePart(
+                  slot: 'trigger',
+                  properties: {'value': key, 'disabled': key == 'c'},
+                  builder: (_) => SdkDomPart(
+                    slot: 'trigger',
+                    tag: 'button',
+                    id: 'press-$key',
+                    attributes: {if (key == 'd') 'data-agent-secret': ''},
+                    children: [Component.text(name)],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      web.Element node(String id) => web.document.getElementById(id)!;
+      final b = node('press-b');
+      node('help-root').insertBefore(b, node('press-a'));
+      final items = registry.query(within: 'Help').single.items;
+      expect(items.map((item) => item.label), [
+        'Help desk',
+        'Billing',
+        'Returns',
+      ]);
+      expect(items.last.disabled, true);
+      Future<AgentStatus> act(String method, List<Object?> args) async =>
+          (await registry.act([AgentStep('Help', method, args)])).status;
+      expect(await act('open', ['Returns']), AgentStatus.refused);
+      expect(await act('open', ['unmounted']), AgentStatus.refused);
+      b.setAttribute('aria-label', 'Billing');
+      expect(await act('open', ['Billing']), AgentStatus.refused);
+      b.setAttribute('hidden', '');
+      expect(await act('open', ['Billing']), AgentStatus.completed);
+      expect(sections.value, ['a']);
+      b.removeAttribute('hidden');
+      b.setAttribute('aria-label', 'Support');
+      expect(await act('openAll', []), AgentStatus.completed);
+      expect(sections.value, ['a', 'b']);
+    },
+  );
+
+  testClient(
     'custom Accordion follows the fieldsets around its portalled root',
     (tester) async {
       final sections = AccordionController(['a'], multiple: true);

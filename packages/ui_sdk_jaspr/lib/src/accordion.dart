@@ -1,10 +1,6 @@
-import 'dom_observation.dart'
-    show
-        observationRootName,
-        nativeObservationSections,
-        nativeAccessibleName,
-        visibleObservationChoice,
-        disabledObservationChoice;
+import 'accordion_observation.dart';
+import 'observation_names.dart'
+    show observationRootName, nativeObservationSections;
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -218,19 +214,18 @@ class _AccordionState extends State<SdkAccordion>
       }
       return;
     }
-    for (final (value, trigger) in triggersInOrder()) {
-      if (!visibleObservationChoice(trigger)) continue;
-      final label = nativeAccessibleName(trigger);
-      yield AgentItem(
-        value,
-        label.isEmpty ? value : label,
-        disabled:
-            controller.isDisabled(value) ||
-            trigger.hasAttribute('data-disabled') ||
-            trigger.matches(':disabled') ||
-            controller.canToggle(value) && disabledObservationChoice(trigger),
-      );
-    }
+    yield* observedAccordionTriggers(
+      controller,
+      triggersInOrder().map(
+        (entry) => (
+          key: entry.$1,
+          el: entry.$2,
+          disabled:
+              fieldsetDisabled ||
+              component.triggerDisabled?.call(entry.$1) == true,
+        ),
+      ),
+    );
   }
 
   @override

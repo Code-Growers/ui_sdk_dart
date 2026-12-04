@@ -637,6 +637,55 @@ void main() {
     },
   );
   testClient(
+    'controlled accordion search completes at once and later items animate',
+    (tester) async {
+      final completions = <String>[];
+      final css = web.HTMLStyleElement()
+        ..textContent =
+            '@keyframes slow-section {from{opacity:0}to{opacity:1}} [data-slot="accordion-panel"][data-open]{animation:slow-section 30s linear}';
+      web.document.head!.append(css);
+      addTearDown(() => css.remove());
+      late AccordionController sections;
+      tester.pumpComponent(
+        Builder(
+          builder: (context) {
+            sections = AccordionController(
+              ['a', 'b'],
+              multiple: true,
+              controlled: true,
+              onChange: (change) => context.binding.addPostFrameCallback(
+                () => sections.syncValue(change.value),
+              ),
+            );
+            return SdkAccordion(
+              id: 'controlled',
+              controller: sections,
+              hiddenUntilFound: true,
+              triggerBuilder: (key, _) => .text(key),
+              panelBuilder: (key) => .text('Contents $key'),
+              onItemChangeComplete: (key, open) =>
+                  completions.add('$key:$open'),
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      final a = web.document.getElementById('controlled-a-panel')!;
+      a.dispatchEvent(web.Event('beforematch'));
+      await waitUntil(() => a.hasAttribute('data-open'));
+      await pumpEventQueue();
+      expect(completions, ['a:true']);
+      sections.syncValue(['a', 'b']);
+      final b = web.document.getElementById('controlled-b-panel')!;
+      await waitUntil(() => b.getAnimations().toDart.isNotEmpty);
+      expect(completions, ['a:true']);
+      b.getAnimations().toDart.single.finish();
+      await waitUntil(() => completions.length == 2);
+      expect(completions, ['a:true', 'b:true']);
+    },
+  );
+
+  testClient(
     'a controlled panel skips motion when its owner accepts a search on the next render',
     (tester) async {
       final completions = <bool>[];

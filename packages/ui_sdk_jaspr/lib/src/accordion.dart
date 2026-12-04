@@ -116,6 +116,7 @@ class _AccordionState extends State<SdkAccordion>
           slot: 'accordion-panel',
           animateOnToggle: true,
           open: open,
+          opening: controller.opening(value),
           keepMounted: keepMounted,
           hiddenUntilFound: find,
           attributes: {
@@ -132,8 +133,10 @@ class _AccordionState extends State<SdkAccordion>
               event: event,
             ),
           ),
-          onComplete: (open) =>
-              component.onItemChangeComplete?.call(value, open),
+          onComplete: (open) {
+            controller.settled(value, open);
+            component.onItemChangeComplete?.call(value, open);
+          },
           triggerBuilder: (present) => div(
             attributes: {
               ...state,

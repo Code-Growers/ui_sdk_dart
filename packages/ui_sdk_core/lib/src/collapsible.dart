@@ -1,6 +1,9 @@
 import 'change_source.dart';
 import 'controller.dart';
 import 'primitive.dart';
+import 'panel_opening.dart';
+
+export 'panel_opening.dart' show PanelOpening;
 
 enum DisclosureReason { triggerPress, findInPage, imperative }
 
@@ -13,9 +16,6 @@ class CollapsibleChange extends ValueChange<bool, DisclosureReason> {
   final Object? event;
   final ChangeSource source;
 }
-
-/// Mount skips entrance keyframes. A search match opens immediately.
-enum PanelOpening { mount, instant, animate }
 
 class CollapsiblePanelProps {
   const CollapsiblePanelProps({
@@ -77,17 +77,10 @@ class CollapsibleApi {
     }
 
     _context.watch((open) => open, (open) {
-      final recent = _requestTime?.elapsedMilliseconds;
-      final matched =
-          recent != null &&
-          recent < 100 &&
-          _reason == DisclosureReason.findInPage;
-      _opening = !open
-          ? PanelOpening.mount
-          : matched
-          ? PanelOpening.instant
-          : PanelOpening.animate;
-      _requestTime = null;
+      _opening = open
+          ? _request?.opening ?? PanelOpening.animate
+          : PanelOpening.mount;
+      _request = null;
       _exiting = !open && _panels > 0;
     });
     bind(_context.options);
@@ -99,8 +92,7 @@ class CollapsibleApi {
   int _panels = 0;
   bool _registered = false, _exiting = false;
   PanelOpening _opening = PanelOpening.mount;
-  DisclosureReason? _reason;
-  Stopwatch? _requestTime;
+  PanelOpeningRequest? _request;
 
   /// Call when an authored panel mounts and use the returned cleanup on removal.
   void Function() registerPanel() {
@@ -141,8 +133,9 @@ class CollapsibleApi {
   }) {
     final options = _context.options;
     if (!_context.mounted || next == isOpen) return false;
-    _reason = reason;
-    final request = _requestTime = Stopwatch()..start();
+    final request = _request = PanelOpeningRequest(
+      findInPage: reason == DisclosureReason.findInPage,
+    );
     final details = CollapsibleChange(next, reason, event: event);
     final changed = withChangeSource(
       details.source,
@@ -152,7 +145,7 @@ class CollapsibleApi {
         onChange: options.onChange,
       ),
     );
-    if (!changed && identical(_requestTime, request)) _requestTime = null;
+    if (!changed && identical(_request, request)) _request = null;
     return changed;
   }
 

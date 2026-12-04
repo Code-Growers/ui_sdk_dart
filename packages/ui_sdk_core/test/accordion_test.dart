@@ -93,6 +93,41 @@ void main() {
       expect(c.value, isEmpty);
     },
   );
+  test(
+    'controlled search opening is per item and expires after an ignored request',
+    () async {
+      bool veto = false;
+      final c = AccordionController(
+        ['a', 'b'],
+        multiple: true,
+        controlled: true,
+        onChange: (change) {
+          if (veto) change.cancel();
+        },
+      );
+      expect(c.opening('a'), PanelOpening.mount);
+      c.open('a', reason: AccordionReason.findInPage);
+      c.syncValue([]);
+      c.syncValue(['a']);
+      expect(c.opening('a'), PanelOpening.instant);
+      c.syncValue(['a', 'b']);
+      expect(c.opening('b'), PanelOpening.animate);
+      expect(c.opening('a'), PanelOpening.instant);
+      c.settled('a', true);
+      expect(c.opening('a'), PanelOpening.mount);
+      c.syncValue([]);
+      veto = true;
+      expect(c.open('b', reason: AccordionReason.findInPage), isFalse);
+      c.syncValue(['b']);
+      expect(c.opening('b'), PanelOpening.animate);
+      c.syncValue([]);
+      veto = false;
+      c.open('a', reason: AccordionReason.findInPage);
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      c.syncValue(['a']);
+      expect(c.opening('a'), PanelOpening.animate);
+    },
+  );
   test('single expansion can require a section to stay open', () {
     final c = AccordionController(['one', 'two'], collapsible: false);
     expect(c.open('one'), isTrue);

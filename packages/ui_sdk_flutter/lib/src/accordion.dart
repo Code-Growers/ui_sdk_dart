@@ -97,7 +97,10 @@ class _AccordionState extends State<SdkAccordion> {
               widget.keepItemMounted?.call(value) ?? widget.keepMounted,
           duration: widget.duration,
           focusTrigger: () => focusItem(value),
-          onComplete: (open) => widget.onItemChangeComplete?.call(value, open),
+          onComplete: (open) {
+            controller.settled(value, open);
+            widget.onItemChangeComplete?.call(value, open);
+          },
           builder: (_) => widget.panelBuilder(value),
         ),
       ],

@@ -3,6 +3,7 @@ import 'change_request.dart';
 import 'change_source.dart';
 import 'controller.dart';
 import 'observation.dart';
+import 'panel_opening.dart';
 
 enum AccordionReason { triggerPress, findInPage, imperative }
 
@@ -57,9 +58,30 @@ class AccordionController with ControllerNotifications {
   final void Function(String value, AccordionChange<bool> event)? onItemChange;
   final _changeRequest = ChangeRequest();
 
+  final _opening = <String, PanelOpening>{};
+  PanelOpeningRequest? _request;
+  PanelOpening opening(String item) => _opening[item] ?? PanelOpening.mount;
+  void settled(String item, bool open) {
+    if (isOpen(item) == open) _opening.remove(item);
+  }
+
+  bool _sameValue(List<String> next) =>
+      next.length == _value.length &&
+      next.indexed.every((entry) => entry.$2 == _value[entry.$1]);
+
   void syncValue(Iterable<String> requested) {
     final next = _normalize(requested);
     _changeRequest.sync(() {
+      if (!_sameValue(next)) {
+        final remaining = next.toSet();
+        final added = remaining.difference(_value.toSet());
+        final opening = _request?.opening ?? PanelOpening.animate;
+        _request = null;
+        _opening.removeWhere((key, _) => !remaining.contains(key));
+        for (final key in added) {
+          _opening[key] = opening;
+        }
+      }
       _value = next;
       notifyListeners();
     });
@@ -84,9 +106,7 @@ class AccordionController with ControllerNotifications {
     Object? event,
   }) {
     final next = _normalize(requested);
-    if (next.length == _value.length &&
-        Iterable<int>.generate(next.length).every((i) => next[i] == _value[i]))
-      return false;
+    if (_sameValue(next)) return false;
     final change = AccordionChange(next, reason, event: event);
     return withChangeSource(
       change.source,
@@ -99,7 +119,11 @@ class AccordionController with ControllerNotifications {
             onItemChange?.call(key, itemChange);
             if (itemChange.cancelled) return false;
           }
+          _request = PanelOpeningRequest(
+            findInPage: reason == AccordionReason.findInPage,
+          );
           onChange?.call(change);
+          if (change.cancelled) _request = null;
           return !change.cancelled;
         },
         () {

@@ -72,8 +72,9 @@ class AccordionController with ControllerNotifications {
   Iterable<String> get _orderedItems {
     for (final order
         in _focusHandlers.values.map((entry) => entry.order).nonNulls) {
-      final mounted = order().toSet();
-      if (mounted.isNotEmpty) return mounted..addAll(items);
+      final registered = items.toSet();
+      final mounted = order().where(registered.contains).toSet();
+      if (mounted.isNotEmpty) return mounted..addAll(registered);
     }
     return items;
   }

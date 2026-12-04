@@ -28,7 +28,60 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
 
     void focusFirst() => elements(owner, 'trigger').firstOrNull?.el.focus();
     var controller = api.controller;
-    void attach() => controller.addFocusHandler(focus, focusFirst: focusFirst);
+    var order = <String>[];
+    late final web.MutationObserver observer;
+    var notifyPending = false;
+    void sync() {
+      if (!owner.mounted) return;
+      final entries = elements(owner, 'item');
+      final next = entries.map((entry) => entry.key).toList();
+      // Watch moves of items and their containers, including portal ancestors.
+      final parents = <web.Node>{};
+      void watchParents(web.Node? node) {
+        while (node != null && parents.add(node)) {
+          node =
+              node.parentNode ??
+              (node.isA<web.ShadowRoot>()
+                  ? (node as web.ShadowRoot).host
+                  : null);
+        }
+      }
+
+      final root = (context as Element).slot.target?.renderObject.node;
+      observer.disconnect();
+      if (root != null) {
+        observer.observe(
+          root,
+          web.MutationObserverInit(childList: true, subtree: true),
+        );
+        watchParents(root.parentNode);
+      }
+      for (final entry in entries) {
+        watchParents(entry.el.parentNode);
+      }
+      parents.remove(root);
+      for (final parent in parents) {
+        observer.observe(parent, web.MutationObserverInit(childList: true));
+      }
+      if (next.length == order.length &&
+          next.indexed.every((entry) => order[entry.$1] == entry.$2))
+        return;
+      order = next;
+      if (notifyPending) return;
+      notifyPending = true;
+      scheduleMicrotask(() {
+        notifyPending = false;
+        if (owner.mounted) owner.notifyListeners();
+      });
+    }
+
+    observer = web.MutationObserver(sync.toJS);
+    syncRenderedOrder = sync;
+    void attach() => controller.addFocusHandler(
+      focus,
+      focusFirst: focusFirst,
+      itemOrder: () => order,
+    );
     attach();
     owner.onOptions((_) {
       if (identical(controller, api.controller)) return;
@@ -36,7 +89,10 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       controller = api.controller;
       attach();
     });
-    owner.onDispose(() => controller.removeFocusHandler(focus));
+    owner.onDispose(() {
+      observer.disconnect();
+      controller.removeFocusHandler(focus);
+    });
   }
 
   List<BoundDomPart> _elements(String slot) {

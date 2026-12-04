@@ -25,6 +25,69 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'custom item indexes and bulk opening follow DOM moves across portals',
+    (tester) async {
+      final controller = AccordionController(['unmounted'], multiple: true);
+      tester.pumpComponent(
+        Component.element(
+          tag: 'main',
+          id: 'list',
+          children: [
+            const Component.element(tag: 'div', id: 'portal'),
+            SdkPrimitive(
+              definition: accordionPrimitive,
+              options: AccordionOptions(controller: controller),
+              builder: (instance) {
+                Component row(String key) => SdkPrimitivePart(
+                  slot: 'item',
+                  properties: {'value': key, 'disabled': key == 'locked'},
+                  builder: (_) => SdkDomPart(
+                    slot: 'item',
+                    tag: 'section',
+                    id: 'row-$key',
+                    attributes: {
+                      'data-index': '${instance.parts.item.resolve(key).index}',
+                    },
+                  ),
+                );
+                return Component.element(
+                  tag: 'div',
+                  id: 'local',
+                  children: [
+                    row('a'),
+                    row('locked'),
+                    row('b'),
+                    SdkPortal(container: '#portal', child: row('ported')),
+                    const SdkDomPart(
+                      slot: 'item',
+                      tag: 'div',
+                      attributes: {'value': 'unregistered'},
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      web.Element node(String id) => web.document.getElementById(id)!;
+      String? index(String key) => node('row-$key').getAttribute('data-index');
+      expect(index('ported'), '0');
+      expect(index('b'), '3');
+      controller.open('a');
+      node('local').insertBefore(node('row-b'), node('row-a'));
+      node('list').appendChild(node('portal'));
+      await pumpEventQueue();
+      expect(index('b'), '0');
+      expect(index('a'), '1');
+      expect(index('ported'), '3');
+      expect(controller.openAll(), true);
+      expect(controller.value, ['a', 'b', 'ported', 'unmounted']);
+    },
+  );
+
+  testClient(
     'authored accordion focuses connected triggers in document order',
     (tester) async {
       final initial = AccordionController(['absent', 'a', 'b']);

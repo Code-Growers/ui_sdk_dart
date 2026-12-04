@@ -243,4 +243,119 @@ void main() {
     expect(exits, 2);
     expect(locked, isNull);
   });
+  testClient(
+    'one session rejects secondary presses and cancels a stale primary drag once',
+    (tester) async {
+      tester.pumpComponent(div(id: 'surface', []));
+      await pumpEventQueue();
+      final root = web.document.getElementById('surface') as web.HTMLElement;
+      final session = PointerDragSession(), ends = <(web.PointerEvent, bool)>[];
+      final moves = <PointerSample>[];
+      bool start(
+        web.PointerEvent e, {
+        bool Function(web.PointerEvent)? onStart,
+      }) => session.start(
+        root,
+        e,
+        onMove: moves.add,
+        onStart: onStart,
+        onEnd: (event, cancelled) => ends.add((event, cancelled)),
+      );
+      final down = pointer('pointerdown', 0), next = pointer('pointerdown', 5);
+      expect(start(down), true);
+      expect(start(down), false);
+      for (final blocked in [
+        web.PointerEvent(
+          'pointerdown',
+          web.PointerEventInit(pointerType: 'touch', isPrimary: false),
+        ),
+        web.PointerEvent(
+          'pointerdown',
+          web.PointerEventInit(pointerType: 'touch', isPrimary: true),
+        ),
+        web.PointerEvent(
+          'pointerdown',
+          web.PointerEventInit(button: 2, pointerType: 'mouse'),
+        ),
+        pointer('pointerdown', 0)..preventDefault(),
+      ]) {
+        expect(start(blocked), false);
+      }
+      expect(ends, isEmpty);
+      web.document.dispatchEvent(pointer('pointermove', 7));
+      expect(start(next), true);
+      expect(ends, [(down, true)]);
+      expect(moves, isEmpty);
+      session.cancel();
+      session.cancel();
+      expect(ends, [(down, true), (next, true)]);
+      expect(start(down, onStart: (_) => false), true);
+      web.document.dispatchEvent(pointer('pointermove', 6));
+      expect(start(next), true);
+      final up = pointer('pointerup', 5);
+      web.document.dispatchEvent(up);
+      expect(ends.last, (up, false));
+      expect(ends.length, 3);
+    },
+  );
+
+  testClient(
+    'a deferred drag can tap, yield to scrolling, or take ownership on movement',
+    (tester) async {
+      tester.pumpComponent(div(id: 'surface', []));
+      await pumpEventQueue();
+      final root = web.document.getElementById('surface') as web.HTMLElement;
+      final session = PointerDragSession(),
+          ends = <bool>[],
+          moves = <PointerSample>[];
+      var taps = 0;
+      web.PointerEvent begin() {
+        final down = pointer('pointerdown', 0);
+        expect(
+          session.startOnMove(
+            root,
+            down,
+            pick: (e) => e.clientX < 0
+                ? false
+                : e.clientX < 4
+                ? null
+                : true,
+            onTap: (_) => taps++,
+            onMove: moves.add,
+            onEnd: (_, c) => ends.add(c),
+          ),
+          true,
+        );
+        return down;
+      }
+
+      void send(String type, double x) =>
+          web.document.dispatchEvent(pointer(type, x));
+      begin();
+      send('pointermove', 2);
+      send('pointerup', 2);
+      expect(taps, 1);
+      expect(root.dispatchEvent(pointer('click', 2)), true);
+      begin();
+      send('pointermove', -8);
+      send('pointerup', -8);
+      begin();
+      send('pointercancel', 0);
+      begin();
+      session.cancel();
+      send('pointerup', 0);
+      expect(taps, 1);
+      expect(ends, isEmpty);
+      final down = begin();
+      expect(isDragPress(down), false);
+      send('pointermove', 6);
+      expect(isDragPress(down), true);
+      send('pointermove', 7);
+      send('pointerup', 7);
+      expect(moves.single.movementX, 1);
+      expect(ends, [false]);
+      expect(root.dispatchEvent(pointer('click', 7)), false);
+      expect(root.dispatchEvent(pointer('click', 7)), true);
+    },
+  );
 }

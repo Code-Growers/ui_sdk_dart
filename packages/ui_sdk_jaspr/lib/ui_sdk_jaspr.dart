@@ -1,4 +1,6 @@
 export 'src/drag_pointer.dart';
+export 'src/drag_press.dart' show isDragPress;
+export 'src/pointer_drag_session.dart';
 export 'src/spans.dart' show SdkSpanBoard, SdkSpanHandle;
 export 'src/area.dart' show SdkArea;
 export 'src/swipe_actions.dart' show SdkSwipeRow;

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'drag_press.dart';
+
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -75,7 +77,7 @@ class DomDragSession {
   final void Function(bool cancelled) end;
   final _click = DragClickGuard();
   int? _pointer;
-  String? _kind;
+  final _owner = DragPressOwner();
   bool _dragged = false;
   web.Event? _endEvent;
 
@@ -83,13 +85,9 @@ class DomDragSession {
   web.Event? get endEvent => _endEvent;
 
   bool start(web.PointerEvent e, bool Function() begin) {
-    if (e.defaultPrevented ||
-        e.button != 0 ||
-        (!e.isPrimary && e.pointerType != 'mouse' && e.pointerType.isNotEmpty))
-      return false;
-    if (_pointer != null && _kind == e.pointerType) cancel();
-    if (_pointer != null || !begin()) return false;
-    _kind = e.pointerType;
+    if (!_owner.accepts(e) || !begin()) return false;
+    _owner.claim(e, cancel);
+    markDragPress(e);
     _pointer = e.pointerId;
     _dragged = false;
     web.document.addEventListener('pointermove', _move);
@@ -124,7 +122,7 @@ class DomDragSession {
 
   void _finish(bool cancelled, [web.Event? event]) {
     _pointer = null;
-    _kind = null;
+    _owner.release();
     web.document.removeEventListener('pointermove', _move);
     web.document.removeEventListener('pointerup', _up);
     web.document.removeEventListener('pointercancel', _up);

@@ -2,6 +2,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart' show isDrag;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'drag_press.dart';
 import 'drag_session.dart' show DragClickGuard;
 import 'pointer_position.dart';
 
@@ -15,11 +16,7 @@ typedef PointerSample = ({
   web.PointerEvent event,
 });
 
-final _followed = Expando<bool>();
 final _lockOwner = Expando<_PointerDrag>();
-
-/// Whether a child drag already claimed this bubbling press.
-bool isDragPress(web.Event event) => _followed[event] == true;
 
 /// Follows one pointer in its document. Pending moves flush before the end
 /// callback. Calling the returned cleanup discards them and detaches silently.
@@ -77,7 +74,7 @@ class _PointerDrag {
   int? frame;
 
   void bind() {
-    _followed[down] = true;
+    markDragPress(down);
     if (threshold == 0) capture();
     doc.addEventListener('pointermove', move);
     doc.addEventListener('pointerup', release);

@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 
 import 'number_precision.dart';
 import 'number_currency.dart';
-import 'number_compact_data.dart';
+import 'number_compact.dart';
 import 'numbering_system.dart';
 import 'number_range_label.dart';
 import 'number_range_data.dart' show numberGroupSizes;
@@ -330,12 +330,34 @@ PlatformNumberFormat? _displayFormatter(
   }
 
   final grouping = _digitLayout(language, options, symbols);
-  final compactParts = compact == null
+  final percent = options.style == NumberInputStyle.percent;
+  final currency = options.style == NumberInputStyle.currency
+      ? CurrencyNumberSymbols(
+          language,
+          symbols.system,
+          options.currency!.toUpperCase(),
+        )
+      : null;
+  final compactFormat = compact == null
       ? null
-      : _nativeCompactParts(language, options, max, symbols, grouping);
+      : CompactNumberFormat(
+          symbols: symbols,
+          long: compact == NumberCompactDisplay.long,
+          percentScale: percent ? 2 : 0,
+          currency: currency,
+          currencySymbol: options.currencySymbol,
+          round: (value, scale) =>
+              _compactMagnitude(value, scale, options, max),
+          digitParts: (digits) => _digitParts(
+            digits,
+            null,
+            grouping,
+            symbols,
+            currency != null,
+          ).toList(),
+        );
   List<NumberFormatPart> magnitude(num value) {
     if (!value.isFinite) return [symbols.special(value)];
-    if (compactParts != null) return compactParts(value);
     final digits = fixedNumberMagnitude(
       value,
       formatter.multiplier == 100 ? 2 : 0,
@@ -351,12 +373,8 @@ PlatformNumberFormat? _displayFormatter(
     ).toList();
   }
 
-  if (options.style == NumberInputStyle.currency) {
-    final currency = CurrencyNumberSymbols(
-      language,
-      symbols.system,
-      options.currency!.toUpperCase(),
-    );
+  if (currency != null) {
+    if (compactFormat != null) return compactFormat;
     return _CurrencyFormat(
       symbols,
       options.currencySymbol,
@@ -364,12 +382,13 @@ PlatformNumberFormat? _displayFormatter(
       currency,
     );
   }
-  final percent = options.style == NumberInputStyle.percent;
-  final signed = _AffixedFormat(
-    magnitude,
-    symbols.template(negative: false, percent: percent && compact == null),
-    symbols.template(negative: true, percent: percent && compact == null),
-  );
+  final signed =
+      compactFormat ??
+      _AffixedFormat(
+        magnitude,
+        symbols.template(negative: false, percent: percent),
+        symbols.template(negative: true, percent: percent),
+      );
   if (options.style != NumberInputStyle.unit && !(percent && compact != null))
     return signed;
   if (compact == null &&
@@ -387,6 +406,7 @@ PlatformNumberFormat? _displayFormatter(
     unit: percent ? 'percent' : options.unit!,
     width: percent ? NumberUnitDisplay.short.index : options.unitDisplay.index,
     numberParts: signed.parts,
+    numberRange: compactFormat?.rangeParts,
     compactUnitMagnitude: compact == null
         ? null
         : (value) => _compactMagnitude(value, percent ? 2 : 0, options, max),
@@ -415,72 +435,6 @@ String _compactMagnitude(
     stripIfInteger:
         options.trailingZeroDisplay == NumberTrailingZeroDisplay.stripIfInteger,
   );
-}
-
-List<NumberFormatPart> Function(num) _nativeCompactParts(
-  String locale,
-  NumberInputFormat options,
-  int? maximum,
-  NativeNumberSymbols symbols,
-  _DigitLayout layout,
-) {
-  final variants = compactNumberingVariants[symbols.system];
-  final widths =
-      (variants == null ? null : numberLocaleData(variants, locale)) ??
-      numberLocaleData(compactLocales, locale) ??
-      compactLocales['en']!;
-  final currency = options.style == NumberInputStyle.currency;
-  final long = !currency && options.compactDisplay == NumberCompactDisplay.long;
-  final rows = compactWidths[long ? widths.$2 : widths.$1];
-  final percentScale = options.style == NumberInputStyle.percent ? 2 : 0;
-  (int, List<int>) row(int exponent) => exponent < 3
-      ? compactMagnitudes.first
-      : compactMagnitudes[rows[math.min(exponent - 3, rows.length - 1)]];
-
-  return (value) {
-    final exponent =
-        int.parse(value.toStringAsExponential().split('e').last) + percentScale;
-    var (divisor, forms) = row(exponent);
-    var digits = _compactMagnitude(
-      value,
-      percentScale - divisor,
-      options,
-      maximum,
-    );
-    var fields = digits.split('.');
-    // A carry can change the abbreviation, for example 999.99K to 1M.
-    if (fields.first != '0' && fields.first.length - 1 + divisor > exponent) {
-      final next = row(exponent + 1);
-      forms = next.$2;
-      if (next.$1 != divisor) {
-        digits = _compactMagnitude(
-          value,
-          percentScale - next.$1,
-          options,
-          maximum,
-        );
-        fields = digits.split('.');
-      }
-    }
-    var pattern = forms.first;
-    if (forms.length > 1) {
-      final whole = fields.first, tail = fields.length == 1 ? '' : fields.last;
-      final exactOne =
-          !value.isNegative && whole == '1' && !tail.contains(RegExp('[1-9]'));
-      final form = exactOne && forms.length > 6 && forms[6] >= 0
-          ? 6
-          : numberPluralForm(symbols.locale, whole, tail);
-      if (form < forms.length && forms[form] >= 0) pattern = forms[form];
-    }
-    final affix = compactPatterns[pattern];
-    final at = affix.indexOf('{0}');
-    if (at < 0) return numberAffixParts(affix, 'compact').toList();
-    return [
-      ...numberAffixParts(affix.substring(0, at), 'compact'),
-      ..._digitParts(digits, null, layout, symbols, currency),
-      ...numberAffixParts(affix.substring(at + 3), 'compact'),
-    ];
-  };
 }
 
 _AffixedFormat _compactFormatter(

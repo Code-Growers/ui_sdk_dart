@@ -17,6 +17,7 @@ class UnitNumberFormat implements PlatformNumberFormat {
     required String unit,
     required int width,
     required this.numberParts,
+    this.numberRange,
     this.compactUnitMagnitude,
   }) : row =
            unitWidths[(numberLocaleData(unitLocales, locale) ??
@@ -27,6 +28,7 @@ class UnitNumberFormat implements PlatformNumberFormat {
   final NativeNumberSymbols symbols;
   final List<NumberFormatPart> Function(num) numberParts;
   final String Function(num)? compactUnitMagnitude;
+  final List<NumberRangeFormatPart> Function(num, num)? numberRange;
   final List<int> row;
   final List<String> units;
 
@@ -70,7 +72,8 @@ class UnitNumberFormat implements PlatformNumberFormat {
     return [
       for (final part in numberAffixParts(pattern.substring(0, index), 'unit'))
         numberRangePart(part, 'shared'),
-      ...numberRangeParts(first, last, symbols),
+      ...(numberRange?.call(start, end) ??
+          numberRangeParts(first, last, symbols)),
       for (final part in numberAffixParts(pattern.substring(index + 3), 'unit'))
         numberRangePart(part, 'shared'),
     ];

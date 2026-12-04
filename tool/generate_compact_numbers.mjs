@@ -22,10 +22,11 @@ const unscaled = rows.add([0,[ordinary]]);
 function width(data) {
   const groups = new Map();
   for (const [key, raw] of Object.entries(data)) {
+    if (key.includes('-alt-')) continue;
     const [, magnitude, form] = /^(10+)-count-(\w+)$/.exec(key);
     const exponent = magnitude.length - 1;
     if (!groups.has(exponent)) groups.set(exponent, {});
-    groups.get(exponent)[form] = raw.split(';')[0];
+    groups.get(exponent)[form] = raw;
   }
   const ids = [];
   for (let exp = 3; exp <= Math.max(...groups.keys()); exp++) {
@@ -39,7 +40,7 @@ function width(data) {
     const idsByForm = forms.map(form => {
       const raw = group[form];
       if (raw === undefined) return -1;
-      const pattern = raw.replace(/0+/, '{0}').replace(/'([^']|'')*'/g,
+      const pattern = raw.replace(/0+/g, '{0}').replace(/'([^']|'')*'/g,
         s => s === "''" ? "'" : s.slice(1,-1).replaceAll("''","'"));
       return patterns.add(pattern);
     });
@@ -63,7 +64,11 @@ for (const locale of locales) {
       if (!key.startsWith('decimalFormats-numberSystem-')) continue;
       const short = bundle.short?.decimalFormat;
       if (!short) continue;
-      variants.set(key.split('-').at(-1), [width(short),width(bundle.long?.decimalFormat ?? short)]);
+      const system = key.split('-').at(-1);
+      const currency = numbers['currencyFormats-numberSystem-' + system]?.short?.standard ??
+        numbers['currencyFormats-numberSystem-latn'].short.standard;
+      variants.set(system, [width(short),width(bundle.long?.decimalFormat ?? short),width(currency)]);
+
     }
     resolved.set(tag, variants);
   }
@@ -83,9 +88,9 @@ function localeRows(map, indent) {
   }
 }
 console.log('// Generated from CLDR 48.1.0 by tool/generate_compact_numbers.mjs.');
-console.log('const compactLocales = <String, (int, int)>{');
+console.log('const compactLocales = <String, (int, int, int)>{');
 localeRows(defaults,'  ');
-console.log('};\nconst compactNumberingVariants = <String, Map<String, (int, int)>>{');
+console.log('};\nconst compactNumberingVariants = <String, Map<String, (int, int, int)>>{');
 for (const [system, map] of alternatives) {
   console.log('  '+quote(system)+': {'); localeRows(map,'    '); console.log('  },');
 }

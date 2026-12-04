@@ -4,6 +4,46 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'compact patterns position the sign and currency around the magnitude',
+    () {
+      final sw = numberFormatter(
+        locale: 'sw',
+        options: const NumberInputFormat(
+          style: NumberInputStyle.currency,
+          currency: 'EUR',
+          compactDisplay: NumberCompactDisplay.short,
+        ),
+      );
+      expect(sw.format(-12000), '€ elfu -12');
+      expect(sw.formatRangeToParts(-12000, -12000), [
+        (type: 'currency', value: '€', source: 'shared'),
+        (type: 'literal', value: ' ', source: 'shared'),
+        (type: 'compact', value: 'elfu', source: 'shared'),
+        (type: 'literal', value: ' ', source: 'shared'),
+        (type: 'approximatelySign', value: '~', source: 'shared'),
+        (type: 'minusSign', value: '-', source: 'shared'),
+        (type: 'integer', value: '12', source: 'shared'),
+      ]);
+      final he = numberFormatter(
+        locale: 'he',
+        options: const NumberInputFormat(
+          compactDisplay: NumberCompactDisplay.short,
+        ),
+      );
+      expect(he.formatToParts(1000).last, (type: 'literal', value: '‏'));
+      final euros = numberFormatter(
+        locale: 'en-u-nu-arab',
+        options: const NumberInputFormat(
+          style: NumberInputStyle.currency,
+          currency: 'EUR',
+          compactDisplay: NumberCompactDisplay.long,
+        ),
+      );
+      expect(euros.format(12000), '€١٢K');
+    },
+  );
+
   test('unit patterns and plurals follow the resolved number locale', () {
     const days = NumberInputFormat(
       style: NumberInputStyle.unit,

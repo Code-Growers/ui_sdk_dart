@@ -181,6 +181,21 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         }
         focusPart('button', id, 'id', _toolbarSlots);
       });
+    } else if (instance.api case CalendarApi api) {
+      var pending = false;
+      // Focus moves after the calendar builds the new day, which may be in
+      // another month.
+      api.bindFocusHandler((_) {
+        if (pending) return;
+        pending = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          pending = false;
+          if (mounted) {
+            focusPart('day', isoDay(api.controller.focused));
+          }
+        });
+        WidgetsBinding.instance.ensureVisualUpdate();
+      });
     } else if (instance.api case CollapsibleApi api) {
       api.focusRenderedTrigger = () => focusPart('trigger');
     } else if (instance.api case ToggleApi api) {
@@ -382,6 +397,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     syncFieldset();
+    inheritLocale();
     inheritedRegistry = SdkObservationScope.of(context, placement: instance);
     bindObserver();
   }
@@ -412,9 +428,20 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       instance.context.removeListener(refresh);
       try {
         instance.updateOptions(widget.options);
+        // Declarative options can replace the calendar.
+        inheritLocale();
       } finally {
         instance.context.addListener(refresh);
       }
+    }
+  }
+
+  /// Like SdkCalendar, a calendar without a locale follows the app's locale.
+  void inheritLocale() {
+    if (instance.api case CalendarApi api) {
+      api.controller.setInheritedLocale(
+        Localizations.maybeLocaleOf(context)?.toLanguageTag(),
+      );
     }
   }
 

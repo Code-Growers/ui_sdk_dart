@@ -3,11 +3,15 @@ import 'controller.dart';
 import 'date_text.dart';
 export 'date_text.dart' show firstDayOfWeek;
 import 'observation.dart';
+import 'primitive.dart';
+import 'primitive_schema.dart';
 import 'calendar_zone_native.dart'
     if (dart.library.js_interop) 'calendar_zone_web.dart';
 import 'select.dart' show SelectOption;
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
+
+part 'calendar_primitive.dart';
 
 enum CalendarPageBy { month, page }
 

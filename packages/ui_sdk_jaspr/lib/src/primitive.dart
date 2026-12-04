@@ -9,7 +9,7 @@ import 'package:universal_web/js_interop.dart';
 import 'accordion_observation.dart';
 import 'dom_part.dart';
 import 'fieldset_state.dart' show ancestorFieldsets, disabledByFieldset;
-import 'dom_tree.dart' show DomObservationPosition, composedClosest;
+import 'dom_tree.dart' show DomObservationPosition, composedClosest, pageLocale;
 import 'observation_names.dart'
     show
         disabledObservationChoice,
@@ -111,6 +111,8 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         _bindToggleGroup(api);
       } else if (instance.api case ToolbarApi api) {
         _bindToolbar(api);
+      } else if (instance.api case CalendarApi api) {
+        _bindCalendar(api);
       } else if (instance.api case CollapsibleApi api) {
         final owner = instance.context;
         api.focusRenderedTrigger = () =>

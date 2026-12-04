@@ -115,6 +115,54 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     _bindRenderedRoot();
   }
 
+  void _bindCalendar(CalendarApi api) {
+    final owner = instance.context;
+    bool focusDay() {
+      final key = isoDay(api.controller.focused);
+      for (final part in elements(owner, 'day')) {
+        if (part.key != key ||
+            composedClosest(part.el, '[inert], [hidden]') != null ||
+            part.el.getClientRects().length == 0)
+          continue;
+        part.el.focus();
+        return true;
+      }
+      return false;
+    }
+
+    var pending = false;
+    // Focus moves after the calendar renders the new day, which may be in
+    // another month.
+    api.bindFocusHandler((_) {
+      if (pending || !kIsWeb) return;
+      pending = true;
+      scheduleMicrotask(() {
+        if (!mounted || !owner.mounted || focusDay()) {
+          pending = false;
+          return;
+        }
+        context.binding.addPostFrameCallback(() {
+          pending = false;
+          if (mounted && owner.mounted) focusDay();
+        });
+      });
+    });
+
+    // Like SdkCalendar, a calendar without a locale follows the page language.
+    void inheritLocale() {
+      if (!kIsWeb) return;
+      context.binding.addPostFrameCallback(() {
+        final root = elements(owner, 'root').firstOrNull?.el;
+        if (mounted && owner.mounted && root != null) {
+          api.controller.setInheritedLocale(pageLocale(root));
+        }
+      });
+    }
+
+    inheritLocale();
+    owner.onOptions((_) => inheritLocale());
+  }
+
   void _bindAccordion(AccordionApi api) {
     final owner = instance.context;
     void focus(String key) {

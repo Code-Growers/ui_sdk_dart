@@ -22,6 +22,8 @@ enum NumberCompactDisplay { short, long }
 /// notation is min2, while standard notation uses the locale's convention.
 enum NumberGrouping { auto, always, min2, never }
 
+enum NumberTrailingZeroDisplay { auto, stripIfInteger }
+
 enum NumberUnitDisplay { short, long, narrow }
 
 enum NumberInputStyle { decimal, percent, currency, unit }
@@ -38,6 +40,7 @@ class NumberInputFormat {
     this.unit,
     this.unitDisplay = NumberUnitDisplay.short,
     this.minimumIntegerDigits = 1,
+    this.trailingZeroDisplay = NumberTrailingZeroDisplay.auto,
     this.minimumFractionDigits,
     this.maximumFractionDigits,
     bool? useGrouping,
@@ -61,6 +64,7 @@ class NumberInputFormat {
   /// Unicode numbering system identifier, such as latn, arab or hanidec.
   final String? numberingSystem;
   final int minimumIntegerDigits;
+  final NumberTrailingZeroDisplay trailingZeroDisplay;
   final int? minimumFractionDigits, maximumFractionDigits;
   final NumberGrouping grouping;
   bool get useGrouping => grouping != NumberGrouping.never;
@@ -138,6 +142,7 @@ typedef _FormatKey = (
   String?,
   String?,
   int,
+  NumberTrailingZeroDisplay,
   int?,
   int?,
   NumberGrouping,
@@ -168,15 +173,17 @@ final class LocaleNumberFormatter {
   );
 
   late final bool _usesDigitGrouping = () {
-    final rules = _groupingRules(_locale, _options);
+    final rules = _digitLayout(_locale, _options);
     return rules.minimum <= 1 &&
-        rules == _groupingRules(_digits.locale, _options);
+        rules == _digitLayout(_digits.locale, _options);
   }();
 
   String format(num value) {
     if (_display case final display?) return display.format(value);
     if (_options.runtimeType != NumberInputFormat ||
-        value.isFinite && _usesDigitGrouping)
+        value.isFinite &&
+            _usesDigitGrouping &&
+            _options.trailingZeroDisplay == NumberTrailingZeroDisplay.auto)
       return _digits.format(value);
     return formatToParts(value).map((part) => part.value).join();
   }
@@ -289,6 +296,7 @@ PlatformNumberFormat? _displayFormatter(
     {
       'style': options.style.name,
       'minimumIntegerDigits': options.minimumIntegerDigits,
+      'trailingZeroDisplay': options.trailingZeroDisplay.name,
       if (options.numberingSystem != null)
         'numberingSystem': options.numberingSystem!,
       if (options.style == NumberInputStyle.unit) ...{
@@ -319,7 +327,7 @@ PlatformNumberFormat? _displayFormatter(
       : _compactFormatter(compact, formatter, locale, options, max, symbols);
   if (symbols == null) return compactFormat;
 
-  final grouping = _groupingRules(language, options, symbols);
+  final grouping = _digitLayout(language, options, symbols);
   List<NumberFormatPart> magnitude(num value) {
     if (compactFormat != null && value.isFinite)
       return compactFormat.magnitude(value);
@@ -383,25 +391,40 @@ _AffixedFormat _compactFormatter(
   int? max,
   NativeNumberSymbols? symbols,
 ) {
-  final digits = compact == NumberCompactDisplay.long
+  NumberFormat newCompact() => compact == NumberCompactDisplay.long
       ? NumberFormat.compactLong(locale: formatter.locale)
       : NumberFormat.compact(locale: formatter.locale);
+  final digits = newCompact();
   digits.minimumSignificantDigits = 2;
   digits.minimumSignificantDigitsStrict = false;
   if (options.minimumFractionDigits case final min?)
     digits.minimumFractionDigits = min;
   if (max != null) digits.maximumFractionDigits = max;
-  final grouping = _groupingRules(locale ?? formatter.locale, options, symbols);
+  final layout = _digitLayout(locale ?? formatter.locale, options, symbols);
+  late final wholeDigits = newCompact()..maximumFractionDigits = 0;
+  List<NumberFormatPart> magnitude(num value) {
+    if (!value.isFinite) return [_specialPart(value, digits)];
+    final scaled = value * formatter.multiplier;
+    List<NumberFormatPart> parts(NumberFormat f) => _compactParts(
+      f.format(scaled),
+      f,
+      layout,
+      symbols,
+      options.style == NumberInputStyle.currency,
+    );
+    final raw = parts(digits);
+    // CLDR may use a different compact word for 1 than for 1.00.
+    if (layout.stripIfInteger &&
+        (options.minimumFractionDigits ?? 0) > 0 &&
+        raw.any((p) => p.type == 'compact') &&
+        !raw.any((p) => p.type == 'fraction')) {
+      return parts(wholeDigits);
+    }
+    return raw;
+  }
+
   return _AffixedFormat(
-    (value) => value.isFinite
-        ? _compactParts(
-            digits.format(value * formatter.multiplier),
-            digits,
-            grouping,
-            symbols,
-            options.style == NumberInputStyle.currency,
-          )
-        : [_specialPart(value, digits)],
+    magnitude,
     symbols?.template(negative: false) ??
         _standardParts(1, locale, options, formatter),
     symbols?.template(negative: true) ??
@@ -515,7 +538,7 @@ class _CurrencyFormat extends _AffixedFormat {
 List<NumberFormatPart> _compactParts(
   String text,
   NumberFormat digits,
-  _Grouping grouping,
+  _DigitLayout grouping,
   NativeNumberSymbols? symbols,
   bool currency,
 ) {
@@ -630,7 +653,7 @@ List<NumberFormatPart> _standardParts(
       _digitParts(
         body,
         formatter,
-        _groupingRules(locale ?? formatter.locale, options),
+        _digitLayout(locale ?? formatter.locale, options),
       ),
     );
   } else {
@@ -644,14 +667,15 @@ NumberFormatPart _specialPart(num value, NumberFormat digits) => value.isNaN
     ? (type: 'nan', value: digits.symbols.NAN)
     : (type: 'infinity', value: digits.symbols.INFINITY);
 
-typedef _Grouping = ({
+typedef _DigitLayout = ({
   int minimum,
   int primary,
   int secondary,
   int integerWidth,
+  bool stripIfInteger,
 });
 
-_Grouping _groupingRules(
+_DigitLayout _digitLayout(
   String locale,
   NumberInputFormat options, [
   NativeNumberSymbols? symbols,
@@ -671,6 +695,8 @@ _Grouping _groupingRules(
       NumberGrouping.never => 0,
     },
     integerWidth: options.minimumIntegerDigits,
+    stripIfInteger:
+        options.trailingZeroDisplay == NumberTrailingZeroDisplay.stripIfInteger,
     primary: primary,
     secondary: secondary,
   );
@@ -679,7 +705,7 @@ _Grouping _groupingRules(
 Iterable<NumberFormatPart> _digitParts(
   String body,
   NumberFormat formatter,
-  _Grouping grouping, [
+  _DigitLayout grouping, [
   NativeNumberSymbols? target,
   bool currency = false,
 ]) sync* {
@@ -715,13 +741,16 @@ Iterable<NumberFormatPart> _digitParts(
     yield (type: 'integer', value: localize(integer.substring(start)));
   }
   if (decimal >= 0) {
+    final fraction = body.substring(decimal + symbols.DECIMAL_SEP.length);
+    if (grouping.stripIfInteger &&
+        fraction.codeUnits.every((c) => c == formatter.localeZero))
+      return;
     yield (
       type: 'decimal',
       value:
           (currency ? target?.currencyDecimal : target?.decimal) ??
           symbols.DECIMAL_SEP,
     );
-    final fraction = body.substring(decimal + symbols.DECIMAL_SEP.length);
     if (fraction.isNotEmpty)
       yield (type: 'fraction', value: localize(fraction));
   }
@@ -750,6 +779,7 @@ LocaleNumberFormatter numberFormatter({
     options.currencySymbol,
     options.numberingSystem,
     options.minimumIntegerDigits,
+    options.trailingZeroDisplay,
     options.minimumFractionDigits,
     options.maximumFractionDigits,
     options.grouping,

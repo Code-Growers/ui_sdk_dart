@@ -4,6 +4,45 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('trailing zeros are stripped only from rounded whole values', () {
+    const unit = NumberInputFormat(
+      style: NumberInputStyle.unit,
+      unit: 'day',
+      unitDisplay: NumberUnitDisplay.long,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+      trailingZeroDisplay: NumberTrailingZeroDisplay.stripIfInteger,
+    );
+    final days = numberFormatter(locale: 'en', options: unit);
+    expect(days.format(1.001), '1 day');
+    expect(days.format(1.2), '1.20 days');
+    expect(days.formatRange(1, 1.001), '~1 day');
+    final field = NumberInputController(
+      locale: 'en-u-nu-hanidec',
+      formatOptions: unit,
+      initial: 1.2,
+    );
+    expect(field.text, '一.二〇 days');
+    expect(field.parse(field.text), 1.2);
+    final thousands = numberFormatter(
+      locale: 'fr',
+      options: const NumberInputFormat(
+        compactDisplay: NumberCompactDisplay.long,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+        trailingZeroDisplay: NumberTrailingZeroDisplay.stripIfInteger,
+      ),
+    );
+    expect(thousands.formatToParts(1000), [(type: 'compact', value: 'mille')]);
+    expect(
+      numberFormatter(
+        locale: 'en',
+        options: const NumberInputFormat(minimumFractionDigits: 2),
+      ).format(1),
+      '1.00',
+    );
+  });
+
   test(
     'integer padding precedes localized grouping and preserves numeric values',
     () {

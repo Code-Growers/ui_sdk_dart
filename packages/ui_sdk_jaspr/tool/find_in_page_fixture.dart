@@ -1,0 +1,48 @@
+import 'package:jaspr/client.dart';
+import 'package:jaspr/dom.dart';
+import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/web.dart' as web;
+
+// Veto the first search in each component so the browser must find it again.
+void main() {
+  var accordionRequests = 0, collapsibleRequests = 0;
+  final root = web.document.documentElement!;
+  final sections = AccordionController(
+    ['data', 'other'],
+    onChange: (event) {
+      root.setAttribute(
+        'data-accordion-request',
+        '${++accordionRequests}-${event.reason.name}',
+      );
+      if (accordionRequests == 1) event.cancel();
+    },
+  );
+  runApp(
+    div([
+      SdkAccordion(
+        id: 'sections',
+        controller: sections,
+        hiddenUntilFound: true,
+        triggerBuilder: (value, _) => Component.text(value),
+        panelBuilder: (value) => Component.text(
+          value == 'data'
+              ? 'Maple receipts and cedar invoices'
+              : 'Unrelated records',
+        ),
+      ),
+      SdkCollapsible(
+        id: 'details',
+        hiddenUntilFound: true,
+        trigger: Component.text('Details'),
+        content: Component.text('Copper inventory and tin inventory'),
+        onChange: (event) {
+          root.setAttribute(
+            'data-collapsible-request',
+            '${++collapsibleRequests}-${event.reason.name}',
+          );
+          if (collapsibleRequests == 1) event.cancel();
+        },
+      ),
+    ]),
+  );
+}

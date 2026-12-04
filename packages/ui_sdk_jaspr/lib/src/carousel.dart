@@ -1,3 +1,4 @@
+import 'pointer_position.dart';
 import 'part_styles.dart';
 import 'primitive.dart';
 import 'focusable_descendants.dart';
@@ -530,10 +531,10 @@ class _Carousel extends State<SdkCarousel> {
     for (final entry in slideNodes.entries) {
       if (!entry.value.hasAttribute('inert')) continue;
       final r = entry.value.getBoundingClientRect();
-      if (event.clientX >= r.left &&
-          event.clientX < r.right &&
-          event.clientY >= r.top &&
-          event.clientY < r.bottom) {
+      if (event.viewportX >= r.left &&
+          event.viewportX < r.right &&
+          event.viewportY >= r.top &&
+          event.viewportY < r.bottom) {
         final page = c.pageOfSlide(entry.key);
         if (page != null) c.go(page, reason: CarouselReason.itemPress);
         return;

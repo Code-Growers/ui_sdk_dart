@@ -1,3 +1,4 @@
+import 'pointer_position.dart';
 import 'input_source.dart';
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
@@ -564,10 +565,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   bool outside(web.MouseEvent e) {
     if (e.target != e.currentTarget) return false;
     final b = element!.getBoundingClientRect();
-    return e.clientX < b.left ||
-        e.clientX > b.right ||
-        e.clientY < b.top ||
-        e.clientY > b.bottom;
+    return e.viewportX < b.left ||
+        e.viewportX > b.right ||
+        e.viewportY < b.top ||
+        e.viewportY > b.bottom;
   }
 
   @override
@@ -656,7 +657,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             'pointerdown': (e) {
               final event = e as web.PointerEvent;
               if (event.button != 0) return;
-              drag = event.clientY.toDouble();
+              drag = event.viewportY;
               (event.currentTarget as web.Element).setPointerCapture(
                 event.pointerId,
               );
@@ -666,7 +667,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               drag = null;
               if (start != null &&
                   dismissSheetDrag(
-                    (e as web.PointerEvent).clientY - start,
+                    (e as web.PointerEvent).viewportY - start,
                     element!.offsetHeight.toDouble(),
                   ))
                 InputSource.run(e, () => c.close(reason: PopupReason.swipe));

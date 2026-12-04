@@ -1,3 +1,4 @@
+import 'pointer_position.dart';
 import 'input_event.dart';
 import 'drag_session.dart' show DragClickGuard;
 
@@ -144,7 +145,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
   void pointerEvent(web.PointerEvent e) {
     final el = e.currentTarget as web.HTMLElement;
     double target() => c.valueForFraction(
-      travel.fractionAt(e.clientX.toDouble(), e.clientY.toDouble()),
+      travel.fractionAt(e.viewportX, e.viewportY),
     );
     if (e.type == 'pointerdown') {
       if (!interactive || pointer != null || e.button != 0) return;

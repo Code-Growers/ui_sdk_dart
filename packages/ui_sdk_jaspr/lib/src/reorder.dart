@@ -4,6 +4,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'pointer_position.dart';
 import 'announce.dart';
 import 'auto_scroll.dart';
 import 'dom_tree.dart' show typeaheadLabel;
@@ -201,7 +202,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
       if (c.draft != null || c.disabled?.call(key) == true) return false;
       pressed = key;
       dragOwner = c;
-      origin = pointer = (x: e.clientX.toDouble(), y: e.clientY.toDouble());
+      origin = pointer = (x: e.viewportX, y: e.viewportY);
       offset = (x: node.offsetLeft.toDouble(), y: node.offsetTop.toDouble());
       return true;
     });
@@ -210,7 +211,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
   bool move(web.PointerEvent e) {
     final key = pressed;
     if (key == null) return false;
-    pointer = (x: e.clientX.toDouble(), y: e.clientY.toDouble());
+    pointer = (x: e.viewportX, y: e.viewportY);
     if (!started) {
       if ((pointer.x - origin.x).abs() < 3 && (pointer.y - origin.y).abs() < 3)
         return false;

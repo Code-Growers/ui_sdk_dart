@@ -1,3 +1,4 @@
+import 'pointer_position.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -137,7 +138,7 @@ class _ResizableState extends State<SdkResizable> {
           measure();
           if (!c.beginDrag(i)) return;
           pointer = e.pointerId;
-          origin = (c.vertical ? e.clientY : e.clientX).toDouble();
+          origin = c.vertical ? e.viewportY : e.viewportX;
           final el = e.currentTarget as web.HTMLElement;
           el.focus();
           el.setPointerCapture(e.pointerId);
@@ -147,7 +148,7 @@ class _ResizableState extends State<SdkResizable> {
           final e = event as web.PointerEvent;
           if (pointer == e.pointerId)
             c.drag(
-              (c.vertical ? e.clientY : e.clientX) - origin,
+              (c.vertical ? e.viewportY : e.viewportX) - origin,
               rtl: web.window.getComputedStyle(root!).direction == 'rtl',
             );
         },

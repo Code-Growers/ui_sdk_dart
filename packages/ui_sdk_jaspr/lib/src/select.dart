@@ -1,3 +1,4 @@
+import 'pointer_position.dart';
 import 'popup_return_focus.dart';
 import 'select_scroll_arrow.dart';
 import 'part_styles.dart';
@@ -278,7 +279,7 @@ class _SelectState extends State<SdkSelect> {
     expireClicks();
     final c = component.controller;
     if (_consumeTriggerClick || !down.opening || !c.isOpen) return;
-    final dx = up.clientX - down.x, dy = up.clientY - down.y;
+    final dx = up.viewportX - down.x, dy = up.viewportY - down.y;
     if (up.timeStamp - down.time < 200 && dx * dx + dy * dy <= 16) return;
     final option = element.closest('[data-select-option]');
     if (option == null || !insidePanel(option)) return;
@@ -304,8 +305,8 @@ class _SelectState extends State<SdkSelect> {
     final opening = !c.isOpen;
     _pointer = (
       id: event.pointerId,
-      x: event.clientX.toDouble(),
-      y: event.clientY.toDouble(),
+      x: event.viewportX,
+      y: event.viewportY,
       time: event.timeStamp,
       opening: opening,
     );
@@ -770,8 +771,8 @@ class _SelectState extends State<SdkSelect> {
                       final pointer = event as web.PointerEvent;
                       if (pointer.pointerType == 'touch') return;
                       final position = (
-                        pointer.clientX.toDouble(),
-                        pointer.clientY.toDouble(),
+                        pointer.viewportX,
+                        pointer.viewportY,
                       );
                       final moved = position != lastHoverPosition;
                       lastHoverPosition = position;

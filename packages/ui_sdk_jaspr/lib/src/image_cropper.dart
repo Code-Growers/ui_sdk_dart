@@ -1,3 +1,4 @@
+import 'pointer_position.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'package:universal_web/js_interop.dart';
 import 'dart:math' as math;
@@ -119,7 +120,7 @@ class _Cropper extends State<SdkImageCropper> {
       if (pointer != null) {
         if (!c.frame || fingers.length != 1 || fingers.containsKey(e.pointerId))
           return;
-        fingers[e.pointerId] = (e.clientX.toDouble(), e.clientY.toDouble());
+        fingers[e.pointerId] = (e.viewportX, e.viewportY);
         e.stopPropagation();
         (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
         c.rebase();
@@ -130,11 +131,11 @@ class _Cropper extends State<SdkImageCropper> {
         return;
       }
       if (c.frame)
-        fingers[e.pointerId] = (e.clientX.toDouble(), e.clientY.toDouble());
+        fingers[e.pointerId] = (e.viewportX, e.viewportY);
       e.stopPropagation();
       pointer = e.pointerId;
-      sx = e.clientX.toDouble();
-      sy = e.clientY.toDouble();
+      sx = e.viewportX;
+      sy = e.viewportY;
       scale =
           web.document
               .getElementById('${component.id}-view')!
@@ -147,7 +148,7 @@ class _Cropper extends State<SdkImageCropper> {
     'pointermove': (event) {
       final e = event as web.PointerEvent;
       if (fingers.containsKey(e.pointerId)) {
-        fingers[e.pointerId] = (e.clientX.toDouble(), e.clientY.toDouble());
+        fingers[e.pointerId] = (e.viewportX, e.viewportY);
         if (fingers.length == 2) {
           e.stopPropagation();
           final (d, x, y) = pinchGeometry;
@@ -167,8 +168,8 @@ class _Cropper extends State<SdkImageCropper> {
       final direction = c.frame ? -1 : 1;
       c.adjust(
         h,
-        (e.clientX - sx) / scale * direction,
-        (e.clientY - sy) / scale * direction,
+        (e.viewportX - sx) / scale * direction,
+        (e.viewportY - sy) / scale * direction,
         reason: CropReason.drag,
         keepRatio: e.shiftKey,
       );
@@ -271,8 +272,8 @@ class _Cropper extends State<SdkImageCropper> {
               if (wheel.update(
                 c,
                 e.deltaY * unit,
-                (e.clientX - bounds.x) / bounds.width,
-                (e.clientY - bounds.y) / bounds.height,
+                (e.viewportX - bounds.x) / bounds.width,
+                (e.viewportY - bounds.y) / bounds.height,
               ))
                 e.preventDefault();
             },

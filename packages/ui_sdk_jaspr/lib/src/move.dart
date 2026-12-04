@@ -3,6 +3,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'pointer_position.dart';
 import 'drag_session.dart';
 
 /// Place inside a positioned container. Items sharing a controller preview
@@ -40,7 +41,7 @@ class _MoveItemState extends State<SdkMoveItem> {
     heard = c.lastMove;
     drag = DomDragSession(
       move: (e) => owner.updateDrag(
-        (x: e.clientX.toDouble(), y: e.clientY.toDouble()),
+        (x: e.viewportX, y: e.viewportY),
         modifiers: DragModifiers(
           alt: e.altKey,
           control: e.ctrlKey,
@@ -126,8 +127,8 @@ class _MoveItemState extends State<SdkMoveItem> {
           drag.start(
             e,
             () => c.beginDrag(item, (
-              x: e.clientX.toDouble(),
-              y: e.clientY.toDouble(),
+              x: e.viewportX,
+              y: e.viewportY,
             )),
           );
         },

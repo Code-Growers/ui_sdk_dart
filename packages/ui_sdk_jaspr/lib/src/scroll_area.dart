@@ -4,6 +4,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'pointer_position.dart';
 import 'focusable_descendants.dart';
 
 class SdkScrollArea extends StatefulComponent {
@@ -198,10 +199,10 @@ class _Area extends State<SdkScrollArea> {
     double at(web.PointerEvent e) {
       final r = (e.currentTarget as web.Element).getBoundingClientRect();
       return y
-          ? e.clientY - r.top
+          ? e.viewportY - r.top
           : rtl
-          ? r.right - e.clientX
-          : e.clientX - r.left;
+          ? r.right - e.viewportX
+          : e.viewportX - r.left;
     }
 
     void end(web.Event e) {

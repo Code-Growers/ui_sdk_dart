@@ -1,3 +1,4 @@
+import 'pointer_position.dart';
 import 'viewport.dart' show PopupKeyboardViewport;
 
 import 'dart:async';
@@ -344,7 +345,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
                 if (scrollSnap || pointer != null || e.button != 0) return;
                 pointer = e.pointerId;
                 moved = false;
-                last = (c.vertical ? e.clientY : e.clientX).toDouble();
+                last = c.vertical ? e.viewportY : e.viewportX;
                 velocity
                   ..reset()
                   ..add(e.timeStamp, last);
@@ -354,12 +355,12 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
               'pointermove': (event) {
                 final e = event as web.PointerEvent;
                 if (pointer != e.pointerId) return;
-                final pos = c.vertical ? e.clientY : e.clientX;
-                velocity.add(e.timeStamp, pos.toDouble());
+                final pos = c.vertical ? e.viewportY : e.viewportX;
+                velocity.add(e.timeStamp, pos);
                 if ((pos - last).abs() < 3 && !moved) return;
                 moved = true;
                 c.dragBy(pos - last, rtl: rtl);
-                last = pos.toDouble();
+                last = pos;
               },
               'pointerup': (event) {
                 if (pointer != (event as web.PointerEvent).pointerId) return;

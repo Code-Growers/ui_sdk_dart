@@ -4,6 +4,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'pointer_position.dart';
 import 'drag_session.dart';
 
 /// Reveals actions behind a row. A controller shared by several rows keeps
@@ -93,8 +94,8 @@ class _SwipeRowState<K extends Object> extends State<SdkSwipeRow<K>> {
     thresholded: true,
     move: (e) =>
         active?.move(
-          e.clientX.toDouble(),
-          e.clientY.toDouble(),
+          e.viewportX,
+          e.viewportY,
           e.timeStamp.toDouble(),
         ) ??
         false,
@@ -233,8 +234,8 @@ class _SwipeRowState<K extends Object> extends State<SdkSwipeRow<K>> {
         drag.start(e, () {
           active = c.begin(
             row,
-            x: e.clientX.toDouble(),
-            y: e.clientY.toDouble(),
+            x: e.viewportX,
+            y: e.viewportY,
             time: e.timeStamp.toDouble(),
           );
           return active != null;

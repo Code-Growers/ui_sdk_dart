@@ -3,6 +3,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'pointer_position.dart';
 import 'drag_session.dart';
 
 sealed class _ResizePart extends StatefulComponent {
@@ -92,7 +93,7 @@ class _ResizeState extends State<_ResizePart> {
   }
 
   CanvasPoint point(web.PointerEvent e) =>
-      (x: e.clientX.toDouble(), y: e.clientY.toDouble());
+      (x: e.viewportX, y: e.viewportY);
 
   void paint() {
     final el = node.currentNode, w = component as SdkResizeBox;

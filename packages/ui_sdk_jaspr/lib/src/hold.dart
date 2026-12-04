@@ -2,6 +2,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'pointer_position.dart';
 import 'drag_session.dart';
 
 /// Binds a hold to an existing element. Short pointer presses retain their
@@ -122,8 +123,8 @@ void Function() bindHold(
           if (input == HoldInput.mouse && move.buttons == 0) {
             finish(move);
           } else if (gesture.exceedsTolerance(
-            (move.clientX - event.clientX).toDouble(),
-            (move.clientY - event.clientY).toDouble(),
+            move.viewportX - event.viewportX,
+            move.viewportY - event.viewportY,
           )) {
             finish(move, cancelled: true);
           }

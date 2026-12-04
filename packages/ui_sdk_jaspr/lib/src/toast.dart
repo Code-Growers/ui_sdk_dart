@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'pointer_position.dart';
 import 'dialog_layer.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'disclosure_panel.dart' show waitForExitMotion;
@@ -296,8 +297,8 @@ class _Region extends State<SdkToastRegion> {
             return;
           drag = (
             pointer: e.pointerId,
-            x: e.clientX.toDouble(),
-            y: e.clientY.toDouble(),
+            x: e.viewportX,
+            y: e.viewportY,
             time: e.timeStamp,
           );
           (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
@@ -308,14 +309,14 @@ class _Region extends State<SdkToastRegion> {
           if (d == null || e.pointerId != d.pointer) return;
           final el = e.currentTarget as web.HTMLElement;
           el.setAttribute('data-swiping', '');
-          el.style.setProperty('--toast-swipe-x', '${e.clientX - d.x}px');
-          el.style.setProperty('--toast-swipe-y', '${e.clientY - d.y}px');
+          el.style.setProperty('--toast-swipe-x', '${e.viewportX - d.x}px');
+          el.style.setProperty('--toast-swipe-y', '${e.viewportY - d.y}px');
         },
         'pointerup': (event) {
           final e = event as web.PointerEvent, d = drag;
           if (d == null || d.pointer != e.pointerId) return;
-          final dx = e.clientX - d.x,
-              dy = e.clientY - d.y,
+          final dx = e.viewportX - d.x,
+              dy = e.viewportY - d.y,
               ms = (e.timeStamp - d.time).clamp(1, 1e10);
           drag = null;
           region.resume('swipe');

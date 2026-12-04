@@ -2,6 +2,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'pointer_position.dart';
 import 'drag_session.dart';
 import 'input_source.dart';
 
@@ -78,10 +79,10 @@ class RepeatButtonPointer {
         return;
       }
       press.inside =
-          event.clientX >= rect.left &&
-          event.clientX <= rect.right &&
-          event.clientY >= rect.top &&
-          event.clientY <= rect.bottom;
+          event.viewportX >= rect.left &&
+          event.viewportX <= rect.right &&
+          event.viewportY >= rect.top &&
+          event.viewportY <= rect.bottom;
     }).toJS;
     release = ((web.PointerEvent event) {
       if (event.pointerId == down.pointerId)

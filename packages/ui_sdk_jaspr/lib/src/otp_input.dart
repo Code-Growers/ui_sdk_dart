@@ -1,3 +1,4 @@
+import 'pointer_position.dart';
 import 'fieldset_state.dart';
 import 'dom_tree.dart' show hasTreeFocus;
 import 'input_event.dart';
@@ -197,10 +198,10 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
       );
       final rect = slot?.getBoundingClientRect();
       if (rect == null ||
-          event.clientX < rect.left ||
-          event.clientX >= rect.right ||
-          event.clientY < rect.top ||
-          event.clientY >= rect.bottom)
+          event.viewportX < rect.left ||
+          event.viewportX >= rect.right ||
+          event.viewportY < rect.top ||
+          event.viewportY >= rect.bottom)
         continue;
       if (mouseDown) event.preventDefault();
       c.pressSlot(i);

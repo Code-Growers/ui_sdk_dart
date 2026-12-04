@@ -1,3 +1,4 @@
+import 'pointer_position.dart';
 import 'drag_session.dart';
 
 import 'dart:math' as math;
@@ -196,7 +197,7 @@ class _CanvasState extends State<SdkCanvasViewport> {
     if (e.ctrlKey || e.metaKey) {
       c.zoomBy(
         math.exp(-(e.deltaY * unit).clamp(-50, 50) * 0.01),
-        at: (x: e.clientX.toDouble(), y: e.clientY.toDouble()),
+        at: (x: e.viewportX, y: e.viewportY),
         reason: ViewportReason.wheel,
       );
     } else {
@@ -205,7 +206,7 @@ class _CanvasState extends State<SdkCanvasViewport> {
   }).toJS;
 
   CanvasPoint point(web.PointerEvent e) =>
-      (x: e.clientX.toDouble(), y: e.clientY.toDouble());
+      (x: e.viewportX, y: e.viewportY);
   late final down = ((web.PointerEvent e) {
     final panAnywhere = e.button == 1 || (spaceHeld && e.button == 0);
     if (!panAnywhere && e.target != attached && e.target != world.currentNode)

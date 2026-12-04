@@ -1,3 +1,4 @@
+import 'pointer_position.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'eye_dropper_stub.dart'
     if (dart.library.js_interop) 'eye_dropper_web.dart';
@@ -93,7 +94,7 @@ class _Picker extends State<SdkColorPicker> {
   void area(web.PointerEvent e) {
     final r = (e.currentTarget as web.Element).getBoundingClientRect();
     if (r.width > 0 && r.height > 0)
-      c.area((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      c.area((e.viewportX - r.left) / r.width, (e.viewportY - r.top) / r.height);
   }
 
   @override

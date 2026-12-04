@@ -3,6 +3,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'pointer_position.dart';
 import 'announce.dart';
 import 'auto_scroll.dart';
 import 'dom_tree.dart' show typeaheadLabel;
@@ -147,7 +148,7 @@ class _TransferState extends State<SdkTransferBoard> {
       if (c.draft != null || c.disabled?.call(key) == true) return false;
       pressed = key;
       owner = c;
-      origin = (x: e.clientX.toDouble(), y: e.clientY.toDouble());
+      origin = (x: e.viewportX, y: e.viewportY);
       return true;
     });
   }
@@ -155,7 +156,7 @@ class _TransferState extends State<SdkTransferBoard> {
   bool move(web.PointerEvent e) {
     final key = pressed;
     if (key == null) return false;
-    pointer = (x: e.clientX.toDouble(), y: e.clientY.toDouble());
+    pointer = (x: e.viewportX, y: e.viewportY);
     if (preview == null) {
       if ((pointer.x - origin.x).abs() < 3 && (pointer.y - origin.y).abs() < 3)
         return false;

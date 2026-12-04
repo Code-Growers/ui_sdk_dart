@@ -4,6 +4,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'pointer_position.dart';
 import 'hold.dart';
 
 /// Binds repeating activation to an element, including a single step for
@@ -88,10 +89,10 @@ void Function() bindRepeat(
           ((web.PointerEvent move) {
             if (move.pointerId != id) return;
             press.inside =
-                move.clientX >= bounds.left &&
-                move.clientX <= bounds.right &&
-                move.clientY >= bounds.top &&
-                move.clientY <= bounds.bottom;
+                move.viewportX >= bounds.left &&
+                move.viewportX <= bounds.right &&
+                move.viewportY >= bounds.top &&
+                move.viewportY <= bounds.bottom;
           }).toJS,
           web.AddEventListenerOptions(signal: track.signal),
         );

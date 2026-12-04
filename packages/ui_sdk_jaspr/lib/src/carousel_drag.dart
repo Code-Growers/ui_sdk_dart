@@ -12,14 +12,12 @@ class _CarouselDrag {
   String userSelect = '';
   CarouselController get c => view.c;
   double _axis(web.PointerEvent e) =>
-      (c.vertical
-              ? e.clientY
-              : view.rtl
-              ? -e.clientX
-              : e.clientX)
-          .toDouble();
-  double _cross(web.PointerEvent e) =>
-      (c.vertical ? e.clientX : e.clientY).toDouble();
+      c.vertical
+          ? e.viewportY
+          : view.rtl
+          ? -e.viewportX
+          : e.viewportX;
+  double _cross(web.PointerEvent e) => c.vertical ? e.viewportX : e.viewportY;
   double _max(web.HTMLElement v) =>
       (c.vertical ? v.scrollHeight : v.scrollWidth) - view.extent;
 

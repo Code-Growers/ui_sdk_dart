@@ -1,3 +1,4 @@
+import 'pointer_position.dart';
 import 'popup_return_focus.dart';
 import 'part_styles.dart';
 import 'list_option_reveal.dart';
@@ -442,10 +443,10 @@ class _ChoicePopup extends State<ChoicePopup> {
               final event = e as web.MouseEvent;
               final bounds = node.currentNode!.getBoundingClientRect();
               if (event.target == node.currentNode &&
-                  (event.clientY < bounds.top ||
-                      event.clientY > bounds.bottom ||
-                      event.clientX < bounds.left ||
-                      event.clientX > bounds.right))
+                  (event.viewportY < bounds.top ||
+                      event.viewportY > bounds.bottom ||
+                      event.viewportX < bounds.left ||
+                      event.viewportX > bounds.right))
                 component.onDismiss?.call(PopupReason.outsidePress);
             },
             'keydown': (e) {
@@ -473,7 +474,7 @@ class _ChoicePopup extends State<ChoicePopup> {
               events: {
                 'pointerdown': (e) {
                   final event = e as web.PointerEvent;
-                  swipeStart = event.clientY.toDouble();
+                  swipeStart = event.viewportY;
                   (event.currentTarget as web.Element).setPointerCapture(
                     event.pointerId,
                   );
@@ -483,7 +484,7 @@ class _ChoicePopup extends State<ChoicePopup> {
                   swipeStart = null;
                   if (start != null &&
                       dismissSheetDrag(
-                        (e as web.PointerEvent).clientY - start,
+                        (e as web.PointerEvent).viewportY - start,
                         node.currentNode!.clientHeight.toDouble(),
                       ))
                     component.onDismiss?.call(PopupReason.swipe);

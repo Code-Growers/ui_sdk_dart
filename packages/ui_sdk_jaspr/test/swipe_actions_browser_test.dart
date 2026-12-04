@@ -4,6 +4,7 @@ library;
 import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
@@ -114,19 +115,20 @@ void main() {
           web.document.querySelector('[data-slot=swipe-content]')!
               as web.HTMLElement;
       final row = face.parentElement!;
-      void send(String type, int x, int y, {int id = 5}) =>
+      void send(String type, double x, double y, {int id = 5}) =>
           (type == 'pointerdown' ? face : web.document).dispatchEvent(
             web.PointerEvent(
               type,
-              web.PointerEventInit(
-                pointerType: 'pen',
-                pointerId: id,
-                buttons: type == 'pointerup' ? 0 : 1,
-                isPrimary: true,
-                clientX: x,
-                clientY: y,
-                bubbles: true,
-              ),
+              {
+                    'pointerType': 'pen',
+                    'pointerId': id,
+                    'buttons': type == 'pointerup' ? 0 : 1,
+                    'isPrimary': true,
+                    'clientX': x,
+                    'clientY': y,
+                    'bubbles': true,
+                  }.jsify()
+                  as web.PointerEventInit,
             ),
           );
       send('pointerdown', 150, 10);
@@ -135,8 +137,8 @@ void main() {
       send('pointerup', 10, 35);
       expect(c.open, isNull);
       expect(calls, isEmpty);
-      send('pointerdown', 150, 10);
-      send('pointermove', 100, 10);
+      send('pointerdown', 150.25, 10.5);
+      send('pointermove', 100.25, 10.5);
       expect(face.hasAttribute('data-swiping'), true);
       expect(face.getAttribute('data-swipe'), 'end');
       expect(face.style.getPropertyValue('--swipe-x'), '-50px');

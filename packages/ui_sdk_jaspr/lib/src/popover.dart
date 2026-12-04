@@ -1,5 +1,6 @@
 import 'dart:async' show scheduleMicrotask;
 
+import 'pointer_position.dart';
 import 'input_source.dart';
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
@@ -265,7 +266,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     final rect = bridgeTarget?.getBoundingClientRect();
     if (rect == null ||
         !bridge.move(
-          (x: e.clientX.toDouble(), y: e.clientY.toDouble()),
+          (x: e.viewportX, y: e.viewportY),
           (x: rect.left, y: rect.top, width: rect.width, height: rect.height),
           horizontal:
               component.side == PopupSide.left ||
@@ -297,8 +298,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     }
     bridgeTarget = target;
     bridge.start((
-      x: event.clientX.toDouble(),
-      y: event.clientY.toDouble(),
+      x: event.viewportX,
+      y: event.viewportY,
     ), leaveBridge);
     web.document.addEventListener('pointermove', crossing, true.toJS);
   }
@@ -941,10 +942,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                 final e = event as web.PointerEvent,
                     b = panel!.getBoundingClientRect();
                 if (e.target == panel &&
-                    (e.clientX < b.left ||
-                        e.clientX > b.right ||
-                        e.clientY < b.top ||
-                        e.clientY > b.bottom))
+                    (e.viewportX < b.left ||
+                        e.viewportX > b.right ||
+                        e.viewportY < b.top ||
+                        e.viewportY > b.bottom))
                   InputSource.run(
                     event,
                     () => c.close(reason: PopupReason.outsidePress),
@@ -964,7 +965,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                   'pointerdown': (e) {
                     final p = e as web.PointerEvent;
                     if (!p.isPrimary || p.button != 0) return;
-                    dragStart = p.clientY.toDouble();
+                    dragStart = p.viewportY;
                     dragOffset = 0;
                     (p.currentTarget as web.Element).setPointerCapture(
                       p.pointerId,
@@ -973,7 +974,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                   'pointermove': (e) {
                     final start = dragStart;
                     if (start == null) return;
-                    dragOffset = ((e as web.PointerEvent).clientY - start)
+                    dragOffset = ((e as web.PointerEvent).viewportY - start)
                         .clamp(0, double.infinity);
                     panel?.style.transform = 'translateY(${dragOffset}px)';
                   },
@@ -981,7 +982,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                     final start = dragStart;
                     if (start == null) return;
                     dragStart = null;
-                    final delta = (e as web.PointerEvent).clientY - start;
+                    final delta = (e as web.PointerEvent).viewportY - start;
                     panel?.style.removeProperty('transform');
                     if (dismissSheetDrag(
                       delta,

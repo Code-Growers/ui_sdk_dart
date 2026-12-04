@@ -1414,6 +1414,48 @@ void main() {
   }
 
   testClient(
+    'an early scrollend waits for the last touch before committing the drawer snap',
+    (tester) async {
+      const low = DrawerSnap.pixels(100), high = DrawerSnap.pixels(300);
+      final drawer = DrawerController<void, void>(points: const [low, high]);
+      tester.pumpComponent(
+        SdkDrawer(
+          id: 'held',
+          title: 'Files',
+          trigger: 'Open',
+          driver: DrawerDriver.scrollSnap,
+          controller: drawer,
+          content: (_) => div([]),
+        ),
+      );
+      drawer.open();
+      await pumpEventQueue();
+      final host = web.document.querySelector(
+        '[data-slot=drawer-viewport]',
+      ) as web.HTMLElement;
+      void touch(String type, int remaining) {
+        final event = web.Event(type, web.EventInit(bubbles: true));
+        event.setProperty('touches'.toJS, {'length': remaining}.jsify());
+        host.dispatchEvent(event);
+      }
+
+      touch('touchstart', 2);
+      host.scrollTop = 300;
+      host.dispatchEvent(web.Event('scroll'));
+      host.dispatchEvent(web.Event('scrollend'));
+      touch('touchend', 1);
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      expect(drawer.snap, low);
+      expect(drawer.dragging, isTrue);
+      touch('touchend', 0);
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      expect(drawer.snap, high);
+      expect(drawer.dragging, isFalse);
+      drawer.close();
+    },
+  );
+
+  testClient(
     'native drawer hands inner scrolling to the largest snap and restores authored styles',
     (tester) async {
       const low = DrawerSnap.pixels(100), high = DrawerSnap.pixels(300);

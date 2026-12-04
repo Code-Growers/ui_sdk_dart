@@ -4,6 +4,7 @@ import 'primitive.dart';
 import 'focusable_descendants.dart';
 import 'input_source.dart';
 import 'drag_session.dart';
+import 'dom_tree.dart' show hasDomProperty;
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -15,9 +16,6 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 part 'carousel_drag.dart';
-
-@JS('Reflect.has')
-external bool _hasProperty(JSObject target, String property);
 
 class SdkCarousel extends StatefulComponent {
   const SdkCarousel({
@@ -427,7 +425,7 @@ class _Carousel extends State<SdkCarousel> {
     if (c.disabled || v == null) return;
     input.attach();
     focusables.watch(v);
-    supportsScrollEnd = _hasProperty(v, 'onscrollend');
+    supportsScrollEnd = hasDomProperty(v, 'onscrollend');
     resize = web.ResizeObserver(
       (() {
         if (mounted && !c.disabled) {

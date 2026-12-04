@@ -1,6 +1,7 @@
 import 'pointer_position.dart';
 import 'drag_session.dart';
 import 'sheet_scroll_areas.dart';
+import 'dom_tree.dart' show hasDomProperty;
 import 'viewport.dart' show PopupKeyboardViewport;
 
 import 'dart:async';
@@ -606,7 +607,27 @@ class _ScrollSheetState extends State<_ScrollSheet> {
   Timer? idle;
   DrawerController get c => component.controller;
   double get minimum => c.dismissible ? 0 : c.resolve(c.ordered.first);
-  bool moving = false;
+  bool moving = false, touching = false, restMissed = false;
+  bool supportsScrollEnd = false;
+
+  void touchStart() {
+    touching = true;
+    restMissed = false;
+    idle?.cancel();
+  }
+
+  void touchEnd(web.TouchEvent event) {
+    if (event.touches.length != 0) return;
+    touching = false;
+    if (moving && (restMissed || !supportsScrollEnd)) waitForRest();
+    restMissed = false;
+  }
+
+  void waitForRest() {
+    idle?.cancel();
+    idle = Timer(const Duration(milliseconds: 120), settle);
+  }
+
   // Browsers round some scroll positions to device pixels.
   bool near(double a, double b) => (a - b).abs() < 1;
   void align() {
@@ -628,11 +649,15 @@ class _ScrollSheetState extends State<_ScrollSheet> {
     }
     c.dragBy(c.extent - extent);
     idle?.cancel();
-    idle = Timer(const Duration(milliseconds: 160), settle);
+    if (!supportsScrollEnd && !touching) waitForRest();
   }
 
   void settle() {
     if (!moving) return;
+    if (touching) {
+      restMissed = true;
+      return;
+    }
     idle?.cancel();
     moving = false;
     c.endDrag();
@@ -652,6 +677,12 @@ class _ScrollSheetState extends State<_ScrollSheet> {
     if (kIsWeb) {
       context.binding.addPostFrameCallback(() {
         if (!mounted) return;
+        final host = key.currentNode;
+        if (host != null) supportsScrollEnd = hasDomProperty(host, 'onscrollend');
+        if (!c.isOpen) {
+          idle?.cancel();
+          touching = moving = restMissed = false;
+        }
         scrollAreas.bind(
           c.isOpen ? surface.currentNode : null,
           expanded: near(c.extent, largest),
@@ -668,6 +699,9 @@ class _ScrollSheetState extends State<_ScrollSheet> {
             'position:absolute;inset:0;overflow-y:scroll;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;pointer-events:${c.isModal ? "auto" : "none"}',
       },
       events: {
+        'touchstart': (_) => touchStart(),
+        'touchend': (e) => touchEnd(e as web.TouchEvent),
+        'touchcancel': (e) => touchEnd(e as web.TouchEvent),
         'scroll': (_) => scroll(),
         'scrollend': (_) => settle(),
         'click': (e) {

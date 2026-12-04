@@ -123,6 +123,9 @@ web.Element? _shadowHost(web.Node node) {
   return root.isA<web.ShadowRoot>() ? (root as web.ShadowRoot).host : null;
 }
 
+@JS('Reflect.has')
+external bool hasDomProperty(JSObject target, String property);
+
 @JS('Intl.getCanonicalLocales')
 external JSArray<JSString> _canonicalLocales(String tag);
 

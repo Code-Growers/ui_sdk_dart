@@ -12,6 +12,8 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'controller_view.dart';
 import 'fieldset_state.dart';
+import 'dom_tree.dart' show pageLocale;
+import 'part_styles.dart' show ensureSliderEdgeStyle;
 
 class SdkSlider extends StatefulComponent {
   const SdkSlider({
@@ -23,7 +25,7 @@ class SdkSlider extends StatefulComponent {
     this.form,
     this.vertical = false,
     this.thumbAlignment = SliderThumbAlignment.center,
-    this.rtl = false,
+    bool? rtl,
     this.disabled = false,
     this.readOnly = false,
     this.required = false,
@@ -31,7 +33,11 @@ class SdkSlider extends StatefulComponent {
     this.thumbInputId,
     this.showValue = false,
     this.locale,
-  });
+  }) : _rtl = rtl;
+  final bool? _rtl;
+
+  /// Explicit horizontal direction. Omitting it inherits the surrounding direction.
+  bool get rtl => _rtl ?? false;
   final String id;
   final String? name, form, thumbInputId, locale;
   final bool showValue;
@@ -39,12 +45,14 @@ class SdkSlider extends StatefulComponent {
   final SliderThumbAlignment thumbAlignment;
   final String Function(int) thumbLabel;
   final String Function(double)? format;
-  final bool vertical, rtl, disabled, readOnly, required;
+  final bool vertical, disabled, readOnly, required;
   @override
   State<SdkSlider> createState() => _SliderState();
 }
 
 class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
+  final rootKey = GlobalNodeKey<web.HTMLElement>();
+  String? inheritedLocale;
   final clickGuard = DragClickGuard();
   SliderDrag? drag;
   web.Element? captureTarget;
@@ -56,7 +64,8 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
   String thumbId(int i) =>
       (i == 0 ? component.thumbInputId : null) ?? '${component.id}-thumb-$i';
   web.HTMLInputElement? inputAt(int i) =>
-      web.document.getElementById(thumbId(i)) as web.HTMLInputElement?;
+      rootKey.currentNode?.querySelector('[data-thumb="$i"] > input')
+          as web.HTMLInputElement?;
   @override
   web.HTMLElement? get fieldsetControl => inputAt(0);
 
@@ -79,14 +88,19 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
   bool get interactive => editable && inputAt(0)?.matches(':disabled') != true;
   String format(double v) =>
       component.format?.call(v) ??
-      c.formatValue(
-        v,
-        locale:
-            component.locale ??
-            (kIsWeb
-                ? web.document.documentElement?.getAttribute('lang')
-                : null),
-      );
+      c.formatValue(v, locale: component.locale ?? inheritedLocale);
+
+  void refreshEnvironment() {
+    if (!mounted) return;
+    final root = rootKey.currentNode;
+    if (root == null) return;
+    if (component.thumbAlignment == SliderThumbAlignment.edge) {
+      ensureSliderEdgeStyle(root);
+    }
+    final locale = component.locale == null ? pageLocale(root) : null;
+    if (locale != inheritedLocale) setState(() => inheritedLocale = locale);
+  }
+
   void syncInputs() {
     for (var i = 0; i < c.length; i++) {
       final el = inputAt(i);
@@ -98,8 +112,12 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
     final first = inputAt(0), owner = c;
     if (first == null || event.target != first.form) return;
     Timer.run(() {
-      if (!mounted || event.defaultPrevented || c != owner ||
-          inputAt(0) != first || event.target != first.form) return;
+      if (!mounted ||
+          event.defaultPrevented ||
+          c != owner ||
+          inputAt(0) != first ||
+          event.target != first.form)
+        return;
       owner.reset();
       syncInputs();
     });
@@ -107,12 +125,16 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
   @override
   void initState() {
     super.initState();
-    if (kIsWeb) web.document.addEventListener('reset', reset, true.toJS);
+    if (kIsWeb) {
+      web.document.addEventListener('reset', reset, true.toJS);
+      context.binding.addPostFrameCallback(refreshEnvironment);
+    }
   }
 
   @override
   void didUpdateComponent(SdkSlider old) {
     super.didUpdateComponent(old);
+    if (kIsWeb) context.binding.addPostFrameCallback(refreshEnvironment);
     if (old.controller != c || !editable) {
       final session = detachDrag();
       if (old.controller == c)
@@ -133,8 +155,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
   }
 
   void focus(int? i) {
-    if (i != null)
-      (web.document.getElementById(thumbId(i)) as web.HTMLElement?)?.focus();
+    if (i != null) inputAt(i)?.focus();
   }
 
   void finishKey() {
@@ -146,9 +167,8 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
 
   void pointerEvent(web.PointerEvent e) {
     final el = e.currentTarget as web.HTMLElement;
-    double target() => c.valueForFraction(
-      travel.fractionAt(e.viewportX, e.viewportY),
-    );
+    double target() =>
+        c.valueForFraction(travel.fractionAt(e.viewportX, e.viewportY));
     if (e.type == 'pointerdown') {
       if (!interactive || pointer != null || e.button != 0) return;
       e.preventDefault();
@@ -174,7 +194,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
         start: component.vertical ? box.top : box.left,
         extent: component.vertical ? box.height : box.width,
         vertical: component.vertical,
-        rtl: component.rtl,
+        rtl: web.window.getComputedStyle(el).direction == 'rtl',
         thumbExtent:
             (component.vertical
                 ? measuredThumb?.height
@@ -218,22 +238,17 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
     final (lo, hi) = c.bounds(i);
     final v = c.valueAt(i);
     final percent = c.fraction(i) * 100;
-    final anchor = component.vertical
-        ? 'bottom'
-        : component.rtl
-        ? 'right'
-        : 'left';
-    final shift = component.thumbAlignment == SliderThumbAlignment.edge
-        ? percent
-        : 50.0;
+    final edge = component.thumbAlignment == SliderThumbAlignment.edge;
     final layer = drag?.focusedIndex == i
         ? ';z-index:2'
         : c.lastChangedThumb == i
         ? ';z-index:1'
         : '';
     final placement = component.vertical
-        ? 'left:50%;translate:-50% $shift%'
-        : 'top:50%;translate:${component.rtl ? shift : -shift}% -50%';
+        ? 'bottom:$percent%;left:50%;translate:-50% ${edge ? percent : 50}%'
+        : edge
+        ? 'inset-inline-start:$percent%;top:50%;translate:calc($percent% * var(--slider-thumb-sign,-1)) -50%'
+        : 'inset-inline:calc($percent% - 50%) calc(50% - $percent%);margin-inline:auto;justify-self:center;top:50%;translate:0 -50%';
     return div(
       attributes: {
         'data-slot': 'slider-thumb',
@@ -241,7 +256,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
         'data-index': '$i',
         ...slotState(thumb: i),
         'style':
-            'position:absolute;$anchor:$percent%;$placement;--slider-thumb-position:$percent%$layer',
+            'position:absolute;$placement;--slider-thumb-position:$percent%$layer',
       },
       [
         input(
@@ -306,7 +321,11 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
                 key,
                 shift: event.shiftKey,
                 vertical: component.vertical,
-                rtl: component.rtl,
+                rtl:
+                    web.window
+                        .getComputedStyle(event.currentTarget as web.Element)
+                        .direction ==
+                    'rtl',
               ))
                 keyThumb = i;
             },
@@ -323,7 +342,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
     final size = c.fraction(c.length - 1) * 100 - start;
     final placement = component.vertical
         ? 'bottom:$start%;height:$size%;left:0;right:0'
-        : '${component.rtl ? "right" : "left"}:$start%;width:$size%;top:0;bottom:0';
+        : 'inset-inline-start:$start%;width:$size%;top:0;bottom:0';
     return 'position:absolute;$placement;--slider-indicator-start:$start%;--slider-indicator-size:$size%';
   }
 
@@ -351,9 +370,11 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
       label: component.thumbLabel(0),
     ),
     builder: () => div(
+      key: rootKey,
       id: component.id,
       attributes: {
         'data-slider': '',
+        if (component._rtl case final rtl?) 'dir': rtl ? 'rtl' : 'ltr',
         'data-slot': 'slider-root',
         if (c.values.length > 1) 'role': 'group',
         ...slotState(),

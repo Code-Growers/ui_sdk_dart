@@ -231,6 +231,95 @@ void main() {
     }
   }
 
+  for (final alignment in SliderThumbAlignment.values) {
+    testClient('section direction and language with ${alignment.name} thumbs', (
+      tester,
+    ) async {
+      final inherited = SliderController(initial: [2.5], max: 10, step: .5);
+      final overridden = SliderController(initial: [2.5], max: 10, step: .5);
+      tester.pumpComponent(
+        div(
+          id: 'section',
+          attributes: {'dir': 'rtl', 'lang': 'de'},
+          [
+            for (final (id, controller) in [
+              ('inherited', inherited),
+              ('overridden', overridden),
+            ])
+              SdkSlider(
+                id: id,
+                controller: controller,
+                thumbLabel: (_) => 'Level',
+                thumbAlignment: alignment,
+                showValue: true,
+                name: id,
+                rtl: id == 'overridden' ? false : null,
+                locale: id == 'overridden' ? 'en' : null,
+              ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final section = web.document.getElementById('section')!;
+      final css = web.HTMLStyleElement()
+        ..textContent = """
+        #section [data-slider] {width:200px}
+        #section [data-slot="slider-track"] {height:40px}
+        #section [data-thumb] {width:40px;height:40px}
+      """;
+      web.document.head!.append(css);
+      addTearDown(() => css.remove());
+      double center(String id) {
+        final root = web.document.getElementById(id)!;
+        final thumb = root
+            .querySelector('[data-thumb]')!
+            .getBoundingClientRect();
+        return thumb.left + thumb.width / 2 - root.getBoundingClientRect().left;
+      }
+
+      final offset = alignment == SliderThumbAlignment.edge ? 60 : 50;
+      expect(center('inherited'), closeTo(200 - offset, .1));
+      expect(center('overridden'), closeTo(offset, .1));
+      for (final (id, spoken) in [
+        ('inherited', '2,5'),
+        ('overridden', '2.5'),
+      ]) {
+        final root = web.document.getElementById(id)!;
+        final input = root.querySelector('input[type=range]')!;
+        expect(input.getAttribute('aria-valuetext'), spoken);
+        expect(root.querySelector('output')!.textContent, spoken);
+        expect(
+          (root.querySelector(
+            'input[type=hidden]',
+          ) as web.HTMLInputElement).value,
+          '2.5',
+        );
+        for (final type in ['keydown', 'keyup']) {
+          input.dispatchEvent(
+            web.KeyboardEvent(
+              type,
+              web.KeyboardEventInit(key: 'ArrowLeft', bubbles: true),
+            ),
+          );
+        }
+      }
+      expect(inherited.values, [3]);
+      expect(overridden.values, [2]);
+      inherited.syncValues([2.5]);
+      section.setAttribute('dir', 'ltr');
+      await pumpEventQueue();
+      expect(center('inherited'), closeTo(offset, .1));
+      final input = section.querySelector('input[type=range]')!;
+      input.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'ArrowLeft', bubbles: true),
+        ),
+      );
+      expect(inherited.values, [2]);
+    });
+  }
+
   testClient('pointer motion starts at the pressed thumb value', (
     tester,
   ) async {

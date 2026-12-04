@@ -145,7 +145,13 @@ class SliderController with ControllerNotifications {
   }
 
   String formatValue(double value, {String? locale}) {
-    final format = NumberFormat.decimalPattern(locale == '' ? null : locale);
+    final format = NumberFormat.decimalPattern(
+      Intl.verifiedLocale(
+        locale == '' ? null : locale,
+        NumberFormat.localeExists,
+        onFailure: (_) => 'en',
+      ),
+    );
     showStepPrecision(format, step);
     return format.format(value);
   }

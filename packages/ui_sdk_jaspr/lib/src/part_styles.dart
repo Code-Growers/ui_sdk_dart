@@ -9,6 +9,14 @@ void ensureHiddenPartsStyle(web.Element? element) {
 ''');
 }
 
+void ensureSliderEdgeStyle(web.Element element) {
+  _installStyle(element, 'data-ui-sdk-slider-edge', '''
+@layer ui-sdk {
+  :where([data-slot="slider-thumb"]:dir(rtl)) { --slider-thumb-sign: 1 }
+}
+''');
+}
+
 void ensureScrollGuardStyle(web.Element element) {
   _installStyle(element, 'data-ui-sdk-scroll-guard', '''
 @layer ui-sdk {

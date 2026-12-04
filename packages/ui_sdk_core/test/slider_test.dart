@@ -174,6 +174,7 @@ void main() {
       c.syncValues([90, 32]);
       expect(c.values, [32, 90]);
       expect(c.formatValue(1500, locale: 'en'), '1,500');
+      expect(c.formatValue(1500, locale: 'zz-ZZ'), '1,500');
       final u = SliderController(initial: [10], onCommit: commits.add);
       final drag = SliderDrag(u, 20);
       drag.update(10);

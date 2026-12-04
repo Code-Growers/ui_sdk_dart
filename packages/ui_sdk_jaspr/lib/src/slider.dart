@@ -31,6 +31,7 @@ class SdkSlider extends StatefulComponent {
     this.readOnly = false,
     this.required = false,
     this.format,
+    this.formatOptions,
     this.thumbInputId,
     this.showValue = false,
     this.locale,
@@ -46,6 +47,7 @@ class SdkSlider extends StatefulComponent {
   final SliderThumbAlignment thumbAlignment;
   final String Function(int) thumbLabel;
   final String Function(double)? format;
+  final NumberInputFormat? formatOptions;
   final bool vertical, disabled, readOnly, required;
   @override
   State<SdkSlider> createState() => _SliderState();
@@ -90,7 +92,11 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
   bool get interactive => editable && inputAt(0)?.matches(':disabled') != true;
   String format(double v) =>
       component.format?.call(v) ??
-      c.formatValue(v, locale: component.locale ?? inheritedLocale);
+      c.formatValue(
+        v,
+        locale: component.locale ?? inheritedLocale,
+        formatOptions: component.formatOptions,
+      );
 
   void refreshEnvironment() {
     if (!mounted) return;

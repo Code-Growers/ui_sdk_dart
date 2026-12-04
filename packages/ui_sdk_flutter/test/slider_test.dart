@@ -63,6 +63,39 @@ void main() {
     },
   );
 
+  testWidgets(
+    'percent slider semantics format the value and both adjustments',
+    (tester) async {
+      final c = SliderController(initial: [.1234], max: 1, step: .0001);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          builder: (_, _) => Center(
+            child: SizedBox(
+              width: 200,
+              height: 40,
+              child: SdkSlider(
+                controller: c,
+                thumbLabel: (_) => 'Completion',
+                thumbBuilder: (_, _, _) => const SizedBox.square(dimension: 20),
+                track: const SizedBox.expand(),
+                locale: 'en',
+                formatOptions: const NumberInputFormat(
+                  style: NumberInputStyle.percent,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final node = tester.getSemantics(find.bySemanticsLabel('Completion'));
+      expect(node.value, '12.34%');
+      expect(node.increasedValue, '12.35%');
+      expect(node.decreasedValue, '12.33%');
+      expect(c.formValue, '0.1234');
+    },
+  );
+
   testWidgets('restart restores a disabled range as one owner request', (
     tester,
   ) async {

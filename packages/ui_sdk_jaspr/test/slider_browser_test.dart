@@ -320,6 +320,38 @@ void main() {
     });
   }
 
+  testClient('currency range formats its output and each thumb', (
+    tester,
+  ) async {
+    tester.pumpComponent(
+      SdkSlider(
+        id: 'cost',
+        name: 'cost',
+        controller: SliderController(initial: [3, 4.25], step: .01),
+        thumbLabel: (i) => 'Cost $i',
+        showValue: true,
+        locale: 'en',
+        formatOptions: const NumberInputFormat(
+          style: NumberInputStyle.currency,
+          currency: 'USD',
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    final root = web.document.getElementById('cost')!;
+    expect(root.querySelector('output')!.textContent, r'$3.00 – $4.25');
+    expect(
+      root
+          .querySelector('[data-index="1"] input')!
+          .getAttribute('aria-valuetext'),
+      r'$4.25',
+    );
+    expect(
+      (root.querySelector('[type=hidden]') as web.HTMLInputElement).value,
+      '3/4.25',
+    );
+  });
+
   testClient('pointer motion starts at the pressed thumb value', (
     tester,
   ) async {

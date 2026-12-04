@@ -22,6 +22,7 @@ class SdkSlider extends StatefulWidget {
     this.disabled = false,
     this.readOnly = false,
     this.format,
+    this.formatOptions,
     this.locale,
     this.restorationId,
     this.onSaved,
@@ -30,6 +31,7 @@ class SdkSlider extends StatefulWidget {
   final SliderThumbAlignment thumbAlignment;
   final String Function(int) thumbLabel;
   final String Function(double)? format;
+  final NumberInputFormat? formatOptions;
   final Widget Function(int index, double value, bool focused) thumbBuilder;
   final String? locale, restorationId;
   final FormFieldSetter<List<double>>? onSaved;
@@ -149,6 +151,7 @@ class _SliderState extends State<SdkSlider>
         widget.format?.call(value) ??
         c.formatValue(
           value,
+          formatOptions: widget.formatOptions,
           locale:
               widget.locale ?? Localizations.maybeLocaleOf(context)?.toString(),
         );

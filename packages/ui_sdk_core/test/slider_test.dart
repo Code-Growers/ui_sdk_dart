@@ -49,6 +49,38 @@ void main() {
     expect(writes.single.reason, SliderReason.reset);
   });
 
+  test(
+    'slider number formats honor currency, locale and explicit precision',
+    () {
+      final c = SliderController(step: .0001);
+      const dollars = NumberInputFormat(
+        style: NumberInputStyle.currency,
+        currency: 'USD',
+        useGrouping: false,
+      );
+      const percent = NumberInputFormat(style: NumberInputStyle.percent);
+      const rounded = NumberInputFormat(
+        style: NumberInputStyle.percent,
+        maximumFractionDigits: 0,
+      );
+      expect(
+        c.formatValue(1234.5, locale: 'en', formatOptions: dollars),
+        r'$1234.50',
+      );
+      expect(
+        c.formatValue(.1234, locale: 'en', formatOptions: percent),
+        '12.34%',
+      );
+      expect(
+        c.formatValue(.1234, locale: 'de', formatOptions: percent),
+        contains('12,34'),
+      );
+      expect(c.formatValue(.1234, locale: 'en', formatOptions: rounded), '12%');
+      expect(c.formatValue(.1234, locale: 'en'), '0.1234');
+      expect(c.formatValue(double.nan), '');
+    },
+  );
+
   test('only an accepted thumb change takes stacking priority', () {
     var veto = true;
     final c = SliderController(

@@ -29,7 +29,7 @@ enum NumberInputMode { text, numeric, decimal }
 
 enum NumberInputStyle { decimal, percent, currency }
 
-/// Locale-dependent options for the editor. Without an explicit maximum,
+/// Locale-dependent options for numeric controls. Without an explicit maximum,
 /// the display includes enough decimal places to show a fine step.
 class NumberInputFormat {
   const NumberInputFormat({
@@ -46,7 +46,8 @@ class NumberInputFormat {
   final int? minimumFractionDigits, maximumFractionDigits;
   final bool useGrouping;
 
-  NumberFormat _create(String locale) {
+  /// Creates a formatter that the control can adjust to its step precision.
+  NumberFormat createFormatter(String locale) {
     final min = minimumFractionDigits, max = maximumFractionDigits;
     if (min != null && (min < 0 || max != null && min > max) ||
         max != null && max < 0) {
@@ -105,7 +106,7 @@ class NumberInputController with ControllerNotifications {
        _hasDefault = defaultValue?.isNaN != true,
        _format =
            format ??
-           (formatOptions ?? const NumberInputFormat())._create(
+           (formatOptions ?? const NumberInputFormat()).createFormatter(
              locale ?? 'en',
            ) {
     if (format != null && formatOptions != null) {
@@ -164,7 +165,9 @@ class NumberInputController with ControllerNotifications {
       onFailure: (_) => 'en',
     )!;
     if (format.locale == resolved) return;
-    _format = (formatOptions ?? const NumberInputFormat())._create(resolved);
+    _format = (formatOptions ?? const NumberInputFormat()).createFormatter(
+      resolved,
+    );
     _configuredFractionDigits = format.maximumFractionDigits;
     _setPrecision();
     if (!_edited) _text = display(value);

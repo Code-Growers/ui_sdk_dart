@@ -2,7 +2,7 @@ import 'number_precision.dart';
 import 'number_scale.dart' as scale;
 import 'number_keys.dart';
 import 'number_range.dart';
-import 'number_input.dart' show NumberFormEvent;
+import 'number_input.dart' show NumberFormEvent, NumberInputFormat;
 import 'package:intl/intl.dart';
 import 'change_request.dart';
 import 'controller.dart';
@@ -152,16 +152,35 @@ class SliderController with ControllerNotifications {
     return ((value.clamp(min, max) - min) / step).round().clamp(0, _end);
   }
 
-  String formatValue(double value, {String? locale}) {
-    final format = NumberFormat.decimalPattern(
-      Intl.verifiedLocale(
-        locale == '' ? null : locale,
+  ({String locale, NumberInputFormat? options})? _formatKey;
+  late NumberFormat _formatter;
+
+  String formatValue(
+    double value, {
+    String? locale,
+    NumberInputFormat? formatOptions,
+  }) {
+    if (!value.isFinite) return '';
+    final key = (
+      locale: locale == null || locale.isEmpty
+          ? Intl.getCurrentLocale()
+          : locale,
+      options: formatOptions,
+    );
+    if (_formatKey != key) {
+      final resolved = Intl.verifiedLocale(
+        key.locale,
         NumberFormat.localeExists,
         onFailure: (_) => 'en',
-      ),
-    );
-    showStepPrecision(format, step);
-    return format.format(value);
+      )!;
+      final formatter = (formatOptions ?? const NumberInputFormat())
+          .createFormatter(resolved);
+      if (formatOptions?.maximumFractionDigits == null)
+        showStepPrecision(formatter, step);
+      _formatter = formatter;
+      _formatKey = key;
+    }
+    return _formatter.format(value);
   }
 
   double valueAt(int index) => _values[index];

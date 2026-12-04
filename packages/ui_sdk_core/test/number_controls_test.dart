@@ -4,6 +4,67 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('grouping follows locale, rounded magnitude and compact defaults', () {
+    String label(
+      String locale,
+      num value, [
+      NumberInputFormat options = const NumberInputFormat(),
+    ]) => numberFormatter(locale: locale, options: options).format(value);
+    expect(label('es', 1234), '1234');
+    expect(label('es', 12345), '12.345');
+    expect(label('es-MX', 1234), '1,234');
+    expect(
+      label('es', 1234, const NumberInputFormat(useGrouping: true)),
+      '1.234',
+    );
+    expect(
+      label(
+        'hi-IN',
+        1234567,
+        const NumberInputFormat(grouping: NumberGrouping.min2),
+      ),
+      '12,34,567',
+    );
+    expect(
+      label(
+        'hi-IN',
+        1234,
+        const NumberInputFormat(grouping: NumberGrouping.min2),
+      ),
+      '1234',
+    );
+    expect(
+      label('hi-IN', 1234567, const NumberInputFormat(useGrouping: false)),
+      '1234567',
+    );
+    expect(
+      label(
+        'ja',
+        1234,
+        const NumberInputFormat(compactDisplay: NumberCompactDisplay.short),
+      ),
+      '1234',
+    );
+    expect(
+      label(
+        'ja',
+        1234,
+        const NumberInputFormat(
+          compactDisplay: NumberCompactDisplay.short,
+          useGrouping: true,
+        ),
+      ),
+      '1,234',
+    );
+    expect(
+      label('es', 9999.99, const NumberInputFormat(maximumFractionDigits: 0)),
+      '10.000',
+    );
+    final f = numberFormatter(locale: 'es');
+    expect(f.formatToParts(1234), [(type: 'integer', value: '1234')]);
+    expect(f.formatRange(1234, 1235), '1234-1235');
+  });
+
   test('a reusable number formatter exposes raw localized formatting', () {
     NumberInputFormat percent() =>
         NumberInputFormat(style: NumberInputStyle.percent);

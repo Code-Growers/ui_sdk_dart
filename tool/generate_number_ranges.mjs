@@ -8,10 +8,15 @@ for (const dir of [numbers, core]) {
   if (read(join(dir, 'package.json')).version !== '48.1.0') throw Error('Expected CLDR 48.1.0');
 }
 const byLocale = new Map();
+const grouping = new Map();
 for (const locale of readdirSync(join(numbers, 'main')).sort()) {
   const bundle = read(join(numbers, 'main', locale, 'numbers.json'));
   const data = Object.values(bundle.main)[0].numbers;
   const system = data.defaultNumberingSystem;
+  const decimal = data['decimalFormats-numberSystem-' + system] ?? data['decimalFormats-numberSystem-latn'];
+  const groups = decimal.standard.split('.')[0].split(',');
+  grouping.set(locale, [Number(data.minimumGroupingDigits), groups.at(-1).length,
+    groups.length > 2 ? groups.at(-2).length : groups.at(-1).length]);
   const symbols = data['symbols-numberSystem-' + system] ?? data['symbols-numberSystem-latn'];
   const patterns = data['miscPatterns-numberSystem-' + system] ?? data['miscPatterns-numberSystem-latn'];
   const separator = /^\{0\}(.+)\{1\}$/u.exec(patterns.range)?.[1];
@@ -24,6 +29,14 @@ for (const [locale, symbols] of byLocale) {
   const parent = locale.includes('-') ? locale.slice(0, locale.lastIndexOf('-')) : 'en';
   if (locale === 'en' || String(symbols) !== String(byLocale.get(parent))) {
     console.log('  ' + JSON.stringify(locale) + ': (' + symbols.map(x => JSON.stringify(x)).join(', ') + '),');
+  }
+}
+console.log('};');
+console.log('const numberGroupSizes = <String, (int, int, int)>{');
+for (const [locale, sizes] of grouping) {
+  const parent = locale.includes('-') ? locale.slice(0, locale.lastIndexOf('-')) : 'en';
+  if (locale === 'en' || String(sizes) !== String(grouping.get(parent))) {
+    console.log('  ' + JSON.stringify(locale) + ': (' + sizes.join(', ') + '),');
   }
 }
 console.log('};');

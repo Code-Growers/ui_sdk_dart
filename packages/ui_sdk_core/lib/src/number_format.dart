@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import 'number_precision.dart';
 import 'number_range_label.dart';
+import 'number_range_data.dart' show numberGroupSizes;
 import 'number_format_platform.dart';
 import 'number_units.dart';
 import 'number_format_stub.dart'
@@ -14,6 +15,10 @@ export 'number_format_platform.dart'
     show NumberFormatPart, NumberRangeFormatPart;
 
 enum NumberCompactDisplay { short, long }
+
+/// Digit grouping modes from Intl.NumberFormat. The default for compact
+/// notation is min2, while standard notation uses the locale's convention.
+enum NumberGrouping { auto, always, min2, never }
 
 enum NumberUnitDisplay { short, long, narrow }
 
@@ -31,8 +36,17 @@ class NumberInputFormat {
     this.unitDisplay = NumberUnitDisplay.short,
     this.minimumFractionDigits,
     this.maximumFractionDigits,
-    this.useGrouping = true,
-  });
+    bool? useGrouping,
+    NumberGrouping? grouping,
+  }) : grouping =
+           grouping ??
+           (useGrouping == false
+               ? NumberGrouping.never
+               : useGrouping == true
+               ? NumberGrouping.always
+               : compactDisplay == null
+               ? NumberGrouping.auto
+               : NumberGrouping.min2);
 
   final NumberInputStyle style;
   final NumberCompactDisplay? compactDisplay;
@@ -40,7 +54,8 @@ class NumberInputFormat {
   final NumberUnitDisplay unitDisplay;
   final String? currency, currencySymbol;
   final int? minimumFractionDigits, maximumFractionDigits;
-  final bool useGrouping;
+  final NumberGrouping grouping;
+  bool get useGrouping => grouping != NumberGrouping.never;
 
   /// Creates a formatter that the control can adjust to its step precision.
   NumberFormat createFormatter(String locale) {
@@ -98,7 +113,7 @@ typedef _FormatKey = (
   String?,
   int?,
   int?,
-  bool,
+  NumberGrouping,
   double?,
 );
 
@@ -125,9 +140,16 @@ final class LocaleNumberFormatter {
     _step,
   );
 
+  late final bool _usesDigitGrouping = () {
+    final rules = _groupingRules(_locale, _options);
+    return rules.minimum <= 1 &&
+        rules == _groupingRules(_digits.locale, _options);
+  }();
+
   String format(num value) {
     if (_display case final display?) return display.format(value);
-    if (value.isFinite || _options.runtimeType != NumberInputFormat)
+    if (_options.runtimeType != NumberInputFormat ||
+        value.isFinite && _usesDigitGrouping)
       return _digits.format(value);
     return formatToParts(value).map((part) => part.value).join();
   }
@@ -247,8 +269,9 @@ PlatformNumberFormat? _displayFormatter(
         'minimumFractionDigits':
             options.minimumFractionDigits ?? formatter.minimumFractionDigits,
       if (max != null) 'maximumFractionDigits': max,
-      if (compact == null || !options.useGrouping)
-        'useGrouping': options.useGrouping,
+      'useGrouping': options.grouping == NumberGrouping.never
+          ? false
+          : options.grouping.name,
     },
     options.currencySymbol,
   );
@@ -299,9 +322,14 @@ _AffixedFormat _compactFormatter(
   if (options.minimumFractionDigits case final min?)
     digits.minimumFractionDigits = min;
   if (max != null) digits.maximumFractionDigits = max;
+  final grouping = _groupingRules(locale ?? formatter.locale, options);
   return _AffixedFormat(
     (value) => value.isFinite
-        ? _compactParts(digits.format(value * formatter.multiplier), digits)
+        ? _compactParts(
+            digits.format(value * formatter.multiplier),
+            digits,
+            grouping,
+          )
         : [_specialPart(value, digits)],
     _standardParts(1, locale, options, formatter),
     _standardParts(-1, locale, options, formatter),
@@ -337,7 +365,11 @@ class _AffixedFormat implements PlatformNumberFormat {
   }
 }
 
-List<NumberFormatPart> _compactParts(String text, NumberFormat digits) {
+List<NumberFormatPart> _compactParts(
+  String text,
+  NumberFormat digits,
+  _Grouping grouping,
+) {
   final parts = <NumberFormatPart>[];
   // Dart intl numbers use a contiguous block of ten BMP digits.
   final zero = digits.localeZero;
@@ -352,7 +384,9 @@ List<NumberFormatPart> _compactParts(String text, NumberFormat digits) {
     parts.addAll(numberAffixParts(text, 'compact'));
   } else {
     parts.addAll(numberAffixParts(text.substring(0, first), 'compact'));
-    parts.addAll(_digitParts(text.substring(first, last + 1), digits));
+    parts.addAll(
+      _digitParts(text.substring(first, last + 1), digits, grouping),
+    );
     parts.addAll(numberAffixParts(text.substring(last + 1), 'compact'));
   }
   return parts;
@@ -437,7 +471,13 @@ List<NumberFormatPart> _standardParts(
   if (value.isFinite) {
     final text = formatter.format(value);
     final body = text.substring(prefix.length, text.length - suffix.length);
-    parts.addAll(_digitParts(body, formatter));
+    parts.addAll(
+      _digitParts(
+        body,
+        formatter,
+        _groupingRules(locale ?? formatter.locale, options),
+      ),
+    );
   } else {
     parts.add(_specialPart(value, formatter));
   }
@@ -449,16 +489,50 @@ NumberFormatPart _specialPart(num value, NumberFormat digits) => value.isNaN
     ? (type: 'nan', value: digits.symbols.NAN)
     : (type: 'infinity', value: digits.symbols.INFINITY);
 
+typedef _Grouping = ({int minimum, int primary, int secondary});
+
+_Grouping _groupingRules(String locale, NumberInputFormat options) {
+  final (minimum, primary, secondary) =
+      numberLocaleData(numberGroupSizes, locale) ?? (1, 3, 3);
+  return (
+    minimum: switch (options.grouping) {
+      NumberGrouping.auto =>
+        options.compactDisplay == null ? minimum : math.max(2, minimum),
+      NumberGrouping.min2 => math.max(2, minimum),
+      NumberGrouping.always => 1,
+      NumberGrouping.never => 0,
+    },
+    primary: primary,
+    secondary: secondary,
+  );
+}
+
 Iterable<NumberFormatPart> _digitParts(
   String body,
   NumberFormat formatter,
+  _Grouping grouping,
 ) sync* {
   final symbols = formatter.symbols;
   final decimal = body.indexOf(symbols.DECIMAL_SEP);
-  final integer = decimal < 0 ? body : body.substring(0, decimal);
-  for (final group in integer.split(symbols.GROUP_SEP).indexed) {
-    if (group.$1 > 0) yield (type: 'group', value: symbols.GROUP_SEP);
-    if (group.$2.isNotEmpty) yield (type: 'integer', value: group.$2);
+  final integer = (decimal < 0 ? body : body.substring(0, decimal)).replaceAll(
+    symbols.GROUP_SEP,
+    '',
+  );
+  final leading = integer.length - grouping.primary;
+  if (grouping.minimum == 0 || leading < grouping.minimum) {
+    if (integer.isNotEmpty) yield (type: 'integer', value: integer);
+  } else {
+    var start = 0;
+    for (
+      var end = (leading - 1) % grouping.secondary + 1;
+      end <= leading;
+      end += grouping.secondary
+    ) {
+      yield (type: 'integer', value: integer.substring(start, end));
+      yield (type: 'group', value: symbols.GROUP_SEP);
+      start = end;
+    }
+    yield (type: 'integer', value: integer.substring(start));
   }
   if (decimal >= 0) {
     yield (type: 'decimal', value: symbols.DECIMAL_SEP);
@@ -490,7 +564,7 @@ LocaleNumberFormatter numberFormatter({
     options.currencySymbol,
     options.minimumFractionDigits,
     options.maximumFractionDigits,
-    options.useGrouping,
+    options.grouping,
     precisionStep,
   );
   // A subclass can supply its own formatter independently of these options.

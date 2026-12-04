@@ -77,6 +77,10 @@ class DomDragSession {
   int? _pointer;
   String? _kind;
   bool _dragged = false;
+  web.Event? _endEvent;
+
+  /// The native event delivered during the end callback, if one ended the drag.
+  web.Event? get endEvent => _endEvent;
 
   bool start(web.PointerEvent e, bool Function() begin) {
     if (e.defaultPrevented ||
@@ -99,7 +103,7 @@ class DomDragSession {
   late final _move = ((web.PointerEvent e) {
     if (_pointer != e.pointerId) return;
     if (thresholded && e.pointerType == 'mouse' && e.buttons == 0) {
-      _finish(false);
+      _finish(false, e);
       return;
     }
     _dragged |= move(e);
@@ -107,18 +111,18 @@ class DomDragSession {
   late final _up = ((web.PointerEvent e) {
     if (_pointer != e.pointerId) return;
     if (_dragged && e.type == 'pointerup') _click.arm(pointer: _pointer);
-    _finish(e.type == 'pointercancel');
+    _finish(e.type == 'pointercancel', e);
   }).toJS;
   late final _key = ((web.KeyboardEvent e) {
     if (e.key != 'Escape' || thresholded && !_dragged) return;
     e.preventDefault();
     e.stopPropagation();
     if (_dragged) _click.arm(pointer: _pointer, untilRelease: true);
-    _finish(true);
+    _finish(true, e);
   }).toJS;
-  late final _blur = ((web.Event _) => cancel()).toJS;
+  late final _blur = ((web.Event e) => _finish(true, e)).toJS;
 
-  void _finish(bool cancelled) {
+  void _finish(bool cancelled, [web.Event? event]) {
     _pointer = null;
     _kind = null;
     web.document.removeEventListener('pointermove', _move);
@@ -126,7 +130,12 @@ class DomDragSession {
     web.document.removeEventListener('pointercancel', _up);
     web.document.removeEventListener('keydown', _key, true.toJS);
     web.window.removeEventListener('blur', _blur);
-    end(cancelled);
+    _endEvent = event;
+    try {
+      end(cancelled);
+    } finally {
+      _endEvent = null;
+    }
   }
 
   void cancel() {

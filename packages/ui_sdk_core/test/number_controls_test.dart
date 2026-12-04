@@ -4,6 +4,36 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('regional currency separators round-trip through number input', () {
+    const usd = NumberInputFormat(
+      style: NumberInputStyle.currency,
+      currency: 'USD',
+    );
+    final field = NumberInputController(
+      locale: 'en-ES',
+      formatOptions: usd,
+      initial: 1234.5,
+    );
+    expect(formatNumber(1234.5, locale: 'en-ES'), '1.234,5');
+    expect(field.text, r'US$1,234.50');
+    expect(field.parse(field.text), 1234.5);
+    expect(
+      numberFormatter(locale: 'fr-CH', options: usd).format(234.5),
+      r'234.50 $US',
+    );
+  });
+
+  test('locale fallback discards extensions and retains explicit options', () {
+    expect(formatNumber(12, locale: 'zz-u-nu-arab'), '12');
+    expect(
+      numberFormatter(
+        locale: 'zz-u-nu-arab',
+        options: const NumberInputFormat(numberingSystem: 'arab'),
+      ).format(12),
+      '١٢',
+    );
+    expect(formatNumber(-1.5, locale: 'iw'), formatNumber(-1.5, locale: 'he'));
+  });
   test(
     'an explicit numbering system overrides the locale in labels and input',
     () {

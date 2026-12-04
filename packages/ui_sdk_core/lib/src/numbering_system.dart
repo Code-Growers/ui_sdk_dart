@@ -13,9 +13,12 @@ class NativeNumberSymbols {
   static NativeNumberSymbols _resolve(String locale, String? option) {
     final (fallback, common, variants) =
         numberLocaleData(numberingLocales, locale) ?? numberingLocales['en']!;
+    final language = numberLanguageTag(locale).split('-').first;
     final requested = numberingDigits.containsKey(option)
         ? option
-        : _system(locale);
+        : numberingLanguages.contains(language)
+        ? _system(locale)
+        : null;
     final system = numberingDigits.containsKey(requested)
         ? requested!
         : fallback;
@@ -50,6 +53,8 @@ class NativeNumberSymbols {
       : _data.decimalGroups;
   String get group => _data.group;
   String get decimal => _data.decimal;
+  String get currencyDecimal => _data.currencyDecimal;
+  String get currencyGroup => _data.currencyGroup;
   (String, String) get range => _data.range;
 
   String localize(String digits, int zero) =>

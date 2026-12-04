@@ -318,7 +318,13 @@ PlatformNumberFormat? _displayFormatter(
       formatter.positivePrefix.length,
       text.length - formatter.positiveSuffix.length,
     );
-    return _digitParts(digits, formatter, grouping, symbols).toList();
+    return _digitParts(
+      digits,
+      formatter,
+      grouping,
+      symbols,
+      options.style == NumberInputStyle.currency,
+    ).toList();
   }
 
   if (options.style == NumberInputStyle.currency) {
@@ -382,6 +388,7 @@ _AffixedFormat _compactFormatter(
             digits,
             grouping,
             symbols,
+            options.style == NumberInputStyle.currency,
           )
         : [_specialPart(value, digits)],
     symbols?.template(negative: false) ??
@@ -499,6 +506,7 @@ List<NumberFormatPart> _compactParts(
   NumberFormat digits,
   _Grouping grouping,
   NativeNumberSymbols? symbols,
+  bool currency,
 ) {
   final parts = <NumberFormatPart>[];
   // Dart intl numbers use a contiguous block of ten BMP digits.
@@ -515,7 +523,13 @@ List<NumberFormatPart> _compactParts(
   } else {
     parts.addAll(numberAffixParts(text.substring(0, first), 'compact'));
     parts.addAll(
-      _digitParts(text.substring(first, last + 1), digits, grouping, symbols),
+      _digitParts(
+        text.substring(first, last + 1),
+        digits,
+        grouping,
+        symbols,
+        currency,
+      ),
     );
     parts.addAll(numberAffixParts(text.substring(last + 1), 'compact'));
   }
@@ -650,6 +664,7 @@ Iterable<NumberFormatPart> _digitParts(
   NumberFormat formatter,
   _Grouping grouping, [
   NativeNumberSymbols? target,
+  bool currency = false,
 ]) sync* {
   String localize(String digits) =>
       target?.localize(digits, formatter.localeZero) ?? digits;
@@ -670,13 +685,23 @@ Iterable<NumberFormatPart> _digitParts(
       end += grouping.secondary
     ) {
       yield (type: 'integer', value: localize(integer.substring(start, end)));
-      yield (type: 'group', value: target?.group ?? symbols.GROUP_SEP);
+      yield (
+        type: 'group',
+        value:
+            (currency ? target?.currencyGroup : target?.group) ??
+            symbols.GROUP_SEP,
+      );
       start = end;
     }
     yield (type: 'integer', value: localize(integer.substring(start)));
   }
   if (decimal >= 0) {
-    yield (type: 'decimal', value: target?.decimal ?? symbols.DECIMAL_SEP);
+    yield (
+      type: 'decimal',
+      value:
+          (currency ? target?.currencyDecimal : target?.decimal) ??
+          symbols.DECIMAL_SEP,
+    );
     final fraction = body.substring(decimal + symbols.DECIMAL_SEP.length);
     if (fraction.isNotEmpty)
       yield (type: 'fraction', value: localize(fraction));

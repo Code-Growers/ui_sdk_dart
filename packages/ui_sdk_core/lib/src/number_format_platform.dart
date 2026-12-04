@@ -1,3 +1,5 @@
+import 'numbering_system_data.dart' show numberingLanguageAliases;
+
 /// One ordered part of a number label, using the type names from Intl.NumberFormat.
 typedef NumberFormatPart = ({String type, String value});
 
@@ -27,10 +29,30 @@ Iterable<NumberFormatPart> numberAffixParts(String text, String type) sync* {
     yield (type: 'literal', value: text.substring(at + name.length));
 }
 
-T? numberLocaleData<T>(Map<String, T> data, String locale) {
-  var tag = locale.replaceAll('_', '-').split(RegExp('-[a-zA-Z0-9]-')).first;
-  final fields = tag.split('-');
-  fields[0] = fields.first.toLowerCase();
+/// Canonicalizes the data locale independently of Unicode formatting options.
+String numberLanguageTag(String locale) {
+  final base = locale
+      .toLowerCase()
+      .replaceAll('_', '-')
+      .split(RegExp('-[a-z0-9]-'))
+      .first;
+  final fields = base.split('-');
+  final alias = numberingLanguageAliases[fields.first];
+  if (alias != null) {
+    final defaults = alias.split('-');
+    fields[0] = defaults.first;
+    for (final field in defaults.skip(1)) {
+      final script = field.length == 4;
+      bool sameKind(String f) =>
+          script ? f.length == 4 : f.length == 2 || f.length == 3;
+      if (!fields.skip(1).any(sameKind)) {
+        final at = !script && fields.length > 1 && fields[1].length == 4
+            ? 2
+            : 1;
+        fields.insert(at, field);
+      }
+    }
+  }
   for (var i = 1; i < fields.length; i++) {
     final field = fields[i];
     fields[i] = field.length == 2
@@ -39,9 +61,13 @@ T? numberLocaleData<T>(Map<String, T> data, String locale) {
         ? field[0].toUpperCase() + field.substring(1).toLowerCase()
         : field;
   }
-  tag = fields.join('-');
+  return fields.join('-');
+}
+
+T? numberLocaleData<T>(Map<String, T> data, String locale) {
+  var tag = numberLanguageTag(locale);
   if (tag == 'zh-TW' || tag == 'zh-HK' || tag == 'zh-MO')
-    tag = 'zh-Hant-${fields.last}';
+    tag = 'zh-Hant-${tag.substring(3)}';
   while (!data.containsKey(tag)) {
     final dash = tag.lastIndexOf('-');
     if (dash < 0) return null;

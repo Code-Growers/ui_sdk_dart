@@ -42,12 +42,13 @@ function profile(locale, numberingSystem) {
   const percentGroups = grouping(percent,{style:'percent'},100);
   const currencyGroups = grouping(currency,{style:'currency',currency:'USD'},1);
   const parts = dec.formatToParts(123456789.5);
-  const sep = type => parts.find(p=>p.type===type)?.value ?? '';
+  const currencyParts = currency.formatToParts(123456789.5);
+  const sep = (source, type) => source.find(p=>p.type===type)?.value ?? '';
   const between = dec.formatRangeToParts(1,2).find(p=>p.source==='shared' && p.type==='literal')?.value ?? '–';
   const approximate = dec.formatRangeToParts(1,1).find(p=>p.type==='approximatelySign')?.value ?? '~';
   const special = n => dec.formatToParts(n).find(p=>p.type!=='literal');
   const nan = special(NaN), infinity = special(Infinity);
-  return profiles.intern([decimalGroups,percentGroups,currencyGroups,sep('group'),sep('decimal'),
+  return profiles.intern([decimalGroups,percentGroups,currencyGroups,sep(parts,'group'),sep(parts,'decimal'),sep(currencyParts,'group'),sep(currencyParts,'decimal'),
     between,approximate,nan.type,nan.value,infinity.type,infinity.value,
     ...[dec,percent].flatMap(f=>[1,-1].map(n=>template(f.formatToParts(n))))]);
 }
@@ -71,6 +72,19 @@ for (const system of systems) {
   if ([...digits].length!==10) throw Error(system);
   console.log('  '+quote(system)+': '+quote(digits)+',');
 }
+const supported = new Set([...locales.keys()].filter(locale =>
+  new Intl.NumberFormat([locale + '-u-nu-arab','en']).resolvedOptions().numberingSystem === 'arab'
+).map(locale => locale.split('-')[0]));
+console.log('};\nconst numberingLanguages = <String>{');
+console.log('  ' + [...supported].sort().map(quote).join(', ') + ',');
+console.log('};\nconst numberingLanguageAliases = <String, String>{');
+for (const length of [2,3]) {
+  for (let i=0; i<26**length; i++) {
+    const language=Array.from({length},(_,n)=>String.fromCharCode(97+Math.floor(i/26**(length-1-n))%26)).join('');
+    const tag=new Intl.Locale(language).baseName;
+    if (tag!==language && supported.has(tag.split('-')[0])) console.log('  '+quote(language)+': '+quote(tag)+',');
+  }
+}
 console.log('};\nconst numberingLocales = <String, (String, int, int)>{');
 for (const [locale,row] of locales) {
   const parent=locale.includes('-')?locale.slice(0,locale.lastIndexOf('-')):'en';
@@ -79,9 +93,9 @@ for (const [locale,row] of locales) {
 }
 console.log('};\nconst numberingVariants = <Map<String,int>>[');
 for (const row of rows.values) console.log('  {'+row.map(([s,v])=>quote(s)+': '+v).join(', ')+'},');
-console.log('];\nconst numberingProfiles = <({(int,int,int) decimalGroups, (int,int,int) percentGroups, (int,int,int) currencyGroups, String group, String decimal, (String,String) range, (String,String) nan, (String,String) infinity, int positive, int negative, int percentPositive, int percentNegative})>[');
-for (const [dg,pg,cg,g,d,range,approx,nt,n,it,inf,p,m,pp,pm] of profiles.values)
-  console.log(`  (decimalGroups: (${dg.join(', ')}), percentGroups: (${pg.join(', ')}), currencyGroups: (${cg.join(', ')}), group: ${quote(g)}, decimal: ${quote(d)}, range: (${quote(range)}, ${quote(approx)}), nan: (${quote(nt)}, ${quote(n)}), infinity: (${quote(it)}, ${quote(inf)}), positive: ${p}, negative: ${m}, percentPositive: ${pp}, percentNegative: ${pm}),`);
+console.log('];\nconst numberingProfiles = <({(int,int,int) decimalGroups, (int,int,int) percentGroups, (int,int,int) currencyGroups, String group, String decimal, String currencyGroup, String currencyDecimal, (String,String) range, (String,String) nan, (String,String) infinity, int positive, int negative, int percentPositive, int percentNegative})>[');
+for (const [dg,pg,cg,g,d,moneyGroup,moneyDecimal,range,approx,nt,n,it,inf,p,m,pp,pm] of profiles.values)
+  console.log(`  (decimalGroups: (${dg.join(', ')}), percentGroups: (${pg.join(', ')}), currencyGroups: (${cg.join(', ')}), group: ${quote(g)}, decimal: ${quote(d)}, currencyGroup: ${quote(moneyGroup)}, currencyDecimal: ${quote(moneyDecimal)}, range: (${quote(range)}, ${quote(approx)}), nan: (${quote(nt)}, ${quote(n)}), infinity: (${quote(it)}, ${quote(inf)}), positive: ${p}, negative: ${m}, percentPositive: ${pp}, percentNegative: ${pm}),`);
 console.log('];\nconst numberingTemplates = <List<({String type, String value})>>[');
 for (const row of templates.values) console.log('  ['+row.map(([t,v])=>'(type: '+quote(t)+', value: '+quote(v)+')').join(', ')+'],');
 console.log('];');

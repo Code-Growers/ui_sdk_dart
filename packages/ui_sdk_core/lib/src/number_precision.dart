@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:intl/intl.dart';
 
+import 'number_format_platform.dart' show numberLanguageTag;
+
 /// Resolves Dart intl's data for a language while retaining the complete
 /// locale separately for formatters that can apply its Unicode extensions.
 String numberDataLocale(String language) => Intl.verifiedLocale(
-  language.replaceAll('_', '-').split(RegExp('-[a-zA-Z0-9]-')).first,
+  numberLanguageTag(language),
   NumberFormat.localeExists,
   onFailure: (_) => 'en',
 )!;

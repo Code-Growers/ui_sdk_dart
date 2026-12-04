@@ -5,6 +5,39 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'compact precision preserves decimal ties below the first abbreviation',
+    () {
+      final cents = numberFormatter(
+        locale: 'en',
+        options: const NumberInputFormat(
+          style: NumberInputStyle.currency,
+          currency: 'USD',
+          compactDisplay: NumberCompactDisplay.short,
+          maximumFractionDigits: 2,
+          minimumFractionDigits: 2,
+        ),
+      );
+      expect(cents.format(1.005), r'$1.01');
+      final precise = numberFormatter(
+        locale: 'en',
+        options: const NumberInputFormat(
+          compactDisplay: NumberCompactDisplay.long,
+          minimumFractionDigits: 100,
+        ),
+      );
+      expect(precise.format(12.5), '12.5${'0' * 99}');
+      final compact = numberFormatter(
+        locale: 'en',
+        options: const NumberInputFormat(
+          compactDisplay: NumberCompactDisplay.short,
+        ),
+      );
+      expect(compact.format(999.99), '1K');
+      expect(compact.format(.00001234), '0.000012');
+    },
+  );
+
+  test(
     'compact currency uses its currency pattern for either display width',
     () {
       for (final width in NumberCompactDisplay.values) {

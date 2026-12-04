@@ -383,27 +383,29 @@ PlatformNumberFormat? _displayFormatter(
     numberParts: signed.parts,
     compactUnitMagnitude: compact == null
         ? null
-        : (value) => _compactUnitMagnitude(value, options, max),
+        : (value) => _compactMagnitude(value, 0, options, max),
   );
 }
 
-String _compactUnitMagnitude(
+String _compactMagnitude(
   num value,
+  int scale,
   NumberInputFormat options,
   int? maximum,
 ) {
   final minimum = options.minimumFractionDigits;
   if (maximum == null && minimum == null) {
     // Default compact rounding keeps at least two significant digits and all
-    // integer digits. The unit is selected before the compact scaling.
+    // integer digits.
     final exponent = int.parse(value.toStringAsExponential().split('e').last);
-    maximum = math.max(0, 1 - exponent);
+    maximum = math.max(0, 1 - exponent - scale);
   }
   return fixedNumberMagnitude(
     value,
-    0,
+    scale,
     minimum ?? 0,
-    maximum ?? math.max(3, minimum!),
+    maximum ??
+        math.max(options.style == NumberInputStyle.percent ? 0 : 3, minimum!),
     stripIfInteger:
         options.trailingZeroDisplay == NumberTrailingZeroDisplay.stripIfInteger,
   );
@@ -435,6 +437,25 @@ _AffixedFormat _compactFormatter(
   List<NumberFormatPart> magnitude(num value) {
     if (!value.isFinite) return [_specialPart(value, digits)];
     final scaled = value * formatter.multiplier;
+    // CLDR compact patterns start at 10³. Rounding just below it can promote
+    // a value into the first compact pattern.
+    if (symbols != null && scaled.abs() < 1000) {
+      final full = _compactMagnitude(
+        value,
+        formatter.multiplier == 100 ? 2 : 0,
+        options,
+        max,
+      );
+      if (!full.startsWith('1000')) {
+        return _digitParts(
+          full,
+          null,
+          layout,
+          symbols,
+          options.style == NumberInputStyle.currency,
+        ).toList();
+      }
+    }
     List<NumberFormatPart> parts(NumberFormat f) => _compactParts(
       f.format(scaled),
       f,

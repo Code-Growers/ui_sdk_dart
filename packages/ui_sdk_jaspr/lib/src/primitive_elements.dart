@@ -162,6 +162,42 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     _bindRenderedRoot();
   }
 
+  void _bindCheckboxGroup(CheckboxGroupApi api) {
+    final owner = instance.context;
+    web.HTMLInputElement? input() {
+      final el = elements(owner, 'group-input').firstOrNull?.el;
+      return el != null && el.isA<web.HTMLInputElement>()
+          ? el as web.HTMLInputElement
+          : null;
+    }
+
+    // The required proxy reads the live selection, as a form does.
+    void native() {
+      if (owner.mounted) input()?.checked = api.value.isNotEmpty;
+    }
+
+    void changed() => context.binding.addPostFrameCallback(native);
+    owner.addListener(changed);
+    changed();
+
+    final reset = ((web.Event e) {
+      final group = elements(owner, 'group').firstOrNull?.el;
+      final form = input()?.form ?? group?.closest('form');
+      if (form == null || e.target != form) return;
+      scheduleMicrotask(() {
+        if (!owner.mounted) return;
+        if (!e.defaultPrevented) api.reset();
+        native();
+      });
+    }).toJS;
+    web.document.addEventListener('reset', reset, true.toJS);
+    owner.onDispose(() {
+      owner.removeListener(changed);
+      web.document.removeEventListener('reset', reset, true.toJS);
+    });
+    _bindRenderedRoot(slot: 'group');
+  }
+
   void _bindRadioGroup(RadioGroupApi api) {
     final owner = instance.context;
     web.HTMLElement? radio(String value) => elements(

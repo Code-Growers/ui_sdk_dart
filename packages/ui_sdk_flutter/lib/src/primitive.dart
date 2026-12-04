@@ -390,6 +390,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         instance.api is ToolbarApi ||
         instance.api is CheckApi ||
         instance.api is RadioGroupApi ||
+        instance.api is CheckboxGroupApi ||
         instance.api is ToggleApi) {
       instance.context.setFormDisabled(SdkFieldSet.disabledOf(context));
     }

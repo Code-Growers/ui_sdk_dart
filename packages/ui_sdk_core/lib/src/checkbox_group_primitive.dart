@@ -1,0 +1,329 @@
+part of 'check_primitive.dart';
+
+class SdkCheckboxGroupOptions {
+  /// Renders [controller]'s selection. Its `allValues` decide the parent
+  /// checkbox state; without them the grouped checkboxes supply the values.
+  const SdkCheckboxGroupOptions({
+    required CheckboxGroupController this.controller,
+    this.disabled = false,
+    this.readOnly = false,
+    this.required = false,
+    this.name,
+    this.form,
+  }) : value = null,
+       defaultValue = const [],
+       onValueChange = null,
+       allValues = null;
+
+  /// Creates a group for each mount. A non-null [value] gives ownership of
+  /// the selection to the caller.
+  const SdkCheckboxGroupOptions.declarative({
+    this.value,
+    this.defaultValue = const [],
+    this.onValueChange,
+    this.allValues,
+    this.disabled = false,
+    this.readOnly = false,
+    this.required = false,
+    this.name,
+    this.form,
+  }) : controller = null;
+
+  final CheckboxGroupController? controller;
+  final List<String>? value;
+  final List<String> defaultValue;
+  final void Function(ValueChange<List<String>, CheckReason>)? onValueChange;
+
+  /// The values a parent checkbox checks. Defaults to the grouped checkboxes.
+  final List<String>? allValues;
+  final bool disabled, readOnly, required;
+
+  /// The grouped checkboxes' native input name and form owner.
+  final String? name, form;
+}
+
+typedef CheckboxGroupState = ({
+  List<String> value,
+  CheckState parent,
+  bool disabled,
+  bool readOnly,
+  bool required,
+});
+
+/// A hidden native checkbox that validates a required group. It is checked
+/// while any value is selected.
+typedef CheckboxGroupInputState = ({
+  bool checked,
+  bool disabled,
+  bool required,
+  String? form,
+});
+
+typedef CheckboxGroupParts = ({
+  PrimitiveSlot<void, CheckboxGroupState> group,
+  PrimitiveSlot<void, CheckboxGroupInputState> groupInput,
+});
+
+class CheckboxGroupApi {
+  CheckboxGroupApi._(this._context) {
+    SdkCheckboxGroupOptions? previous;
+    void Function()? detach;
+    void sync() {
+      if (!_context.setState(controller.value)) _context.notifyListeners();
+    }
+
+    void bind(SdkCheckboxGroupOptions options) {
+      final old = previous;
+      previous = options;
+      final supplied = options.controller;
+      final replace =
+          old == null ||
+          !identical(old.controller, supplied) ||
+          supplied == null && (old.value == null) != (options.value == null);
+      if (replace) {
+        detach?.call();
+        _controller =
+            supplied ??
+            CheckboxGroupController(
+              const [],
+              initial: options.value ?? options.defaultValue,
+              controlled: options.value != null,
+              onChange: (change) =>
+                  _context.options.onValueChange?.call(change),
+            );
+        _initial = supplied == null ? options.defaultValue : null;
+        detach = _context.listenTo(controller, sync);
+      } else if (supplied == null) {
+        if (options.value case final value?) controller.sync(value);
+        _initial = options.defaultValue;
+      }
+      sync();
+    }
+
+    bind(_context.options);
+    _context.onOptions(bind);
+    _context.onDispose(() {
+      detach?.call();
+      _members.clear();
+      _focus = null;
+    });
+  }
+
+  final PrimitiveContext<SdkCheckboxGroupOptions, List<String>> _context;
+  late CheckboxGroupController _controller;
+  CheckboxGroupController get controller => _controller;
+
+  /// The declarative default, which the owned controller cannot change.
+  List<String>? _initial;
+  final _members = <CheckApi<Object?>>{};
+  void Function()? _focus;
+
+  List<String> get value => controller.value;
+  bool get disabled =>
+      _context.options.disabled || controller.disabled || _context.formDisabled;
+  bool get readOnly => _context.options.readOnly || controller.readOnly;
+  bool get required => _context.options.required || controller.required;
+  String? get name => _context.options.name;
+  String? get form => _context.options.form;
+
+  /// The grouped child checkboxes' values, in the order they joined.
+  List<String> get members => [
+    for (final member in _members)
+      if (!member._parent && member._groupValue.isNotEmpty) member._groupValue,
+  ];
+
+  /// The values a parent checkbox checks.
+  List<String> get allValues {
+    final explicit = _context.options.allValues ?? controller.allValues;
+    return explicit.isNotEmpty ? explicit : members;
+  }
+
+  bool isChecked(String value) => controller.checked(value);
+
+  /// Whether a press may change [value]: the group and its checkbox are
+  /// enabled and editable.
+  bool isEnabled(String value) =>
+      !disabled &&
+      !readOnly &&
+      !controller.items.any((i) => i.value == value && i.disabled) &&
+      !_members.any(
+        (m) => !m._parent && m._groupValue == value && m._ownDisabled,
+      );
+  bool _locked(String value) =>
+      controller.items.any((i) => i.value == value && i.disabled) ||
+      _members.any(
+        (m) => !m._parent && m._groupValue == value && m._ownDisabled,
+      );
+
+  CheckState get parentState {
+    final all = allValues;
+    final count = all.where(isChecked).length;
+    return count == 0
+        ? CheckState.unchecked
+        : count == all.length
+        ? CheckState.checked
+        : CheckState.mixed;
+  }
+
+  /// The renderer focuses the first enabled checkbox, for example when the
+  /// required group input is invalid. Without one, the first enabled grouped
+  /// checkbox focuses itself.
+  void bindFocusHandler(void Function() focus) {
+    if (_context.mounted) _focus = focus;
+  }
+
+  /// Updates the inherited state of the rendered group when its fieldset changes.
+  void setFormDisabled(bool disabled) => _context.setFormDisabled(disabled);
+
+  void focus() {
+    if (!_context.mounted || disabled) return;
+    if (_focus case final focus?) return focus();
+    for (final member in _members) {
+      if (!member._parent && !member._ownDisabled) return member.focus();
+    }
+  }
+
+  bool setValue(
+    Iterable<String> next, {
+    CheckReason reason = CheckReason.imperative,
+  }) =>
+      _context.mounted &&
+      (reason == CheckReason.reset ||
+          reason == CheckReason.restore ||
+          !disabled && !readOnly) &&
+      controller.setValue(next, reason: reason);
+
+  /// Checks or clears one value, as a grouped checkbox does.
+  bool setChecked(
+    String value,
+    bool checked, {
+    CheckReason reason = CheckReason.imperative,
+  }) {
+    if (!isEnabled(value) || isChecked(value) == checked) return false;
+    return setValue(
+      checked ? [...this.value, value] : this.value.where((v) => v != value),
+      reason: reason,
+    );
+  }
+
+  /// Checks or clears every value a parent checkbox controls, leaving
+  /// disabled checkboxes and values outside [allValues] as they are.
+  bool setAll(bool checked, {CheckReason reason = CheckReason.imperative}) {
+    final all = allValues.toSet();
+    return setValue(
+      checked
+          ? [...value, ...all.where((v) => !_locked(v))]
+          : value.where((v) => !all.contains(v) || _locked(v)),
+      reason: reason,
+    );
+  }
+
+  /// Restores the default selection when the owning form resets.
+  bool reset() {
+    if (!_context.mounted) return false;
+    if (_initial case final initial?) {
+      return controller.setValue(initial, reason: CheckReason.reset);
+    }
+    return controller.reset();
+  }
+
+  var _pending = false;
+  void _membersChanged() {
+    if (_pending || !_context.mounted) return;
+    _pending = true;
+    scheduleMicrotask(() {
+      _pending = false;
+      if (_context.mounted) _context.notifyListeners();
+    });
+  }
+
+  void _join(CheckApi<Object?> member) {
+    if (!_context.mounted) return;
+    _members.add(member);
+    _membersChanged();
+  }
+
+  void _leave(CheckApi<Object?> member) {
+    if (_members.remove(member)) _membersChanged();
+  }
+
+  List<String>? _parse(Object? input) {
+    final keys = agentStringList(input);
+    if (keys == null || keys.toSet().length != keys.length) return null;
+    final known = {...allValues, ...members};
+    if (keys.any((key) => !known.contains(key) && !isChecked(key))) {
+      return null;
+    }
+    // Disabled checkboxes keep their state.
+    for (final key in {...keys, ...value}) {
+      if (_locked(key) && keys.contains(key) != isChecked(key)) return null;
+    }
+    return keys;
+  }
+
+  Map<String, AgentMethod> _actions() => disabled || readOnly
+      ? const {}
+      : {
+          'setValue': (args) {
+            if (args.length != 1) return false;
+            final keys = _parse(args.single);
+            if (keys == null) return false;
+            setValue(keys);
+            return value.toSet().containsAll(keys) &&
+                keys.toSet().containsAll(value);
+          },
+          'setAll': (args) {
+            if (args.length != 1 || args.single is! bool) return false;
+            final checked = args.single as bool;
+            setAll(checked);
+            return allValues
+                .where((v) => !_locked(v))
+                .every((v) => isChecked(v) == checked);
+          },
+        };
+
+  bool _restore(Object value) {
+    final keys = _parse(value);
+    return keys != null &&
+        !disabled &&
+        !readOnly &&
+        controller.setValue(keys, reason: CheckReason.restore);
+  }
+}
+
+final checkboxGroupPrimitive =
+    PrimitiveDefinition<
+      SdkCheckboxGroupOptions,
+      List<String>,
+      CheckboxGroupApi,
+      CheckboxGroupParts
+    >(
+      name: 'checkbox-group',
+      schema: primitiveSchemas['checkboxGroup']!,
+      initial: (options) =>
+          options.controller?.value ??
+          List.unmodifiable(options.value ?? options.defaultValue),
+      api: CheckboxGroupApi._,
+      observedKey: 'value',
+      restore: (api, value) => api._restore(value),
+      agentActions: (_, api) => api._actions(),
+      parts: (context, api) => (
+        group: PrimitiveSlot<void, CheckboxGroupState>(
+          (_) => (
+            value: api.value,
+            parent: api.parentState,
+            disabled: api.disabled,
+            readOnly: api.readOnly,
+            required: api.required,
+          ),
+        ),
+        groupInput: PrimitiveSlot<void, CheckboxGroupInputState>(
+          (_) => (
+            checked: api.value.isNotEmpty,
+            disabled: api.disabled,
+            required: api.required,
+            form: api.form,
+          ),
+        ),
+      ),
+    );

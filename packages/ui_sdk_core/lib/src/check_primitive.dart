@@ -1,9 +1,14 @@
+import 'dart:async';
+
+import 'agent_string_list.dart';
 import 'check_control.dart';
 import 'controller.dart';
 import 'observation.dart';
 import 'primitive.dart';
 import 'primitive_schema.dart';
 import 'toggle.dart';
+
+part 'checkbox_group_primitive.dart';
 
 /// Settings shared by [SdkCheckboxOptions] and [SdkSwitchOptions].
 abstract class SdkCheckOptions<T> {
@@ -18,6 +23,8 @@ abstract class SdkCheckOptions<T> {
     required this.name,
     required this.value,
     required this.form,
+    this.group,
+    this.parent = false,
   });
 
   final CheckController<T>? controller;
@@ -31,6 +38,14 @@ abstract class SdkCheckOptions<T> {
   /// The native form field's name, submitted value and form owner.
   final String? name, form;
   final String value;
+
+  /// The checkbox group this checkbox belongs to. A grouped checkbox shows
+  /// whether the group holds its [value], and a press adds or removes it.
+  final CheckboxGroupApi? group;
+
+  /// Whether this grouped checkbox checks or clears all of the group's
+  /// values. It is mixed while only some are checked.
+  final bool parent;
 }
 
 class SdkCheckboxOptions extends SdkCheckOptions<CheckState> {
@@ -67,6 +82,8 @@ class SdkCheckboxOptions extends SdkCheckOptions<CheckState> {
     String? name,
     String value = 'on',
     String? form,
+    CheckboxGroupApi? group,
+    bool parent = false,
   }) : super._(
          controller: null,
          checked: checked,
@@ -78,6 +95,8 @@ class SdkCheckboxOptions extends SdkCheckOptions<CheckState> {
          name: name,
          value: value,
          form: form,
+         group: group,
+         parent: parent,
        );
 }
 
@@ -190,11 +209,55 @@ class CheckApi<T> {
       final old = previous;
       previous = options;
       final supplied = options.controller;
+      final group = options.group;
       final replace =
           old == null ||
           !identical(old.controller, supplied) ||
+          !identical(old.group, group) ||
+          old.parent != options.parent ||
           supplied == null &&
               (old.checked == null) != (options.checked == null);
+      _parent = options.parent;
+      _groupValue = options.value;
+      if (group != null) {
+        if (replace) {
+          detach?.call();
+          // The group owns the state: presses become group changes.
+          _group = group;
+          _controller = CheckController<T>(
+            initial: _grouped(group) as T,
+            next: _next,
+            controlled: true,
+            onChange: (change) {
+              if (!_forward(change.value as CheckState, change.reason)) {
+                change.cancel();
+              }
+            },
+          );
+          final stopController = _context.listenTo(controller, sync);
+          final stopGroup = _context.listenTo(group._context, () {
+            controller.sync(_grouped(group) as T);
+            // The group's disabled and read-only state also show here.
+            sync();
+          });
+          group._join(this);
+          detach = () {
+            stopController();
+            stopGroup();
+            group._leave(this);
+            _group = null;
+          };
+        } else {
+          // Rebuilding a group gives its checkboxes new options; only a
+          // changed value or availability affects the group.
+          if (old.value != options.value || old.disabled != options.disabled) {
+            group._membersChanged();
+          }
+          controller.sync(_grouped(group) as T);
+        }
+        sync();
+        return;
+      }
       if (replace) {
         detach?.call();
         _controller =
@@ -225,6 +288,34 @@ class CheckApi<T> {
     });
   }
 
+  CheckboxGroupApi? _group;
+  bool _parent = false;
+  String _groupValue = '';
+
+  /// The group this checkbox belongs to, if any.
+  CheckboxGroupApi? get group => _group;
+
+  CheckState _grouped(CheckboxGroupApi group) => _parent
+      ? group.parentState
+      : group.isChecked(_groupValue)
+      ? CheckState.checked
+      : CheckState.unchecked;
+
+  bool _forward(CheckState next, CheckReason reason) {
+    final group = _group;
+    if (group == null) return false;
+    return _parent
+        ? group.setAll(next != CheckState.unchecked, reason: reason)
+        : group.setChecked(
+            _groupValue,
+            next == CheckState.checked,
+            reason: reason,
+          );
+  }
+
+  bool get _ownDisabled =>
+      _context.options.disabled || controller.disabled || _context.formDisabled;
+
   final PrimitiveContext<SdkCheckOptions<T>, Object> _context;
   final T Function(T) _next;
   late CheckController<T> _controller;
@@ -234,9 +325,11 @@ class CheckApi<T> {
   T get checked => controller.value;
   bool get on => _observed(checked) == true;
   bool get mixed => checked == CheckState.mixed;
-  bool get disabled =>
-      _context.options.disabled || controller.disabled || _context.formDisabled;
-  bool get readOnly => _context.options.readOnly || controller.readOnly;
+  bool get disabled => _ownDisabled || (_group?.disabled ?? false);
+  bool get readOnly =>
+      _context.options.readOnly ||
+      controller.readOnly ||
+      (_group?.readOnly ?? false);
   bool get required => _context.options.required || controller.required;
 
   /// The renderer focuses the rendered root.
@@ -271,7 +364,8 @@ class CheckApi<T> {
   }
 
   /// Restores the default value when the owning form resets.
-  bool reset() => _context.mounted && controller.reset();
+  /// A grouped checkbox resets with its group.
+  bool reset() => _context.mounted && _group == null && controller.reset();
 
   T? _parse(Object? input) {
     if (checked is CheckState) {
@@ -299,7 +393,8 @@ class CheckApi<T> {
 
   bool _restore(Object value) {
     final next = _parse(value);
-    return next != null &&
+    return _group == null &&
+        next != null &&
         !disabled &&
         !readOnly &&
         controller.setChecked(next, reason: CheckReason.restore);
@@ -322,9 +417,9 @@ class CheckApi<T> {
       mixed: mixed,
       disabled: disabled,
       required: required,
-      name: options.name,
+      name: options.name ?? (_parent ? null : _group?.name),
       value: options.value,
-      form: options.form,
+      form: options.form ?? _group?.form,
     );
   }
 }
@@ -338,9 +433,14 @@ final checkboxPrimitive =
     >(
       name: 'checkbox',
       schema: primitiveSchemas['checkbox']!,
-      initial: (options) => _observed(
-        options.controller?.value ?? options.checked ?? options.defaultChecked,
-      ),
+      initial: (options) => _observed(switch (options.group) {
+        final group? when options.parent => group.parentState,
+        final group? => group.isChecked(options.value),
+        null =>
+          options.controller?.value ??
+              options.checked ??
+              options.defaultChecked,
+      }),
       api: (context) => CheckApi<CheckState>._(context, toggleCheck),
       observedKey: 'checked',
       restore: (api, value) => api._restore(value),

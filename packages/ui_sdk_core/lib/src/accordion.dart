@@ -4,6 +4,9 @@ import 'change_source.dart';
 import 'controller.dart';
 import 'observation.dart';
 import 'panel_opening.dart';
+import 'primitive.dart';
+
+part 'accordion_primitive.dart';
 
 enum AccordionReason { triggerPress, findInPage, imperative }
 
@@ -187,36 +190,6 @@ class AccordionController with ControllerNotifications {
     required Iterable<AgentItem> Function() choices,
     required bool Function() locked,
   }) {
-    List<String> resolve(Object? input) {
-      final names = agentStringList(input);
-      if (names == null || !multiple && names.length > 1) {
-        throw const FormatException('Expected accordion section names.');
-      }
-      final rows = choices().toList();
-      final visibleKeys = rows.map((row) => row.value).toSet();
-      // An open section can stay in the set when its trigger is unavailable.
-      final matches = AgentItem.resolveAll([
-        ...rows,
-        for (final key in value)
-          if (!visibleKeys.contains(key)) AgentItem(key, '', disabled: true),
-      ], names);
-      if (matches == null)
-        throw const FormatException('Unknown accordion section.');
-      final next = matches.map((row) => row.value).toSet();
-      if (next.length != names.length)
-        throw const FormatException('Repeated accordion section.');
-      final available = {
-        for (final item in rows)
-          if (!item.disabled) item.value,
-      };
-      if ({...value, ...next}.any(
-        (key) => isOpen(key) != next.contains(key) && !available.contains(key),
-      )) {
-        throw const FormatException('Unavailable accordion section.');
-      }
-      return next.toList();
-    }
-
     binding.bind(
       registry,
       this,
@@ -230,9 +203,38 @@ class AccordionController with ControllerNotifications {
       write: setValue,
       locked: locked,
       items: choices,
-      normalizeValue: resolve,
+      normalizeValue: (input) => _resolveAgentValue(input, choices().toList()),
       extraActions: () => observationActions(choices: choices),
     );
+  }
+
+  List<String> _resolveAgentValue(Object? input, Iterable<AgentItem> rows) {
+    final names = agentStringList(input);
+    if (names == null || !multiple && names.length > 1) {
+      throw const FormatException('Expected accordion section names.');
+    }
+    final visibleKeys = rows.map((row) => row.value).toSet();
+    // An open section can stay in the set when its trigger is unavailable.
+    final matches = AgentItem.resolveAll([
+      ...rows,
+      for (final key in value)
+        if (!visibleKeys.contains(key)) AgentItem(key, '', disabled: true),
+    ], names);
+    if (matches == null)
+      throw const FormatException('Unknown accordion section.');
+    final next = matches.map((row) => row.value).toSet();
+    if (next.length != names.length)
+      throw const FormatException('Repeated accordion section.');
+    final available = {
+      for (final item in rows)
+        if (!item.disabled) item.value,
+    };
+    if ({...value, ...next}.any(
+      (key) => isOpen(key) != next.contains(key) && !available.contains(key),
+    )) {
+      throw const FormatException('Unavailable accordion section.');
+    }
+    return next.toList();
   }
 
   Map<String, AgentMethod> observationActions({

@@ -167,6 +167,70 @@ void main() {
     },
   );
 
+  test(
+    'a custom accordion panel uses the keyed search and completion callbacks',
+    () async {
+      final sections = AccordionController(
+        ['first', 'second'],
+        initial: ['second'],
+      );
+      final instance = accordionPrimitive.create(
+        AccordionOptions(
+          controller: sections,
+          hiddenUntilFound: true,
+          onItemChangeComplete: (key, open) {
+            expect(key, 'first');
+            settled.add(open);
+          },
+        ),
+      );
+      final detach = instance.api.registerPanel('first');
+      AccordionPanel slot() =>
+          instance.parts.panel.resolve(const AccordionPanelProps('first'));
+      unbind = bindPanel(
+        panel,
+        PanelBinding(
+          size: (el, h, w) => el.style.setProperty('--height', h),
+          isOpen: () => slot().open,
+          isExiting: () => slot().exiting,
+          isFindable: () => slot().findable,
+          opening: () => slot().opening,
+          reveal: (event) => slot().reveal(event),
+          trigger: () => trigger,
+          subscribe: (cb) {
+            instance.context.addListener(cb);
+            return () => instance.context.removeListener(cb);
+          },
+          settled: (open) => instance.api.settled('first', open),
+          exited: () => instance.api.exited('first'),
+        ),
+      );
+      try {
+        expect(panel.getAttribute('hidden'), 'until-found');
+        final options = instance.context.options;
+        instance.updateOptions(AccordionOptions(controller: sections));
+        expect(panel.getAttribute('hidden'), '');
+        instance.updateOptions(options);
+        expect(panel.getAttribute('hidden'), 'until-found');
+        panel.dispatchEvent(web.Event('beforematch'));
+        panel.removeAttribute('hidden');
+        expect(sections.value, ['first']);
+        expect(settled, [true]);
+        inside.focus();
+        sections.open('second');
+        await waitFor(() => settled.length == 2);
+        expect(settled, [true, false]);
+        expect(panel.getAttribute('hidden'), 'until-found');
+        expect(web.document.activeElement, trigger);
+      } finally {
+        unbind!();
+        unbind = null;
+        detach();
+        instance.dispose();
+      }
+    },
+  );
+
   test('an exit can unmount its binding before the settled callback', () {
     open = true;
     opening = PanelOpening.mount;

@@ -16,6 +16,47 @@ class _Trigger extends StatelessWidget {
 
 void main() {
   testWidgets(
+    'composed accordion parts inherit the item value and track the controller',
+    (tester) async {
+      final sections = AccordionController(['billing']);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkPrimitive(
+            definition: accordionPrimitive,
+            options: AccordionOptions(controller: sections),
+            builder: (instance) => SdkPrimitivePart(
+              slot: 'item',
+              properties: const {'value': 'billing'},
+              builder: (_) => SdkPrimitivePart(
+                slot: 'trigger',
+                builder: (props) {
+                  final trigger = instance.parts.trigger.resolve(
+                    AccordionTriggerProps(props['value'] as String),
+                  );
+                  return GestureDetector(
+                    onTap: trigger.press,
+                    child: Text(
+                      trigger.open ? 'Close billing' : 'Open billing',
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open billing'));
+      await tester.pump();
+      expect(sections.value, ['billing']);
+      expect(find.text('Close billing'), findsOneWidget);
+      sections.closeAll();
+      await tester.pump();
+      expect(find.text('Open billing'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'composed item parts inherit a map-backed key from the nearest item',
     (tester) async {
       final def = PrimitiveDefinition<int, int, int, int>(

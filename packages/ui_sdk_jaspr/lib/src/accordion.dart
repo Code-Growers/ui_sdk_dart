@@ -12,16 +12,20 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'controller_view.dart';
 import 'fieldset_state.dart';
+import 'input_source.dart';
 
 import 'package:universal_web/web.dart' as web;
 
 import 'disclosure_panel.dart';
+import 'disclosure_trigger.dart';
 
 class SdkAccordion extends StatefulComponent {
   const SdkAccordion({
     super.key,
     required this.id,
     required this.controller,
+    this.triggerTag,
+    this.triggerAttributes,
     required this.triggerBuilder,
     required this.panelBuilder,
     this.keepMounted = false,
@@ -35,6 +39,8 @@ class SdkAccordion extends StatefulComponent {
     this.headingLevel = 3,
   });
   final String id;
+  final String Function(String item)? triggerTag;
+  final Map<String, String> Function(String item)? triggerAttributes;
   final bool Function(String)? findItemInPage;
   final AccordionController controller;
   final String? observationLabel, labelledBy;
@@ -53,6 +59,7 @@ class _AccordionState extends State<SdkAccordion>
   final node = GlobalNodeKey<web.HTMLElement>();
   @override
   web.HTMLElement? get fieldsetControl => node.currentNode;
+  final input = InputSource();
   AccordionController get controller => component.controller;
   void focusItem(String value, {bool preventScroll = false}) {
     if (kIsWeb)
@@ -66,6 +73,7 @@ class _AccordionState extends State<SdkAccordion>
   @override
   void initState() {
     super.initState();
+    if (kIsWeb) input.attach();
     controller.addFocusHandler(focusItem);
   }
 
@@ -81,6 +89,7 @@ class _AccordionState extends State<SdkAccordion>
   @override
   void dispose() {
     controller.removeFocusHandler(focusItem);
+    if (kIsWeb) input.dispose();
     super.dispose();
   }
 
@@ -127,10 +136,12 @@ class _AccordionState extends State<SdkAccordion>
               'aria-level': '${component.headingLevel.clamp(1, 6)}',
             },
             [
-              button(
+              disclosureTrigger(
                 id: '$stem-trigger',
-                type: ButtonType.button,
+                tag: component.triggerTag?.call(value) ?? 'button',
+                disabled: triggerDisabled,
                 attributes: {
+                  ...?component.triggerAttributes?.call(value),
                   ...state,
                   'data-slot': 'accordion-trigger',
                   if (triggerDisabled) 'data-disabled': '',
@@ -139,14 +150,11 @@ class _AccordionState extends State<SdkAccordion>
                   if (triggerDisabled || !controller.canToggle(value))
                     'aria-disabled': 'true',
                 },
-                onClick: () {
-                  if (!triggerDisabled)
-                    controller.toggle(
-                      value,
-                      reason: AccordionReason.triggerPress,
-                    );
-                },
-                [component.triggerBuilder(value, open)],
+                press: (_) => controller.toggle(
+                  value,
+                  reason: AccordionReason.triggerPress,
+                ),
+                child: component.triggerBuilder(value, open),
               ),
             ],
           ),

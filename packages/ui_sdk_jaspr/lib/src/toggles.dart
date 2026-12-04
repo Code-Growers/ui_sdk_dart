@@ -1,4 +1,5 @@
 import 'disclosure_panel.dart';
+import 'disclosure_trigger.dart';
 import 'button_element.dart';
 import 'fieldset_state.dart';
 import 'input_source.dart';
@@ -98,6 +99,8 @@ class SdkCollapsible extends StatefulComponent {
     this.onChange,
     this.keepMounted = false,
     this.hiddenUntilFound = false,
+    this.triggerTag = 'button',
+    this.triggerAttributes = const {},
     required this.trigger,
     required this.content,
   });
@@ -108,6 +111,8 @@ class SdkCollapsible extends StatefulComponent {
   final void Function(bool)? onChanged, onOpenChangeComplete;
   final void Function(CollapsibleChange)? onChange;
   final CollapsibleController? controller;
+  final String triggerTag;
+  final Map<String, String> triggerAttributes;
   final Component trigger, content;
   @override
   State<SdkCollapsible> createState() => _Collapsible();
@@ -179,36 +184,20 @@ class _Collapsible extends State<SdkCollapsible>
               ),
               onReveal: (event) =>
                   InputSource.run(event, () => panel.reveal(event)),
-              triggerBuilder: (present) => Component.element(
-                tag: 'button',
+              triggerBuilder: (present) => disclosureTrigger(
+                tag: w.triggerTag,
                 key: node,
+                disabled: trigger.disabled,
                 attributes: {
-                  'type': 'button',
+                  ...w.triggerAttributes,
                   ...attrs,
                   'data-slot': 'collapsible-trigger',
                   'aria-expanded': '${trigger.open}',
                   if (present) 'aria-controls': w.id,
-                  if (root.disabled) 'aria-disabled': 'true',
+                  if (trigger.disabled) 'aria-disabled': 'true',
                 },
-                events: {
-                  'click': (event) {
-                    if (trigger.disabled) {
-                      event.preventDefault();
-                      return;
-                    }
-                    final el = node.currentNode;
-                    if (el != null && el.ownerDocument?.activeElement != el) {
-                      el.focus(
-                        web.FocusOptions(
-                          preventScroll: true,
-                          focusVisible: false,
-                        ),
-                      );
-                    }
-                    InputSource.run(event, () => trigger.press(event));
-                  },
-                },
-                children: [w.trigger],
+                press: trigger.press,
+                child: w.trigger,
               ),
               builder: () => w.content,
             ),

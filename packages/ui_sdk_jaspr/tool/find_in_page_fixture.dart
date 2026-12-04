@@ -48,6 +48,25 @@ void main() {
           if (collapsibleRequests == 1) event.cancel();
         },
       ),
+      for (final tag in ['button', 'div', 'a'])
+        SdkCollapsible(
+          id: 'key-panel-$tag',
+          triggerTag: tag,
+          triggerAttributes: {
+            'data-key-trigger': tag,
+            if (tag == 'a') 'href': '#key-panel-a',
+          },
+          trigger: Component.text('Toggle $tag'),
+          content: Component.text('Opened with a key'),
+          onChange: (change) {
+            final event = change.event as web.Event;
+            final previous = root.getAttribute('data-key-requests') ?? '';
+            root.setAttribute(
+              'data-key-requests',
+              '$previous $tag:${change.source.name}:${event.isTrusted}',
+            );
+          },
+        ),
     ]),
   );
 }

@@ -94,13 +94,25 @@ async function verify() {
       });
     }
     await waitFor(async () => await cause() === 'click:true:mouse', 'Trusted mouse click did not reach Collapsible');
-    for (const type of ['keyDown', 'keyUp']) {
-      await contents.debugger.sendCommand('Input.dispatchKeyEvent', {
-        type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13,
-        text: type === 'keyDown' ? '\r' : '',
-      });
+    async function keyPress(key, code, number, text) {
+      for (const type of ['keyDown', 'keyUp']) {
+        await contents.debugger.sendCommand('Input.dispatchKeyEvent', {
+          type, key, code, windowsVirtualKeyCode: number, text: type === 'keyDown' ? text : '',
+        });
+      }
     }
+    await keyPress('Enter', 'Enter', 13, '\r');
     await waitFor(async () => await cause() === 'click:true:keyboard', 'Trusted Enter activation did not reach Collapsible');
+    for (const tag of ['button', 'div', 'a']) {
+      const focus = () => contents.executeJavaScript(`document.querySelector('[data-key-trigger="${tag}"]').focus()`);
+      await focus();
+      await keyPress('Enter', 'Enter', 13, '\r');
+      // Following the link can move focus to its fragment target.
+      await focus();
+      await keyPress(' ', 'Space', 32, ' ');
+    }
+    assert.equal(await contents.executeJavaScript("document.documentElement.getAttribute('data-key-requests').trim()"),
+      'button:keyboard:true button:keyboard:true div:keyboard:false div:keyboard:false a:keyboard:true a:keyboard:false');
   } finally {
     contents.debugger.detach();
   }

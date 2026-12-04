@@ -4,6 +4,39 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('the currency code can change numeric separators within one locale', () {
+    NumberInputController field(String locale, String code) =>
+        NumberInputController(
+          initial: 1234.5,
+          locale: locale,
+          formatOptions: NumberInputFormat(
+            style: NumberInputStyle.currency,
+            currency: code,
+            minimumFractionDigits: 2,
+          ),
+        );
+    final euro = field('en-DK', 'EUR'), dollar = field('en-DK', 'USD');
+    expect(euro.text, '€1,234.50');
+    expect(dollar.text, r'1.234,50 US$');
+    for (final input in [euro, dollar, field('pt-PT', 'PTE')]) {
+      expect(input.parse(input.text), 1234.5);
+    }
+  });
+
+  test('native escudo amounts use the monetary decimal separator', () {
+    expect(
+      numberFormatter(
+        locale: 'pt-PT',
+        options: const NumberInputFormat(
+          style: NumberInputStyle.currency,
+          currency: 'PTE',
+          minimumFractionDigits: 2,
+        ),
+      ).formatToParts(1.5).where((p) => p.type == 'decimal').single.value,
+      r'$',
+    );
+  }, testOn: 'vm');
+
   test(
     'compact patterns position the sign and currency around the magnitude',
     () {

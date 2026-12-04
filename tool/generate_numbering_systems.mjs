@@ -25,22 +25,22 @@ function template(parts) {
   }
   return templates.intern(result);
 }
+function grouping(tag, f, options, scale) {
+  const groups = f.formatToParts(123456789.5/scale).filter(p=>p.type==='integer').map(p=>[...p.value].length);
+  const primary = groups.at(-1), secondary = groups.at(-2) ?? primary;
+  const auto = new Intl.NumberFormat(tag,options);
+  let minimum = 1;
+  while (minimum < 10 && !auto.formatToParts(10 ** (primary + minimum - 1)/scale).some(p=>p.type==='group')) minimum++;
+  return [minimum,primary,secondary];
+}
 function profile(locale, numberingSystem) {
   const tag = new Intl.Locale(locale,{numberingSystem}).toString();
   const dec = new Intl.NumberFormat(tag, {useGrouping:'always'});
   const percent = new Intl.NumberFormat(tag,{style:'percent',useGrouping:'always'});
   const currency = new Intl.NumberFormat(tag,{style:'currency',currency:'USD',useGrouping:'always'});
-  function grouping(f, options, scale) {
-    const groups = f.formatToParts(123456789.5/scale).filter(p=>p.type==='integer').map(p=>[...p.value].length);
-    const primary = groups.at(-1), secondary = groups.at(-2) ?? primary;
-    const auto = new Intl.NumberFormat(tag,options);
-    let minimum = 1;
-    while (minimum < 10 && !auto.formatToParts(10 ** (primary + minimum - 1)/scale).some(p=>p.type==='group')) minimum++;
-    return [minimum,primary,secondary];
-  }
-  const decimalGroups = grouping(dec,{},1);
-  const percentGroups = grouping(percent,{style:'percent'},100);
-  const currencyGroups = grouping(currency,{style:'currency',currency:'USD'},1);
+  const decimalGroups = grouping(tag,dec,{},1);
+  const percentGroups = grouping(tag,percent,{style:'percent'},100);
+  const currencyGroups = grouping(tag,currency,{style:'currency',currency:'USD'},1);
   const parts = dec.formatToParts(123456789.5);
   const currencyParts = currency.formatToParts(123456789.5);
   const sep = (source, type) => source.find(p=>p.type===type)?.value ?? '';
@@ -52,10 +52,16 @@ function profile(locale, numberingSystem) {
     between,approximate,nan.type,nan.value,infinity.type,infinity.value,
     ...[dec,percent].flatMap(f=>[1,-1].map(n=>template(f.formatToParts(n))))]);
 }
-const dataLocales = new Map();
+const dataLocales = new Map(), currencyCodes = new Map();
 for (const locale of readdirSync(join(root, 'main')).sort()) {
   const {locale:lang, numberingSystem:defaultSystem} = new Intl.NumberFormat([locale,'en']).resolvedOptions();
   dataLocales.set(locale, lang);
+  const language = lang.split('-')[0];
+  if (!currencyCodes.has(language)) currencyCodes.set(language, new Set());
+  const file = JSON.parse(readFileSync(join(root, 'main', locale, 'currencies.json')));
+  for (const [code, currency] of Object.entries(Object.values(file.main)[0].numbers.currencies)) {
+    if (currency.pattern || currency.decimal || currency.group) currencyCodes.get(language).add(code);
+  }
   if (!resolved.has(lang)) {
     const indices = systems.map(system => profile(lang,system));
     const counts = new Map();
@@ -115,3 +121,47 @@ for (const [dg,pg,cg,g,d,moneyGroup,moneyDecimal,range,approx,nt,n,it,inf,p,m,pp
 console.log('];\nconst numberingTemplates = <List<({String type, String value})>>[');
 for (const row of templates.values) console.log('  ['+row.map(([t,v])=>'(type: '+quote(t)+', value: '+quote(v)+')').join(', ')+'],');
 console.log('];');
+
+// A currency can override both regional separators and the grouping pattern.
+const currencyProfiles = table(), byCurrency = new Map();
+for (const [locale, [,common,variants]] of resolved) {
+  const ordinary = new Map(rows.values[variants]);
+  for (const code of currencyCodes.get(locale.split('-')[0])) {
+    if (!byCurrency.has(code)) byCurrency.set(code, new Map());
+    const overrides = new Map();
+    for (const system of systems) {
+      const tag = new Intl.Locale(locale, {numberingSystem:system}).toString();
+      const options = {style:'currency',currency:code,minimumFractionDigits:1,maximumFractionDigits:1};
+      const format = new Intl.NumberFormat(tag, {...options,useGrouping:'always'});
+      const parts = format.formatToParts(123456789.5);
+      const group = parts.find(p=>p.type==='group')?.value ?? '';
+      const decimal = parts.find(p=>p.type==='decimal')?.value ?? '';
+      const sizes = grouping(tag, format, options, 1);
+      const base = profiles.values[ordinary.get(system) ?? common];
+      if (group !== base[5] || decimal !== base[6] || String(sizes) !== String(base[2])) {
+        overrides.set(system,currencyProfiles.intern([group,decimal,sizes]));
+      }
+    }
+    const row = overrides.size === systems.length && new Set(overrides.values()).size === 1
+      ? [['*',overrides.values().next().value]] : [...overrides];
+    byCurrency.get(code).set(locale,row);
+  }
+}
+console.log('const currencyDigitProfiles = <({String group, String decimal, (int,int,int) groups})>[');
+for (const [group,decimal,sizes] of currencyProfiles.values) {
+  console.log('  (group: '+quote(group)+', decimal: '+quote(decimal)+', groups: ('+sizes.join(', ')+')),');
+}
+console.log('];\nconst currencyDigitLocales = <String, Map<String, Map<String,int>>>{');
+for (const [code,records] of byCurrency) {
+  if (![...records.values()].some(row => row.length)) continue;
+  console.log('  '+quote(code)+': {');
+  for (const [locale,row] of records) {
+    let parent = locale;
+    do { parent = parent.includes('-') ? parent.slice(0,parent.lastIndexOf('-')) : ''; }
+    while (parent && !records.has(parent));
+    if (JSON.stringify(row) === JSON.stringify(records.get(parent) ?? [])) continue;
+    console.log('    '+quote(locale)+': {'+row.map(([k,v])=>quote(k)+': '+v).join(', ')+'},');
+  }
+  console.log('  },');
+}
+console.log('};');

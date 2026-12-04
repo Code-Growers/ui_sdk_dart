@@ -348,13 +348,8 @@ PlatformNumberFormat? _displayFormatter(
           currencySymbol: options.currencySymbol,
           round: (value, scale) =>
               _compactMagnitude(value, scale, options, max),
-          digitParts: (digits) => _digitParts(
-            digits,
-            null,
-            grouping,
-            symbols,
-            currency != null,
-          ).toList(),
+          digitParts: (digits) =>
+              _digitParts(digits, null, grouping, symbols).toList(),
         );
   List<NumberFormatPart> magnitude(num value) {
     if (!value.isFinite) return [symbols.special(value)];
@@ -364,13 +359,7 @@ PlatformNumberFormat? _displayFormatter(
       formatter.minimumFractionDigits,
       formatter.maximumFractionDigits,
     );
-    return _digitParts(
-      digits,
-      null,
-      grouping,
-      symbols,
-      options.style == NumberInputStyle.currency,
-    ).toList();
+    return _digitParts(digits, null, grouping, symbols).toList();
   }
 
   if (currency != null) {
@@ -703,6 +692,8 @@ typedef _DigitLayout = ({
   int primary,
   int secondary,
   int integerWidth,
+  String? group,
+  String? decimal,
   bool stripIfInteger,
 });
 
@@ -711,14 +702,16 @@ _DigitLayout _digitLayout(
   NumberInputFormat options, [
   NativeNumberSymbols? symbols,
 ]) {
-  final (minimum, primary, secondary) = symbols == null
-      ? numberLocaleData(numberGroupSizes, locale) ?? (1, 3, 3)
-      : symbols.groups(
-          percent:
-              options.compactDisplay == null &&
-              options.style == NumberInputStyle.percent,
-          currency: options.style == NumberInputStyle.currency,
-        );
+  final digits = symbols?.digitsFor(
+    percent:
+        options.compactDisplay == null &&
+        options.style == NumberInputStyle.percent,
+    currency: options.style == NumberInputStyle.currency
+        ? options.currency
+        : null,
+  );
+  final (minimum, primary, secondary) =
+      digits?.groups ?? numberLocaleData(numberGroupSizes, locale) ?? (1, 3, 3);
   return (
     minimum: switch (options.grouping) {
       NumberGrouping.auto =>
@@ -728,6 +721,8 @@ _DigitLayout _digitLayout(
       NumberGrouping.never => 0,
     },
     integerWidth: options.minimumIntegerDigits,
+    group: digits?.group,
+    decimal: digits?.decimal,
     stripIfInteger:
         options.trailingZeroDisplay == NumberTrailingZeroDisplay.stripIfInteger,
     primary: primary,
@@ -740,7 +735,6 @@ Iterable<NumberFormatPart> _digitParts(
   NumberFormat? formatter,
   _DigitLayout grouping, [
   NativeNumberSymbols? target,
-  bool currency = false,
 ]) sync* {
   final zero = formatter?.localeZero ?? 48;
   final sourceDecimal = formatter?.symbols.DECIMAL_SEP ?? '.';
@@ -761,11 +755,7 @@ Iterable<NumberFormatPart> _digitParts(
       end += grouping.secondary
     ) {
       yield (type: 'integer', value: localize(integer.substring(start, end)));
-      yield (
-        type: 'group',
-        value:
-            (currency ? target?.currencyGroup : target?.group) ?? sourceGroup,
-      );
+      yield (type: 'group', value: grouping.group ?? sourceGroup);
       start = end;
     }
     yield (type: 'integer', value: localize(integer.substring(start)));
@@ -774,12 +764,7 @@ Iterable<NumberFormatPart> _digitParts(
     final fraction = body.substring(decimal + sourceDecimal.length);
     if (grouping.stripIfInteger && fraction.codeUnits.every((c) => c == zero))
       return;
-    yield (
-      type: 'decimal',
-      value:
-          (currency ? target?.currencyDecimal : target?.decimal) ??
-          sourceDecimal,
-    );
+    yield (type: 'decimal', value: grouping.decimal ?? sourceDecimal);
     if (fraction.isNotEmpty)
       yield (type: 'fraction', value: localize(fraction));
   }

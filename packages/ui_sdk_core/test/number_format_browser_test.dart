@@ -22,6 +22,29 @@ extension type _Part._(JSObject _) implements JSObject {
 }
 
 void main() {
+  test('currency-specific separators follow the browser locale data', () {
+    final native = _IntlFormat(
+      'pt-PT',
+      {
+            'style': 'currency',
+            'currency': 'PTE',
+            'minimumFractionDigits': 2,
+          }.jsify()
+          as JSObject,
+    );
+    final field = NumberInputController(
+      locale: 'pt-PT',
+      initial: 1234.5,
+      formatOptions: const NumberInputFormat(
+        style: NumberInputStyle.currency,
+        currency: 'PTE',
+        minimumFractionDigits: 2,
+      ),
+    );
+    expect(field.text, native.format(1234.5));
+    expect(field.parse(field.text), 1234.5);
+  });
+
   test(
     'number labels, parts and ranges match the upstream formatting example',
     () {

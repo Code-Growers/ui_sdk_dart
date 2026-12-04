@@ -963,3 +963,64 @@ const numberingTemplates = <List<({String type, String value})>>[
   [(type: "literal", value: "؜"), (type: "minusSign", value: "−"), (type: "integer", value: "1"), (type: "percentSign", value: "٪"), (type: "literal", value: "؜")],
   [(type: "literal", value: "‎"), (type: "minusSign", value: "-"), (type: "literal", value: "‎"), (type: "integer", value: "1"), (type: "percentSign", value: "%")],
 ];
+const currencyDigitProfiles = <({String group, String decimal, (int,int,int) groups})>[
+  (group: ".", decimal: ",", groups: (1, 3, 3)),
+  (group: ",", decimal: ".", groups: (1, 3, 3)),
+  (group: " ", decimal: ".", groups: (2, 3, 3)),
+  (group: " ", decimal: ",", groups: (1, 3, 3)),
+  (group: ".", decimal: ",", groups: (2, 3, 3)),
+  (group: " ", decimal: "\$", groups: (1, 3, 3)),
+  (group: ",", decimal: "\$", groups: (1, 3, 3)),
+  (group: ",", decimal: "\$", groups: (2, 3, 3)),
+];
+const currencyDigitLocales = <String, Map<String, Map<String,int>>>{
+  "EUR": {
+    "en-150": {"arab": 1, "arabext": 1},
+    "en-CH": {"*": 1},
+    "en-CZ": {"*": 1},
+    "en-DK": {"*": 1},
+    "en-GE": {"*": 1},
+    "en-HU": {"*": 1},
+    "en-NO": {"*": 1},
+    "en-PL": {"*": 1},
+    "en-RO": {"*": 1},
+    "en-SE": {"*": 1},
+    "en-UA": {"*": 1},
+  },
+  "ESP": {
+    "ca": {"arab": 0, "arabext": 0},
+    "eu": {"arab": 0, "arabext": 0},
+    "gl": {"*": 3},
+  },
+  "LUF": {
+    "de-LU": {"*": 1},
+  },
+  "GRD": {
+    "el": {"arab": 0, "arabext": 0},
+  },
+  "EEK": {
+    "et": {"*": 2},
+  },
+  "ITL": {
+    "it": {"arab": 4, "arabext": 4},
+    "it-CH": {"*": 4},
+  },
+  "CVE": {
+    "kea": {"*": 5},
+  },
+  "PTE": {
+    "pt-AO": {"*": 6},
+    "pt-CH": {"*": 7},
+    "pt-GQ": {"*": 7},
+    "pt-GW": {"*": 7},
+    "pt-LU": {"*": 7},
+    "pt-MO": {"*": 7},
+    "pt-MZ": {"*": 7},
+    "pt-PT": {"*": 7},
+    "pt-ST": {"*": 7},
+    "pt-TL": {"*": 7},
+  },
+  "TRY": {
+    "tr": {"arab": 0, "arabext": 0},
+  },
+};

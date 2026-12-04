@@ -50,16 +50,30 @@ class NativeNumberSymbols {
   final int _profile;
   final List<int> _digits;
   late final _data = numberingProfiles[_profile];
-  (int, int, int) groups({required bool percent, required bool currency}) =>
-      currency
-      ? _data.currencyGroups
-      : percent
-      ? _data.percentGroups
-      : _data.decimalGroups;
-  String get group => _data.group;
-  String get decimal => _data.decimal;
-  String get currencyDecimal => _data.currencyDecimal;
-  String get currencyGroup => _data.currencyGroup;
+  ({String group, String decimal, (int, int, int) groups}) digitsFor({
+    required bool percent,
+    String? currency,
+  }) {
+    if (currency != null) {
+      final locales = currencyDigitLocales[currency.toUpperCase()];
+      final overrides = locales == null
+          ? null
+          : numberLocaleData(locales, locale);
+      final id = overrides?[system] ?? overrides?['*'];
+      if (id != null) return currencyDigitProfiles[id];
+      return (
+        group: _data.currencyGroup,
+        decimal: _data.currencyDecimal,
+        groups: _data.currencyGroups,
+      );
+    }
+    return (
+      group: _data.group,
+      decimal: _data.decimal,
+      groups: percent ? _data.percentGroups : _data.decimalGroups,
+    );
+  }
+
   (String, String) get range => _data.range;
 
   String localize(String digits, int zero) =>

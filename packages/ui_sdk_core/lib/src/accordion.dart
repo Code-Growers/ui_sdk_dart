@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'agent_string_list.dart';
 import 'change_request.dart';
 import 'change_source.dart';
@@ -31,7 +33,7 @@ class AccordionController with ControllerNotifications {
     this.onChange,
     this.controlled = false,
     this.onItemChange,
-  }) : items = List.unmodifiable(items),
+  }) : _declaredItems = List.unmodifiable(items),
        disabledItems = Set.unmodifiable(disabledItems) {
     if (this.items.toSet().length != this.items.length ||
         this.items.contains('') ||
@@ -67,7 +69,39 @@ class AccordionController with ControllerNotifications {
     return items;
   }
 
-  final List<String> items;
+  final List<String> _declaredItems;
+  final _itemSources = <Map<String, List<AccordionItemBinding>>>{};
+
+  List<String> get items {
+    if (_itemSources.every((source) => source.isEmpty)) return _declaredItems;
+    return List.unmodifiable({
+      ..._declaredItems,
+      for (final source in _itemSources) ...source.keys,
+    });
+  }
+
+  AccordionItemProps? _propsOf(String key) {
+    for (final source in _itemSources) {
+      final item = source[key]?.lastOrNull;
+      if (item != null) return item._props;
+    }
+    return null;
+  }
+
+  bool _acceptsValue(String key) =>
+      _declaredItems.contains(key) || _propsOf(key) != null;
+
+  bool _itemUpdatePending = false;
+  void _itemsChanged() {
+    if (_itemUpdatePending) return;
+    _itemUpdatePending = true;
+    // A renderer can mount several items while their parent is building.
+    scheduleMicrotask(() {
+      _itemUpdatePending = false;
+      notifyListeners();
+    });
+  }
+
   final Set<String> disabledItems;
   final bool multiple, collapsible, disabled, controlled;
   final void Function(String value, AccordionChange<bool> event)? onItemChange;
@@ -77,7 +111,9 @@ class AccordionController with ControllerNotifications {
   PanelOpeningRequest? _request;
   PanelOpening opening(String item) => _opening[item] ?? PanelOpening.mount;
   void settled(String item, bool open) {
-    if (isOpen(item) == open) _opening.remove(item);
+    if (isOpen(item) != open) return;
+    _opening.remove(item);
+    _propsOf(item)?.onOpenChangeComplete?.call(open);
   }
 
   bool _sameValue(List<String> next) =>
@@ -107,13 +143,19 @@ class AccordionController with ControllerNotifications {
   List<String> get value => _value;
   bool isOpen(String item) => value.contains(item);
   bool isDisabled(String item) =>
-      disabled || disabledItems.contains(item) || !items.contains(item);
+      disabled ||
+      disabledItems.contains(item) ||
+      (_propsOf(item)?.disabled ?? false) ||
+      !_acceptsValue(item);
   bool canToggle(String item) =>
       !isDisabled(item) && (multiple || collapsible || !isOpen(item));
-  List<String> _normalize(Iterable<String> requested) {
-    final known = requested.where(items.contains).toSet();
-    return List.unmodifiable(multiple ? known : known.take(1));
+  static List<String> _selection(Iterable<String> keys, bool multiple) {
+    final unique = keys.toSet();
+    return List.unmodifiable(multiple ? unique : unique.take(1));
   }
+
+  List<String> _normalize(Iterable<String> requested) =>
+      _selection(requested.where(_acceptsValue), multiple);
 
   bool setValue(
     Iterable<String> requested, {
@@ -131,6 +173,8 @@ class AccordionController with ControllerNotifications {
             final open = next.contains(key);
             if (isOpen(key) == open) continue;
             final itemChange = AccordionChange(open, reason, event: event);
+            _propsOf(key)?.onOpenChange?.call(itemChange);
+            if (itemChange.cancelled) return false;
             onItemChange?.call(key, itemChange);
             if (itemChange.cancelled) return false;
           }
@@ -153,7 +197,7 @@ class AccordionController with ControllerNotifications {
     AccordionReason reason = AccordionReason.imperative,
     Object? event,
   }) {
-    if (isOpen(item) || !items.contains(item)) return false;
+    if (isOpen(item) || !_acceptsValue(item)) return false;
     return setValue(
       [if (multiple) ...value, item],
       reason: reason,

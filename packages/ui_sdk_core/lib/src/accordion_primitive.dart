@@ -3,18 +3,113 @@ part of 'accordion.dart';
 /// Uses the same selection, cancellation, and item order as the controller.
 class AccordionOptions {
   const AccordionOptions({
-    required this.controller,
+    required AccordionController this.controller,
     this.disabled = false,
     this.keepMounted = false,
     this.hiddenUntilFound = false,
     this.onItemChangeComplete,
     this.choices,
-  });
+  }) : value = null,
+       defaultValue = const [],
+       multiple = false,
+       collapsible = true,
+       onValueChange = null;
 
-  final AccordionController controller;
+  /// Creates a controller per mount. Items register as their authored parts mount.
+  const AccordionOptions.declarative({
+    this.value,
+    this.defaultValue = const [],
+    this.multiple = false,
+    this.collapsible = true,
+    this.disabled = false,
+    this.keepMounted = false,
+    this.hiddenUntilFound = false,
+    this.onValueChange,
+    this.onItemChangeComplete,
+    this.choices,
+  }) : controller = null;
+
+  final AccordionController? controller;
+  final List<String>? value;
+  final List<String> defaultValue;
+  final bool multiple, collapsible;
+  final void Function(AccordionChange<List<String>>)? onValueChange;
   final bool disabled, keepMounted, hiddenUntilFound;
   final void Function(String value, bool open)? onItemChangeComplete;
   final Iterable<AgentItem> Function()? choices;
+}
+
+class AccordionItemProps {
+  const AccordionItemProps(
+    this.value, {
+    this.disabled = false,
+    this.onOpenChange,
+    this.onOpenChangeComplete,
+  });
+  final String value;
+  final bool disabled;
+  final void Function(AccordionChange<bool>)? onOpenChange;
+  final void Function(bool)? onOpenChangeComplete;
+}
+
+/// A mounted item's registration. Update its props as its owner rebuilds and
+/// call the binding on unmount.
+class AccordionItemBinding {
+  AccordionItemBinding._(this._owner, this._props);
+  AccordionApi? _owner;
+  AccordionItemProps _props;
+  void update(AccordionItemProps props) {
+    final owner = _owner;
+    if (owner == null || !owner._context.mounted) return;
+    if (props.value != _props.value)
+      throw ArgumentError('An item registration keeps its value.');
+    final disabledChanged = props.disabled != _props.disabled;
+    _props = props;
+    if (disabledChanged) owner.controller._itemsChanged();
+  }
+
+  void call() {
+    final owner = _owner;
+    _owner = null;
+    if (owner == null || !owner._context.mounted) return;
+    final items = owner._items[_props.value]!;
+    items.remove(this);
+    if (items.isEmpty) owner._items.remove(_props.value);
+    owner.controller._itemsChanged();
+  }
+}
+
+class _OwnedAccordionController extends AccordionController {
+  _OwnedAccordionController(this.owner, AccordionOptions options)
+    : super(const [], initial: options.value ?? options.defaultValue);
+  final AccordionApi owner;
+  AccordionOptions get _options => owner._context.options;
+  bool get _attached =>
+      owner._context.mounted && identical(owner.controller, this);
+  @override
+  bool get multiple => _options.multiple;
+  @override
+  bool get collapsible => _options.collapsible;
+  @override
+  bool get disabled => _options.disabled;
+  @override
+  bool get controlled => _options.value != null;
+  @override
+  void Function(AccordionChange<List<String>>)? get onChange =>
+      _options.onValueChange;
+  // A controlled value can arrive before its keyed item mounts.
+  @override
+  bool _acceptsValue(String key) => key.isNotEmpty;
+  @override
+  bool setValue(
+    Iterable<String> requested, {
+    AccordionReason reason = AccordionReason.imperative,
+    Object? event,
+  }) => _attached && super.setValue(requested, reason: reason, event: event);
+  @override
+  void syncValue(Iterable<String> requested) {
+    if (_attached) super.syncValue(requested);
+  }
 }
 
 class AccordionTriggerProps {
@@ -65,33 +160,80 @@ class AccordionApi {
   AccordionApi._(this._context) {
     void Function()? detach;
     AccordionOptions? previous;
+    void unbind() {
+      detach?.call();
+      _controller._itemSources.remove(_items);
+      if (_items.isNotEmpty) _controller._itemsChanged();
+    }
+
     void bind(AccordionOptions options) {
       final old = previous;
       previous = options;
-      if (!identical(old?.controller, options.controller)) {
-        detach?.call();
+      if (old == null || !identical(old.controller, options.controller)) {
+        if (old != null) unbind();
+        _controller =
+            options.controller ?? _OwnedAccordionController(this, options);
+        _controller._itemSources.add(_items);
+        if (_items.isNotEmpty) _controller._itemsChanged();
         detach = _context.listenTo(controller, _sync);
         _sync();
-      } else if (old!.keepMounted != options.keepMounted ||
+        return;
+      }
+      if (options.controller == null) {
+        final next = controller._normalize(options.value ?? controller.value);
+        if (!controller._sameValue(next)) {
+          controller.syncValue(next);
+          return;
+        }
+      }
+      if (old.keepMounted != options.keepMounted ||
           old.hiddenUntilFound != options.hiddenUntilFound ||
-          old.disabled != options.disabled) {
+          old.disabled != options.disabled ||
+          old.multiple != options.multiple ||
+          old.collapsible != options.collapsible) {
         _context.notifyListeners();
       }
     }
 
     bind(_context.options);
     _context.onOptions(bind);
+    _context.onDispose(() {
+      unbind();
+      for (final items in _items.values) {
+        for (final binding in items) {
+          binding._owner = null;
+        }
+      }
+      _items.clear();
+    });
   }
 
   final PrimitiveContext<AccordionOptions, List<String>> _context;
+  late AccordionController _controller;
+  final _items = <String, List<AccordionItemBinding>>{};
   final _panels = <String, int>{};
   final _exiting = <String>{};
 
-  AccordionController get controller => _context.options.controller;
+  AccordionController get controller => _controller;
+
+  AccordionItemBinding registerItem(AccordionItemProps props) {
+    if (!_context.mounted) throw StateError('The accordion is disposed.');
+    if (props.value.isEmpty)
+      throw ArgumentError('An accordion item needs a nonempty value.');
+    final binding = AccordionItemBinding._(this, props);
+    (_items[props.value] ??= []).add(binding);
+    controller._itemsChanged();
+    return binding;
+  }
+
   bool get _disabled => _context.options.disabled || controller.disabled;
 
   void _sync() {
     final next = controller.value;
+    if (controller._sameValue(_context.state)) {
+      _context.notifyListeners();
+      return;
+    }
     _exiting.removeAll(next);
     _exiting.addAll(
       _context.state.where(
@@ -227,7 +369,14 @@ final accordionPrimitive =
       AccordionParts
     >(
       name: 'accordion',
-      initial: (options) => options.controller.value,
+      initial: (options) =>
+          options.controller?.value ??
+          AccordionController._selection(
+            (options.value ?? options.defaultValue).where(
+              (key) => key.isNotEmpty,
+            ),
+            options.multiple,
+          ),
       api: AccordionApi._,
       observedKey: 'value',
       restore: (api, value) =>

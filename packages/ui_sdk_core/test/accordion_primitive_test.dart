@@ -3,6 +3,103 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'declarative items mount in order, change their callbacks, and detach independently',
+    () async {
+      final log = <String>[];
+      final instance = accordionPrimitive.create(
+        AccordionOptions.declarative(
+          defaultValue: const ['b'],
+          multiple: true,
+          onValueChange: (change) => log.add('group:${change.value.join()}'),
+        ),
+      );
+      final api = instance.api;
+      final controller = api.controller;
+      final parts = instance.parts;
+      final a = api.registerItem(
+        AccordionItemProps(
+          'a',
+          onOpenChange: (change) {
+            log.add('veto');
+            change.cancel();
+          },
+        ),
+      );
+      final b = api.registerItem(const AccordionItemProps('b', disabled: true));
+      expect(controller.items, ['a', 'b']);
+      expect(parts.item.resolve('b'), (open: true, index: 1, disabled: true));
+      expect(controller.openAll(), isFalse);
+      expect(log, ['veto']);
+      a.update(
+        AccordionItemProps(
+          'a',
+          onOpenChange: (change) => log.add('a:${change.value}'),
+          onOpenChangeComplete: (open) => log.add('settled:$open'),
+        ),
+      );
+      expect(controller.openAll(), true);
+      api.settled('a', true);
+      expect(log, ['veto', 'a:true', 'group:ba', 'settled:true']);
+      final replacement = api.registerItem(const AccordionItemProps('b'));
+      b();
+      expect(parts.item.resolve('b').disabled, false);
+      expect(controller.closeAll(), true);
+      expect(controller.value, isEmpty);
+      replacement();
+      expect(parts.header.resolve('b').index, -1);
+      expect(controller.items, ['a']);
+      a();
+      expect(controller.items, isEmpty);
+      instance.dispose();
+      expect(controller.open('a'), false);
+      await Future<void>.delayed(Duration.zero);
+    },
+  );
+
+  test(
+    'controlled declarative values can precede their mount and honor a synchronous veto',
+    () {
+      late final PrimitiveInstance<
+        AccordionOptions,
+        List<String>,
+        AccordionApi,
+        AccordionParts
+      >
+      instance;
+      bool veto = true;
+      AccordionOptions options(List<String> value) =>
+          AccordionOptions.declarative(
+            value: value,
+            multiple: true,
+            onValueChange: (change) {
+              instance.updateOptions(options(change.value));
+              if (veto) change.cancel();
+            },
+          );
+      instance = accordionPrimitive.create(options(['a']));
+      final api = instance.api;
+      final controller = api.controller;
+      final binding = api.registerItem(const AccordionItemProps('b'));
+      expect(controller.open('b'), false);
+      expect(controller.value, ['a']);
+      veto = false;
+      expect(controller.open('b', reason: AccordionReason.findInPage), true);
+      expect(instance.context.state, ['a', 'b']);
+      expect(controller.opening('b'), PanelOpening.instant);
+      final external = AccordionController(['z']);
+      instance.updateOptions(AccordionOptions(controller: external));
+      expect(controller.open('old'), false);
+      expect(external.items, ['z', 'b']);
+      expect(api.controller, same(external));
+      binding.update(const AccordionItemProps('b', disabled: true));
+      expect(external.isDisabled('b'), true);
+      instance.dispose();
+      binding();
+      expect(external.items, ['z']);
+    },
+  );
+
+  test(
     'keyed slots share selection and retain only mounted exiting panels',
     () {
       final settled = <String>[];

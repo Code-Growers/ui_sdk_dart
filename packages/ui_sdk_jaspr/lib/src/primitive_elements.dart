@@ -162,6 +162,67 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     _bindRenderedRoot();
   }
 
+  void _bindRadioGroup(RadioGroupApi api) {
+    final owner = instance.context;
+    web.HTMLElement? radio(String value) => elements(
+      owner,
+      'root',
+    ).where((part) => part.key == value).firstOrNull?.el;
+    List<web.HTMLInputElement> inputs() => [
+      for (final part in elements(owner, 'input'))
+        if (part.el.isA<web.HTMLInputElement>())
+          part.el as web.HTMLInputElement,
+    ];
+
+    // Attributes set the initial state. A form reads the live properties.
+    void native() {
+      if (!owner.mounted) return;
+      for (final part in elements(owner, 'input')) {
+        if (part.el.isA<web.HTMLInputElement>()) {
+          (part.el as web.HTMLInputElement).checked = api.value == part.key;
+        }
+      }
+    }
+
+    api.bindItemOrder(() => elements(owner, 'root').map((part) => part.key));
+    api.bindFocusHandler((value) => radio(value)?.focus());
+    api.bindItemLabels((value) {
+      final el = radio(value);
+      if (el == null) return null;
+      final label = nativeAccessibleName(el);
+      return label.isEmpty ? null : label;
+    });
+    api.bindPressHandler((value) {
+      native();
+      final el = elements(
+        owner,
+        'input',
+      ).where((part) => part.key == value).firstOrNull?.el;
+      for (final name in ['input', 'change']) {
+        el?.dispatchEvent(web.Event(name, web.EventInit(bubbles: true)));
+      }
+    });
+    void changed() => context.binding.addPostFrameCallback(native);
+    owner.addListener(changed);
+    changed();
+
+    final reset = ((web.Event e) {
+      final form = inputs().firstOrNull?.form;
+      if (form == null || e.target != form) return;
+      scheduleMicrotask(() {
+        if (!owner.mounted) return;
+        if (!e.defaultPrevented) api.reset();
+        native();
+      });
+    }).toJS;
+    web.document.addEventListener('reset', reset, true.toJS);
+    owner.onDispose(() {
+      owner.removeListener(changed);
+      web.document.removeEventListener('reset', reset, true.toJS);
+    });
+    _bindRenderedRoot(slot: 'group');
+  }
+
   void _bindCalendar(CalendarApi api) {
     final owner = instance.context;
     bool focusDay() {

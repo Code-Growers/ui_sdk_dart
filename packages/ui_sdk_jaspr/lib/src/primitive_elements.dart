@@ -162,6 +162,58 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     _bindRenderedRoot();
   }
 
+  void _bindRating(RatingApi api) {
+    final owner = instance.context;
+    web.HTMLElement? part(String slot, double score) => elements(
+      owner,
+      slot,
+    ).where((part) => part.key == ratingFormValue(score)).firstOrNull?.el;
+
+    // Attributes set the initial state. A form reads the live properties.
+    void native() {
+      if (!owner.mounted) return;
+      final checked = api.controller.radio.value;
+      for (final part in elements(owner, 'input')) {
+        if (part.el.isA<web.HTMLInputElement>()) {
+          (part.el as web.HTMLInputElement).checked =
+              checked != null && part.key == ratingFormValue(checked);
+        }
+      }
+    }
+
+    api.bindFocusHandler((score) => part('radio', score)?.focus());
+    api.bindPressHandler((score) {
+      native();
+      final el = part('input', score);
+      for (final name in ['input', 'change']) {
+        el?.dispatchEvent(web.Event(name, web.EventInit(bubbles: true)));
+      }
+    });
+    void changed() => context.binding.addPostFrameCallback(native);
+    owner.addListener(changed);
+    changed();
+
+    final reset = ((web.Event e) {
+      final inputs = elements(owner, 'input');
+      final first = inputs.firstOrNull?.el;
+      final form = first != null && first.isA<web.HTMLInputElement>()
+          ? (first as web.HTMLInputElement).form
+          : null;
+      if (form == null || e.target != form) return;
+      scheduleMicrotask(() {
+        if (!owner.mounted) return;
+        if (!e.defaultPrevented) api.reset();
+        native();
+      });
+    }).toJS;
+    web.document.addEventListener('reset', reset, true.toJS);
+    owner.onDispose(() {
+      owner.removeListener(changed);
+      web.document.removeEventListener('reset', reset, true.toJS);
+    });
+    _bindRenderedRoot();
+  }
+
   void _bindSlider(SliderApi api) {
     final owner = instance.context;
     web.HTMLElement? part(String slot, [int? index]) => elements(owner, slot)

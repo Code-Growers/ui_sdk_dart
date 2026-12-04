@@ -78,6 +78,7 @@ export "src/listbox.dart";
 export "src/date_picker.dart";
 export "src/date_input.dart";
 export "src/rating.dart";
+export "src/rating_primitive.dart";
 export "src/radio.dart";
 export "src/radio_group_primitive.dart";
 export "src/tabs_primitive.dart";

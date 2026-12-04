@@ -1,6 +1,8 @@
 import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'primitive.dart';
 
 abstract class _Gauge extends StatelessWidget {
@@ -15,6 +17,7 @@ abstract class _Gauge extends StatelessWidget {
     this.formattedValueLabel,
     this.labels = const [],
     this.format,
+    this.formatOptions,
     this.locale,
     this.showLabel = false,
     this.showValue = false,
@@ -26,6 +29,7 @@ abstract class _Gauge extends StatelessWidget {
   final Widget Function(GaugeReading)? builder;
   final String Function(GaugeReading)? valueLabel;
   final GaugeFormatter? format;
+  final NumberInputFormat? formatOptions;
   final GaugeValueLabel? formattedValueLabel;
   final List<GaugeLabel> labels;
   final bool showLabel, showValue;
@@ -43,6 +47,7 @@ abstract class _Gauge extends StatelessWidget {
           Localizations.maybeLocaleOf(context)?.toLanguageTag() ??
           'en',
       format: format,
+      formatOptions: formatOptions,
       valueLabel: valueLabel,
       formattedValueLabel: formattedValueLabel,
     ),
@@ -109,6 +114,7 @@ class SdkProgress extends _Gauge {
     super.formattedValueLabel,
     super.labels,
     super.format,
+    super.formatOptions,
     super.locale,
     super.showLabel,
     super.showValue,
@@ -129,6 +135,7 @@ class SdkMeter extends _Gauge {
     super.formattedValueLabel,
     super.labels,
     super.format,
+    super.formatOptions,
     super.locale,
     super.showLabel,
     super.showValue,

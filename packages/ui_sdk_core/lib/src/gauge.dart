@@ -1,4 +1,4 @@
-import "package:intl/intl.dart";
+import 'number_format.dart';
 import "primitive.dart";
 import 'dart:math' as math;
 
@@ -81,6 +81,7 @@ class GaugeOptions {
     this.max = 100,
     this.locale = 'en',
     this.format,
+    this.formatOptions,
     this.valueLabel,
     this.formattedValueLabel,
   });
@@ -89,6 +90,7 @@ class GaugeOptions {
   final double min, max;
   final String locale;
   final GaugeFormatter? format;
+  final NumberInputFormat? formatOptions;
   final GaugeValueLabel? formattedValueLabel;
   final String Function(GaugeReading reading)? valueLabel;
 }
@@ -108,16 +110,24 @@ class GaugeView {
             );
   final GaugeOptions options;
   final GaugeReading reading;
-  late final String formatted = reading.value == null
-      ? ''
-      : options.format?.call(reading, options.locale) ??
-            NumberFormat.percentPattern(
-              Intl.verifiedLocale(
-                options.locale,
-                NumberFormat.localeExists,
-                onFailure: (_) => 'en',
-              ),
-            ).format(reading.fraction);
+  late final String formatted = _formatValue();
+
+  String _formatValue() {
+    if (reading.value == null) return '';
+    if (options.format case final format?)
+      return format(reading, options.locale);
+    final number =
+        options.formatOptions ??
+        const NumberInputFormat(style: NumberInputStyle.percent);
+    return formatNumber(
+      number.style == NumberInputStyle.percent
+          ? reading.fraction
+          : reading.value,
+      locale: options.locale,
+      options: number,
+    );
+  }
+
   late final String spoken =
       options.formattedValueLabel?.call(reading, formatted) ??
       options.valueLabel?.call(reading) ??

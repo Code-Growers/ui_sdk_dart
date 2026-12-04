@@ -3,7 +3,9 @@ import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
+
 import 'primitive.dart';
+import 'dom_tree.dart' show pageLocale, composedParent;
 
 abstract class _Gauge extends StatefulComponent {
   const _Gauge({
@@ -17,6 +19,7 @@ abstract class _Gauge extends StatefulComponent {
     this.formattedValueLabel,
     this.labels = const [],
     this.format,
+    this.formatOptions,
     this.locale,
     this.id,
     this.showLabel = false,
@@ -29,6 +32,7 @@ abstract class _Gauge extends StatefulComponent {
   final Component Function(GaugeReading)? builder;
   final String Function(GaugeReading)? valueLabel;
   final GaugeFormatter? format;
+  final NumberInputFormat? formatOptions;
   final GaugeValueLabel? formattedValueLabel;
   final List<GaugeLabel> labels;
   final bool showLabel, showValue;
@@ -49,6 +53,7 @@ class SdkProgress extends _Gauge {
     super.formattedValueLabel,
     super.labels,
     super.format,
+    super.formatOptions,
     super.locale,
     super.id,
     super.showLabel,
@@ -70,6 +75,7 @@ class SdkMeter extends _Gauge {
     super.formattedValueLabel,
     super.labels,
     super.format,
+    super.formatOptions,
     super.locale,
     super.id,
     super.showLabel,
@@ -82,40 +88,47 @@ class SdkMeter extends _Gauge {
 }
 
 class _GaugeState extends State<_Gauge> {
-  String pageLocale = 'en';
+  final root = GlobalNodeKey<web.HTMLElement>();
+  String language = 'en';
   web.MutationObserver? observer;
+
   void updateLocale() {
-    if (!mounted) return;
-    final lang = web.document.documentElement?.getAttribute('lang')?.trim();
-    final next = lang == null || lang.isEmpty
-        ? web.window.navigator.language
-        : lang;
-    if (next != pageLocale) setState(() => pageLocale = next);
+    final element = root.currentNode;
+    if (!mounted || element == null || component.locale != null) return;
+    final next = pageLocale(element) ?? 'en';
+    if (next != language) setState(() => language = next);
+  }
+
+  void bindLocale() {
+    observer?.disconnect();
+    if (!mounted || component.locale != null) return;
+    updateLocale();
+    final watcher = observer ??= web.MutationObserver(
+      (() => updateLocale()).toJS,
+    );
+    final options = web.MutationObserverInit(
+      attributes: true,
+      attributeFilter: ['lang'.toJS].toJS,
+    );
+    for (
+      web.Element? element = root.currentNode;
+      element != null;
+      element = composedParent(element)
+    ) {
+      watcher.observe(element, options);
+    }
   }
 
   @override
   void initState() {
     super.initState();
-    if (kIsWeb)
-      context.binding.addPostFrameCallback(() {
-        if (!mounted) return;
-        updateLocale();
-        final doc = web.document.documentElement;
-        if (doc != null) {
-          observer =
-              web.MutationObserver(
-                (() {
-                  updateLocale();
-                }).toJS,
-              )..observe(
-                doc,
-                web.MutationObserverInit(
-                  attributes: true,
-                  attributeFilter: ['lang'.toJS].toJS,
-                ),
-              );
-        }
-      });
+    if (kIsWeb) context.binding.addPostFrameCallback(bindLocale);
+  }
+
+  @override
+  void didUpdateComponent(_Gauge oldComponent) {
+    super.didUpdateComponent(oldComponent);
+    if (kIsWeb) context.binding.addPostFrameCallback(bindLocale);
   }
 
   @override
@@ -138,8 +151,9 @@ class _GaugeState extends State<_Gauge> {
         value: w.value,
         valueLabel: w.valueLabel,
         formattedValueLabel: w.formattedValueLabel,
-        locale: w.locale ?? pageLocale,
+        locale: w.locale ?? language,
         format: w.format,
+        formatOptions: w.formatOptions,
       ),
       builder: (instance) {
         final view = instance.parts.part.resolve(GaugePart.root);
@@ -150,7 +164,7 @@ class _GaugeState extends State<_Gauge> {
           hasLabel: w.showLabel,
           labelIds: w.labels.map((label) => label.id),
         );
-        return div(id: w.id, attributes: attrs(GaugePart.root), [
+        return div(key: root, id: w.id, attributes: attrs(GaugePart.root), [
           if (w.showLabel)
             span(attributes: attrs(GaugePart.label), [.text(w.label)]),
           for (final label in w.labels)

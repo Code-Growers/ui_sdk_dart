@@ -5,6 +5,9 @@ import 'controller.dart';
 import 'observation.dart';
 import 'number_parse.dart';
 import 'number_precision.dart';
+import 'number_range.dart';
+
+export 'number_range.dart' show NumberStep;
 
 enum NumberInputReason {
   inputChange,
@@ -22,8 +25,6 @@ enum NumberInputReason {
 enum NumberFormEvent { input, change }
 
 enum NumberInputMode { text, numeric, decimal }
-
-enum NumberStep { normal, large, small }
 
 enum NumberInputStyle { decimal, percent, currency }
 
@@ -235,27 +236,22 @@ class NumberInputController with ControllerNotifications {
     }
   }
 
-  double get _base => min.isFinite ? min : 0;
-  double _precise(double value) => double.parse(value.toStringAsPrecision(15));
-  double _upper(double grid) => max.isInfinite
-      ? max
-      : _precise(_base + _precise((max - _base) / grid).floorToDouble() * grid);
-  double _snap(double value, double grid) {
-    final bounded = value.clamp(min, max);
-    final position = _precise((bounded - _base) / grid);
-    return _precise(
-      (_base + (position + 0.5).floorToDouble() * grid).clamp(
-        min,
-        _upper(grid),
-      ),
-    );
-  }
+  late final _range = NumberRange(
+    min: min,
+    max: max,
+    step: step,
+    largeStep: largeStep,
+    smallStep: smallStep,
+  );
 
   bool atBound(int direction, {NumberStep size = NumberStep.normal}) {
     final current = value;
     if (current == null || direction == 0) return false;
     return direction > 0
-        ? current >= _upper(size == NumberStep.small ? smallStep : step)
+        ? current >=
+              _range.maxOnGrid(
+                grid: size == NumberStep.small ? smallStep : step,
+              )
         : current <= min;
   }
 
@@ -327,7 +323,7 @@ class NumberInputController with ControllerNotifications {
   }) {
     if (next != null && !next.isFinite) return false;
     final changed = _change(
-      next == null ? null : _snap(next, step),
+      next == null ? null : _range.snapToStep(next),
       reason,
       interaction: false,
     );
@@ -380,7 +376,7 @@ class NumberInputController with ControllerNotifications {
       _edited = false;
       final parsed = parse(text);
       if (parsed != null || text.trim().isEmpty) {
-        final next = parsed == null ? null : _snap(parsed, step);
+        final next = parsed == null ? null : _range.snapToStep(parsed);
         if (next != value &&
             _change(next, NumberInputReason.inputCommit, interaction: true))
           asked = next;
@@ -405,14 +401,7 @@ class NumberInputController with ControllerNotifications {
     final from = text.trim().isEmpty
         ? 0.0
         : (_edited ? parse(text) ?? value : value) ?? 0.0;
-    final grid = size == NumberStep.small ? smallStep : step;
-    final position = _precise((from - _base) / grid);
-    final fromGrid = steps > 0
-        ? position.floorToDouble()
-        : position.ceilToDouble();
-    final next = size == NumberStep.large
-        ? _snap(from + steps * largeStep, step)
-        : _snap(_base + (fromGrid + steps) * grid, grid);
+    final next = _range.stepBy(from, steps, size: size);
     final changed = _change(
       next,
       reason,
@@ -435,7 +424,7 @@ class NumberInputController with ControllerNotifications {
     }
     if (alt && !key.startsWith('Arrow')) return false;
     if (key == 'Home' || key == 'End') {
-      final bound = key == 'Home' ? min : _upper(step);
+      final bound = key == 'Home' ? min : _range.maxOnGrid();
       if (!bound.isFinite) return false;
       _change(bound, NumberInputReason.stepKey, interaction: true);
       _edited = false;

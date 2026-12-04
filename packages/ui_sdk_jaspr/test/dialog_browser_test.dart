@@ -1413,6 +1413,81 @@ void main() {
     );
   }
 
+  for (final dismissible in [true, false]) {
+    testClient(
+      'native drawer settles from the browser offset and reports a refused bounce once (dismissible=$dismissible)',
+      (tester) async {
+        const low = DrawerSnap.pixels(100), high = DrawerSnap.pixels(280);
+        final attempts = <PopupReason>[];
+        final c = DrawerController<void, void>(
+          points: [low, high],
+          dismissible: dismissible,
+          onDismissAttempt: attempts.add,
+        );
+        tester.pumpComponent(
+          SdkDrawer(
+            id: 'native-rest',
+            controller: c,
+            title: 'Files',
+            trigger: 'Open',
+            driver: DrawerDriver.scrollSnap,
+            content: (_) => div([]),
+          ),
+        );
+        c.open();
+        await pumpEventQueue();
+        final host = web.document.querySelector(
+          '[data-slot=drawer-viewport]',
+        ) as web.HTMLElement;
+        // Set the offset a native engine reports while settling or bouncing.
+        _defineEventProperty(
+          host,
+          'scrollTop',
+          {'value': 0, 'writable': true, 'configurable': true}.jsify()!
+              as JSObject,
+        );
+        void scroll(double offset) {
+          host.scrollTop = offset;
+          host.dispatchEvent(web.Event('scroll'));
+        }
+
+        void touch(String type, int remaining) {
+          final e = web.Event(type, web.EventInit(bubbles: true));
+          e.setProperty('touches'.toJS, {'length': remaining}.jsify());
+          host.dispatchEvent(e);
+        }
+
+        if (dismissible) {
+          scroll(25);
+          host.dispatchEvent(web.Event('scrollend'));
+          expect(c.isOpen, isTrue);
+          expect(c.snap, low);
+          expect(host.scrollTop, 100);
+          scroll(2);
+          host.dispatchEvent(web.Event('scrollend'));
+          expect(c.isOpen, isFalse);
+        } else {
+          touch('touchstart', 1);
+          scroll(-65);
+          expect(c.extent, 35);
+          touch('touchend', 1);
+          expect(attempts, isEmpty);
+          touch('touchend', 0);
+          expect(attempts, [PopupReason.swipe]);
+          host.dispatchEvent(web.Event('scrollend'));
+          expect(attempts, [PopupReason.swipe]);
+          expect(c.isOpen, isTrue);
+          touch('touchstart', 1);
+          scroll(-2);
+          touch('touchend', 0);
+          host.dispatchEvent(web.Event('scrollend'));
+          expect(attempts, [PopupReason.swipe]);
+          c.close();
+        }
+      },
+    );
+  }
+
   testClient(
     'an early scrollend waits for the last touch before committing the drawer snap',
     (tester) async {

@@ -125,7 +125,7 @@ class DrawerController<P, R> extends DialogController<P, R> {
   late DrawerSnap _snap;
   DrawerSnap get snap => _snap;
   double viewport = 1, content = 1, rem = 16;
-  double? _drag, _natural;
+  double? _drag, _natural, _scrollExtent;
   double resolve(DrawerSnap point) =>
       point.unit == DrawerSnapUnit.content && _natural != null
       ? _natural!.clamp(0.0, math.min(viewport, content))
@@ -150,6 +150,7 @@ class DrawerController<P, R> extends DialogController<P, R> {
   SpringMotion? _motion;
   SpringMotion? get motion => _motion;
   double get extent {
+    if (_scrollExtent case final shown?) return shown;
     final at = _drag;
     if (at == null) return resolve(_snap);
     final bounds = ordered,
@@ -186,7 +187,7 @@ class DrawerController<P, R> extends DialogController<P, R> {
   }
 
   DrawerOutletState get outlet => outletAt(extent);
-  bool get dragging => _drag != null;
+  bool get dragging => _drag != null || _scrollExtent != null;
   bool get vertical => side == DrawerSide.top || side == DrawerSide.bottom;
   DrawerSide physical(bool rtl) => switch (side) {
     DrawerSide.start => rtl ? DrawerSide.right : DrawerSide.left,
@@ -211,6 +212,7 @@ class DrawerController<P, R> extends DialogController<P, R> {
   void prepareOpening() {
     _handle = null;
     _drag = null;
+    _scrollExtent = null;
     _motion = null;
     if (!controlled) _snap = _nextOpeningSnap ?? _initial;
     _nextOpeningSnap = null;
@@ -333,6 +335,43 @@ class DrawerController<P, R> extends DialogController<P, R> {
     return handle;
   }
 
+  /// Mirrors the browser's native scroll position, including its own bounce.
+  void trackScrollExtent(double shown) {
+    if (!isOpen || !shown.isFinite) return;
+    _handle = null;
+    _drag = null;
+    _motion = null;
+    _scrollExtent = shown.clamp(0.0, resolve(ordered.last)).toDouble();
+    notifyListeners();
+  }
+
+  void cancelScrollTracking() {
+    if (_scrollExtent == null) return;
+    _scrollExtent = null;
+    notifyListeners();
+  }
+
+  /// Commits the nearest open snap once native scrolling stops.
+  void settleScrollExtent(double shown) {
+    if (_scrollExtent == null) return;
+    _scrollExtent = null;
+    if (isOpen && shown.isFinite) {
+      if (dismissible && shown <= 2) {
+        close(reason: PopupReason.swipe);
+      } else {
+        final snaps = ordered;
+        var nearest = snaps.first;
+        for (final snap in snaps.skip(1)) {
+          if ((resolve(snap) - shown).abs() < (resolve(nearest) - shown).abs()) {
+            nearest = snap;
+          }
+        }
+        setSnap(nearest, reason: DrawerSnapReason.swipe);
+      }
+    }
+    notifyListeners();
+  }
+
   void startDrag({double? visibleExtent}) {
     _handle = null;
     _startDrag(
@@ -343,6 +382,7 @@ class DrawerController<P, R> extends DialogController<P, R> {
   void _startDrag([double? shown]) {
     if (!isOpen) return;
     var at = shown ?? extent;
+    _scrollExtent = null;
     if (shown != null) {
       final snaps = ordered,
           high = resolve(snaps.last),
@@ -371,7 +411,7 @@ class DrawerController<P, R> extends DialogController<P, R> {
 
   void endDrag({bool cancel = false, double velocity = 0, bool rtl = false}) {
     _handle = null;
-    if (!dragging) return;
+    if (_drag == null) return;
     final raw = _drag!, at = extent, snaps = ordered;
     final edge = physical(rtl);
     final fingerVelocity = edge == DrawerSide.bottom || edge == DrawerSide.right

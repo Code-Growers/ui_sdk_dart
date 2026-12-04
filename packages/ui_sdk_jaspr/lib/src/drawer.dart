@@ -634,8 +634,12 @@ class _ScrollSheetState extends State<_ScrollSheet> {
   }
 
   void touchEnd(web.TouchEvent event) {
-    if (event.touches.length != 0) return;
+    if (!touching || event.touches.length != 0) return;
     touching = false;
+    final host = key.currentNode;
+    if (!c.dismissible && host != null && host.scrollTop < -2) {
+      c.close(reason: PopupReason.swipe);
+    }
     if (moving && (restMissed || !supportsScrollEnd)) waitForRest();
     restMissed = false;
   }
@@ -662,9 +666,8 @@ class _ScrollSheetState extends State<_ScrollSheet> {
     if (!moving) {
       if (near(c.extent, extent)) return;
       moving = true;
-      c.startDrag();
     }
-    c.dragBy(c.extent - extent);
+    c.trackScrollExtent(extent);
     idle?.cancel();
     if (!supportsScrollEnd && !touching) waitForRest();
   }
@@ -677,13 +680,24 @@ class _ScrollSheetState extends State<_ScrollSheet> {
     }
     idle?.cancel();
     moving = false;
-    c.endDrag();
+    c.settleScrollExtent(minimum + (key.currentNode?.scrollTop ?? 0));
     align();
+  }
+
+  @override
+  void didUpdateComponent(_ScrollSheet old) {
+    super.didUpdateComponent(old);
+    if (old.controller != c) {
+      idle?.cancel();
+      touching = moving = restMissed = false;
+      old.controller.cancelScrollTracking();
+    }
   }
 
   @override
   void dispose() {
     idle?.cancel();
+    c.cancelScrollTracking();
     scrollAreas.dispose();
     super.dispose();
   }
@@ -699,6 +713,7 @@ class _ScrollSheetState extends State<_ScrollSheet> {
         if (!c.isOpen) {
           idle?.cancel();
           touching = moving = restMissed = false;
+          c.cancelScrollTracking();
         }
         scrollAreas.bind(
           c.isOpen ? surface.currentNode : null,
@@ -707,7 +722,7 @@ class _ScrollSheetState extends State<_ScrollSheet> {
         align();
       });
     }
-    final max = largest - minimum;
+    final max = largest - minimum + 24;
     return div(
       key: key,
       attributes: {

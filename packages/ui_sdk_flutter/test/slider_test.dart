@@ -54,6 +54,12 @@ void main() {
         [5.0],
         [2.0, 8.0],
       ]);
+      range.setDefault([22, 8]);
+      expect(range.values, [2, 8]);
+      form.currentState!.reset();
+      await tester.pump();
+      form.currentState!.save();
+      expect(saved.last, [8, 22]);
     },
   );
 

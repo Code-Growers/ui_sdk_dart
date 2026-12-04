@@ -109,11 +109,18 @@ class SliderController with ControllerNotifications {
   final void Function(SliderChange)? onChange, onCommit;
   late final int _end;
   final bool controlled;
-  final bool _hasResetDefault;
+  bool _hasResetDefault;
   final _changeRequest = ChangeRequest();
   late List<double> _values;
-  late final List<double> _initial;
+  late List<double> _initial;
   List<double> get defaultValues => _initial;
+
+  /// Sets the range for subsequent form resets, preserving the current thumbs.
+  void setDefault(List<double> values) {
+    _initial = List.unmodifiable(_normalize(values));
+    _hasResetDefault = true;
+  }
+
   int get length => _values.length;
   int? _lastChangedThumb;
   int? get lastChangedThumb => _lastChangedThumb;

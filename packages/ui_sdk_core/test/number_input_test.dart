@@ -4,6 +4,36 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'a new reset default leaves the current number and its draft intact',
+    () {
+      final changes = <NumberInputReason>[];
+      late NumberInputController c;
+      c = NumberInputController(
+        initial: 7,
+        controlled: true,
+        onChange: (event) {
+          changes.add(event.reason);
+          c.syncValue(event.value);
+        },
+      );
+      c.type('07.');
+      c.setDefault(null);
+      expect(c.text, '07.');
+      expect(c.value, 7);
+      expect(changes, isEmpty);
+      expect(c.reset(), true);
+      expect(c.value, isNull);
+      expect(c.text, '');
+      c.setDefault(1.5);
+      expect(() => c.setDefault(double.nan), throwsArgumentError);
+      expect(() => c.setDefault(double.infinity), throwsArgumentError);
+      expect(c.reset(), true);
+      expect(c.value, 1.5);
+      expect(changes, [NumberInputReason.reset, NumberInputReason.reset]);
+    },
+  );
+
+  test(
     'restoring reads serialized values independently of the editor locale',
     () {
       final changes = <NumberInputReason>[], formEvents = <NumberFormEvent>[];

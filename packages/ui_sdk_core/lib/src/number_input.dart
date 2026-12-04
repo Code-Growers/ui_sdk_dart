@@ -188,13 +188,22 @@ class NumberInputController with ControllerNotifications {
   final bool wheel, disabled, readOnly, controlled;
   final void Function(ValueChange<double?, NumberInputReason>)? onChange;
   final void Function(double?, NumberInputReason)? onCommit;
-  final bool _hasDefault;
-  late final double? _initial;
+  bool _hasDefault;
+  double? _initial;
   double? _value, _start;
   String _text = '';
   bool _edited = false;
   NumberInputReason? _pending;
   double? get defaultValue => _initial;
+
+  /// Sets the value for subsequent form resets, including an empty field.
+  void setDefault(double? value) {
+    if (value != null && !value.isFinite)
+      throw ArgumentError.value(value, 'value');
+    _initial = value;
+    _hasDefault = true;
+  }
+
   double? get value => _value;
   String get text => _text;
   final _disabledForms = <Object>{};

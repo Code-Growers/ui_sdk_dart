@@ -437,6 +437,12 @@ void main() {
       await pumpEventQueue();
       expect(web.FormData(owner).get('amount')?.dartify(), '1.5');
       expect(reasons, [NumberInputReason.reset, NumberInputReason.reset]);
+      amount.setDefault(null);
+      expect(web.FormData(owner).get('amount')?.dartify(), '1.5');
+      owner.reset();
+      await pumpEventQueue();
+      expect(amount.value, isNull);
+      expect(web.FormData(owner).get('amount')?.dartify(), '');
     },
   );
 

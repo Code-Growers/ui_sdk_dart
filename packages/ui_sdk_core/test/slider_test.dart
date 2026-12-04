@@ -25,6 +25,30 @@ void main() {
     expect(commits, isEmpty);
   });
 
+  test('a new reset default is copied and leaves the current thumbs alone', () {
+    final writes = <SliderChange>[];
+    late SliderController c;
+    c = SliderController(
+      initial: [20, 40],
+      controlled: true,
+      onChange: (event) {
+        writes.add(event);
+        c.syncValues(event.value);
+      },
+    );
+    final next = [130.0, 12.25];
+    c.setDefault(next);
+    next[0] = 45;
+    expect(c.values, [20, 40]);
+    expect(c.defaultValues, [12.25, 100]);
+    expect(() => c.setDefault([]), throwsArgumentError);
+    expect(() => c.setDefault([double.nan]), throwsArgumentError);
+    expect(writes, isEmpty);
+    expect(c.reset(), true);
+    expect(c.values, [12.25, 100]);
+    expect(writes.single.reason, SliderReason.reset);
+  });
+
   test('only an accepted thumb change takes stacking priority', () {
     var veto = true;
     final c = SliderController(

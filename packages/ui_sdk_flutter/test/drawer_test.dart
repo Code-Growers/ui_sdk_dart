@@ -195,6 +195,7 @@ void main() {
         physics: const DrawerPhysics(touchSlop: 12, mouseSlop: 3),
       );
       var taps = 0;
+      var sliderMovement = 0.0;
       await tester.pumpWidget(
         WidgetsApp(
           color: const Color(0xffffffff),
@@ -209,6 +210,11 @@ void main() {
                   GestureDetector(
                     onTap: () => taps++,
                     child: const Text('Button'),
+                  ),
+                  GestureDetector(
+                    onVerticalDragUpdate: (event) =>
+                        sliderMovement += event.delta.dy,
+                    child: const Text('Drag control'),
                   ),
                   const SdkDrawerNoDrag(child: Text('Editor')),
                 ],
@@ -250,6 +256,14 @@ void main() {
         expect(c.dragging, false);
         await gesture.up();
       }
+      final slider = await tester.startGesture(
+        tester.getCenter(find.text('Drag control')),
+      );
+      await slider.moveBy(const Offset(0, -40));
+      await slider.moveBy(const Offset(0, -20));
+      expect(sliderMovement, lessThan(0));
+      expect(c.extent, 220);
+      await slider.up();
       final across = await tester.startGesture(
         tester.getCenter(find.text('Body')),
       );

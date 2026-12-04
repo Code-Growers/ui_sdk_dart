@@ -56,11 +56,7 @@ class _DrawerBodySurfaceState extends State<DrawerBodySurface> {
           child is EditableText ||
           child is DirectDragSurface ||
           child is Draggable ||
-          child is GestureDetector &&
-              (child.onPanStart != null ||
-                  child.onHorizontalDragStart != null ||
-                  child.onVerticalDragStart != null ||
-                  child.onScaleStart != null) ||
+          child is GestureDetector && handlesDrag(child, event.kind) ||
           !touch &&
               (child is SdkActionControl ||
                   child is FocusableActionDetector ||
@@ -84,6 +80,28 @@ class _DrawerBodySurfaceState extends State<DrawerBodySurface> {
     final root = content.currentContext;
     if (root is Element) visit(root);
     return (allowed: root is Element && allowed, area: area);
+  }
+
+  bool handlesDrag(GestureDetector child, PointerDeviceKind kind) {
+    if (child.supportedDevices?.contains(kind) == false) return false;
+    return child.onHorizontalDragDown != null ||
+        child.onHorizontalDragStart != null ||
+        child.onHorizontalDragUpdate != null ||
+        child.onHorizontalDragEnd != null ||
+        child.onHorizontalDragCancel != null ||
+        child.onVerticalDragDown != null ||
+        child.onVerticalDragStart != null ||
+        child.onVerticalDragUpdate != null ||
+        child.onVerticalDragEnd != null ||
+        child.onVerticalDragCancel != null ||
+        child.onPanDown != null ||
+        child.onPanStart != null ||
+        child.onPanUpdate != null ||
+        child.onPanEnd != null ||
+        child.onPanCancel != null ||
+        child.onScaleStart != null ||
+        child.onScaleUpdate != null ||
+        child.onScaleEnd != null;
   }
 
   void end(bool cancelled, Object? event) {

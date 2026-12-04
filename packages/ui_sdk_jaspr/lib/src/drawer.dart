@@ -1,5 +1,6 @@
 import 'pointer_position.dart';
 import 'drag_session.dart';
+import 'sheet_scroll_areas.dart';
 import 'viewport.dart' show PopupKeyboardViewport;
 
 import 'dart:async';
@@ -600,6 +601,8 @@ class _ScrollSheet extends StatefulComponent {
 
 class _ScrollSheetState extends State<_ScrollSheet> {
   final key = GlobalNodeKey<web.HTMLElement>();
+  final surface = GlobalNodeKey<web.HTMLElement>();
+  final scrollAreas = SheetScrollAreas();
   Timer? idle;
   DrawerController get c => component.controller;
   double get minimum => c.dismissible ? 0 : c.resolve(c.ordered.first);
@@ -639,13 +642,23 @@ class _ScrollSheetState extends State<_ScrollSheet> {
   @override
   void dispose() {
     idle?.cancel();
+    scrollAreas.dispose();
     super.dispose();
   }
 
   @override
   Component build(BuildContext context) {
-    if (kIsWeb) context.binding.addPostFrameCallback(align);
     final largest = c.resolve(c.ordered.last);
+    if (kIsWeb) {
+      context.binding.addPostFrameCallback(() {
+        if (!mounted) return;
+        scrollAreas.bind(
+          c.isOpen ? surface.currentNode : null,
+          expanded: near(c.extent, largest),
+        );
+        align();
+      });
+    }
     final max = largest - minimum;
     return div(
       key: key,
@@ -683,6 +696,7 @@ class _ScrollSheetState extends State<_ScrollSheet> {
             [],
           ),
         div(
+          key: surface,
           id: '${component.id}-surface',
           attributes: {
             'data-slot': 'drawer-surface',

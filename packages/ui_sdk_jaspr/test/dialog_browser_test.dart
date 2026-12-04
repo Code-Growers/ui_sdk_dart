@@ -1414,6 +1414,88 @@ void main() {
   }
 
   testClient(
+    'native drawer hands inner scrolling to the largest snap and restores authored styles',
+    (tester) async {
+      const low = DrawerSnap.pixels(100), high = DrawerSnap.pixels(300);
+      final drawer = DrawerController<void, void>(points: const [low, high]);
+      tester.pumpComponent(
+        SdkDrawer(
+          id: 'scroll-handoff',
+          title: 'Files',
+          trigger: 'Open',
+          controller: drawer,
+          driver: DrawerDriver.scrollSnap,
+          content: (_) => div([
+            div(
+              id: 'inner-files',
+              attributes: {
+                'style': 'height:45px;overflow-y:scroll!important;overscroll-behavior:contain none!important',
+              },
+              [
+                div(attributes: {'style': 'height:450px'}, []),
+              ],
+            ),
+            div(
+              attributes: {'popover': 'manual'},
+              [
+                div(
+                  id: 'popup-files',
+                  attributes: {
+                    'style': 'overflow-y:auto;overscroll-behavior-y:contain',
+                  },
+                  [],
+                ),
+              ],
+            ),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      drawer.open();
+      await pumpEventQueue();
+      web.HTMLElement el(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      final inner = el('inner-files'), popup = el('popup-files');
+      String overflow(web.HTMLElement el) =>
+          web.window.getComputedStyle(el).overflowY;
+      expect(overflow(inner), 'hidden');
+      expect(inner.style.getPropertyValue('overscroll-behavior-y'), 'auto');
+      expect(popup.style.getPropertyValue('overscroll-behavior-y'), 'contain');
+      final lateList = web.document.createElement('div') as web.HTMLElement;
+      lateList.style.setProperty('overflow-y', 'auto');
+      inner.parentElement!.appendChild(lateList);
+      await pumpEventQueue();
+      expect(overflow(lateList), 'hidden');
+      lateList.style.setProperty('overflow-y', 'scroll', 'important');
+      await pumpEventQueue();
+      expect(overflow(lateList), 'hidden');
+      lateList.remove();
+      await pumpEventQueue();
+      expect(lateList.style.getPropertyValue('overflow-y'), 'scroll');
+      expect(lateList.style.getPropertyPriority('overflow-y'), 'important');
+      drawer.setSnap(high);
+      await pumpEventQueue();
+      expect(overflow(inner), 'scroll');
+      expect(inner.style.getPropertyPriority('overflow-y'), 'important');
+      inner.scrollTop = 25;
+      expect(inner.scrollTop, 25);
+      expect(inner.style.getPropertyValue('overscroll-behavior-y'), 'auto');
+      drawer.setSnap(low);
+      await pumpEventQueue();
+      expect(overflow(inner), 'hidden');
+      drawer.close();
+      await pumpEventQueue();
+      expect(inner.style.getPropertyValue('overflow-y'), 'scroll');
+      expect(inner.style.getPropertyValue('overscroll-behavior-x'), 'contain');
+      expect(inner.style.getPropertyValue('overscroll-behavior-y'), 'none');
+      expect(
+        inner.style.getPropertyPriority('overscroll-behavior-y'),
+        'important',
+      );
+    },
+  );
+
+  testClient(
     'native bottom drawer settles at browser snap points, tints and restores theme colors',
     (tester) async {
       const low = DrawerSnap.pixels(100), high = DrawerSnap.pixels(300);

@@ -25,6 +25,57 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'custom Toggle root supplies focus and follows its fieldset on controller writes',
+    (tester) async {
+      final c = ToggleController(), registry = ObservationRegistry();
+      tester.pumpComponent(
+        Component.element(
+          tag: 'fieldset',
+          id: 'toggles',
+          attributes: const {'disabled': ''},
+          children: [
+            const Component.element(tag: 'legend', id: 'exempt'),
+            SdkPrimitive(
+              definition: togglePrimitive,
+              observer: registry,
+              observationLabel: 'Mute',
+              options: ToggleOptions(controller: c),
+              builder: (instance) {
+                final root = instance.parts.root.resolve(null);
+                return SdkDomPart(
+                  slot: 'root',
+                  tag: 'div',
+                  id: 'mute',
+                  attributes: {
+                    'tabindex': '0',
+                    'aria-disabled': '${root.disabled}',
+                    'aria-pressed': '${root.pressed}',
+                  },
+                  events: {'click': (_) => root.press()},
+                );
+              },
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final mute = web.document.getElementById('mute') as web.HTMLElement;
+      expect(mute.getAttribute('aria-disabled'), 'true');
+      mute.click();
+      expect(c.toggle(), false);
+      expect(registry.snapshot().single.actions, isEmpty);
+      c.focus();
+      expect(web.document.activeElement, mute);
+      web.document.getElementById('exempt')!.appendChild(mute);
+      await pumpEventQueue();
+      expect(mute.getAttribute('aria-disabled'), 'false');
+      expect(c.toggle(), true);
+      await pumpEventQueue();
+      expect(mute.getAttribute('aria-pressed'), 'true');
+    },
+  );
+
+  testClient(
     'Collapsible focus finds the current portalled trigger and respects an authored callback',
     (tester) async {
       final controller = CollapsibleController();
@@ -79,6 +130,7 @@ void main() {
       expect(web.document.activeElement, node('outside'));
       update(() => mounted = false);
       await pumpEventQueue();
+      node('outside').focus();
       api.focus();
       controller.focus();
       expect(explicit, [true]);

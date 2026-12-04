@@ -40,15 +40,22 @@ class ToggleApi {
     bind(_context.options);
     _context.onOptions(bind);
     _context.onDispose(() {
+      focusRenderedRoot = null;
       if (attached?._api == this) attached?._api = null;
     });
   }
   bool get isPressed => _context.state;
-  void focus() => _context.options.onFocus?.call();
+  bool get disabled => _context.options.disabled || _context.formDisabled;
+  void Function()? focusRenderedRoot;
+  void focus() {
+    if (_context.mounted)
+      (_context.options.onFocus ?? focusRenderedRoot)?.call();
+  }
+
   final PrimitiveContext<ToggleOptions, bool> _context;
   bool setPressed(bool next, {PressReason reason = PressReason.imperative}) {
     final options = _context.options;
-    if (options.disabled) return false;
+    if (disabled) return false;
     return _context.change(
       next,
       reason,
@@ -65,7 +72,7 @@ typedef ToggleParts = ({PrimitiveSlot<void, ToggleRoot> root});
 final togglePrimitive =
     PrimitiveDefinition<ToggleOptions, bool, ToggleApi, ToggleParts>(
       name: 'toggle',
-      agentActions: (options, api) => options.disabled
+      agentActions: (_, api) => api.disabled
           ? const {}
           : {
               'setPressed': (args) =>
@@ -84,7 +91,7 @@ final togglePrimitive =
         root: PrimitiveSlot<void, ToggleRoot>(
           (_) => (
             pressed: context.state,
-            disabled: context.options.disabled,
+            disabled: api.disabled,
             press: api.press,
           ),
         ),

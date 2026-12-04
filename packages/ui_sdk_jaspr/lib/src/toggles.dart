@@ -1,7 +1,6 @@
 import 'disclosure_panel.dart';
 import 'disclosure_trigger.dart';
 import 'button_element.dart';
-import 'fieldset_state.dart';
 import 'input_source.dart';
 export 'check_controls.dart';
 import 'primitive.dart';
@@ -40,9 +39,7 @@ class SdkToggle extends StatefulComponent {
   State<SdkToggle> createState() => _Toggle();
 }
 
-class _Toggle extends State<SdkToggle> with FieldsetState<SdkToggle> {
-  @override
-  web.HTMLElement? get fieldsetControl => element.node.currentNode;
+class _Toggle extends State<SdkToggle> {
   final element = ButtonElementBinding();
   @override
   Component build(BuildContext context) {
@@ -53,11 +50,8 @@ class _Toggle extends State<SdkToggle> with FieldsetState<SdkToggle> {
         pressed: w.pressed,
         defaultPressed: w.defaultPressed,
         disabled:
-            fieldsetDisabled ||
-            (w.disabled ??
-                (w.pressed != null &&
-                    w.onChanged == null &&
-                    w.onChange == null)),
+            w.disabled ??
+            (w.pressed != null && w.onChanged == null && w.onChange == null),
         controller: w.controller,
         onFocus: () => element.node.currentNode?.focus(),
         onChange: (event) {

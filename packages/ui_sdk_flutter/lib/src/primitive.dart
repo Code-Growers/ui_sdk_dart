@@ -140,9 +140,14 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     );
     if (instance.api case AccordionApi api) {
       api.renderedChoices = () => accordionChoices(api);
-      api.bindFocusHandler(focusTrigger, focusFirst: focusTrigger);
+      api.bindFocusHandler(
+        (key) => focusPart('trigger', key),
+        focusFirst: () => focusPart('trigger'),
+      );
     } else if (instance.api case CollapsibleApi api) {
-      api.focusRenderedTrigger = focusTrigger;
+      api.focusRenderedTrigger = () => focusPart('trigger');
+    } else if (instance.api case ToggleApi api) {
+      api.focusRenderedRoot = () => focusPart('root');
     }
     instance.context.addListener(refresh);
   }
@@ -171,8 +176,8 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     return parts;
   }
 
-  void focusTrigger([String? key]) {
-    for (final part in renderedParts('trigger')) {
+  void focusPart(String slot, [String? key]) {
+    for (final part in renderedParts(slot)) {
       if (key != null && part.props['value'] != key) continue;
       final outside = Focus.maybeOf(part.element, createDependency: false);
       FocusNode? target;
@@ -226,7 +231,9 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   }
 
   void syncFieldset() {
-    if (instance.api is AccordionApi || instance.api is CollapsibleApi) {
+    if (instance.api is AccordionApi ||
+        instance.api is CollapsibleApi ||
+        instance.api is ToggleApi) {
       instance.context.setFormDisabled(SdkFieldSet.disabledOf(context));
     }
   }

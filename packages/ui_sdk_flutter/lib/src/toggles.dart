@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'control.dart';
-import 'field.dart' show SdkFieldSet;
 
 class SdkToggle extends StatefulWidget {
   const SdkToggle({
@@ -47,11 +46,8 @@ class _Toggle extends State<SdkToggle> {
         pressed: w.pressed,
         defaultPressed: w.defaultPressed,
         disabled:
-            SdkFieldSet.disabledOf(context) ||
-            (w.disabled ??
-                (w.pressed != null &&
-                    w.onChange == null &&
-                    w.onChanged == null)),
+            w.disabled ??
+            (w.pressed != null && w.onChange == null && w.onChanged == null),
         controller: w.controller,
         onFocus: node.requestFocus,
         onChange: (e) {

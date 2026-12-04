@@ -15,6 +15,48 @@ class _Trigger extends StatelessWidget {
 }
 
 void main() {
+  testWidgets('a custom Toggle honors its fieldset and focuses its root', (
+    tester,
+  ) async {
+    final c = ToggleController(), node = FocusNode();
+    addTearDown(node.dispose);
+    Future<void> render(bool disabled) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: SdkFieldSet(
+          legend: 'Group',
+          disabled: disabled,
+          children: [
+            SdkPrimitive(
+              definition: togglePrimitive,
+              options: ToggleOptions(controller: c),
+              builder: (instance) => SdkPrimitivePart(
+                slot: 'root',
+                builder: (_) => Focus(
+                  focusNode: node,
+                  child: Text(
+                    instance.parts.root.resolve(null).disabled
+                        ? 'Disabled'
+                        : 'Enabled',
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await render(true);
+    expect(find.text('Disabled'), findsOneWidget);
+    expect(c.setPressed(true), false);
+    await render(false);
+    expect(c.toggle(), true);
+    c.focus();
+    await tester.pump();
+    expect(node.hasPrimaryFocus, true);
+    expect(find.text('Enabled'), findsOneWidget);
+  });
+
   testWidgets(
     'custom disclosure controllers focus mounted triggers in widget order',
     (tester) async {

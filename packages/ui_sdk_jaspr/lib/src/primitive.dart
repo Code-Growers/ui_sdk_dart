@@ -109,6 +109,11 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         api.focusRenderedTrigger = () =>
             elements(owner, 'trigger').firstOrNull?.el.focus();
         _bindRenderedRoot();
+      } else if (instance.api case ToggleApi api) {
+        final owner = instance.context;
+        api.focusRenderedRoot = () =>
+            elements(owner, 'root').firstOrNull?.el.focus();
+        _bindRenderedRoot();
       }
     }
     if (context.binding.isClient) {

@@ -5,6 +5,188 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a list keeps the drag and its release momentum with scroll expansion disabled',
+    (tester) async {
+      const low = DrawerSnap.pixels(240), high = DrawerSnap.pixels(320);
+      final inner = ScrollController();
+      final c = DrawerController<void, void>(
+        points: [low, high],
+        expandOnScroll: false,
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => SdkDrawer<void, void>(
+              title: 'Log',
+              trigger: 'Open',
+              controller: c,
+              content: (_) => SizedBox(
+                height: 120,
+                child: ListView.builder(
+                  controller: inner,
+                  physics: const ClampingScrollPhysics(),
+                  itemExtent: 40,
+                  itemCount: 80,
+                  itemBuilder: (_, i) => Text('Log row $i'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final g = await tester.startGesture(
+        tester.getCenter(find.text('Log row 1')),
+      );
+      await g.moveBy(
+        const Offset(0, -40),
+        timeStamp: const Duration(milliseconds: 12),
+      );
+      await g.moveBy(
+        const Offset(0, -30),
+        timeStamp: const Duration(milliseconds: 24),
+      );
+      final released = inner.offset;
+      expect(released, greaterThan(30));
+      await g.up(timeStamp: const Duration(milliseconds: 26));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(inner.offset, greaterThan(released));
+      expect(c.extent, 240);
+      c.close();
+      await tester.pumpAndSettle();
+      inner.dispose();
+    },
+  );
+
+  testWidgets(
+    'right-edge RTL drawer closes after reaching the physical edge of a horizontal list',
+    (tester) async {
+      const low = DrawerSnap.pixels(240), high = DrawerSnap.pixels(320);
+      final inner = ScrollController();
+      final c = DrawerController<void, void>(
+        side: DrawerSide.start,
+        points: [low, high],
+        initial: high,
+        physics: const DrawerPhysics(touchSlop: 10),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, child) =>
+              Directionality(textDirection: TextDirection.rtl, child: child!),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => SdkDrawer<void, void>(
+              title: 'Items',
+              trigger: 'Open',
+              controller: c,
+              content: (_) => SizedBox(
+                height: 50,
+                width: 160,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  controller: inner,
+                  physics: const ClampingScrollPhysics(),
+                  itemExtent: 40,
+                  itemCount: 20,
+                  itemBuilder: (_, i) => Text('Item $i'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      inner.jumpTo(inner.position.maxScrollExtent - 40);
+      await tester.pump();
+      final g = await tester.startGesture(
+        tester.getCenter(find.byType(ListView)),
+      );
+      await g.moveBy(const Offset(75, 0));
+      expect(inner.offset, inner.position.maxScrollExtent);
+      expect(c.extent, 295);
+      await g.cancel();
+      await tester.pumpAndSettle();
+      expect(c.extent, 320);
+      c.close();
+      await tester.pumpAndSettle();
+      inner.dispose();
+    },
+  );
+
+  testWidgets(
+    'one drawer gesture expands, scrolls the inner list and returns across its edge',
+    (tester) async {
+      const low = DrawerSnap.pixels(240), high = DrawerSnap.pixels(320);
+      final inner = ScrollController();
+      final c = DrawerController<void, void>(
+        points: [low, high],
+        physics: const DrawerPhysics(touchSlop: 12),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => SdkDrawer<void, void>(
+              title: 'Log',
+              trigger: 'Open',
+              controller: c,
+              content: (_) => SizedBox(
+                height: 120,
+                child: ListView.builder(
+                  controller: inner,
+                  physics: const ClampingScrollPhysics(),
+                  itemExtent: 40,
+                  itemCount: 40,
+                  itemBuilder: (_, i) => Text('Log row $i'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Log row 1')),
+      );
+      await gesture.moveBy(const Offset(0, -52));
+      expect(c.extent, 280);
+      expect(inner.offset, 0);
+      await gesture.moveBy(const Offset(0, -78));
+      expect(c.extent, 320);
+      expect(inner.offset, 38);
+      await gesture.moveBy(const Offset(0, 60));
+      expect(inner.offset, 0);
+      expect(c.extent, 298);
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(c.extent, 240);
+      c.setSnap(high);
+      await tester.pumpAndSettle();
+      inner.jumpTo(80);
+      await tester.pump();
+      final returning = await tester.startGesture(
+        tester.getCenter(find.text('Log row 3')),
+      );
+      await returning.moveBy(const Offset(0, 52));
+      expect(inner.offset, 40);
+      expect(c.dragging, false);
+      await returning.moveBy(const Offset(0, 70));
+      expect(inner.offset, 0);
+      expect(c.extent, 290);
+      await returning.up();
+      await tester.pumpAndSettle();
+      c.close();
+      await tester.pumpAndSettle();
+      inner.dispose();
+    },
+  );
+
+  testWidgets(
     'drawer body drags respect pointer slop, buttons and opt-out content',
     (tester) async {
       const low = DrawerSnap.pixels(220), high = DrawerSnap.pixels(420);

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -32,9 +34,9 @@ class DrawerBodySurface extends StatefulWidget {
 
 class _DrawerBodySurfaceState extends State<DrawerBodySurface> {
   final content = GlobalKey();
-  DrawerHandleDrag? drag;
+  _BodyDrag? drag;
 
-  bool accepts(PointerDownEvent event) {
+  ({bool allowed, ScrollableState? area}) target(PointerDownEvent event) {
     final hit = HitTestResult();
     GestureBinding.instance.hitTestInView(hit, event.position, event.viewId);
     final path = <RenderObject>{};
@@ -46,6 +48,7 @@ class _DrawerBodySurfaceState extends State<DrawerBodySurface> {
     final touch = event.kind == PointerDeviceKind.touch;
     final axis = widget.controller.vertical ? Axis.vertical : Axis.horizontal;
     bool allowed = true;
+    ScrollableState? area;
     void visit(Element element) {
       if (!allowed || !path.contains(element.findRenderObject())) return;
       final child = element.widget;
@@ -70,18 +73,17 @@ class _DrawerBodySurfaceState extends State<DrawerBodySurface> {
         final position = state.position;
         if (position.axis == axis &&
             position.hasContentDimensions &&
-            position.maxScrollExtent - position.minScrollExtent > 1) {
-          allowed = false;
-          return;
+            position.maxScrollExtent - position.minScrollExtent > 1 &&
+            position.physics.shouldAcceptUserOffset(position)) {
+          area = state;
         }
       }
       element.visitChildElements(visit);
     }
 
     final root = content.currentContext;
-    if (root is! Element) return false;
-    visit(root);
-    return allowed;
+    if (root is Element) visit(root);
+    return (allowed: root is Element && allowed, area: area);
   }
 
   void end(bool cancelled, Object? event) {
@@ -104,25 +106,185 @@ class _DrawerBodySurfaceState extends State<DrawerBodySurface> {
     escapeAfterThreshold: true,
     start: (event) {
       final c = widget.controller;
-      if (!c.isOpen || c.dragging || !accepts(event)) return false;
-      drag = c.beginHandleDrag(
-        event.position.dx,
-        event.position.dy,
-        event.timeStamp.inMicroseconds / 1000,
-        mouse: event.kind == PointerDeviceKind.mouse,
-        rtl: Directionality.of(context) == TextDirection.rtl,
-        visibleExtent: c.motion == null ? null : widget.visibleExtent(),
+      if (!c.isOpen || c.dragging) return false;
+      final hit = target(event);
+      if (!hit.allowed) return false;
+      drag = _BodyDrag(
+        c,
+        event,
+        hit.area,
+        Directionality.of(context) == TextDirection.rtl,
+        c.motion == null ? null : widget.visibleExtent(),
       );
+      return true;
+    },
+    claimMove: (event) => drag?.claim(event) ?? false,
+    move: (event) {
+      drag?.move(event);
       return drag != null;
     },
-    move: (event) =>
-        drag?.move(
-          event.position.dx,
-          event.position.dy,
-          event.timeStamp.inMicroseconds / 1000,
-        ) ??
-        false,
     endWithEvent: end,
     child: KeyedSubtree(key: content, child: widget.child),
   );
+}
+
+class _BodyDrag {
+  _BodyDrag(this.c, this.press, this.area, this.rtl, double? visible)
+    : velocity = PointerVelocity(horizon: c.physics.velocityHorizon) {
+    origin = axis(press.position);
+    last = origin;
+    velocity.add(time(press), origin);
+    if (visible != null && (visible - c.extent).abs() > .5) {
+      c.startDrag(visibleExtent: visible);
+      resizing = true;
+    }
+  }
+
+  final DrawerController c;
+  final PointerDownEvent press;
+  final ScrollableState? area;
+  final bool rtl;
+  final PointerVelocity velocity;
+  late final double origin;
+  late double last;
+  bool offAxis = false, resizing = false;
+  Drag? scroll;
+  late final direction = switch (c.physical(rtl)) {
+    DrawerSide.bottom || DrawerSide.right => 1.0,
+    _ => -1.0,
+  };
+  ScrollPosition? get position => area?.mounted == true ? area!.position : null;
+  double axis(Offset point) => c.vertical ? point.dy : point.dx;
+  double cross(Offset point) => c.vertical ? point.dx : point.dy;
+  double time(PointerEvent e) => e.timeStamp.inMicroseconds / 1000;
+
+  // Distance from the edge where the content hands a closing drag to the drawer.
+  double distance(ScrollPosition p, {required bool fromStart}) {
+    final increasing =
+        p.axisDirection == AxisDirection.down ||
+        p.axisDirection == AxisDirection.right;
+    final startIsMin = increasing == (direction > 0);
+    final fromMin = fromStart ? startIsMin : !startIsMin;
+    return fromMin
+        ? p.pixels - p.minScrollExtent
+        : p.maxScrollExtent - p.pixels;
+  }
+
+  bool claim(PointerMoveEvent e) {
+    if (offAxis || !c.isOpen) return false;
+    velocity.add(time(e), axis(e.position));
+    if (resizing) return true;
+    final along = axis(e.position) - origin,
+        across = (cross(e.position) - cross(press.position)).abs();
+    final slop = press.kind == PointerDeviceKind.mouse
+        ? c.physics.mouseSlop
+        : c.physics.touchSlop;
+    if (math.max(along.abs(), across) < slop) return false;
+    if (across > along.abs()) {
+      offAxis = true;
+      return false;
+    }
+    final pos = position;
+    if (pos != null && press.kind == PointerDeviceKind.mouse) {
+      final expanding = along * direction < 0;
+      if (expanding
+          ? !c.expandOnScroll || c.extent >= c.resolve(c.ordered.last) - .5
+          : distance(pos, fromStart: true) > .5)
+        return false;
+    }
+    last = origin + along.sign * slop;
+    return true;
+  }
+
+  void resize(double amount) {
+    scroll?.cancel();
+    if (!resizing) {
+      c.startDrag();
+      resizing = true;
+    }
+    c.dragBy(-direction * amount, rtl: rtl);
+  }
+
+  void scrollBy(ScrollPosition p, double amount, PointerMoveEvent e) {
+    scroll ??= p.drag(
+      DragStartDetails(
+        globalPosition: press.position,
+        kind: press.kind,
+        sourceTimeStamp: press.timeStamp,
+      ),
+      () => scroll = null,
+    );
+    final delta = -direction * amount;
+    scroll?.update(
+      DragUpdateDetails(
+        globalPosition: e.position,
+        sourceTimeStamp: e.timeStamp,
+        primaryDelta: delta,
+        delta: c.vertical ? Offset(0, delta) : Offset(delta, 0),
+      ),
+    );
+  }
+
+  void move(PointerMoveEvent e) {
+    if (!c.isOpen || resizing && !c.dragging) return;
+    final at = axis(e.position);
+    velocity.add(time(e), at);
+    var amount = (last - at) * direction;
+    last = at;
+    final pos = position;
+    if (pos == null) {
+      resize(amount);
+      return;
+    }
+    if (amount < 0) {
+      final remaining = math.max(0.0, distance(pos, fromStart: true));
+      if (remaining > .5) {
+        final consumed = math.max(amount, -remaining);
+        scrollBy(pos, consumed, e);
+        amount -= consumed;
+        if (amount == 0) return;
+      }
+    } else {
+      final available = c.resolve(c.ordered.last) - c.extent;
+      if (!resizing &&
+          (scroll != null || !c.expandOnScroll || available <= .5)) {
+        scrollBy(pos, amount, e);
+        return;
+      }
+      if (amount > available &&
+          available >= 0 &&
+          distance(pos, fromStart: false) > .5) {
+        if (available > 0) resize(available);
+        scrollBy(pos, amount - available, e);
+        return;
+      }
+    }
+    resize(amount);
+  }
+
+  void finish({required double time, required bool cancelled}) {
+    final speed = cancelled ? 0.0 : velocity.velocity(time);
+    final activeScroll = scroll;
+    if (activeScroll != null) {
+      if (cancelled) {
+        activeScroll.cancel();
+      } else {
+        final px = speed * 1000;
+        activeScroll.end(
+          DragEndDetails(
+            primaryVelocity: px,
+            velocity: Velocity(
+              pixelsPerSecond: c.vertical ? Offset(0, px) : Offset(px, 0),
+            ),
+          ),
+        );
+      }
+    }
+    if (resizing && c.dragging)
+      c.endDrag(
+        cancel: cancelled,
+        velocity: activeScroll == null ? speed : 0,
+        rtl: rtl,
+      );
+  }
 }

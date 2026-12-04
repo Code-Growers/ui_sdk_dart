@@ -31,6 +31,7 @@ class DirectDragSurface extends StatelessWidget {
     super.key,
     required this.start,
     required this.move,
+    this.claimMove,
     this.end,
     this.endWithEvent,
     required this.child,
@@ -39,28 +40,44 @@ class DirectDragSurface extends StatelessWidget {
   }) : assert((end == null) != (endWithEvent == null));
   final bool Function(PointerDownEvent) start;
   final bool Function(PointerMoveEvent) move;
+
+  /// Lets an ancestor arbitrate an axis with nested scrollables before either
+  /// recognizer processes this move on the pointer router.
+  final bool Function(PointerMoveEvent)? claimMove;
   final void Function(bool cancelled)? end;
   final void Function(bool cancelled, Object? event)? endWithEvent;
   final Widget child;
   final bool escapeAfterThreshold, claimRelease;
 
   @override
-  Widget build(BuildContext context) => RawGestureDetector(
-    behavior: HitTestBehavior.opaque,
-    excludeFromSemantics: true,
-    gestures: {
-      _DirectDrag: GestureRecognizerFactoryWithHandlers<_DirectDrag>(
-        _DirectDrag.new,
-        (recognizer) => recognizer
-          ..claimRelease = claimRelease
-          ..escapeAfterThreshold = escapeAfterThreshold
-          ..start = start
-          ..move = move
-          ..end = endWithEvent ?? (cancelled, _) => end!(cancelled),
-      ),
-    },
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    late _DirectDrag active;
+    return RawGestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      gestures: {
+        _DirectDrag: GestureRecognizerFactoryWithHandlers<_DirectDrag>(
+          _DirectDrag.new,
+          (recognizer) {
+            active = recognizer
+              ..claimRelease = claimRelease
+              ..escapeAfterThreshold = escapeAfterThreshold
+              ..earlyMoves = claimMove != null
+              ..start = start
+              ..move = move
+              ..end = endWithEvent ?? (cancelled, _) => end!(cancelled);
+          },
+        ),
+      },
+      child: claimMove == null
+          ? child
+          : Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerMove: (event) => active.earlyMove(event, claimMove!),
+              child: child,
+            ),
+    );
+  }
 }
 
 class _DirectDrag extends OneSequenceGestureRecognizer
@@ -72,7 +89,7 @@ class _DirectDrag extends OneSequenceGestureRecognizer
   late void Function(bool cancelled, Object? event) end;
   bool escapeAfterThreshold = false, claimRelease = false;
   int? _pointer, _viewId;
-  bool _dragged = false;
+  bool _dragged = false, earlyMoves = false;
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
@@ -114,10 +131,23 @@ class _DirectDrag extends OneSequenceGestureRecognizer
     return KeyEventResult.handled;
   }
 
+  void earlyMove(
+    PointerMoveEvent event,
+    bool Function(PointerMoveEvent) claim,
+  ) {
+    if (event.pointer != _pointer) return;
+    if (!_dragged) {
+      if (!claim(event)) return;
+      _dragged = true;
+      resolve(GestureDisposition.accepted);
+    }
+    if (event.pointer == _pointer) move(event);
+  }
+
   @override
   void handleEvent(PointerEvent event) {
     if (event.pointer != _pointer) return;
-    if (event is PointerMoveEvent && move(event) && !_dragged) {
+    if (event is PointerMoveEvent && !earlyMoves && move(event) && !_dragged) {
       _dragged = true;
       resolve(GestureDisposition.accepted);
     } else if (event is PointerUpEvent || event is PointerCancelEvent) {

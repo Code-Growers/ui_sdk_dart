@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'part_styles.dart';
+import 'findable.dart';
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -122,7 +123,7 @@ class DisclosurePanel extends StatefulComponent {
 class _PanelState extends State<DisclosurePanel> {
   final node = GlobalNodeKey<web.HTMLElement>();
   web.ResizeObserver? observer;
-  web.MutationObserver? hiddenObserver;
+  FindableBinding? findable;
   web.HTMLElement? observed;
   bool changing = false, matchPending = false, showingMatch = false;
   int revision = 0;
@@ -326,7 +327,8 @@ class _PanelState extends State<DisclosurePanel> {
     final panel = node.currentNode;
     if (panel == null) {
       observer?.disconnect();
-      hiddenObserver?.disconnect();
+      findable?.call();
+      findable = null;
       observed = null;
       return;
     }
@@ -339,33 +341,23 @@ class _PanelState extends State<DisclosurePanel> {
       }
     }
 
-    void restoreHiddenState() {
-      if (!mounted || component.open || changing) return;
-      final hidden = panel.getAttribute('hidden');
-      if (component.hiddenUntilFound && hidden != 'until-found') {
-        // The browser removes hidden after a match, even if opening was vetoed.
-        panel.setAttribute('hidden', 'until-found');
-      } else if (!component.hiddenUntilFound && hidden == 'until-found') {
-        panel.setAttribute('hidden', '');
-      }
-    }
-
     if (observed != panel) {
       observer?.disconnect();
       observer = null;
-      hiddenObserver?.disconnect();
+      findable?.call();
       observed = panel;
       ensureHiddenPartsStyle(panel);
-      hiddenObserver = web.MutationObserver(restoreHiddenState.toJS)
-        ..observe(
-          panel,
-          web.MutationObserverInit(
-            attributes: true,
-            attributeFilter: ['hidden'.toJS].toJS,
-          ),
-        );
+      findable = bindFindable(
+        panel,
+        shown: () => !mounted || component.open || changing,
+        findable: () => component.hiddenUntilFound,
+        reveal: (_) {
+          if (component.hiddenUntilFound) reveal();
+        },
+      );
+    } else {
+      findable?.check();
     }
-    restoreHiddenState();
     if (component.animateOnToggle) {
       observer?.disconnect();
       observer = null;
@@ -381,7 +373,7 @@ class _PanelState extends State<DisclosurePanel> {
     if (initialFrame case final frame?) web.window.cancelAnimationFrame(frame);
     stopWatchingInert?.call();
     observer?.disconnect();
-    hiddenObserver?.disconnect();
+    findable?.call();
     super.dispose();
   }
 
@@ -412,10 +404,8 @@ class _PanelState extends State<DisclosurePanel> {
         if (changing && !w.open && exitInert ||
             ownerInert && node.currentNode?.hasAttribute('inert') == true)
           'inert': '',
-        if (!w.open && !changing)
-          'hidden': w.hiddenUntilFound ? 'until-found' : '',
+        ...hiddenAttrs(w.open || changing, w.hiddenUntilFound),
       },
-      events: {if (w.hiddenUntilFound) 'beforematch': (_) => reveal()},
       [w.builder()],
     );
   }

@@ -39,6 +39,39 @@ void main() {
       expect(c.extent, 300);
     },
   );
+  test(
+    'the band passes its visible velocity to the spring and raw travel to dismissal attempts',
+    () {
+      const low = DrawerSnap.pixels(100), high = DrawerSnap.pixels(200);
+      final attempts = <PopupReason>[];
+      final c =
+          DrawerController<void, void>(
+              points: [low, high],
+              initial: high,
+              dismissible: false,
+              onDismissAttempt: attempts.add,
+            )
+            ..measure(400, 400)
+            ..open();
+      c.startDrag();
+      c.dragBy(-60);
+      final shown = c.extent - 200;
+      expect(rubberBandInverse(shown, 24, coefficient: 1.9), closeTo(60, 1e-8));
+      c.endDrag(velocity: -2);
+      expect(
+        c.motion!.velocity(0),
+        closeTo(2 * rubberBandSlope(60, 24, coefficient: 1.9), 1e-8),
+      );
+      expect(attempts, isEmpty);
+      c.startDrag();
+      c.dragBy(190);
+      expect(c.extent, greaterThan(75));
+      c.endDrag();
+      expect(attempts, [PopupReason.swipe]);
+      expect(c.isOpen, true);
+      expect(c.snap, low);
+    },
+  );
   test('owner acknowledgements wait for the request to be accepted', () {
     const lower = DrawerSnap.fraction(.25), upper = DrawerSnap.fraction(.75);
     var veto = true;

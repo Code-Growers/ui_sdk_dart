@@ -348,27 +348,40 @@ class DrawerController<P, R> extends DialogController<P, R> {
   void endDrag({bool cancel = false, double velocity = 0, bool rtl = false}) {
     _handle = null;
     if (!dragging) return;
-    final at = extent;
+    final raw = _drag!, at = extent, snaps = ordered;
+    final edge = physical(rtl);
+    final fingerVelocity = edge == DrawerSide.bottom || edge == DrawerSide.right
+        ? -velocity
+        : velocity;
+    final above = raw - resolve(snaps.last),
+        below = dismissible ? 0.0 : resolve(snaps.first) - raw;
+    final v = cancel
+        ? 0.0
+        : fingerVelocity *
+              rubberBandSlope(
+                math.max(above, below),
+                physics.rubberBandDimension ?? viewport,
+                coefficient: physics.rubberBandCoefficient,
+              );
     _drag = null;
     if (!cancel && isOpen) {
-      final snaps = ordered, edge = physical(rtl);
-      final expanding = edge == DrawerSide.bottom || edge == DrawerSide.right
-          ? -velocity
-          : velocity;
       final candidates = [0.0, ...snaps.map(resolve)];
-      final target = physics.target(candidates, at, expanding);
-      if (target == 0)
+      final target = physics.target(candidates, at, v);
+      if (dismissible && target == 0) {
         close(reason: PopupReason.swipe);
-      else
-        setSnap(snaps[target - 1], reason: DrawerSnapReason.swipe);
+      } else {
+        final refused =
+            !dismissible &&
+            physics.target(candidates, raw, fingerVelocity) == 0;
+        if (refused) close(reason: PopupReason.swipe);
+        if (isOpen)
+          setSnap(
+            snaps[refused ? 0 : math.max(0, target - 1)],
+            reason: DrawerSnapReason.swipe,
+          );
+      }
     }
     if (isOpen && (at - extent).abs() > .01) {
-      final edge = physical(rtl);
-      final v = cancel
-          ? 0.0
-          : edge == DrawerSide.bottom || edge == DrawerSide.right
-          ? -velocity
-          : velocity;
       _motion = SpringMotion(
         from: at,
         to: extent,

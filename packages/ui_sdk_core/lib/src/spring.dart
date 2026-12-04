@@ -85,3 +85,26 @@ double rubberBand(
 }) => travel <= 0 || dimension <= 0 || coefficient <= 0
     ? 0
     : (1 - 1 / (travel * coefficient / dimension + 1)) * dimension;
+
+/// Finger travel corresponding to a displayed rubber-band displacement.
+double rubberBandInverse(
+  double shown,
+  double dimension, {
+  double coefficient = .55,
+}) {
+  if (shown <= 0 || dimension <= 0 || coefficient <= 0) return 0;
+  final ratio = math.min(shown / dimension, .999999);
+  return (1 / (1 - ratio) - 1) * dimension / coefficient;
+}
+
+/// Fraction of the finger's velocity visible at this point in the band.
+double rubberBandSlope(
+  double travel,
+  double dimension, {
+  double coefficient = .55,
+}) {
+  if (travel <= 0) return 1;
+  if (dimension <= 0 || coefficient <= 0) return 0;
+  final base = 1 + travel * coefficient / dimension;
+  return coefficient / (base * base);
+}

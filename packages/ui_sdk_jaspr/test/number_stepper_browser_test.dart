@@ -12,6 +12,89 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'a disabled fieldset locks an external scrub handle and exempts its first legend',
+    (tester) async {
+      final c = NumberInputController(initial: 2),
+          inLegend = NumberInputController(initial: 1);
+      tester.pumpComponent(
+        form(id: 'order', [
+          fieldset(id: 'group', [
+            legend([
+              SdkNumberInput(
+                id: 'legend-qty',
+                label: 'Legend quantity',
+                controller: inLegend,
+                name: 'legend',
+              ),
+            ]),
+            SdkNumberInput(
+              id: 'qty',
+              label: 'Quantity',
+              controller: c,
+              name: 'quantity',
+            ),
+          ]),
+          SdkNumberScrubArea(controller: c, child: .text('Drag')),
+        ]),
+      );
+      await pumpEventQueue();
+      final group =
+          web.document.getElementById('group')! as web.HTMLFieldSetElement;
+      final owner =
+          web.document.getElementById('order')! as web.HTMLFormElement;
+      final handle = web.document.querySelector(
+        '[data-slot=number-input-scrub-area]',
+      )!;
+      group.disabled = true;
+      await pumpEventQueue();
+      expect(c.isDisabled, true);
+      expect(inLegend.isDisabled, false);
+      expect(web.FormData(owner).has('quantity'), false);
+      expect(web.FormData(owner).has('legend'), true);
+      expect(c.stepBy(1), false);
+      c.focus();
+      expect(c.focusRequest, 0);
+      void press() => handle.dispatchEvent(
+        web.PointerEvent(
+          'pointerdown',
+          web.PointerEventInit(
+            pointerId: 7,
+            pointerType: 'pen',
+            isPrimary: true,
+            clientX: 0,
+            bubbles: true,
+          ),
+        ),
+      );
+      press();
+      expect(c.scrubbing, false);
+      group.disabled = false;
+      await pumpEventQueue();
+      press();
+      expect(c.scrubbing, true);
+      web.document.dispatchEvent(
+        web.PointerEvent(
+          'pointermove',
+          web.PointerEventInit(
+            pointerId: 7,
+            pointerType: 'pen',
+            clientX: 6,
+            bubbles: true,
+          ),
+        ),
+      );
+      web.document.dispatchEvent(
+        web.PointerEvent(
+          'pointerup',
+          web.PointerEventInit(pointerId: 7, bubbles: true),
+        ),
+      );
+      expect(c.value, 5);
+      expect(web.FormData(owner).get('quantity')?.dartify(), '5');
+    },
+  );
+
+  testClient(
     'fine percent steps update the localized value and its numeric form entry',
     (tester) async {
       final c = NumberInputController(

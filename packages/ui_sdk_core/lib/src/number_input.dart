@@ -195,7 +195,22 @@ class NumberInputController with ControllerNotifications {
   double? get defaultValue => _initial;
   double? get value => _value;
   String get text => _text;
-  bool get locked => disabled || readOnly;
+  final _disabledForms = <Object>{};
+  bool get isDisabled => disabled || _disabledForms.isNotEmpty;
+  bool get locked => isDisabled || readOnly;
+
+  /// Tracks each mounted field so external scrub handles see the same state
+  /// as the editor. A renderer releases its entry when it detaches.
+  void setFormDisabled(Object field, bool disabled) {
+    final wasDisabled = isDisabled;
+    if (disabled) {
+      _disabledForms.add(field);
+    } else {
+      _disabledForms.remove(field);
+    }
+    if (wasDisabled != isDisabled) notifyListeners();
+  }
+
   bool get editing => _edited;
   NumberScrubSession? _scrub;
   bool get scrubbing => _scrub != null;
@@ -214,7 +229,7 @@ class NumberInputController with ControllerNotifications {
   int _focusRequest = 0;
   int get focusRequest => _focusRequest;
   void focus() {
-    if (!disabled) {
+    if (!isDisabled) {
       _focusRequest++;
       notifyListeners();
     }

@@ -7,6 +7,52 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'a scrub outside the field set follows its editor across disable, enable and unmount',
+    (tester) async {
+      final c = NumberInputController(initial: 2);
+      var locked = true, showEditor = true;
+      late StateSetter update;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          builder: (_, _) => StatefulBuilder(
+            builder: (_, setState) {
+              update = setState;
+              return Column(
+                children: [
+                  if (showEditor)
+                    SdkFieldSet(
+                      legend: 'Group',
+                      disabled: locked,
+                      children: [
+                        SdkNumberInput(controller: c, label: 'Quantity'),
+                      ],
+                    ),
+                  SdkNumberScrubArea(controller: c, child: const Text('Drag')),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(c.isDisabled, true);
+      await tester.drag(find.text('Drag'), const Offset(12, 0));
+      expect(c.value, 2);
+      update(() => locked = false);
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('Drag'), const Offset(12, 0));
+      expect(c.value, 8);
+      update(() => locked = true);
+      await tester.pumpAndSettle();
+      update(() => showEditor = false);
+      await tester.pumpAndSettle();
+      expect(c.isDisabled, false);
+      expect(c.stepBy(1), true);
+    },
+  );
+
   testWidgets('fine yen steps stay visible in the currency editor', (
     tester,
   ) async {

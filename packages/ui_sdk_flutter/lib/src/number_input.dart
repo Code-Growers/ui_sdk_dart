@@ -51,7 +51,7 @@ class _NumberState extends State<SdkNumberInput> {
   final node = FocusNode();
   final field = GlobalKey<FormFieldState<double>>();
   bool resetting = false;
-  bool get disabled => c.disabled || SdkFieldSet.disabledOf(context);
+  bool get disabled => c.isDisabled;
 
   late final editor = TextEditingController(text: c.text);
   int request = 0;
@@ -139,6 +139,7 @@ class _NumberState extends State<SdkNumberInput> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    c.setFormDisabled(this, SdkFieldSet.disabledOf(context));
     readLocale();
   }
 
@@ -147,6 +148,8 @@ class _NumberState extends State<SdkNumberInput> {
     super.didUpdateWidget(old);
     if (old.controller != c) {
       old.controller.removeListener(sync);
+      old.controller.setFormDisabled(this, false);
+      c.setFormDisabled(this, SdkFieldSet.disabledOf(context));
       wheel?.cancel();
       clearPress();
       request = c.focusRequest;
@@ -162,6 +165,7 @@ class _NumberState extends State<SdkNumberInput> {
     wheel?.cancel();
     clearPress();
     c.removeListener(sync);
+    c.setFormDisabled(this, false);
     node.removeListener(focusChanged);
     node.dispose();
     editor.dispose();

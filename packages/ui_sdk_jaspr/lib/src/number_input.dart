@@ -1,6 +1,7 @@
 import 'input_event.dart';
 import 'drag_session.dart';
 import 'dom_tree.dart' show pageLocale;
+import 'fieldset_state.dart';
 import 'primitive.dart';
 import 'input_source.dart';
 import 'repeat_press.dart';
@@ -40,12 +41,19 @@ class SdkNumberInput extends StatefulComponent {
   State<SdkNumberInput> createState() => _NumberState();
 }
 
-class _NumberState extends State<SdkNumberInput> {
+class _NumberState extends State<SdkNumberInput>
+    with FieldsetState<SdkNumberInput> {
   final observation = ValueObservationBinding<double?>();
 
   NumberInputController get c => component.controller;
   final editor = GlobalNodeKey<web.HTMLInputElement>();
   web.HTMLInputElement? get el => editor.currentNode;
+  @override
+  web.HTMLElement? get fieldsetControl => el;
+  @override
+  void onFieldsetDisabledChanged(bool disabled) =>
+      c.setFormDisabled(this, disabled);
+
   final formInput = GlobalNodeKey<web.HTMLInputElement>();
   void Function()? stopFormEvents;
   int request = 0;
@@ -135,6 +143,8 @@ class _NumberState extends State<SdkNumberInput> {
       if (kIsWeb) stepper.dispose();
       wheel?.cancel();
       old.controller.removeListener(refresh);
+      old.controller.setFormDisabled(this, false);
+      c.setFormDisabled(this, fieldsetDisabled);
       request = c.focusRequest;
       c.addListener(refresh);
       if (kIsWeb) bindFormEvents();
@@ -148,12 +158,13 @@ class _NumberState extends State<SdkNumberInput> {
     if (kIsWeb) stepper.dispose();
     wheel?.cancel();
     c.removeListener(refresh);
+    c.setFormDisabled(this, false);
     if (kIsWeb) web.document.removeEventListener('reset', reset, true.toJS);
     super.dispose();
   }
 
   Map<String, String> get fieldAttributes => {
-    if (c.disabled) 'data-disabled': '',
+    if (c.isDisabled) 'data-disabled': '',
     if (c.readOnly) 'data-readonly': '',
     if (component.required) 'data-required': '',
     if (c.scrubbing) 'data-scrubbing': '',
@@ -178,7 +189,8 @@ class _NumberState extends State<SdkNumberInput> {
         owner.canStep(direction);
     return button(
       type: ButtonType.button,
-      disabled: slotDisabled(direction) || blocked && !c.readOnly,
+      disabled:
+          c.isDisabled || slotDisabled(direction) || blocked && !c.readOnly,
       attributes: {
         ...fieldAttributes,
         'aria-label': direction > 0 ? w.incrementLabel : w.decrementLabel,

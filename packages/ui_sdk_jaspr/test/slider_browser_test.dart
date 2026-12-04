@@ -1,12 +1,20 @@
 @TestOn('browser')
 library;
 
+import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart' show StatefulBuilder, StateSetter;
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
+
+Future<void> nextFrame() {
+  final frame = Completer<void>();
+  web.window.requestAnimationFrame(((num _) => frame.complete()).toJS);
+  return frame.future;
+}
 
 void main() {
   testClient(
@@ -49,6 +57,7 @@ void main() {
       expect(top().getAttribute('data-index'), '0');
       expect(top().hasAttribute('data-dragging'), isTrue);
       send('pointermove', -20);
+      await nextFrame();
       send('pointermove', 0);
       send('pointerup', 0);
       await pumpEventQueue();
@@ -118,6 +127,7 @@ void main() {
 
       send('pointerdown', 100);
       send('pointermove', 120);
+      await nextFrame();
       await pumpEventQueue();
       final slots = [
         root,
@@ -375,6 +385,7 @@ void main() {
               bubbles: true,
               cancelable: true,
               pointerType: 'mouse',
+              buttons: type == 'pointerup' ? 0 : 1,
               pointerId: 1,
               button: 0,
               clientX: (rect.x + fraction * rect.width).round(),
@@ -391,6 +402,59 @@ void main() {
     expect(c.values, [44, 50]);
     expect(writes.single.thumb, 0);
   });
+
+  testClient(
+    'range follows the primary pointer outside its root and flushes once on release',
+    (tester) async {
+      final writes = <SliderChange>[], commits = <SliderChange>[];
+      final c = SliderController(
+        initial: [25],
+        onChange: writes.add,
+        onCommit: commits.add,
+      );
+      tester.pumpComponent(
+        div(
+          attributes: {'style': 'width:200px'},
+          [SdkSlider(id: 'range', controller: c, thumbLabel: (_) => 'Value')],
+        ),
+      );
+      await pumpEventQueue();
+      final root = web.document.getElementById('range')!;
+      final rect = root.getBoundingClientRect();
+      web.PointerEvent event(
+        String type,
+        int x, {
+        int id = 1,
+        bool primary = true,
+      }) => web.PointerEvent(
+        type,
+        web.PointerEventInit(
+          pointerType: 'touch',
+          isPrimary: primary,
+          pointerId: id,
+          clientX: rect.left.round() + x,
+          button: 0,
+          buttons: 1,
+          bubbles: true,
+          cancelable: true,
+        ),
+      );
+      root.dispatchEvent(event('pointerdown', 100, primary: false));
+      expect(writes, isEmpty);
+      final down = event('pointerdown', 50);
+      root.dispatchEvent(down);
+      expect(isDragPress(down), true);
+      web.document.dispatchEvent(event('pointermove', 120));
+      web.document.dispatchEvent(event('pointermove', 200, id: 2));
+      web.document.dispatchEvent(event('pointermove', 140));
+      expect(writes, isEmpty);
+      web.document.dispatchEvent(event('pointerup', 140));
+      expect(writes.single.value, [70]);
+      expect(commits.single.value, [70]);
+      expect(root.dispatchEvent(event('click', 140)), false);
+      expect(root.dispatchEvent(event('click', 140)), true);
+    },
+  );
 
   testClient(
     'Escape restores the range and consumes only the canceled release click',
@@ -418,6 +482,7 @@ void main() {
             cancelable: true,
             pointerId: 7,
             pointerType: 'mouse',
+            buttons: type == 'pointerup' ? 0 : 1,
             button: 0,
             clientX: (rect.x + fraction * rect.width).round(),
           ),
@@ -425,6 +490,7 @@ void main() {
       );
       pointer('pointerdown', .5);
       pointer('pointermove', .75);
+      await nextFrame();
       expect(c.values, [75]);
       final escape = web.KeyboardEvent(
         'keydown',
@@ -585,6 +651,7 @@ void main() {
     pointer('pointerdown', 60);
     await pumpEventQueue();
     pointer('pointermove', 80);
+    await nextFrame();
     await pumpEventQueue();
     pointer('pointerup', 80);
     await pumpEventQueue();

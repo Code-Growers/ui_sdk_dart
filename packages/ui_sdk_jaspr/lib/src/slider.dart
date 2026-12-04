@@ -1,5 +1,6 @@
 import 'number_form_events.dart';
 import 'pointer_position.dart';
+import 'pointer_drag_session.dart';
 import 'input_event.dart';
 import 'drag_session.dart' show DragClickGuard;
 
@@ -59,8 +60,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
   final formInput = GlobalNodeKey<web.HTMLInputElement>();
   final clickGuard = DragClickGuard();
   SliderDrag? drag;
-  web.Element? captureTarget;
-  late SliderTravel travel;
+  final pointers = PointerDragSession();
   int? pointer, keyThumb;
   SliderController get c => component.controller;
   bool get editable => !component.disabled && !component.readOnly;
@@ -79,13 +79,10 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
   }
 
   SliderDrag? detachDrag() {
-    final session = drag, id = pointer, root = captureTarget;
+    final session = drag;
     drag = null;
     pointer = null;
-    captureTarget = null;
-    if (id != null && root?.hasPointerCapture(id) == true) {
-      root!.releasePointerCapture(id);
-    }
+    pointers.cancel();
     return session;
   }
 
@@ -183,66 +180,66 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
     keyThumb = null;
   }
 
-  void pointerEvent(web.PointerEvent e) {
+  void press(web.PointerEvent e) {
+    if (!pointers.accepts(e) || !interactive) return;
     final el = e.currentTarget as web.HTMLElement;
-    double target() =>
-        c.valueForFraction(travel.fractionAt(e.viewportX, e.viewportY));
-    if (e.type == 'pointerdown') {
-      if (!interactive || pointer != null || e.button != 0) return;
-      e.preventDefault();
-      if (e.isTrusted) {
-        el.setPointerCapture(e.pointerId);
-        captureTarget = el;
-      }
-      pointer = e.pointerId;
-      final thumb = (e.target as web.Element?)?.closest(
-        '[data-slot="slider-thumb"]',
-      );
-      final track = el.querySelector('[data-slot="slider-track"]') ?? el;
-      final trackBox = track.getBoundingClientRect();
-      final box = (component.vertical ? trackBox.height : trackBox.width) > 0
-          ? trackBox
-          : el.getBoundingClientRect();
-      final measuredThumb =
-          component.thumbAlignment == SliderThumbAlignment.edge
-          ? (thumb ?? el.querySelector('[data-slot="slider-thumb"]'))
-                ?.getBoundingClientRect()
-          : null;
-      travel = SliderTravel(
-        start: component.vertical ? box.top : box.left,
-        extent: component.vertical ? box.height : box.width,
-        vertical: component.vertical,
-        rtl: web.window.getComputedStyle(el).direction == 'rtl',
-        thumbExtent:
-            (component.vertical
-                ? measuredThumb?.height
-                : measuredThumb?.width) ??
-            0,
-      );
-      final index = int.tryParse(thumb?.getAttribute('data-thumb') ?? '');
-      final owner = c;
-      drag = SliderDrag(
-        owner,
-        target(),
-        onFormEvent: (event) => formEvent(owner, event),
-        thumb: index != null && index >= 0 && index < c.length ? index : null,
-      );
-      setState(() {});
-      focus(drag!.focusedIndex);
-    } else if (pointer == e.pointerId) {
-      if (e.type == 'pointermove' && interactive) {
-        final old = drag?.index;
-        drag?.update(target());
-        if (old != drag?.index) {
+    final thumb = (e.target as web.Element?)?.closest(
+      '[data-slot="slider-thumb"]',
+    );
+    final track = el.querySelector('[data-slot="slider-track"]') ?? el;
+    final trackBox = track.getBoundingClientRect();
+    final box = (component.vertical ? trackBox.height : trackBox.width) > 0
+        ? trackBox
+        : el.getBoundingClientRect();
+    final measuredThumb = component.thumbAlignment == SliderThumbAlignment.edge
+        ? (thumb ?? el.querySelector('[data-slot="slider-thumb"]'))
+              ?.getBoundingClientRect()
+        : null;
+    final travel = SliderTravel(
+      start: component.vertical ? box.top : box.left,
+      extent: component.vertical ? box.height : box.width,
+      vertical: component.vertical,
+      rtl: web.window.getComputedStyle(el).direction == 'rtl',
+      thumbExtent:
+          (component.vertical ? measuredThumb?.height : measuredThumb?.width) ??
+          0,
+    );
+    final index = int.tryParse(thumb?.getAttribute('data-thumb') ?? '');
+    final owner = c;
+    double target(double x, double y) =>
+        owner.valueForFraction(travel.fractionAt(x, y));
+    pointers.start(
+      el,
+      e,
+      onMove: (sample) {
+        final current = drag;
+        if (current == null || !interactive) return;
+        final old = current.index;
+        current.update(target(sample.x, sample.y));
+        if (old != current.index) {
           setState(() {});
-          focus(drag?.index);
+          focus(current.index);
         }
-      } else {
-        final session = detachDrag();
+      },
+      onEnd: (_, _) {
+        final current = drag;
+        if (current == null) return;
+        drag = null;
+        pointer = null;
         setState(() {});
-        session?.finish();
-      }
-    }
+        current.finish();
+      },
+    );
+    e.preventDefault();
+    pointer = e.pointerId;
+    drag = SliderDrag(
+      owner,
+      target(e.viewportX, e.viewportY),
+      onFormEvent: (event) => formEvent(owner, event),
+      thumb: index != null && index >= 0 && index < owner.length ? index : null,
+    );
+    setState(() {});
+    focus(drag!.focusedIndex);
   }
 
   Map<String, String> slotState({int? thumb}) => {
@@ -403,16 +400,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
         ...slotState(),
         'style': 'position:relative;touch-action:none;',
       },
-      events: {
-        for (final type in [
-          'pointerdown',
-          'pointermove',
-          'pointerup',
-          'pointercancel',
-          'lostpointercapture',
-        ])
-          type: (e) => pointerEvent(e as web.PointerEvent),
-      },
+      events: {'pointerdown': (event) => press(event as web.PointerEvent)},
       [
         div(
           attributes: {

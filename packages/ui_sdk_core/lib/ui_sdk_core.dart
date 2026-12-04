@@ -57,6 +57,7 @@ export 'src/move.dart';
 export 'src/resize.dart';
 export 'src/action.dart';
 export 'src/pagination.dart';
+export 'src/pagination_primitive.dart';
 export "src/calendar.dart";
 export "src/tree.dart";
 export "src/toolbar.dart";

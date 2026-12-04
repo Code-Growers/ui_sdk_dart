@@ -439,6 +439,10 @@ class DrawerHandleDrag {
   final PointerVelocity _velocity;
   double? _last;
 
+  /// Adds a hardware sample to the release estimate without moving the drawer.
+  void addVelocitySample(double x, double y, double time) =>
+      _velocity.add(time, _owner.vertical ? y : x);
+
   bool move(double x, double y, double time) {
     if (_owner._handle != this || !_owner.isOpen) return false;
     final at = _owner.vertical ? y : x;

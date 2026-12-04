@@ -101,9 +101,18 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
   int? capturedPointer;
   late final DomDragSession handleSession = DomDragSession(
     thresholded: true,
-    move: (event) =>
-        handleDrag?.move(event.viewportX, event.viewportY, event.timeStamp) ??
-        false,
+    move: (event) {
+      final handle = handleDrag;
+      if (handle == null) return false;
+      for (final sample in event.coalescedSamples) {
+        handle.addVelocitySample(
+          sample.viewportX,
+          sample.viewportY,
+          sample.timeStamp,
+        );
+      }
+      return handle.move(event.viewportX, event.viewportY, event.timeStamp);
+    },
     end: (cancelled) {
       final source = handleSession.endEvent;
       final target = captured, id = capturedPointer;

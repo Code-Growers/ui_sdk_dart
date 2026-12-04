@@ -11,12 +11,11 @@ class _CarouselDrag {
   double start = 0, cross = 0, origin = 0, overshoot = 0;
   String userSelect = '';
   CarouselController get c => view.c;
-  double _axis(web.PointerEvent e) =>
-      c.vertical
-          ? e.viewportY
-          : view.rtl
-          ? -e.viewportX
-          : e.viewportX;
+  double _axis(web.PointerEvent e) => c.vertical
+      ? e.viewportY
+      : view.rtl
+      ? -e.viewportX
+      : e.viewportX;
   double _cross(web.PointerEvent e) => c.vertical ? e.viewportX : e.viewportY;
   double _max(web.HTMLElement v) =>
       (c.vertical ? v.scrollHeight : v.scrollWidth) - view.extent;
@@ -61,10 +60,8 @@ class _CarouselDrag {
   bool _move(web.PointerEvent e) {
     final v = viewport!;
     final at = _axis(e), delta = start - at;
-    if (_hasProperty(e, 'getCoalescedEvents')) {
-      for (final sample in e.getCoalescedEvents().toDart) {
-        velocity.add(sample.timeStamp, -_axis(sample));
-      }
+    for (final sample in e.coalescedSamples) {
+      velocity.add(sample.timeStamp, -_axis(sample));
     }
     velocity.add(e.timeStamp, -at);
     if (!dragging) {
@@ -122,9 +119,11 @@ class _CarouselDrag {
     final at = c.vertical ? v.scrollTop : v.scrollLeft.abs();
     final speed = cancelled
         ? 0.0
-        : velocity.velocity(web.window.performance.now());
+        : velocity.velocity(
+            session.endEvent?.timeStamp ?? web.window.performance.now(),
+          );
     final freeOffset = c.dragFree
-        ? (at + speed * .998 / (1 - .998)).clamp(0.0, _max(v))
+        ? (at + projectDistance(speed, .998)).clamp(0.0, _max(v))
         : null;
     final target = c.pageAfterPointerDrag(
       freeOffset ?? at,

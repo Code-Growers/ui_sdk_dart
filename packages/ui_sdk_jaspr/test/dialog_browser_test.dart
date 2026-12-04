@@ -11,6 +11,13 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+@JS('Object.defineProperty')
+external JSObject _defineEventProperty(
+  JSObject obj,
+  String key,
+  JSObject descriptor,
+);
+
 void main() {
   testClient(
     'pointer drawer handle applies mouse and touch travel only beyond the configured slop',
@@ -113,6 +120,73 @@ void main() {
       expect(c.extent, closeTo(shown + 1, 1));
       send('pointercancel', 99);
       expect(c.extent, 120);
+    },
+  );
+  testClient(
+    'a drawer release uses coalesced pen samples to distinguish a late flick',
+    (tester) async {
+      const low = DrawerSnap.pixels(100), high = DrawerSnap.pixels(300);
+      final c = DrawerController<void, void>(
+        points: [low, high],
+        physics: const DrawerPhysics(minFlingVelocity: 1),
+      );
+      tester.pumpComponent(
+        SdkDrawer<void, void>(
+          id: 'logs',
+          title: 'Logs',
+          trigger: 'Open logs',
+          driver: DrawerDriver.pointer,
+          controller: c,
+          content: (_) => div([]),
+        ),
+      );
+      await pumpEventQueue();
+      c.open();
+      await pumpEventQueue();
+      final handle = web.document.querySelector('[data-slot=drawer-handle]')!;
+      web.PointerEvent pen(String type, int time, int y) {
+        final event = web.PointerEvent(
+          type,
+          web.PointerEventInit(
+            button: 0,
+            buttons: 1,
+            bubbles: true,
+            isPrimary: true,
+            pointerType: 'pen',
+            pointerId: 6,
+            clientY: y,
+          ),
+        );
+        _defineEventProperty(
+          event,
+          'timeStamp',
+          {'value': time}.jsify()! as JSObject,
+        );
+        return event;
+      }
+
+      void drag(bool withHistory) {
+        handle.dispatchEvent(pen('pointerdown', 0, 100));
+        final move = pen('pointermove', 30, 78);
+        if (withHistory) {
+          move.setProperty(
+            'getCoalescedEvents'.toJS,
+            (() => [
+              pen('pointermove', 15, 100),
+              pen('pointermove', 20, 100),
+              pen('pointermove', 25, 96),
+            ].toJS).toJS,
+          );
+        }
+        web.document.dispatchEvent(move);
+        expect(c.extent, 114);
+        web.document.dispatchEvent(pen('pointerup', 30, 78));
+      }
+
+      drag(false);
+      expect(c.snap, low);
+      drag(true);
+      expect(c.snap, high);
     },
   );
   for (final popover in [false, true]) {

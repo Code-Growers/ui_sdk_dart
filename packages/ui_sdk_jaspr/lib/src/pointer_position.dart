@@ -12,3 +12,14 @@ extension ViewportCoordinates on web.MouseEvent {
   double get viewportX => _ClientCoordinates(this).clientX;
   double get viewportY => _ClientCoordinates(this).clientY;
 }
+
+@JS('Reflect.has')
+external bool _hasProperty(JSObject target, String property);
+
+/// Hardware samples that preceded this dispatched move, when the browser supplies them.
+extension PointerHistory on web.PointerEvent {
+  List<web.PointerEvent> get coalescedSamples =>
+      _hasProperty(this, 'getCoalescedEvents')
+      ? getCoalescedEvents().toDart
+      : const [];
+}

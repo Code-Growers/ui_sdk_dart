@@ -5,6 +5,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart' show StatefulBuilder, StateSetter;
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
@@ -379,6 +380,69 @@ void main() {
       first.dispatchEvent(web.Event('input'));
       expect(controller.values, [20, 80]);
       expect(first.value, '20');
+    },
+  );
+
+  testClient(
+    'controlled slider reset uses its explicit default only when accepted',
+    (tester) async {
+      final requests = <SliderChange>[];
+      var veto = true;
+      late SliderController withDefault;
+      withDefault = SliderController(
+        initial: [10, 90],
+        controlled: true,
+        defaultValues: [12.5, 50],
+        onChange: (e) {
+          requests.add(e);
+          withDefault.syncValues(e.value);
+          if (veto) e.cancel();
+        },
+      );
+      final noDefault = SliderController(
+        initial: [10, 90],
+        controlled: true,
+        onChange: requests.add,
+      );
+      tester.pumpComponent(
+        div([
+          form(id: 'f', []),
+          SdkSlider(
+            id: 'a',
+            name: 'a',
+            form: 'f',
+            controller: noDefault,
+            thumbLabel: (i) => 'A $i',
+          ),
+          SdkSlider(
+            id: 'b',
+            name: 'b',
+            form: 'f',
+            controller: withDefault,
+            thumbLabel: (i) => 'B $i',
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final formNode = web.document.getElementById('f') as web.HTMLFormElement;
+      String? submitted(String name) =>
+          (web.FormData(formNode).get(name) as JSString?)?.toDart;
+      withDefault.syncValues([20, 70]);
+      noDefault.syncValues([20, 70]);
+      await pumpEventQueue();
+      formNode.reset();
+      await pumpEventQueue();
+      expect(requests.length, 1);
+      expect(requests.single.reason, SliderReason.reset);
+      expect(submitted('a'), '20/70');
+      expect(submitted('b'), '20/70');
+      veto = false;
+      formNode.reset();
+      await pumpEventQueue();
+      expect(requests.length, 2);
+      expect(withDefault.values, [12.5, 50]);
+      expect(submitted('a'), '20/70');
+      expect(submitted('b'), '12.5/50');
     },
   );
 }

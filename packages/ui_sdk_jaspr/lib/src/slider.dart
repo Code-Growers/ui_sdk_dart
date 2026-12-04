@@ -95,10 +95,12 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
   }
 
   late final reset = ((web.Event event) {
-    if (event.target != inputAt(0)?.form) return;
-    scheduleMicrotask(() {
-      if (!mounted || event.defaultPrevented) return;
-      c.reset();
+    final first = inputAt(0), owner = c;
+    if (first == null || event.target != first.form) return;
+    Timer.run(() {
+      if (!mounted || event.defaultPrevented || c != owner ||
+          inputAt(0) != first || event.target != first.form) return;
+      owner.reset();
       syncInputs();
     });
   }).toJS;

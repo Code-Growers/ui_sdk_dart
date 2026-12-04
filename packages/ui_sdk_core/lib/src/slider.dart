@@ -69,10 +69,12 @@ class SliderController with ControllerNotifications {
     double? largeStep,
     this.minStepsBetweenThumbs = 0,
     List<double>? initial,
+    List<double>? defaultValues,
     this.controlled = false,
     this.onChange,
     this.onCommit,
-  }) : largeStep = largeStep ?? step * 10 {
+  }) : _hasResetDefault = defaultValues != null,
+       largeStep = largeStep ?? step * 10 {
     if (!min.isFinite ||
         !max.isFinite ||
         max < min ||
@@ -88,10 +90,12 @@ class SliderController with ControllerNotifications {
       throw ArgumentError('Too many steps.');
     final nearest = span.round();
     _end = (span - nearest).abs() < 1e-10 ? nearest : span.floor();
-    final start = initial ?? [min];
+    final start = initial ?? defaultValues ?? [min];
     if (start.isEmpty) throw ArgumentError('Expected at least one thumb.');
     _values = _normalize(start);
-    _initial = values;
+    _initial = defaultValues == null
+        ? values
+        : List.unmodifiable(_normalize(defaultValues));
   }
   final double min, max, step, largeStep;
   late final _range = NumberRange(
@@ -104,6 +108,7 @@ class SliderController with ControllerNotifications {
   final void Function(SliderChange)? onChange, onCommit;
   late final int _end;
   final bool controlled;
+  final bool _hasResetDefault;
   final _changeRequest = ChangeRequest();
   late List<double> _values;
   late final List<double> _initial;
@@ -212,7 +217,9 @@ class SliderController with ControllerNotifications {
     return setValues(values, reason: SliderReason.restore);
   }
 
-  bool reset() => _write(_initial, SliderReason.reset, null);
+  bool reset() =>
+      (!controlled || _hasResetDefault) &&
+      _write(_initial, SliderReason.reset, null);
 
   double adjustedValue(int index, double target) =>
       _adjustedValue(_values, index, target);

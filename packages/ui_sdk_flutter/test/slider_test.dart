@@ -4,6 +4,59 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets(
+    'form reset leaves an owned slider alone without an explicit default',
+    (tester) async {
+      final form = GlobalKey<FormState>();
+      final reasons = <SliderReason>[], saved = <List<double>>[];
+      final owned = SliderController(
+        controlled: true,
+        initial: [4],
+        onChange: (e) => reasons.add(e.reason),
+      );
+      late SliderController range;
+      range = SliderController(
+        controlled: true,
+        initial: [1, 9],
+        defaultValues: [2, 8],
+        onChange: (e) {
+          reasons.add(e.reason);
+          range.syncValues(e.value);
+        },
+      );
+      Widget slider(SliderController c) => SizedBox(
+        width: 150,
+        height: 25,
+        child: SdkSlider(
+          controller: c,
+          thumbLabel: (i) => 'Handle $i',
+          thumbBuilder: (i, v, _) => Text('$v'),
+          track: const SizedBox.expand(),
+          onSaved: (v) => saved.add(v!),
+        ),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          builder: (_, _) => Form(
+            key: form,
+            child: Column(children: [slider(owned), slider(range)]),
+          ),
+        ),
+      );
+      range.syncValues([4, 7]);
+      owned.syncValues([5]);
+      form.currentState!.reset();
+      await tester.pump();
+      form.currentState!.save();
+      expect(reasons, [SliderReason.reset]);
+      expect(saved, [
+        [5.0],
+        [2.0, 8.0],
+      ]);
+    },
+  );
+
   testWidgets('restart restores a disabled range as one owner request', (
     tester,
   ) async {

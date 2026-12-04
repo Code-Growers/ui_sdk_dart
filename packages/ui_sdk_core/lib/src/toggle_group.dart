@@ -89,12 +89,13 @@ class ToggleGroupController with ControllerNotifications {
   }
 
   List<String> _ordered(Iterable<String> selected) {
+    if (!multiple) return List.unmodifiable(selected.take(1));
     final ids = selected.toSet(), present = items.map((i) => i.value).toSet();
     final sorted = [
       ...present.where(ids.contains),
       ...ids.where((id) => !present.contains(id)),
     ];
-    return List.unmodifiable(multiple ? sorted : sorted.take(1));
+    return List.unmodifiable(sorted);
   }
 
   void bindObservation(
@@ -191,7 +192,7 @@ class ToggleGroupController with ControllerNotifications {
     bool notifyItems = false,
     ToggleItem? pressedItem,
   }) {
-    if (disabled) return false;
+    if (disabled && currentChangeSource == ChangeSource.agent) return false;
     final ordered = _ordered(next);
     if (ordered.length == value.length &&
         ordered.indexed.every((e) => e.$2 == value[e.$1]))
@@ -234,27 +235,56 @@ class ToggleGroupController with ControllerNotifications {
     );
   }
 
-  bool setPressed(
+  bool _setItemPressed(
     String key,
-    bool pressed, {
-    PressReason reason = PressReason.imperative,
+    bool next, {
+    required ToggleGroupReason reason,
+    required bool hearItem,
     Object? event,
   }) {
     final item = items.where((i) => i.value == key).firstOrNull;
     if (disabled ||
         item?.disabled == true ||
-        this.pressed(key) == pressed ||
-        !pressed && !multiple && !deselectable)
+        next && item == null && items.isNotEmpty ||
+        pressed(key) == next ||
+        !next && !multiple && !deselectable)
       return false;
     return _setValue(
-      [if (multiple) ...value.where((v) => v != key), if (pressed) key],
-      reason: reason == PressReason.press
-          ? ToggleGroupReason.itemPress
-          : ToggleGroupReason.imperative,
+      [if (multiple) ...value.where((v) => v != key), if (next) key],
+      reason: reason,
       event: event,
-      pressedItem: item,
+      pressedItem: hearItem ? item : null,
     );
   }
+
+  /// Changes the group selection through its controller. Mounted item actions
+  /// use [setPressed] so the item also gets its own change callback.
+  bool toggle(
+    String key, {
+    ToggleGroupReason reason = ToggleGroupReason.imperative,
+    Object? event,
+  }) => _setItemPressed(
+    key,
+    !pressed(key),
+    reason: reason,
+    event: event,
+    hearItem: currentChangeSource == ChangeSource.agent,
+  );
+
+  bool setPressed(
+    String key,
+    bool next, {
+    PressReason reason = PressReason.imperative,
+    Object? event,
+  }) => _setItemPressed(
+    key,
+    next,
+    reason: reason == PressReason.press
+        ? ToggleGroupReason.itemPress
+        : ToggleGroupReason.imperative,
+    event: event,
+    hearItem: true,
+  );
 
   bool press(String key, {Object? event}) =>
       setPressed(key, !pressed(key), reason: PressReason.press, event: event);

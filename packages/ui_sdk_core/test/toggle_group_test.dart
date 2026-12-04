@@ -3,6 +3,49 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'group controller toggles known values and single selection uses the first requested key',
+    () {
+      final items = <ToggleChange>[], groups = <ToggleGroupChange>[];
+      final c = ToggleGroupController(
+        [
+          ToggleItem('bold', 'Bold', onChange: items.add),
+          ToggleItem('italic', 'Italic', onChange: items.add),
+          const ToggleItem('locked', 'Locked', disabled: true),
+        ],
+        deselectable: false,
+        onChange: groups.add,
+      );
+      addTearDown(c.dispose);
+      expect(c.toggle('absent'), false);
+      expect(c.setValue(['italic', 'bold']), true);
+      expect(c.value, ['italic']);
+      expect(c.toggle('italic'), false);
+      expect(c.toggle('locked'), false);
+      final event = Object();
+      expect(c.toggle('bold', event: event), true);
+      expect(groups.last.event, same(event));
+      expect(items, isEmpty);
+      expect(
+        withChangeSource(ChangeSource.agent, () => c.toggle('italic')),
+        true,
+      );
+      expect(items.single.source, ChangeSource.agent);
+      final disabled = ToggleGroupController(c.items, disabled: true);
+      addTearDown(disabled.dispose);
+      expect(disabled.toggle('bold'), false);
+      expect(disabled.setValue(['bold']), true);
+      expect(disabled.value, ['bold']);
+      expect(
+        withChangeSource(
+          ChangeSource.agent,
+          () => disabled.setValue(['italic']),
+        ),
+        false,
+      );
+    },
+  );
+
+  test(
     'item and group share the input cause and a veto discards a synchronous owner echo',
     () {
       final event = Object();

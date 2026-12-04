@@ -62,6 +62,12 @@ void main() {
         currency('en', 'CHF', symbol: 'c').formatRange(1, 2),
         'c 1.00–2.00',
       );
+      expect(currency('en-u-nu-arab', 'USD').format(-12), '؜-١٢٫٠٠ \$');
+      expect(currency('ar-EG-u-nu-latn', 'EUR').format(-12), '‏‎-12.00 €');
+      expect(
+        currency('en-u-nu-hanidec', 'USD', symbol: 'Cash').format(12),
+        'Cash一二.〇〇',
+      );
       final parts = currency('ar-EG', 'EGP').formatToParts(-1);
       expect(parts.first, (type: 'literal', value: '؜'));
       expect(parts.last, (type: 'literal', value: '‏'));

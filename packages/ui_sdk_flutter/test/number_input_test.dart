@@ -8,6 +8,34 @@ import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
   testWidgets(
+    'a currency editor reads and writes the requested numbering system',
+    (tester) async {
+      final c = NumberInputController(
+        initial: 12,
+        step: .5,
+        locale: 'en-u-nu-arab',
+        formatOptions: const NumberInputFormat(
+          style: NumberInputStyle.currency,
+          currency: 'USD',
+        ),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          builder: (_, _) => SdkNumberInput(label: 'Price', controller: c),
+        ),
+      );
+      final field = find.byType(EditableText);
+      expect(tester.widget<EditableText>(field).controller.text, '١٢٫٠٠ \$');
+      await tester.enterText(field, '٢٥٫٥');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(c.formValue, '25.5');
+      expect(tester.widget<EditableText>(field).controller.text, '٢٥٫٥٠ \$');
+    },
+  );
+
+  testWidgets(
     'a localized unit editor accepts a pasted label and commits its numeric value',
     (tester) async {
       final controller = NumberInputController(

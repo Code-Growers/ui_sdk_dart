@@ -2,6 +2,28 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'currency ranges keep their approximate sign and percent grouping follows the numbering system',
+    () {
+      final euro = numberFormatter(
+        locale: 'ar-EG-u-nu-latn',
+        options: const NumberInputFormat(
+          style: NumberInputStyle.currency,
+          currency: 'EUR',
+        ),
+      );
+      expect(euro.formatRangeToParts(1, 1).take(2), [
+        (type: 'literal', value: '‏', source: 'shared'),
+        (type: 'approximatelySign', value: '~', source: 'shared'),
+      ]);
+      final percent = numberFormatter(
+        locale: 'hi-IN-u-nu-arab',
+        options: const NumberInputFormat(style: NumberInputStyle.percent),
+      );
+      expect(percent.formatRange(1000, 2000), '١٠٠٬٠٠٠–٢٠٠٬٠٠٠٪؜');
+    },
+  );
+
   test('decimal grids step from an offset, in either direction', () {
     const range = NumberRange(min: -.1, max: 1.05, step: .2, smallStep: .01);
     expect(range.maxOnGrid(), .9);

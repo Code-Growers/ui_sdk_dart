@@ -303,15 +303,14 @@ PlatformNumberFormat? _displayFormatter(
   if (options.style == NumberInputStyle.currency) {
     final currency = CurrencyNumberSymbols(
       language,
+      symbols.system,
       options.currency!.toUpperCase(),
     );
     return _CurrencyFormat(
       language,
       options.currencySymbol,
       magnitude,
-      currency.template(1),
-      currency.template(-1),
-      specialTemplate: currency.template,
+      currency,
     );
   }
   final percent = options.style == NumberInputStyle.percent;
@@ -398,6 +397,13 @@ class _AffixedFormat implements PlatformNumberFormat {
         : value.isNegative
         ? negative
         : positive;
+    return partsWithTemplate(value, template);
+  }
+
+  List<NumberFormatPart> partsWithTemplate(
+    num value,
+    List<NumberFormatPart> template,
+  ) {
     final start = template.indexWhere((p) => p.type == 'integer');
     final end = template.lastIndexWhere(
       (p) => p.type == 'integer' || p.type == 'fraction',
@@ -416,11 +422,15 @@ class _CurrencyFormat extends _AffixedFormat {
   _CurrencyFormat(
     this.locale,
     this.symbol,
-    super.magnitude,
-    super.positive,
-    super.negative, {
-    super.specialTemplate,
-  });
+    List<NumberFormatPart> Function(num) magnitude,
+    this.currency,
+  ) : super(
+        magnitude,
+        currency.template(1),
+        currency.template(-1),
+        specialTemplate: currency.template,
+      );
+  final CurrencyNumberSymbols currency;
   final String locale;
   final String? symbol;
 
@@ -436,7 +446,19 @@ class _CurrencyFormat extends _AffixedFormat {
 
   @override
   List<NumberRangeFormatPart> rangeParts(num start, num end) {
-    final raw = numberRangeParts(super.parts(start), super.parts(end), locale);
+    final a = super.parts(start), b = super.parts(end);
+    final same =
+        start.isNegative == end.isNegative &&
+        a.map((p) => p.value).join() == b.map((p) => p.value).join();
+    final raw = same
+        ? [
+            for (final p in partsWithTemplate(
+              start,
+              currency.template(start, approximate: true),
+            ))
+              numberRangePart(p, 'shared'),
+          ]
+        : numberRangeParts(a, b, locale);
     if (symbol == null) return raw;
     return [
       for (final part in raw)
@@ -585,7 +607,10 @@ _Grouping _groupingRules(
 ]) {
   final (minimum, primary, secondary) = symbols == null
       ? numberLocaleData(numberGroupSizes, locale) ?? (1, 3, 3)
-      : (symbols.minimum, symbols.primary, symbols.secondary);
+      : symbols.groups(
+          percent: options.style == NumberInputStyle.percent,
+          currency: options.style == NumberInputStyle.currency,
+        );
   return (
     minimum: switch (options.grouping) {
       NumberGrouping.auto =>

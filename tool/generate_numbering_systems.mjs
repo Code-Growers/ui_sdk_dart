@@ -26,21 +26,28 @@ function template(parts) {
   return templates.intern(result);
 }
 function profile(locale, numberingSystem) {
-  const options = {numberingSystem};
-  const dec = new Intl.NumberFormat(locale, {...options, useGrouping:'always'});
-  const percent = new Intl.NumberFormat(locale, {...options, style:'percent'});
-  const auto = new Intl.NumberFormat(locale, options);
+  const tag = new Intl.Locale(locale,{numberingSystem}).toString();
+  const dec = new Intl.NumberFormat(tag, {useGrouping:'always'});
+  const percent = new Intl.NumberFormat(tag,{style:'percent',useGrouping:'always'});
+  const currency = new Intl.NumberFormat(tag,{style:'currency',currency:'USD',useGrouping:'always'});
+  function grouping(f, options, scale) {
+    const groups = f.formatToParts(123456789.5/scale).filter(p=>p.type==='integer').map(p=>[...p.value].length);
+    const primary = groups.at(-1), secondary = groups.at(-2) ?? primary;
+    const auto = new Intl.NumberFormat(tag,options);
+    let minimum = 1;
+    while (minimum < 10 && !auto.formatToParts(10 ** (primary + minimum - 1)/scale).some(p=>p.type==='group')) minimum++;
+    return [minimum,primary,secondary];
+  }
+  const decimalGroups = grouping(dec,{},1);
+  const percentGroups = grouping(percent,{style:'percent'},100);
+  const currencyGroups = grouping(currency,{style:'currency',currency:'USD'},1);
   const parts = dec.formatToParts(123456789.5);
-  const groups = parts.filter(p => p.type === 'integer').map(p => [...p.value].length);
-  const primary = groups.at(-1), secondary = groups.at(-2) ?? primary;
-  let min = 1;
-  while (min < 10 && !auto.formatToParts(10 ** (primary + min - 1)).some(p=>p.type === 'group')) min++;
   const sep = type => parts.find(p=>p.type===type)?.value ?? '';
   const between = dec.formatRangeToParts(1,2).find(p=>p.source==='shared' && p.type==='literal')?.value ?? '–';
   const approximate = dec.formatRangeToParts(1,1).find(p=>p.type==='approximatelySign')?.value ?? '~';
   const special = n => dec.formatToParts(n).find(p=>p.type!=='literal');
   const nan = special(NaN), infinity = special(Infinity);
-  return profiles.intern([primary,secondary,min,sep('group'),sep('decimal'),
+  return profiles.intern([decimalGroups,percentGroups,currencyGroups,sep('group'),sep('decimal'),
     between,approximate,nan.type,nan.value,infinity.type,infinity.value,
     ...[dec,percent].flatMap(f=>[1,-1].map(n=>template(f.formatToParts(n))))]);
 }
@@ -72,9 +79,9 @@ for (const [locale,row] of locales) {
 }
 console.log('};\nconst numberingVariants = <Map<String,int>>[');
 for (const row of rows.values) console.log('  {'+row.map(([s,v])=>quote(s)+': '+v).join(', ')+'},');
-console.log('];\nconst numberingProfiles = <({int primary, int secondary, int minimum, String group, String decimal, (String,String) range, (String,String) nan, (String,String) infinity, int positive, int negative, int percentPositive, int percentNegative})>[');
-for (const [primary,secondary,minimum,g,d,range,approx,nt,n,it,inf,p,m,pp,pm] of profiles.values)
-  console.log(`  (primary: ${primary}, secondary: ${secondary}, minimum: ${minimum}, group: ${quote(g)}, decimal: ${quote(d)}, range: (${quote(range)}, ${quote(approx)}), nan: (${quote(nt)}, ${quote(n)}), infinity: (${quote(it)}, ${quote(inf)}), positive: ${p}, negative: ${m}, percentPositive: ${pp}, percentNegative: ${pm}),`);
+console.log('];\nconst numberingProfiles = <({(int,int,int) decimalGroups, (int,int,int) percentGroups, (int,int,int) currencyGroups, String group, String decimal, (String,String) range, (String,String) nan, (String,String) infinity, int positive, int negative, int percentPositive, int percentNegative})>[');
+for (const [dg,pg,cg,g,d,range,approx,nt,n,it,inf,p,m,pp,pm] of profiles.values)
+  console.log(`  (decimalGroups: (${dg.join(', ')}), percentGroups: (${pg.join(', ')}), currencyGroups: (${cg.join(', ')}), group: ${quote(g)}, decimal: ${quote(d)}, range: (${quote(range)}, ${quote(approx)}), nan: (${quote(nt)}, ${quote(n)}), infinity: (${quote(it)}, ${quote(inf)}), positive: ${p}, negative: ${m}, percentPositive: ${pp}, percentNegative: ${pm}),`);
 console.log('];\nconst numberingTemplates = <List<({String type, String value})>>[');
 for (const row of templates.values) console.log('  ['+row.map(([t,v])=>'(type: '+quote(t)+', value: '+quote(v)+')').join(', ')+'],');
 console.log('];');

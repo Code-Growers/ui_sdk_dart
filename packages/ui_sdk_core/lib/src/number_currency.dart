@@ -3,30 +3,28 @@ import 'number_format_platform.dart';
 
 /// Currency labels and their surrounding sign, spacing and direction marks.
 class CurrencyNumberSymbols {
-  CurrencyNumberSymbols(String locale, String code) {
-    final (row, fallback, special) =
+  CurrencyNumberSymbols(String locale, String system, String code) {
+    final (common, variants) =
         numberLocaleData(currencyLocales, locale) ?? currencyLocales['en']!;
-    final (label, style) = localizedCurrencies[row][code] ?? ('', fallback);
-    symbol = label.isEmpty ? code : label;
-    patterns = currencyStyles[style];
-    final (nanType, nanText, infinityType, infinityText) =
-        currencySpecialValues[special];
-    nan = (type: nanType, value: nanText);
-    infinity = (type: infinityType, value: infinityText);
+    final id = currencyVariants[variants][system] ?? common;
+    final (labels, layouts, fallback) = currencyConfigurations[id];
+    symbol = localizedCurrencies[labels][code] ?? code;
+    patterns =
+        currencyStyles[currencyLayoutOverrides[layouts][code] ?? fallback];
   }
 
   late final String symbol;
   late final List<int> patterns;
-  late final NumberFormatPart nan, infinity;
 
-  List<NumberFormatPart> template(num value) {
+  List<NumberFormatPart> template(num value, {bool approximate = false}) {
     final index = value.isNaN
         ? 4
         : value.isInfinite
         ? (value.isNegative ? 3 : 2)
         : (value.isNegative ? 1 : 0);
     return [
-      for (final part in currencyTemplates[patterns[index]])
+      for (final part
+          in currencyTemplates[patterns[index + (approximate ? 5 : 0)]])
         part.type == 'currency' ? (type: 'currency', value: symbol) : part,
     ];
   }

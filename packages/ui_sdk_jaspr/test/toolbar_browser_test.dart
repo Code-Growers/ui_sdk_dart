@@ -10,6 +10,50 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'pressing a grouped toggle focuses it before change and exposes orientation and disabled state',
+    (tester) async {
+      String? focusedDuringChange;
+      final controller = ToggleGroupController(
+        const [
+          ToggleItem('bold', 'Bold'),
+          ToggleItem('italic', 'Italic'),
+          ToggleItem('locked', 'Locked', disabled: true),
+        ],
+        vertical: true,
+        onChange: (_) => focusedDuringChange = web.document.activeElement?.id,
+      );
+      addTearDown(controller.dispose);
+      tester.pumpComponent(
+        SdkToggleGroup(id: 'format', controller: controller),
+      );
+      await pumpEventQueue();
+      web.HTMLElement item(String key) =>
+          web.document.getElementById('format-$key') as web.HTMLElement;
+      item('bold').focus();
+      item('italic').click();
+      expect(focusedDuringChange, 'format-italic');
+      expect(controller.value, ['italic']);
+      expect(item('italic').getAttribute('data-orientation'), 'vertical');
+      expect(item('locked').hasAttribute('data-disabled'), true);
+      expect(item('italic').hasAttribute('data-disabled'), false);
+      final blocked = web.MouseEvent(
+        'click',
+        web.MouseEventInit(cancelable: true, bubbles: true),
+      );
+      expect(item('locked').dispatchEvent(blocked), false);
+      expect(web.document.activeElement, item('italic'));
+      expect(controller.value, ['italic']);
+      item('italic').dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'ArrowDown', bubbles: true),
+        ),
+      );
+      expect(web.document.activeElement, item('locked'));
+    },
+  );
+
+  testClient(
     'moving a mounted Toggle Group between fieldsets releases the old ancestry',
     (tester) async {
       final c = ToggleGroupController(const [ToggleItem('a', 'Align')]);

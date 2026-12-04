@@ -118,6 +118,8 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
       resolveSecret: () => observationSecret(root.currentNode),
       itemDisabled: (key) => observationItemDisabled(root.currentNode, id(key)),
     );
+    final orientation = c.roving.vertical ? 'vertical' : 'horizontal';
+    final disabled = c.disabled || fieldsetDisabled;
     return div(
       key: root,
       id: component.id,
@@ -127,8 +129,8 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
         if (component.label.isNotEmpty) 'aria-label': component.label,
         if (component.labelledBy case final ids?) 'aria-labelledby': ids,
         'data-slot': 'toggle-group',
-        'data-orientation': c.roving.vertical ? 'vertical' : 'horizontal',
-        if (c.disabled || fieldsetDisabled) 'data-disabled': '',
+        'data-orientation': orientation,
+        if (disabled) 'data-disabled': '',
       },
       [
         for (final item in c.items)
@@ -137,19 +139,26 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
             type: ButtonType.button,
             attributes: {
               'data-slot': 'toggle',
+              'data-orientation': orientation,
               'aria-pressed': c.pressed(item.value).toString(),
               'tabindex': c.active == item.value ? '0' : '-1',
               if (c.pressed(item.value)) 'data-pressed': '',
-              if (c.disabled || fieldsetDisabled || item.disabled)
+              if (disabled || item.disabled) ...{
                 'aria-disabled': 'true',
+                'data-disabled': '',
+              },
             },
             events: {
               'click': (event) {
-                if (!fieldsetDisabled)
-                  InputSource.run(
-                    event,
-                    () => c.press(item.value, event: event),
-                  );
+                if (c.disabled || fieldsetDisabled || item.disabled) {
+                  event.preventDefault();
+                  return;
+                }
+                final button = event.currentTarget as web.HTMLElement;
+                if (!button.matches(':focus')) {
+                  button.focus(web.FocusOptions(preventScroll: true));
+                }
+                InputSource.run(event, () => c.press(item.value, event: event));
               },
               'focus': (_) => c.didFocus(item.value),
               'keydown': (event) {

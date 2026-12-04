@@ -79,9 +79,16 @@ class _Group extends State<SdkToggleGroup> {
     super.dispose();
   }
 
-  void press(String key, ChangeSource source, [Object? event]) {
-    if (!fieldsetDisabled)
-      withActivationSource(source, () => c.press(key, event: event));
+  void press(ToggleItem item, ChangeSource source, [Object? event]) {
+    if (fieldsetDisabled || c.disabled || item.disabled) return;
+    final node = nodes[item.value];
+    if (node != null && node.canRequestFocus) {
+      node.requestFocus();
+      // Flutter applies focus on the next microtask. Change callbacks can
+      // already query which item holds the group's tab stop.
+      c.didFocus(item.value);
+    }
+    withActivationSource(source, () => c.press(item.value, event: event));
   }
 
   @override
@@ -106,7 +113,7 @@ class _Group extends State<SdkToggleGroup> {
               toggled: c.pressed(item.value),
               onTap: fieldsetDisabled || c.disabled || item.disabled
                   ? null
-                  : () => press(item.value, ChangeSource.virtual),
+                  : () => press(item, ChangeSource.virtual),
               enabled: !fieldsetDisabled && !c.disabled && !item.disabled,
               child: Focus(
                 focusNode: nodes.putIfAbsent(item.value, FocusNode.new),
@@ -119,7 +126,7 @@ class _Group extends State<SdkToggleGroup> {
                   if (e.logicalKey == LogicalKeyboardKey.space ||
                       e.logicalKey == LogicalKeyboardKey.enter) {
                     if (e is KeyDownEvent)
-                      press(item.value, ChangeSource.keyboard, e);
+                      press(item, ChangeSource.keyboard, e);
                     return KeyEventResult.handled;
                   }
                   final key = {
@@ -150,14 +157,11 @@ class _Group extends State<SdkToggleGroup> {
                   excludeFromSemantics: true,
                   onTapUp: fieldsetDisabled || c.disabled || item.disabled
                       ? null
-                      : (details) {
-                          nodes[item.value]?.requestFocus();
-                          press(
-                            item.value,
-                            activationSource(details.kind),
-                            details,
-                          );
-                        },
+                      : (details) => press(
+                          item,
+                          activationSource(details.kind),
+                          details,
+                        ),
                   child:
                       widget.builder?.call(item, c.pressed(item.value)) ??
                       Text(item.label),

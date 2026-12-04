@@ -1,9 +1,46 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('a semantic press claims the tab stop before a vetoed change', (
+    tester,
+  ) async {
+    String? activeDuringChange;
+    late final ToggleGroupController controller;
+    controller = ToggleGroupController(
+      const [
+        ToggleItem('bold', 'Bold'),
+        ToggleItem('italic', 'Italic'),
+        ToggleItem('locked', 'Locked', disabled: true),
+      ],
+      onChange: (change) {
+        activeDuringChange = controller.active;
+        change.cancel();
+      },
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: SdkToggleGroup(label: 'Format', controller: controller),
+      ),
+    );
+    controller.focus('bold');
+    await tester.pumpAndSettle();
+    final node = tester.getSemantics(find.text('Italic'));
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(activeDuringChange, 'italic');
+    expect(controller.value, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(controller.active, 'locked');
+  });
+
   testWidgets(
     'fieldset blocks Toggle Group controller and observed presses until release',
     (tester) async {

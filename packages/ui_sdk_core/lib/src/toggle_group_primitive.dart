@@ -3,10 +3,64 @@ part of 'toggle_group.dart';
 enum ToggleGroupOrientation { horizontal, vertical }
 
 class ToggleGroupOptions {
-  const ToggleGroupOptions({required this.controller, this.disabled = false});
+  const ToggleGroupOptions({
+    required ToggleGroupController this.controller,
+    this.disabled = false,
+  }) : value = null,
+       defaultValue = const [],
+       multiple = false,
+       deselectable = true,
+       orientation = ToggleGroupOrientation.horizontal,
+       loop = true,
+       onValueChange = null;
 
-  final ToggleGroupController controller;
-  final bool disabled;
+  /// Creates an independent group for each mount. Supplying [value] gives
+  /// ownership of the selection to the caller.
+  const ToggleGroupOptions.declarative({
+    this.value,
+    this.defaultValue = const [],
+    this.multiple = false,
+    this.deselectable = true,
+    this.disabled = false,
+    this.loop = true,
+    this.orientation = ToggleGroupOrientation.horizontal,
+    this.onValueChange,
+  }) : controller = null;
+
+  final ToggleGroupController? controller;
+  final List<String>? value;
+  final List<String> defaultValue;
+  final bool multiple, deselectable, disabled, loop;
+  final ToggleGroupOrientation orientation;
+  final void Function(ToggleGroupChange)? onValueChange;
+}
+
+/// A toggle's membership lasts until its owner removes it. Rebuilding the
+/// toggle can update its label, disabled state, and change callback.
+class ToggleGroupItemBinding {
+  ToggleGroupItemBinding._(this._owner, this._item, this._focus);
+  ToggleGroupApi? _owner;
+  ToggleItem _item;
+  final void Function()? _focus;
+  void update(ToggleItem item) {
+    final owner = _owner;
+    if (owner == null) return;
+    if (item.value != _item.value)
+      throw ArgumentError('A mounted toggle keeps its value.');
+    final changed =
+        item.label != _item.label || item.disabled != _item.disabled;
+    _item = item;
+    if (changed) owner.controller._refreshMembers();
+  }
+
+  void dispose() {
+    final owner = _owner;
+    if (owner == null) return;
+    _owner = null;
+    owner._members.remove(this);
+    owner.controller._members.remove(this);
+    owner.controller._refreshMembers();
+  }
 }
 
 typedef ToggleGroupState = ({
@@ -19,9 +73,18 @@ typedef ToggleGroupParts = ({PrimitiveSlot<void, ToggleGroupState> group});
 
 class ToggleGroupApi {
   ToggleGroupApi._(this._context) {
-    ToggleGroupController? bound;
+    ToggleGroupOptions? previous;
     void Function()? detachForm;
+    var request = 0;
     void sync() {
+      if (request != controller.roving.focusRequest) {
+        request = controller.roving.focusRequest;
+        _members
+            .where((member) => member._item.value == controller.active)
+            .lastOrNull
+            ?._focus
+            ?.call();
+      }
       if (!controller._sameValue(_context.state)) {
         _context.setState(controller.value);
       } else {
@@ -30,27 +93,76 @@ class ToggleGroupApi {
     }
 
     void unbind() {
-      bound?.removeListener(sync);
+      controller.removeListener(sync);
       detachForm?.call();
+      controller._members.removeAll(_members);
+      if (_members.isNotEmpty) controller._refreshMembers();
+      if (previous?.controller == null) controller.dispose();
     }
 
     void bind(ToggleGroupOptions options) {
-      if (!identical(bound, options.controller)) {
-        unbind();
-        bound = options.controller;
+      final old = previous;
+      if (old == null || !identical(old.controller, options.controller)) {
+        if (old != null) unbind();
+        _controller =
+            options.controller ??
+            ToggleGroupController._(
+              const [],
+              options,
+              options.value ?? options.defaultValue,
+              false,
+              ownerValue: true,
+            );
+        request = controller.roving.focusRequest;
+        controller._members.addAll(_members);
+        if (_members.isNotEmpty) controller._refreshMembers();
         detachForm = controller.bindFormDisabled(() => disabled);
         controller.addListener(sync);
+      } else if (options.controller == null) {
+        controller._settings = options;
+        if (old.disabled != options.disabled) controller._refreshMembers();
+        final next = options.value;
+        if (next != null && !controller._sameValue(next)) {
+          controller._request.sync(() {
+            controller._value = List.unmodifiable(next);
+            controller._preferSelected();
+            controller.notifyListeners();
+          });
+        }
       }
+      previous = options;
       sync();
     }
 
     bind(_context.options);
     _context.onOptions(bind);
-    _context.onDispose(unbind);
+    _context.onDispose(() {
+      unbind();
+      for (final member in _members) {
+        member._owner = null;
+      }
+      _members.clear();
+    });
   }
 
   final PrimitiveContext<ToggleGroupOptions, List<String>> _context;
-  ToggleGroupController get controller => _context.options.controller;
+  late ToggleGroupController _controller;
+  ToggleGroupController get controller => _controller;
+  final _members = <ToggleGroupItemBinding>{};
+
+  ToggleGroupItemBinding registerItem(
+    ToggleItem item, {
+    void Function()? focus,
+  }) {
+    if (!_context.mounted) throw StateError('The toggle group is disposed.');
+    if (item.value.isEmpty) throw ArgumentError.value(item.value, 'value');
+    final binding = ToggleGroupItemBinding._(this, item, focus);
+    _members.add(binding);
+    controller._members.add(binding);
+    controller._refreshMembers();
+    return binding;
+  }
+
   bool get disabled =>
       _context.options.disabled || controller.disabled || _context.formDisabled;
   List<String> get value => _context.state;
@@ -85,7 +197,9 @@ final toggleGroupPrimitive =
     >(
       name: 'toggle-group',
       schema: primitiveSchemas['toggleGroup']!,
-      initial: (options) => options.controller.value,
+      initial: (options) =>
+          options.controller?.value ??
+          List.unmodifiable(options.value ?? options.defaultValue),
       api: ToggleGroupApi._,
       observedKey: 'value',
       restore: (api, value) =>
@@ -99,7 +213,7 @@ final toggleGroupPrimitive =
           disabled: api.disabled || item.disabled,
         ),
       ),
-      secretOptions: (options) => options.controller.secret,
+      secretOptions: (options) => options.controller?.secret == true,
       canReplaceSecretSelection: (api) =>
           !api.controller.items.any((item) => item.disabled),
       parts: (context, api) => (

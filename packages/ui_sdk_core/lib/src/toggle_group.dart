@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'agent_string_list.dart';
 import 'change_request.dart';
 import 'change_source.dart';
@@ -37,31 +39,81 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
   ToggleGroupController(
     Iterable<ToggleItem> items, {
     Iterable<String> initial = const [],
-    this.multiple = false,
-    this.deselectable = true,
-    this.disabled = false,
-    this.secret = false,
-    this.controlled = false,
+    bool multiple = false,
+    bool deselectable = true,
+    bool disabled = false,
+    bool secret = false,
+    bool controlled = false,
     bool vertical = false,
     bool loop = true,
-    this.onChange,
-  }) : items = List.unmodifiable(items) {
-    roving = ToolbarController(
-      this.items.map(
-        (i) => ToolbarItem.button(i.value, i.label, disabled: i.disabled),
-      ),
-      vertical: vertical,
-      loop: loop,
-      disabled: disabled,
-    );
-    _value = _ordered(initial);
+    void Function(ToggleGroupChange)? onChange,
+  }) : this._(
+         List.unmodifiable(items),
+         ToggleGroupOptions.declarative(
+           value: controlled ? const [] : null,
+           multiple: multiple,
+           deselectable: deselectable,
+           disabled: disabled,
+           orientation: vertical
+               ? ToggleGroupOrientation.vertical
+               : ToggleGroupOrientation.horizontal,
+           loop: loop,
+           onValueChange: onChange,
+         ),
+         initial,
+         secret,
+       );
+
+  ToggleGroupController._(
+    this._declared,
+    this._settings,
+    Iterable<String> initial,
+    this.secret, {
+    bool ownerValue = false,
+  }) {
+    roving = _ToggleGroupRoving(this);
+    _value = ownerValue ? List.unmodifiable(initial) : _ordered(initial);
     _preferSelected();
     roving.addListener(notifyListeners);
   }
-  final List<ToggleItem> items;
-  final bool multiple, deselectable, disabled, controlled, secret;
+
+  final List<ToggleItem> _declared;
+  final _members = <ToggleGroupItemBinding>{};
+  List<ToggleItem> get items {
+    if (_members.isEmpty) return _declared;
+    return List.unmodifiable(
+      {
+        for (final item in _declared) item.value: item,
+        for (final member in _members) member._item.value: member._item,
+      }.values,
+    );
+  }
+
+  Iterable<ToolbarItem> get _toolbarItems => items.map(
+    (item) =>
+        ToolbarItem.button(item.value, item.label, disabled: item.disabled),
+  );
+
+  bool _refreshPending = false;
+  void _refreshMembers() {
+    if (_refreshPending) return;
+    _refreshPending = true;
+    // Children register while their renderer is building the group.
+    scheduleMicrotask(() {
+      _refreshPending = false;
+      roving.replaceParts(_toolbarItems);
+      _preferSelected();
+    });
+  }
+
+  ToggleGroupOptions _settings;
+  bool get multiple => _settings.multiple;
+  bool get deselectable => _settings.deselectable;
+  bool get disabled => _settings.disabled;
+  bool get controlled => _settings.value != null;
+  void Function(ToggleGroupChange)? get onChange => _settings.onValueChange;
+  final bool secret;
   late final ToolbarController roving;
-  final void Function(ToggleGroupChange)? onChange;
   late List<String> _value;
   List<String> get value => _value;
   String? get active => roving.active;
@@ -336,4 +388,16 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
   bool press(String key, {Object? event}) =>
       setPressed(key, !pressed(key), reason: PressReason.press, event: event);
   void dispose() => roving.removeListener(notifyListeners);
+}
+
+class _ToggleGroupRoving extends ToolbarController {
+  _ToggleGroupRoving(this.group) : super(group._toolbarItems);
+  final ToggleGroupController group;
+  @override
+  bool get vertical =>
+      group._settings.orientation == ToggleGroupOrientation.vertical;
+  @override
+  bool get loop => group._settings.loop;
+  @override
+  bool get disabled => group.disabled;
 }

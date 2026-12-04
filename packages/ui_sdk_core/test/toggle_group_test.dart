@@ -2,6 +2,106 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'declarative groups keep live registrations, late values, and focus across options',
+    () async {
+      final instance = toggleGroupPrimitive.create(
+        const ToggleGroupOptions.declarative(
+          defaultValue: ['b'],
+          multiple: true,
+        ),
+      );
+      final api = instance.api;
+      final controller = api.controller;
+      final focused = <String>[];
+      final a = api.registerItem(
+        const ToggleItem('a', 'Align'),
+        focus: () => focused.add('a'),
+      );
+      final b = api.registerItem(
+        const ToggleItem('b', 'Bold'),
+        focus: () => focused.add('b'),
+      );
+      await Future<void>.value();
+      expect(controller.active, 'b');
+      api.focus();
+      expect(focused, ['b']);
+      expect(api.toggle('a'), true);
+      expect(api.value, ['a', 'b']);
+      b.dispose();
+      await Future<void>.value();
+      expect(controller.items.map((i) => i.value), ['a']);
+      expect(api.value, ['a', 'b']);
+      final changed = <List<String>>[];
+      instance.updateOptions(
+        ToggleGroupOptions.declarative(
+          value: ['b'],
+          loop: false,
+          orientation: ToggleGroupOrientation.vertical,
+          onValueChange: (c) => changed.add(c.value),
+        ),
+      );
+      expect(api.controller, same(controller));
+      expect(api.value, ['b']);
+      a.update(const ToggleItem('a', 'New label', disabled: true));
+      expect(api.toggle('a'), false);
+      a.update(const ToggleItem('a', 'New label'));
+      expect(api.toggle('a'), true);
+      expect(changed, [
+        ['a'],
+      ]);
+      expect(api.value, ['b']);
+      api.registerItem(
+        const ToggleItem('b', 'Bold'),
+        focus: () => focused.add('b'),
+      );
+      await Future<void>.value();
+      expect(controller.roving.key('a', 'ArrowRight'), false);
+      expect(controller.roving.key('b', 'ArrowDown'), true);
+      expect(focused, ['b']);
+      expect(controller.roving.key('b', 'ArrowUp'), true);
+      expect(focused, ['b', 'a']);
+      final external = ToggleGroupController([]);
+      instance.updateOptions(ToggleGroupOptions(controller: external));
+      await Future<void>.value();
+      expect(controller.items, isEmpty);
+      expect(external.items.map((i) => i.value), ['a', 'b']);
+      instance.dispose();
+      expect(external.items, isEmpty);
+      a.dispose();
+    },
+  );
+
+  test(
+    'a controlled group accepts owner order and discards a vetoed synchronous echo',
+    () {
+      late PrimitiveInstance<
+        ToggleGroupOptions,
+        List<String>,
+        ToggleGroupApi,
+        ToggleGroupParts
+      >
+      instance;
+      bool veto = true;
+      ToggleGroupOptions options(List<String> value) =>
+          ToggleGroupOptions.declarative(
+            value: value,
+            onValueChange: (change) {
+              instance.updateOptions(options(change.value));
+              if (veto) change.cancel();
+            },
+          );
+      instance = toggleGroupPrimitive.create(options(['later', 'first']));
+      addTearDown(instance.dispose);
+      expect(instance.api.value, ['later', 'first']);
+      expect(instance.api.setValue(['other', 'first']), false);
+      expect(instance.api.value, ['later', 'first']);
+      veto = false;
+      expect(instance.api.setValue(['other', 'first']), true);
+      expect(instance.api.value, ['other']);
+    },
+  );
+
   test('typed group follows replacement, fieldset state and disposal', () {
     final a = ToggleGroupController(
       const [ToggleItem('a', 'Align')],

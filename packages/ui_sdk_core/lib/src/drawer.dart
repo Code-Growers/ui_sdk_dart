@@ -318,9 +318,19 @@ class DrawerController<P, R> extends DialogController<P, R> {
     double time, {
     bool mouse = false,
     bool rtl = false,
+    double? visibleExtent,
   }) {
     if (!isOpen || dragging || _handle != null) return null;
-    return _handle = DrawerHandleDrag._(this, x, y, time, mouse, rtl);
+    final handle = DrawerHandleDrag._(this, x, y, time, mouse, rtl);
+    _handle = handle;
+    if (_motion != null &&
+        visibleExtent != null &&
+        visibleExtent.isFinite &&
+        (extent - visibleExtent).abs() > .5) {
+      handle._last = handle._origin;
+      _startDrag(visibleExtent);
+    }
+    return handle;
   }
 
   void startDrag() {
@@ -328,12 +338,24 @@ class DrawerController<P, R> extends DialogController<P, R> {
     _startDrag();
   }
 
-  void _startDrag() {
-    if (isOpen) {
-      _motion = null;
-      _drag = extent;
-      notifyListeners();
+  void _startDrag([double? shown]) {
+    if (!isOpen) return;
+    var at = shown ?? extent;
+    if (shown != null) {
+      final snaps = ordered,
+          high = resolve(snaps.last),
+          low = resolve(snaps.first);
+      double travel(double displacement) => rubberBandInverse(
+        displacement,
+        physics.rubberBandDimension ?? viewport,
+        coefficient: physics.rubberBandCoefficient,
+      );
+      if (shown > high) at = high + travel(shown - high);
+      if (!dismissible && shown < low) at = low - travel(low - shown);
     }
+    _motion = null;
+    _drag = at;
+    notifyListeners();
   }
 
   void dragBy(double delta, {bool rtl = false}) {

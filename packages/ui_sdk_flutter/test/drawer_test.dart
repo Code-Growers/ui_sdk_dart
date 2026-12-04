@@ -152,6 +152,50 @@ void main() {
       expect(c.extent, 100);
     },
   );
+  testWidgets('grabbing a settling drawer starts from its rendered extent', (
+    tester,
+  ) async {
+    final c = DrawerController<void, void>(
+      points: const [DrawerSnap.pixels(120), DrawerSnap.pixels(300)],
+    );
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff333333),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => SdkDrawer<void, void>(
+            title: 'Logs',
+            trigger: 'Open',
+            controller: c,
+            content: (_) => const Text('Ready'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final handle = find.text('Resize drawer');
+    c.startDrag();
+    c.dragBy(-110);
+    await tester.pumpAndSettle();
+    c.endDrag(cancel: true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final shown = tester
+        .getSize(
+          find
+              .ancestor(of: handle, matching: find.byType(AnimatedContainer))
+              .first,
+        )
+        .height;
+    expect(shown, inExclusiveRange(120, 230));
+    final gesture = await tester.startGesture(tester.getCenter(handle));
+    expect(c.dragging, true);
+    expect(c.extent, closeTo(shown, .01));
+    await gesture.moveBy(const Offset(0, -1));
+    expect(c.extent, closeTo(shown + 1, .01));
+    await gesture.cancel();
+    await tester.pumpAndSettle();
+  });
   testWidgets(
     'dragging the drawer handle changes snaps and close settles the route',
     (tester) async {

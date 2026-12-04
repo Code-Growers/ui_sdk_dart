@@ -72,6 +72,34 @@ void main() {
       expect(c.snap, low);
     },
   );
+  test(
+    'a moving drawer can be caught at its shown size, including inside the band',
+    () {
+      const low = DrawerSnap.pixels(100), high = DrawerSnap.pixels(200);
+      final c = DrawerController<void, void>(points: [low, high], initial: high)
+        ..measure(500, 500)
+        ..open()
+        ..startDrag()
+        ..dragBy(-50)
+        ..endDrag();
+      expect(c.motion, isNotNull);
+      final caught = c.beginHandleDrag(0, 100, 10, visibleExtent: 210)!;
+      expect(c.extent, closeTo(210, 1e-8));
+      expect(c.dragging, true);
+      final travel = rubberBandInverse(10, 24, coefficient: 1.9);
+      caught.move(0, 101, 20);
+      expect(
+        c.extent,
+        closeTo(200 + rubberBand(travel - 1, 24, coefficient: 1.9), 1e-8),
+      );
+      caught.finish(time: 30, cancelled: true);
+      final resting = c.beginHandleDrag(0, 100, 40, visibleExtent: 200)!;
+      expect(c.dragging, false);
+      expect(resting.move(0, 101, 45), false);
+      resting.finish(time: 50);
+    },
+  );
+
   test('owner acknowledgements wait for the request to be accepted', () {
     const lower = DrawerSnap.fraction(.25), upper = DrawerSnap.fraction(.75);
     var veto = true;

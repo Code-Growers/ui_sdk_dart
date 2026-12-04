@@ -61,6 +61,60 @@ void main() {
       }
     },
   );
+  testClient(
+    'pointer down catches the drawer at the current CSS transition height',
+    (tester) async {
+      final c = DrawerController<void, void>(
+        points: const [DrawerSnap.pixels(120), DrawerSnap.pixels(300)],
+      );
+      tester.pumpComponent(
+        SdkDrawer<void, void>(
+          id: 'logs',
+          title: 'Logs',
+          trigger: 'Open logs',
+          driver: DrawerDriver.pointer,
+          controller: c,
+          content: (_) => div([]),
+        ),
+      );
+      await pumpEventQueue();
+      c.open();
+      await pumpEventQueue();
+      final panel = web.document.getElementById('logs')!;
+      c.startDrag();
+      c.dragBy(-110);
+      await pumpEventQueue();
+      expect(panel.getBoundingClientRect().height, closeTo(230, 1));
+      c.endDrag(cancel: true);
+      await pumpEventQueue();
+      final spring = panel.getAnimations().toDart.single;
+      spring.pause();
+      spring.currentTime = 50.toJS;
+      final shown = panel.getBoundingClientRect().height;
+      expect(shown, inExclusiveRange(120, 230));
+      final handle = panel.querySelector('[data-slot=drawer-handle]')!;
+      void send(String type, int y) => handle.dispatchEvent(
+        web.PointerEvent(
+          type,
+          web.PointerEventInit(
+            bubbles: true,
+            pointerType: 'mouse',
+            pointerId: 2,
+            button: 0,
+            buttons: 1,
+            clientY: y,
+          ),
+        ),
+      );
+      send('pointerdown', 100);
+      expect(c.dragging, true);
+      expect(c.extent, closeTo(shown, 1));
+      send('pointermove', 99);
+      expect(c.extent, closeTo(shown + 1, 1));
+      send('pointercancel', 99);
+      expect(c.extent, 120);
+    },
+  );
   for (final popover in [false, true]) {
     testClient(
       'an outside field keeps focus when a nonmodal popup closes (popover=$popover)',

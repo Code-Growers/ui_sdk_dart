@@ -364,10 +364,16 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
                 if (scrollSnap) return;
                 final e = event as web.PointerEvent;
                 handleSession.start(e, () {
+                  final bounds = c.motion == null
+                      ? null
+                      : (e.currentTarget as web.Element)
+                            .closest('[data-slot="drawer-content"]')
+                            ?.getBoundingClientRect();
                   handleDrag = c.beginHandleDrag(
                     e.viewportX,
                     e.viewportY,
                     e.timeStamp,
+                    visibleExtent: c.vertical ? bounds?.height : bounds?.width,
                     mouse: e.pointerType == 'mouse',
                     rtl: rtl,
                   );

@@ -98,7 +98,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
     super.dispose();
   }
 
-  final bodyKey = GlobalKey();
+  final bodyKey = GlobalKey(), panelKey = GlobalKey();
   void measureBody() {
     if (!mounted ||
         !c.isOpen ||
@@ -169,10 +169,14 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
             child: DirectDragSurface(
               escapeAfterThreshold: true,
               start: (event) {
+                final size = c.motion == null
+                    ? null
+                    : panelKey.currentContext?.size;
                 handleDrag = c.beginHandleDrag(
                   event.position.dx,
                   event.position.dy,
                   event.timeStamp.inMicroseconds / 1000,
+                  visibleExtent: c.vertical ? size?.height : size?.width,
                   mouse: event.kind == PointerDeviceKind.mouse,
                   rtl: rtl,
                 );
@@ -226,6 +230,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
               !c.dragging &&
               !MediaQuery.disableAnimationsOf(context);
           return AnimatedContainer(
+            key: panelKey,
             duration: animated ? motion.duration : Duration.zero,
             curve: animated ? _DrawerCurve(motion) : Curves.linear,
             height: c.vertical ? c.extent : double.infinity,

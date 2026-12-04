@@ -4,6 +4,19 @@ import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+Iterable<web.Element> ancestorFieldsets(web.Element control) sync* {
+  for (var el = control.parentElement; el != null; el = el.parentElement) {
+    if (el.tagName == 'FIELDSET') yield el;
+  }
+}
+
+bool disabledByFieldset(web.Element control, Iterable<web.Element> fieldsets) =>
+    fieldsets.any(
+      (set) =>
+          set.hasAttribute('disabled') &&
+          set.querySelector(':scope > legend')?.contains(control) != true,
+    );
+
 /// Mirrors native disabled-fieldset inheritance without treating a control's
 /// own disabled attribute as inherited state.
 mixin FieldsetState<T extends StatefulComponent> on State<T> {
@@ -65,16 +78,9 @@ mixin FieldsetState<T extends StatefulComponent> on State<T> {
     final control = fieldsetControl;
     if (control == null) return;
     refreshLegendName();
-    final ancestors = <web.Element>[];
-    for (var el = control.parentElement; el != null; el = el.parentElement) {
-      if (el.tagName == 'FIELDSET') ancestors.add(el);
-    }
+    final ancestors = ancestorFieldsets(control).toList();
     void check() {
-      final disabled = ancestors.any(
-        (set) =>
-            set.hasAttribute('disabled') &&
-            set.querySelector(':scope > legend')?.contains(control) != true,
-      );
+      final disabled = disabledByFieldset(control, ancestors);
       if (mounted && fieldsetDisabled != disabled) {
         setState(() => fieldsetDisabled = disabled);
         onFieldsetDisabledChanged(disabled);

@@ -25,6 +25,96 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'custom Accordion follows the fieldsets around its portalled root',
+    (tester) async {
+      final sections = AccordionController(['a'], multiple: true);
+      late AccordionParts parts;
+      Component tag(String name, String id, List<Component> children) =>
+          Component.element(tag: name, id: id, children: children);
+      tester.pumpComponent(
+        tag('main', 'form-layout', [
+          tag('fieldset', 'outer-set', [
+            tag('legend', 'outer-legend', []),
+            tag('fieldset', 'inner-set', [
+              tag('legend', 'first-legend', []),
+              tag('legend', 'second-legend', [tag('div', 'destination', [])]),
+            ]),
+          ]),
+          SdkPrimitive(
+            definition: accordionPrimitive,
+            options: AccordionOptions(controller: sections),
+            builder: (instance) {
+              parts = instance.parts;
+              final trigger = parts.trigger.resolve(
+                const AccordionTriggerProps('a'),
+              );
+              return tag('aside', 'host', [
+                SdkPortal(
+                  container: '#destination',
+                  child: SdkDomPart(
+                    slot: 'root',
+                    tag: 'section',
+                    attributes: {
+                      'aria-disabled': '${parts.root.resolve(null).disabled}',
+                    },
+                    children: [
+                      SdkDomPart(
+                        slot: 'trigger',
+                        tag: 'div',
+                        id: 'authored-press',
+                        attributes: {
+                          'role': 'button',
+                          'aria-disabled': '${trigger.disabled}',
+                        },
+                        events: {'click': (event) => trigger.press(event)},
+                      ),
+                    ],
+                  ),
+                ),
+              ]);
+            },
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      web.HTMLElement node(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      final press = node('authored-press');
+      node('inner-set').setAttribute('disabled', '');
+      await pumpEventQueue();
+      expect(press.getAttribute('aria-disabled'), 'true');
+      expect(press.parentElement!.getAttribute('aria-disabled'), 'true');
+      expect(parts.item.resolve('a').disabled, true);
+      expect(parts.header.resolve('a').disabled, true);
+      final panel = parts.panel.resolve(const AccordionPanelProps('a'));
+      expect(panel.disabled, true);
+      press.click();
+      expect(sections.value, isEmpty);
+      expect(sections.openAll(), false);
+      expect(panel.reveal(), true);
+      expect(sections.closeAll(), false);
+      node('inner-set')
+          .insertBefore(node('second-legend'), node('first-legend'));
+      await pumpEventQueue();
+      expect(press.getAttribute('aria-disabled'), 'false');
+      press.click();
+      expect(sections.value, isEmpty);
+      node('outer-set').setAttribute('disabled', '');
+      await pumpEventQueue();
+      expect(sections.openAll(), false);
+      node('outer-legend').appendChild(node('inner-set'));
+      await pumpEventQueue();
+      expect(sections.openAll(), true);
+      node('inner-set').appendChild(node('destination'));
+      await pumpEventQueue();
+      expect(sections.closeAll(), false);
+      node('inner-set').removeAttribute('disabled');
+      await pumpEventQueue();
+      expect(sections.closeAll(), true);
+    },
+  );
+
+  testClient(
     'custom item indexes and bulk opening follow DOM moves across portals',
     (tester) async {
       final controller = AccordionController(['unmounted'], multiple: true);

@@ -48,21 +48,33 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       }
 
       final root = (context as Element).slot.target?.renderObject.node;
-      observer.disconnect();
-      if (root != null) {
-        observer.observe(
-          root,
-          web.MutationObserverInit(childList: true, subtree: true),
-        );
-        watchParents(root.parentNode);
-      }
+      final boundRoot =
+          elements(owner, 'root').firstOrNull?.el ??
+          (root != null && root.isA<web.Element>()
+              ? root as web.Element
+              : null);
+      final fieldsets = boundRoot == null
+          ? <web.Element>{}
+          : ancestorFieldsets(boundRoot).toSet();
+      if (boundRoot != null) watchParents(boundRoot.parentNode);
+      watchParents(root);
       for (final entry in entries) {
         watchParents(entry.el.parentNode);
       }
-      parents.remove(root);
+      observer.disconnect();
       for (final parent in parents) {
-        observer.observe(parent, web.MutationObserverInit(childList: true));
+        final options = web.MutationObserverInit(
+          childList: true,
+          subtree: parent == root,
+        );
+        if (fieldsets.contains(parent)) {
+          options.attributeFilter = ['disabled'.toJS].toJS;
+        }
+        observer.observe(parent, options);
       }
+      api.setFormDisabled(
+        boundRoot != null && disabledByFieldset(boundRoot, fieldsets),
+      );
       if (next.length == order.length &&
           next.indexed.every((entry) => order[entry.$1] == entry.$2))
         return;

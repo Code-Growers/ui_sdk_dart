@@ -335,13 +335,28 @@ class AccordionController with ControllerNotifications {
     };
   }
 
+  final _formDisabledReaders = <Object, bool Function()>{};
+
+  /// Supplies a mounted view's inherited disabled state for bulk commands.
+  /// A shared controller can still operate through any enabled view.
+  void Function() bindFormDisabled(bool Function() read) {
+    final binding = Object();
+    _formDisabledReaders[binding] = read;
+    return () => _formDisabledReaders.remove(binding);
+  }
+
+  bool get _bulkDisabled =>
+      disabled ||
+      (_formDisabledReaders.isNotEmpty &&
+          _formDisabledReaders.values.every((read) => read()));
+
   bool _openAll(
     Iterable<String> enabled, {
     AccordionReason reason = AccordionReason.imperative,
     Object? event,
   }) =>
       multiple &&
-      !disabled &&
+      !_bulkDisabled &&
       setValue({...value, ...enabled}, reason: reason, event: event);
   bool openAll({
     AccordionReason reason = AccordionReason.imperative,
@@ -356,7 +371,7 @@ class AccordionController with ControllerNotifications {
     AccordionReason reason = AccordionReason.imperative,
     Object? event,
   }) =>
-      !disabled &&
+      !_bulkDisabled &&
       (multiple || collapsible) &&
       setValue(value.where(keep), reason: reason, event: event);
   bool closeAll({

@@ -7,6 +7,7 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 import 'dom_part.dart';
+import 'fieldset_state.dart' show ancestorFieldsets, disabledByFieldset;
 import 'dom_tree.dart' show DomObservationPosition, composedClosest;
 import 'observation_names.dart'
     show

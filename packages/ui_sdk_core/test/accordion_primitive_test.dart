@@ -3,6 +3,26 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'shared controllers honor mounted fieldsets and release them on replacement',
+    () {
+      final c = AccordionController(['a'], multiple: true);
+      final first = accordionPrimitive.create(AccordionOptions(controller: c));
+      final other = accordionPrimitive.create(AccordionOptions(controller: c));
+      first.api.setFormDisabled(true);
+      expect(first.api.openAll(), false);
+      expect(other.api.openAll(), true);
+      other.dispose();
+      expect(c.closeAll(), false);
+      final replacement = AccordionController(['b'], multiple: true);
+      first.updateOptions(AccordionOptions(controller: replacement));
+      expect(c.closeAll(), true);
+      expect(replacement.openAll(), false);
+      first.dispose();
+      expect(replacement.openAll(), true);
+    },
+  );
+
+  test(
     'primitive commands follow controller replacement, causes and disposal',
     () {
       final event = Object();

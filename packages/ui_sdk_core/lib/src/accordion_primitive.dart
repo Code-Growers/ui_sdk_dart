@@ -159,9 +159,11 @@ typedef AccordionParts = ({
 class AccordionApi {
   AccordionApi._(this._context) {
     void Function()? detach;
+    void Function()? detachForm;
     AccordionOptions? previous;
     void unbind() {
       detach?.call();
+      detachForm?.call();
       _controller._itemSources.remove(_items);
       if (_items.isNotEmpty) _controller._itemsChanged();
     }
@@ -173,6 +175,7 @@ class AccordionApi {
         if (old != null) unbind();
         _controller =
             options.controller ?? _OwnedAccordionController(this, options);
+        detachForm = controller.bindFormDisabled(() => _disabled);
         _controller._itemSources.add(_items);
         if (_items.isNotEmpty) _controller._itemsChanged();
         detach = _context.listenTo(controller, _sync);
@@ -289,7 +292,16 @@ class AccordionApi {
     return binding;
   }
 
-  bool get _disabled => _context.options.disabled || controller.disabled;
+  bool _formDisabled = false;
+  bool get _disabled =>
+      _formDisabled || _context.options.disabled || controller.disabled;
+
+  /// Updates the inherited state of the rendered root when its fieldset changes.
+  void setFormDisabled(bool disabled) {
+    if (!_context.mounted || _formDisabled == disabled) return;
+    _formDisabled = disabled;
+    _context.notifyListeners();
+  }
 
   void _sync() {
     final next = controller.value;
@@ -308,7 +320,7 @@ class AccordionApi {
 
   AccordionItemState _item(String key) => (
     open: controller.isOpen(key),
-    disabled: _context.options.disabled || controller.isDisabled(key),
+    disabled: _disabled || controller.isDisabled(key),
     index: controller._orderedItems.toList().indexOf(key),
   );
 

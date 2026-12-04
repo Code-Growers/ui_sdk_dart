@@ -148,7 +148,9 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     final reset = ((web.Event e) {
       final form = input()?.form;
       if (form == null || e.target != form) return;
-      scheduleMicrotask(() {
+      // A reset button fires this before the fields reset, and microtasks
+      // run in between. Restore once the browser has reset them.
+      Timer.run(() {
         if (!owner.mounted) return;
         if (!e.defaultPrevented) api.reset();
         native();
@@ -200,7 +202,9 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
           ? (first as web.HTMLInputElement).form
           : null;
       if (form == null || e.target != form) return;
-      scheduleMicrotask(() {
+      // A reset button fires this before the fields reset, and microtasks
+      // run in between. Restore once the browser has reset them.
+      Timer.run(() {
         if (!owner.mounted) return;
         if (!e.defaultPrevented) api.reset();
         native();
@@ -268,7 +272,9 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     final reset = ((web.Event e) {
       final form = input('input')?.form ?? input('thumb-input', 0)?.form;
       if (form == null || e.target != form) return;
-      scheduleMicrotask(() {
+      // A reset button fires this before the fields reset, and microtasks
+      // run in between. Restore once the browser has reset them.
+      Timer.run(() {
         if (!owner.mounted) return;
         if (!e.defaultPrevented) api.reset();
         native();
@@ -330,7 +336,9 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       final group = elements(owner, 'group').firstOrNull?.el;
       final form = input()?.form ?? group?.closest('form');
       if (form == null || e.target != form) return;
-      scheduleMicrotask(() {
+      // A reset button fires this before the fields reset, and microtasks
+      // run in between. Restore once the browser has reset them.
+      Timer.run(() {
         if (!owner.mounted) return;
         if (!e.defaultPrevented) api.reset();
         native();
@@ -392,7 +400,9 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     final reset = ((web.Event e) {
       final form = inputs().firstOrNull?.form;
       if (form == null || e.target != form) return;
-      scheduleMicrotask(() {
+      // A reset button fires this before the fields reset, and microtasks
+      // run in between. Restore once the browser has reset them.
+      Timer.run(() {
         if (!owner.mounted) return;
         if (!e.defaultPrevented) api.reset();
         native();

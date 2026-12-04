@@ -8,6 +8,56 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'agent navigation panels follow live trigger order, names and availability',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final menu = NavigationMenuController(const [
+        NavigationItem('first', 'First'),
+        NavigationItem('second', 'Second'),
+        NavigationItem('plain', 'Pricing', href: '#pricing'),
+        NavigationItem('third', 'Third'),
+      ]);
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkNavigationMenu(
+            id: 'links',
+            label: 'Main',
+            controller: menu,
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      final first = web.document.getElementById('links-first')!;
+      final second = web.document.getElementById('links-second')!;
+      final third = web.document.getElementById('links-third')!;
+      final list = first.parentElement!.parentElement!;
+      list.insertBefore(third.parentElement!, first.parentElement!);
+      third.setAttribute('aria-label', 'Überblick');
+      second.setAttribute('aria-disabled', 'true');
+      AgentComponent query() => registry.query(within: 'Main').single;
+      Future<AgentStatus> open(Object? target) async => (await registry.act([
+        AgentStep('Main', 'setValue', [target]),
+      ])).status;
+      expect(query().items.map((i) => i.value), ['third', 'first', 'second']);
+      expect(query().items.first.label, 'Überblick');
+      expect(query().items.last.disabled, true);
+      expect(await open('second'), AgentStatus.refused);
+      expect(await open('Pricing'), AgentStatus.refused);
+      first.setAttribute('aria-label', 'Überblick');
+      expect(await open('UBERBLICK'), AgentStatus.refused);
+      first.parentElement!.setAttribute('hidden', '');
+      expect(query().items.map((i) => i.value), ['third', 'second']);
+      third.setAttribute('aria-label', 'first');
+      expect(await open('first'), AgentStatus.refused);
+      third.setAttribute('aria-label', 'Überblick');
+      expect(await open('uberblick'), AgentStatus.completed);
+      expect(menu.value, 'third');
+      expect(await open(null), AgentStatus.completed);
+      expect(menu.value, isNull);
+    },
+  );
+  testClient(
     'a portalled navigation viewport preserves logical Tab order and outside dismissal',
     (tester) async {
       final c = NavigationMenuController(const [

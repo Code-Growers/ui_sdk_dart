@@ -23,7 +23,7 @@ This review covers all 60 commits from the catalogue pin at `3fe7192` through `9
 | `01f5485`, `919ea82` | Agent Token Input validates every segment before replacing content. Image Cropper requires finite numeric edges before it applies crop bounds. |
 | `21919d1` | Shortcut hints use Apple modifier order. This landed after dev.3. |
 | `6c7715a` | Rating controller and agent writes validate the score against the star step. Close fractional values resolve to the rendered radio score. |
-| `1b9191a` | Navigation Menu agent queries list panel triggers, resolve their unique labels and refuse plain links or unknown panel values. |
+| `1b9191a` | Navigation Menu queries list visible panel triggers in DOM order. Actions accept an exact panel ID or a unique case- and accent-insensitive trigger label. Hidden or disabled panels and standalone links are excluded from activation. |
 | `87353ee`, `795748d` | A pending current Tree item reveals its ancestors when its data arrives. Controlled expansion requests go through the owner. Dart represents branches with child data, including an empty child list for a lazy branch. |
 | `1c5bbbf` | Tree, Waterfall and Resizable accept an expand or collapse that already has the requested state. Agent calls refuse malformed targets, expansion of leaves, collapse of a fixed panel and unknown panel IDs or indices. Repeated actions skip change callbacks. |
 | `1991657` | Virtualizer batches measured extents and shifts offsets after the earliest changed row. The 100,000-row regression test verifies that measurements make zero additional estimate calls. |

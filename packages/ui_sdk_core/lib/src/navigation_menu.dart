@@ -224,24 +224,37 @@ class NavigationMenuController with ControllerNotifications {
     ObservationRegistry? registry, {
     required String label,
     List<String> Function()? resolveSections,
+    Iterable<AgentItem> Function()? choices,
   }) {
+    Iterable<AgentItem> panels() =>
+        choices?.call() ??
+        [
+          for (final item in items)
+            if (item.href == null)
+              AgentItem(item.id, item.label, disabled: item.disabled),
+        ];
     binding.bind(
       registry,
       this,
       component: 'navigation-menu',
       key: 'value',
-      items: () => [
-        for (final item in items)
-          if (item.href == null)
-            AgentItem(item.id, item.label, disabled: item.disabled),
-      ],
+      items: panels,
       read: () => value,
       label: label,
       resolveSections: resolveSections,
       action: 'setValue',
       normalizeValue: (input) {
-        if (input is! String || item(input) != null) return input;
-        return items.where((i) => i.href == null && i.label == input).singleOrNull?.id ?? input;
+        if (input == null) return null;
+        final panel = input is String
+            ? AgentItem.resolve(panels(), input)
+            : null;
+        if (panel == null ||
+            panel.disabled ||
+            (input is String && panel.value != input && item(input) != null))
+          throw const FormatException(
+            'Expected an available navigation panel.',
+          );
+        return panel.value;
       },
       write: setValue,
       locked: () => false,

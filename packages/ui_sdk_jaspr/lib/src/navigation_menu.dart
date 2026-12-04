@@ -1,4 +1,9 @@
-import 'dom_observation.dart' show nativeObservationSections;
+import 'dom_observation.dart'
+    show
+        nativeObservationSections,
+        visibleObservationChoice,
+        disabledObservationChoice,
+        nativeAccessibleName;
 import 'disclosure_panel.dart';
 import 'portal.dart';
 import 'popup_geometry.dart';
@@ -348,12 +353,37 @@ class _Navigation extends State<SdkNavigationMenu> {
       ],
     ),
   );
+  Iterable<AgentItem> observedPanels() sync* {
+    final root = observationRoot.currentNode;
+    if (root == null) return;
+    final byId = {
+      for (final item in c.items)
+        if (item.href == null) id(item.id): item,
+    };
+    final nodes = root.querySelectorAll('[data-navigation-trigger]');
+    for (var i = 0; i < nodes.length; i++) {
+      final trigger = nodes.item(i) as web.HTMLElement;
+      if (trigger.closest('[data-slot=navigation-menu-root]') != root ||
+          !visibleObservationChoice(trigger))
+        continue;
+      final item = byId.remove(trigger.id);
+      if (item == null) continue;
+      final label = nativeAccessibleName(trigger);
+      yield AgentItem(
+        item.id,
+        label.isEmpty ? item.id : label,
+        disabled: item.disabled || disabledObservationChoice(trigger),
+      );
+    }
+  }
+
   @override
   Component build(BuildContext context) {
     c.bindObservation(
       observation,
       SdkObservationScope.of(context, placement: observation),
       label: component.label,
+      choices: kIsWeb ? observedPanels : null,
       resolveSections: () =>
           nativeObservationSections(observationRoot.currentNode),
     );

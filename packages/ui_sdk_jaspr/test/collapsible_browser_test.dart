@@ -636,6 +636,44 @@ void main() {
       expect(web.document.getElementById('motion'), isNull);
     },
   );
+  testClient(
+    'a controlled panel skips motion when its owner accepts a search on the next render',
+    (tester) async {
+      final completions = <bool>[];
+      final css = web.HTMLStyleElement()
+        ..textContent =
+            '@keyframes slow-open {from{opacity:0}to{opacity:1}} #controlled-match[data-open]{animation:slow-open 30s linear}';
+      web.document.head!.append(css);
+      addTearDown(() => css.remove());
+      bool expanded = false;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (context, setState) => SdkCollapsible(
+            id: 'controlled-match',
+            expanded: expanded,
+            hiddenUntilFound: true,
+            trigger: .text('Details'),
+            content: .text('Needle'),
+            onChange: (change) {
+              context.binding.addPostFrameCallback(() {
+                setState(() => expanded = change.value);
+              });
+            },
+            onOpenChangeComplete: completions.add,
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      final panel =
+          web.document.getElementById('controlled-match') as web.HTMLElement;
+      panel.dispatchEvent(web.Event('beforematch'));
+      await waitUntil(() => panel.hasAttribute('data-open'));
+      await pumpEventQueue();
+      expect(completions, [true]);
+      expect(panel.getAnimations().toDart, isEmpty);
+    },
+  );
+
   testClient('find-in-page and imperative calls reveal a disabled disclosure', (
     tester,
   ) async {

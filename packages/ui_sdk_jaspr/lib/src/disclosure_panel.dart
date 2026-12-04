@@ -8,6 +8,7 @@ export 'presence.dart' show waitForElementMotion, waitForExitMotion;
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart' show PanelOpening;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -24,11 +25,13 @@ class DisclosurePanel extends StatefulComponent {
     this.attributes = const {},
     this.triggerBuilder,
     this.animateOnToggle = false,
+    this.opening,
     this.onReveal,
     this.focusTrigger,
     this.onComplete,
   });
   final String id, slot;
+  final PanelOpening? opening;
   final bool open, keepMounted, hiddenUntilFound, animateOnToggle;
   final Component Function() builder;
 
@@ -125,7 +128,11 @@ class _PanelState extends State<DisclosurePanel> {
     super.didUpdateComponent(old);
     if (old.open == component.open || !kIsWeb) return;
     cancelStartingFrame?.call();
-    showingMatch = component.open && matchPending;
+    showingMatch =
+        component.open &&
+        (component.opening == null
+            ? matchPending
+            : component.opening == PanelOpening.instant);
     stopWatchingInert?.call();
     final panel = node.currentNode;
     motionSize = null;

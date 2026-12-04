@@ -155,6 +155,7 @@ class _Collapsible extends State<SdkCollapsible>
               slot: 'collapsible-panel',
               animateOnToggle: true,
               open: panel.open,
+              opening: panel.opening,
               keepMounted: w.keepMounted,
               hiddenUntilFound: w.hiddenUntilFound,
               attributes: {if (root.disabled) 'data-disabled': ''},

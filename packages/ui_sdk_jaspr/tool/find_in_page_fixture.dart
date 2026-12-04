@@ -10,10 +10,22 @@ void main() {
   final sections = AccordionController(
     ['data', 'other'],
     disabledItems: {'data'},
+    onItemChange: (item, change) {
+      final native = change.event as web.Event;
+      root.setAttribute(
+        'data-accordion-item-cause',
+        '$item:${native.type}:${native.isTrusted}:${change.source.name}',
+      );
+    },
     onChange: (event) {
       root.setAttribute(
         'data-accordion-request',
         '${++accordionRequests}-${event.reason.name}',
+      );
+      final native = event.event as web.Event;
+      root.setAttribute(
+        'data-accordion-cause',
+        '${native.type}:${native.isTrusted}:${event.source.name}',
       );
       if (accordionRequests == 1) event.cancel();
     },

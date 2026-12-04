@@ -56,6 +56,43 @@ void main() {
       expect(locked.toggle('item'), isFalse);
     },
   );
+  test(
+    'item and group callbacks receive the same input on direct and bulk changes',
+    () {
+      final events = <Object?>[];
+      final sources = <ChangeSource>[];
+      final reasons = <AccordionReason>[];
+      final event = Object();
+      final c = AccordionController(
+        ['a', 'b'],
+        multiple: true,
+        onItemChange: (_, change) {
+          events.add(change.event);
+          sources.add(change.source);
+          reasons.add(change.reason);
+        },
+        onChange: (change) {
+          expect(change.source, currentChangeSource);
+          events.add(change.event);
+          sources.add(change.source);
+          reasons.add(change.reason);
+        },
+      );
+      withChangeSource(
+        ChangeSource.keyboard,
+        () => c.openAll(reason: AccordionReason.triggerPress, event: event),
+      );
+      expect(events, [event, event, event]);
+      expect(sources, List.filled(3, ChangeSource.keyboard));
+      expect(reasons, List.filled(3, AccordionReason.triggerPress));
+      withChangeSource(ChangeSource.keyboard, () => c.close('a', event: event));
+      expect(sources.last, ChangeSource.programmatic);
+      withChangeSource(ChangeSource.agent, () => c.closeAll());
+      expect(sources.last, ChangeSource.agent);
+      expect(events.last, isNull);
+      expect(c.value, isEmpty);
+    },
+  );
   test('single expansion can require a section to stay open', () {
     final c = AccordionController(['one', 'two'], collapsible: false);
     expect(c.open('one'), isTrue);

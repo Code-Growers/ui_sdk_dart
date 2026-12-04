@@ -78,13 +78,14 @@ class _AccordionState extends State<SdkAccordion> {
             focusNode: nodes.putIfAbsent(value, FocusNode.new),
             expanded: open,
             focusableWhenDisabled: true,
-            activate:
+            activateWithInput:
                 !disabled &&
                     widget.triggerDisabled?.call(value) != true &&
                     controller.canToggle(value)
-                ? () => controller.toggle(
+                ? (input) => controller.toggle(
                     value,
                     reason: AccordionReason.triggerPress,
+                    event: input.event,
                   )
                 : null,
             child: widget.triggerBuilder(value, open),

@@ -124,8 +124,14 @@ class _AccordionState extends State<SdkAccordion>
             'aria-labelledby': '$stem-trigger',
           },
           focusTrigger: () => focusItem(value, preventScroll: true),
-          onReveal: (_) =>
-              controller.open(value, reason: AccordionReason.findInPage),
+          onReveal: (event) => InputSource.run(
+            event,
+            () => controller.open(
+              value,
+              reason: AccordionReason.findInPage,
+              event: event,
+            ),
+          ),
           onComplete: (open) =>
               component.onItemChangeComplete?.call(value, open),
           triggerBuilder: (present) => div(
@@ -150,9 +156,10 @@ class _AccordionState extends State<SdkAccordion>
                   if (triggerDisabled || !controller.canToggle(value))
                     'aria-disabled': 'true',
                 },
-                press: (_) => controller.toggle(
+                press: (event) => controller.toggle(
                   value,
                   reason: AccordionReason.triggerPress,
+                  event: event,
                 ),
                 child: component.triggerBuilder(value, open),
               ),

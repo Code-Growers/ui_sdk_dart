@@ -34,6 +34,38 @@ void main() {
     },
   );
 
+  testWidgets(
+    'accordion item and group share the gesture that changed the value',
+    (tester) async {
+      AccordionChange<bool>? item;
+      AccordionChange<List<String>>? group;
+      final controller = AccordionController(
+        ['one'],
+        onItemChange: (_, e) => item = e,
+        onChange: (e) => group = e,
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkAccordion(
+            controller: controller,
+            triggerBuilder: (_, _) => const Text('Details'),
+            panelBuilder: (_) => const Text('Contents'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Details'));
+      expect(item!.event, isA<TapUpDetails>());
+      expect(group!.event, same(item!.event));
+      expect(group!.source, ChangeSource.touch);
+      controller.focus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(item!.source, ChangeSource.keyboard);
+      expect(group!.value, isEmpty);
+    },
+  );
+
   for (final accordion in [false, true]) {
     testWidgets(
       'closing a panel restores focus only from its contents (accordion=$accordion)',

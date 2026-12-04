@@ -83,6 +83,10 @@ async function verify() {
     }
     assert.equal(await contents.executeJavaScript("document.getElementById('sections-other-panel').getAttribute('hidden')"), 'until-found');
   }
+  const accordionCause = () => contents.executeJavaScript("document.documentElement.getAttribute('data-accordion-cause')");
+  const findCause = await accordionCause();
+  assert.match(findCause, /^beforematch:true:/);
+  assert.equal(await contents.executeJavaScript("document.documentElement.getAttribute('data-accordion-item-cause')"), 'data:' + findCause);
   const cause = () => contents.executeJavaScript("document.documentElement.getAttribute('data-collapsible-cause')");
   assert.match(await cause(), /^beforematch:true:/);
   const position = await contents.executeJavaScript(`(() => {
@@ -106,6 +110,10 @@ async function verify() {
     }
     await keyPress('Enter', 'Enter', 13, '\r');
     await waitFor(async () => await cause() === 'click:true:keyboard', 'Trusted Enter activation did not reach Collapsible');
+    await contents.executeJavaScript("document.getElementById('sections-other-trigger').focus()");
+    await keyPress('Enter', 'Enter', 13, '\r');
+    assert.equal(await accordionCause(), 'click:true:keyboard');
+    assert.equal(await contents.executeJavaScript("document.documentElement.getAttribute('data-accordion-item-cause')"), 'other:click:true:keyboard');
     for (const tag of ['button', 'div', 'a']) {
       const focus = () => contents.executeJavaScript(`document.querySelector('[data-key-trigger="${tag}"]').focus()`);
       await focus();

@@ -1,9 +1,20 @@
 import 'agent_string_list.dart';
 import 'change_request.dart';
+import 'change_source.dart';
 import 'controller.dart';
 import 'observation.dart';
 
 enum AccordionReason { triggerPress, findInPage, imperative }
+
+/// Details of an item or group change, including the interaction that caused it.
+class AccordionChange<T> extends ValueChange<T, AccordionReason> {
+  AccordionChange(super.value, super.reason, {this.event})
+    : source = resolveChangeSource(
+        programmatic: reason == AccordionReason.imperative,
+      );
+  final Object? event;
+  final ChangeSource source;
+}
 
 class AccordionController with ControllerNotifications {
   AccordionController(
@@ -43,8 +54,7 @@ class AccordionController with ControllerNotifications {
   final List<String> items;
   final Set<String> disabledItems;
   final bool multiple, collapsible, disabled, controlled;
-  final void Function(String value, ValueChange<bool, AccordionReason> event)?
-  onItemChange;
+  final void Function(String value, AccordionChange<bool> event)? onItemChange;
   final _changeRequest = ChangeRequest();
 
   void syncValue(Iterable<String> requested) {
@@ -55,7 +65,7 @@ class AccordionController with ControllerNotifications {
     });
   }
 
-  final void Function(ValueChange<List<String>, AccordionReason>)? onChange;
+  final void Function(AccordionChange<List<String>>)? onChange;
   late List<String> _value;
   List<String> get value => _value;
   bool isOpen(String item) => value.contains(item);
@@ -71,50 +81,67 @@ class AccordionController with ControllerNotifications {
   bool setValue(
     Iterable<String> requested, {
     AccordionReason reason = AccordionReason.imperative,
+    Object? event,
   }) {
     final next = _normalize(requested);
     if (next.length == _value.length &&
         Iterable<int>.generate(next.length).every((i) => next[i] == _value[i]))
       return false;
-    return _changeRequest.run(
-      () {
-        for (final key in {...value, ...next}) {
-          final open = next.contains(key);
-          if (isOpen(key) == open) continue;
-          final itemChange = ValueChange(open, reason);
-          onItemChange?.call(key, itemChange);
-          if (itemChange.cancelled) return false;
-        }
-        final change = ValueChange(next, reason);
-        onChange?.call(change);
-        return !change.cancelled;
-      },
-      () {
-        if (!controlled) syncValue(next);
-      },
+    final change = AccordionChange(next, reason, event: event);
+    return withChangeSource(
+      change.source,
+      () => _changeRequest.run(
+        () {
+          for (final key in {...value, ...next}) {
+            final open = next.contains(key);
+            if (isOpen(key) == open) continue;
+            final itemChange = AccordionChange(open, reason, event: event);
+            onItemChange?.call(key, itemChange);
+            if (itemChange.cancelled) return false;
+          }
+          onChange?.call(change);
+          return !change.cancelled;
+        },
+        () {
+          if (!controlled) syncValue(next);
+        },
+      ),
     );
   }
 
   bool open(
     String item, {
     AccordionReason reason = AccordionReason.imperative,
+    Object? event,
   }) {
     if (isOpen(item) || !items.contains(item)) return false;
-    return setValue([if (multiple) ...value, item], reason: reason);
+    return setValue(
+      [if (multiple) ...value, item],
+      reason: reason,
+      event: event,
+    );
   }
 
   bool close(
     String item, {
     AccordionReason reason = AccordionReason.imperative,
+    Object? event,
   }) {
     if (!isOpen(item) || (!multiple && !collapsible)) return false;
-    return setValue(value.where((v) => v != item), reason: reason);
+    return setValue(
+      value.where((v) => v != item),
+      reason: reason,
+      event: event,
+    );
   }
 
   bool toggle(
     String item, {
     AccordionReason reason = AccordionReason.imperative,
-  }) => isOpen(item) ? close(item, reason: reason) : open(item, reason: reason);
+    Object? event,
+  }) => isOpen(item)
+      ? close(item, reason: reason, event: event)
+      : open(item, reason: reason, event: event);
   void bindObservation(
     ValueObservationBinding<List<String>> binding,
     ObservationRegistry? registry, {
@@ -216,10 +243,32 @@ class AccordionController with ControllerNotifications {
     };
   }
 
-  bool _openAll(Iterable<String> enabled) =>
-      multiple && !disabled && setValue({...value, ...enabled});
-  bool openAll() => _openAll(items.where((key) => !isDisabled(key)));
-  bool _closeAll(bool Function(String) keep) =>
-      !disabled && (multiple || collapsible) && setValue(value.where(keep));
-  bool closeAll() => _closeAll(isDisabled);
+  bool _openAll(
+    Iterable<String> enabled, {
+    AccordionReason reason = AccordionReason.imperative,
+    Object? event,
+  }) =>
+      multiple &&
+      !disabled &&
+      setValue({...value, ...enabled}, reason: reason, event: event);
+  bool openAll({
+    AccordionReason reason = AccordionReason.imperative,
+    Object? event,
+  }) => _openAll(
+    items.where((key) => !isDisabled(key)),
+    reason: reason,
+    event: event,
+  );
+  bool _closeAll(
+    bool Function(String) keep, {
+    AccordionReason reason = AccordionReason.imperative,
+    Object? event,
+  }) =>
+      !disabled &&
+      (multiple || collapsible) &&
+      setValue(value.where(keep), reason: reason, event: event);
+  bool closeAll({
+    AccordionReason reason = AccordionReason.imperative,
+    Object? event,
+  }) => _closeAll(isDisabled, reason: reason, event: event);
 }

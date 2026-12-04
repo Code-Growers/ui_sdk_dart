@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'field.dart' show SdkFieldSet;
+import 'observation_choices.dart';
 
 class _WidgetObservationPosition implements ObservationPosition {
   _WidgetObservationPosition(this.path);
@@ -137,7 +138,49 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       offLimits: widget.offLimits,
       confirm: widget.confirm,
     );
+    if (instance.api case AccordionApi api) {
+      api.renderedChoices = () => accordionChoices(api);
+    }
     instance.context.addListener(refresh);
+  }
+
+  List<AgentItem> accordionChoices(AccordionApi api) {
+    final result = <AgentItem>[];
+    final available = api.controller.items.toSet();
+    void collect(Element element) {
+      final child = element.widget;
+      if (child is SdkPrimitive || excludesObservedChoice(child)) return;
+      if (child is SdkPrimitivePart &&
+          child.slot == 'trigger' &&
+          element is StatefulElement) {
+        final props = (element.state as _PrimitivePartState).renderedProps;
+        final key = props?['value'];
+        if (key is String && available.contains(key)) {
+          final details = mountedChoiceDetails(
+            element,
+            exclude: (widget) => widget is SdkPrimitive,
+          );
+          if (details != null) {
+            available.remove(key);
+            result.add(
+              AgentItem(
+                key,
+                details.label.isEmpty ? key : details.label,
+                disabled:
+                    api.disabled ||
+                    api.controller.isDisabled(key) ||
+                    props?['disabled'] == true ||
+                    details.disabled,
+              ),
+            );
+          }
+        }
+      }
+      element.visitChildElements(collect);
+    }
+
+    context.visitChildElements(collect);
+    return result;
   }
 
   void syncFieldset() {
@@ -263,6 +306,7 @@ class SdkPrimitivePart extends StatefulWidget {
 }
 
 class _PrimitivePartState extends State<SdkPrimitivePart> {
+  Map<String, Object?>? renderedProps;
   MountedPrimitivePart? mountedPart;
   MountedPrimitivePart Function(String)? owner;
   @override
@@ -286,6 +330,7 @@ class _PrimitivePartState extends State<SdkPrimitivePart> {
       widget.properties,
       scope.ancestors,
     );
+    renderedProps = resolved.own;
     return _SchemaScope(
       mountPart: scope.mountPart,
       ancestors: {...scope.ancestors, widget.slot: resolved.inherited},

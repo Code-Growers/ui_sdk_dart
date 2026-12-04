@@ -16,6 +16,95 @@ class _Trigger extends StatelessWidget {
 
 void main() {
   testWidgets(
+    'custom Accordion choices follow rendered labels, order, and semantics',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final sections = AccordionController([
+        'a',
+        'b',
+        'c',
+        'd',
+        'nested',
+        'unmounted',
+      ], multiple: true);
+      Future<void> render({bool swapped = false}) => tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkPrimitive(
+            definition: accordionPrimitive,
+            options: AccordionOptions(controller: sections),
+            observer: registry,
+            observationLabel: 'Help',
+            builder: (_) {
+              Widget trigger(String key, Widget label) => SdkPrimitivePart(
+                key: ValueKey(key),
+                slot: 'trigger',
+                properties: {'value': key},
+                builder: (_) => label,
+              );
+              final a = trigger(
+                'a',
+                Row(
+                  children: [
+                    const ExcludeSemantics(child: Text('Icon')),
+                    Text(swapped ? 'Invoices' : 'Billing'),
+                  ],
+                ),
+              );
+              final b = trigger(
+                'b',
+                Semantics(
+                  label: 'Returns',
+                  excludeSemantics: true,
+                  child: const Text('R'),
+                ),
+              );
+              return Column(
+                children: [
+                  if (!swapped) a,
+                  b,
+                  if (swapped) a,
+                  trigger(
+                    'c',
+                    Semantics(enabled: false, child: const Text('Staff')),
+                  ),
+                  trigger('d', const Offstage(child: Text('Private'))),
+                  SdkPrimitive(
+                    definition: accordionPrimitive,
+                    options: const AccordionOptions.declarative(),
+                    builder: (_) =>
+                        trigger('nested', const Text('Nested choice')),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+      Future<AgentStatus> act(String method, List<Object?> args) async =>
+          (await registry.act([AgentStep('Help', method, args)])).status;
+      await render();
+      final choices = registry.query(within: 'Help').single.items;
+      expect(choices.map((item) => item.label), [
+        'Billing',
+        'Returns',
+        'Staff',
+      ]);
+      expect(choices.last.disabled, true);
+      expect(await act('open', ['Staff']), AgentStatus.refused);
+      expect(await act('open', ['unmounted']), AgentStatus.refused);
+      await render(swapped: true);
+      expect(
+        registry.query(within: 'Help').single.items.map((item) => item.label),
+        ['Returns', 'Invoices', 'Staff'],
+      );
+      expect(await act('open', ['Billing']), AgentStatus.refused);
+      expect(await act('openAll', []), AgentStatus.completed);
+      expect(sections.value, ['b', 'a']);
+    },
+  );
+
+  testWidgets(
     'fieldset changes reach custom slots and built-in Accordion controllers',
     (tester) async {
       final builtIn = AccordionController(['built-in'], multiple: true);

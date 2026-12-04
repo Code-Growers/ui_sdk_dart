@@ -91,7 +91,6 @@ class _AccordionState extends State<SdkAccordion>
         component.keepItemMounted?.call(value) ?? component.keepMounted;
     final find =
         component.findItemInPage?.call(value) ?? component.hiddenUntilFound;
-    final mounted = open || keepMounted || find;
     final disabled = fieldsetDisabled || controller.isDisabled(value);
     final triggerDisabled =
         disabled || component.triggerDisabled?.call(value) == true;
@@ -103,37 +102,6 @@ class _AccordionState extends State<SdkAccordion>
       key: ValueKey(value),
       attributes: {...state, 'data-slot': 'accordion-item'},
       [
-        div(
-          attributes: {
-            ...state,
-            'data-slot': 'accordion-header',
-            'role': 'heading',
-            'aria-level': '${component.headingLevel.clamp(1, 6)}',
-          },
-          [
-            button(
-              id: '$stem-trigger',
-              type: ButtonType.button,
-              attributes: {
-                ...state,
-                'data-slot': 'accordion-trigger',
-                if (triggerDisabled) 'data-disabled': '',
-                'aria-expanded': '$open',
-                if (mounted) 'aria-controls': '$stem-panel',
-                if (triggerDisabled || !controller.canToggle(value))
-                  'aria-disabled': 'true',
-              },
-              onClick: () {
-                if (!triggerDisabled)
-                  controller.toggle(
-                    value,
-                    reason: AccordionReason.triggerPress,
-                  );
-              },
-              [component.triggerBuilder(value, open)],
-            ),
-          ],
-        ),
         DisclosurePanel(
           id: '$stem-panel',
           slot: 'accordion-panel',
@@ -151,6 +119,37 @@ class _AccordionState extends State<SdkAccordion>
               controller.open(value, reason: AccordionReason.findInPage),
           onComplete: (open) =>
               component.onItemChangeComplete?.call(value, open),
+          triggerBuilder: (present) => div(
+            attributes: {
+              ...state,
+              'data-slot': 'accordion-header',
+              'role': 'heading',
+              'aria-level': '${component.headingLevel.clamp(1, 6)}',
+            },
+            [
+              button(
+                id: '$stem-trigger',
+                type: ButtonType.button,
+                attributes: {
+                  ...state,
+                  'data-slot': 'accordion-trigger',
+                  if (triggerDisabled) 'data-disabled': '',
+                  'aria-expanded': '$open',
+                  if (present) 'aria-controls': '$stem-panel',
+                  if (triggerDisabled || !controller.canToggle(value))
+                    'aria-disabled': 'true',
+                },
+                onClick: () {
+                  if (!triggerDisabled)
+                    controller.toggle(
+                      value,
+                      reason: AccordionReason.triggerPress,
+                    );
+                },
+                [component.triggerBuilder(value, open)],
+              ),
+            ],
+          ),
           builder: () => component.panelBuilder(value),
         ),
       ],

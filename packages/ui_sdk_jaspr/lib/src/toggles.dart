@@ -142,20 +142,6 @@ class _Collapsible extends State<SdkCollapsible>
         return div(
           attributes: {...attrs, 'data-slot': 'collapsible'},
           [
-            button(
-              key: node,
-              type: ButtonType.button,
-              attributes: {
-                ...attrs,
-                'data-slot': 'collapsible-trigger',
-                'aria-expanded': '${root.open}',
-                if (root.open || w.keepMounted || w.hiddenUntilFound)
-                  'aria-controls': w.id,
-                if (root.disabled) 'aria-disabled': 'true',
-              },
-              onClick: root.press,
-              [w.trigger],
-            ),
             DisclosurePanel(
               id: w.id,
               slot: 'collapsible-panel',
@@ -171,6 +157,19 @@ class _Collapsible extends State<SdkCollapsible>
               onReveal: () => instance.api.setOpen(
                 true,
                 reason: DisclosureReason.findInPage,
+              ),
+              triggerBuilder: (present) => button(
+                key: node,
+                type: ButtonType.button,
+                attributes: {
+                  ...attrs,
+                  'data-slot': 'collapsible-trigger',
+                  'aria-expanded': '${root.open}',
+                  if (present) 'aria-controls': w.id,
+                  if (root.disabled) 'aria-disabled': 'true',
+                },
+                onClick: root.press,
+                [w.trigger],
               ),
               builder: () => w.content,
             ),

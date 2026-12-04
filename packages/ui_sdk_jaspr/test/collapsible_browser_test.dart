@@ -18,6 +18,67 @@ void main() {
     expect(ready(), true);
   }
 
+  for (final accordion in [false, true]) {
+    testClient(
+      'aria-controls follows the panel through exit and reversal (accordion=$accordion)',
+      (tester) async {
+        final collapse = CollapsibleController(),
+            sections = AccordionController(['data'], initial: ['data']);
+        final css = web.HTMLStyleElement()
+          ..textContent =
+              '@keyframes reference-exit { from {opacity:1} to {opacity:0} } [data-ending-style] { animation:reference-exit 10s linear }';
+        web.document.head!.append(css);
+        addTearDown(() => css.remove());
+        tester.pumpComponent(
+          accordion
+              ? SdkAccordion(
+                  id: 'references',
+                  controller: sections,
+                  triggerBuilder: (_, _) => .text('Details'),
+                  panelBuilder: (_) => .text('Contents'),
+                )
+              : SdkCollapsible(
+                  id: 'references',
+                  controller: collapse,
+                  defaultOpen: true,
+                  trigger: .text('Details'),
+                  content: .text('Contents'),
+                ),
+        );
+        await pumpEventQueue();
+        final trigger = web.document.querySelector('[aria-expanded]')!;
+        final id = trigger.getAttribute('aria-controls')!;
+        final panel = web.document.getElementById(id)!;
+        void open(bool next) {
+          if (accordion) {
+            if (next) {
+              sections.open('data');
+            } else {
+              sections.close('data');
+            }
+          } else {
+            collapse.setOpen(next);
+          }
+        }
+
+        open(false);
+        await waitUntil(() => panel.hasAttribute('data-ending-style'));
+        expect(trigger.getAttribute('aria-expanded'), 'false');
+        expect(trigger.getAttribute('aria-controls'), id);
+        open(true);
+        await waitUntil(() => !panel.hasAttribute('data-ending-style'));
+        expect(trigger.getAttribute('aria-controls'), id);
+        expect(web.document.getElementById(id), panel);
+        open(false);
+        await waitUntil(() => panel.getAnimations().toDart.isNotEmpty);
+        panel.getAnimations().toDart.single.finish();
+        await waitUntil(() => web.document.getElementById(id) == null);
+        expect(trigger.hasAttribute('aria-controls'), false);
+        expect(trigger.isConnected, true);
+      },
+    );
+  }
+
   testClient(
     'opening measures the panel, then releases both axes to follow its content',
     (tester) async {

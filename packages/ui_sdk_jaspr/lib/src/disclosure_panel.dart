@@ -22,6 +22,7 @@ class DisclosurePanel extends StatefulComponent {
     required this.hiddenUntilFound,
     required this.builder,
     this.attributes = const {},
+    this.triggerBuilder,
     this.animateOnToggle = false,
     this.onReveal,
     this.focusTrigger,
@@ -30,6 +31,9 @@ class DisclosurePanel extends StatefulComponent {
   final String id, slot;
   final bool open, keepMounted, hiddenUntilFound, animateOnToggle;
   final Component Function() builder;
+
+  /// Builds an adjacent trigger with a reference only while the panel exists.
+  final Component Function(bool panelPresent)? triggerBuilder;
   final Map<String, String> attributes;
   final void Function()? onReveal, focusTrigger;
   final void Function(bool)? onComplete;
@@ -260,8 +264,14 @@ class _PanelState extends State<DisclosurePanel> {
   Component build(BuildContext context) {
     final w = component;
     if (kIsWeb) context.binding.addPostFrameCallback(observe);
-    if (!w.open && !changing && !w.keepMounted && !w.hiddenUntilFound)
-      return Component.fragment([]);
+    final present = w.open || changing || w.keepMounted || w.hiddenUntilFound;
+    if (w.triggerBuilder case final trigger?) {
+      return Component.fragment([trigger(present), if (present) buildPanel(w)]);
+    }
+    return present ? buildPanel(w) : Component.fragment([]);
+  }
+
+  Component buildPanel(DisclosurePanel w) {
     final size = switch ((changing, w.open, w.animateOnToggle)) {
       (true, _, _) => motionSize,
       (false, false, _) => (height: '0px', width: '0px'),

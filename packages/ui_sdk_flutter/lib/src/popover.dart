@@ -47,7 +47,12 @@ class SdkPopover<P, R> extends StatefulWidget {
     this.returnFocus = true,
     this.onOpenChangeComplete,
     this.transitionDuration = Duration.zero,
+    this.authored = false,
   }) : modalOverride = modal;
+
+  /// Whether a typed popup renders the triggers and reports to agents, so
+  /// this widget renders only the content.
+  final bool authored;
   final PopoverController<P, R> controller;
   final String? triggerShortcut;
   final bool showShortcut;
@@ -103,6 +108,7 @@ class SdkTooltip<P> extends SdkPopover<P, String> {
     super.padding,
     super.onOpenChangeComplete,
     super.transitionDuration,
+    super.authored,
   }) : super(
          controller: controller,
          label: message,
@@ -146,6 +152,7 @@ class SdkHoverCard<P> extends SdkPopover<P, String> {
     super.disabled,
     super.onOpenChangeComplete,
     super.transitionDuration,
+    super.authored,
   }) : super(
          controller: controller,
          label: '',
@@ -215,8 +222,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
       final anchor = c.activeTrigger;
       _hoverPeers.update(
         c,
-        anchor:
-            (anchor is _ExternalAnchor ? anchor.key : anchorKey).currentContext,
+        anchor: anchor is PopupTriggerAnchor
+            ? anchor.context()
+            : anchorKey.currentContext,
         containsAnchorOrFocus: containsAnchorOrFocus,
       );
     }
@@ -233,7 +241,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
         );
         returnPath.bind(content);
       }
-      returnPath.remember(active is _ExternalAnchor ? active.focus : button);
+      returnPath.remember(
+        active is PopupTriggerAnchor ? active.focus() ?? button : button,
+      );
     }
     if (shown != c.isOpen) {
       shown = c.isOpen;
@@ -338,8 +348,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     if (!shown) return;
     if (!content.hasFocus &&
         !button.hasFocus &&
-        !(c.activeTrigger is _ExternalAnchor &&
-            (c.activeTrigger as _ExternalAnchor).focus.hasFocus)) {
+        !(c.activeTrigger is PopupTriggerAnchor &&
+            (c.activeTrigger as PopupTriggerAnchor).focus()?.hasFocus ==
+                true)) {
       if (modal || widget.trapFocus) {
         content.requestFocus();
       } else {
@@ -385,10 +396,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
 
   final bridge = PopupHoverBridge();
   final anchorKey = GlobalKey(), panelKey = GlobalKey();
-  GlobalKey? bridgeTarget;
+  BuildContext? Function()? bridgeTarget;
   void crossing(PointerEvent event) {
     if (event is! PointerHoverEvent) return;
-    final box = bridgeTarget?.currentContext?.findRenderObject() as RenderBox?;
+    final box = bridgeTarget?.call()?.findRenderObject() as RenderBox?;
     if (box == null || !box.attached || !box.hasSize) {
       leaveBridge();
       return;
@@ -419,7 +430,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     c.leave();
   }
 
-  void startBridge(PointerExitEvent event, GlobalKey target) {
+  void startBridge(PointerExitEvent event, BuildContext? Function() target) {
     stopBridge();
     if (!c.isOpen || !c.openOnHover) {
       c.leave();
@@ -475,25 +486,27 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
 
   @override
   Widget build(BuildContext context) {
-    c.bindObservation(
-      observation,
-      SdkObservationScope.of(context, placement: observation),
-      label: widget.label,
-      payload: widget.payload,
-      resolveRow: () {
-        final active = c.isOpen ? c.activeTrigger : null;
-        final key = active is _ExternalAnchor ? active.key : active;
-        return SdkObservationRow.popupName(
-          context,
-          triggers: c.mountedTriggers
-              .whereType<GlobalKey>()
-              .map((key) => key.currentContext)
-              .nonNulls,
-          active: key is GlobalKey ? key.currentContext : null,
-        );
-      },
-      disabled: () => widget.disabled || SdkFieldSet.disabledOf(context),
-    );
+    if (!widget.authored) {
+      c.bindObservation(
+        observation,
+        SdkObservationScope.of(context, placement: observation),
+        label: widget.label,
+        payload: widget.payload,
+        resolveRow: () {
+          final active = c.isOpen ? c.activeTrigger : null;
+          final key = active is _ExternalAnchor ? active.key : active;
+          return SdkObservationRow.popupName(
+            context,
+            triggers: c.mountedTriggers
+                .whereType<GlobalKey>()
+                .map((key) => key.currentContext)
+                .nonNulls,
+            active: key is GlobalKey ? key.currentContext : null,
+          );
+        },
+        disabled: () => widget.disabled || SdkFieldSet.disabledOf(context),
+      );
+    }
     final w = widget;
     Widget panelContent() {
       final child = w.content(c.payload);
@@ -532,9 +545,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
         controller: portal,
         overlayChildBuilder: (context, info) {
           final active = c.isOpen ? c.activeTrigger : exitAnchor;
-          final sourceKey =
-              w.anchorKey ?? (active is _ExternalAnchor ? active.key : null);
-          final box = popupAnchorBox(sourceKey?.currentContext);
+          final box = popupAnchorBox(
+            w.anchorKey?.currentContext ??
+                (active is PopupTriggerAnchor ? active.context() : null),
+          );
           final bounds = c.anchor;
           final Rect anchor;
           if (bounds != null) {
@@ -594,9 +608,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                       },
                       onExit: (e) => startBridge(
                         e,
-                        c.activeTrigger is _ExternalAnchor
-                            ? (c.activeTrigger as _ExternalAnchor).key
-                            : anchorKey,
+                        c.activeTrigger is PopupTriggerAnchor
+                            ? (c.activeTrigger as PopupTriggerAnchor).context
+                            : () => anchorKey.currentContext,
                       ),
                       child: FocusScope(
                         node: content,
@@ -606,8 +620,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                               PopupTabFlow.leave(
                                 c,
                                 event,
-                                anchor is _ExternalAnchor
-                                    ? anchor.focus
+                                anchor is PopupTriggerAnchor
+                                    ? anchor.focus() ?? button
                                     : button,
                               ))
                             return KeyEventResult.handled;
@@ -722,84 +736,102 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
             ),
           );
         },
-        child: TapRegion(
-          groupId: c,
-          child: MouseRegion(
-            key: anchorKey,
-            onEnter: (_) {
-              stopBridge();
-              if (!w.disabled) c.enterFrom(anchorKey, payload: w.payload);
-            },
-            onExit: (e) => startBridge(e, panelKey),
-            child: Semantics(
-              button: w._href == null,
-              link: w._href != null,
-              tooltip: w._isTooltip && !w._namesTrigger ? w.label : null,
-              label: w._isTooltip && w._namesTrigger ? w.label : null,
-              expanded: w._isTooltip || w._href != null
-                  ? null
-                  : c.isOpen &&
-                        (c.activeTrigger == null ||
-                            c.activeTrigger == anchorKey),
-              enabled: !w.disabled,
-              onTap: w.disabled
-                  ? null
-                  : () => withActivationSource(ChangeSource.virtual, press),
-              child: Focus(
-                focusNode: button,
-                canRequestFocus: !w.disabled || w.focusableWhenDisabled,
-                onKeyEvent: (n, e) {
-                  if (c.isOpen && PopupTabFlow.enter(c, e))
-                    return KeyEventResult.handled;
-                  if (e is KeyDownEvent &&
-                      (w._href == null &&
-                              e.logicalKey == LogicalKeyboardKey.space ||
-                          e.logicalKey == LogicalKeyboardKey.enter)) {
-                    withActivationSource(ChangeSource.keyboard, press);
-                    return KeyEventResult.handled;
-                  }
-                  return escape(n, e);
-                },
-                child: GestureDetector(
-                  excludeFromSemantics: true,
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (event) {
-                    pointerFocus = true;
-                    withActivationSource(activationSource(event.kind), press);
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      pointerFocus = false;
-                    });
+        child: w.authored
+            ? const SizedBox.shrink()
+            : TapRegion(
+                groupId: c,
+                child: MouseRegion(
+                  key: anchorKey,
+                  onEnter: (_) {
+                    stopBridge();
+                    if (!w.disabled) c.enterFrom(anchorKey, payload: w.payload);
                   },
-                  child: w._isTooltip && w._namesTrigger
-                      ? ExcludeSemantics(child: Text(w.trigger))
-                      : w.showShortcut && w.triggerShortcut != null
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(w.trigger),
-                            ExcludeSemantics(
-                              child: Text(
-                                formatShortcut(
-                                  w.triggerShortcut!,
-                                  apple: appleShortcuts,
-                                ),
-                              ),
-                            ),
-                          ],
-                        )
-                      : Text(w.trigger),
+                  onExit: (e) => startBridge(e, () => panelKey.currentContext),
+                  child: Semantics(
+                    button: w._href == null,
+                    link: w._href != null,
+                    tooltip: w._isTooltip && !w._namesTrigger ? w.label : null,
+                    label: w._isTooltip && w._namesTrigger ? w.label : null,
+                    expanded: w._isTooltip || w._href != null
+                        ? null
+                        : c.isOpen &&
+                              (c.activeTrigger == null ||
+                                  c.activeTrigger == anchorKey),
+                    enabled: !w.disabled,
+                    onTap: w.disabled
+                        ? null
+                        : () =>
+                              withActivationSource(ChangeSource.virtual, press),
+                    child: Focus(
+                      focusNode: button,
+                      canRequestFocus: !w.disabled || w.focusableWhenDisabled,
+                      onKeyEvent: (n, e) {
+                        if (c.isOpen && PopupTabFlow.enter(c, e))
+                          return KeyEventResult.handled;
+                        if (e is KeyDownEvent &&
+                            (w._href == null &&
+                                    e.logicalKey == LogicalKeyboardKey.space ||
+                                e.logicalKey == LogicalKeyboardKey.enter)) {
+                          withActivationSource(ChangeSource.keyboard, press);
+                          return KeyEventResult.handled;
+                        }
+                        return escape(n, e);
+                      },
+                      child: GestureDetector(
+                        excludeFromSemantics: true,
+                        behavior: HitTestBehavior.opaque,
+                        onTapUp: (event) {
+                          pointerFocus = true;
+                          withActivationSource(
+                            activationSource(event.kind),
+                            press,
+                          );
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            pointerFocus = false;
+                          });
+                        },
+                        child: w._isTooltip && w._namesTrigger
+                            ? ExcludeSemantics(child: Text(w.trigger))
+                            : w.showShortcut && w.triggerShortcut != null
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(w.trigger),
+                                  ExcludeSemantics(
+                                    child: Text(
+                                      formatShortcut(
+                                        w.triggerShortcut!,
+                                        apple: appleShortcuts,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Text(w.trigger),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
 }
 
-class _ExternalAnchor {
-  final key = GlobalKey(), focus = FocusNode();
+/// Where a popup anchors, and where it returns focus, for a trigger that
+/// the popover widget does not render itself.
+class PopupTriggerAnchor {
+  PopupTriggerAnchor({required this.context, required this.focus});
+  final BuildContext? Function() context;
+  final FocusNode? Function() focus;
+}
+
+class _ExternalAnchor extends PopupTriggerAnchor {
+  factory _ExternalAnchor() => _ExternalAnchor._(GlobalKey(), FocusNode());
+  _ExternalAnchor._(this.key, this.focusNode)
+    : super(context: () => key.currentContext, focus: () => focusNode);
+  final GlobalKey key;
+  final FocusNode focusNode;
 }
 
 class SdkPopoverTrigger<P, R> extends StatefulWidget {
@@ -831,7 +863,7 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
     if (widget.disabled) return;
     widget.controller.pressFrom(anchor, payload: widget.payload);
     widget.onActivate?.call();
-    if (!widget.controller.isOpen) anchor.focus.requestFocus();
+    if (!widget.controller.isOpen) anchor.focusNode.requestFocus();
   }
 
   @override
@@ -856,7 +888,7 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
   void dispose() {
     detachTrigger();
     widget.controller.removeListener(refresh);
-    anchor.focus.dispose();
+    anchor.focusNode.dispose();
     super.dispose();
   }
 
@@ -887,7 +919,7 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
             ? null
             : () => withActivationSource(ChangeSource.virtual, press),
         child: Focus(
-          focusNode: anchor.focus,
+          focusNode: anchor.focusNode,
           canRequestFocus: !widget.disabled,
           onFocusChange: (focused) {
             if (widget.controller case final HoverPopupController<P> hover

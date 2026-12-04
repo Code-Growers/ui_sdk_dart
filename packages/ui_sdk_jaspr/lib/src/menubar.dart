@@ -15,9 +15,14 @@ class SdkMenubar extends StatefulComponent {
     required this.id,
     required this.label,
     required this.controller,
+    this.observe = true,
   });
   final String id, label;
   final MenubarController controller;
+
+  /// Registers the menubar for agent observation. A typed primitive that
+  /// hosts the menubar observes it instead.
+  final bool observe;
   @override
   State<SdkMenubar> createState() => _MenubarState();
 }
@@ -49,8 +54,13 @@ class _MenubarState extends State<SdkMenubar> {
   @override
   Component build(BuildContext context) => ControllerView<String?>(
     controller: controller,
-    bindObservation: (binding, registry) =>
-        controller.bindObservation(binding, registry, label: component.label),
+    bindObservation: component.observe
+        ? (binding, registry) => controller.bindObservation(
+            binding,
+            registry,
+            label: component.label,
+          )
+        : null,
     builder: () {
       final c = controller;
       String prefix(String value) =>

@@ -164,6 +164,940 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     _bindRenderedRoot();
   }
 
+  void _bindDialog(DialogApi api) {
+    final owner = instance.context;
+    api.bindTriggerResolver(
+      (id) => elements(
+        owner,
+        'trigger',
+      ).where((part) => part.key == id).firstOrNull?.el,
+    );
+    // The dialog recognizes its own triggers when focus or a press leaves it.
+    void mark() {
+      if (!owner.mounted) return;
+      for (final part in elements(owner, 'trigger')) {
+        if (part.el.getAttribute('data-dialog-trigger') != api.id) {
+          part.el.setAttribute('data-dialog-trigger', api.id);
+        }
+      }
+    }
+
+    void changed() => context.binding.addPostFrameCallback(mark);
+    owner.addListener(changed);
+    changed();
+    owner.onDispose(() => owner.removeListener(changed));
+  }
+
+  void _bindPopover(PopoverApi api) {
+    final owner = instance.context;
+    // The popup recognizes its own triggers when focus or a press leaves it.
+    void mark() {
+      if (!owner.mounted) return;
+      for (final part in elements(owner, 'trigger')) {
+        if (part.el.getAttribute('data-popover-owner') != api.id) {
+          part.el.setAttribute('data-popover-owner', api.id);
+        }
+      }
+    }
+
+    void changed() => context.binding.addPostFrameCallback(mark);
+    owner.addListener(changed);
+    changed();
+    owner.onDispose(() => owner.removeListener(changed));
+  }
+
+  void _bindCarousel(CarouselApi api) {
+    final owner = instance.context;
+    final c = () => api.controller;
+    web.HTMLElement? viewport() => elements(owner, 'viewport').firstOrNull?.el;
+    web.HTMLElement? watched, hovered;
+    int? shown;
+    Timer? settling;
+
+    double extent(web.HTMLElement el) =>
+        (c().vertical ? el.clientHeight : el.clientWidth).toDouble();
+    double offset(web.HTMLElement el) =>
+        (c().vertical ? el.scrollTop : el.scrollLeft.abs()).toDouble();
+    bool rtl(web.HTMLElement el) =>
+        !c().vertical && web.window.getComputedStyle(el).direction == 'rtl';
+
+    void settle() {
+      settling?.cancel();
+      final el = viewport();
+      if (el == null || !owner.mounted) return;
+      final size = extent(el);
+      if (size <= 0) return;
+      // Pages the user scrolled to become the current page.
+      final page = c().nearestPage(offset(el), size, interrupted: true);
+      shown = page;
+      if (page != c().page) c().go(page, reason: CarouselReason.scroll);
+    }
+
+    final scrolled = ((web.Event _) {
+      settling?.cancel();
+      settling = Timer(const Duration(milliseconds: 150), settle);
+    }).toJS;
+    final ended = ((web.Event _) => settle()).toJS;
+    final enter = ((web.Event e) {
+      if ((e as web.PointerEvent).pointerType == 'mouse') {
+        c().pause(CarouselPause.hover, true);
+      }
+    }).toJS;
+    final leave = ((web.Event e) {
+      if ((e as web.PointerEvent).pointerType == 'mouse') {
+        c().pause(CarouselPause.hover, false);
+      }
+    }).toJS;
+    final visibility = ((web.Event _) => c().pause(
+      CarouselPause.hidden,
+      web.document.hidden,
+    )).toJS;
+    web.document.addEventListener('visibilitychange', visibility);
+
+    void show({required bool animate}) {
+      final el = viewport();
+      if (el == null || c().disabled) return;
+      final size = extent(el);
+      if (size <= 0) return;
+      shown = c().page;
+      final to = c().page * size * (rtl(el) ? -1 : 1);
+      final behavior =
+          animate &&
+              !web.window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'smooth'
+          : 'instant';
+      el.scrollTo(
+        c().vertical
+            ? web.ScrollToOptions(top: to, behavior: behavior)
+            : web.ScrollToOptions(left: to, behavior: behavior),
+      );
+    }
+
+    void watch() {
+      if (!owner.mounted) return;
+      final el = viewport();
+      if (el != watched) {
+        watched?.removeEventListener('scroll', scrolled);
+        watched?.removeEventListener('scrollend', ended);
+        watched = el;
+        el?.addEventListener('scroll', scrolled);
+        el?.addEventListener('scrollend', ended);
+        show(animate: false);
+      } else if (shown != c().page) {
+        show(animate: true);
+      }
+      final root = elements(owner, 'root').firstOrNull?.el;
+      if (root != hovered) {
+        hovered?.removeEventListener('pointerenter', enter);
+        hovered?.removeEventListener('pointerleave', leave);
+        hovered = root;
+        root?.addEventListener('pointerenter', enter);
+        root?.addEventListener('pointerleave', leave);
+      }
+    }
+
+    api.attach(
+      reducedMotion: web.window
+          .matchMedia('(prefers-reduced-motion: reduce)')
+          .matches,
+    );
+    void changed() => context.binding.addPostFrameCallback(watch);
+    owner.addListener(changed);
+    changed();
+    owner.onDispose(() {
+      settling?.cancel();
+      owner.removeListener(changed);
+      web.document.removeEventListener('visibilitychange', visibility);
+      watched?.removeEventListener('scroll', scrolled);
+      watched?.removeEventListener('scrollend', ended);
+      hovered?.removeEventListener('pointerenter', enter);
+      hovered?.removeEventListener('pointerleave', leave);
+    });
+  }
+
+  void _bindListbox(ListboxApi api) {
+    final owner = instance.context;
+    api.bindOrder(() => [for (final part in elements(owner, 'item')) part.key]);
+    api.bindFocusHandler((value) {
+      final el = elements(
+        owner,
+        'item',
+      ).where((part) => part.key == value).firstOrNull?.el;
+      if (el == null) return;
+      el.focus();
+      el.scrollIntoView(web.ScrollIntoViewOptions(block: 'nearest'));
+    });
+    final reset = ((web.Event e) {
+      final root = elements(owner, 'root').firstOrNull?.el;
+      final form = root?.closest('form');
+      if (form == null || e.target != form) return;
+      // A reset button resets the fields after its event's microtasks.
+      Timer.run(() {
+        if (owner.mounted && !e.defaultPrevented) api.reset();
+      });
+    }).toJS;
+    web.document.addEventListener('reset', reset, true.toJS);
+    owner.onDispose(
+      () => web.document.removeEventListener('reset', reset, true.toJS),
+    );
+    _bindRenderedRoot();
+  }
+
+  void _bindToastRegion(ToastRegionApi api) {
+    final owner = instance.context;
+    api.attach();
+    web.HTMLElement? region() =>
+        elements(owner, 'region').firstOrNull?.el ??
+        elements(owner, 'list').firstOrNull?.el;
+    web.HTMLElement? previous;
+
+    // The shortcut moves focus into the region and back out.
+    final shortcut = ((web.KeyboardEvent e) {
+      final keys = api.options.shortcut, root = region();
+      if (e.defaultPrevented ||
+          keys == null ||
+          e.repeat ||
+          root == null ||
+          api.region.visible.isEmpty ||
+          !matchesToastShortcut(
+            shortcutPress(e),
+            keys,
+            apple: appleShortcuts,
+          )) {
+        return;
+      }
+      e.preventDefault();
+      if (root.contains(web.document.activeElement)) {
+        final back = previous;
+        previous = null;
+        if (back != null && back.isConnected) back.focus();
+      } else {
+        previous = web.document.activeElement as web.HTMLElement?;
+        final target = root.querySelector(
+          'button:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])',
+        ) as web.HTMLElement?;
+        if (target != null) {
+          target.focus();
+        } else {
+          if (!root.hasAttribute('tabindex')) root.tabIndex = -1;
+          root.focus();
+        }
+      }
+    }).toJS;
+    final blur = ((web.Event _) => api.region.pause('window')).toJS;
+    final focus = ((web.Event _) => api.region.resume('window')).toJS;
+    final visibility = ((web.Event _) {
+      if (web.document.hidden) {
+        api.region.pause('page');
+      } else {
+        api.region.resume('page');
+      }
+    }).toJS;
+    final enter = ((web.Event _) => api.region.pause('hover')).toJS;
+    final leave = ((web.Event _) => api.region.resume('hover')).toJS;
+    final focusIn = ((web.Event _) => scheduleMicrotask(() {
+      if (owner.mounted &&
+          region()?.contains(web.document.activeElement) == true) {
+        api.region.pause('focus');
+      }
+    })).toJS;
+    final focusOut = ((web.Event _) => scheduleMicrotask(() {
+      if (owner.mounted &&
+          region()?.contains(web.document.activeElement) != true) {
+        api.region.resume('focus');
+      }
+    })).toJS;
+    const pointer = ['pointerenter', 'pointerleave', 'focusin', 'focusout'];
+    final handlers = [enter, leave, focusIn, focusOut];
+    web.HTMLElement? watched;
+    void watch() {
+      if (!owner.mounted) return;
+      final root = region();
+      if (root == watched) return;
+      for (var i = 0; i < pointer.length; i++) {
+        watched?.removeEventListener(pointer[i], handlers[i]);
+        root?.addEventListener(pointer[i], handlers[i]);
+      }
+      watched = root;
+    }
+
+    web.document.addEventListener('keydown', shortcut);
+    web.document.addEventListener('visibilitychange', visibility);
+    web.window.addEventListener('blur', blur);
+    web.window.addEventListener('focus', focus);
+    if (web.document.hidden) api.region.pause('page');
+    void changed() => context.binding.addPostFrameCallback(watch);
+    owner.addListener(changed);
+    changed();
+    owner.onDispose(() {
+      owner.removeListener(changed);
+      for (var i = 0; i < pointer.length; i++) {
+        watched?.removeEventListener(pointer[i], handlers[i]);
+      }
+      web.document.removeEventListener('keydown', shortcut);
+      web.document.removeEventListener('visibilitychange', visibility);
+      web.window.removeEventListener('blur', blur);
+      web.window.removeEventListener('focus', focus);
+    });
+  }
+
+  void _bindResizable(ResizableApi api) {
+    final owner = instance.context;
+    api.bindOrder(
+      () => [for (final part in elements(owner, 'panel')) part.key],
+    );
+    api.bindAttached((controller) {
+      if (controller.autoSaveId != null && !controller.hasStorage) {
+        controller.bindStorage(browserResizableStorage);
+      }
+    });
+
+    // The panels share the root's length less the handles'.
+    void measure() {
+      final root = elements(owner, 'root').firstOrNull?.el;
+      final controller = api.controller;
+      if (!owner.mounted || root == null || controller == null) return;
+      double along(web.Element el) {
+        final rect = el.getBoundingClientRect();
+        return controller.vertical ? rect.height : rect.width;
+      }
+
+      final handles = elements(
+        owner,
+        'handle',
+      ).fold(0.0, (sum, part) => sum + along(part.el));
+      final font = web.window
+          .getComputedStyle(web.document.documentElement!)
+          .fontSize
+          .replaceAll('px', '');
+      controller.measure(
+        along(root) - handles,
+        rem: double.tryParse(font) ?? 16,
+      );
+    }
+
+    final resize = web.ResizeObserver(
+      ((JSArray<JSAny?> _, web.ResizeObserver _) => measure()).toJS,
+    );
+    web.Element? watched;
+    final storage = ((web.StorageEvent e) {
+      final controller = api.controller;
+      if (controller?.autoSaveId case final id?
+          when controller!.usesStorage(browserResizableStorage) &&
+              e.key == resizableStorageKey(id) &&
+              e.storageArea == web.window.localStorage) {
+        controller.refreshSavedLayout();
+      }
+    }).toJS;
+    web.window.addEventListener('storage', storage);
+    void changed() => context.binding.addPostFrameCallback(() {
+      if (!owner.mounted) return;
+      final root = elements(owner, 'root').firstOrNull?.el;
+      if (root != watched) {
+        resize.disconnect();
+        watched = root;
+        if (root != null) resize.observe(root);
+      }
+      api.syncPanels();
+      measure();
+    });
+    owner.addListener(changed);
+    changed();
+    owner.onDispose(() {
+      owner.removeListener(changed);
+      resize.disconnect();
+      web.window.removeEventListener('storage', storage);
+    });
+    _bindRenderedRoot();
+  }
+
+  void _bindScrollArea(ScrollAreaApi api) {
+    final owner = instance.context;
+    web.HTMLElement? viewport() => elements(owner, 'viewport').firstOrNull?.el;
+    web.HTMLElement? watched, hovered;
+
+    void measure({bool scrolled = false}) {
+      final el = viewport();
+      if (el == null || !owner.mounted) return;
+      api.controller.measure(
+        ScrollAreaMetrics(
+          offset: el.scrollLeft.abs().toDouble(),
+          viewport: el.clientWidth.toDouble(),
+          content: el.scrollWidth.toDouble(),
+        ),
+        ScrollAreaMetrics(
+          offset: el.scrollTop.toDouble(),
+          viewport: el.clientHeight.toDouble(),
+          content: el.scrollHeight.toDouble(),
+        ),
+        scrolled: scrolled,
+      );
+    }
+
+    final scrolled = ((web.Event _) => measure(scrolled: true)).toJS;
+    final resize = web.ResizeObserver(
+      ((JSArray<JSAny?> _, web.ResizeObserver _) => measure()).toJS,
+    );
+    final enter = ((web.Event _) => api.controller.hover(true)).toJS;
+    final leave = ((web.Event _) => api.controller.hover(false)).toJS;
+
+    // Right-to-left viewports scroll toward negative offsets.
+    double physical(web.HTMLElement el, ScrollAreaAxis axis, double offset) =>
+        axis == ScrollAreaAxis.x &&
+            web.window.getComputedStyle(el).direction == 'rtl'
+        ? -offset
+        : offset;
+    void scroll(ScrollAreaAxis axis, double offset, String behavior) {
+      final el = viewport();
+      if (el == null) return;
+      final to = physical(el, axis, offset);
+      el.scrollTo(
+        axis == ScrollAreaAxis.x
+            ? web.ScrollToOptions(left: to, behavior: behavior)
+            : web.ScrollToOptions(top: to, behavior: behavior),
+      );
+    }
+
+    api.attach(
+      (axis, offset) => scroll(axis, offset, 'instant'),
+      animate: (axis, offset) => scroll(
+        axis,
+        offset,
+        web.window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'instant'
+            : 'smooth',
+      ),
+    );
+
+    void watch() {
+      if (!owner.mounted) return;
+      final el = viewport();
+      if (el != watched) {
+        watched?.removeEventListener('scroll', scrolled);
+        resize.disconnect();
+        watched = el;
+        if (el != null) {
+          el.addEventListener('scroll', scrolled);
+          resize.observe(el);
+          final children = el.children;
+          for (var i = 0; i < children.length; i++) {
+            resize.observe(children.item(i)!);
+          }
+        }
+        measure();
+      }
+      final root = elements(owner, 'root').firstOrNull?.el;
+      if (root != hovered) {
+        hovered?.removeEventListener('pointerenter', enter);
+        hovered?.removeEventListener('pointerleave', leave);
+        hovered = root;
+        root?.addEventListener('pointerenter', enter);
+        root?.addEventListener('pointerleave', leave);
+      }
+    }
+
+    void changed() => context.binding.addPostFrameCallback(watch);
+    owner.addListener(changed);
+    changed();
+    owner.onDispose(() {
+      owner.removeListener(changed);
+      watched?.removeEventListener('scroll', scrolled);
+      hovered?.removeEventListener('pointerenter', enter);
+      hovered?.removeEventListener('pointerleave', leave);
+      resize.disconnect();
+    });
+  }
+
+  void _bindOtpInput(OtpInputApi api) {
+    final owner = instance.context;
+    web.HTMLInputElement? control() {
+      final el = elements(owner, 'control').firstOrNull?.el;
+      return el != null && el.isA<web.HTMLInputElement>()
+          ? el as web.HTMLInputElement
+          : null;
+    }
+
+    var composing = false;
+    void Function()? acceptInsertion;
+    OtpControlState view() =>
+        (instance.parts as OtpInputParts).control.resolve(null);
+
+    // Writes the code, validation pattern and selection to the native editor.
+    void sync() {
+      final input = control();
+      if (input == null || composing || !owner.mounted) return;
+      final state = view();
+      if (input.value != state.value) input.value = state.value;
+      final pattern = state.pattern(tooShort: input.validity.tooShort);
+      if (input.getAttribute('pattern') != pattern) {
+        if (pattern == null) {
+          input.removeAttribute('pattern');
+        } else {
+          input.setAttribute('pattern', pattern);
+        }
+      }
+      if (api.controller.focused &&
+          (input.selectionStart != state.selection.start ||
+              input.selectionEnd != state.selection.end)) {
+        input.setSelectionRange(state.selection.start, state.selection.end);
+      }
+    }
+
+    void read() {
+      final input = control();
+      if (input != null && api.controller.focused && !composing) {
+        view().select(input.selectionStart ?? 0, input.selectionEnd ?? 0);
+      }
+    }
+
+    void edit(OtpReason reason, {bool deleting = false}) {
+      final input = control();
+      if (input == null || composing) return;
+      final state = view();
+      final text = input.value;
+      if (!input.matches(':disabled,[readonly]') && text != state.value) {
+        state.edit(
+          text,
+          input.selectionStart ?? text.length,
+          reason: reason,
+          deleting: deleting,
+        );
+      }
+      sync();
+    }
+
+    void insert(String text, OtpReason reason) {
+      final input = control();
+      if (input == null || input.matches(':disabled,[readonly]')) return;
+      read();
+      final next = api.controller.insertion(text);
+      if (next == null || next.value == api.controller.editingValue) return;
+      var handled = false;
+      acceptInsertion = () {
+        if (handled) return;
+        handled = true;
+        view().edit(next.value, next.caret, reason: reason);
+        sync();
+      };
+      try {
+        // The editor's native transaction lets Undo restore the old code.
+        if (hasTreeFocus(input)) {
+          input.setSelectionRange(0, input.value.length);
+          input.ownerDocument?.execCommand('insertText', false, next.value);
+        }
+        if (!handled) {
+          input.value = next.value;
+          input.dispatchEvent(
+            web.Event('input', web.EventInit(bubbles: true, composed: true)),
+          );
+        }
+      } finally {
+        acceptInsertion = null;
+      }
+    }
+
+    final handlers = <String, void Function(web.Event)>{
+      'focus': (_) {
+        view().focus(true);
+        sync();
+      },
+      'blur': (_) => view().focus(false),
+      'compositionstart': (_) => composing = true,
+      'compositionend': (_) {
+        composing = false;
+        edit(OtpReason.input);
+      },
+      'input': (event) {
+        if (acceptInsertion case final accept?) {
+          accept();
+          return;
+        }
+        if (isComposingInput(event)) return;
+        final type = event.isA<web.InputEvent>()
+            ? (event as web.InputEvent).inputType
+            : null;
+        edit(switch (type) {
+          'historyUndo' => OtpReason.undo,
+          'historyRedo' => OtpReason.redo,
+          _ => OtpReason.input,
+        }, deleting: type?.startsWith('delete') ?? false);
+      },
+      'paste': (event) {
+        final text = (event as web.ClipboardEvent).clipboardData?.getData(
+          'text/plain',
+        );
+        if (text == null || text.isEmpty || api.locked) return;
+        event.preventDefault();
+        insert(text, OtpReason.paste);
+      },
+      'beforeinput': (event) {
+        final e = event as web.InputEvent;
+        if (acceptInsertion != null ||
+            e.isComposing ||
+            composing ||
+            !e.cancelable ||
+            e.inputType == 'insertFromPaste') {
+          return;
+        }
+        final text = e.data;
+        if (text == null || !e.inputType.startsWith('insert')) return;
+        final clean = api.controller.normalizeInsertion(text);
+        if (clean == null) {
+          e.preventDefault();
+        } else if (clean != text || text.length > 1) {
+          e.preventDefault();
+          insert(text, OtpReason.input);
+        }
+      },
+      'keydown': (event) {
+        final e = event as web.KeyboardEvent;
+        final input = control();
+        if (input == null ||
+            composing ||
+            e.altKey ||
+            e.shiftKey ||
+            e.ctrlKey ||
+            e.metaKey ||
+            e.isComposing) {
+          return;
+        }
+        if (view().key(
+          e.key,
+          rtl: web.window.getComputedStyle(input).direction == 'rtl',
+        )) {
+          e.preventDefault();
+          sync();
+        }
+      },
+    };
+    final listeners = {
+      for (final entry in handlers.entries) entry.key: entry.value.toJS,
+    };
+    web.HTMLInputElement? attached;
+    void attach() {
+      final input = control();
+      if (input == attached) return;
+      for (final entry in listeners.entries) {
+        attached?.removeEventListener(entry.key, entry.value);
+        input?.addEventListener(entry.key, entry.value);
+      }
+      attached = input;
+      if (input != null && hasTreeFocus(input)) view().focus(true);
+    }
+
+    api.bindFocusHandler(() => control()?.focus());
+    void changed() => context.binding.addPostFrameCallback(() {
+      if (!owner.mounted) return;
+      attach();
+      sync();
+    });
+    owner.addListener(changed);
+    changed();
+
+    final selection = ((web.Event _) {
+      final input = control();
+      if (input != null && web.document.activeElement == input) read();
+    }).toJS;
+    final reset = ((web.Event e) {
+      final form = control()?.form;
+      if (form == null || e.target != form) return;
+      // A reset button resets the fields after its event's microtasks.
+      Timer.run(() {
+        if (!owner.mounted) return;
+        if (!e.defaultPrevented) api.reset();
+        sync();
+      });
+    }).toJS;
+    web.document.addEventListener('selectionchange', selection);
+    web.document.addEventListener('reset', reset, true.toJS);
+    owner.onDispose(() {
+      owner.removeListener(changed);
+      for (final entry in listeners.entries) {
+        attached?.removeEventListener(entry.key, entry.value);
+      }
+      web.document.removeEventListener('selectionchange', selection);
+      web.document.removeEventListener('reset', reset, true.toJS);
+    });
+    _bindRenderedRoot();
+  }
+
+  void _bindAvatar(AvatarApi api) {
+    final owner = instance.context;
+    web.HTMLImageElement? observed;
+    (String?, String?, String?, String?)? signature;
+    final settled = ((web.Event e) {
+      if (owner.mounted && e.target == observed) {
+        api.settle(loaded: e.type == 'load');
+      }
+    }).toJS;
+    void unlisten() {
+      observed?.removeEventListener('load', settled);
+      observed?.removeEventListener('error', settled);
+    }
+
+    // Reports the image part's source whenever it or its attributes change.
+    void inspect() {
+      if (!owner.mounted) return;
+      final el = elements(owner, 'image').firstOrNull?.el;
+      final image = el != null && el.isA<web.HTMLImageElement>()
+          ? el as web.HTMLImageElement
+          : null;
+      final source = image == null
+          ? null
+          : (
+              image.getAttribute('src'),
+              image.getAttribute('srcset'),
+              image.getAttribute('sizes'),
+              image.getAttribute('crossorigin'),
+            );
+      if (observed == image && signature == source) return;
+      unlisten();
+      observed = image;
+      signature = source;
+      image?.addEventListener('load', settled);
+      image?.addEventListener('error', settled);
+      final hasSource =
+          (source?.$1 ?? '').isNotEmpty || (source?.$2 ?? '').isNotEmpty;
+      api.source(
+        hasImage: image != null,
+        loaded: image == null
+            ? null
+            : !hasSource
+            ? false
+            : image.complete
+            ? image.naturalWidth > 0
+            : null,
+      );
+    }
+
+    final observer = web.MutationObserver(
+      ((JSArray<JSAny?> _, web.MutationObserver _) => inspect()).toJS,
+    );
+    web.Element? watched;
+    void watch() {
+      if (!owner.mounted) return;
+      final root =
+          elements(owner, 'root').firstOrNull?.el ??
+          elements(owner, 'image').firstOrNull?.el.parentElement;
+      if (root != watched) {
+        observer.disconnect();
+        watched = root;
+        if (root != null) {
+          observer.observe(
+            root,
+            web.MutationObserverInit(
+              subtree: true,
+              childList: true,
+              attributes: true,
+              attributeFilter: [
+                'src',
+                'srcset',
+                'sizes',
+                'crossorigin',
+              ].map((s) => s.toJS).toList().toJS,
+            ),
+          );
+        }
+      }
+      inspect();
+    }
+
+    void changed() => context.binding.addPostFrameCallback(watch);
+    owner.addListener(changed);
+    changed();
+    owner.onDispose(() {
+      owner.removeListener(changed);
+      observer.disconnect();
+      unlisten();
+    });
+  }
+
+  void _bindField(FieldApi api) {
+    final owner = instance.context;
+    web.Element? control() => web.document.getElementById(api.id);
+    (String, Set<FieldValidity>) read() {
+      final el = control();
+      final (web.ValidityState? v, String message) = switch (el) {
+        final web.HTMLInputElement e when e.isA<web.HTMLInputElement>() => (
+          e.validity,
+          e.validationMessage,
+        ),
+        final web.HTMLTextAreaElement e when e.isA<web.HTMLTextAreaElement>() =>
+          (e.validity, e.validationMessage),
+        final web.HTMLSelectElement e when e.isA<web.HTMLSelectElement>() => (
+          e.validity,
+          e.validationMessage,
+        ),
+        _ => (null, ''),
+      };
+      if (v == null) return ('', const {});
+      return (
+        message,
+        {
+          if (v.valueMissing) FieldValidity.valueMissing,
+          if (v.typeMismatch) FieldValidity.typeMismatch,
+          if (v.patternMismatch) FieldValidity.patternMismatch,
+          if (v.tooLong) FieldValidity.tooLong,
+          if (v.tooShort) FieldValidity.tooShort,
+          if (v.rangeUnderflow) FieldValidity.rangeUnderflow,
+          if (v.rangeOverflow) FieldValidity.rangeOverflow,
+          if (v.stepMismatch) FieldValidity.stepMismatch,
+          if (v.badInput) FieldValidity.badInput,
+          if (v.customError) FieldValidity.customError,
+        },
+      );
+    }
+
+    bool inside(web.EventTarget? target) {
+      final el = control();
+      return el != null &&
+          target != null &&
+          target.isA<web.Node>() &&
+          el.contains(target as web.Node);
+    }
+
+    // Native validation reports through the control, which may sit in a portal.
+    final listener = ((web.Event e) {
+      if (!owner.mounted) return;
+      switch (e.type) {
+        case 'invalid' when inside(e.target):
+          final (message, flags) = read();
+          api.reveal(message, flags);
+        case 'input' || 'change' when inside(e.target):
+          final (message, flags) = read();
+          api.update(message, flags);
+        case 'focusin' || 'focusout':
+          final root = elements(owner, 'root').firstOrNull?.el;
+          if (root == null) return;
+          // Focus leaving for another element inside keeps the field focused.
+          final next = e.type == 'focusin'
+              ? e.target
+              : (e as web.FocusEvent).relatedTarget;
+          final target = e.target;
+          if (target == null ||
+              !target.isA<web.Node>() ||
+              !root.contains(target as web.Node)) {
+            return;
+          }
+          api.setFocused(
+            next != null &&
+                next.isA<web.Node>() &&
+                root.contains(next as web.Node),
+          );
+        case 'reset':
+          final el = control();
+          final form = el == null
+              ? null
+              : switch (el) {
+                  final web.HTMLInputElement e
+                      when e.isA<web.HTMLInputElement>() =>
+                    e.form,
+                  final web.HTMLTextAreaElement e
+                      when e.isA<web.HTMLTextAreaElement>() =>
+                    e.form,
+                  final web.HTMLSelectElement e
+                      when e.isA<web.HTMLSelectElement>() =>
+                    e.form,
+                  _ => null,
+                };
+          if (form != null && e.target == form) {
+            Timer.run(() {
+              if (owner.mounted && !e.defaultPrevented) api.reset();
+            });
+          }
+      }
+    }).toJS;
+    const types = [
+      'invalid',
+      'input',
+      'change',
+      'focusin',
+      'focusout',
+      'reset',
+    ];
+    for (final type in types) {
+      web.document.addEventListener(type, listener, true.toJS);
+    }
+    owner.onDispose(() {
+      for (final type in types) {
+        web.document.removeEventListener(type, listener, true.toJS);
+      }
+    });
+    _bindRenderedRoot();
+  }
+
+  void _bindTextInput(TextInputApi api) {
+    final owner = instance.context;
+    final slot = api.password ? 'control' : 'root';
+    web.HTMLElement? control() => elements(owner, slot).firstOrNull?.el;
+    web.HTMLFormElement? form() => switch (control()) {
+      final web.HTMLInputElement input when input.isA<web.HTMLInputElement>() =>
+        input.form,
+      final web.HTMLTextAreaElement area
+          when area.isA<web.HTMLTextAreaElement>() =>
+        area.form,
+      _ => null,
+    };
+    MeasuredTextarea? sizing;
+
+    // A textarea keeps its edited value when its text content changes.
+    void native() {
+      if (!owner.mounted) return;
+      final el = control();
+      if (el != null && el.isA<web.HTMLTextAreaElement>()) {
+        final area = el as web.HTMLTextAreaElement;
+        if (area.value != api.value) area.value = api.value;
+        if (!api.options.autoResize ||
+            web.CSS.supports('field-sizing', 'content')) {
+          sizing?.dispose();
+          sizing = null;
+        } else if (sizing?.area != area) {
+          sizing?.dispose();
+          sizing = MeasuredTextarea(area);
+        } else {
+          sizing!.fit();
+        }
+      } else if (el != null && el.isA<web.HTMLInputElement>()) {
+        final input = el as web.HTMLInputElement;
+        if (input.value != api.value) input.value = api.value;
+      }
+    }
+
+    void changed() => context.binding.addPostFrameCallback(native);
+    owner.addListener(changed);
+    changed();
+
+    final formEvent = ((web.Event e) {
+      final target = form();
+      if (target == null || e.target != target) return;
+      if (e.type == 'submit') {
+        api.hide(PasswordReason.submit);
+        return;
+      }
+      // A reset button fires this before the fields reset, and microtasks
+      // run in between. Restore once the browser has reset them.
+      Timer.run(() {
+        if (!owner.mounted) return;
+        if (!e.defaultPrevented) api.reset();
+        native();
+      });
+    }).toJS;
+    final pageHidden = ((web.Event _) => api.hide(
+      PasswordReason.pageHidden,
+    )).toJS;
+    web.document.addEventListener('reset', formEvent, true.toJS);
+    web.document.addEventListener('submit', formEvent, true.toJS);
+    web.window.addEventListener('pagehide', pageHidden);
+    owner.onDispose(() {
+      owner.removeListener(changed);
+      sizing?.dispose();
+      web.document.removeEventListener('reset', formEvent, true.toJS);
+      web.document.removeEventListener('submit', formEvent, true.toJS);
+      web.window.removeEventListener('pagehide', pageHidden);
+    });
+    _bindRenderedRoot();
+  }
+
   void _bindNumberInput(NumberInputApi api) {
     final owner = instance.context;
     web.HTMLInputElement? input(String slot) {
@@ -473,36 +1407,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
 
   void _bindCalendar(CalendarApi api) {
     final owner = instance.context;
-    bool focusDay() {
-      final key = isoDay(api.controller.focused);
-      for (final part in elements(owner, 'day')) {
-        if (part.key != key ||
-            composedClosest(part.el, '[inert], [hidden]') != null ||
-            part.el.getClientRects().length == 0)
-          continue;
-        part.el.focus();
-        return true;
-      }
-      return false;
-    }
-
-    var pending = false;
-    // Focus moves after the calendar renders the new day, which may be in
-    // another month.
-    api.bindFocusHandler((_) {
-      if (pending || !kIsWeb) return;
-      pending = true;
-      scheduleMicrotask(() {
-        if (!mounted || !owner.mounted || focusDay()) {
-          pending = false;
-          return;
-        }
-        context.binding.addPostFrameCallback(() {
-          pending = false;
-          if (mounted && owner.mounted) focusDay();
-        });
-      });
-    });
+    _bindCalendarFocus(api.bindFocusHandler, () => api.controller);
 
     // Like SdkCalendar, a calendar without a locale follows the page language.
     void inheritLocale() {
@@ -517,6 +1422,44 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
 
     inheritLocale();
     owner.onOptions((_) => inheritLocale());
+  }
+
+  /// Focuses the rendered day part for a calendar's focused date.
+  void _bindCalendarFocus(
+    void Function(void Function(DateTime day) focus) bind,
+    CalendarController Function() controller,
+  ) {
+    final owner = instance.context;
+    bool focusDay() {
+      final key = isoDay(controller().focused);
+      for (final part in elements(owner, 'day')) {
+        if (part.key != key ||
+            composedClosest(part.el, '[inert], [hidden]') != null ||
+            part.el.getClientRects().length == 0)
+          continue;
+        part.el.focus();
+        return true;
+      }
+      return false;
+    }
+
+    var pending = false;
+    // Focus moves after the calendar renders the new day, which may be in
+    // another month.
+    bind((_) {
+      if (pending || !kIsWeb) return;
+      pending = true;
+      scheduleMicrotask(() {
+        if (!mounted || !owner.mounted || focusDay()) {
+          pending = false;
+          return;
+        }
+        context.binding.addPostFrameCallback(() {
+          pending = false;
+          if (mounted && owner.mounted) focusDay();
+        });
+      });
+    });
   }
 
   void _bindAccordion(AccordionApi api) {

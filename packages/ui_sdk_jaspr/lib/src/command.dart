@@ -16,6 +16,7 @@ class SdkCommand extends StatefulComponent {
     required this.id,
     required this.label,
     required this.controller,
+    this.observe = true,
     this.emptyLabel = 'No commands',
     this.backLabel = 'Back',
     this.moreLabel = 'Load more',
@@ -32,6 +33,10 @@ class SdkCommand extends StatefulComponent {
   final Component Function(CommandItem item, bool highlighted, bool pending)?
   optionBuilder;
   final String id, label, emptyLabel, backLabel;
+
+  /// Registers the palette for agent observation. A typed primitive that
+  /// hosts the palette observes it instead.
+  final bool observe;
   final CommandController controller;
   @override
   State<SdkCommand> createState() => _CommandState();
@@ -41,8 +46,10 @@ class SdkCommand extends StatefulComponent {
     SdkShortcutRegistry shortcuts,
   ) => ControllerView<String?>(
     controller: controller,
-    bindObservation: (binding, registry) =>
-        controller.bindObservation(binding, registry, label: label),
+    bindObservation: observe
+        ? (binding, registry) =>
+              controller.bindObservation(binding, registry, label: label)
+        : null,
     builder: () {
       final c = controller, list = '$id-list';
       final groups = c.resultGroups;

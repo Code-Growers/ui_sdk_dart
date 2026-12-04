@@ -1,6 +1,7 @@
 import 'client_render.dart';
 import 'pointer_position.dart';
 import 'primitive.dart' show SdkObservationScope;
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -28,7 +29,8 @@ class SdkResizable extends StatefulComponent {
   State<SdkResizable> createState() => _ResizableState();
 }
 
-final _browserStorage = ResizableStorage(
+/// Saves layouts in the page's local storage.
+final browserResizableStorage = ResizableStorage(
   (key) => web.window.localStorage.getItem(key),
   (key, value) => web.window.localStorage.setItem(key, value),
 );
@@ -44,7 +46,7 @@ class _ResizableState extends State<SdkResizable> {
       '${component.id}-panel-${Uri.encodeComponent(c.panels[i].id)}';
   late final storageChanged = ((web.StorageEvent event) {
     if (c.autoSaveId != null &&
-        c.usesStorage(_browserStorage) &&
+        c.usesStorage(browserResizableStorage) &&
         event.key == resizableStorageKey(c.autoSaveId!) &&
         event.storageArea == web.window.localStorage)
       c.refreshSavedLayout();
@@ -74,7 +76,8 @@ class _ResizableState extends State<SdkResizable> {
         }).toJS,
       )..observe(el);
       measure();
-      if (c.autoSaveId != null && !c.hasStorage) c.bindStorage(_browserStorage);
+      if (c.autoSaveId != null && !c.hasStorage)
+        c.bindStorage(browserResizableStorage);
     }
   }
 

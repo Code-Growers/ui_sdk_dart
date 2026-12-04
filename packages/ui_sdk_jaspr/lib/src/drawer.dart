@@ -18,15 +18,13 @@ import 'package:universal_web/web.dart' as web;
 import 'dialog.dart';
 import 'popup_focus_target.dart';
 
-enum DrawerDriver { auto, pointer, scrollSnap }
-
 class SdkDrawer<P, R> extends StatefulComponent {
   const SdkDrawer({
     super.key,
     required this.id,
     this.container,
     required this.title,
-    required this.trigger,
+    this.trigger,
     required this.controller,
     required this.content,
     this.payload,
@@ -52,9 +50,32 @@ class SdkDrawer<P, R> extends StatefulComponent {
     this.onOpenChangeComplete,
     this.handleLabel = 'Resize drawer',
     this.closeLabel = 'Close',
+    this.defaultParts = true,
+    this.handle = true,
+    this.observe = true,
+    this.describedBy,
+    this.attributes = const {},
   });
+
+  /// Renders the title, description and close button. Typed hosts author them.
+  final bool defaultParts;
+
+  /// Renders the draggable resize handle.
+  final bool handle;
+
+  /// Registers with the observation scope. Typed hosts register themselves.
+  final bool observe;
+
+  /// Overrides the ids that describe the panel.
+  final String? describedBy;
+
+  /// Extra attributes for the panel.
+  final Map<String, String> attributes;
   final String? container;
-  final String id, title, trigger, handleLabel, closeLabel;
+  final String id, title, handleLabel, closeLabel;
+
+  /// The label of a built-in trigger. Without it, triggers are authored.
+  final String? trigger;
   final P? payload;
   final String? description, triggerShortcut;
   final String pendingAnnouncement;
@@ -137,7 +158,8 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
         ? web.document.getElementById(component.id) as web.HTMLElement?
         : null;
     if (bodyDrag?.sheet == sheet &&
-        (sheet == null || bodyDrag?.controller == c)) return;
+        (sheet == null || bodyDrag?.controller == c))
+      return;
     final previous = bodyDrag;
     bodyDrag = null;
     previous?.dispose();
@@ -347,6 +369,9 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
       keepMounted: component.keepMounted,
 
       trigger: component.trigger,
+      defaultParts: component.defaultParts,
+      observe: component.observe,
+      describedBy: component.describedBy,
       controller: c,
       modal: c.isModal,
       payload: component.payload,
@@ -358,6 +383,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
             ]
           : null,
       dialogAttributes: {
+        ...component.attributes,
         'data-driver': scrollSnap ? 'scroll-snap' : 'pointer',
         'data-slot': 'drawer-content',
         'data-side': c.side.name,
@@ -378,54 +404,59 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
           },
         },
         [
-          button(
-            type: ButtonType.button,
-            attributes: {
-              'data-slot': 'drawer-handle',
-              'aria-controls': component.id,
-              'style': scrollSnap ? 'touch-action:pan-y' : 'touch-action:none',
-            },
-            events: {
-              'keydown': (event) {
-                final e = event as web.KeyboardEvent;
-                if (c.key(e.key, rtl: rtl)) e.preventDefault();
+          if (component.handle)
+            button(
+              type: ButtonType.button,
+              attributes: {
+                'data-slot': 'drawer-handle',
+                'aria-controls': component.id,
+                'style': scrollSnap
+                    ? 'touch-action:pan-y'
+                    : 'touch-action:none',
               },
-              'pointerdown': (event) {
-                if (scrollSnap) return;
-                final e = event as web.PointerEvent;
-                handleSession.start(e, () {
-                  final bounds = c.motion == null
-                      ? null
-                      : (e.currentTarget as web.Element)
-                            .closest('[data-slot="drawer-content"]')
-                            ?.getBoundingClientRect();
-                  handleDrag = c.beginHandleDrag(
-                    e.viewportX,
-                    e.viewportY,
-                    e.timeStamp,
-                    visibleExtent: c.vertical ? bounds?.height : bounds?.width,
-                    mouse: e.pointerType == 'mouse',
-                    rtl: rtl,
-                  );
-                  if (handleDrag == null) return false;
-                  final element = e.currentTarget as web.HTMLElement;
-                  if (e.isTrusted) {
-                    try {
-                      element.setPointerCapture(e.pointerId);
-                      captured = element;
-                      capturedPointer = e.pointerId;
-                    } catch (_) {
-                      // The document continues to follow an uncaptured pointer.
+              events: {
+                'keydown': (event) {
+                  final e = event as web.KeyboardEvent;
+                  if (c.key(e.key, rtl: rtl)) e.preventDefault();
+                },
+                'pointerdown': (event) {
+                  if (scrollSnap) return;
+                  final e = event as web.PointerEvent;
+                  handleSession.start(e, () {
+                    final bounds = c.motion == null
+                        ? null
+                        : (e.currentTarget as web.Element)
+                              .closest('[data-slot="drawer-content"]')
+                              ?.getBoundingClientRect();
+                    handleDrag = c.beginHandleDrag(
+                      e.viewportX,
+                      e.viewportY,
+                      e.timeStamp,
+                      visibleExtent: c.vertical
+                          ? bounds?.height
+                          : bounds?.width,
+                      mouse: e.pointerType == 'mouse',
+                      rtl: rtl,
+                    );
+                    if (handleDrag == null) return false;
+                    final element = e.currentTarget as web.HTMLElement;
+                    if (e.isTrusted) {
+                      try {
+                        element.setPointerCapture(e.pointerId);
+                        captured = element;
+                        capturedPointer = e.pointerId;
+                      } catch (_) {
+                        // The document continues to follow an uncaptured pointer.
+                      }
                     }
-                  }
-                  return true;
-                });
+                    return true;
+                  });
+                },
               },
-            },
-            onClick: () =>
-                c.step(1, cycle: true, reason: DrawerSnapReason.handle),
-            [.text(component.handleLabel)],
-          ),
+              onClick: () =>
+                  c.step(1, cycle: true, reason: DrawerSnapReason.handle),
+              [.text(component.handleLabel)],
+            ),
           component.content(p),
         ],
       ),
@@ -711,7 +742,8 @@ class _ScrollSheetState extends State<_ScrollSheet> {
       context.binding.addPostFrameCallback(() {
         if (!mounted) return;
         final host = key.currentNode;
-        if (host != null) supportsScrollEnd = hasDomProperty(host, 'onscrollend');
+        if (host != null)
+          supportsScrollEnd = hasDomProperty(host, 'onscrollend');
         if (!c.isOpen) {
           idle?.cancel();
           touching = moving = restMissed = false;

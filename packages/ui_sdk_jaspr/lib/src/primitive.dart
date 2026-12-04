@@ -8,8 +8,13 @@ import 'package:universal_web/js_interop.dart';
 
 import 'accordion_observation.dart';
 import 'dom_part.dart';
+import 'shortcuts.dart' show appleShortcuts, shortcutPress;
+import 'resizable.dart' show browserResizableStorage;
+import 'textarea_size.dart' show MeasuredTextarea;
 import 'fieldset_state.dart' show ancestorFieldsets, disabledByFieldset;
-import 'dom_tree.dart' show DomObservationPosition, composedClosest, pageLocale;
+import 'dom_tree.dart'
+    show DomObservationPosition, composedClosest, hasTreeFocus, pageLocale;
+import 'input_event.dart' show isComposingInput;
 import 'observation_names.dart'
     show
         disabledObservationChoice,
@@ -113,8 +118,81 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         _bindToolbar(api);
       } else if (instance.api case CalendarApi api) {
         _bindCalendar(api);
+      } else if (instance.api case DatePickerApi api) {
+        _bindCalendarFocus(api.bindFocusHandler, () => api.controller.calendar);
       } else if (instance.api case CheckApi api) {
         _bindCheck(api);
+      } else if (instance.api case DialogApi api) {
+        _bindDialog(api);
+      } else if (instance.api case PopoverApi api) {
+        _bindPopover(api);
+      } else if (instance.api case TextInputApi api) {
+        _bindTextInput(api);
+      } else if (instance.api case FieldApi api) {
+        _bindField(api);
+      } else if (instance.api case FieldSetApi _) {
+        _bindRenderedRoot(slot: 'set');
+      } else if (instance.api case LabelApi api) {
+        api.bindFocusHandler(
+          (id) =>
+              (web.document.getElementById(id) as web.HTMLElement?)?.focus(),
+        );
+      } else if (instance.api case InputGroupApi api) {
+        final owner = instance.context;
+        api.bindFocusHandler(
+          () => (elements(owner, 'group').firstOrNull?.el.querySelector(
+            'input:not([type=hidden]),textarea',
+          ) as web.HTMLElement?)?.focus(),
+        );
+        _bindRenderedRoot(slot: 'group');
+      } else if (instance.api case PrimitiveContext<void, void> _
+          when instance.definition == fieldGroupPrimitive) {
+        _bindRenderedRoot(slot: 'group');
+      } else if (instance.api case AvatarApi api) {
+        _bindAvatar(api);
+      } else if (instance.api case ButtonApi _) {
+        _bindRenderedRoot();
+      } else if (instance.api case OtpInputApi api) {
+        _bindOtpInput(api);
+      } else if (instance.api case ScrollAreaApi api) {
+        _bindScrollArea(api);
+      } else if (instance.api case TimelineApi api) {
+        final owner = instance.context;
+        api.bindFocusHandler(
+          (value) => elements(
+            owner,
+            'item',
+          ).where((part) => part.key == value).firstOrNull?.el.focus(),
+        );
+        api.bindOrder(
+          () => [for (final part in elements(owner, 'item')) part.key],
+        );
+        _bindRenderedRoot();
+      } else if (instance.api case ResizableApi api) {
+        _bindResizable(api);
+      } else if (instance.api case ToastRegionApi api) {
+        _bindToastRegion(api);
+      } else if (instance.api case TreeApi api) {
+        api.bindFocusHandler(
+          (value) => (web.document.getElementById(
+            api.itemId(value),
+          ) as web.HTMLElement?)?.focus(),
+        );
+      } else if (instance.api case DateInputApi api) {
+        api.bindFocusHandler(
+          (part) => (web.document.getElementById(
+            api.segmentId(part),
+          ) as web.HTMLElement?)?.focus(),
+        );
+      } else if (instance.api case WaterfallApi api) {
+        api.bindFocusHandler(
+          (_, _, id) =>
+              (web.document.getElementById(id) as web.HTMLElement?)?.focus(),
+        );
+      } else if (instance.api case CarouselApi api) {
+        _bindCarousel(api);
+      } else if (instance.api case ListboxApi api) {
+        _bindListbox(api);
       } else if (instance.api case NumberInputApi api) {
         _bindNumberInput(api);
       } else if (instance.api case RatingApi api) {

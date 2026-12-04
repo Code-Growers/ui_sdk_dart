@@ -49,6 +49,7 @@ class SdkSelect extends StatefulComponent {
     this.virtualFocus = true,
     required this.placeholder,
     required this.controller,
+    this.observe = true,
     this.onChanged,
     this.name,
     this.form,
@@ -83,6 +84,10 @@ class SdkSelect extends StatefulComponent {
   final PopupAlign align;
   final String id, label, placeholder;
   final String? name, form, autocomplete, searchLabel;
+
+  /// Registers the select for agent observation. A typed primitive that
+  /// hosts the select observes it instead.
+  final bool observe;
   final SelectController controller;
   final void Function(String)? onChanged;
   @override
@@ -480,7 +485,9 @@ class _SelectState extends State<SdkSelect> {
   Component build(BuildContext context) {
     final m = component.controller;
     observation.bind(
-      SdkObservationScope.of(context, placement: observation),
+      component.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       m,
       items: () => m.formOptions.map((option) => option.agentItem),
       component: 'select',

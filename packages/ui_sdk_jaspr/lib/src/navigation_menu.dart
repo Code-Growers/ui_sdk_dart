@@ -25,6 +25,7 @@ class SdkNavigationMenu extends StatefulComponent {
     required this.id,
     required this.label,
     required this.controller,
+    this.observe = true,
     this.onOpenChangeComplete,
     this.container,
     this.side = PopupSide.bottom,
@@ -45,6 +46,10 @@ class SdkNavigationMenu extends StatefulComponent {
   final PopupAlign align;
   final double gap, alignOffset, collisionPadding;
   final bool sharedViewport, hiddenUntilFound, followHover;
+
+  /// Registers the menu for agent observation. A typed primitive that hosts
+  /// the menu observes it instead.
+  final bool observe;
   final NavigationMenuController controller;
   final void Function(bool)? onOpenChangeComplete;
   final bool Function(String id)? keepPanelMounted, mirrorLinkIcon;
@@ -382,7 +387,9 @@ class _Navigation extends State<SdkNavigationMenu> {
   Component build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      component.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: component.label,
       choices: kIsWeb ? observedPanels : null,
       resolveSections: () =>

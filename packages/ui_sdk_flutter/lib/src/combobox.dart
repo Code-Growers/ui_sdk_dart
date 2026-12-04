@@ -44,6 +44,7 @@ class SdkCombobox extends StatefulWidget {
     this.keepMounted = false,
     this.modality,
     required this.controller,
+    this.observe = true,
     this.optionBuilder,
     this.valueBuilder,
     this.maxLabels,
@@ -73,6 +74,10 @@ class SdkCombobox extends StatefulWidget {
   final String? placeholder, triggerLabel, clearLabel;
   final bool inputInPopup;
   final bool keepClearMounted;
+
+  /// Registers the field for agent observation. A typed primitive that hosts
+  /// the field observes it instead.
+  final bool observe;
   final SuggestionsController controller;
   final Widget Function(ComboboxValue)? valueBuilder;
   final int? maxLabels;
@@ -484,7 +489,9 @@ class _ComboboxState extends State<SdkCombobox> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      widget.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: widget.label,
       resolvePlaceholder: () => widget.placeholder,
     );
@@ -828,6 +835,7 @@ class SdkAutocomplete extends SdkCombobox {
     super.modality,
     super.onOpenChangeComplete,
     required AutocompleteController controller,
+    super.observe,
     super.optionBuilder,
     super.popupWidth,
     super.required,

@@ -9,6 +9,10 @@ import 'observation.dart';
 
 enum DrawerSide { top, bottom, left, right, start, end }
 
+/// How a web drawer follows the pointer: by its own drag physics or by
+/// native scroll snapping. Auto picks scroll snapping on touch devices.
+enum DrawerDriver { auto, pointer, scrollSnap }
+
 typedef DrawerOutletState = ({
   bool open,
   double progress,
@@ -362,7 +366,8 @@ class DrawerController<P, R> extends DialogController<P, R> {
         final snaps = ordered;
         var nearest = snaps.first;
         for (final snap in snaps.skip(1)) {
-          if ((resolve(snap) - shown).abs() < (resolve(nearest) - shown).abs()) {
+          if ((resolve(snap) - shown).abs() <
+              (resolve(nearest) - shown).abs()) {
             nearest = snap;
           }
         }

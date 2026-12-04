@@ -1,8 +1,11 @@
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+import 'controller_view.dart';
 import 'field.dart' show SdkFieldSet;
 import 'observation_choices.dart';
+import 'popover.dart' show PopupTriggerAnchor;
 import 'toolbar.dart' show JoinedToolbarMember;
 
 class _WidgetObservationPosition implements ObservationPosition {
@@ -181,6 +184,19 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         }
         focusPart('button', id, 'id', _toolbarSlots);
       });
+    } else if (instance.api case DatePickerApi api) {
+      var pending = false;
+      api.bindFocusHandler((_) {
+        if (pending) return;
+        pending = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          pending = false;
+          if (mounted) {
+            focusPart('day', isoDay(api.controller.calendar.focused));
+          }
+        });
+        WidgetsBinding.instance.ensureVisualUpdate();
+      });
     } else if (instance.api case CalendarApi api) {
       var pending = false;
       // Focus moves after the calendar builds the new day, which may be in
@@ -203,6 +219,65 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
                 .map((part) => part.props['value'] as String),
       );
       api.bindFocusHandler((value) => focusPart(api.itemSlot, value));
+    } else if (instance.api case DialogApi api) {
+      api.bindTriggerResolver((id) => partFocusNode('trigger', id, 'id'));
+    } else if (instance.api case OtpInputApi api) {
+      api.bindFocusHandler(() => partFocusNode('control')?.requestFocus());
+    } else if (instance.api case TimelineApi api) {
+      api.bindFocusHandler(
+        (value) => partFocusNode('item', value)?.requestFocus(),
+      );
+      api.bindOrder(
+        () => [
+          for (final part in renderedParts('item'))
+            if (part.props['value'] case final String value) value,
+        ],
+      );
+    } else if (instance.api case ToastRegionApi api) {
+      api.attach();
+    } else if (instance.api case TreeApi api) {
+      api.bindFocusHandler(
+        (value) => partFocusNode('item', value)?.requestFocus(),
+      );
+    } else if (instance.api case DateInputApi api) {
+      api.bindFocusHandler(
+        (part) => partFocusNode('segment', part)?.requestFocus(),
+      );
+    } else if (instance.api case WaterfallApi api) {
+      api.bindFocusHandler(
+        (value, column, id) => switch (column) {
+          0 => partFocusNode('row', value),
+          1 => partFocusNode('row-header', value),
+          2 => partFocusNode('bar', value),
+          _ => partFocusNode('cell', id, 'id'),
+        }?.requestFocus(),
+      );
+    } else if (instance.api case ListboxApi api) {
+      api.bindFocusHandler(
+        (value) => partFocusNode('item', value)?.requestFocus(),
+      );
+      api.bindOrder(
+        () => [
+          for (final part in renderedParts('item'))
+            if (part.props['value'] case final Object value) '$value',
+        ],
+      );
+    } else if (instance.api case InputGroupApi api) {
+      api.bindFocusHandler(() => partFocusNode('group')?.requestFocus());
+    } else if (instance.api case PopoverApi api) {
+      // Each trigger keeps one anchor while its part stays mounted.
+      final anchors = <String, _PartAnchor>{};
+      api.bindTriggerResolver((id) {
+        final anchor = anchors[id] ??= _PartAnchor(() {
+          for (final part in renderedParts('trigger')) {
+            if (part.props['id'] == id) return part.element;
+          }
+          return null;
+        }, () => partFocusNode('trigger', id, 'id'));
+        // A press resolves its trigger outside a build.
+        anchor._refresh();
+        return anchor.anchor;
+      });
     } else if (instance.api case NumberInputApi api) {
       api.bindFocusHandler(() => focusPart('control'));
     } else if (instance.api case RatingApi api) {
@@ -369,6 +444,14 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     Object? key,
     String field = 'value',
     Set<String>? slots,
+  ]) => partFocusNode(slot, key, field, slots)?.requestFocus();
+
+  /// The first focusable node inside the rendered part with [key].
+  FocusNode? partFocusNode(
+    String slot, [
+    Object? key,
+    String field = 'value',
+    Set<String>? slots,
   ]) {
     for (final part in renderedParts(slot, slots: slots)) {
       if (key != null && part.props[field] != key) continue;
@@ -389,11 +472,9 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       }
 
       part.element.visitChildElements(collect);
-      if (target != null) {
-        target!.requestFocus();
-        return;
-      }
+      if (target != null) return target;
     }
+    return null;
   }
 
   List<AgentItem> accordionChoices(AccordionApi api) {
@@ -434,6 +515,16 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         instance.api is SliderApi ||
         instance.api is RatingApi ||
         instance.api is NumberInputApi ||
+        instance.api is TextInputApi ||
+        instance.api is FieldApi ||
+        instance.api is ListboxApi ||
+        instance.api is TreeApi ||
+        instance.api is DateInputApi ||
+        instance.api is OtpInputApi ||
+        instance.api is ButtonApi ||
+        instance.api is FieldSetApi ||
+        instance.api is InputGroupApi ||
+        instance.definition == fieldGroupPrimitive ||
         instance.api is ToggleApi) {
       instance.context.setFormDisabled(SdkFieldSet.disabledOf(context));
     }
@@ -515,7 +606,379 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       mountPart: instance.mountPart,
       ancestors: const {},
       parent: context.dependOnInheritedWidgetOfExactType<_SchemaScope>(),
-      child: widget.builder(instance),
+      child: switch (instance.api) {
+        final FieldSetApi api => SdkFieldSet.scope(
+          disabled: api.disabled,
+          child: widget.builder(instance),
+        ),
+        final ResizableApi api => _ResizableHost(
+          api: api,
+          parts: renderedParts,
+          child: widget.builder(instance),
+        ),
+        final ScrollAreaApi api => _ScrollAreaHost(
+          api: api,
+          child: widget.builder(instance),
+        ),
+        final CarouselApi api => _CarouselHost(
+          api: api,
+          child: widget.builder(instance),
+        ),
+        _ => widget.builder(instance),
+      },
+    ),
+  );
+}
+
+/// Orders an authored resizable group's panels as rendered and measures the
+/// space they share after each build.
+class _ResizableHost extends StatefulWidget {
+  const _ResizableHost({
+    required this.api,
+    required this.parts,
+    required this.child,
+  });
+  final ResizableApi api;
+  final List<({Element element, Map<String, Object?> props})> Function(
+    String slot,
+  )
+  parts;
+  final Widget child;
+  @override
+  State<_ResizableHost> createState() => _ResizableHostState();
+}
+
+class _ResizableHostState extends State<_ResizableHost> {
+  @override
+  void initState() {
+    super.initState();
+    widget.api.bindOrder(
+      () => [
+        for (final part in widget.parts('panel'))
+          if (part.props['id'] case final String id) id,
+      ],
+    );
+  }
+
+  void measure() {
+    final controller = widget.api.controller;
+    if (!mounted || controller == null) return;
+    double along(Element element) {
+      final box = element.renderObject;
+      if (box is! RenderBox || !box.hasSize) return 0;
+      return controller.vertical ? box.size.height : box.size.width;
+    }
+
+    final root = widget.parts('root').firstOrNull;
+    if (root == null) return;
+    final handles = widget
+        .parts('handle')
+        .fold(0.0, (sum, part) => sum + along(part.element));
+    controller.measure(along(root.element) - handles);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.api.syncPanels();
+      measure();
+    });
+    return NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: (_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => measure());
+        return false;
+      },
+      child: SizeChangedLayoutNotifier(child: widget.child),
+    );
+  }
+}
+
+/// Connects the outermost scrollables in an authored scroll area to its
+/// controller, one for each axis.
+/// Scrolls an authored carousel's viewport to its page, follows pages the
+/// user scrolls to and pauses autoplay while a mouse hovers it.
+class _CarouselHost extends StatefulWidget {
+  const _CarouselHost({required this.api, required this.child});
+  final CarouselApi api;
+  final Widget child;
+  @override
+  State<_CarouselHost> createState() => _CarouselHostState();
+}
+
+class _CarouselHostState extends State<_CarouselHost> {
+  ScrollPosition? position;
+  int? shown;
+  bool moving = false;
+  late CarouselController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = widget.api.controller..addListener(changed);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.api.attach(
+        reducedMotion: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
+      );
+    });
+  }
+
+  @override
+  void didUpdateWidget(_CarouselHost old) {
+    super.didUpdateWidget(old);
+    if (!identical(widget.api.controller, controller)) {
+      controller.removeListener(changed);
+      controller = widget.api.controller..addListener(changed);
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.removeListener(changed);
+    super.dispose();
+  }
+
+  void changed() {
+    if (shown == controller.page) return;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => show(animate: true))
+      ..scheduleFrame();
+  }
+
+  Future<void> show({required bool animate}) async {
+    final p = position;
+    if (!mounted ||
+        p == null ||
+        !p.hasViewportDimension ||
+        controller.disabled) {
+      return;
+    }
+    shown = controller.page;
+    final to = (controller.page * p.viewportDimension).clamp(
+      p.minScrollExtent,
+      p.maxScrollExtent,
+    );
+    if ((p.pixels - to).abs() < .5) return;
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (!animate || reduced) {
+      p.jumpTo(to);
+      return;
+    }
+    moving = true;
+    try {
+      await p.animateTo(
+        to,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    } finally {
+      moving = false;
+    }
+  }
+
+  bool report(Notification notification) {
+    final BuildContext? source;
+    switch (notification) {
+      case ScrollNotification n when n.depth == 0:
+        source = n.context;
+      case ScrollMetricsNotification n when n.depth == 0:
+        source = n.context;
+      default:
+        return false;
+    }
+    if (source != null) {
+      final found = Scrollable.maybeOf(source)?.position;
+      if (found != null && found != position) {
+        position = found;
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => show(animate: false),
+        );
+      }
+    }
+    if (notification is ScrollEndNotification && !moving) {
+      final m = notification.metrics;
+      if (m.viewportDimension <= 0) return false;
+      // Pages the user scrolled to become the current page.
+      final page = controller.nearestPage(
+        m.pixels - m.minScrollExtent,
+        m.viewportDimension,
+        interrupted: true,
+      );
+      shown = page;
+      if (page != controller.page) {
+        controller.go(page, reason: CarouselReason.scroll);
+      }
+    }
+    return false;
+  }
+
+  /// Finds the authored viewport before it has scrolled.
+  void locate() {
+    if (!mounted || position != null) return;
+    ScrollableState? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (element is StatefulElement && element.state is ScrollableState) {
+        found = element.state as ScrollableState;
+        return;
+      }
+      element.visitChildren(visit);
+    }
+
+    (context as Element).visitChildren(visit);
+    if (found case final scrollable?) {
+      position = scrollable.position;
+      show(animate: false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (position == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => locate());
+    }
+    return MouseRegion(
+      onEnter: (_) => controller.pause(CarouselPause.hover, true),
+      onExit: (_) => controller.pause(CarouselPause.hover, false),
+      child: NotificationListener<Notification>(
+        onNotification: report,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _ScrollAreaHost extends StatefulWidget {
+  const _ScrollAreaHost({required this.api, required this.child});
+  final ScrollAreaApi api;
+  final Widget child;
+  @override
+  State<_ScrollAreaHost> createState() => _ScrollAreaHostState();
+}
+
+class _ScrollAreaHostState extends State<_ScrollAreaHost> {
+  final positions = <ScrollAreaAxis, ScrollPosition>{};
+  final metrics = <ScrollAreaAxis, ScrollAreaMetrics>{};
+
+  void move(ScrollAreaAxis axis, double offset) =>
+      positions[axis]?.jumpTo(offset);
+  void animate(ScrollAreaAxis axis, double offset) =>
+      positions[axis]?.animateTo(
+        offset,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+
+  @override
+  void initState() {
+    super.initState();
+    widget.api.attach(move, animate: animate);
+  }
+
+  @override
+  void didUpdateWidget(_ScrollAreaHost old) {
+    super.didUpdateWidget(old);
+    if (old.api != widget.api) widget.api.attach(move, animate: animate);
+  }
+
+  bool report(Notification notification) {
+    final ScrollMetrics m;
+    final BuildContext? source;
+    final bool scrolled;
+    switch (notification) {
+      case ScrollMetricsNotification n when n.depth == 0:
+        (m, source, scrolled) = (n.metrics, n.context, false);
+      case ScrollUpdateNotification n when n.depth == 0:
+        (m, source, scrolled) = (n.metrics, n.context, true);
+      default:
+        return false;
+    }
+    if (source == null || !m.hasContentDimensions || !m.hasPixels) {
+      return false;
+    }
+    final axis = m.axis == Axis.horizontal
+        ? ScrollAreaAxis.x
+        : ScrollAreaAxis.y;
+    if (Scrollable.maybeOf(source)?.position case final position?) {
+      positions[axis] = position;
+    }
+    metrics[axis] = ScrollAreaMetrics(
+      offset: m.pixels - m.minScrollExtent,
+      viewport: m.viewportDimension,
+      content: m.maxScrollExtent - m.minScrollExtent + m.viewportDimension,
+    );
+    const none = ScrollAreaMetrics();
+    widget.api.controller.measure(
+      metrics[ScrollAreaAxis.x] ?? none,
+      metrics[ScrollAreaAxis.y] ?? none,
+      scrolled: scrolled,
+    );
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<Notification>(
+    onNotification: report,
+    child: widget.child,
+  );
+}
+
+/// A popup anchor for a trigger part. Parts are read outside builds, so a
+/// popup laid out during a build uses the trigger found last.
+class _PartAnchor {
+  _PartAnchor(this._find, this._focus);
+  final Element? Function() _find;
+  final FocusNode? Function() _focus;
+  Element? _element;
+  FocusNode? _node;
+
+  void _refresh() {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      return;
+    }
+    _element = _find();
+    _node = _focus();
+  }
+
+  late final anchor = PopupTriggerAnchor(
+    context: () {
+      _refresh();
+      return _element?.mounted == true ? _element : null;
+    },
+    focus: () {
+      _refresh();
+      return _node;
+    },
+  );
+}
+
+/// Provides the nearest [definition] instance and its part registration to
+/// [child] when it is built in another subtree, such as an overlay route.
+Widget carryPrimitiveScope<O, S, A, P>(
+  BuildContext context,
+  PrimitiveDefinition<O, S, A, P> definition,
+  Widget child,
+) {
+  final scope = context
+      .getInheritedWidgetOfExactType<_PrimitiveScope<O, S, A, P>>();
+  if (scope == null || !identical(scope.instance.definition, definition)) {
+    return child;
+  }
+  final parts = context.getInheritedWidgetOfExactType<_SchemaScope>();
+  return ControllerView(
+    controller: scope.instance.context,
+    builder: () => _PrimitiveScope<O, S, A, P>(
+      instance: scope.instance,
+      child: parts == null
+          ? child
+          : _SchemaScope(
+              mountPart: parts.mountPart,
+              ancestors: parts.ancestors,
+              parent: parts.parent,
+              child: child,
+            ),
     ),
   );
 }

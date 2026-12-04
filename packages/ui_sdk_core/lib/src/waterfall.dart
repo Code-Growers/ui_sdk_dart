@@ -158,6 +158,10 @@ class WaterfallController with ControllerNotifications {
   }
 
   List<WaterfallRow> get rows => [for (final id in _tree.visible) _rows[id]!];
+
+  /// Every span's row, expanded or not.
+  WaterfallRow? rowOf(String id) => _rows[id];
+  Iterable<WaterfallRow> get allRows => _rows.values;
   String? get active => _tree.active;
   String? get selected => _tree.selected.firstOrNull;
   List<String> get expanded => _tree.expanded;

@@ -10,8 +10,17 @@ import 'menu.dart';
 import 'shortcuts.dart' show appleShortcuts;
 
 class SdkMenubar extends StatefulWidget {
-  const SdkMenubar({super.key, required this.label, required this.controller});
+  const SdkMenubar({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.observe = true,
+  });
   final String label;
+
+  /// Registers the menubar for agent observation. A typed primitive that
+  /// hosts the menubar observes it instead.
+  final bool observe;
   final MenubarController controller;
   @override
   State<SdkMenubar> createState() => _Bar();
@@ -122,8 +131,10 @@ class _Bar extends State<SdkMenubar> {
   @override
   Widget build(BuildContext context) => ControllerView<String?>(
     controller: c,
-    bindObservation: (binding, registry) =>
-        c.bindObservation(binding, registry, label: widget.label),
+    bindObservation: widget.observe
+        ? (binding, registry) =>
+              c.bindObservation(binding, registry, label: widget.label)
+        : null,
     builder: () => Semantics(
       role: SemanticsRole.menuBar,
       label: widget.label,

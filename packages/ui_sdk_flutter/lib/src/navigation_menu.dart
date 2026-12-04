@@ -1,6 +1,8 @@
 import 'disclosure_panel.dart';
 import 'primitive.dart' show SdkObservationScope;
+
 import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -10,6 +12,7 @@ class SdkNavigationMenu extends StatefulWidget {
     super.key,
     required this.label,
     required this.controller,
+    this.observe = true,
     this.onOpenChangeComplete,
     this.keepPanelMounted,
     this.sharedViewport = false,
@@ -21,6 +24,10 @@ class SdkNavigationMenu extends StatefulWidget {
   final String label;
   final Duration transitionDuration;
   final bool sharedViewport;
+
+  /// Registers the menu for agent observation. A typed primitive that hosts
+  /// the menu observes it instead.
+  final bool observe;
   final NavigationMenuController controller;
   final void Function(bool)? onOpenChangeComplete;
   final bool Function(String id)? keepPanelMounted, mirrorLinkIcon;
@@ -245,7 +252,9 @@ class _Navigation extends State<SdkNavigationMenu> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      widget.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: widget.label,
     );
     final shared = widget.sharedViewport;

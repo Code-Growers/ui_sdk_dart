@@ -15,6 +15,7 @@ class SdkDatePicker extends StatefulWidget {
     super.key,
     required this.label,
     required this.controller,
+    this.observe = true,
     this.labels,
     this.monthSelectLabel,
     this.yearSelectLabel,
@@ -56,6 +57,10 @@ class SdkDatePicker extends StatefulWidget {
   final bool keepMounted;
   final FocusNode? finalFocus;
   final PopupAlign align;
+
+  /// Registers the picker for agent observation. A typed primitive that hosts
+  /// the picker observes it instead.
+  final bool observe;
   final DatePickerController controller;
   final CalendarLabels? labels;
   @override
@@ -266,7 +271,9 @@ class _PickerState extends State<SdkDatePicker> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      widget.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: widget.label,
     );
     final disabled = c.calendar.disabled;

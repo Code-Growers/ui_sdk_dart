@@ -1,7 +1,9 @@
 import 'shortcuts.dart' show appleShortcuts, shortcutPress;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
 import 'popup_layout.dart';
 import 'controller_view.dart';
@@ -12,6 +14,7 @@ class SdkTriggerMenu extends StatelessWidget {
     super.key,
     required this.label,
     required this.controller,
+    this.observe = true,
     this.shortcut = 'ctrl+space',
     this.itemBuilder,
     this.arrow,
@@ -33,6 +36,10 @@ class SdkTriggerMenu extends StatelessWidget {
   final String? shortcut;
   final WidgetBuilder? editorBuilder;
   final ValueChanged<bool>? onOpenChangeComplete;
+
+  /// Registers the menu for agent observation. A typed primitive that hosts
+  /// the menu observes it instead.
+  final bool observe;
   final TriggerMenuController controller;
   final PopupSide side;
   final PopupAlign align;
@@ -44,8 +51,10 @@ class SdkTriggerMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ControllerView<bool>(
     controller: controller,
-    bindObservation: (binding, registry) =>
-        controller.bindObservation(binding, registry, label: label),
+    bindObservation: observe
+        ? (binding, registry) =>
+              controller.bindObservation(binding, registry, label: label)
+        : null,
     builder: () {
       final c = controller;
       Widget option(SelectOption item) {

@@ -1,4 +1,5 @@
 import 'client_render.dart';
+
 import 'dart:async' show scheduleMicrotask;
 
 import 'pointer_position.dart';
@@ -67,8 +68,22 @@ class SdkPopover<P, R> extends StatefulComponent {
     this.returnFocus = true,
     this.keepMounted = false,
     this.onOpenChangeComplete,
+    this.authored = false,
+    this.primaryTrigger,
+    this.labelledBy,
+    this.describedBy,
   }) : modalOverride = modal;
   final String? container, initialFocusSelector, finalFocusSelector;
+
+  /// Whether a typed popup renders the triggers and reports to agents, so
+  /// this component renders only the content.
+  final bool authored;
+
+  /// The DOM id of the trigger used while no trigger is active.
+  final String? Function()? primaryTrigger;
+
+  /// Override the ids that name and describe the content.
+  final String? labelledBy, describedBy;
 
   /// Element targets take precedence over their corresponding CSS selectors.
   final PopupFocusTarget? initialFocusTarget, finalFocusTarget;
@@ -126,6 +141,10 @@ class SdkTooltip<P> extends SdkPopover<P, String> {
     super.anchorElement,
     super.padding,
     super.onOpenChangeComplete,
+    super.authored,
+    super.primaryTrigger,
+    super.labelledBy,
+    super.describedBy,
   }) : super(
          controller: controller,
          label: message,
@@ -169,6 +188,10 @@ class SdkHoverCard<P> extends SdkPopover<P, String> {
     super.disabled,
     super.keepMounted,
     super.onOpenChangeComplete,
+    super.authored,
+    super.primaryTrigger,
+    super.labelledBy,
+    super.describedBy,
   }) : super(
          controller: controller,
          label: '',
@@ -200,10 +223,10 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   PopoverController<P, R> get c => component.controller;
   web.HTMLElement? get panel =>
       web.document.getElementById(component.id) as web.HTMLElement?;
+  String get primaryTrigger =>
+      component.primaryTrigger?.call() ?? '${component.id}-trigger';
   web.HTMLElement? get trigger => web.document.getElementById(
-    c.activeTrigger is String
-        ? c.activeTrigger as String
-        : '${component.id}-trigger',
+    c.activeTrigger is String ? c.activeTrigger as String : primaryTrigger,
   ) as web.HTMLElement?;
   bool shown = false, restore = false, exiting = false, desiredOpen = false;
   int revision = 0;
@@ -298,10 +321,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       return;
     }
     bridgeTarget = target;
-    bridge.start((
-      x: event.viewportX,
-      y: event.viewportY,
-    ), leaveBridge);
+    bridge.start((x: event.viewportX, y: event.viewportY), leaveBridge);
     web.document.addEventListener('pointermove', crossing, true.toJS);
   }
 
@@ -436,9 +456,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           trigger: anchor,
           path: path,
           panel: el,
-          fallback: web.document.getElementById(
-            '${component.id}-trigger',
-          ) as web.HTMLElement?,
+          fallback:
+              web.document.getElementById(primaryTrigger) as web.HTMLElement?,
         );
         returnFocus();
         // Native dialog focus restoration may run after close().
@@ -586,7 +605,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         InputSource.run(
           e,
           () => c.pressFrom(
-            '${component.id}-trigger',
+            primaryTrigger,
             payload: component.payload,
             shortcut: true,
           ),
@@ -740,134 +759,138 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       ];
     }
 
-    c.bindObservation(
-      observation,
-      SdkObservationScope.of(context, placement: observation),
-      label: component.label,
-      resolveLabel: !kIsWeb || w._isTooltip
-          ? null
-          : () {
-              final root = observationRoot.currentNode;
-              if (root == null) return w.label;
-              final content = panel;
-              if (w.label.isNotEmpty && w.title == null) {
-                final label = observationRootName(content, null);
-                if (label != null) return label;
-              }
-              final title = observationTitle.currentNode;
-              final buttons = mountedTriggers().toSet();
-              return primitiveObservationName({
-                'root': {root},
-                if (content != null) 'content': {content},
-                if (title != null) 'title': {title},
-                if (buttons.isNotEmpty) 'trigger': buttons,
-              });
-            },
-      resolveRow: () {
-        if (!kIsWeb) return null;
-        return popupObservationRow(
-          observationRoot.currentNode,
-          mountedTriggers(),
-          active: c.isOpen && c.activeTrigger != null ? trigger : null,
-          contents: [?panel],
-        );
-      },
-      resolveSections: () =>
-          nativeObservationSections(observationRoot.currentNode),
-      payload: component.payload,
-      disabled: () =>
-          !c.isOpen && (kIsWeb ? agentTrigger() == null : w.disabled),
-      openFromTrigger: !kIsWeb
-          ? null
-          : () {
-              dispatchAgentPopupOpen(agentTrigger());
-              return c.isOpen;
-            },
-    );
-    return div(key: observationRoot, [
-      Component.element(
-        tag: w._href == null ? 'button' : 'a',
-        id: '${w.id}-trigger',
-        attributes: {
-          'data-popover-owner': w.id,
-          if (w._href == null) 'type': 'button' else 'href': w._href!,
-          if (w.disabled && !w.focusableWhenDisabled) 'disabled': '',
-          if (w.disabled) 'aria-disabled': 'true',
-          if (!w._isTooltip && w._href == null) ...{
-            'aria-haspopup': 'dialog',
-            'aria-expanded':
-                '${c.isOpen && (c.activeTrigger == null || c.activeTrigger == '${w.id}-trigger')}',
-            'aria-controls': w.id,
-          },
-          if (w._isTooltip && w._namesTrigger) 'aria-label': w.label,
-          if (w._isTooltip && !w._namesTrigger) 'aria-describedby': w.id,
-          if (w._shortcut != null)
-            'aria-keyshortcuts': ariaKeyshortcuts(
-              w._shortcut!,
-              apple: appleShortcuts,
-            ),
-        },
-        events: {
-          agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {
-            if (!w.disabled) c.pressFrom('${w.id}-trigger', payload: w.payload);
-          }),
-          'click': (event) => InputSource.run(event, () {
-            if (!w.disabled) {
-              c.pressFrom('${w.id}-trigger', payload: w.payload);
-              w._activation?.call();
-            }
-          }),
-          'focus': (event) {
-            if (c case final HoverPopupController<P> hover
-                when (event.currentTarget as web.Element).matches(
-                  ':focus-visible',
-                ))
-              InputSource.run(
-                event,
-                () => hover.focusFrom('${w.id}-trigger', payload: w.payload),
-              );
-          },
-          'blur': (event) {
-            if (c case final HoverPopupController<P> hover
-                when !inside((event as web.FocusEvent).relatedTarget))
-              InputSource.run(event, hover.blur);
-          },
-          'pointerenter': (e) {
-            stopBridge();
-            if (!w.disabled && (e as web.PointerEvent).pointerType != 'touch')
-              InputSource.run(
-                e,
-                () => c.enterFrom('${w.id}-trigger', payload: w.payload),
-              );
-          },
-          'pointerleave': (e) => InputSource.run(
-            e,
-            () => startBridge(e as web.PointerEvent, panel),
-          ),
-          if (w._href != null)
-            'keydown': (event) {
-              final e = event as web.KeyboardEvent;
-              if (c.isOpen && e.key == 'Tab' && !e.shiftKey) {
-                final target = firstStop;
-                if (target != null) {
-                  e.preventDefault();
-                  target.focus();
+    if (!w.authored) {
+      c.bindObservation(
+        observation,
+        SdkObservationScope.of(context, placement: observation),
+        label: component.label,
+        resolveLabel: !kIsWeb || w._isTooltip
+            ? null
+            : () {
+                final root = observationRoot.currentNode;
+                if (root == null) return w.label;
+                final content = panel;
+                if (w.label.isNotEmpty && w.title == null) {
+                  final label = observationRootName(content, null);
+                  if (label != null) return label;
                 }
-              }
-            },
-        },
-        children: [
-          .text(w.trigger),
-          if (!w._isTooltip && w.showShortcut && w._shortcut != null)
-            span(
-              attributes: {
-                'data-slot': 'popover-shortcut',
-                'aria-hidden': 'true',
+                final title = observationTitle.currentNode;
+                final buttons = mountedTriggers().toSet();
+                return primitiveObservationName({
+                  'root': {root},
+                  if (content != null) 'content': {content},
+                  if (title != null) 'title': {title},
+                  if (buttons.isNotEmpty) 'trigger': buttons,
+                });
               },
-              [.text(formatShortcut(w._shortcut!, apple: appleShortcuts))],
+        resolveRow: () {
+          if (!kIsWeb) return null;
+          return popupObservationRow(
+            observationRoot.currentNode,
+            mountedTriggers(),
+            active: c.isOpen && c.activeTrigger != null ? trigger : null,
+            contents: [?panel],
+          );
+        },
+        resolveSections: () =>
+            nativeObservationSections(observationRoot.currentNode),
+        payload: component.payload,
+        disabled: () =>
+            !c.isOpen && (kIsWeb ? agentTrigger() == null : w.disabled),
+        openFromTrigger: !kIsWeb
+            ? null
+            : () {
+                dispatchAgentPopupOpen(agentTrigger());
+                return c.isOpen;
+              },
+      );
+    }
+    return div(key: observationRoot, [
+      if (!w.authored)
+        Component.element(
+          tag: w._href == null ? 'button' : 'a',
+          id: '${w.id}-trigger',
+          attributes: {
+            'data-popover-owner': w.id,
+            if (w._href == null) 'type': 'button' else 'href': w._href!,
+            if (w.disabled && !w.focusableWhenDisabled) 'disabled': '',
+            if (w.disabled) 'aria-disabled': 'true',
+            if (!w._isTooltip && w._href == null) ...{
+              'aria-haspopup': 'dialog',
+              'aria-expanded':
+                  '${c.isOpen && (c.activeTrigger == null || c.activeTrigger == '${w.id}-trigger')}',
+              'aria-controls': w.id,
+            },
+            if (w._isTooltip && w._namesTrigger) 'aria-label': w.label,
+            if (w._isTooltip && !w._namesTrigger) 'aria-describedby': w.id,
+            if (w._shortcut != null)
+              'aria-keyshortcuts': ariaKeyshortcuts(
+                w._shortcut!,
+                apple: appleShortcuts,
+              ),
+          },
+          events: {
+            agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {
+              if (!w.disabled)
+                c.pressFrom('${w.id}-trigger', payload: w.payload);
+            }),
+            'click': (event) => InputSource.run(event, () {
+              if (!w.disabled) {
+                c.pressFrom('${w.id}-trigger', payload: w.payload);
+                w._activation?.call();
+              }
+            }),
+            'focus': (event) {
+              if (c case final HoverPopupController<P> hover
+                  when (event.currentTarget as web.Element).matches(
+                    ':focus-visible',
+                  ))
+                InputSource.run(
+                  event,
+                  () => hover.focusFrom('${w.id}-trigger', payload: w.payload),
+                );
+            },
+            'blur': (event) {
+              if (c case final HoverPopupController<P> hover
+                  when !inside((event as web.FocusEvent).relatedTarget))
+                InputSource.run(event, hover.blur);
+            },
+            'pointerenter': (e) {
+              stopBridge();
+              if (!w.disabled && (e as web.PointerEvent).pointerType != 'touch')
+                InputSource.run(
+                  e,
+                  () => c.enterFrom('${w.id}-trigger', payload: w.payload),
+                );
+            },
+            'pointerleave': (e) => InputSource.run(
+              e,
+              () => startBridge(e as web.PointerEvent, panel),
             ),
-        ],
-      ),
+            if (w._href != null)
+              'keydown': (event) {
+                final e = event as web.KeyboardEvent;
+                if (c.isOpen && e.key == 'Tab' && !e.shiftKey) {
+                  final target = firstStop;
+                  if (target != null) {
+                    e.preventDefault();
+                    target.focus();
+                  }
+                }
+              },
+          },
+          children: [
+            .text(w.trigger),
+            if (!w._isTooltip && w.showShortcut && w._shortcut != null)
+              span(
+                attributes: {
+                  'data-slot': 'popover-shortcut',
+                  'aria-hidden': 'true',
+                },
+                [.text(formatShortcut(w._shortcut!, apple: appleShortcuts))],
+              ),
+          ],
+        ),
       SdkPortal(
         container: component.container,
         onMount: _portalMoved,
@@ -876,11 +899,15 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           id: w.id,
           attributes: {
             if (w._href == null) 'role': w._isTooltip ? 'tooltip' : 'dialog',
-            if (w.title != null)
+            if (w.labelledBy != null)
+              'aria-labelledby': w.labelledBy!
+            else if (w.title != null)
               'aria-labelledby': '${w.id}-title'
             else if (!w._isTooltip && w.label.isNotEmpty)
               'aria-label': w.label,
-            if (w.description != null)
+            if (w.describedBy != null)
+              'aria-describedby': w.describedBy!
+            else if (w.description != null)
               'aria-describedby': '${w.id}-description',
             if (w._isTooltip &&
                 c is TooltipController &&

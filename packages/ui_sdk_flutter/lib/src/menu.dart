@@ -61,7 +61,16 @@ class SdkMenu extends StatefulWidget {
     this.returnFocus = true,
     this.finalFocus,
     this.shouldRestoreFocus,
+    this.observe = true,
+    this.triggerChild,
   });
+
+  /// Registers the menu for agent observation. A typed primitive that hosts
+  /// the menu observes it instead.
+  final bool observe;
+
+  /// Authored content for the built-in trigger, in place of [label].
+  final Widget? triggerChild;
 
   /// Builds a decorative indicator for checkbox and radio items.
   final Widget Function(MenuEntry item, bool checked)? indicatorBuilder;
@@ -79,6 +88,7 @@ class SdkMenu extends StatefulWidget {
   final SdkMenuController controller;
   final String? triggerShortcut;
   final FocusNode? triggerFocus;
+
   /// Whether the SDK restores focus after dismissal.
   final bool returnFocus;
   final FocusNode? finalFocus;
@@ -274,6 +284,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
           fallback: opener,
         );
       }
+
       bool canRestore() {
         final focused = FocusManager.instance.primaryFocus;
         return focused == null ||
@@ -721,7 +732,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      widget.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: widget.label,
       resolveRow: () {
         final active = c.activeTrigger;
@@ -862,7 +875,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
                             c.active == null)
                           popupFocus.requestFocus();
                       },
-                child: Text(widget.label),
+                child: widget.triggerChild ?? Text(widget.label),
               ),
             ),
           ),

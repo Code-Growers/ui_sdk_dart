@@ -21,6 +21,7 @@ class SdkTriggerMenu extends StatefulComponent {
     required this.id,
     required this.label,
     required this.controller,
+    this.observe = true,
     this.shortcut = 'ctrl+space',
     this.itemBuilder,
     this.arrow,
@@ -59,6 +60,10 @@ class SdkTriggerMenu extends StatefulComponent {
   final double gap, alignOffset, padding, arrowPadding;
   final String? shortcut, container;
   final void Function(bool)? onOpenChangeComplete;
+
+  /// Registers the menu for agent observation. A typed primitive that hosts
+  /// the menu observes it instead.
+  final bool observe;
   final TriggerMenuController controller;
   @override
   State<SdkTriggerMenu> createState() => _TriggerMenuState();
@@ -68,18 +73,20 @@ class SdkTriggerMenu extends StatefulComponent {
     web.HTMLElement? Function() editorNode,
   ) => ControllerView<bool>(
     controller: controller,
-    bindObservation: (binding, registry) => controller.bindObservation(
-      binding,
-      registry,
-      label: label,
-      resolveSections: () => nativeObservationSections(root.currentNode),
-      editorLocked: () =>
-          kIsWeb &&
-          editorNode()?.matches(
-                ':disabled, [readonly], [aria-readonly=true], [aria-disabled=true], [contenteditable=false]',
-              ) ==
-              true,
-    ),
+    bindObservation: observe
+        ? (binding, registry) => controller.bindObservation(
+            binding,
+            registry,
+            label: label,
+            resolveSections: () => nativeObservationSections(root.currentNode),
+            editorLocked: () =>
+                kIsWeb &&
+                editorNode()?.matches(
+                      ':disabled, [readonly], [aria-readonly=true], [aria-disabled=true], [contenteditable=false]',
+                    ) ==
+                    true,
+          )
+        : null,
     builder: () {
       final c = controller, listId = '$id-suggestions';
       final editor = editorBuilder;

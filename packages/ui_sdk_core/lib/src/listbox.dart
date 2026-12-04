@@ -62,6 +62,14 @@ class ListboxController with ControllerNotifications {
   }
 
   final _valueRequest = ChangeRequest();
+
+  /// Follows focus that moved to an enabled option, without selecting it.
+  void highlight(String key) {
+    if (key == _active || !_enabled.contains(key)) return;
+    _focus(key);
+    notifyListeners();
+  }
+
   void syncValue(Iterable<String> next) {
     final normalized = _normalize(next);
     _valueRequest.sync(() => _applyValue(normalized));

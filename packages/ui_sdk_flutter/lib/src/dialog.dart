@@ -48,8 +48,17 @@ class SdkDialog<P, R> extends StatefulWidget {
     this.returnFocus = true,
     this.finalFocus,
     this.onOpenChangeComplete,
+    this.defaultParts = true,
+    this.observe = true,
   }) : modal = modal ?? !trapFocus;
   final ValueChanged<bool>? onOpenChangeComplete;
+
+  /// Whether the panel shows its own title, description and close button.
+  /// A typed dialog renders authored parts instead.
+  final bool defaultParts;
+
+  /// Whether this widget reports the dialog to agents itself.
+  final bool observe;
 
   /// Keep Tab and Shift+Tab inside the dialog while the page remains interactive.
   /// Passing [modal] as true still requests full modal behavior.
@@ -210,6 +219,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     )) {
       opener = trigger.focus;
       returnPath.remember(opener);
+    } else if (c.openingTrigger case final FocusNode node) {
+      // An authored trigger part.
+      opener = node;
+      returnPath.remember(opener);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) sync();
@@ -284,27 +297,29 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                   },
                   child: const SizedBox(height: 20, width: double.infinity),
                 ),
-              Text(widget.title),
-              if (widget.description case final text?) Text(text),
+              if (widget.defaultParts) Text(widget.title),
+              if (widget.description case final text? when widget.defaultParts)
+                Text(text),
               if (c.isOpen)
                 _ParentDialog(
                   controller: c,
                   raisePersistent: raisePersistent,
                   child: widget.content(c.payload),
                 ),
-              SdkActionControl(
-                autofocus:
-                    c.alert && widget.initialFocus == null && !focusPanel,
-                button: true,
-                focusableWhenDisabled: true,
-                activate: c.pendingAction != null
-                    ? null
-                    : () => c.pressClose(
-                        value: widget.closeValue,
-                        action: widget.closeAction,
-                      ),
-                child: Text(widget.closeLabel),
-              ),
+              if (widget.defaultParts)
+                SdkActionControl(
+                  autofocus:
+                      c.alert && widget.initialFocus == null && !focusPanel,
+                  button: true,
+                  focusableWhenDisabled: true,
+                  activate: c.pendingAction != null
+                      ? null
+                      : () => c.pressClose(
+                          value: widget.closeValue,
+                          action: widget.closeAction,
+                        ),
+                  child: Text(widget.closeLabel),
+                ),
               if (c.announcePending)
                 Semantics(
                   liveRegion: true,
@@ -625,18 +640,20 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   @override
   Widget build(BuildContext context) {
-    c.bindObservation(
-      observation,
-      SdkObservationScope.of(context, placement: observation),
-      label: widget.title,
-      resolveRow: () => SdkObservationRow.popupName(
-        context,
-        triggers: c.mountedTriggers.whereType<BuildContext>(),
-        active: c.openingTrigger,
-      ),
-      payload: widget.payload,
-      disabled: () => SdkFieldSet.disabledOf(context),
-    );
+    if (widget.observe) {
+      c.bindObservation(
+        observation,
+        SdkObservationScope.of(context, placement: observation),
+        label: widget.title,
+        resolveRow: () => SdkObservationRow.popupName(
+          context,
+          triggers: c.mountedTriggers.whereType<BuildContext>(),
+          active: c.openingTrigger,
+        ),
+        payload: widget.payload,
+        disabled: () => SdkFieldSet.disabledOf(context),
+      );
+    }
     return widget.trigger == null
         ? const SizedBox.shrink()
         : SdkDialogTrigger(

@@ -23,7 +23,7 @@ class SdkDrawer<P, R> extends StatefulWidget {
   const SdkDrawer({
     super.key,
     required this.title,
-    required this.trigger,
+    this.trigger,
     required this.controller,
     required this.content,
     this.payload,
@@ -42,8 +42,23 @@ class SdkDrawer<P, R> extends StatefulWidget {
     this.onOpenChangeComplete,
     this.closeLabel = 'Close',
     this.handleLabel = 'Resize drawer',
+    this.defaultParts = true,
+    this.handle = true,
+    this.observe = true,
   });
-  final String title, trigger, closeLabel, handleLabel;
+  final String title, closeLabel, handleLabel;
+
+  /// The label of a built-in trigger. Without it, triggers are authored.
+  final String? trigger;
+
+  /// Renders the title, description and close button. Typed hosts author them.
+  final bool defaultParts;
+
+  /// Renders the draggable resize handle.
+  final bool handle;
+
+  /// Registers with the observation scope. Typed hosts register themselves.
+  final bool observe;
   final String? description, triggerShortcut;
   final String pendingAnnouncement;
   final FutureOr<void> Function()? closeAction;
@@ -150,66 +165,71 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
 
       modal: modal,
       trigger: widget.trigger,
+      defaultParts: widget.defaultParts,
+      observe: widget.observe,
       controller: c,
       content: (payload) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Focus(
-            canRequestFocus: false,
-            onKeyEvent: (_, event) {
-              final key = {
-                LogicalKeyboardKey.arrowUp: 'ArrowUp',
-                LogicalKeyboardKey.arrowDown: 'ArrowDown',
-                LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
-                LogicalKeyboardKey.arrowRight: 'ArrowRight',
-                LogicalKeyboardKey.home: 'Home',
-                LogicalKeyboardKey.end: 'End',
-              }[event.logicalKey];
-              return event is! KeyUpEvent && key != null && c.key(key, rtl: rtl)
-                  ? KeyEventResult.handled
-                  : KeyEventResult.ignored;
-            },
-            child: DirectDragSurface(
-              escapeAfterThreshold: true,
-              start: (event) {
-                final size = c.motion == null
-                    ? null
-                    : panelKey.currentContext?.size;
-                handleDrag = c.beginHandleDrag(
-                  event.position.dx,
-                  event.position.dy,
-                  event.timeStamp.inMicroseconds / 1000,
-                  visibleExtent: c.vertical ? size?.height : size?.width,
-                  mouse: event.kind == PointerDeviceKind.mouse,
-                  rtl: rtl,
-                );
-                return handleDrag != null;
+          if (widget.handle)
+            Focus(
+              canRequestFocus: false,
+              onKeyEvent: (_, event) {
+                final key = {
+                  LogicalKeyboardKey.arrowUp: 'ArrowUp',
+                  LogicalKeyboardKey.arrowDown: 'ArrowDown',
+                  LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
+                  LogicalKeyboardKey.arrowRight: 'ArrowRight',
+                  LogicalKeyboardKey.home: 'Home',
+                  LogicalKeyboardKey.end: 'End',
+                }[event.logicalKey];
+                return event is! KeyUpEvent &&
+                        key != null &&
+                        c.key(key, rtl: rtl)
+                    ? KeyEventResult.handled
+                    : KeyEventResult.ignored;
               },
-              move: (event) =>
-                  handleDrag?.move(
+              child: DirectDragSurface(
+                escapeAfterThreshold: true,
+                start: (event) {
+                  final size = c.motion == null
+                      ? null
+                      : panelKey.currentContext?.size;
+                  handleDrag = c.beginHandleDrag(
                     event.position.dx,
                     event.position.dy,
                     event.timeStamp.inMicroseconds / 1000,
-                  ) ??
-                  false,
-              endWithEvent: (cancelled, event) {
-                final handle = handleDrag;
-                handleDrag = null;
-                handle?.finish(
-                  time: event is PointerEvent
-                      ? event.timeStamp.inMicroseconds / 1000
-                      : 0,
-                  cancelled: cancelled,
-                );
-              },
-              child: SdkActionControl(
-                button: true,
-                activate: () =>
-                    c.step(1, cycle: true, reason: DrawerSnapReason.handle),
-                child: Text(widget.handleLabel),
+                    visibleExtent: c.vertical ? size?.height : size?.width,
+                    mouse: event.kind == PointerDeviceKind.mouse,
+                    rtl: rtl,
+                  );
+                  return handleDrag != null;
+                },
+                move: (event) =>
+                    handleDrag?.move(
+                      event.position.dx,
+                      event.position.dy,
+                      event.timeStamp.inMicroseconds / 1000,
+                    ) ??
+                    false,
+                endWithEvent: (cancelled, event) {
+                  final handle = handleDrag;
+                  handleDrag = null;
+                  handle?.finish(
+                    time: event is PointerEvent
+                        ? event.timeStamp.inMicroseconds / 1000
+                        : 0,
+                    cancelled: cancelled,
+                  );
+                },
+                child: SdkActionControl(
+                  button: true,
+                  activate: () =>
+                      c.step(1, cycle: true, reason: DrawerSnapReason.handle),
+                  child: Text(widget.handleLabel),
+                ),
               ),
             ),
-          ),
           widget.content(payload),
         ],
       ),

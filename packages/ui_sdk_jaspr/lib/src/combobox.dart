@@ -63,6 +63,7 @@ class SdkCombobox extends StatelessComponent {
     this.presentation = PopupPresentation.popover,
     this.modality,
     required this.controller,
+    this.observe = true,
     this.name,
     this.form,
     this.required = false,
@@ -93,6 +94,10 @@ class SdkCombobox extends StatelessComponent {
   final bool collapseChips;
   final double chipEditorMinWidth;
   final String Function(List<String> hiddenLabels)? chipsOverflowLabel;
+
+  /// Registers the field for agent observation. A typed primitive that hosts
+  /// the field observes it instead.
+  final bool observe;
   final SuggestionsController controller;
   final Component Function(ComboboxValue)? valueBuilder;
   final int? maxLabels;
@@ -360,6 +365,7 @@ class SdkCombobox extends StatelessComponent {
         label: label,
         placeholder: placeholder,
         controller: c,
+        observe: observe,
         required: required,
         requiredMessage: requiredMessage,
         presentation: presentation,
@@ -678,6 +684,7 @@ class SdkAutocomplete extends SdkCombobox {
     super.container,
     super.onOpenChangeComplete,
     required AutocompleteController controller,
+    super.observe,
     super.name,
     super.form,
     super.required,
@@ -949,6 +956,7 @@ class _SuggestionForm extends StatefulComponent {
     required this.label,
     this.placeholder,
     required this.controller,
+    required this.observe,
     required this.required,
     required this.requiredMessage,
     required this.builder,
@@ -959,6 +967,7 @@ class _SuggestionForm extends StatefulComponent {
   final bool popupEditor;
   final String? placeholder;
   final bool required;
+  final bool observe;
   final SuggestionsController controller;
   final Component Function(
     bool sheet,
@@ -1134,7 +1143,9 @@ class _SuggestionFormState extends State<_SuggestionForm> {
     if (kIsWeb) context.binding.addPostFrameCallback(syncEditors);
     component.controller.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      component.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: component.label,
       resolvePlaceholder: () => kIsWeb && input != null
           ? input?.getAttribute('placeholder')

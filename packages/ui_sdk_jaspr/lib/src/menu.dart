@@ -69,7 +69,16 @@ class SdkMenu extends StatefulComponent {
     this.finalFocusSelector,
     this.finalFocusTarget,
     this.shouldRestoreFocus,
+    this.observe = true,
+    this.triggerChild,
   });
+
+  /// Registers the menu for agent observation. A typed primitive that hosts
+  /// the menu observes it instead.
+  final bool observe;
+
+  /// Authored content for the built-in trigger, in place of [label].
+  final Component? triggerChild;
 
   /// Builds a decorative indicator for checkbox and radio items.
   final Component Function(MenuEntry item, bool checked)? indicatorBuilder;
@@ -105,6 +114,7 @@ class SdkMenu extends StatefulComponent {
   final Component? Function(int depth)? arrowBuilder;
   final Component Function(MenuEntry item, bool active, bool checked)?
   itemBuilder;
+
   /// Whether the SDK restores focus after dismissal.
   final bool returnFocus;
   final String? finalFocusSelector;
@@ -753,7 +763,9 @@ class _Menu extends State<SdkMenu> {
       keyboard.update(sheet && (c.open || exiting || component.keepMounted));
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      component.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: component.label,
       resolveRow: () {
         if (!kIsWeb) return null;
@@ -868,7 +880,7 @@ class _Menu extends State<SdkMenu> {
               }
             },
           },
-          [.text(component.label)],
+          [component.triggerChild ?? .text(component.label)],
         ),
         SdkPortal(
           container: component.container,

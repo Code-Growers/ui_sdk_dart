@@ -342,21 +342,50 @@ class CalendarApi {
     if (_context.mounted) controller.page(delta);
   }
 
-  CalendarPageState _page(int delta) => (
-    label: delta < 0 ? controller.labels.previous : controller.labels.next,
-    disabled: !controller.canPage(delta),
-    press: () => page(delta),
+  late final _resolve = CalendarPartResolver(
+    () => controller,
+    () => _context.mounted,
+    _restoreFocus,
   );
 
-  CalendarSelectState _select(CalendarChoice kind) => (
+  Map<String, AgentMethod> _actions() =>
+      controller.disabled || controller.readOnly
+      ? const {}
+      : controller.agentActions(controller.setValue);
+}
+
+/// Resolves the calendar slots for any primitive that embeds a calendar.
+class CalendarPartResolver {
+  CalendarPartResolver(this._controller, this._mounted, this._restoreFocus);
+
+  final CalendarController Function() _controller;
+  final bool Function() _mounted;
+  final void Function() _restoreFocus;
+  CalendarController get controller => _controller();
+
+  CalendarHeadingState heading() => (
+    text: controller.labels.heading(
+      controller.month,
+      controller.monthAt(controller.months - 1),
+    ),
+  );
+
+  CalendarPageState page(int delta) => (
+    label: delta < 0 ? controller.labels.previous : controller.labels.next,
+    disabled: !controller.canPage(delta),
+    press: () {
+      if (_mounted()) controller.page(delta);
+    },
+  );
+
+  CalendarSelectState select(CalendarChoice kind) => (
     value: controller.choiceValue(kind),
     options: controller.choices(kind),
     disabled: controller.disabled,
-    choose: (picked) =>
-        _context.mounted && controller.choosePeriod(kind, picked),
+    choose: (picked) => _mounted() && controller.choosePeriod(kind, picked),
   );
 
-  CalendarGridState _grid(int offset) {
+  CalendarGridState grid(int offset) {
     final c = controller;
     final days = c.gridAt(offset.clamp(0, c.months - 1));
     final month = c.monthAt(offset.clamp(0, c.months - 1));
@@ -372,7 +401,7 @@ class CalendarApi {
     );
   }
 
-  CalendarWeekdayState _weekday(int position) {
+  CalendarWeekdayState weekday(int position) {
     final weekday = (controller.weekStartsOn + position) % 7;
     return (
       weekday: weekday,
@@ -381,7 +410,7 @@ class CalendarApi {
     );
   }
 
-  CalendarDayState _day(CalendarDayProps props) {
+  CalendarDayState day(CalendarDayProps props) {
     final c = controller;
     final date = civilDate(props.date);
     final month = c.monthAt(props.offset.clamp(0, c.months - 1));
@@ -404,36 +433,31 @@ class CalendarApi {
       rangeMiddle: inRange && date != range.start && date != range.end,
       preview: inRange && c.anchor != null,
       press: () {
-        if (!_context.mounted || !c.inBounds(date)) return false;
+        if (!_mounted() || !c.inBounds(date)) return false;
         final pressed = c.press(date);
         _restoreFocus();
         return pressed;
       },
       navigate: (key, {rtl = false, shift = false}) {
-        if (!_context.mounted) return;
+        if (!_mounted()) return;
         c.move(key, rtl: rtl, shift: shift);
         _restoreFocus();
       },
       didFocus: () {
-        if (!_context.mounted || outside || c.focused == date) return;
+        if (!_mounted() || outside || c.focused == date) return;
         if (!c.inBounds(date) ||
             !c.focus(date, reason: CalendarNavigationReason.focusIn)) {
           _restoreFocus();
         }
       },
       hover: () {
-        if (_context.mounted && c.mode == CalendarMode.range) {
+        if (_mounted() && c.mode == CalendarMode.range) {
           c.previewRangeTo(date);
         }
       },
-      cancel: () => _context.mounted && c.cancelRange(),
+      cancel: () => _mounted() && c.cancelRange(),
     );
   }
-
-  Map<String, AgentMethod> _actions() =>
-      controller.disabled || controller.readOnly
-      ? const {}
-      : controller.agentActions(controller.setValue);
 }
 
 final calendarPrimitive =
@@ -463,27 +487,28 @@ final calendarPrimitive =
           ),
         ),
         heading: PrimitiveSlot<void, CalendarHeadingState>(
-          (_) => (
-            text: api.controller.labels.heading(
-              api.controller.month,
-              api.controller.monthAt(api.controller.months - 1),
-            ),
-          ),
+          (_) => api._resolve.heading(),
         ),
-        previous: PrimitiveSlot<void, CalendarPageState>((_) => api._page(-1)),
-        next: PrimitiveSlot<void, CalendarPageState>((_) => api._page(1)),
+        previous: PrimitiveSlot<void, CalendarPageState>(
+          (_) => api._resolve.page(-1),
+        ),
+        next: PrimitiveSlot<void, CalendarPageState>(
+          (_) => api._resolve.page(1),
+        ),
         monthSelect: PrimitiveSlot<void, CalendarSelectState>(
-          (_) => api._select(CalendarChoice.month),
+          (_) => api._resolve.select(CalendarChoice.month),
         ),
         yearSelect: PrimitiveSlot<void, CalendarSelectState>(
-          (_) => api._select(CalendarChoice.year),
+          (_) => api._resolve.select(CalendarChoice.year),
         ),
-        grid: PrimitiveSlot<int, CalendarGridState>(api._grid),
+        grid: PrimitiveSlot<int, CalendarGridState>(api._resolve.grid),
         weekdays: PrimitiveSlot<void, CalendarWeekdaysState>(
           (_) => (positions: List.unmodifiable(List.generate(7, (i) => i))),
         ),
-        weekday: PrimitiveSlot<int, CalendarWeekdayState>(api._weekday),
+        weekday: PrimitiveSlot<int, CalendarWeekdayState>(api._resolve.weekday),
         week: PrimitiveSlot<void, ()>((_) => ()),
-        day: PrimitiveSlot<CalendarDayProps, CalendarDayState>(api._day),
+        day: PrimitiveSlot<CalendarDayProps, CalendarDayState>(
+          api._resolve.day,
+        ),
       ),
     );

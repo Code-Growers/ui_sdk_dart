@@ -26,6 +26,7 @@ class SdkDatePicker extends StatefulComponent {
     this.onOpenChangeComplete,
     required this.label,
     required this.controller,
+    this.observe = true,
     this.name,
     this.endName,
     this.form,
@@ -73,6 +74,10 @@ class SdkDatePicker extends StatefulComponent {
   final PopupAlign align;
   final String? name, endName, form;
   final CalendarLabels? labels;
+
+  /// Registers the picker for agent observation. A typed primitive that hosts
+  /// the picker observes it instead.
+  final bool observe;
   final DatePickerController controller;
   @override
   State<SdkDatePicker> createState() => _PickerState();
@@ -304,7 +309,7 @@ class _PickerState extends State<SdkDatePicker> {
     controller: c,
     bindObservation: (binding, registry) => c.bindObservation(
       binding,
-      registry,
+      component.observe ? registry : null,
       label: component.label,
       resolveSections: () =>
           nativeObservationSections(observationRoot.currentNode),

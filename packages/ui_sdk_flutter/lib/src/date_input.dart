@@ -8,12 +8,17 @@ class SdkDateInput extends StatelessWidget {
   const SdkDateInput({
     super.key,
     required this.controller,
+    this.observe = true,
     required this.label,
     this.partLabel,
     this.style,
     this.invalidMessage = "Enter a valid value.",
     this.onSaved,
   });
+
+  /// Registers the field for agent observation. A typed primitive that hosts
+  /// the field observes it instead.
+  final bool observe;
   final DateInputController controller;
   final String label, invalidMessage;
   final FormFieldSetter<String>? onSaved;
@@ -22,20 +27,22 @@ class SdkDateInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ControllerView<String?>(
     controller: controller,
-    bindObservation: (binding, registry) => binding.bind(
-      registry,
-      controller,
-      component: controller.timeOnly ? 'timeInput' : 'dateInput',
-      key: 'value',
-      action: 'setValue',
-      extraActions: () => {
-        'clear': (args) => args.isEmpty && controller.setValue(null),
-      },
-      read: () => controller.value,
-      write: controller.setValue,
-      locked: () => controller.disabled || controller.readOnly,
-      label: label,
-    ),
+    bindObservation: observe
+        ? (binding, registry) => binding.bind(
+            registry,
+            controller,
+            component: controller.timeOnly ? 'timeInput' : 'dateInput',
+            key: 'value',
+            action: 'setValue',
+            extraActions: () => {
+              'clear': (args) => args.isEmpty && controller.setValue(null),
+            },
+            read: () => controller.value,
+            write: controller.setValue,
+            locked: () => controller.disabled || controller.readOnly,
+            label: label,
+          )
+        : null,
     builder: () => ControllerFormField<String>(
       enabled: !controller.disabled,
       readValue: () => controller.value,
@@ -208,6 +215,7 @@ class SdkTimeInput extends SdkDateInput {
   const SdkTimeInput({
     super.key,
     required TimeInputController controller,
+    super.observe,
     required super.label,
     super.style,
     super.onSaved,

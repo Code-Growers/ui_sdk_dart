@@ -22,6 +22,7 @@ class SdkSelect extends StatefulWidget {
   const SdkSelect({
     super.key,
     required this.controller,
+    this.observe = true,
     required this.label,
     this.onOpenChangeComplete,
     this.presentation = PopupPresentation.popover,
@@ -56,6 +57,10 @@ class SdkSelect extends StatefulWidget {
     this.errorLabel = 'Unable to load results',
     this.announcement,
   });
+
+  /// Registers the select for agent observation. A typed primitive that
+  /// hosts the select observes it instead.
+  final bool observe;
   final SelectController controller;
   final Widget Function(List<SelectOption> selected, bool open, bool focused)?
   multiTriggerBuilder;
@@ -415,7 +420,9 @@ class _SelectState extends State<SdkSelect> {
   Widget build(BuildContext context) {
     final m = widget.controller;
     observation.bind(
-      SdkObservationScope.of(context, placement: observation),
+      widget.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       m,
       items: () => m.formOptions.map((option) => option.agentItem),
       component: 'select',

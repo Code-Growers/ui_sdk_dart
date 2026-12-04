@@ -1,4 +1,5 @@
 import 'controller_form_field.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
@@ -232,6 +233,21 @@ class SdkFieldSet extends StatelessWidget {
   final String? description;
   final List<Widget> children;
   final bool disabled;
+
+  /// Disables the primitives and controls in [child], as an authored field set.
+  static Widget scope({
+    required bool disabled,
+    String name = '',
+    required Widget child,
+  }) => _FieldSetScope(
+    disabled,
+    name,
+    child: ExcludeFocus(
+      excluding: disabled,
+      child: IgnorePointer(ignoring: disabled, child: child),
+    ),
+  );
+
   static String? legendOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_FieldSetScope>()?.name;
   static bool disabledOf(BuildContext context) =>

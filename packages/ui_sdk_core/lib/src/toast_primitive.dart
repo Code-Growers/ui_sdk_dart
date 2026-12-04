@@ -1,0 +1,249 @@
+import 'primitive.dart';
+import 'primitive_schema.dart';
+import 'toast.dart';
+
+class SdkToastRegionOptions {
+  const SdkToastRegionOptions({
+    required this.toaster,
+    this.side = ToastSide.bottom,
+    this.align = ToastAlign.end,
+    this.maxVisible = 3,
+    this.expanded = false,
+    this.shortcut = 'F6',
+    this.pendingAnnouncement = 'Loading',
+    this.label = 'Notifications',
+  });
+
+  /// The queue the region shows.
+  final Toaster toaster;
+  final ToastSide side;
+  final ToastAlign align;
+  final int maxVisible;
+
+  /// Keeps the stack expanded, as hovering or focusing it does.
+  final bool expanded;
+
+  /// Moves focus to the region and back. Null disables it.
+  final String? shortcut;
+  final String pendingAnnouncement, label;
+}
+
+typedef ToastRegionState = ({
+  String label,
+  ToastSide side,
+  ToastAlign align,
+  bool expanded,
+  bool paused,
+  bool empty,
+  String? shortcut,
+
+  /// The pending announcement, once an action has been pending a second.
+  String? announcement,
+  void Function(String reason) pause,
+  void Function(String reason) resume,
+});
+
+/// One toast. Call [finishExit] when a leaving toast's exit animation ends,
+/// and [swipe] with a drag's travel and velocity when it is released.
+typedef ToastState = ({
+  String id,
+  ToastEntry toast,
+  int index,
+  bool leaving,
+  bool pending,
+  Object? error,
+  void Function() finishExit,
+  bool Function(ToastDismissReason reason) dismiss,
+  bool Function(
+    double dx,
+    double dy, {
+    required double vx,
+    required double vy,
+    bool rtl,
+  })
+  swipe,
+});
+typedef ToastTextState = ({String id, String? text});
+typedef ToastActionState = ({
+  String? label,
+  String? href,
+  bool pending,
+  void Function() press,
+});
+typedef ToastRegionParts = ({
+  PrimitiveSlot<void, ToastRegionState> region,
+  PrimitiveSlot<void, ({List<ToastRegionItem> items, bool expanded})> list,
+  PrimitiveSlot<String, ToastState> root,
+  PrimitiveSlot<String, ToastTextState> title,
+  PrimitiveSlot<String, ToastTextState> description,
+  PrimitiveSlot<String, ToastActionState> action,
+  PrimitiveSlot<String, ToastActionState> close,
+});
+
+class ToastRegionApi {
+  ToastRegionApi._(this._context) {
+    Toaster? toaster;
+    void Function()? detach;
+    void bind(SdkToastRegionOptions options) {
+      if (!identical(options.toaster, toaster)) {
+        detach?.call();
+        _region?.dispose();
+        toaster = options.toaster;
+        final region = ToastRegionController(
+          options.toaster,
+          maxVisible: options.maxVisible,
+        );
+        _region = region;
+        detach = _context.listenTo(region, _sync);
+        if (_attached) region.attach();
+      } else {
+        region.maxVisible = options.maxVisible;
+      }
+      _sync();
+    }
+
+    bind(_context.options);
+    _context.onOptions(bind);
+    _context.onDispose(() {
+      detach?.call();
+      _region?.dispose();
+    });
+  }
+
+  final PrimitiveContext<SdkToastRegionOptions, List<String>> _context;
+  ToastRegionController? _region;
+  bool _attached = false;
+  ToastRegionController get region => _region!;
+  SdkToastRegionOptions get options => _context.options;
+  Toaster get toaster => options.toaster;
+
+  void _sync() {
+    if (!_context.setState([for (final t in region.visible) t.id])) {
+      _context.notifyListeners();
+    }
+  }
+
+  /// Starts timers once the region is rendered on a client.
+  void attach() {
+    if (_attached || !_context.mounted) return;
+    _attached = true;
+    region.attach();
+  }
+
+  ToastEntry? _entry(String id) {
+    for (final item in region.items) {
+      if (item.toast.id == id) return item.toast;
+    }
+    return null;
+  }
+
+  ToastState _toast(String id) {
+    final item = region.items.where((r) => r.toast.id == id).firstOrNull;
+    final toast = item?.toast ?? toaster.entry(id);
+    if (toast == null) throw StateError('No toast $id.');
+    return (
+      id: id,
+      toast: toast,
+      index: item?.index ?? 0,
+      leaving: item?.leaving ?? false,
+      pending: toaster.pending(id),
+      error: toaster.error(id),
+      finishExit: () => region.finishExit(toast),
+      dismiss: (reason) =>
+          _context.mounted && toaster.dismiss(id, reason: reason),
+      swipe: (dx, dy, {required vx, required vy, rtl = false}) =>
+          _context.mounted &&
+          toastSwipeDismisses(
+            dx,
+            dy,
+            vx: vx,
+            vy: vy,
+            side: options.side,
+            align: options.align,
+            rtl: rtl,
+          ) &&
+          toaster.dismiss(id, reason: ToastDismissReason.swipe),
+    );
+  }
+
+  ToastActionState _action(String id, {required bool cancel}) {
+    final toast = _entry(id) ?? toaster.entry(id);
+    final action = cancel ? toast?.cancel : toast?.action;
+    return (
+      label: action?.label,
+      href: action?.href,
+      pending: toaster.pending(id),
+      press: () {
+        if (!_context.mounted) return;
+        if (cancel && action == null) {
+          toaster.dismiss(id, reason: ToastDismissReason.closePress);
+        } else {
+          toaster.activate(id, cancel: cancel);
+        }
+      },
+    );
+  }
+}
+
+final toastRegionPrimitive =
+    PrimitiveDefinition<
+      SdkToastRegionOptions,
+      List<String>,
+      ToastRegionApi,
+      ToastRegionParts
+    >(
+      name: 'toast',
+      schema: primitiveSchemas['toastRegion']!,
+      initial: (options) => [
+        for (final t in options.toaster.entries.take(options.maxVisible)) t.id,
+      ],
+      api: ToastRegionApi._,
+      observedKey: 'items',
+      agentActions: (_, api) => api.region.visible.isEmpty
+          ? const {}
+          : {
+              'dismiss': (args) =>
+                  args.length == 1 &&
+                  args.single is String &&
+                  api.toaster.dismiss(args.single as String),
+            },
+      parts: (_, api) => (
+        region: PrimitiveSlot<void, ToastRegionState>((_) {
+          final o = api.options;
+          return (
+            label: o.label,
+            side: o.side,
+            align: o.align,
+            expanded: o.expanded || api.region.expanded,
+            paused: api.region.paused,
+            empty: api.region.items.isEmpty,
+            shortcut: o.shortcut,
+            announcement: api.region.announcePending
+                ? o.pendingAnnouncement
+                : null,
+            pause: api.region.pause,
+            resume: api.region.resume,
+          );
+        }),
+        list:
+            PrimitiveSlot<void, ({List<ToastRegionItem> items, bool expanded})>(
+              (_) => (
+                items: api.region.items,
+                expanded: api.options.expanded || api.region.expanded,
+              ),
+            ),
+        root: PrimitiveSlot<String, ToastState>(api._toast),
+        title: PrimitiveSlot<String, ToastTextState>(
+          (id) => (id: '$id-title', text: api._entry(id)?.title),
+        ),
+        description: PrimitiveSlot<String, ToastTextState>(
+          (id) => (id: '$id-description', text: api._entry(id)?.description),
+        ),
+        action: PrimitiveSlot<String, ToastActionState>(
+          (id) => api._action(id, cancel: false),
+        ),
+        close: PrimitiveSlot<String, ToastActionState>(
+          (id) => api._action(id, cancel: true),
+        ),
+      ),
+    );

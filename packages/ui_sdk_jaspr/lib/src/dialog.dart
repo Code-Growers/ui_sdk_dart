@@ -64,7 +64,20 @@ class SdkDialog<P, R> extends StatefulComponent {
     this.returnFocus = true,
     this.persistentElements = const [],
     this.resolvePersistentElements,
+    this.defaultParts = true,
+    this.observe = true,
+    this.describedBy,
   }) : modal = modal ?? !trapFocus;
+
+  /// Whether the panel renders its own title, description and close button.
+  /// A typed dialog renders authored parts instead.
+  final bool defaultParts;
+
+  /// Whether this component reports the dialog to agents itself.
+  final bool observe;
+
+  /// Overrides the id of the element that describes the panel.
+  final String? describedBy;
 
   /// CSS selectors evaluated on opening. Use [resolvePersistentElements] for
   /// elements held by another component or returned by an integration.
@@ -375,7 +388,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       }
       final selector =
           component.initialFocusSelector ??
-          (c.alert ? '[data-dialog-close]' : null);
+          (c.alert ? '[data-dialog-close],[data-slot=close]' : null);
       final initial =
           component.initialFocusTarget?.call() ??
           (selector == null
@@ -429,8 +442,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     }
   }
 
-  web.HTMLButtonElement? get owningButton => switch (c.openingTrigger) {
+  web.HTMLElement? get owningButton => switch (c.openingTrigger) {
     final GlobalNodeKey<web.HTMLButtonElement> key => key.currentNode,
+    // An authored trigger part.
+    final web.HTMLElement element when element.isConnected => element,
     _ => null,
   };
 
@@ -597,55 +612,58 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         .whereType<GlobalNodeKey<web.HTMLButtonElement>>()
         .map((key) => key.currentNode)
         .nonNulls;
-    c.bindObservation(
-      observation,
-      SdkObservationScope.of(context, placement: observation),
-      label: component.title,
-      resolveLabel: !kIsWeb
-          ? null
-          : () {
-              final root = observationRoot.currentNode;
-              if (root == null) return component.title;
-              final panel = element;
-              final title = observationTitle.currentNode;
-              final buttons = mountedTriggers().toSet();
-              return primitiveObservationName({
-                'root': {root},
-                if (panel != null) 'content': {panel},
-                if (title != null) 'title': {title},
-                if (buttons.isNotEmpty) 'trigger': buttons,
-              });
-            },
-      resolveRow: () => !kIsWeb
-          ? null
-          : popupObservationRow(
-              observationRoot.currentNode,
-              mountedTriggers(),
-              active: (c.openingTrigger is GlobalNodeKey<web.HTMLButtonElement>)
-                  ? (c.openingTrigger as GlobalNodeKey<web.HTMLButtonElement>)
-                        .currentNode
-                  : null,
-              contents: [?element],
-            ),
-      resolveSections: () =>
-          nativeObservationSections(observationRoot.currentNode),
-      payload: component.payload,
-      disabled: () {
-        if (!kIsWeb || c.isOpen) return false;
-        final nodes = triggers();
-        return (component.trigger != null || nodes.length > 0) &&
-            agentTrigger(nodes) == null;
-      },
-      openFromTrigger: !kIsWeb
-          ? null
-          : () {
-              final nodes = triggers();
-              if (nodes.length == 0 && component.trigger == null)
-                return c.open(payload: component.payload) != null;
-              dispatchAgentPopupOpen(agentTrigger(nodes));
-              return c.isOpen;
-            },
-    );
+    if (component.observe) {
+      c.bindObservation(
+        observation,
+        SdkObservationScope.of(context, placement: observation),
+        label: component.title,
+        resolveLabel: !kIsWeb
+            ? null
+            : () {
+                final root = observationRoot.currentNode;
+                if (root == null) return component.title;
+                final panel = element;
+                final title = observationTitle.currentNode;
+                final buttons = mountedTriggers().toSet();
+                return primitiveObservationName({
+                  'root': {root},
+                  if (panel != null) 'content': {panel},
+                  if (title != null) 'title': {title},
+                  if (buttons.isNotEmpty) 'trigger': buttons,
+                });
+              },
+        resolveRow: () => !kIsWeb
+            ? null
+            : popupObservationRow(
+                observationRoot.currentNode,
+                mountedTriggers(),
+                active:
+                    (c.openingTrigger is GlobalNodeKey<web.HTMLButtonElement>)
+                    ? (c.openingTrigger as GlobalNodeKey<web.HTMLButtonElement>)
+                          .currentNode
+                    : null,
+                contents: [?element],
+              ),
+        resolveSections: () =>
+            nativeObservationSections(observationRoot.currentNode),
+        payload: component.payload,
+        disabled: () {
+          if (!kIsWeb || c.isOpen) return false;
+          final nodes = triggers();
+          return (component.trigger != null || nodes.length > 0) &&
+              agentTrigger(nodes) == null;
+        },
+        openFromTrigger: !kIsWeb
+            ? null
+            : () {
+                final nodes = triggers();
+                if (nodes.length == 0 && component.trigger == null)
+                  return c.open(payload: component.payload) != null;
+                dispatchAgentPopupOpen(agentTrigger(nodes));
+                return c.isOpen;
+              },
+      );
+    }
     final parts = <Component>[
       if (sheet)
         div(
@@ -677,32 +695,35 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           },
           [],
         ),
-      h2(key: observationTitle, id: '$id-title', [.text(component.title)]),
-      if (component.description case final description?)
+      if (component.defaultParts)
+        h2(key: observationTitle, id: '$id-title', [.text(component.title)]),
+      if (component.description case final description?
+          when component.defaultParts)
         p(id: '$id-description', [.text(description)]),
       if (c.isOpen || component.keepMounted || exiting)
         _ParentDialog(controller: c, child: component.content(c.payload)),
-      button(
-        type: ButtonType.button,
-        attributes: {
-          'data-dialog-close': '',
-          if (c.pendingAction != null) ...{
-            'aria-disabled': 'true',
-            'aria-busy': 'true',
+      if (component.defaultParts)
+        button(
+          type: ButtonType.button,
+          attributes: {
+            'data-dialog-close': '',
+            if (c.pendingAction != null) ...{
+              'aria-disabled': 'true',
+              'aria-busy': 'true',
+            },
+            if (c.actionError('close') != null) 'data-error': '',
           },
-          if (c.actionError('close') != null) 'data-error': '',
-        },
-        events: {
-          'click': (event) => InputSource.run(
-            event,
-            () => c.pressClose(
-              value: component.closeValue,
-              action: component.closeAction,
+          events: {
+            'click': (event) => InputSource.run(
+              event,
+              () => c.pressClose(
+                value: component.closeValue,
+                action: component.closeAction,
+              ),
             ),
-          ),
-        },
-        [.text(component.closeLabel)],
-      ),
+          },
+          [.text(component.closeLabel)],
+        ),
       if (c.announcePending)
         span(
           attributes: {'role': 'status'},
@@ -752,8 +773,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             'aria-labelledby': '$id-title',
             if (component.modal || c.alert) 'aria-modal': 'true',
             if (c.alert) 'role': 'alertdialog',
-            if (component.description != null)
-              'aria-describedby': '$id-description',
+            if (component.describedBy ??
+                    (component.description == null ? null : '$id-description')
+                case final describedBy?)
+              'aria-describedby': describedBy,
           },
           events: {
             if (kIsWeb && c.isOpen && sheetSurface && isIOS)

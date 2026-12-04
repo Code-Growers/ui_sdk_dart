@@ -7,7 +7,6 @@ import 'control.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'field.dart' show SdkFieldSet;
 
-enum SdkButtonType { button, submit, reset }
 
 class SdkButton extends StatefulWidget {
   const SdkButton({

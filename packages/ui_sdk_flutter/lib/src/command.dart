@@ -20,6 +20,7 @@ class SdkCommand extends StatefulWidget {
     super.key,
     required this.label,
     required this.controller,
+    this.observe = true,
     this.emptyLabel = 'No commands',
     this.backLabel = 'Back',
     this.moreLabel = 'Load more',
@@ -36,6 +37,10 @@ class SdkCommand extends StatefulWidget {
   final Widget Function(CommandItem item, bool highlighted, bool pending)?
   optionBuilder;
   final String label, emptyLabel, backLabel;
+
+  /// Registers the palette for agent observation. A typed primitive that
+  /// hosts the palette observes it instead.
+  final bool observe;
   final CommandController controller;
   @override
   State<SdkCommand> createState() => _Command();
@@ -175,7 +180,9 @@ class _Command extends State<SdkCommand> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      widget.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: widget.label,
     );
     return Column(

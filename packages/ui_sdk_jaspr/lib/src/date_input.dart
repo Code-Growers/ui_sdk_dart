@@ -13,6 +13,7 @@ class SdkDateInput extends StatelessComponent {
     required this.id,
     required this.label,
     required this.controller,
+    this.observe = true,
     this.name,
     this.form,
     this.partLabel,
@@ -20,6 +21,10 @@ class SdkDateInput extends StatelessComponent {
   });
   final String id, label, invalidMessage;
   final String? name, form;
+
+  /// Registers the field for agent observation. A typed primitive that hosts
+  /// the field observes it instead.
+  final bool observe;
   final DateInputController controller;
   final String Function(DatePart)? partLabel;
   String get slot => controller.timeOnly ? 'time-input' : 'date-input';
@@ -103,20 +108,22 @@ class SdkDateInput extends StatelessComponent {
   @override
   Component build(BuildContext context) => ControllerView<String?>(
     controller: controller,
-    bindObservation: (binding, registry) => binding.bind(
-      registry,
-      controller,
-      component: controller.timeOnly ? 'timeInput' : 'dateInput',
-      key: 'value',
-      action: 'setValue',
-      extraActions: () => {
-        'clear': (args) => args.isEmpty && controller.setValue(null),
-      },
-      read: () => controller.value,
-      write: controller.setValue,
-      locked: () => controller.disabled || controller.readOnly,
-      label: label,
-    ),
+    bindObservation: observe
+        ? (binding, registry) => binding.bind(
+            registry,
+            controller,
+            component: controller.timeOnly ? 'timeInput' : 'dateInput',
+            key: 'value',
+            action: 'setValue',
+            extraActions: () => {
+              'clear': (args) => args.isEmpty && controller.setValue(null),
+            },
+            read: () => controller.value,
+            write: controller.setValue,
+            locked: () => controller.disabled || controller.readOnly,
+            label: label,
+          )
+        : null,
     builder: () => div(
       id: id,
       attributes: {'role': 'group', 'aria-label': label, 'data-slot': slot},
@@ -227,6 +234,7 @@ class SdkTimeInput extends SdkDateInput {
   const SdkTimeInput({
     super.key,
     required TimeInputController controller,
+    super.observe,
     required super.label,
     required super.id,
     super.name,

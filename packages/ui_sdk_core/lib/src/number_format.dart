@@ -14,7 +14,7 @@ import 'number_format_stub.dart'
     if (dart.library.js_interop) 'number_format_web.dart'
     as platform;
 
-export 'number_precision.dart' show NumberRoundingMode;
+export 'number_precision.dart' show NumberRoundingMode, NumberRoundingPriority;
 export 'number_format_platform.dart'
     show NumberFormatPart, NumberRangeFormatPart;
 
@@ -43,6 +43,9 @@ class NumberInputFormat {
     this.unitDisplay = NumberUnitDisplay.short,
     this.minimumIntegerDigits = 1,
     this.roundingIncrement = 1,
+    this.minimumSignificantDigits,
+    this.maximumSignificantDigits,
+    this.roundingPriority = NumberRoundingPriority.auto,
     this.roundingMode = NumberRoundingMode.halfExpand,
     this.trailingZeroDisplay = NumberTrailingZeroDisplay.auto,
     this.minimumFractionDigits,
@@ -72,6 +75,12 @@ class NumberInputFormat {
   /// Increment in units of the least significant displayed fraction digit.
   /// For example, 5 with two fraction digits rounds to multiples of 0.05.
   final int roundingIncrement;
+  final int? minimumSignificantDigits, maximumSignificantDigits;
+  final NumberRoundingPriority roundingPriority;
+  bool get _hasSignificantDigits =>
+      minimumSignificantDigits != null || maximumSignificantDigits != null;
+  bool get _significantOnly =>
+      _hasSignificantDigits && roundingPriority == NumberRoundingPriority.auto;
   final NumberRoundingMode roundingMode;
   final NumberTrailingZeroDisplay trailingZeroDisplay;
   final int? minimumFractionDigits, maximumFractionDigits;
@@ -94,7 +103,27 @@ class NumberInputFormat {
       21,
       'minimumIntegerDigits',
     );
-    final min = minimumFractionDigits, max = maximumFractionDigits;
+    final min = _significantOnly ? null : minimumFractionDigits,
+        max = _significantOnly ? null : maximumFractionDigits;
+    RangeError.checkValueInInterval(
+      minimumSignificantDigits ?? 1,
+      1,
+      21,
+      'minimumSignificantDigits',
+    );
+    RangeError.checkValueInInterval(
+      maximumSignificantDigits ?? 21,
+      minimumSignificantDigits ?? 1,
+      21,
+      'maximumSignificantDigits',
+    );
+    if (roundingIncrement != 1 &&
+        (_hasSignificantDigits ||
+            roundingPriority != NumberRoundingPriority.auto)) {
+      throw ArgumentError(
+        'Rounding increments require fraction digit rounding.',
+      );
+    }
     if (min != null && (min < 0 || min > 100 || max != null && min > max) ||
         max != null && (max < 0 || max > 100)) {
       throw ArgumentError('Invalid fraction digit range.');
@@ -133,19 +162,27 @@ class NumberInputFormat {
     if (!_roundingIncrements.contains(roundingIncrement)) {
       throw ArgumentError.value(roundingIncrement, 'roundingIncrement');
     }
-    if (roundingIncrement != 1 && compactDisplay != null) {
-      // Compact currency takes its fraction defaults from decimal notation.
-      if (min == null && max == null) {
+    if (compactDisplay != null && !_significantOnly) {
+      final defaultCompact =
+          min == null &&
+          max == null &&
+          roundingPriority == NumberRoundingPriority.auto;
+      if (roundingIncrement != 1 && defaultCompact) {
         throw ArgumentError(
           'Compact rounding increments require fraction digits.',
         );
       }
       format.minimumFractionDigits = 0;
-      format.maximumFractionDigits = style == NumberInputStyle.percent ? 0 : 3;
+      format.maximumFractionDigits =
+          defaultCompact || style == NumberInputStyle.percent ? 0 : 3;
     }
     format.minimumIntegerDigits = minimumIntegerDigits;
     if (min != null) format.minimumFractionDigits = min;
     if (max != null) format.maximumFractionDigits = max;
+    if (_significantOnly) {
+      format.minimumSignificantDigits = minimumSignificantDigits ?? 1;
+      format.maximumSignificantDigits = maximumSignificantDigits ?? 21;
+    }
     _checkIncrementPrecision(format);
     if (!useGrouping) format.turnOffGrouping();
     return format;
@@ -193,6 +230,9 @@ typedef _FormatKey = (
   String?,
   int,
   int,
+  int?,
+  int?,
+  NumberRoundingPriority,
   NumberRoundingMode,
   NumberTrailingZeroDisplay,
   int?,
@@ -346,21 +386,24 @@ PlatformNumberFormat? _displayFormatter(
 }) {
   if (options.runtimeType != NumberInputFormat) return null;
   final compact = options.compactDisplay;
-  final max = compact == null
-      ? formatter.maximumFractionDigits
-      : options.maximumFractionDigits ??
-            (step == null
-                ? null
-                : math.max(
-                    options.minimumFractionDigits ?? 0,
-                    decimalsOf(step) - (formatter.multiplier == 100 ? 2 : 0),
-                  ));
+  final implicitCompact =
+      compact != null &&
+      step == null &&
+      options.roundingPriority == NumberRoundingPriority.auto &&
+      options.minimumFractionDigits == null &&
+      options.maximumFractionDigits == null;
+  final max = implicitCompact ? null : formatter.maximumFractionDigits;
   final native = platform.platformFormatter(
     locale == null || locale.isEmpty ? Intl.getCurrentLocale() : locale,
     {
       'style': options.style.name,
       'minimumIntegerDigits': options.minimumIntegerDigits,
       'roundingIncrement': options.roundingIncrement,
+      'roundingPriority': options.roundingPriority.name,
+      if (options.minimumSignificantDigits != null)
+        'minimumSignificantDigits': options.minimumSignificantDigits!,
+      if (options.maximumSignificantDigits != null)
+        'maximumSignificantDigits': options.maximumSignificantDigits!,
       'roundingMode': options.roundingMode.name,
       'trailingZeroDisplay': options.trailingZeroDisplay.name,
       if (options.numberingSystem != null)
@@ -403,6 +446,44 @@ PlatformNumberFormat? _displayFormatter(
           options.currency!.toUpperCase(),
         )
       : null;
+  final minimum = compact == null
+      ? formatter.minimumFractionDigits
+      : options.minimumFractionDigits ?? 0;
+  String round(num value, int scale) {
+    final strip =
+        options.trailingZeroDisplay == NumberTrailingZeroDisplay.stripIfInteger;
+    if (options._hasSignificantDigits ||
+        options.roundingPriority != NumberRoundingPriority.auto) {
+      return significantNumberMagnitude(
+        value,
+        scale,
+        minSignificant: options.minimumSignificantDigits ?? 1,
+        maxSignificant: options.maximumSignificantDigits ?? 21,
+        minFraction: minimum,
+        maxFraction: max ?? formatter.maximumFractionDigits,
+        priority: options.roundingPriority,
+        mode: options.roundingMode,
+        stripIfInteger: strip,
+      );
+    }
+    var maximum = max;
+    if (maximum == null) {
+      // Compact notation defaults to two significant digits or all integer digits.
+      final exponent = int.parse(value.toStringAsExponential().split('e').last);
+      maximum = math.max(0, 1 - exponent - scale);
+    }
+    return fixedNumberMagnitude(
+      value,
+      scale,
+      minimum,
+      maximum,
+      roundingMode: options.roundingMode,
+      roundingIncrement: options.roundingIncrement,
+      binaryIncrement: binaryIncrement,
+      stripIfInteger: strip,
+    );
+  }
+
   final compactFormat = compact == null
       ? null
       : CompactNumberFormat(
@@ -411,22 +492,13 @@ PlatformNumberFormat? _displayFormatter(
           percentScale: percent ? 2 : 0,
           currency: currency,
           currencySymbol: options.currencySymbol,
-          round: (value, scale) =>
-              _compactMagnitude(value, scale, options, max, binaryIncrement),
+          round: round,
           digitParts: (digits) =>
               _digitParts(digits, null, grouping, symbols).toList(),
         );
   List<NumberFormatPart> magnitude(num value) {
     if (!value.isFinite) return [symbols.special(value)];
-    final digits = fixedNumberMagnitude(
-      value,
-      formatter.multiplier == 100 ? 2 : 0,
-      formatter.minimumFractionDigits,
-      formatter.maximumFractionDigits,
-      roundingMode: options.roundingMode,
-      roundingIncrement: options.roundingIncrement,
-      binaryIncrement: binaryIncrement,
-    );
+    final digits = round(value, percent ? 2 : 0);
     return _digitParts(digits, null, grouping, symbols).toList();
   }
 
@@ -466,41 +538,7 @@ PlatformNumberFormat? _displayFormatter(
     numberRange: compactFormat?.rangeParts,
     compactUnitMagnitude: compact == null
         ? null
-        : (value) => _compactMagnitude(
-            value,
-            percent ? 2 : 0,
-            options,
-            max,
-            binaryIncrement,
-          ),
-  );
-}
-
-String _compactMagnitude(
-  num value,
-  int scale,
-  NumberInputFormat options,
-  int? maximum,
-  bool binaryIncrement,
-) {
-  final minimum = options.minimumFractionDigits;
-  if (maximum == null && minimum == null) {
-    // Default compact rounding keeps at least two significant digits and all
-    // integer digits.
-    final exponent = int.parse(value.toStringAsExponential().split('e').last);
-    maximum = math.max(0, 1 - exponent - scale);
-  }
-  return fixedNumberMagnitude(
-    value,
-    scale,
-    minimum ?? 0,
-    maximum ??
-        math.max(options.style == NumberInputStyle.percent ? 0 : 3, minimum!),
-    roundingMode: options.roundingMode,
-    roundingIncrement: options.roundingIncrement,
-    binaryIncrement: binaryIncrement,
-    stripIfInteger:
-        options.trailingZeroDisplay == NumberTrailingZeroDisplay.stripIfInteger,
+        : (value) => round(value, percent ? 2 : 0),
   );
 }
 
@@ -866,7 +904,12 @@ LocaleNumberFormatter numberFormatter({
   final language = locale == null || locale.isEmpty
       ? Intl.getCurrentLocale()
       : locale;
-  final precisionStep = options.maximumFractionDigits == null ? step : null;
+  final precisionStep =
+      options.maximumFractionDigits == null &&
+          options.maximumSignificantDigits == null &&
+          !options._significantOnly
+      ? step
+      : null;
   final key = (
     language,
     options.style,
@@ -878,6 +921,9 @@ LocaleNumberFormatter numberFormatter({
     options.numberingSystem,
     options.minimumIntegerDigits,
     options.roundingIncrement,
+    options.minimumSignificantDigits,
+    options.maximumSignificantDigits,
+    options.roundingPriority,
     options.roundingMode,
     options.trailingZeroDisplay,
     options.minimumFractionDigits,

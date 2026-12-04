@@ -4,6 +4,108 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'significant digit limits follow the quantity across decimal places',
+    () {
+      const options = NumberInputFormat(
+        minimumSignificantDigits: 3,
+        maximumSignificantDigits: 3,
+      );
+      final f = numberFormatter(locale: 'en', options: options);
+      expect([0, .00001234, 1, 12345, 999.9].map(f.format), [
+        '0.00',
+        '0.0000123',
+        '1.00',
+        '12,300',
+        '1,000',
+      ]);
+      final field = NumberInputController(
+        locale: 'en',
+        formatOptions: options,
+        initial: 1.23456,
+        step: .000001,
+      );
+      expect(field.text, '1.23');
+      expect(field.value, 1.23456);
+      expect(field.parse(field.text), 1.23);
+      final compact = numberFormatter(
+        locale: 'en',
+        options: const NumberInputFormat(
+          compactDisplay: NumberCompactDisplay.short,
+          minimumSignificantDigits: 3,
+          maximumSignificantDigits: 3,
+        ),
+      );
+      expect(compact.format(999.9), '1.00K');
+      expect(compact.format(1200), '1.20K');
+      expect(compact.formatRange(1200, 1200.1), '~1.20K');
+      final ignored = numberFormatter(
+        locale: 'en',
+        options: const NumberInputFormat(
+          maximumSignificantDigits: 2,
+          minimumFractionDigits: 5,
+          maximumFractionDigits: 1,
+        ),
+      );
+      expect(ignored.format(1.25), '1.3');
+    },
+  );
+
+  test('rounding priority resolves a tie again after a carry', () {
+    for (final (priority, expected) in [
+      (NumberRoundingPriority.morePrecision, ['2.0', '10.00', '10.00']),
+      (NumberRoundingPriority.lessPrecision, ['2.00', '10', '10']),
+    ]) {
+      final f = numberFormatter(
+        locale: 'en',
+        options: NumberInputFormat(
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+          minimumSignificantDigits: 2,
+          maximumSignificantDigits: 3,
+          roundingPriority: priority,
+        ),
+      );
+      expect([1.9999, 9.9999, 10].map(f.format), expected);
+    }
+    const compact = NumberInputFormat(
+      compactDisplay: NumberCompactDisplay.short,
+      minimumFractionDigits: 2,
+    );
+    expect(
+      numberFormatter(locale: 'en', options: compact, step: 1).format(1234.5),
+      '1.235K',
+    );
+  });
+
+  test(
+    'significant digit validation honors bounds and increment conflicts',
+    () {
+      for (final options in [
+        const NumberInputFormat(minimumSignificantDigits: 0),
+        const NumberInputFormat(maximumSignificantDigits: 22),
+        const NumberInputFormat(
+          minimumSignificantDigits: 3,
+          maximumSignificantDigits: 2,
+        ),
+        const NumberInputFormat(
+          minimumSignificantDigits: 1,
+          roundingIncrement: 5,
+        ),
+        const NumberInputFormat(
+          roundingPriority: NumberRoundingPriority.morePrecision,
+          roundingIncrement: 5,
+          maximumFractionDigits: 0,
+        ),
+      ]) {
+        expect(
+          () => numberFormatter(locale: 'en', options: options),
+          throwsArgumentError,
+        );
+      }
+    },
+  );
+
   test('native general increments use exact decimal endpoints in ranges', () {
     final f = numberFormatter(
       locale: 'en',

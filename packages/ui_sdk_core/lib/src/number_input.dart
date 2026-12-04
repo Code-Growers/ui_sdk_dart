@@ -100,7 +100,10 @@ class NumberInputController with ControllerNotifications {
   NumberFormat get format => _format;
 
   void _setPrecision() {
-    if (formatOptions?.maximumFractionDigits != null) return;
+    if (format.significantDigitsInUse ||
+        formatOptions?.maximumFractionDigits != null ||
+        formatOptions?.maximumSignificantDigits != null)
+      return;
     showStepPrecision(format, step);
     showStepPrecision(format, smallStep);
   }
@@ -129,7 +132,9 @@ class NumberInputController with ControllerNotifications {
       step % 1 != 0 ||
       (_explicitFormat
           ? format.maximumFractionDigits > 0
-          : formatOptions != null && _configuredFractionDigits > 0);
+          : formatOptions != null &&
+                !format.significantDigitsInUse &&
+                _configuredFractionDigits > 0);
 
   /// iOS number pads lack a minus key. Android numeric pads support signed numbers.
   NumberInputMode inputMode({bool ios = false, bool android = false}) {

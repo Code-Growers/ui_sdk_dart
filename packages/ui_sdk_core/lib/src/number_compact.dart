@@ -4,6 +4,7 @@ import 'number_compact_data.dart';
 import 'number_currency.dart';
 import 'number_format_platform.dart';
 import 'number_range_label.dart';
+import 'number_precision.dart' show decimalMagnitude;
 import 'number_units.dart' show numberPluralForm;
 import 'numbering_system.dart';
 
@@ -52,15 +53,10 @@ class CompactNumberFormat implements PlatformNumberFormat {
     var divisor = _row(exponent).$1;
     var digits = round(value, percentScale - divisor);
     var fields = digits.split('.');
-    int magnitude() {
-      if (fields.first != '0') return fields.first.length - 1;
-      final nonzero = fields.length == 1 ? -1 : fields.last.indexOf(_nonzero);
-      return nonzero < 0 ? 0 : -1 - nonzero;
-    }
-
     // ICU rescales the already-rounded quantity when a carry changes the
     // divisor, then selects the pattern using the final displayed magnitude.
-    if (magnitude() + divisor != exponent && digits.contains(_nonzero)) {
+    if (decimalMagnitude(digits) + divisor != exponent &&
+        digits.contains(_nonzero)) {
       final next = _row(exponent + 1).$1;
       if (next != divisor) {
         final rounded = num.parse(digits);
@@ -69,7 +65,7 @@ class CompactNumberFormat implements PlatformNumberFormat {
         divisor = next;
       }
     }
-    final forms = _row(magnitude() + divisor).$2;
+    final forms = _row(decimalMagnitude(digits) + divisor).$2;
     var id = forms.first;
     if (forms.length > 1) {
       final whole = fields.first, tail = fields.length == 1 ? '' : fields.last;

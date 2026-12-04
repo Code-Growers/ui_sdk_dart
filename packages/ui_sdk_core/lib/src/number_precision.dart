@@ -50,6 +50,71 @@ enum NumberRoundingMode {
   halfEven,
 }
 
+enum NumberRoundingPriority { auto, morePrecision, lessPrecision }
+
+/// Decimal exponent of an unsigned, ungrouped magnitude, or zero for zero.
+int decimalMagnitude(String digits) {
+  final point = digits.indexOf('.');
+  final first = digits.indexOf(_nonzeroDigit);
+  if (first < 0) return 0;
+  if (point < 0) return digits.length - 1 - first;
+  return first < point ? point - 1 - first : point - first;
+}
+
+String significantNumberMagnitude(
+  num value,
+  int scale, {
+  required int minSignificant,
+  required int maxSignificant,
+  required int minFraction,
+  required int maxFraction,
+  required NumberRoundingPriority priority,
+  required NumberRoundingMode mode,
+  required bool stripIfInteger,
+}) {
+  final before = value == 0
+      ? 0
+      : int.parse(value.toStringAsExponential().split('e').last) + scale;
+  final significantPlace = before - maxSignificant + 1;
+  final fractionPlace = -maxFraction;
+  final place = switch (priority) {
+    NumberRoundingPriority.auto => significantPlace,
+    NumberRoundingPriority.morePrecision => math.min(
+      significantPlace,
+      fractionPlace,
+    ),
+    NumberRoundingPriority.lessPrecision => math.max(
+      significantPlace,
+      fractionPlace,
+    ),
+  };
+  final integerPlaces = math.max(0, place);
+  var digits = fixedNumberMagnitude(
+    value,
+    scale - integerPlaces,
+    0,
+    math.max(0, -place),
+    roundingMode: mode,
+  );
+  if (integerPlaces > 0 && digits != '0') digits += '0' * integerPlaces;
+  final after = decimalMagnitude(digits);
+  // A carry breaks a tie between the two rounding positions for the
+  // purpose of choosing the minimum displayed precision.
+  final sigWinsTie =
+      significantPlace < fractionPlace ||
+      significantPlace == fractionPlace && (before == after || digits == '0');
+  final useSignificant = switch (priority) {
+    NumberRoundingPriority.auto => true,
+    NumberRoundingPriority.morePrecision => sigWinsTie,
+    NumberRoundingPriority.lessPrecision => !sigWinsTie,
+  };
+  final minimum = useSignificant ? minSignificant - after - 1 : minFraction;
+  if (minimum <= 0) return digits;
+  final point = digits.indexOf('.');
+  if (point < 0) return stripIfInteger ? digits : '$digits.${'0' * minimum}';
+  return digits.padRight(point + 1 + minimum, '0');
+}
+
 bool _roundUp(NumberRoundingMode mode, bool negative, bool odd, int halfway) =>
     switch (mode) {
       NumberRoundingMode.ceil => !negative,

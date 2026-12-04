@@ -1,3 +1,4 @@
+export 'src/area.dart';
 export 'src/number_range.dart';
 export 'src/swipe_actions.dart';
 export 'src/overlays.dart';

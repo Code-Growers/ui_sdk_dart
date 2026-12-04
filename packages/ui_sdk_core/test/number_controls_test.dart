@@ -4,6 +4,45 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test(
+    'fixed precision rounds decimal ties and supports 100 fractional digits',
+    () {
+      final cents = numberFormatter(
+        locale: 'en',
+        options: const NumberInputFormat(
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        ),
+      );
+      expect(cents.format(1.005), '1.01');
+      expect(cents.format(-999.995), '-1,000.00');
+      final precise = numberFormatter(
+        locale: 'en',
+        options: const NumberInputFormat(minimumFractionDigits: 100),
+      );
+      expect(precise.formatToParts(1.25).last, (
+        type: 'fraction',
+        value: '25${'0' * 98}',
+      ));
+      expect(precise.format(1e-100), '0.${'0' * 99}1');
+      expect(precise.format(1e-101), '0.${'0' * 100}');
+      final percent = numberFormatter(
+        locale: 'en',
+        options: const NumberInputFormat(
+          style: NumberInputStyle.percent,
+          useGrouping: false,
+        ),
+      );
+      expect(percent.format(1e308), '1${'0' * 310}%');
+      expect(
+        () => numberFormatter(
+          options: const NumberInputFormat(maximumFractionDigits: 101),
+        ),
+        throwsArgumentError,
+      );
+    },
+  );
+
   test('trailing zeros are stripped only from rounded whole values', () {
     const unit = NumberInputFormat(
       style: NumberInputStyle.unit,

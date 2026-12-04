@@ -86,8 +86,8 @@ class NumberInputFormat {
       'minimumIntegerDigits',
     );
     final min = minimumFractionDigits, max = maximumFractionDigits;
-    if (min != null && (min < 0 || max != null && min > max) ||
-        max != null && max < 0) {
+    if (min != null && (min < 0 || min > 100 || max != null && min > max) ||
+        max != null && (max < 0 || max > 100)) {
       throw ArgumentError('Invalid fraction digit range.');
     }
     if (style == NumberInputStyle.currency &&
@@ -332,14 +332,15 @@ PlatformNumberFormat? _displayFormatter(
     if (compactFormat != null && value.isFinite)
       return compactFormat.magnitude(value);
     if (!value.isFinite) return [symbols.special(value)];
-    final text = formatter.format(value);
-    final digits = text.substring(
-      formatter.positivePrefix.length,
-      text.length - formatter.positiveSuffix.length,
+    final digits = fixedNumberMagnitude(
+      value,
+      formatter.multiplier == 100 ? 2 : 0,
+      formatter.minimumFractionDigits,
+      formatter.maximumFractionDigits,
     );
     return _digitParts(
       digits,
-      formatter,
+      null,
       grouping,
       symbols,
       options.style == NumberInputStyle.currency,
@@ -704,21 +705,19 @@ _DigitLayout _digitLayout(
 
 Iterable<NumberFormatPart> _digitParts(
   String body,
-  NumberFormat formatter,
+  NumberFormat? formatter,
   _DigitLayout grouping, [
   NativeNumberSymbols? target,
   bool currency = false,
 ]) sync* {
-  String localize(String digits) =>
-      target?.localize(digits, formatter.localeZero) ?? digits;
-  final symbols = formatter.symbols;
-  final decimal = body.indexOf(symbols.DECIMAL_SEP);
+  final zero = formatter?.localeZero ?? 48;
+  final sourceDecimal = formatter?.symbols.DECIMAL_SEP ?? '.';
+  final sourceGroup = formatter?.symbols.GROUP_SEP ?? ',';
+  String localize(String digits) => target?.localize(digits, zero) ?? digits;
+  final decimal = body.indexOf(sourceDecimal);
   final integer = (decimal < 0 ? body : body.substring(0, decimal))
-      .replaceAll(symbols.GROUP_SEP, '')
-      .padLeft(
-        grouping.integerWidth,
-        String.fromCharCode(formatter.localeZero),
-      );
+      .replaceAll(sourceGroup, '')
+      .padLeft(grouping.integerWidth, String.fromCharCode(zero));
   final leading = integer.length - grouping.primary;
   if (grouping.minimum == 0 || leading < grouping.minimum) {
     if (integer.isNotEmpty) yield (type: 'integer', value: localize(integer));
@@ -733,23 +732,21 @@ Iterable<NumberFormatPart> _digitParts(
       yield (
         type: 'group',
         value:
-            (currency ? target?.currencyGroup : target?.group) ??
-            symbols.GROUP_SEP,
+            (currency ? target?.currencyGroup : target?.group) ?? sourceGroup,
       );
       start = end;
     }
     yield (type: 'integer', value: localize(integer.substring(start)));
   }
   if (decimal >= 0) {
-    final fraction = body.substring(decimal + symbols.DECIMAL_SEP.length);
-    if (grouping.stripIfInteger &&
-        fraction.codeUnits.every((c) => c == formatter.localeZero))
+    final fraction = body.substring(decimal + sourceDecimal.length);
+    if (grouping.stripIfInteger && fraction.codeUnits.every((c) => c == zero))
       return;
     yield (
       type: 'decimal',
       value:
           (currency ? target?.currencyDecimal : target?.decimal) ??
-          symbols.DECIMAL_SEP,
+          sourceDecimal,
     );
     if (fraction.isNotEmpty)
       yield (type: 'fraction', value: localize(fraction));

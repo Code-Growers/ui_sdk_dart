@@ -25,6 +25,64 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'nested authored parts with the same slot retain their own elements and keys',
+    (tester) async {
+      late PrimitiveContext<AccordionOptions, List<String>> owner;
+      tester.pumpComponent(
+        SdkPrimitive(
+          definition: accordionPrimitive,
+          options: const AccordionOptions.declarative(),
+          builder: (instance) {
+            owner = instance.context;
+            return SdkPrimitivePart(
+              slot: 'item',
+              properties: const {'value': 'outer'},
+              builder: (_) => Component.element(
+                tag: 'section',
+                id: 'outer',
+                children: [
+                  SdkPrimitivePart(
+                    slot: 'item',
+                    properties: const {'value': 'inner'},
+                    builder: (_) => SdkPrimitivePart(
+                      slot: 'item',
+                      properties: const {'value': 'shared'},
+                      builder: (_) => const SdkDomPart(
+                        slot: 'item',
+                        tag: 'section',
+                        id: 'inner',
+                      ),
+                    ),
+                  ),
+                  const Component.element(tag: 'div', id: 'nested-destination'),
+                  SdkPrimitivePart(
+                    slot: 'item',
+                    properties: const {'value': 'remote'},
+                    builder: (_) => const SdkPortal(
+                      container: '#nested-destination',
+                      child: Component.element(
+                        tag: 'article',
+                        id: 'remote-element',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect(elements(owner, 'item').map((part) => (part.key, part.el.id)), [
+        ('outer', 'outer'),
+        ('inner', 'inner'),
+        ('shared', 'inner'),
+        ('remote', 'remote-element'),
+      ]);
+    },
+  );
+
+  testClient(
     'custom Accordion actions resolve live visible trigger labels and availability',
     (tester) async {
       final registry = ObservationRegistry();

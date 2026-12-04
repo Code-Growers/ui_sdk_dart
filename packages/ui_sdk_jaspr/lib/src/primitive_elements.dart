@@ -118,17 +118,49 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
   }
 
   List<BoundDomPart> _elements(String slot) {
-    final found = <web.HTMLElement, BoundDomPart>{};
-    void add(Element element, Map<String, Object?> props) {
-      final node = element.slot.target?.renderObject.node;
+    final found = <web.HTMLElement, List<BoundDomPart>>{};
+    web.HTMLElement? renderedRoot(Element element) {
+      final child = element.component;
+      if (child is SdkPrimitive) return null;
+      if (child is DomComponent &&
+          child.attributes?.containsKey('data-portal-source') != true &&
+          element is RenderObjectElement) {
+        final node = element.renderObject.node;
+        return node != null && node.isConnected && node.isA<web.HTMLElement>()
+            ? node as web.HTMLElement
+            : null;
+      }
+      web.HTMLElement? result;
+      element.visitChildElements(
+        (descendant) => result ??= renderedRoot(descendant),
+      );
+      return result;
+    }
+
+    void add(
+      Element element,
+      Map<String, Object?> props, {
+      bool wrapper = false,
+    }) {
+      final node = wrapper
+          ? renderedRoot(element)
+          : element.slot.target?.renderObject.node;
       if (node == null || !node.isConnected || !node.isA<web.HTMLElement>())
         return;
       final el = node as web.HTMLElement;
-      found[el] = (
+      final part = (
         el: el,
         key: (props['id'] ?? props['value'] ?? '').toString(),
         props: props,
       );
+      final entries = found[el] ??= [];
+      // Fallback wrappers are resolved after their children. On a shared
+      // element, preserve the outer-to-inner declaration order.
+      if (wrapper) {
+        entries.insert(0, part);
+      } else {
+        entries.add(part);
+      }
     }
 
     bool collect(
@@ -180,8 +212,11 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       if (schemaPart && child.slot == slot) {
         // An explicit DOM binding may be rendered in a portal. Its local
         // placeholder is not a second element of the same authored part.
-        if (!hasBinding && authoredProps != null) add(element, authoredProps);
-        return true;
+        if (!hasBinding && authoredProps != null)
+          add(element, authoredProps, wrapper: true);
+        // This declaration owns its physical bindings. An enclosing declaration
+        // of the same slot still has a separate element and props.
+        return false;
       }
       return hasBinding;
     }
@@ -189,45 +224,46 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     context.visitChildElements(
       (element) => collect(element, const {}, null, null),
     );
-    return _inDocumentOrder(found);
+    return [for (final node in _inDocumentOrder(found)) ...found[node]!];
   }
 }
 
-List<BoundDomPart> _inDocumentOrder(Map<web.HTMLElement, BoundDomPart> found) {
-  final entries = found.values.toList();
+List<web.HTMLElement> _inDocumentOrder(
+  Map<web.HTMLElement, List<BoundDomPart>> found,
+) {
+  final entries = found.keys.toList();
   if (entries.length < 2) return entries;
   bool contiguous = true;
   for (var index = 1; index < entries.length; index++) {
-    if (entries[index - 1].el.nextElementSibling != entries[index].el) {
+    if (entries[index - 1].nextElementSibling != entries[index]) {
       contiguous = false;
       break;
     }
   }
   if (contiguous) return entries;
-  var parent = entries.first.el.parentNode;
-  if (parent != null &&
-      entries.every((entry) => entry.el.parentNode == parent)) {
-    final ordered = <BoundDomPart>[];
+  var parent = entries.first.parentNode;
+  if (parent != null && entries.every((entry) => entry.parentNode == parent)) {
+    final ordered = <web.HTMLElement>[];
     var budget = entries.length * 32;
     for (
       var node = parent.firstChild;
       node != null && budget-- > 0;
       node = node.nextSibling
     ) {
-      final match = found[node];
+      final match = found[node]?.first.el;
       if (match != null) ordered.add(match);
       if (ordered.length == entries.length) return ordered;
     }
   } else if (entries.length >= 16) {
     // Limit the walk for sparse collections in a much larger document.
     while (parent != null &&
-        !entries.every((entry) => parent!.contains(entry.el))) {
+        !entries.every((entry) => parent!.contains(entry))) {
       parent = parent.parentNode;
     }
     if (parent != null) {
-      final ordered = <BoundDomPart>[];
+      final ordered = <web.HTMLElement>[];
       const showElements = 1;
-      final walker = entries.first.el.ownerDocument!.createTreeWalker(
+      final walker = entries.first.ownerDocument!.createTreeWalker(
         parent,
         showElements,
       );
@@ -237,15 +273,15 @@ List<BoundDomPart> _inDocumentOrder(Map<web.HTMLElement, BoundDomPart> found) {
         node != null && budget-- > 0;
         node = walker.nextNode()
       ) {
-        final match = found[node];
+        final match = found[node]?.first.el;
         if (match != null) ordered.add(match);
         if (ordered.length == entries.length) return ordered;
       }
     }
   }
   final positions = {
-    for (final entry in entries) entry.el: DomObservationPosition.of(entry.el)!,
+    for (final entry in entries) entry: DomObservationPosition.of(entry)!,
   };
-  entries.sort((a, b) => positions[a.el]!.compareTo(positions[b.el]!));
+  entries.sort((a, b) => positions[a]!.compareTo(positions[b]!));
   return entries;
 }

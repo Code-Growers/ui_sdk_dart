@@ -25,6 +25,68 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'Collapsible focus finds the current portalled trigger and respects an authored callback',
+    (tester) async {
+      final controller = CollapsibleController();
+      final explicit = <bool>[];
+      bool custom = false, mounted = true;
+      late void Function(void Function()) update;
+      late CollapsibleApi api;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return Component.element(
+              tag: 'main',
+              children: [
+                const Component.element(tag: 'button', id: 'outside'),
+                const Component.element(tag: 'div', id: 'focus-portal'),
+                if (mounted)
+                  SdkPrimitive(
+                    definition: collapsiblePrimitive,
+                    options: CollapsibleOptions(
+                      controller: controller,
+                      onFocus: custom ? () => explicit.add(true) : null,
+                    ),
+                    builder: (instance) {
+                      api = instance.api;
+                      return SdkPortal(
+                        container: '#focus-portal',
+                        child: const SdkDomPart(
+                          slot: 'trigger',
+                          tag: 'button',
+                          id: 'remote-trigger',
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement node(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      node('outside').focus();
+      controller.focus();
+      expect(web.document.activeElement, node('remote-trigger'));
+      update(() => custom = true);
+      await pumpEventQueue();
+      node('outside').focus();
+      controller.focus();
+      expect(explicit, [true]);
+      expect(web.document.activeElement, node('outside'));
+      update(() => mounted = false);
+      await pumpEventQueue();
+      api.focus();
+      controller.focus();
+      expect(explicit, [true]);
+      expect(web.document.activeElement, node('outside'));
+    },
+  );
+
+  testClient(
     'custom Collapsible slots inherit the rendered fieldset and still reveal a match',
     (tester) async {
       final controller = CollapsibleController(),

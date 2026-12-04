@@ -104,7 +104,10 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       _elementReaders[instance.context] = _elements;
       if (instance.api case AccordionApi api) {
         _bindAccordion(api);
-      } else if (instance.api is CollapsibleApi) {
+      } else if (instance.api case CollapsibleApi api) {
+        final owner = instance.context;
+        api.focusRenderedTrigger = () =>
+            elements(owner, 'trigger').firstOrNull?.el.focus();
         _bindRenderedRoot();
       }
     }

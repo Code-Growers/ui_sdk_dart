@@ -86,6 +86,7 @@ class CollapsibleApi {
     bind(_context.options);
     _context.onOptions(bind);
     _context.onDispose(() {
+      focusRenderedTrigger = null;
       if (attached?._api == this) attached?._api = null;
     });
   }
@@ -125,7 +126,14 @@ class CollapsibleApi {
 
   bool get isOpen => _context.state;
   bool get disabled => _context.formDisabled || _context.options.disabled;
-  void focus() => _context.options.onFocus?.call();
+
+  /// Focuses the mounted trigger when the author did not supply a focus callback.
+  void Function()? focusRenderedTrigger;
+  void focus() {
+    if (_context.mounted)
+      (_context.options.onFocus ?? focusRenderedTrigger)?.call();
+  }
+
   final PrimitiveContext<CollapsibleOptions, bool> _context;
   bool setOpen(
     bool next, {

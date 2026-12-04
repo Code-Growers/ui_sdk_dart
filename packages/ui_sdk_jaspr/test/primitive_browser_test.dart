@@ -25,6 +25,70 @@ class _Trigger extends StatelessComponent {
 
 void main() {
   testClient(
+    'authored accordion focuses connected triggers in document order',
+    (tester) async {
+      final initial = AccordionController(['absent', 'a', 'b']);
+      final replacement = AccordionController(['a', 'b']);
+      var controller = initial;
+      var visible = true;
+      late void Function(void Function()) update;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return Component.element(
+              tag: 'main',
+              children: [
+                const Component.element(tag: 'button', id: 'outside'),
+                if (visible)
+                  SdkPrimitive(
+                    definition: accordionPrimitive,
+                    options: AccordionOptions(controller: controller),
+                    builder: (_) => Component.element(
+                      tag: 'section',
+                      id: 'triggers',
+                      children: [
+                        for (final key in ['a', 'b'])
+                          SdkDomPart(
+                            slot: 'trigger',
+                            tag: 'button',
+                            id: key,
+                            attributes: {'value': key},
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      web.HTMLElement node(String id) =>
+          web.document.getElementById(id) as web.HTMLElement;
+      initial.focus();
+      expect(web.document.activeElement, node('a'));
+      node('triggers').insertBefore(node('b'), node('a'));
+      initial.focus();
+      expect(web.document.activeElement, node('b'));
+      initial.focus('a');
+      expect(web.document.activeElement, node('a'));
+      update(() => controller = replacement);
+      await pumpEventQueue();
+      node('outside').focus();
+      initial.focus('a');
+      expect(web.document.activeElement, node('outside'));
+      replacement.focus('b');
+      expect(web.document.activeElement, node('b'));
+      update(() => visible = false);
+      await pumpEventQueue();
+      node('outside').focus();
+      replacement.focus();
+      expect(web.document.activeElement, node('outside'));
+    },
+  );
+
+  testClient(
     'elements orders large collections of bound leaves after their containers move',
     (tester) async {
       late PrimitiveContext<AccordionOptions, List<String>> owner;

@@ -45,24 +45,33 @@ class AccordionController with ControllerNotifications {
     _value = _normalize(initial);
   }
   final _focusHandlers =
-      <void Function(String), Iterable<String> Function()?>{};
+      <
+        void Function(String),
+        ({Iterable<String> Function()? order, void Function()? first})
+      >{};
   void addFocusHandler(
     void Function(String) handler, {
     Iterable<String> Function()? itemOrder,
-  }) => _focusHandlers[handler] = itemOrder;
+    void Function()? focusFirst,
+  }) => _focusHandlers[handler] = (order: itemOrder, first: focusFirst);
   void removeFocusHandler(void Function(String) handler) =>
       _focusHandlers.remove(handler);
   void focus([String? value]) {
     if (value != null && !items.contains(value)) return;
     for (final entry in _focusHandlers.entries.toList()) {
+      if (value == null && entry.value.first != null) {
+        entry.value.first!();
+        continue;
+      }
       final item =
-          value ?? entry.value?.call().firstOrNull ?? items.firstOrNull;
+          value ?? entry.value.order?.call().firstOrNull ?? items.firstOrNull;
       if (item != null) entry.key(item);
     }
   }
 
   Iterable<String> get _orderedItems {
-    for (final order in _focusHandlers.values.nonNulls) {
+    for (final order
+        in _focusHandlers.values.map((entry) => entry.order).nonNulls) {
       final mounted = order().toSet();
       if (mounted.isNotEmpty) return mounted..addAll(items);
     }

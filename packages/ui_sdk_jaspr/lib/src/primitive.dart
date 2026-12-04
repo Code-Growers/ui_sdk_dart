@@ -98,6 +98,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     if (kIsWeb) {
       instance.resolveRenderedLabel = renderedLabel;
       _elementReaders[instance.context] = _elements;
+      if (instance.api case AccordionApi api) _bindAccordion(api);
     }
     if (context.binding.isClient) {
       instance.context.addListener(refresh);

@@ -15,6 +15,30 @@ List<BoundDomPart> elements<O, S>(
 ) => _elementReaders[context]?.call(slot) ?? const [];
 
 extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
+  void _bindAccordion(AccordionApi api) {
+    final owner = instance.context;
+    void focus(String key) {
+      for (final entry in elements(owner, 'trigger')) {
+        if (entry.key == key) {
+          entry.el.focus();
+          return;
+        }
+      }
+    }
+
+    void focusFirst() => elements(owner, 'trigger').firstOrNull?.el.focus();
+    var controller = api.controller;
+    void attach() => controller.addFocusHandler(focus, focusFirst: focusFirst);
+    attach();
+    owner.onOptions((_) {
+      if (identical(controller, api.controller)) return;
+      controller.removeFocusHandler(focus);
+      controller = api.controller;
+      attach();
+    });
+    owner.onDispose(() => controller.removeFocusHandler(focus));
+  }
+
   List<BoundDomPart> _elements(String slot) {
     final found = <web.HTMLElement, BoundDomPart>{};
     void add(Element element, Map<String, Object?> props) {

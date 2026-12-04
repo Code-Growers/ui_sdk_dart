@@ -39,6 +39,52 @@ void main() {
     },
   );
 
+  test(
+    'range formatting preserves negative signs and custom endpoint labels',
+    () {
+      const percent = NumberInputFormat(style: NumberInputStyle.percent);
+      expect(
+        formatNumberRange(-.05, -.02, locale: 'en', options: percent),
+        '-5% – -2%',
+      );
+      expect(formatNumberRange(0, 0, format: (n) => '#$n'), '#0 – #0');
+      expect(formatNumberRange(5, 2, locale: 'en'), '5–2');
+      expect(
+        formatNumberRange(
+          double.infinity,
+          1,
+          format: (_) => fail('unexpected callback'),
+        ),
+        '',
+      );
+      expect(formatNumberRange(0, double.nan), '');
+    },
+  );
+
+  test(
+    'range patterns share units and mark equal endpoints in the browser',
+    () {
+      const percent = NumberInputFormat(style: NumberInputStyle.percent);
+      const currency = NumberInputFormat(
+        style: NumberInputStyle.currency,
+        currency: 'EUR',
+        currencySymbol: 'credits',
+      );
+      const web = bool.fromEnvironment('dart.library.js_interop');
+      expect(
+        formatNumberRange(.05, .1, locale: 'de', options: percent),
+        web ? '5–10 %' : '5 %–10 %',
+      );
+      expect(formatNumberRange(5, 5, locale: 'ja'), web ? '約5' : '5–5');
+      if (web) {
+        final arabicDigits = formatNumberRange(1, 2, locale: 'en-u-nu-arab');
+        expect(arabicDigits, allOf(contains('١'), contains('٢')));
+      }
+      final label = formatNumberRange(2, 4, locale: 'de', options: currency);
+      expect(label, web ? '2,00–4,00 credits' : '2,00 credits–4,00 credits');
+    },
+  );
+
   test('logarithmic and custom scales round trip and clamp positions', () {
     expect(
       fractionOf(10, min: 1, max: 100, scale: NumberScale.log),

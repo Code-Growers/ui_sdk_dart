@@ -1,6 +1,9 @@
 import 'package:intl/intl.dart';
 
 import 'number_precision.dart';
+import 'number_range_format_stub.dart'
+    if (dart.library.js_interop) 'number_range_format_web.dart'
+    as platform;
 
 enum NumberInputStyle { decimal, percent, currency }
 
@@ -83,6 +86,45 @@ String formatNumber(
 }) {
   if (value == null || !value.isFinite) return '';
   if (format != null) return format(value);
+  return _formatter(locale, options, step).format(value);
+}
+
+/// Formats two endpoints in the locale's range pattern when available.
+/// A custom formatter or two negative endpoints retain both complete labels.
+/// Without a platform range formatter, joins the two localized values with a dash.
+String formatNumberRange(
+  num start,
+  num end, {
+  String? locale,
+  NumberInputFormat options = const NumberInputFormat(),
+  String Function(num)? format,
+  double? step,
+}) {
+  if (!start.isFinite || !end.isFinite) return '';
+  if (format != null) return '${format(start)} – ${format(end)}';
+  final formatter = _formatter(locale, options, step);
+  if (start < 0 && end < 0) {
+    return '${formatter.format(start)} – ${formatter.format(end)}';
+  }
+  final range = options.runtimeType == NumberInputFormat
+      ? platform.localizedRange(
+          formatter,
+          locale == null || locale.isEmpty ? Intl.getCurrentLocale() : locale,
+          start,
+          end,
+          options.style.name,
+          options.useGrouping,
+          options.currencySymbol,
+        )
+      : null;
+  return range ?? '${formatter.format(start)}–${formatter.format(end)}';
+}
+
+NumberFormat _formatter(
+  String? locale,
+  NumberInputFormat options,
+  double? step,
+) {
   final language = locale == null || locale.isEmpty
       ? Intl.getCurrentLocale()
       : locale;
@@ -113,5 +155,5 @@ String formatNumber(
       _formatters[key] = formatter;
     }
   }
-  return formatter.format(value);
+  return formatter;
 }

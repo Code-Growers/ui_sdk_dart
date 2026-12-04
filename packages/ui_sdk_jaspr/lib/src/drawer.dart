@@ -1,6 +1,7 @@
 import 'pointer_position.dart';
 import 'drag_session.dart';
 import 'sheet_scroll_areas.dart';
+import 'sheet_body_touch.dart';
 import 'dom_tree.dart' show hasDomProperty;
 import 'viewport.dart' show PopupKeyboardViewport;
 
@@ -127,6 +128,20 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
       handle?.finish(time: source?.timeStamp ?? 0, cancelled: cancelled);
     },
   );
+
+  SheetBodyTouch? bodyTouch;
+  void syncBodyTouch() {
+    if (!mounted) return;
+    final sheet = c.isOpen && !scrollSnap
+        ? web.document.getElementById(component.id) as web.HTMLElement?
+        : null;
+    if (bodyTouch?.sheet == sheet &&
+        (sheet == null || bodyTouch?.controller == c)) return;
+    final previous = bodyTouch;
+    bodyTouch = null;
+    previous?.dispose();
+    if (sheet != null) bodyTouch = SheetBodyTouch(sheet, c);
+  }
 
   web.ResizeObserver? observer;
   final observed = <web.Element>{};
@@ -273,6 +288,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
   void dispose() {
     c.removeListener(update);
     if (kIsWeb) handleSession.dispose();
+    bodyTouch?.dispose();
     keyboard.dispose();
     tint.release();
     if (kIsWeb) web.document.removeEventListener('touchstart', edgeTouch);
@@ -288,6 +304,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
       context.binding.addPostFrameCallback(() {
         measure();
         measureBody();
+        syncBodyTouch();
       });
     }
     final edge = switch (c.side) {

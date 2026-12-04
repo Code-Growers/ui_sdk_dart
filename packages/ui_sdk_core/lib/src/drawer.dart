@@ -333,9 +333,11 @@ class DrawerController<P, R> extends DialogController<P, R> {
     return handle;
   }
 
-  void startDrag() {
+  void startDrag({double? visibleExtent}) {
     _handle = null;
-    _startDrag();
+    _startDrag(
+      visibleExtent != null && visibleExtent.isFinite ? visibleExtent : null,
+    );
   }
 
   void _startDrag([double? shown]) {

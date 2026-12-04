@@ -161,6 +161,16 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
           );
         }
       };
+    } else if (instance.api case ToolbarApi api) {
+      api.bindItemOrder(
+        () => renderedParts(
+          'button',
+          slots: _toolbarSlots,
+        ).map((part) => part.props['id'] as String),
+      );
+      api.bindFocusHandler(
+        (id) => focusPart('button', id, 'id', _toolbarSlots),
+      );
     } else if (instance.api case CollapsibleApi api) {
       api.focusRenderedTrigger = () => focusPart('trigger');
     } else if (instance.api case ToggleApi api) {
@@ -210,9 +220,13 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     return members;
   }
 
+  static const _toolbarSlots = {'button', 'link', 'input'};
+
+  /// Parts of [slot], or of any of [slots], in tree order.
   List<({Element element, Map<String, Object?> props})> renderedParts(
     String slot, {
     bool observed = false,
+    Set<String>? slots,
   }) {
     final parts = <({Element element, Map<String, Object?> props})>[];
     void collect(Element element) {
@@ -222,7 +236,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
           observed && excludesObservedChoice(child))
         return;
       if (child is SdkPrimitivePart &&
-          child.slot == slot &&
+          (slots?.contains(child.slot) ?? child.slot == slot) &&
           element is StatefulElement) {
         final props = (element.state as _PrimitivePartState).renderedProps;
         if (props != null) parts.add((element: element, props: props));
@@ -234,9 +248,14 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     return parts;
   }
 
-  void focusPart(String slot, [String? key]) {
-    for (final part in renderedParts(slot)) {
-      if (key != null && part.props['value'] != key) continue;
+  void focusPart(
+    String slot, [
+    String? key,
+    String field = 'value',
+    Set<String>? slots,
+  ]) {
+    for (final part in renderedParts(slot, slots: slots)) {
+      if (key != null && part.props[field] != key) continue;
       final outside = Focus.maybeOf(part.element, createDependency: false);
       FocusNode? target;
       void collect(Element element) {
@@ -292,6 +311,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     if (instance.api is AccordionApi ||
         instance.api is ToggleGroupApi ||
         instance.api is CollapsibleApi ||
+        instance.api is ToolbarApi ||
         instance.api is ToggleApi) {
       instance.context.setFormDisabled(SdkFieldSet.disabledOf(context));
     }

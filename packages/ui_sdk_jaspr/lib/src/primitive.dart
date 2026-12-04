@@ -109,6 +109,8 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         _bindAccordion(api);
       } else if (instance.api case ToggleGroupApi api) {
         _bindToggleGroup(api);
+      } else if (instance.api case ToolbarApi api) {
+        _bindToolbar(api);
       } else if (instance.api case CollapsibleApi api) {
         final owner = instance.context;
         api.focusRenderedTrigger = () =>

@@ -1,4 +1,10 @@
+import 'dart:async';
+
 import 'controller.dart';
+import 'primitive.dart';
+import 'primitive_schema.dart';
+
+part 'toolbar_primitive.dart';
 
 sealed class ToolbarPart {
   const ToolbarPart();

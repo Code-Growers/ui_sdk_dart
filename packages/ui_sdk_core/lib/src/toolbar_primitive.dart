@@ -1,0 +1,323 @@
+part of 'toolbar.dart';
+
+enum ToolbarOrientation { horizontal, vertical }
+
+class SdkToolbarOptions {
+  /// Renders [controller]'s orientation, looping and disabled state.
+  const SdkToolbarOptions({
+    required ToolbarController this.controller,
+    this.disabled = false,
+  }) : orientation = null,
+       loop = null;
+
+  /// Creates a toolbar for each mount from these settings.
+  const SdkToolbarOptions.declarative({
+    ToolbarOrientation this.orientation = ToolbarOrientation.horizontal,
+    bool this.loop = true,
+    this.disabled = false,
+  }) : controller = null;
+
+  final ToolbarController? controller;
+  final ToolbarOrientation? orientation;
+  final bool? loop;
+  final bool disabled;
+}
+
+/// A mounted button, link or input part. Rebuilding the part updates it.
+class _ToolbarPartItem {
+  _ToolbarPartItem(this.kind, this._props);
+  final ToolbarKind kind;
+  Map<String, Object?> _props;
+  Map<String, Object?> get props => _props;
+  ToolbarItem? _item;
+
+  /// Returns whether the change affects the toolbar's traversal.
+  bool update(Map<String, Object?> next) {
+    final changed =
+        next['disabled'] != _props['disabled'] ||
+        next['focusableWhenDisabled'] != _props['focusableWhenDisabled'] ||
+        next['groupDisabled'] != _props['groupDisabled'];
+    _props = next;
+    if (changed) _item = null;
+    return changed;
+  }
+
+  String get id => props['id'] as String;
+  bool get disabled => kind != ToolbarKind.link && props['disabled'] == true;
+  bool get focusableWhenDisabled =>
+      kind == ToolbarKind.link || props['focusableWhenDisabled'] != false;
+  bool get groupDisabled => props['groupDisabled'] == true;
+  // The same instance lets an unchanged composition skip its update.
+  ToolbarItem get item => _item ??= switch (kind) {
+    ToolbarKind.button => ToolbarItem.button(
+      id,
+      id,
+      disabled: disabled,
+      focusableWhenDisabled: focusableWhenDisabled,
+    ),
+    ToolbarKind.link => ToolbarItem.link(id, id, href: ''),
+    ToolbarKind.input => ToolbarItem.input(
+      id,
+      id,
+      disabled: disabled,
+      focusableWhenDisabled: focusableWhenDisabled,
+    ),
+  };
+}
+
+typedef ToolbarRootState = ({ToolbarOrientation orientation, bool disabled});
+
+/// One button, link or input. Call [didFocus] when the element receives
+/// focus and [navigate] for each unmodified key press.
+typedef ToolbarItemState = ({
+  bool tabStop,
+  bool disabled,
+  bool focusable,
+  ToolbarOrientation orientation,
+  void Function() didFocus,
+  bool Function(
+    String key, {
+    bool rtl,
+    bool modified,
+    ToolbarSelection? selection,
+  })
+  navigate,
+});
+typedef ToolbarGroupState = ({bool disabled, ToolbarOrientation orientation});
+
+/// A separator lies across the toolbar, so its orientation is perpendicular.
+typedef ToolbarSeparatorState = ({ToolbarOrientation orientation});
+typedef ToolbarParts = ({
+  PrimitiveSlot<void, ToolbarRootState> root,
+  PrimitiveSlot<String, ToolbarItemState> button,
+  PrimitiveSlot<String, ToolbarItemState> link,
+  PrimitiveSlot<String, ToolbarItemState> input,
+  PrimitiveSlot<bool, ToolbarGroupState> group,
+  PrimitiveSlot<void, ToolbarSeparatorState> separator,
+});
+
+class _DeclaredToolbar extends ToolbarController {
+  _DeclaredToolbar(this.api) : super(const []);
+  final ToolbarApi api;
+  SdkToolbarOptions get _options => api._context.options;
+  @override
+  bool get vertical => _options.orientation == ToolbarOrientation.vertical;
+  @override
+  bool get loop => _options.loop ?? true;
+  @override
+  bool get disabled => _options.disabled;
+}
+
+class ToolbarApi {
+  ToolbarApi._(this._context) {
+    SdkToolbarOptions? previous;
+    var request = 0;
+    void changed() {
+      if (request != controller.focusRequest) {
+        request = controller.focusRequest;
+        final active = controller.active;
+        if (active != null && controller.ownsFocusRequest(_layout)) {
+          _focus?.call(active);
+        }
+      }
+      if (!_context.setState(controller.active)) _context.notifyListeners();
+    }
+
+    void unbind() {
+      controller.removeListener(changed);
+      _layout?.dispose();
+      _layout = null;
+    }
+
+    void bind(SdkToolbarOptions options) {
+      final old = previous;
+      previous = options;
+      if (old != null && identical(old.controller, options.controller)) {
+        if (old.disabled != options.disabled ||
+            old.orientation != options.orientation ||
+            old.loop != options.loop)
+          _context.notifyListeners();
+        return;
+      }
+      if (old != null) unbind();
+      _controller = options.controller ?? _DeclaredToolbar(this);
+      request = controller.focusRequest;
+      controller.addListener(changed);
+      if (_items.isNotEmpty) _scheduleSync();
+    }
+
+    bind(_context.options);
+    _context.onOptions(bind);
+    _context.onDispose(() {
+      unbind();
+      _items.clear();
+      _order = null;
+      _focus = null;
+    });
+  }
+
+  final PrimitiveContext<SdkToolbarOptions, String?> _context;
+  late ToolbarController _controller;
+  ToolbarController get controller => _controller;
+  ToolbarComposition? _layout;
+  final _items = <String, _ToolbarPartItem>{};
+  Iterable<String> Function()? _order;
+  void Function(String id)? _focus;
+
+  ToolbarOrientation get orientation => controller.vertical
+      ? ToolbarOrientation.vertical
+      : ToolbarOrientation.horizontal;
+  bool get disabled =>
+      _context.options.disabled || controller.disabled || _context.formDisabled;
+
+  /// The renderer supplies the mounted parts' ids in rendered order.
+  void bindItemOrder(Iterable<String> Function() read) {
+    if (_context.mounted) _order = read;
+  }
+
+  /// The renderer focuses the mounted part with this id.
+  void bindFocusHandler(void Function(String id) focus) {
+    if (_context.mounted) _focus = focus;
+  }
+
+  /// Updates the inherited state of the rendered root when its fieldset changes.
+  void setFormDisabled(bool disabled) => _context.setFormDisabled(disabled);
+
+  PrimitivePartBinding _bind(ToolbarKind kind, Map<String, Object?> props) {
+    if (!_context.mounted) throw StateError('The toolbar is disposed.');
+    final part = _ToolbarPartItem(kind, props);
+    if (part.id.isEmpty || _items.containsKey(part.id)) {
+      throw ArgumentError('Toolbar part ids must be unique and nonempty.');
+    }
+    _items[part.id] = part;
+    _scheduleSync();
+    return (
+      // A part with a new id is bound again, so its id stays fixed here.
+      update: (next) {
+        if (!_context.mounted || _items[part.id] != part) return;
+        if (part.update(next)) _scheduleSync();
+      },
+      dispose: () {
+        if (!_context.mounted || _items[part.id] != part) return;
+        _items.remove(part.id);
+        _scheduleSync();
+      },
+    );
+  }
+
+  bool _syncPending = false;
+  void _scheduleSync() {
+    if (_syncPending) return;
+    _syncPending = true;
+    // Parts register while the renderer builds the toolbar.
+    scheduleMicrotask(() {
+      _syncPending = false;
+      _sync();
+    });
+  }
+
+  void _sync() {
+    if (!_context.mounted) return;
+    final ordered = <String>[
+      for (final id in _order?.call() ?? const <String>[])
+        if (_items.containsKey(id)) id,
+    ];
+    final seen = ordered.toSet();
+    ordered.addAll(_items.keys.where(seen.add));
+    (_layout ??= ToolbarComposition(controller)).sync(
+      [for (final id in ordered) _items[id]!.item],
+      groupDisabled: {
+        for (final part in _items.values)
+          if (part.groupDisabled) part.id,
+      },
+    );
+    // A change in order or availability notifies through the controller.
+  }
+
+  String? get _tabStop {
+    final layout = _layout;
+    if (layout != null && layout.order.isNotEmpty) return layout.tabStop;
+    // Before the first sync, as during a server render, parts appear in the
+    // order they were built. A later enabled part may still claim the stop,
+    // so a disabled part never holds it here.
+    return _items.values
+        .where((part) => !part.disabled && !part.groupDisabled)
+        .firstOrNull
+        ?.id;
+  }
+
+  ToolbarItemState _item(String id) {
+    final part = _items[id];
+    final disabled =
+        this.disabled ||
+        part == null ||
+        part.disabled ||
+        part.groupDisabled ||
+        controller.isDisabled(id);
+    return (
+      tabStop: !_context.formDisabled && _tabStop == id,
+      disabled: disabled,
+      focusable: !disabled || (part?.focusableWhenDisabled ?? false),
+      orientation: orientation,
+      didFocus: () {
+        if (!_context.mounted || !_items.containsKey(id)) return;
+        _sync();
+        controller.didFocus(id, layout: _layout);
+      },
+      navigate: (key, {rtl = false, modified = false, selection}) {
+        if (!_context.mounted || !_items.containsKey(id)) return false;
+        _sync();
+        return controller.key(
+          id,
+          key,
+          layout: _layout,
+          rtl: rtl,
+          modified: modified,
+          selection: selection,
+        );
+      },
+    );
+  }
+
+  /// Moves focus to [id], or to the current tab stop.
+  void focus([String? id]) {
+    if (!_context.mounted) return;
+    _sync();
+    final target = id ?? _tabStop;
+    if (target != null && _items.containsKey(target)) controller.focus(target);
+  }
+}
+
+final toolbarPrimitive =
+    PrimitiveDefinition<SdkToolbarOptions, String?, ToolbarApi, ToolbarParts>(
+      name: 'toolbar',
+      schema: primitiveSchemas['toolbar']!,
+      initial: (options) => options.controller?.active,
+      api: ToolbarApi._,
+      bindings: (api) => {
+        'button': (props) => api._bind(ToolbarKind.button, props),
+        'link': (props) => api._bind(ToolbarKind.link, props),
+        'input': (props) => api._bind(ToolbarKind.input, props),
+      },
+      parts: (context, api) => (
+        root: PrimitiveSlot<void, ToolbarRootState>(
+          (_) => (orientation: api.orientation, disabled: api.disabled),
+        ),
+        button: PrimitiveSlot<String, ToolbarItemState>(api._item),
+        link: PrimitiveSlot<String, ToolbarItemState>(api._item),
+        input: PrimitiveSlot<String, ToolbarItemState>(api._item),
+        group: PrimitiveSlot<bool, ToolbarGroupState>(
+          (disabled) => (
+            disabled: disabled || api.disabled,
+            orientation: api.orientation,
+          ),
+        ),
+        separator: PrimitiveSlot<void, ToolbarSeparatorState>(
+          (_) => (
+            orientation: api.orientation == ToolbarOrientation.horizontal
+                ? ToolbarOrientation.vertical
+                : ToolbarOrientation.horizontal,
+          ),
+        ),
+      ),
+    );

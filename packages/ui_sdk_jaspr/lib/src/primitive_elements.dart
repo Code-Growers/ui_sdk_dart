@@ -71,6 +71,38 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     _bindRenderedRoot(slot: 'group');
   }
 
+  void _bindToolbar(ToolbarApi api) {
+    final owner = instance.context;
+    // Buttons, links and inputs share one roving order across their slots.
+    List<BoundDomPart> items() {
+      final byElement = <web.HTMLElement, BoundDomPart>{
+        for (final slot in const ['button', 'link', 'input'])
+          for (final part in elements(owner, slot)) part.el: part,
+      };
+      return [for (final el in _inDocumentOrder(byElement)) byElement[el]!];
+    }
+
+    api.bindItemOrder(() => items().map((part) => part.key));
+    api.bindFocusHandler((id) {
+      final el = items().where((part) => part.key == id).firstOrNull?.el;
+      if (el == null) return;
+      el.focus();
+      // Arrow keys enter a field at the edge they came from.
+      final atEnd = api.controller.caretAtEnd;
+      if (atEnd == null) return;
+      if (el.isA<web.HTMLInputElement>()) {
+        final input = el as web.HTMLInputElement;
+        final offset = atEnd ? input.value.length : 0;
+        input.setSelectionRange(offset, offset);
+      } else if (el.isA<web.HTMLTextAreaElement>()) {
+        final input = el as web.HTMLTextAreaElement;
+        final offset = atEnd ? input.value.length : 0;
+        input.setSelectionRange(offset, offset);
+      }
+    });
+    _bindRenderedRoot();
+  }
+
   void _bindAccordion(AccordionApi api) {
     final owner = instance.context;
     void focus(String key) {

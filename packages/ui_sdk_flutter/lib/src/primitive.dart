@@ -203,6 +203,8 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
                 .map((part) => part.props['value'] as String),
       );
       api.bindFocusHandler((value) => focusPart(api.itemSlot, value));
+    } else if (instance.api case NumberInputApi api) {
+      api.bindFocusHandler(() => focusPart('control'));
     } else if (instance.api case RatingApi api) {
       api.bindFocusHandler(
         (score) => focusPart('radio', ratingFormValue(score)),
@@ -431,6 +433,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         instance.api is CheckboxGroupApi ||
         instance.api is SliderApi ||
         instance.api is RatingApi ||
+        instance.api is NumberInputApi ||
         instance.api is ToggleApi) {
       instance.context.setFormDisabled(SdkFieldSet.disabledOf(context));
     }
@@ -492,11 +495,9 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
     final locale = Localizations.maybeLocaleOf(context)?.toLanguageTag();
     if (instance.api case CalendarApi api) {
       api.controller.setInheritedLocale(locale);
-    } else if (instance.api case RatingApi api) {
-      api.bindFocusHandler(
-        (score) => focusPart('radio', ratingFormValue(score)),
-      );
     } else if (instance.api case SliderApi api) {
+      api.inheritLocale(locale);
+    } else if (instance.api case NumberInputApi api) {
       api.inheritLocale(locale);
     }
   }

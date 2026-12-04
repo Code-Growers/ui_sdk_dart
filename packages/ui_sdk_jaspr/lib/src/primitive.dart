@@ -115,6 +115,8 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         _bindCalendar(api);
       } else if (instance.api case CheckApi api) {
         _bindCheck(api);
+      } else if (instance.api case NumberInputApi api) {
+        _bindNumberInput(api);
       } else if (instance.api case RatingApi api) {
         _bindRating(api);
       } else if (instance.api case SliderApi api) {

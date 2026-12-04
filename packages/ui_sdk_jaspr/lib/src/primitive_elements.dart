@@ -164,6 +164,61 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     _bindRenderedRoot();
   }
 
+  void _bindNumberInput(NumberInputApi api) {
+    final owner = instance.context;
+    web.HTMLInputElement? input(String slot) {
+      final el = elements(owner, slot).firstOrNull?.el;
+      return el != null && el.isA<web.HTMLInputElement>()
+          ? el as web.HTMLInputElement
+          : null;
+    }
+
+    // Listeners of form events read the new value before Jaspr renders it.
+    void native() {
+      if (owner.mounted) {
+        input('hidden-input')?.value = api.controller.formValue;
+      }
+    }
+
+    api.bindFocusHandler(
+      () => elements(owner, 'control').firstOrNull?.el.focus(),
+    );
+    api.bindFormEventHandler((event) {
+      native();
+      input('hidden-input')
+          ?.dispatchEvent(web.Event(event.name, web.EventInit(bubbles: true)));
+    });
+
+    final reset = ((web.Event e) {
+      final form = input('hidden-input')?.form ?? input('control')?.form;
+      if (form == null || e.target != form) return;
+      // A reset button fires this before the fields reset, and microtasks
+      // run in between. Restore once the browser has reset them.
+      Timer.run(() {
+        if (!owner.mounted) return;
+        if (!e.defaultPrevented) api.reset();
+        native();
+      });
+    }).toJS;
+    web.document.addEventListener('reset', reset, true.toJS);
+
+    // Like SdkNumberInput, a field without a locale follows the page language.
+    void inheritLocale() => context.binding.addPostFrameCallback(() {
+      final root =
+          elements(owner, 'root').firstOrNull?.el ??
+          elements(owner, 'control').firstOrNull?.el;
+      if (mounted && owner.mounted && root != null) {
+        api.inheritLocale(pageLocale(root));
+      }
+    });
+    inheritLocale();
+    owner.onOptions((_) => inheritLocale());
+    owner.onDispose(
+      () => web.document.removeEventListener('reset', reset, true.toJS),
+    );
+    _bindRenderedRoot();
+  }
+
   void _bindRating(RatingApi api) {
     final owner = instance.context;
     web.HTMLElement? part(String slot, double score) => elements(

@@ -64,7 +64,7 @@ All 13 are PORTED in upstream/combobox_test.dart. The fork wrote 8. I added 5: "
 | composing text follows the input but doesn't filter until it ends | COVERED | core/combobox_test.dart 'query callbacks report composition while options and highlight retain the committed filter'; jaspr 'composition holds local suggestions and Hangul filters immediately' |
 | an input after the composition ends reports the text once | PORTED | upstream/combobox-composition_test.dart |
 | text typed after a filter keeps filtering from it while composing | PORTED | Same file |
-| composing over a selected value's label keeps the items, not the empty list's | GAP | Ported but skipped. Dart shows emptyItems whenever the filter text is empty, and core/combobox_test.dart 'recent suggestions change independently …' asserts that. |
+| composing over a selected value's label keeps the items, not the empty list's | PORTED | upstream/combobox_composition_test.dart: the empty list shows only while the input is empty, not while it shows or composes over the chosen label |
 | an Android keyboard composing each word filters as it's typed | COVERED | core/combobox_test.dart same test (`deferListComposition('word', android: true)`) |
 | Hangul composing each syllable filters as it's typed | COVERED | jaspr 'composition holds local suggestions and Hangul filters immediately'; core `deferListComposition` Hangul checks |
 
@@ -99,7 +99,7 @@ All 11 are PORTED in upstream/combobox-highlight_test.dart. The fork wrote 5. I 
 | with submitOnSelect, choosing a suggestion submits it | COVERED | core/combobox_test.dart 'recent options, ranked filtering, bounded navigation and submit on choice' |
 | a pick says which suggestion it was, though two share a label | PORTED | After a lib fix: `QueryChange.item` |
 | a value from outside also becomes what filters | PORTED | Same file |
-| a value that onValueChange puts in place of the typed one is what filters | GAP | Ported but skipped. An uncontrolled `setQuery` inside onQueryChange is refused by ChangeRequest instead of replacing the typed text. |
+| a value that onValueChange puts in place of the typed one is what filters | PORTED | upstream/autocomplete_test.dart: a `setQuery` inside onQueryChange replaces the typed text, which is what filters |
 | items that drop the highlighted suggestion clear the highlight in the same change | PORTED | Same file |
 | Escape takes an inline completion back out | PORTED | Same file |
 | ArrowRight accepts an inline completion, so Escape keeps it | COVERED | core 'inline edits retain the typed prefix…' (ArrowRight then Escape keeps 'café') |
@@ -202,7 +202,7 @@ The command fork completed these. Its full tables are in `choice-command.md`, in
 | --- | --- | --- |
 | show instead of the items while the query is empty, and the items once it isn't | COVERED | core/combobox_test.dart 'select and suggestions search option keywords without replacing their labels' (emptyItems vs search) |
 | labels come from both, whatever shows | N/A | Upstream engine `labelOf` |
-| a combobox shows them while its input is empty, not while it shows the chosen label | GAP | Ported but skipped. Same divergence as the combobox-composition case. |
+| a combobox shows them while its input is empty, not while it shows the chosen label | PORTED | upstream/listbox_rows_test.dart |
 | select all × 3 (selects matching then clears; covers only matches and keeps other selections; indeterminate and maxSelected-disabled) | PORTED | upstream/listbox-rows_test.dart |
 | joins with commas without maxLabels, and counts the rest… | PORTED | `selectValueLabel` |
 | chips that fit × 3 | PORTED | `comboboxChipsThatFit` |
@@ -326,10 +326,10 @@ The command fork completed these. Its full tables are in `choice-command.md`, in
 
 | Classification | Count |
 | --- | --- |
-| PORTED | 255 |
+| PORTED | 258 |
 | COVERED | 38 |
 | N/A | 35 |
-| GAP (core/model) | 15 |
+| GAP (core/model) | 12 |
 | GAP-RENDERER | 43 |
 | **Total** | **386** (40 upstream files) |
 
@@ -359,8 +359,8 @@ All changes are in owned files. The core `dart test` passes except `test/upstrea
 ### Core and model (files I don't own, or deliberate divergences)
 1. Fixed for the event: `ValueChange.event`. Still missing: the command index.
 2. Fixed: `SelectController.open` and `SuggestionsController.open` return the session result and take a `PopupOpenSignal`; `PopupReason.itemPress` is the item-press reason.
-3. Combobox/Autocomplete show `emptyItems` while the editor shows the chosen label or composes over it. An existing core test asserts this, so I left it as is (2 skipped ports).
-4. An uncontrolled Autocomplete `setQuery` inside onQueryChange is refused instead of replacing the typed text (1 skipped port).
+3. Fixed: Combobox shows `emptyItems` only while its input is empty, not while it shows or composes over the chosen label.
+4. Fixed: an uncontrolled Autocomplete `setQuery` inside onQueryChange replaces the typed text.
 5. There is no `createListbox` reusable behavior for custom primitives (12 create-listbox cases). Fixed: the engine modes over list data, non-skipping disabled navigation and a highlight resting on a disabled option, with `ListNavigator`.
 6. Fixed: list data has separator entries (`ListSeparator`), and `filterListData` keeps them only between kept entries.
 7. Fixed: with `valueToLabel`, a select takes a value outside its options and labels it.

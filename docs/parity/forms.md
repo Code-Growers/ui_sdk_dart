@@ -4,7 +4,7 @@ Upstream: packages/core/test/*.test.ts (pinned checkout). Dart: packages/ui_sdk_
 
 ## Counts
 
-Total 659 upstream cases: PORTED 324, COVERED 94, N/A 18, GAP 170, GAP-RENDERER 53.
+Total 659 upstream cases: PORTED 351, COVERED 94, N/A 18, GAP 143, GAP-RENDERER 53.
 
 | file | PORTED | COVERED | N/A | GAP | GAP-RENDERER | total |
 |---|---|---|---|---|---|---|
@@ -17,7 +17,7 @@ Total 659 upstream cases: PORTED 324, COVERED 94, N/A 18, GAP 170, GAP-RENDERER 
 | number | 37 | 0 | 0 | 0 | 0 | 37 |
 | number-input | 19 | 0 | 0 | 0 | 0 | 19 |
 | number-input-wheel | 0 | 1 | 0 | 0 | 0 | 1 |
-| otp-input | 26 | 0 | 0 | 1 | 2 | 29 |
+| otp-input | 27 | 0 | 0 | 0 | 2 | 29 |
 | token-input | 4 | 1 | 1 | 0 | 0 | 6 |
 | token-input-model | 22 | 1 | 1 | 0 | 0 | 24 |
 | field | 10 | 0 | 0 | 0 | 1 | 11 |
@@ -38,7 +38,7 @@ Total 659 upstream cases: PORTED 324, COVERED 94, N/A 18, GAP 170, GAP-RENDERER 
 | slider-selects | 0 | 0 | 1 | 0 | 0 | 1 |
 | rating | 5 | 1 | 0 | 0 | 0 | 6 |
 | color | 30 | 0 | 0 | 0 | 0 | 30 |
-| color-picker | 7 | 2 | 1 | 9 | 3 | 22 |
+| color-picker | 14 | 2 | 1 | 2 | 3 | 22 |
 | file-input | 16 | 1 | 1 | 0 | 0 | 18 |
 | files | 16 | 0 | 0 | 0 | 4 | 20 |
 | date | 1 | 20 | 3 | 23 | 0 | 47 |
@@ -46,12 +46,12 @@ Total 659 upstream cases: PORTED 324, COVERED 94, N/A 18, GAP 170, GAP-RENDERER 
 | date-picker | 19 | 7 | 0 | 0 | 1 | 27 |
 | calendar | 0 | 12 | 0 | 34 | 6 | 52 |
 | scroll-picker | 0 | 0 | 0 | 16 | 0 | 16 |
-| reset-disabled | 0 | 0 | 0 | 3 | 0 | 3 |
-| controlled-reset | 9 | 0 | 0 | 3 | 0 | 12 |
+| reset-disabled | 3 | 0 | 0 | 0 | 0 | 3 |
+| controlled-reset | 12 | 0 | 0 | 0 | 0 | 12 |
 | component-validity | 0 | 0 | 0 | 0 | 6 | 6 |
 | is-composing | 0 | 0 | 1 | 0 | 2 | 3 |
 | caret-composition | 0 | 0 | 0 | 0 | 1 | 1 |
-| input-history | 0 | 0 | 0 | 13 | 0 | 13 |
+| input-history | 13 | 0 | 0 | 0 | 0 | 13 |
 | history | 5 | 0 | 1 | 1 | 0 | 7 |
 | history-live | 0 | 0 | 0 | 1 | 0 | 1 |
 | value-label-locale | 0 | 0 | 0 | 0 | 3 | 3 |
@@ -94,7 +94,6 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 - **date** (2): not ported/unverified — "a tag Intl rejects starts weeks on Monday"; "right-to-left locales have no invisible marks in their hint"
 - **date-input** (1): not ported/unverified — "a separator moves on from a segment with a digit in it"
 - **calendar** (34): not ported/unverified
-- **input-history** (13): createInputHistory has no Dart counterpart in core or either renderer
 - **check-pattern** (62): upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart
 
 ## Per-file tables
@@ -943,19 +942,19 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| ArrowUp steps back, ArrowDown forward, and past the newest brings back the draft | GAP | createInputHistory has no Dart counterpart in core or either renderer |
-| puts the caret at the end of the recalled value | GAP | createInputHistory has no Dart counterpart in core or either renderer |
-| keeps edits to a recalled value while browsing | GAP | createInputHistory has no Dart counterpart in core or either renderer |
-| starts over from the newest when the entries change | GAP | createInputHistory has no Dart counterpart in core or either renderer |
-| notices entries added to the same array | GAP | createInputHistory has no Dart counterpart in core or either renderer |
-| a canceled change keeps the value and the key | GAP | createInputHistory has no Dart counterpart in core or either renderer |
-| leaves the keys alone with a modifier, while read-only, with a popup open, or on a number or email field | GAP | createInputHistory has no Dart counterpart in core or either renderer |
-| does nothing without entries | GAP | createInputHistory has no Dart counterpart in core or either renderer |
-| reaches the entries only from the first line going up and the last going down | GAP | createInputHistory has no Dart counterpart in core or either renderer |
-| leaves the keys alone while text is selected | GAP | createInputHistory has no Dart counterpart in core or either renderer |
-| leaves the keys to a menu open on the textarea, which marks it with data-open | GAP | createInputHistory has no Dart counterpart in core or either renderer |
-| steps through lists of tokens where its own edge says so | GAP | createInputHistory has no Dart counterpart in core or either renderer |
-| values made again from the same messages keep their place, and a new one doesn't move it | GAP | createInputHistory has no Dart counterpart in core or either renderer |
+| ArrowUp steps back, ArrowDown forward, and past the newest brings back the draft | PORTED | ui_sdk_core/test/upstream/input_history_test.dart (`InputHistory`, `HistoryKey`, `HistoryField`); DOM adapter `inputHistoryKeydown` in ui_sdk_jaspr/test/input_history_browser_test.dart; Flutter `inputHistoryKeyEvent` in ui_sdk_flutter/test/input_history_test.dart |
+| puts the caret at the end of the recalled value | PORTED | ui_sdk_core/test/upstream/input_history_test.dart (`InputHistory`, `HistoryKey`, `HistoryField`); DOM adapter `inputHistoryKeydown` in ui_sdk_jaspr/test/input_history_browser_test.dart; Flutter `inputHistoryKeyEvent` in ui_sdk_flutter/test/input_history_test.dart |
+| keeps edits to a recalled value while browsing | PORTED | ui_sdk_core/test/upstream/input_history_test.dart (`InputHistory`, `HistoryKey`, `HistoryField`); DOM adapter `inputHistoryKeydown` in ui_sdk_jaspr/test/input_history_browser_test.dart; Flutter `inputHistoryKeyEvent` in ui_sdk_flutter/test/input_history_test.dart |
+| starts over from the newest when the entries change | PORTED | ui_sdk_core/test/upstream/input_history_test.dart (`InputHistory`, `HistoryKey`, `HistoryField`); DOM adapter `inputHistoryKeydown` in ui_sdk_jaspr/test/input_history_browser_test.dart; Flutter `inputHistoryKeyEvent` in ui_sdk_flutter/test/input_history_test.dart |
+| notices entries added to the same array | PORTED | ui_sdk_core/test/upstream/input_history_test.dart (`InputHistory`, `HistoryKey`, `HistoryField`); DOM adapter `inputHistoryKeydown` in ui_sdk_jaspr/test/input_history_browser_test.dart; Flutter `inputHistoryKeyEvent` in ui_sdk_flutter/test/input_history_test.dart |
+| a canceled change keeps the value and the key | PORTED | ui_sdk_core/test/upstream/input_history_test.dart (`InputHistory`, `HistoryKey`, `HistoryField`); DOM adapter `inputHistoryKeydown` in ui_sdk_jaspr/test/input_history_browser_test.dart; Flutter `inputHistoryKeyEvent` in ui_sdk_flutter/test/input_history_test.dart |
+| leaves the keys alone with a modifier, while read-only, with a popup open, or on a number or email field | PORTED | ui_sdk_core/test/upstream/input_history_test.dart (`InputHistory`, `HistoryKey`, `HistoryField`); DOM adapter `inputHistoryKeydown` in ui_sdk_jaspr/test/input_history_browser_test.dart; Flutter `inputHistoryKeyEvent` in ui_sdk_flutter/test/input_history_test.dart |
+| does nothing without entries | PORTED | ui_sdk_core/test/upstream/input_history_test.dart (`InputHistory`, `HistoryKey`, `HistoryField`); DOM adapter `inputHistoryKeydown` in ui_sdk_jaspr/test/input_history_browser_test.dart; Flutter `inputHistoryKeyEvent` in ui_sdk_flutter/test/input_history_test.dart |
+| reaches the entries only from the first line going up and the last going down | PORTED | ui_sdk_core/test/upstream/input_history_test.dart (`InputHistory`, `HistoryKey`, `HistoryField`); DOM adapter `inputHistoryKeydown` in ui_sdk_jaspr/test/input_history_browser_test.dart; Flutter `inputHistoryKeyEvent` in ui_sdk_flutter/test/input_history_test.dart |
+| leaves the keys alone while text is selected | PORTED | ui_sdk_core/test/upstream/input_history_test.dart (`InputHistory`, `HistoryKey`, `HistoryField`); DOM adapter `inputHistoryKeydown` in ui_sdk_jaspr/test/input_history_browser_test.dart; Flutter `inputHistoryKeyEvent` in ui_sdk_flutter/test/input_history_test.dart |
+| leaves the keys to a menu open on the textarea, which marks it with data-open | PORTED | ui_sdk_core/test/upstream/input_history_test.dart (`InputHistory`, `HistoryKey`, `HistoryField`); DOM adapter `inputHistoryKeydown` in ui_sdk_jaspr/test/input_history_browser_test.dart; Flutter `inputHistoryKeyEvent` in ui_sdk_flutter/test/input_history_test.dart |
+| steps through lists of tokens where its own edge says so | PORTED | ui_sdk_core/test/upstream/input_history_test.dart (`InputHistory`, `HistoryKey`, `HistoryField`); DOM adapter `inputHistoryKeydown` in ui_sdk_jaspr/test/input_history_browser_test.dart; Flutter `inputHistoryKeyEvent` in ui_sdk_flutter/test/input_history_test.dart |
+| values made again from the same messages keep their place, and a new one doesn't move it | PORTED | ui_sdk_core/test/upstream/input_history_test.dart (`InputHistory`, `HistoryKey`, `HistoryField`); DOM adapter `inputHistoryKeydown` in ui_sdk_jaspr/test/input_history_browser_test.dart; Flutter `inputHistoryKeyEvent` in ui_sdk_flutter/test/input_history_test.dart |
 
 ### history
 

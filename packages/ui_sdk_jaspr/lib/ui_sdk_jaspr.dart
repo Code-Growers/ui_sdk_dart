@@ -8,6 +8,7 @@ export 'src/spans.dart' show SdkSpanBoard, SdkSpanHandle;
 export 'src/area.dart' show SdkArea;
 export 'src/swipe_actions.dart' show SdkSwipeRow;
 export 'src/repeat.dart' show bindRepeat;
+export 'src/input_history.dart' show historyKeyOf, inputHistoryKeydown;
 export 'src/hold.dart' show bindHold;
 export 'src/reorder.dart';
 export 'src/transfer.dart';

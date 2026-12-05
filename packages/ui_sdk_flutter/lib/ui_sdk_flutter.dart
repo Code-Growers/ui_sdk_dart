@@ -2,6 +2,7 @@ export 'src/spans.dart' show SdkSpanBoard, SdkSpanHandle;
 export 'src/area.dart' show SdkArea;
 export 'src/swipe_actions.dart' show SdkSwipeRow;
 export 'src/repeat.dart' show SdkRepeat;
+export 'src/input_history.dart' show flutterHistoryKey, inputHistoryKeyEvent;
 export 'src/hold.dart' show SdkHold;
 export 'src/reorder.dart';
 export 'src/transfer.dart';

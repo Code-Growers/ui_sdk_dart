@@ -119,20 +119,20 @@ The command fork completed these. Its full tables are in `choice-command.md`, in
 | keywords match too | COVERED | core/combobox_test.dart 'select and suggestions search option keywords without replacing their labels' |
 | false keeps everything, and a function decides for itself | PORTED | |
 | groups keep only matching items, and drop when empty | PORTED | |
-| separators stay only between kept entries | GAP | Dart option data has no separator entries |
-| a separator whose entries after it were all filtered out goes too | GAP | Same as above |
+| separators stay only between kept entries | PORTED | upstream/list_data_test.dart: `filterListData`, `flattenListData` and `ListNavigator` (with `skipDisabled`) over `ListEntry` data with separators and groups |
+| a separator whose entries after it were all filtered out goes too | PORTED | upstream/list_data_test.dart: `filterListData`, `flattenListData` and `ListNavigator` (with `skipDisabled`) over `ListEntry` data with separators and groups |
 | flattening keeps order and each item's group | COVERED | core/select_test.dart 'object adapters preserve original items and consecutive groups keep keyboard order' |
 | a list whose items all unmounted counts none, even when nothing filters | PORTED | |
-| moves through every item, disabled ones included, and wraps, without skipDisabled | GAP | Dart controllers always skip disabled options. There is no non-skipping mode (the engine option that belongs with the create-listbox gap). |
+| moves through every item, disabled ones included, and wraps, without skipDisabled | PORTED | upstream/list_data_test.dart: `filterListData`, `flattenListData` and `ListNavigator` (with `skipDisabled`) over `ListEntry` data with separators and groups |
 | stops at the ends without loop | PORTED | |
 | with skipDisabled, steps pass over disabled items | PORTED | |
-| with skipDisabled, a step from a disabled item counts from where it sits | GAP | The highlight never rests on a disabled option in Dart. Engine-level behavior. |
-| with skipDisabled and no loop, a step past the end from a disabled item stays on it | GAP | Same as above |
+| with skipDisabled, a step from a disabled item counts from where it sits | PORTED | upstream/list_data_test.dart: `filterListData`, `flattenListData` and `ListNavigator` (with `skipDisabled`) over `ListEntry` data with separators and groups |
+| with skipDisabled and no loop, a step past the end from a disabled item stays on it | PORTED | upstream/list_data_test.dart: `filterListData`, `flattenListData` and `ListNavigator` (with `skipDisabled`) over `ListEntry` data with separators and groups |
 | with skipDisabled and nothing enabled, steps land nowhere | PORTED | |
 | with skipDisabled, the last enabled item counts as the end of the page | PORTED | After a lib fix (see lib changes) |
 | a page step wraps in a list shorter than the page | PORTED | |
 | typeahead skips disabled items | PORTED | |
-| typeahead from a disabled item finds the next match after it | GAP | Same as "a step from a disabled item" |
+| typeahead from a disabled item finds the next match after it | PORTED | upstream/list_data_test.dart: `filterListData`, `flattenListData` and `ListNavigator` (with `skipDisabled`) over `ListEntry` data with separators and groups |
 | moves only through items that match the query | PORTED | |
 | labels come from data without anything mounted | N/A | Dart labels always come from option data. There is no mounted-item registry or `labelOf`. |
 | a remembered item made again with the same label keeps its new value | N/A | Upstream engine label cache (`remember`) has no Dart counterpart |
@@ -326,10 +326,10 @@ The command fork completed these. Its full tables are in `choice-command.md`, in
 
 | Classification | Count |
 | --- | --- |
-| PORTED | 247 |
+| PORTED | 253 |
 | COVERED | 38 |
 | N/A | 35 |
-| GAP (core/model) | 23 |
+| GAP (core/model) | 17 |
 | GAP-RENDERER | 43 |
 | **Total** | **386** (40 upstream files) |
 
@@ -361,8 +361,8 @@ All changes are in owned files. The core `dart test` passes except `test/upstrea
 2. Fixed: `SelectController.open` and `SuggestionsController.open` return the session result and take a `PopupOpenSignal`; `PopupReason.itemPress` is the item-press reason.
 3. Combobox/Autocomplete show `emptyItems` while the editor shows the chosen label or composes over it. An existing core test asserts this, so I left it as is (2 skipped ports).
 4. An uncontrolled Autocomplete `setQuery` inside onQueryChange is refused instead of replacing the typed text (1 skipped port).
-5. There is no `createListbox` reusable behavior for custom primitives (12 create-listbox cases, plus the engine modes: non-skipping disabled navigation and a highlight resting on a disabled option, 4 listbox.test cases).
-6. Option data has no separator entries (2).
+5. There is no `createListbox` reusable behavior for custom primitives (12 create-listbox cases). Fixed: the engine modes over list data, non-skipping disabled navigation and a highlight resting on a disabled option, with `ListNavigator`.
+6. Fixed: list data has separator entries (`ListSeparator`), and `filterListData` keeps them only between kept entries.
 7. SelectController refuses an initial value outside its options (no itemToLabel fallback) (1).
 8. A ListboxController range can't start from a disabled anchor (1).
 9. Fixed: group slots name their label only while a group-label part is bound (`BoundGroupLabels`), and menu group ids encode the name.

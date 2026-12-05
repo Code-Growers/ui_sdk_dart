@@ -70,6 +70,13 @@ void main() {
       expect(c.value, ['a', 'b', 'd']);
     });
 
+    test("a range from an anchor that can't be chosen starts after it", () {
+      final c = list(automatic: true, disabled: {'a'})..setAnchor('a');
+      expect(c.anchor, 'a');
+      c.press('c', shift: true);
+      expect(c.value, ['b', 'c']);
+    });
+
     test('toggling adds a key at the end, or removes it', () {
       final c = list()..setValue(['a', 'c']);
       c.press('b');

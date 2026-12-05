@@ -98,7 +98,7 @@ class ListboxController with ControllerNotifications {
     _value = _normalize(value.where(_enabled.contains));
     if (!_enabled.contains(active))
       _focus(value.firstOrNull ?? _enabled.firstOrNull);
-    if (!_enabled.contains(_anchor)) _anchor = null;
+    if (!ids.contains(_anchor)) _anchor = null;
     _rangeBase = null;
     notifyListeners();
   }
@@ -116,9 +116,10 @@ class ListboxController with ControllerNotifications {
   /// Where the next Shift range starts. Null starts it at the focused option.
   String? get anchor => _anchor;
 
-  /// Starts the next range at [key] without changing the selection.
+  /// Starts the next range at [key] without changing the selection. A
+  /// disabled option can be the anchor: the range then starts after it.
   void setAnchor(String? key) {
-    if (key != null && !_enabled.contains(key)) return;
+    if (key != null && !_options.any((o) => o.value == key)) return;
     _anchor = key;
     _rangeBase = null;
   }
@@ -196,10 +197,17 @@ class ListboxController with ControllerNotifications {
   ) {
     _anchor ??= fallback;
     _rangeBase ??= additive ? value.toSet() : {};
-    final a = _enabled.indexOf(_anchor!), b = _enabled.indexOf(key);
+    // The range runs over every option, and keeps only those that can be
+    // chosen, so one from an anchor that can't be chosen starts after it.
+    final all = [for (final o in _options) o.value];
+    final a = all.indexOf(_anchor!), b = all.indexOf(key);
+    if (a == -1 || b == -1) return false;
+    final enabled = _enabled.toSet();
     return _select({
       ..._rangeBase!,
-      ..._enabled.sublist(a < b ? a : b, (a > b ? a : b) + 1),
+      ...all
+          .sublist(a < b ? a : b, (a > b ? a : b) + 1)
+          .where(enabled.contains),
     }, reason);
   }
 

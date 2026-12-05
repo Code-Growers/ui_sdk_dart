@@ -173,7 +173,7 @@ The command fork completed these. Its full tables are in `choice-command.md`, in
 | Case | Class | Citation / reason |
 | --- | --- | --- |
 | 11 cases: keys between both directions; keys not in list; replacing range; additive keeps base order; extending again shrinks; skips unselectable; toggle add/remove; toggle all on/off; toggle all keeps unselectable; toggle all with nothing selectable; same keys only in same order | PORTED | upstream/listbox-range_test.dart, through ListboxController (`setAnchor`, Shift press, `matchesValue`) and SelectController select-all |
-| a range from an anchor that can't be chosen starts after it | GAP | `ListboxController` ranges index only enabled options, so a disabled anchor can't be set or used |
+| a range from an anchor that can't be chosen starts after it | PORTED | upstream/listbox_range_test.dart: `setAnchor` takes a disabled option, and a range runs over every option keeping the selectable ones |
 
 ## listbox-root.test.ts (18)
 | Case | Class | Citation / reason |
@@ -326,10 +326,10 @@ The command fork completed these. Its full tables are in `choice-command.md`, in
 
 | Classification | Count |
 | --- | --- |
-| PORTED | 253 |
+| PORTED | 254 |
 | COVERED | 38 |
 | N/A | 35 |
-| GAP (core/model) | 17 |
+| GAP (core/model) | 16 |
 | GAP-RENDERER | 43 |
 | **Total** | **386** (40 upstream files) |
 
@@ -364,7 +364,7 @@ All changes are in owned files. The core `dart test` passes except `test/upstrea
 5. There is no `createListbox` reusable behavior for custom primitives (12 create-listbox cases). Fixed: the engine modes over list data, non-skipping disabled navigation and a highlight resting on a disabled option, with `ListNavigator`.
 6. Fixed: list data has separator entries (`ListSeparator`), and `filterListData` keeps them only between kept entries.
 7. SelectController refuses an initial value outside its options (no itemToLabel fallback) (1).
-8. A ListboxController range can't start from a disabled anchor (1).
+8. Fixed: a ListboxController range can start from a disabled anchor, and starts after it.
 9. Fixed: group slots name their label only while a group-label part is bound (`BoundGroupLabels`), and menu group ids encode the name.
 10. Fixed: item-icon slots (`ItemIconState`), the `ItemIcons` registry and the `valueIcon` slot.
 11. Fixed: the select trigger names its label until parts bind, then only while a label part is bound.

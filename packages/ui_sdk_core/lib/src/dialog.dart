@@ -30,6 +30,21 @@ enum PopupReason {
   unmount,
 }
 
+/// How a popup was opened, which decides where focus goes: touch focuses the
+/// popup itself, a key (or a screen reader's virtual click) its content.
+enum PopupOpener { pointer, touch, keyboard, imperative }
+
+/// The opener for an open from [source]. A screen reader's virtual click moves
+/// focus in like a key, and code (or no event) opens it imperatively.
+PopupOpener popupOpenerOf(ChangeSource? source) => switch (source) {
+  ChangeSource.mouse || ChangeSource.pen => PopupOpener.pointer,
+  ChangeSource.touch => PopupOpener.touch,
+  ChangeSource.keyboard || ChangeSource.virtual => PopupOpener.keyboard,
+  ChangeSource.programmatic ||
+  ChangeSource.agent ||
+  null => PopupOpener.imperative,
+};
+
 class PopupResult<R> {
   const PopupResult(
     this.reason,

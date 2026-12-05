@@ -1,5 +1,4 @@
 import 'package:test/test.dart';
-import 'package:ui_sdk_core/src/list_input_step.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 /// Ports of the pinned upstream listbox-keyboard.test.ts cases. Upstream's

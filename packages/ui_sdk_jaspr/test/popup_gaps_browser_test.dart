@@ -142,11 +142,11 @@ void main() {
     testClient(
       "a screen reader's click, with no key or pointer press behind it, opens like a key",
       (tester) async {
-        // Dart reports the click as virtual. Popups treat a virtual open as
-        // they treat a key: only touch focuses the popup itself.
         expect(
-          InputSource.classify(type: 'click', mouse: true, detail: 0),
-          ChangeSource.virtual,
+          popupOpenerOf(
+            InputSource.classify(type: 'click', mouse: true, detail: 0),
+          ),
+          PopupOpener.keyboard,
         );
         final c = DialogController<void, void>();
         tester.pumpComponent(

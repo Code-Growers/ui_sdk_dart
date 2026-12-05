@@ -758,7 +758,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | shows hours and minutes on the locale's clock | PORTED | test/upstream/date_input_test.dart |
 | P chooses PM and A chooses AM where both local names start with P | PORTED | test/upstream/date_input_test.dart |
 | typing a time on a 24 hour clock | COVERED | ui_sdk_core/test/date_input_primitive_test.dart 'a time input edits hours and minutes; agents set and clear' |
-| Enter keeps a digit still waiting for the next, before the form submits | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart (Dart applies a typed digit at once, so the value is 09:04 before Enter; the test checks Enter then submits 09:04 through the new segment submit) |
+| Enter keeps a digit still waiting for the next, before the form submits | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart 'Enter keeps a digit still waiting for the next, before the form submits' |
 | arrow keys wrap minutes without moving the hour | COVERED | ui_sdk_core/test/date_input_test.dart 'time and date-time support independent stepping and date-only bounds' |
 | an empty segment starts at its first value on ArrowUp and its last on ArrowDown | PORTED | test/upstream/date_input_test.dart |
 | a time after max is invalid | PORTED | test/upstream/date_input_test.dart |

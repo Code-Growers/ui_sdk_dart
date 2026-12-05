@@ -92,7 +92,8 @@ class SdkTimeInputOptions extends SdkDateInputOptions {
   bool get timeOnly => true;
 }
 
-/// One editable segment. Report typed text with [edit] and keys with [key].
+/// One editable segment. Report typed text with [edit], keys with [key] and
+/// focus leaving it with [blur], which settles a digit still waiting.
 typedef DateSegmentState = ({
   String id,
   String text,
@@ -108,6 +109,7 @@ typedef DateSegmentState = ({
   bool invalid,
   bool Function(String text) edit,
   bool Function(String key) key,
+  void Function() blur,
 });
 typedef DateFormState = ({
   String? name,
@@ -263,6 +265,10 @@ class DateInputApi {
           c.step(part, (key == 'PageDown' ? -1 : 1) * _pageSteps[part]!);
         }
         return true;
+      case 'Enter':
+        // The form submits right after Enter, so a waiting digit settles first.
+        c.finish();
+        return false;
       case 'ArrowLeft' || 'ArrowRight':
         final next = index + (key == 'ArrowLeft' ? -1 : 1);
         if (next >= 0 && next < c.parts.length) _focus?.call(c.parts[next]);
@@ -303,6 +309,9 @@ class DateInputApi {
         return accepted;
       },
       key: (key) => _key(part, key),
+      blur: () {
+        if (_context.mounted) c.finish();
+      },
     );
   }
 

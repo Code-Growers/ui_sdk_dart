@@ -171,7 +171,16 @@ class DateInputController with ControllerNotifications {
     return timeOnly ? clock : '${date}T$clock';
   }
 
-  String? get value => _iso(_fields);
+  // A segment that may still take another digit holds the value back, so
+  // typing a year reports 2026 once, not 2, 20 and 202 on the way. [finish]
+  // settles it, as Enter, a separator and leaving the segment do.
+  DatePart? _waiting;
+  String? _held;
+
+  /// The segment still waiting for another digit, if any.
+  DatePart? get waiting => _waiting;
+
+  String? get value => _waiting != null ? _held : _iso(_fields);
   bool get invalid {
     final v = value;
     if (v == null) return required || _fields.values.any((v) => v.isNotEmpty);
@@ -220,17 +229,46 @@ class DateInputController with ControllerNotifications {
     return fields;
   }
 
-  bool _apply(Map<DatePart, String> next, DateInputReason reason) {
-    if (parts.every((p) => (_fields[p] ?? '') == (next[p] ?? ''))) return false;
+  bool _apply(
+    Map<DatePart, String> next,
+    DateInputReason reason, {
+    DatePart? wait,
+  }) {
+    final same = parts.every((p) => (_fields[p] ?? '') == (next[p] ?? ''));
+    if (same && _waiting == wait) return false;
+    if (wait != null) {
+      if (_waiting == null) _held = value;
+      _waiting = wait;
+      _fields = next;
+      notifyListeners();
+      return true;
+    }
+    final held = _waiting != null, before = value;
     final nextValue = _iso(next);
-    if (nextValue != value) {
+    if (nextValue != before) {
       final change = ValueChange(nextValue, reason);
       onChange?.call(change);
-      if (change.cancelled) return false;
-      if (controlled) return true;
+      if (change.cancelled || controlled) {
+        if (held) {
+          // The digits typed over the value give way to the value kept.
+          _waiting = null;
+          _fields = before == null ? {} : (_parse(before) ?? {});
+          notifyListeners();
+        }
+        return !change.cancelled;
+      }
     }
+    _waiting = null;
     _fields = next;
     notifyListeners();
+    return true;
+  }
+
+  /// Settles a segment still waiting for another digit, so its digits make
+  /// the value. Returns whether one was waiting.
+  bool finish() {
+    if (_waiting == null) return false;
+    _apply({..._fields}, DateInputReason.edit);
     return true;
   }
 
@@ -250,6 +288,12 @@ class DateInputController with ControllerNotifications {
   void syncValue(String? value) {
     final fields = value == null ? <DatePart, String>{} : _parse(value);
     if (fields == null) throw ArgumentError.value(value, 'value');
+    if (_waiting != null) {
+      _waiting = null;
+      _fields = fields;
+      notifyListeners();
+      return;
+    }
     if (parts.every((p) => (_fields[p] ?? '') == (fields[p] ?? ''))) return;
     _fields = fields;
     notifyListeners();
@@ -305,7 +349,13 @@ class DateInputController with ControllerNotifications {
       if ((int.tryParse(next[DatePart.day] ?? '') ?? 0) > last)
         next[DatePart.day] = '$last';
     }
-    return _apply(next, reason);
+    // A digit another could follow, like 1 in a month, waits for it.
+    final waits =
+        reason == DateInputReason.edit &&
+        n != null &&
+        digits.length < width(part) &&
+        n * 10 <= hi;
+    return _apply(next, reason, wait: waits ? part : null);
   }
 
   static final _separatorTyped = RegExp(r'[\s/.,:\-–]$');
@@ -322,6 +372,7 @@ class DateInputController with ControllerNotifications {
     if (digits.isNotEmpty && digits != (_fields[part] ?? '')) {
       edit(part, digits);
     }
+    finish();
     return (_fields[part] ?? '').isNotEmpty;
   }
 

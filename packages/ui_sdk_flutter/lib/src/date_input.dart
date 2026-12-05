@@ -115,6 +115,8 @@ class _SegmentState extends State<_Segment> {
     canRequestFocus: !widget.c.disabled,
   )..addListener(selectAll);
   void selectAll() {
+    // Leaving a segment settles a digit still waiting for the next.
+    if (!focus.hasFocus) widget.c.finish();
     if (focus.hasFocus)
       editor.selection = TextSelection(
         baseOffset: 0,
@@ -125,6 +127,11 @@ class _SegmentState extends State<_Segment> {
   KeyEventResult key(FocusNode _, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final k = event.logicalKey;
+    if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) {
+      // The form submits after Enter, so the waiting digit makes the value.
+      widget.c.finish();
+      return KeyEventResult.ignored;
+    }
     if (k == LogicalKeyboardKey.arrowUp ||
         k == LogicalKeyboardKey.arrowDown ||
         k == LogicalKeyboardKey.home ||

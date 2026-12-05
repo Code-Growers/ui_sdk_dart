@@ -72,6 +72,8 @@ class SdkDateInput extends StatelessComponent {
       },
       events: {
         'focus': (e) => (e.currentTarget as web.HTMLInputElement).select(),
+        // Leaving a segment settles a digit still waiting for the next.
+        'blur': (_) => c.finish(),
         'input': (e) {
           final el = e.currentTarget as web.HTMLInputElement;
           final digits = el.value;
@@ -101,6 +103,10 @@ class SdkDateInput extends StatelessComponent {
           if (k.isComposing || k.altKey || k.ctrlKey || k.metaKey) return;
           final el = k.currentTarget as web.HTMLInputElement;
           switch (k.key) {
+            case 'Enter':
+              // The form submits right after Enter, so the waiting digit
+              // makes the value first.
+              c.finish();
             case 'ArrowUp':
             case 'ArrowDown':
             case 'Home':

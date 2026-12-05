@@ -161,6 +161,8 @@ void main() {
         minute.dispatchEvent(
           web.InputEvent('input', web.InputEventInit(bubbles: true)),
         );
+        expect(c.value, '09:30');
+        expect(minute.value, '4');
         _key(minute, 'Enter');
         expect(c.value, '09:04');
         expect(submitted, '09:04');

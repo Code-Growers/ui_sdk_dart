@@ -86,7 +86,9 @@ void main() {
     test('a zero waits for the digit after it', () {
       final c = DateInputController(initial: '2026-11-02');
       expect(c.edit(DatePart.day, '0'), isTrue);
-      expect(c.value, isNull);
+      // Not done: the value keeps its day while the zero waits.
+      expect(c.waiting, DatePart.day);
+      expect(c.value, '2026-11-02');
       expect(c.edit(DatePart.day, '07'), isTrue);
       expect(c.number(DatePart.day), 7);
       expect(c.value, '2026-11-07');

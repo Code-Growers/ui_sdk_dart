@@ -61,6 +61,49 @@ void main() {
     },
   );
 
+  // Upstream observes the toast region as one component (definePrimitive
+  // name "toast", agent.actions ['pause']) whose buttons are every visible
+  // toast's; a press whose text names two of them is refused, not guessed
+  // (agent.ts pressing: '"X" names N buttons in ref. Use the whole text of one.').
+  testClient(
+    'two toasts with the same button text refuse a press by that text',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final toaster = Toaster();
+      final undone = <String>[];
+      tester.pumpComponent(
+        SdkObservationScope(
+          registry: registry,
+          child: SdkToastRegion(
+            id: 'toasts',
+            toaster: toaster,
+            closeLabel: 'Dismiss',
+          ),
+        ),
+      );
+      for (final title in ['Saved', 'Deleted'])
+        toaster.show(
+          title,
+          persistent: true,
+          action: ToastAction('Undo', run: () => undone.add(title)),
+        );
+      await pumpEventQueue();
+      final toasts = registry
+          .snapshot()
+          .where((found) => found.component == 'toast' && !found.offPage)
+          .toList();
+      expect(toasts, hasLength(1));
+      expect(toasts.single.buttons, ['Undo', 'Dismiss', 'Undo', 'Dismiss']);
+      final outcome = await registry.act([
+        AgentStep(toasts.single.ref, 'press', ['Undo']),
+      ]);
+      expect(outcome.status, isNot(AgentStatus.completed));
+      expect(outcome.message, contains('names 2 buttons'));
+      expect(undone, isEmpty);
+      expect(toaster.entries, hasLength(2));
+    },
+  );
+
   testClient("a toolbar's buttons are pressed by their text", (tester) async {
     final registry = ObservationRegistry();
     final pressed = <String>[];

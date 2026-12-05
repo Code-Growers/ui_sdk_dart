@@ -141,7 +141,7 @@ The command fork completed these. Its full tables are in `choice-command.md`, in
 | a select opens, chooses an item and closes with reasons | PORTED | |
 | a multiple select toggles values and stays open | PORTED | |
 | disabled items can't be chosen, and a form reset returns to the default | PORTED | |
-| the label of a value outside the items comes from itemToLabel | GAP | SelectController throws for an initial value outside its options |
+| the label of a value outside the items comes from itemToLabel | PORTED | upstream/listbox_test.dart: `SelectController.valueToLabel` and `SdkSelectOptions.declarative(valueToLabel:)` label a value outside the items, which stays selected and submitted |
 | a combobox filters by its text and puts the label in it when an item is chosen | PORTED | |
 | a controlled value shows its label as the options land, and onQueryChange still hears it | PORTED | After a lib fix (see lib changes) |
 | a value and items that change together show the label from the new items | PORTED | After the same lib fix |
@@ -326,10 +326,10 @@ The command fork completed these. Its full tables are in `choice-command.md`, in
 
 | Classification | Count |
 | --- | --- |
-| PORTED | 254 |
+| PORTED | 255 |
 | COVERED | 38 |
 | N/A | 35 |
-| GAP (core/model) | 16 |
+| GAP (core/model) | 15 |
 | GAP-RENDERER | 43 |
 | **Total** | **386** (40 upstream files) |
 
@@ -363,7 +363,7 @@ All changes are in owned files. The core `dart test` passes except `test/upstrea
 4. An uncontrolled Autocomplete `setQuery` inside onQueryChange is refused instead of replacing the typed text (1 skipped port).
 5. There is no `createListbox` reusable behavior for custom primitives (12 create-listbox cases). Fixed: the engine modes over list data, non-skipping disabled navigation and a highlight resting on a disabled option, with `ListNavigator`.
 6. Fixed: list data has separator entries (`ListSeparator`), and `filterListData` keeps them only between kept entries.
-7. SelectController refuses an initial value outside its options (no itemToLabel fallback) (1).
+7. Fixed: with `valueToLabel`, a select takes a value outside its options and labels it.
 8. Fixed: a ListboxController range can start from a disabled anchor, and starts after it.
 9. Fixed: group slots name their label only while a group-label part is bound (`BoundGroupLabels`), and menu group ids encode the name.
 10. Fixed: item-icon slots (`ItemIconState`), the `ItemIcons` registry and the `valueIcon` slot.

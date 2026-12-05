@@ -160,6 +160,33 @@ void main() {
   });
 
   group('select and combobox headless', () {
+    test('the label of a value outside the items comes from itemToLabel', () {
+      // Dart values are keys, so the label of one outside the items comes
+      // from the key.
+      const users = {'7': 'Grace'};
+      final instance = selectPrimitive.create(
+        SdkSelectOptions.declarative(
+          id: 's',
+          items: const [],
+          defaultValue: const ['7'],
+          valueToLabel: (value) => users[value]!,
+        ),
+      );
+      addTearDown(instance.dispose);
+      final controller = SelectController(
+        const [],
+        initial: '7',
+        valueToLabel: (value) => users[value]!,
+      );
+      expect(controller.selectedOptions.map((o) => o.label), ['Grace']);
+      expect(controller.formOptions.map((o) => o.value), ['7']);
+      expect(instance.context.state, ['7']);
+      expect(
+        () => SelectController(const [], initial: '7'),
+        throwsArgumentError,
+      );
+    });
+
     test('a select opens, chooses an item and closes with reasons', () {
       final opens = <ValueChange<bool, PopupReason>>[];
       final values = <ValueChange<List<String>, SelectReason>>[];

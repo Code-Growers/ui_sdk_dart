@@ -248,6 +248,7 @@ class SelectController with ControllerNotifications {
     this.dismissible = true,
     this.onDismissAttempt,
     Iterable<String>? resetValues,
+    this.valueToLabel,
   }) : _options = SelectOption.validatedList(items),
        _emptyItems = emptyItems == null
            ? null
@@ -257,7 +258,7 @@ class SelectController with ControllerNotifications {
        _query = controlledQuery ?? initialQuery {
     final start = {...initialValues, ?initial};
     if ((!multiple && start.length > 1) ||
-        !start.every((v) => _byValue[v]?.disabled == false))
+        !start.every((v) => _resolve(v)?.disabled == false))
       throw ArgumentError.value(start, 'initialValues');
     _values = List.unmodifiable(start);
     _initial = resetValues == null
@@ -456,6 +457,19 @@ class SelectController with ControllerNotifications {
   }
 
   late var _byValue = _optionLookup();
+
+  /// The label of a value outside the items, like a saved choice whose item
+  /// hasn't loaded. Without it, a value has to be one of the options.
+  final String Function(String value)? valueToLabel;
+
+  // An option for a value, made from [valueToLabel] when it isn't one of the
+  // items. Kept like a value whose item left, so its label stays.
+  SelectOption? _resolve(String value) {
+    final known = _byValue[value];
+    if (known != null || valueToLabel == null || value.isEmpty) return known;
+    return _byValue[value] = SelectOption(value, valueToLabel!(value));
+  }
+
   final bool multiple, disabled, readOnly, required, loop;
   final void Function(ValueChange<List<String>, SelectReason>)? onChange;
   late final List<String> _initial;
@@ -683,7 +697,8 @@ class SelectController with ControllerNotifications {
 
   void syncValues(Iterable<String> values) {
     final next = List<String>.unmodifiable(values.toSet());
-    if ((!multiple && next.length > 1) || !next.every(_byValue.containsKey))
+    if ((!multiple && next.length > 1) ||
+        !next.every((v) => _resolve(v) != null))
       throw ArgumentError.value(values, 'values');
     _valueRequest.sync(() {
       _values = next;
@@ -738,7 +753,7 @@ class SelectController with ControllerNotifications {
     if ((!multiple && next.length > 1) ||
         !next.every(
           (v) =>
-              _byValue[v]?.disabled == false ||
+              _resolve(v)?.disabled == false ||
               reason == SelectReason.itemPress && _values.contains(v),
         ))
       return false;

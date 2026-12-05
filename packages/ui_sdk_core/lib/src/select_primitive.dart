@@ -37,7 +37,8 @@ class SdkSelectOptions {
        readOnly = false,
        required = false,
        dismissible = true,
-       onDismissAttempt = null;
+       onDismissAttempt = null,
+       valueToLabel = null;
 
   /// Non-null [value], [open] or [query] give ownership of that state to the
   /// caller.
@@ -67,6 +68,7 @@ class SdkSelectOptions {
     this.form,
     this.dismissible = true,
     this.onDismissAttempt,
+    this.valueToLabel,
   }) : controller = null;
 
   /// Prefixes the trigger, list and option ids.
@@ -91,6 +93,10 @@ class SdkSelectOptions {
   final void Function(String? value, int index)? onHighlight;
   final bool loop, disabled, readOnly, required, dismissible;
   final void Function(PopupReason reason)? onDismissAttempt;
+
+  /// The label of a value outside [items], upstream's `itemToLabel` for a
+  /// value whose item isn't in the list.
+  final String Function(String value)? valueToLabel;
 }
 
 /// The trigger. Report keys with [key]; a handled key returns true.
@@ -286,6 +292,7 @@ class SelectApi {
         emptyItems: o.emptyItems,
         filter: o.filter,
         dismissible: o.dismissible,
+        valueToLabel: o.valueToLabel,
         onChange: (change) => _context.options.onValueChange?.call(change),
         onOpenChange: (change) => _context.options.onOpenChange?.call(change),
         onQueryChange: (change) => _context.options.onQueryChange?.call(change),

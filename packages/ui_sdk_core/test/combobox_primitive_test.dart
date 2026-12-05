@@ -56,4 +56,27 @@ void main() {
     expect(agent['setValue']!(['Ada']), isTrue);
     expect(instance.context.state, 'Ada');
   });
+
+  test(
+    'an agent lists a combobox\'s options and chooses one by label',
+    () async {
+      final registry = ObservationRegistry();
+      final instance = comboboxPrimitive.create(
+        SdkComboboxOptions.declarative(id: 'who', items: items),
+        observer: registry,
+        label: 'Who',
+      );
+      addTearDown(instance.dispose);
+      final entry = registry.query(within: 'Who').single;
+      expect(
+        [for (final item in entry.items) item.label],
+        ['Ada', 'Alan', 'Grace'],
+      );
+      final result = await registry.act([
+        AgentStep('Who', 'setValue', ['Grace']),
+      ]);
+      expect(result.status, AgentStatus.completed);
+      expect(instance.context.state, ['grace']);
+    },
+  );
 }

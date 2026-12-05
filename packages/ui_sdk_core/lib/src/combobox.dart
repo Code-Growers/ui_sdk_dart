@@ -444,6 +444,19 @@ abstract class SuggestionsController with ControllerNotifications {
   void reset();
   bool applyValue(Object? next);
   bool _applyAgentValue(Object? input) => applyValue(input);
+
+  /// Writes an agent's value, resolving option labels like an observed view.
+  bool applyAgentValue(Object? input) => _applyAgentValue(input);
+
+  /// The options an agent can choose, the empty-search ones included.
+  Iterable<AgentItem> get agentItems => {
+    for (final option in [...?emptyItems, ...options])
+      option.value: AgentItem(
+        option.value,
+        option.label,
+        disabled: blocked(option),
+      ),
+  }.values;
   bool setQuery(String text) => _setQuery(text, SuggestionReason.imperative);
   bool _setQuery(String text, SuggestionReason reason) {
     if (disabled || readOnly || !_acceptText(text, reason)) return false;
@@ -470,14 +483,7 @@ abstract class SuggestionsController with ControllerNotifications {
       component: this is AutocompleteController ? 'autocomplete' : 'combobox',
       dataPreviewLimit: agentDataPreviewLimit,
       key: 'value',
-      items: () => {
-        for (final option in [...?emptyItems, ...options])
-          option.value: AgentItem(
-            option.value,
-            option.label,
-            disabled: blocked(option),
-          ),
-      }.values,
+      items: () => agentItems,
       action: 'setValue',
       label: label,
       resolvePlaceholder: resolvePlaceholder,
@@ -650,6 +656,7 @@ class ComboboxController extends SuggestionsController {
   ComboboxController(
     super.options, {
     Iterable<String> initial = const [],
+    Iterable<String>? resetValues,
     this.multiple = false,
     this.maxSelected,
     this.selectAllLabel,
@@ -697,7 +704,7 @@ class ComboboxController extends SuggestionsController {
     if (maxSelected != null &&
         (maxSelected! < 1 || initial.length > maxSelected!))
       throw ArgumentError.value(maxSelected);
-    _initial = List.unmodifiable(_selection.value);
+    _initial = List.unmodifiable(resetValues ?? _selection.value);
     _initialOptions = List.unmodifiable(selectedOptions);
     if (!_controlsQuery) _query = initialQuery ?? textOnDismiss;
     _filterText = _controlsQuery ? query : initialQuery ?? '';
@@ -897,7 +904,7 @@ class ComboboxController extends SuggestionsController {
     }
     if (known.length != _selection.options.length)
       _selection.replaceOptions(known.values);
-    setValue(_initial);
+    _writeValue(_initial, guarded: false);
     if (!_controlsQuery) _query = multiple ? '' : textOnDismiss;
     _syncPopupFilter();
     _highlight(null);
@@ -1045,11 +1052,21 @@ class ComboboxController extends SuggestionsController {
       (maxSelected == null || values.length <= maxSelected!) &&
       values.toSet().length == values.length;
 
-  bool setValue(Iterable<String> raw) {
+  bool setValue(Iterable<String> raw) => _writeValue(raw, guarded: true);
+
+  // A form reset reaches a disabled or read-only control, as it does a
+  // native one, so it skips the guard a person's or owner's write has.
+  bool _writeValue(Iterable<String> raw, {required bool guarded}) {
     final values = raw.toList();
-    if (disabled || readOnly || !_validSize(values) || !_remember(values))
+    if (guarded && (disabled || readOnly) ||
+        !_validSize(values) ||
+        !_remember(values))
       return false;
-    if (!_selection.setValue(values)) return false;
+    if (!_selection.setValue(
+      values,
+      reason: guarded ? ListboxReason.imperative : ListboxReason.reset,
+    ))
+      return false;
     _deletedSelection = null;
     if (!_controlsQuery && !multiple) _query = textOnDismiss;
     notifyListeners();

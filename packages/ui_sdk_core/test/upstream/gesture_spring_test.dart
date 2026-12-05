@@ -71,8 +71,24 @@ void main() {
         response: .5,
         dampingRatio: 1,
       ).cssEasing;
-      expect(easing, startsWith('linear(0.0000,'));
-      expect(easing, endsWith(',1.0000)'));
+      expect(easing, startsWith('linear(0, '));
+      expect(easing, endsWith(', 1)'));
     });
+
+    test(
+      'a spring that starts at its target has no progress to ease, so the easing is plain linear',
+      () {
+        expect(
+          SpringMotion(
+            from: 200,
+            to: 200,
+            response: .34,
+            dampingRatio: .88,
+            initialVelocity: -1,
+          ).cssEasing,
+          'linear',
+        );
+      },
+    );
   });
 }

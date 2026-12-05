@@ -140,9 +140,6 @@ void main() {
       'a disabled $name returns to its default on a form reset '
       '(inherited form disabled)',
       () => run(name, viaOptions: false),
-      skip:
-          'GAP: setValue on a form-disabled $name still applies '
-          '(${name}_primitive.dart)',
     );
     // What already holds for the inherited path: the reset itself.
     test(
@@ -153,11 +150,6 @@ void main() {
       'a disabled $name returns to its default on a form reset '
       '(disabled option)',
       () => run(name, viaOptions: true),
-      skip: name == 'select'
-          ? 'GAP: a select disabled by option still accepts setValue, and '
-                'reset no longer reaches its default (select_primitive.dart)'
-          : 'GAP: after disabled arrives by option, reset keeps the current '
-                'value instead of the default (${name}_primitive.dart)',
     );
   }
 }

@@ -166,7 +166,7 @@ class ListboxApi {
   void bindFocusHandler(void Function(String value) focus) => _focus = focus;
 
   bool setValue(List<String> value) =>
-      _context.mounted && _controller.setValue(value);
+      _context.mounted && !disabled && _controller.setValue(value);
 
   /// Restores the default selection when the owning form resets.
   bool reset() => _context.mounted && _controller.reset();
@@ -212,6 +212,11 @@ class ListboxApi {
       ListboxController(
         options_,
         initial: initial,
+        // A form reset returns to the default; a controlled value with no
+        // default stays, as it has nothing else to return to.
+        resetValues: o.value != null && o.defaultValue.isEmpty
+            ? null
+            : o.defaultValue,
         multiple: o.multiple,
         automatic: o.automatic,
         deselectable: o.deselectable,

@@ -129,19 +129,7 @@ void main() {
   };
 
   const noDefaultGaps = <String, String>{};
-  // GAP: select, combobox and listbox treat a controlled value as their
-  // initial selection, so reset never asks the owner for the default.
-  const defaultGaps = {
-    'select':
-        'GAP: a controlled select ignores defaultValue on reset '
-        '(select_primitive.dart)',
-    'combobox':
-        'GAP: a controlled combobox ignores defaultValue on reset '
-        '(combobox_primitive.dart)',
-    'listbox':
-        'GAP: a controlled listbox ignores defaultValue on reset '
-        '(listbox_primitive.dart)',
-  };
+  const defaultGaps = <String, String>{};
 
   for (final name in controls.keys) {
     test(

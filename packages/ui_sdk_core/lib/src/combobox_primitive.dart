@@ -409,7 +409,7 @@ abstract class SuggestionsApi<O, S, C extends SuggestionsController> {
           args.length == 1 &&
           args.single is bool &&
           setOpen(args.single as bool),
-      'setValue': (args) => args.length == 1 && c.applyValue(args.single),
+      'setValue': (args) => args.length == 1 && c.applyAgentValue(args.single),
       'clear': (args) => args.isEmpty && (!c.hasValue || c.clear()),
     };
   }
@@ -444,7 +444,7 @@ class ComboboxApi
   String get label => options.label;
 
   bool setValue(List<String> values) =>
-      _context.mounted && _controller.applyValue(values);
+      _context.mounted && !disabled && _controller.applyValue(values);
 
   /// Restores the default selection when the owning form resets.
   void reset() {
@@ -489,6 +489,11 @@ class ComboboxApi
     return ComboboxController(
       o.items,
       initial: o.value ?? (keep ? _controller.selected : o.defaultValue),
+      // A form reset returns to the default; a controlled value with no
+      // default stays, as it has nothing else to return to.
+      resetValues: o.value != null && o.defaultValue.isEmpty
+          ? null
+          : o.defaultValue,
       multiple: o.multiple,
       maxSelected: o.maxSelected,
       keepQuery: o.keepQuery,
@@ -622,6 +627,7 @@ final comboboxPrimitive =
       observedKey: 'value',
       restore: (api, value) => api.setValue(value),
       agentActions: (_, api) => api._agentActions(),
+      agentItems: (_, api) => api._controller.agentItems,
       parts: (_, api) => (
         root: PrimitiveSlot<void, ({bool open, bool disabled, bool multiple})>(
           (_) => (
@@ -675,6 +681,7 @@ final autocompletePrimitive =
       observedKey: 'value',
       restore: (api, value) => api.setValue(value),
       agentActions: (_, api) => api._agentActions(),
+      agentItems: (_, api) => api._controller.agentItems,
       parts: (_, api) => (
         label: PrimitiveSlot((_) => api._label()),
         input: PrimitiveSlot((_) => api._input()),

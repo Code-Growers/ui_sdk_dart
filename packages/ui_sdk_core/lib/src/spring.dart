@@ -73,8 +73,17 @@ class SpringMotion {
       : 1 + _position(t * duration.inMilliseconds) / (to - from);
   late final String cssEasing = _css();
   String _css() {
+    // No distance, no progress to ease: callers sample positions instead.
+    if ((to - from).abs() < 1e-6) return 'linear';
     final steps = math.max(1, (duration.inMilliseconds * 0.12).ceil());
-    return 'linear(${[for (var i = 0; i <= steps; i++) progress(i / steps).toStringAsFixed(4)].join(',')})';
+    String stop(double value) {
+      final rounded = (value * 10000).round() / 10000;
+      return rounded == rounded.truncateToDouble()
+          ? rounded.toInt().toString()
+          : rounded.toString();
+    }
+
+    return 'linear(${[for (var i = 0; i <= steps; i++) stop(progress(i / steps))].join(', ')})';
   }
 }
 

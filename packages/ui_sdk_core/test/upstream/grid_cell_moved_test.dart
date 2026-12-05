@@ -1,6 +1,6 @@
 import 'package:test/test.dart';
 // GridFocus is not exported from the package library yet.
-import 'package:ui_sdk_core/src/grid_focus.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 /// Ports of the pinned upstream grid-cell-moved.test.ts cases. Strings stand
 /// in for the rendered cell elements, and [focused] for document focus.

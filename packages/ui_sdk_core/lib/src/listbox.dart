@@ -31,6 +31,7 @@ class ListboxController with ControllerNotifications {
     this.controlled = false,
     this.required = false,
     this.onHighlight,
+    Iterable<String>? resetValues,
   }) : _options = List.unmodifiable(options),
        automatic = automatic ?? !multiple {
     final keys = this.options.map((o) => o.value).toSet();
@@ -40,10 +41,13 @@ class ListboxController with ControllerNotifications {
       for (final o in this.options)
         if (!o.disabled) o.value,
     ];
-    _initial = _normalize(initial);
-    _value = _initial;
-    _active = _initial.firstOrNull ?? _enabled.firstOrNull;
-    _anchor = _initial.firstOrNull;
+    _value = _normalize(initial);
+    // Options can mount after the controller, so reset filters when it runs.
+    _initial = resetValues == null
+        ? _value
+        : List.unmodifiable(resetValues.toSet());
+    _active = _value.firstOrNull ?? _enabled.firstOrNull;
+    _anchor = _value.firstOrNull;
   }
   List<SelectOption> _options;
   List<SelectOption> get options => _options;

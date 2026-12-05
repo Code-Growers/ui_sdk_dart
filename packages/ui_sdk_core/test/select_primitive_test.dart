@@ -56,4 +56,30 @@ void main() {
     expect(agent['setValue']!(['Banana']), isTrue);
     expect(instance.context.state, ['b']);
   });
+
+  test('an agent lists a select\'s options and chooses one by label', () async {
+    final registry = ObservationRegistry();
+    final instance = selectPrimitive.create(
+      SdkSelectOptions.declarative(id: 'fruit', items: items),
+      observer: registry,
+      label: 'Fruit',
+    );
+    addTearDown(instance.dispose);
+    final entry = registry.query(within: 'Fruit').single;
+    expect(
+      [for (final item in entry.items) item.label],
+      ['Apple', 'Banana', 'Cherry'],
+    );
+    final result = await registry.act([
+      AgentStep('Fruit', 'setValue', ['Banana']),
+    ]);
+    expect(result.status, AgentStatus.completed);
+    expect(instance.context.state, ['b']);
+    expect(
+      (await registry.act([
+        AgentStep('Fruit', 'setValue', ['Cherry']),
+      ])).status,
+      AgentStatus.refused,
+    );
+  });
 }

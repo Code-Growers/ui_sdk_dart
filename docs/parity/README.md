@@ -19,4 +19,4 @@ Every case in upstream `packages/core/test` (at the revision pinned in
 | [Agent observation and infrastructure](infra.md) | 65 | 196 | 214 | 266 | 95 |
 | **Total** | **1214** | **474** | **370** | **541** | **380** |
 
-The GAP and GAP-RENDERER rows are the remaining parity work.
+The GAP and GAP-RENDERER rows are the remaining parity work. Fixed since the audit: the spring easing, the grid focus export, agent items on the typed select and combobox, and form reset on disabled and controlled select, combobox and listbox.

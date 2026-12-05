@@ -1,4 +1,5 @@
 export 'src/gesture.dart';
+export 'src/grid_focus.dart';
 export 'src/drag_pointer.dart';
 export 'src/number_keys.dart';
 export 'src/number_format.dart';

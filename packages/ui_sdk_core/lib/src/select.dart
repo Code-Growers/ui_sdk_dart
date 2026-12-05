@@ -245,6 +245,7 @@ class SelectController with ControllerNotifications {
     this.onHighlight,
     this.dismissible = true,
     this.onDismissAttempt,
+    Iterable<String>? resetValues,
   }) : _options = SelectOption.validatedList(items),
        _emptyItems = emptyItems == null
            ? null
@@ -256,7 +257,10 @@ class SelectController with ControllerNotifications {
     if ((!multiple && start.length > 1) ||
         !start.every((v) => _byValue[v]?.disabled == false))
       throw ArgumentError.value(start, 'initialValues');
-    _initial = _values = List.unmodifiable(start);
+    _values = List.unmodifiable(start);
+    _initial = resetValues == null
+        ? _values
+        : List.unmodifiable(resetValues.toSet());
     if (controlledOpen ?? initialOpen) _applyOpen(true);
   }
 

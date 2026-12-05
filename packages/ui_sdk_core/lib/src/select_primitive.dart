@@ -204,7 +204,7 @@ class SelectApi {
   bool get disabled => _controller.disabled || _context.formDisabled;
 
   bool setValue(List<String> values) =>
-      _context.mounted && _controller.setValues(values);
+      _context.mounted && !disabled && _controller.setValues(values);
 
   /// Restores the default selection when the owning form resets.
   bool reset() => _context.mounted && _controller.reset();
@@ -228,6 +228,11 @@ class SelectApi {
       SelectController(
         o.items,
         initialValues: o.value ?? before?.selectedValues ?? o.defaultValue,
+        // A form reset returns to the default; a controlled value with no
+        // default stays, as it has nothing else to return to.
+        resetValues: o.value != null && o.defaultValue.isEmpty
+            ? null
+            : o.defaultValue,
         multiple: o.multiple,
         disabled: o.disabled,
         readOnly: o.readOnly,
@@ -355,6 +360,8 @@ final selectPrimitive =
       agentActions: (_, api) => api.disabled || api.controller.readOnly
           ? const {}
           : api.controller.observationActions(),
+      agentItems: (_, api) =>
+          api.controller.formOptions.map((option) => option.agentItem),
       parts: (_, api) => (
         root: PrimitiveSlot<void, ({bool open, bool disabled, bool multiple})>(
           (_) => (

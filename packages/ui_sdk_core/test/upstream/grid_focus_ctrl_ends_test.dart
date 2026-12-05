@@ -1,6 +1,6 @@
 import 'package:test/test.dart';
 // GridFocus is not exported from the package library yet.
-import 'package:ui_sdk_core/src/grid_focus.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 /// Ports of the pinned upstream grid-focus-ctrl-ends.test.ts cases: a
 /// 3-column grid of [count] cells, with the cells before [start] and from

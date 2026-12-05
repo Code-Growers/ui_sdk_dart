@@ -1,7 +1,7 @@
 import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
-import 'trigger-menu_test.dart' show FakeEditor;
+import 'trigger_menu_test.dart' show FakeEditor;
 
 /// Ports of the pinned upstream trigger-menu-controlled-status.test.ts case.
 void main() {

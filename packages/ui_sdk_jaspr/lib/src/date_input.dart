@@ -112,7 +112,7 @@ class SdkDateInput extends StatelessComponent {
         ? (binding, registry) => binding.bind(
             registry,
             controller,
-            component: controller.timeOnly ? 'timeInput' : 'dateInput',
+            component: controller.timeOnly ? 'time-input' : 'date-input',
             key: 'value',
             action: 'setValue',
             extraActions: () => {

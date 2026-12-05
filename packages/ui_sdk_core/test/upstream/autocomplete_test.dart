@@ -88,9 +88,6 @@ void main() {
       expect(c.filterQuery, 'ban');
       expect(keys(c), ['Banana']);
     },
-    skip:
-        'GAP: an uncontrolled setQuery inside onQueryChange is refused by '
-        'ChangeRequest instead of superseding the typed text.',
   );
 
   test(

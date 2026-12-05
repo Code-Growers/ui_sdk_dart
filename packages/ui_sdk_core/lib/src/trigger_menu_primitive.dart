@@ -1,3 +1,4 @@
+import 'group_labels.dart';
 import 'controller.dart';
 import 'primitive.dart';
 import 'primitive_schema.dart';
@@ -85,8 +86,8 @@ typedef TriggerMenuParts = ({
   PrimitiveSlot<void, ({String id, String label, List<SelectOption> items})>
   list,
   PrimitiveSlot<String, TriggerMenuItemState> item,
-  PrimitiveSlot<String, ({bool active})> itemIcon,
-  PrimitiveSlot<String, ({String id, String labelledBy})> group,
+  PrimitiveSlot<ItemIconProps, ItemIconState> itemIcon,
+  PrimitiveSlot<String, ({String id, String? labelledBy})> group,
   PrimitiveSlot<String, ({String id})> groupLabel,
   PrimitiveSlot<void, ({String role})> separator,
   PrimitiveSlot<void, ({bool empty})> empty,
@@ -128,6 +129,9 @@ class TriggerMenuApi {
   }
 
   final PrimitiveContext<SdkTriggerMenuOptions, bool> _context;
+  late final _groupLabels = BoundGroupLabels(() {
+    if (_context.mounted) _context.notifyListeners();
+  });
   late TriggerMenuController _controller;
   void Function()? _detach;
   bool _owned = false;
@@ -238,6 +242,17 @@ final triggerMenuPrimitive =
           return api.controller.choose(item.value);
         },
       },
+      bindings: (api) => {
+        'group-label': api._groupLabels.bind,
+        'empty': (_) {
+          final unbind = api.controller.bindEmptyPart();
+          return (update: (_) {}, dispose: unbind);
+        },
+        'item': (_) {
+          final unbind = api.controller.bindItemPart();
+          return (update: (_) {}, dispose: unbind);
+        },
+      },
       parts: (_, api) => (
         input: PrimitiveSlot<void, TriggerMenuInputState>(
           (_) => (
@@ -269,13 +284,20 @@ final triggerMenuPrimitive =
               ),
             ),
         item: PrimitiveSlot<String, TriggerMenuItemState>(api._item),
-        itemIcon: PrimitiveSlot<String, ({bool active})>(
-          (value) => (active: api.controller.active == value),
+        itemIcon: PrimitiveSlot<ItemIconProps, ItemIconState>(
+          (icon) => itemIconState(
+            'trigger-menu-item-icon',
+            icon,
+            active: api.controller.active == icon.item,
+          ),
         ),
-        group: PrimitiveSlot<String, ({String id, String labelledBy})>(
+        group: PrimitiveSlot<String, ({String id, String? labelledBy})>(
           (group) => (
             id: '${api.options.id}-group-$group',
-            labelledBy: '${api.options.id}-group-$group-label',
+            labelledBy: api._groupLabels.labelledBy(
+              group,
+              '${api.options.id}-group-$group-label',
+            ),
           ),
         ),
         groupLabel: PrimitiveSlot<String, ({String id})>(

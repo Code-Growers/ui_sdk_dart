@@ -65,6 +65,177 @@ void main() {
     });
 
     test(
+      "the area's Home and End move its x channel, and a hue survives a trip to gray",
+      () {
+        final picker = make(
+          const SdkColorPickerOptions.declarative(
+            id: 'c',
+            defaultValue: 'hsl(200 50% 50%)',
+          ),
+        );
+        expect(picker.parts.area.resolve(null).key('Home'), isTrue);
+        expect(picker.parts.area.resolve(null).x, closeTo(0, 1e-6));
+        expect(picker.parts.area.resolve(null).key('End'), isTrue);
+        expect(picker.parts.area.resolve(null).x, closeTo(1, 1e-6));
+        expect(
+          picker.parts.sliderThumb.resolve(PickerChannel.hue).value,
+          closeTo(200, 1e-6),
+        );
+      },
+    );
+
+    test(
+      'a controlled value the parent keeps holds the thumbs and the color, as a slider does',
+      () {
+        final values = <String>[];
+        SdkColorPickerOptions options(String value) =>
+            SdkColorPickerOptions.declarative(
+              id: 'c',
+              value: value,
+              onValueChange: (change) => values.add(change.value.hex),
+            );
+        final picker = make(options('#ff0000'));
+        double hue() =>
+            picker.parts.sliderThumb.resolve(PickerChannel.hue).value;
+        picker.parts.sliderThumb.resolve(PickerChannel.hue).key('PageUp');
+        picker.parts.sliderThumb.resolve(PickerChannel.hue).key('PageUp');
+        expect(values, ['#ff9900', '#ff9900']);
+        expect(hue(), closeTo(0, 1e-6));
+        picker.updateOptions(options('#ff9900'));
+        expect(hue(), closeTo(36, 1e-6));
+      },
+    );
+
+    test(
+      'an owner that passes back another value at once shows that value',
+      () {
+        late final PrimitiveInstance<
+          SdkColorPickerOptions,
+          String,
+          ColorPickerApi,
+          ColorPickerParts
+        >
+        picker;
+        picker = make(
+          SdkColorPickerOptions.declarative(
+            id: 'c',
+            value: '#ff0000',
+            onValueChange: (_) => picker.updateOptions(
+              const SdkColorPickerOptions.declarative(
+                id: 'c',
+                value: '#0000ff',
+              ),
+            ),
+          ),
+        );
+        picker.parts.sliderThumb.resolve(PickerChannel.hue).key('PageUp');
+        expect(picker.parts.root.resolve(null).hex, '#0000ff');
+        expect(
+          picker.parts.sliderThumb.resolve(PickerChannel.hue).value,
+          closeTo(240, 1e-6),
+        );
+      },
+    );
+
+    test(
+      'a controlled key step fits the gamut and commits its color before the owner renders',
+      () {
+        final changed = <PickerColor>[];
+        final committed = <PickerColor>[];
+        SdkColorPickerOptions options(String value) =>
+            SdkColorPickerOptions.declarative(
+              id: 'c',
+              space: SdkColorSpace.oklch,
+              value: value,
+              onValueChange: (change) => changed.add(change.value),
+              onValueCommit: (color, _) => committed.add(color),
+            );
+        final picker = make(options('oklch(0.7 0.1 150)'));
+        expect(picker.parts.area.resolve(null).key('End'), isTrue);
+        expect(committed, isNotEmpty);
+        expect(changed, isNotEmpty);
+        expect(committed.last.cssColor.inGamut(), isTrue);
+        expect(
+          committed.last.cssColor.convert(SdkColorSpace.oklch).coords[1],
+          closeTo(0.2104, 1e-3),
+        );
+      },
+    );
+
+    test(
+      'a controlled picker commits a key, a swatch and typed text before its owner renders',
+      () {
+        final committed = <String>[];
+        final picker = make(
+          SdkColorPickerOptions.declarative(
+            id: 'c',
+            value: '#ff0000',
+            onValueCommit: (color, _) => committed.add(color.hex),
+          ),
+        );
+        picker.parts.sliderThumb
+            .resolve(PickerChannel.hue)
+            .key('ArrowRight', shift: true);
+        picker.parts.swatchItem.resolve('#00ff00').press();
+        picker.parts.input.resolve(null).commit('#0000ff');
+        expect(committed, ['#ff2a00', '#00ff00', '#0000ff']);
+      },
+    );
+
+    test(
+      'in OKLCH, the value stays inside the gamut and the color moves there once a key commits',
+      () {
+        final changes = <ValueChange<PickerColor, ColorReason>>[];
+        final picker = make(
+          SdkColorPickerOptions.declarative(
+            id: 'c',
+            space: SdkColorSpace.oklch,
+            defaultValue: 'oklch(0.7 0.1 150)',
+            onValueChange: changes.add,
+          ),
+        );
+        expect(picker.context.state, 'oklch(0.7 0.1 150)');
+        picker.parts.area.resolve(null).key('End');
+        expect(SdkColor.parse(picker.context.state)!.inGamut(), isTrue);
+        expect(changes.last.reason, ColorReason.key);
+        expect(picker.parts.area.resolve(null).x, isNot(closeTo(1, 1e-6)));
+      },
+    );
+
+    test('a swatch outside the gamut is selected once chosen', () {
+      const vivid = 'oklch(0.7 0.3 150)';
+      final picker = make(
+        const SdkColorPickerOptions.declarative(
+          id: 'c',
+          space: SdkColorSpace.oklch,
+          format: SdkColorSpace.oklch,
+        ),
+      );
+      picker.parts.swatchItem.resolve(vivid).press();
+      expect(picker.parts.swatchItem.resolve(vivid).selected, isTrue);
+      final hsv = make(
+        const SdkColorPickerOptions.declarative(
+          id: 'c',
+          gamut: SdkColorSpace.p3,
+        ),
+      );
+      hsv.parts.swatchItem.resolve(vivid).press();
+      expect(hsv.parts.swatchItem.resolve(vivid).selected, isTrue);
+    });
+
+    test('the area pages its y channel by a tenth', () {
+      final picker = make(
+        const SdkColorPickerOptions.declarative(
+          id: 'c',
+          defaultValue: 'hsl(200 50% 50%)',
+        ),
+      );
+      final before = picker.parts.area.resolve(null).y;
+      expect(picker.parts.area.resolve(null).key('PageDown'), isTrue);
+      expect(picker.parts.area.resolve(null).y, closeTo(before + 0.1, 1e-6));
+    });
+
+    test(
       'the input reads a color on commit, and text that isn\'t one goes back',
       () {
         final picker = make();

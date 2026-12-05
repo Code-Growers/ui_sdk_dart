@@ -205,6 +205,15 @@ class ColorPickerApi {
     _context.setState(next.value);
   }
 
+  // A tenth of the channel's range, as PageUp and PageDown move.
+  bool _page(PickerChannel channel, int direction) {
+    final c = _controller, max = c.maximum(channel);
+    return c.channel(
+      channel,
+      (c.channelValue(channel) + max / 10 * direction).clamp(0, max),
+    );
+  }
+
   bool _nudge(PickerChannel channel, int direction, bool shift) {
     final c = _controller;
     return c.channel(
@@ -233,6 +242,10 @@ class ColorPickerApi {
           'ArrowRight' => _nudge(c.xAxis, 1, shift),
           'ArrowDown' => _nudge(c.yAxis, -1, shift),
           'ArrowUp' => _nudge(c.yAxis, 1, shift),
+          'PageUp' => _page(c.yAxis, 1),
+          'PageDown' => _page(c.yAxis, -1),
+          'Home' => c.channel(c.xAxis, 0),
+          'End' => c.channel(c.xAxis, c.maximum(c.xAxis)),
           _ => false,
         };
       },
@@ -254,6 +267,8 @@ class ColorPickerApi {
         return switch (key) {
           'ArrowLeft' || 'ArrowDown' => _nudge(channel, -1, shift),
           'ArrowRight' || 'ArrowUp' => _nudge(channel, 1, shift),
+          'PageUp' => _page(channel, 1),
+          'PageDown' => _page(channel, -1),
           'Home' => c.channel(channel, 0),
           'End' => c.channel(channel, c.maximum(channel)),
           _ => false,

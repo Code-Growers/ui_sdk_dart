@@ -321,7 +321,15 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       return;
     }
     bridgeTarget = target;
-    bridge.start((x: event.viewportX, y: event.viewportY), leaveBridge);
+    // The box the pointer left lets it cross by any edge toward the other.
+    final left = (event.currentTarget as web.Element?)?.getBoundingClientRect();
+    bridge.start(
+      (x: event.viewportX, y: event.viewportY),
+      leaveBridge,
+      left == null
+          ? null
+          : (x: left.left, y: left.top, width: left.width, height: left.height),
+    );
     web.document.addEventListener('pointermove', crossing, true.toJS);
   }
 

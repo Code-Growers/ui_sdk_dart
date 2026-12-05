@@ -47,9 +47,5 @@ void main() {
       c.edit('東京お', composing: true);
       expect(c.visible.map((o) => o.label), ['東京', '大阪']);
     },
-    skip:
-        'GAP: Dart shows emptyItems whenever the filter is empty, including '
-        'while the editor shows the selected label (see combobox_test.dart '
-        '"recent suggestions change independently ...").',
   );
 }

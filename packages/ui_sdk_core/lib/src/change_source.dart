@@ -28,3 +28,13 @@ ChangeSource resolveChangeSource({required bool programmatic}) {
       ? ChangeSource.programmatic
       : cause;
 }
+
+final _eventKey = Object();
+
+/// The renderer event behind the change being made, if a caller passed one.
+Object? get currentChangeEvent => Zone.current[_eventKey];
+
+/// Runs [run] with [event] as the event behind the changes it makes, so each
+/// [ValueChange] it reports carries it. A null [event] keeps the current one.
+T withChangeEvent<T>(Object? event, T Function() run) =>
+    event == null ? run() : runZoned(run, zoneValues: {_eventKey: event});

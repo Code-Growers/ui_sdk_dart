@@ -42,7 +42,8 @@ void main() {
     expect(api.isOpen, isFalse);
     title.dispose();
     await Future<void>.delayed(Duration.zero);
-    expect(parts.content.resolve(null).labelledBy, isNull);
+    // Untitled, the content is named by its own trigger, as upstream's is.
+    expect(parts.content.resolve(null).labelledBy, 'menu-trigger');
   });
 
   test('hover opens after its delay and the content keeps it open', () async {

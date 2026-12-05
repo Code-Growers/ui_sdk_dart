@@ -13,14 +13,14 @@ Total cases: 836
 | Class | Count |
 | --- | --- |
 | COVERED | 196 |
-| PORTED | 65 |
+| PORTED | 69 |
 | N/A | 214 |
-| GAP | 266 |
+| GAP | 262 |
 | GAP-RENDERER | 95 |
 
 | Upstream file | Cases | COVERED | PORTED | N/A | GAP | GAP-RENDERER |
 | --- | --- | --- | --- | --- | --- | --- |
-| agent | 220 | 47 | 52 | 28 | 73 | 20 |
+| agent | 220 | 47 | 56 | 28 | 69 | 20 |
 | agent-changed-nothing | 8 | 3 | 0 | 1 | 4 | 0 |
 | agent-command-run | 2 | 1 | 0 | 0 | 1 | 0 |
 | agent-field-errors | 1 | 0 | 0 | 0 | 1 | 0 |
@@ -126,7 +126,7 @@ Fixes that need non-owned files:
 - `SelectOption` refuses an empty value, so a disabled empty placeholder option cannot exist (agent 1518; select.dart).
 - Jaspr and Flutter `date_input.dart` controller views name components `timeInput`/`dateInput`. Upstream and the primitives now use `time-input`/`date-input` (renderer files).
 
-- Concurrent `act` calls are not serialized (agent 1727). Upstream queues them. Dart's Flutter button test relies on concurrent calls, so changing this needs a product decision and a renderer test update.
+- Fixed: concurrent `act` calls run one at a time (agent 1727). Upstream queues them. Dart's Flutter button test relies on concurrent calls, so changing this needs a product decision and a renderer test update.
 
 Missing features (no Dart counterpart):
 - Automatic look behind closed tabs, sections, collapsibles and pagination: upstream `closed` query, wrong-guess listings, allow per look and put-back. Dart needs app-declared `AgentRevealPath`. Covers about 35 agent.test.ts cases and agent-look-open.
@@ -147,15 +147,15 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | --- | --- | --- | --- |
 | 70 | lists the components on the page with their label, state and actions | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent lists the components on the page with their label, state and actions |
 | 85 | a step changes the component, reports the source agent and returns what changed | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a step changes the component, reports the source agent and returns what changed |
-| 116 | a step whose value the option's kind doesn't take fails and changes nothing | GAP | Dart agent actions take untyped args and each primitive validates; no schema-kind check producing a step error at the registry |
+| 116 | a step whose value the option's kind doesn't take fails and changes nothing | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart: the registry checks a `set<Key>` step against the option's schema kind (`AgentStatus.invalidArgument`, `AgentResult.message`) |
 | 139 | a value its parent takes a moment later did take | GAP | No "parent takes it a moment later" settle: Dart act checks the write synchronously after the action returns |
-| 154 | a number option given text takes the number | GAP | No option-kind coercion of text to numbers at the registry (primitive-specific) |
+| 154 | a number option given text takes the number | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart: text with a number in it is read as the number for a number option |
 | 167 | the app can refuse a step in its change callback, since it knows the agent asked | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent the app can refuse a step in its change callback, since it knows the agent asked |
 | 194 | a set whose component unmounts in its change callback takes | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a set whose component unmounts in its change callback takes |
 | 220 | a set to the value a field already holds, or one it formats, takes | GAP-RENDERER | Formatted-value equality for an existing field value is renderer/field specific; no Dart test |
 | 237 | an empty field lists its placeholder, and a filled one doesn't | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: native and SDK text editors disclose empty placeholders and redact sensitive fields immediately |
 | 257 | an empty date field's segment dashes aren't its placeholder | GAP-RENDERER | Date input segment dashes vs placeholder not checked in Jaspr |
-| 282 | a step on what an open modal covers is refused, with what is open | GAP | Registry does not refuse steps on controls an open modal covers nor list what is open |
+| 282 | a step on what an open modal covers is refused, with what is open | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart: `attach(inert:)` and `AgentStatus.covered` with the upstream message. The renderers do not pass `inert` yet. |
 | 297 | allow refuses an action before it runs | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent allow refuses an action before it runs |
 | 323 | a disabled component takes no actions, and a call says what it takes | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a disabled component takes no actions, and a call says what it takes |
 | 334 | a component inside a disabled fieldset takes no actions | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a component inside a disabled fieldset takes no actions |
@@ -206,7 +206,7 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 1635 | a name two closed sections share is refused, with the sections, and opening one first finds it | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
 | 1686 | act finishes in a hidden tab, where the browser runs no frames | N/A | Browser hidden-tab frame throttling; Dart act awaits futures, no frame wait |
 | 1702 | registerTools warns when a tool name is taken, and not when the page turns WebMCP off | N/A | WebMCP registerTools |
-| 1727 | acts run one at a time, so one can't answer the confirm another waits on | GAP | Dart act calls run concurrently. Serializing them in observation.dart was tried and reverted, because the established Dart contract in ui_sdk_flutter/test/button_test.dart :: a scoped agent awaits button actions and cannot press a pending button expects a second act to see the pending button as unavailable immediately; the queued call hung that test. Resolving it needs a product decision and a renderer test change |
+| 1727 | acts run one at a time, so one can't answer the confirm another waits on | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart: `ObservationRegistry.act` runs calls one at a time, starting at once when idle |
 | 1751 | a tree's items reach inside collapsed branches, and come from paths too | COVERED | ui_sdk_core/test/tree_test.dart :: agent Tree writes resolve unique known labels even inside collapsed branches |
 | 1797 | a component whose elements are all hidden, like one in a closed dialog, isn't on the page | GAP-RENDERER | Component whose elements are all hidden leaves snapshot: Jaspr uses hidden() scope; no direct test of closed-dialog contents |
 | 1813 | a component in a popup that's animating out, like a menu after a choice, isn't on the page | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: private $kind reads current DOM privacy and item availability (panels animating out excluded per docs/upstream-review 9945702); partial |

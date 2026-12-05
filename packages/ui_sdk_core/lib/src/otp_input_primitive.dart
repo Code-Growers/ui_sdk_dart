@@ -1,3 +1,4 @@
+import 'change_source.dart' show withChangeEvent;
 import 'controller.dart';
 import 'otp_input.dart';
 import 'primitive.dart';
@@ -176,7 +177,10 @@ class OtpInputApi {
   /// Focuses the rendered control when a slot press asks for it.
   void bindFocusHandler(void Function() focus) => _focus = focus;
 
-  bool setValue(String code) => _context.mounted && controller.setValue(code);
+  /// Sets the code. The [event] behind the change reaches onValueChange.
+  bool setValue(String code, {Object? event}) =>
+      _context.mounted &&
+      withChangeEvent(event, () => controller.setValue(code));
 
   /// Restores the default code when the owning form resets.
   bool reset() => _context.mounted && controller.reset();

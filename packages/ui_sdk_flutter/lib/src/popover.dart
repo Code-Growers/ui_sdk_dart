@@ -397,17 +397,22 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
   final bridge = PopupHoverBridge();
   final anchorKey = GlobalKey(), panelKey = GlobalKey();
   BuildContext? Function()? bridgeTarget;
-  void crossing(PointerEvent event) {
-    if (event is! PointerHoverEvent) return;
-    final box = bridgeTarget?.call()?.findRenderObject() as RenderBox?;
-    if (box == null || !box.attached || !box.hasSize) {
-      leaveBridge();
-      return;
-    }
-    final rect = MatrixUtils.transformRect(
+  static Rect? globalRect(BuildContext? context) {
+    final box = context?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return null;
+    return MatrixUtils.transformRect(
       box.getTransformTo(null),
       Offset.zero & box.size,
     );
+  }
+
+  void crossing(PointerEvent event) {
+    if (event is! PointerHoverEvent) return;
+    final rect = globalRect(bridgeTarget?.call());
+    if (rect == null) {
+      leaveBridge();
+      return;
+    }
     if (!bridge.move(
       (x: event.position.dx, y: event.position.dy),
       (x: rect.left, y: rect.top, width: rect.width, height: rect.height),
@@ -430,14 +435,26 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     c.leave();
   }
 
-  void startBridge(PointerExitEvent event, BuildContext? Function() target) {
+  void startBridge(
+    PointerExitEvent event,
+    BuildContext? Function() target,
+    BuildContext? left,
+  ) {
     stopBridge();
     if (!c.isOpen || !c.openOnHover) {
       c.leave();
       return;
     }
     bridgeTarget = target;
-    bridge.start((x: event.position.dx, y: event.position.dy), leaveBridge);
+    // The box the pointer left lets it cross by any edge toward the other.
+    final from = globalRect(left);
+    bridge.start(
+      (x: event.position.dx, y: event.position.dy),
+      leaveBridge,
+      from == null
+          ? null
+          : (x: from.left, y: from.top, width: from.width, height: from.height),
+    );
     GestureBinding.instance.pointerRouter.addGlobalRoute(crossing);
   }
 
@@ -611,6 +628,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                         c.activeTrigger is PopupTriggerAnchor
                             ? (c.activeTrigger as PopupTriggerAnchor).context
                             : () => anchorKey.currentContext,
+                        panelKey.currentContext,
                       ),
                       child: FocusScope(
                         node: content,
@@ -746,7 +764,11 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                     stopBridge();
                     if (!w.disabled) c.enterFrom(anchorKey, payload: w.payload);
                   },
-                  onExit: (e) => startBridge(e, () => panelKey.currentContext),
+                  onExit: (e) => startBridge(
+                    e,
+                    () => panelKey.currentContext,
+                    anchorKey.currentContext,
+                  ),
                   child: Semantics(
                     button: w._href == null,
                     link: w._href != null,

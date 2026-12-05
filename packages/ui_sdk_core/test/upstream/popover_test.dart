@@ -36,39 +36,42 @@ void main() {
   });
 
   group('hover bridge', () {
-    // Trigger: left 100, right 160, top 0, bottom 30.
+    const trigger = (x: 100.0, y: 0.0, width: 60.0, height: 30.0);
     const popup = (x: 50.0, y: 38.0, width: 200.0, height: 162.0);
-    const above = (x: 50.0, y: -200.0, width: 200.0, height: 192.0);
-    bool crosses(PointerPosition exit, PointerPosition point, AnchorBox to) {
-      final bridge = PopupHoverBridge()..start(exit);
-      final kept = bridge.move(point, to, horizontal: false, onRest: () {});
-      bridge.stop();
-      return kept;
-    }
+    bool Function(double, double) bridge(AnchorBox to) =>
+        popupBridgeBetween(trigger, to);
 
     test('covers the gap between the trigger and the popup', () {
-      expect(crosses((x: 130, y: 30), (x: 130, y: 34), popup), isTrue);
+      expect(bridge(popup)(130, 34), isTrue);
     });
 
-    test(
-      'covers a path that leaves the trigger sideways toward the popup',
-      () {
-        expect(crosses((x: 100, y: 25), (x: 85, y: 25), popup), isTrue);
-      },
-      skip:
-          'GAP: PopupHoverBridge protects a triangle from the exit point to '
-          "the popup's near edge; upstream protects the convex hull of "
-          'trigger and popup, so a sideways exit is not covered',
-    );
+    test('covers a path that leaves the trigger sideways toward the popup', () {
+      expect(bridge(popup)(85, 25), isTrue);
+    });
 
     test('excludes anything beside the trigger away from the popup', () {
-      expect(crosses((x: 100, y: 15), (x: 40, y: 15), popup), isFalse);
-      expect(crosses((x: 130, y: 0), (x: 130, y: -10), popup), isFalse);
+      expect(bridge(popup)(40, 15), isFalse);
+      expect(bridge(popup)(130, -10), isFalse);
     });
 
     test('works for popups above the trigger', () {
-      expect(crosses((x: 130, y: 0), (x: 130, y: -4), above), isTrue);
-      expect(crosses((x: 130, y: 30), (x: 130, y: 40), above), isFalse);
+      const above = (x: 50.0, y: -200.0, width: 200.0, height: 192.0);
+      expect(bridge(above)(130, -4), isTrue);
+      expect(bridge(above)(130, 40), isFalse);
+    });
+
+    test('a bridge started with the trigger keeps a sideways exit', () {
+      final crossing = PopupHoverBridge()
+        ..start((x: 100, y: 25), null, trigger);
+      expect(
+        crossing.move((x: 85, y: 25), popup, horizontal: false, onRest: () {}),
+        isTrue,
+      );
+      expect(
+        crossing.move((x: 40, y: 15), popup, horizontal: false, onRest: () {}),
+        isFalse,
+      );
+      crossing.stop();
     });
   });
 
@@ -84,9 +87,6 @@ void main() {
         expect(content.describedBy, isNull);
         expect(content.labelledBy, 'p-trigger');
       },
-      skip:
-          'GAP: an authored popover without a title has no labelledBy; the '
-          'Jaspr renderer names it with aria-label from its trigger text',
     );
 
     test('only modal popovers are marked modal', () {

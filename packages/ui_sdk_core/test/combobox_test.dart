@@ -413,7 +413,6 @@ void main() {
         ComboboxController(
           items,
           emptyItems: [recent],
-          initial: ['recent'],
           autoHighlightMode: ComboboxAutoHighlight.selected,
         ),
         AutocompleteController(items, emptyItems: [recent]),
@@ -442,12 +441,19 @@ void main() {
         expect(c.visible, isEmpty);
         c.replaceEmptyOptions(null);
         expect(c.visible, [items.first]);
-        if (c is ComboboxController) {
-          expect(c.selectedOptions, [recent]);
-          c.dismiss();
-          expect(c.query, 'Last choice');
-        }
       }
+      // A chosen recent value keeps its label in the input, which shows the
+      // search data rather than the empty list.
+      final chosen = ComboboxController(
+        items,
+        emptyItems: [recent],
+        initial: ['recent'],
+      )..show();
+      expect(chosen.query, 'Last choice');
+      expect(chosen.visible, items);
+      expect(chosen.selectedOptions, [recent]);
+      chosen.dismiss();
+      expect(chosen.query, 'Last choice');
     },
   );
 

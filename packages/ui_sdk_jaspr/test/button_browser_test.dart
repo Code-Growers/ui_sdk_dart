@@ -98,10 +98,13 @@ void main() {
       expect(sources, [ChangeSource.agent]);
       expect(submitted, 1);
       expect(registry.snapshot().single.state['pending'], true);
-      expect((await registry.act([step])).status, AgentStatus.unavailable);
+      // Calls run one at a time, so a second press waits for the first.
+      final next = registry.act([step]);
       barrier.complete();
       expect((await pending).status, AgentStatus.completed);
       expect(registry.snapshot().single.state['pending'], false);
+      expect((await next).status, AgentStatus.confirmationRequired);
+      expect(submitted, 1);
     },
   );
 

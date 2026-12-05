@@ -413,4 +413,66 @@ void main() {
       expect(reached, 1);
     },
   );
+
+  group('open results', () {
+    test("a select's open() resolves with how the list closed", () async {
+      final c = SelectController(fruits);
+      final result = c.open();
+      c.choose('apple');
+      final settled = await result;
+      expect(settled.reason, PopupReason.itemPress);
+      expect(settled.source, ChangeSource.programmatic);
+    });
+
+    test(
+      'a pending open() resolves with reason unmount when the select leaves the page',
+      () async {
+        final reasons = <PopupReason>[];
+        final c = SelectController(
+          fruits,
+          onOpenChange: (change) => reasons.add(change.reason),
+        );
+        final result = c.open();
+        c.dispose();
+        final settled = await result;
+        expect(settled.reason, PopupReason.unmount);
+        expect(settled.source, ChangeSource.programmatic);
+        expect(reasons, [PopupReason.imperative]);
+      },
+    );
+
+    test(
+      'an aborted signal closes a combobox with reason imperative',
+      () async {
+        final c = ComboboxController(fruits);
+        final abort = PopupOpenSignal();
+        final result = c.open(signal: abort);
+        expect(c.isOpen, isTrue);
+        abort.cancel();
+        expect(c.isOpen, isFalse);
+        expect((await result).reason, SuggestionReason.imperative);
+      },
+    );
+
+    test('an already aborted signal never opens a combobox', () async {
+      final c = ComboboxController(fruits);
+      final result = await c.open(signal: PopupOpenSignal()..cancel());
+      expect(result.reason, SuggestionReason.imperative);
+      expect(result.source, ChangeSource.programmatic);
+      expect(c.isOpen, isFalse);
+    });
+
+    test(
+      'a refused open resolves at once with the reason it asked with',
+      () async {
+        final c = SelectController(
+          fruits,
+          onOpenChange: (change) => change.cancel(),
+        );
+        final result = await c.open(reason: PopupReason.triggerPress);
+        expect(result.reason, PopupReason.triggerPress);
+        expect(result.source, ChangeSource.programmatic);
+      },
+    );
+  });
 }

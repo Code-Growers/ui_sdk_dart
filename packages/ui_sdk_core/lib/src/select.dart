@@ -5,6 +5,8 @@ import 'async_options.dart';
 import 'controller.dart';
 import 'list_composition.dart';
 import 'observation.dart';
+import 'action.dart'
+    show PopupOpenSignal, popupResultFuture, popupSessionResult;
 import 'dialog.dart';
 import 'text_match.dart';
 import 'typeahead.dart';
@@ -325,6 +327,7 @@ class SelectController with ControllerNotifications {
   }
 
   void dispose() {
+    _settle(PopupReason.unmount);
     _source?.removeListener(_sourceChanged);
     _source = null;
   }
@@ -490,8 +493,39 @@ class SelectController with ControllerNotifications {
   ];
   bool isSelected(String value) => _values.contains(value);
 
-  void open({PopupReason reason = PopupReason.imperative}) {
+  /// Opens the list. The result settles with how it closed: at once with
+  /// [reason] when the opening is refused, or never opens because [signal] is
+  /// already cancelled; cancelling [signal] later closes it.
+  Future<PopupResult<void>> open({
+    PopupReason reason = PopupReason.imperative,
+    PopupOpenSignal? signal,
+  }) {
+    if (signal?.cancelled == true) return PopupResult.cancelledOpening<void>();
     if (!isOpen && hasChoices && !readOnly) _requestOpen(true, reason);
+    final session = _session;
+    if (session == null)
+      return popupResultFuture(
+        Future.value(
+          PopupResult<void>(reason, null, source: currentChangeSource),
+        ),
+      );
+    return popupSessionResult(
+      session,
+      signal: signal,
+      requestClose: () =>
+          withChangeSource(ChangeSource.programmatic, () => dismiss()),
+    );
+  }
+
+  Completer<PopupResult<void>>? _session;
+  PopupReason? _closingReason;
+  void _settle(PopupReason reason) {
+    final session = _session;
+    _session = null;
+    if (session != null && !session.isCompleted)
+      session.complete(
+        PopupResult<void>(reason, null, source: currentChangeSource),
+      );
   }
 
   void dismiss({PopupReason reason = PopupReason.imperative}) {
@@ -520,7 +554,12 @@ class SelectController with ControllerNotifications {
         return !event.cancelled;
       },
       () {
-        if (next) _requestedOpener = reason;
+        if (next) {
+          _requestedOpener = reason;
+          _session ??= Completer<PopupResult<void>>();
+        } else {
+          _closingReason = reason;
+        }
         if (!_controlsOpen) _applyOpen(next);
       },
     );
@@ -541,6 +580,13 @@ class SelectController with ControllerNotifications {
     _openingReason = next ? _requestedOpener ?? PopupReason.imperative : null;
     _requestedOpener = null;
     _searchPlacedHighlight = next && query.isNotEmpty;
+    if (next) {
+      _session ??= Completer<PopupResult<void>>();
+    } else {
+      final reason = _closingReason ?? PopupReason.imperative;
+      _closingReason = null;
+      _settle(reason);
+    }
     if (next) {
       if (_source case final source? when source.query != _query)
         source.setQuery(_query);
@@ -629,7 +675,7 @@ class SelectController with ControllerNotifications {
   void chooseAndClose() {
     if (!isOpen || disabled || readOnly) return;
     if (multiple || active == null) {
-      dismiss(reason: PopupReason.action);
+      dismiss(reason: PopupReason.itemPress);
     } else {
       choose(active);
     }
@@ -716,7 +762,7 @@ class SelectController with ControllerNotifications {
     if (closed)
       dismiss(
         reason: reason == SelectReason.itemPress
-            ? PopupReason.action
+            ? PopupReason.itemPress
             : PopupReason.imperative,
       );
     if (changed && (!closed || isOpen)) notifyListeners();

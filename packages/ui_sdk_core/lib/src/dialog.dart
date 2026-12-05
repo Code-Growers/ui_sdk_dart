@@ -11,6 +11,9 @@ typedef AnchorBox = ({double x, double y, double width, double height});
 enum PopupReason {
   shortcut,
   action,
+
+  /// A list closed because one of its items was chosen.
+  itemPress,
   triggerPress,
   triggerHover,
   triggerFocus,

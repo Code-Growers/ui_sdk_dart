@@ -9,14 +9,14 @@ Abbreviations: core = `packages/ui_sdk_core/test`, jaspr = `packages/ui_sdk_jasp
 | --- | --- | --- |
 | clearing a read-only or disabled select keeps its value | PORTED | upstream/select_test.dart |
 | a canceled clear keeps the value | PORTED | upstream/select_test.dart |
-| a controller hands its event to onValueChange | GAP | `ValueChange` (controller.dart, not owned) carries no renderer event |
+| a controller hands its event to onValueChange | PORTED | up/select_test: `ValueChange.event` carries the event a caller hands to `setValue(..., event:)` (`withChangeEvent`) |
 
 ## select-label.test.ts (3)
 | Case | Class | Citation / reason |
 | --- | --- | --- |
-| the trigger points at its label before anything binds | GAP | The typed Select primitive's trigger view has no labelledBy. The label slot only names its `control`. The built-in Jaspr Select always renders and references its label, but nothing tracks whether an authored label is present (select_primitive.dart). |
-| a trigger bound with its label keeps the reference | GAP | Same as above |
-| a trigger bound without a label drops the reference | GAP | Same as above |
+| the trigger points at its label before anything binds | PORTED | up/select_label_test: the trigger names its label until parts bind, then only while a label part is bound |
+| a trigger bound with its label keeps the reference | PORTED | up/select_label_test: the trigger names its label until parts bind, then only while a label part is bound |
+| a trigger bound without a label drops the reference | PORTED | up/select_label_test: the trigger names its label until parts bind, then only while a label part is bound |
 
 ## select-list-name.test.ts (6)
 | Case | Class | Citation / reason |
@@ -148,11 +148,11 @@ The command fork completed these. Its full tables are in `choice-command.md`, in
 | a multiple combobox empties its text after each choice and respects maxSelected | PORTED | |
 | allowCustomValue keeps typed text as the value when the list closes | PORTED | |
 | the create option hides on an exact match and respects minLength | PORTED | |
-| a select's open() resolves with how the list closed | GAP | SelectController and SuggestionsController have no awaitable open session (`Future<PopupResult>`). PopupReason has no item-press reason. |
-| a pending open() resolves with reason unmount when the select leaves the page | GAP | Same as above |
-| an aborted signal closes a combobox with reason imperative | GAP | No `PopupOpenSignal` support on Select or Combobox |
-| an already aborted signal never opens a combobox | GAP | Same as above |
-| a refused open resolves at once with the reason it asked with | GAP | Same as above |
+| a select's open() resolves with how the list closed | PORTED | up/listbox_test "open results": `SelectController.open` and `SuggestionsController.open` return the session result and take a `PopupOpenSignal` |
+| a pending open() resolves with reason unmount when the select leaves the page | PORTED | up/listbox_test "open results": `SelectController.open` and `SuggestionsController.open` return the session result and take a `PopupOpenSignal` |
+| an aborted signal closes a combobox with reason imperative | PORTED | up/listbox_test "open results": `SelectController.open` and `SuggestionsController.open` return the session result and take a `PopupOpenSignal` |
+| an already aborted signal never opens a combobox | PORTED | up/listbox_test "open results": `SelectController.open` and `SuggestionsController.open` return the session result and take a `PopupOpenSignal` |
+| a refused open resolves at once with the reason it asked with | PORTED | up/listbox_test "open results": `SelectController.open` and `SuggestionsController.open` return the session result and take a `PopupOpenSignal` |
 | results and details are typed by the component's reasons | N/A | TypeScript type-level assertion |
 | change details carry a source | PORTED | |
 | waits for typing to pause and lands only the latest answer | PORTED | |
@@ -285,21 +285,21 @@ The command fork completed these. Its full tables are in `choice-command.md`, in
 | toggle-icon hidden / mirror | COVERED ×2 | jaspr/primitive_browser_test.dart toggle icon test (`aria-hidden`, `data-mirror`, scale); jaspr/toggle_primitive_server_test.dart |
 | tabs-tab-icon hidden / mirror | COVERED ×2 | jaspr/selection_browser_test.dart (tab icon `aria-hidden`, scale -1 1) |
 | navigation-menu-link-icon hidden / mirror | COVERED ×2 | jaspr/navigation_menu_browser_test.dart (link icon `aria-hidden`, scale -1 1) |
-| menu-item-icon, select-item-icon hidden / mirror | GAP ×4 | menu_primitive.dart and select_primitive.dart have no item-icon slot |
-| combobox, autocomplete, command, trigger-menu item-icon hidden / mirror | GAP ×8 | The item-icon slot view is only `(active)` (or `(selected)`). There is no aria-hidden/mirror contract and no `data-slot` naming in the renderer. |
-| a select's value icon is present once the selected item's icon is known | GAP | No value-icon slot or icon registry |
-| a combobox shows no value icon while several items are selected | GAP | Same as above |
-| an icon stays known after its item leaves, as what `keep` leaves | GAP | Same as above |
+| menu-item-icon, select-item-icon hidden / mirror | PORTED ×4 | up/item_icon_test: every list primitive has an `itemIcon` slot taking `ItemIconProps` and giving `ItemIconState` (`slot` name, `hidden`, `mirror`) |
+| combobox, autocomplete, command, trigger-menu item-icon hidden / mirror | PORTED ×8 | up/item_icon_test: every list primitive has an `itemIcon` slot taking `ItemIconProps` and giving `ItemIconState` (`slot` name, `hidden`, `mirror`) |
+| a select's value icon is present once the selected item's icon is known | PORTED | up/item_icon_test "value icons": `ItemIcons` registry on the select and combobox APIs and a `valueIcon` slot |
+| a combobox shows no value icon while several items are selected | PORTED | up/item_icon_test "value icons": `ItemIcons` registry on the select and combobox APIs and a `valueIcon` slot |
+| an icon stays known after its item leaves, as what `keep` leaves | PORTED | up/item_icon_test "value icons": `ItemIcons` registry on the select and combobox APIs and a `valueIcon` slot |
 
 ## group-labels.test.ts (12 = 4 lists × 2 + 4)
 | Case | Class | Citation / reason |
 | --- | --- | --- |
-| listbox/select/combobox/trigger-menu group without a label has no aria-labelledby | GAP ×4 | The typed primitive group slots (listbox_, select_, combobox_, trigger_menu_primitive.dart) always return `labelledBy`, whether or not a label is mounted. Built-in Jaspr Select/Combobox render only labelled groups. |
-| listbox/select/combobox/trigger-menu group named by its label while the label is in the page | GAP ×4 | Same as above. There is no label-presence tracking. |
-| a label bound again before its old cleanup keeps its group named | GAP | Same as above (needs bind refcounting) |
-| menu groups and radio groups are named only by a label in the page | GAP | menu_primitive.dart has the same unconditional `labelledBy`. Built-in Jaspr menu groups are covered by jaspr/menu_browser_test.dart (unlabelled group has no aria-labelledby), but radio groups aren't. |
-| a menu radio group whose name has a space is named by one id | GAP | menu_primitive.dart builds `'$id-group-$group'` with the raw name |
-| labels that bind together change the state once | GAP | No label binding |
+| listbox/select/combobox/trigger-menu group without a label has no aria-labelledby | PORTED ×4 | up/group_labels_test: `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
+| listbox/select/combobox/trigger-menu group named by its label while the label is in the page | PORTED ×4 | up/group_labels_test: `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
+| a label bound again before its old cleanup keeps its group named | PORTED | up/group_labels_test: `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
+| menu groups and radio groups are named only by a label in the page | PORTED | up/group_labels_test: `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
+| a menu radio group whose name has a space is named by one id | PORTED | core/menu_primitive_test: `MenuApi.groupId` encodes the name |
+| labels that bind together change the state once | PORTED | up/group_labels_test: `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
 
 ## trigger-match.test.ts (41)
 | Case | Class | Citation / reason |
@@ -310,9 +310,9 @@ The command fork completed these. Its full tables are in `choice-command.md`, in
 | isValidQuery and isAtBoundary × 4 | PORTED | Behavioral, through `findTriggerMatch` (Dart has no separate helpers) |
 | mapDismissed: typing at its end or inside grows it | PORTED | Behavioral, through TriggerMenuController |
 | mapDismissed: deleting or replacing the trigger clears it | PORTED | Same as above |
-| mapDismissed: an edit before shifts it | GAP | trigger_menu.dart (not owned) keeps the dismissed match only while its start is unchanged. An edit before the trigger re-opens the dismissed menu once the caret returns (verified with a probe). |
-| mapDismissed: an edit after it leaves it | GAP | Same file. Leaving the match forgets the dismissal, so removing the trailing edit re-opens (verified). |
-| mapDismissed: random edits never leave a range that ends before its trigger | GAP | No dismissed-range mapping exists |
+| mapDismissed: an edit before shifts it | PORTED | up/trigger_match_test "mapDismissed as a function": the controller maps its dismissed range through each edit |
+| mapDismissed: an edit after it leaves it | PORTED | up/trigger_match_test "mapDismissed as a function": the controller maps its dismissed range through each edit |
+| mapDismissed: random edits never leave a range that ends before its trigger | PORTED | up/trigger_match_test "mapDismissed as a function": the controller maps its dismissed range through each edit |
 
 ## selection-anchor (1), controlled-lists (2), value-selection (4)
 | Case | Class | Citation / reason |
@@ -326,10 +326,10 @@ The command fork completed these. Its full tables are in `choice-command.md`, in
 
 | Classification | Count |
 | --- | --- |
-| PORTED | 208 |
+| PORTED | 247 |
 | COVERED | 38 |
 | N/A | 35 |
-| GAP (core/model) | 62 |
+| GAP (core/model) | 23 |
 | GAP-RENDERER | 43 |
 | **Total** | **386** (40 upstream files) |
 
@@ -357,18 +357,18 @@ All changes are in owned files. The core `dart test` passes except `test/upstrea
 ## GAP list
 
 ### Core and model (files I don't own, or deliberate divergences)
-1. `ValueChange` (controller.dart) carries no renderer event or index (select "controller hands its event"; command index).
-2. Select and Combobox have no awaitable open session or `PopupOpenSignal`, and PopupReason has no item-press reason (5 listbox.test cases).
+1. Fixed for the event: `ValueChange.event`. Still missing: the command index.
+2. Fixed: `SelectController.open` and `SuggestionsController.open` return the session result and take a `PopupOpenSignal`; `PopupReason.itemPress` is the item-press reason.
 3. Combobox/Autocomplete show `emptyItems` while the editor shows the chosen label or composes over it. An existing core test asserts this, so I left it as is (2 skipped ports).
 4. An uncontrolled Autocomplete `setQuery` inside onQueryChange is refused instead of replacing the typed text (1 skipped port).
 5. There is no `createListbox` reusable behavior for custom primitives (12 create-listbox cases, plus the engine modes: non-skipping disabled navigation and a highlight resting on a disabled option, 4 listbox.test cases).
 6. Option data has no separator entries (2).
 7. SelectController refuses an initial value outside its options (no itemToLabel fallback) (1).
 8. A ListboxController range can't start from a disabled anchor (1).
-9. Typed primitive group slots always set `labelledBy` with no label-presence tracking, and menu radio-group ids keep spaces: listbox_, select_, combobox_, trigger_menu_, menu_primitive.dart (12).
-10. Item icons: no item-icon slot in the menu/select primitives, no hidden/mirror contract on the other item-icon slots, and no value-icon slot or icon registry (15).
-11. Select primitive trigger has no label-presence-driven labelledBy (3 select-label).
-12. TriggerMenuController doesn't map a dismissed range through edits before or after it (trigger_menu.dart) (3).
+9. Fixed: group slots name their label only while a group-label part is bound (`BoundGroupLabels`), and menu group ids encode the name.
+10. Fixed: item-icon slots (`ItemIconState`), the `ItemIcons` registry and the `valueIcon` slot.
+11. Fixed: the select trigger names its label until parts bind, then only while a label part is bound.
+12. Fixed: `TriggerMenuController` maps its dismissed range through each edit with `mapDismissed`.
 
 ### GAP-RENDERER (Jaspr behavior missing or untested)
 13. Naming the list from an authored trigger or field: select-list-name ×6, list-named-by-field ×6.

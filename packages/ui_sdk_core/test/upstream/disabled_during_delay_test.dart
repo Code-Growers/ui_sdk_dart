@@ -85,4 +85,53 @@ void main() {
       });
     },
   );
+
+  test(
+    "a submenu trigger disabled while the pointer rests on it doesn't open the submenu",
+    () {
+      fakeAsync((async) {
+        List<MenuEntry> entries({required bool disabled}) => [
+          const MenuEntry('copy', 'Copy'),
+          MenuEntry(
+            'share',
+            'Share',
+            kind: MenuEntryKind.submenu,
+            disabled: disabled,
+            children: const [MenuEntry('mail', 'Mail')],
+          ),
+        ];
+        final menu = SdkMenuController(
+          entries(disabled: false),
+          hoverDelay: const Duration(milliseconds: 200),
+        );
+        menu.setOpen(true);
+        menu.hover('share');
+        menu.replaceEntries(entries(disabled: true));
+        async.elapse(const Duration(milliseconds: 300));
+        expect(menu.path, isEmpty);
+        menu.dispose();
+      });
+    },
+  );
+
+  test(
+    "a navigation menu trigger disabled while the pointer rests on it doesn't open its panel",
+    () {
+      fakeAsync((async) {
+        NavigationItem products({required bool disabled}) => NavigationItem(
+          'products',
+          'Products',
+          disabled: disabled,
+          links: const [NavigationLink('all', 'All products', '#a')],
+        );
+        final nav = NavigationMenuController([
+          products(disabled: false),
+        ], delay: const Duration(milliseconds: 200));
+        nav.hover('products');
+        nav.replaceItems([products(disabled: true)]);
+        async.elapse(const Duration(milliseconds: 300));
+        expect(nav.value, isNull);
+      });
+    },
+  );
 }

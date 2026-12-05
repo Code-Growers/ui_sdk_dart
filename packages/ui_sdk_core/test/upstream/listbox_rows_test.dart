@@ -26,11 +26,6 @@ void main() {
         c.edit('');
         expect(keys(), ['orange']);
       },
-      skip:
-          'GAP: Dart shows emptyItems whenever the filter text is empty, '
-          'including while the editor shows the chosen label; '
-          'test/combobox_test.dart "recent suggestions change independently '
-          '..." asserts that behavior.',
     );
   });
 

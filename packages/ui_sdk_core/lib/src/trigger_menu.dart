@@ -111,6 +111,38 @@ final _character = RegExp(r'[\p{L}\p{N}\p{M}_\-.]', unicode: true);
 final _space = RegExp(r'\s');
 final _fullWidth = RegExp('[＠＃／＋：［]');
 const _ascii = {'＠': '@', '＃': '#', '／': '/', '＋': '+', '：': ':', '［': '['};
+
+/// A dismissed match: where its trigger starts and where its text ends.
+typedef TriggerDismissal = ({String trigger, int start, int end});
+
+/// Moves a [dismissed] match through an edit that replaced [range] with
+/// [inserted] characters. An edit before it shifts it, typing at its end or
+/// inside grows it, and deleting or replacing its trigger clears it.
+TriggerDismissal? mapDismissed(
+  TriggerDismissal dismissed,
+  ({int start, int end}) range,
+  int inserted,
+) {
+  final delta = inserted - (range.end - range.start);
+  final triggerEnd = dismissed.start + dismissed.trigger.length;
+  if (range.end <= dismissed.start) {
+    return (
+      trigger: dismissed.trigger,
+      start: dismissed.start + delta,
+      end: dismissed.end + delta,
+    );
+  }
+  if (range.start < triggerEnd) return null;
+  if (range.start <= dismissed.end) {
+    return (
+      trigger: dismissed.trigger,
+      start: dismissed.start,
+      end: math.max(triggerEnd, dismissed.end + delta),
+    );
+  }
+  return dismissed;
+}
+
 TriggerMatch? findTriggerMatch(
   String text,
   int caret,
@@ -458,7 +490,39 @@ class TriggerMenuController with ControllerNotifications {
     _refresh(force: true);
   }
 
-  TriggerMatch? _match, _dismissed;
+  TriggerMatch? _match;
+  TriggerDismissal? _dismissed;
+  String _dismissedText = '';
+
+  void _dismissAt(TriggerMatch? m, [int? end]) {
+    _dismissed = m == null
+        ? null
+        : (trigger: m.rule.trigger, start: m.start, end: end ?? m.end);
+    _dismissedText = _text;
+  }
+
+  // Follows the dismissed match through the edits since it was dismissed.
+  void _mapDismissed(String text) {
+    final dismissed = _dismissed;
+    if (dismissed == null || text == _dismissedText) return;
+    final before = _dismissedText;
+    var prefix = 0;
+    final shorter = math.min(before.length, text.length);
+    while (prefix < shorter && before[prefix] == text[prefix]) {
+      prefix++;
+    }
+    var suffix = 0;
+    while (suffix < shorter - prefix &&
+        before[before.length - 1 - suffix] == text[text.length - 1 - suffix]) {
+      suffix++;
+    }
+    _dismissed = mapDismissed(dismissed, (
+      start: prefix,
+      end: before.length - suffix,
+    ), text.length - suffix - prefix);
+    _dismissedText = text;
+  }
+
   (int, int, TriggerDefinition, String)? _closedAt;
   TriggerMatch? get match => _match;
 
@@ -475,17 +539,53 @@ class TriggerMenuController with ControllerNotifications {
 
   // A level with no items and no loader gets its results from the owner
   // through [syncOptions], so it has nothing of its own to stop matching.
+  // Once a view binds item or empty parts, the rows it renders decide.
   bool get _external {
     final rule = _match?.rule;
-    return rule != null && rule.items.isEmpty && rule.load == null;
+    return rule != null &&
+        rule.items.isEmpty &&
+        rule.load == null &&
+        (!_rowsBound || _itemParts > 0);
   }
 
-  int _emptyParts = 0;
+  int _emptyParts = 0, _itemParts = 0;
+  bool _rowsBound = false;
+
+  /// Counts a rendered item row, for a trigger whose rows the view renders
+  /// itself. The menu closes once its last row unmounts. Returns the call that
+  /// removes it.
+  void Function() bindItemPart() {
+    _rowsBound = true;
+    _itemParts++;
+    _scheduleVisibility();
+    var bound = true;
+    return () {
+      if (!bound) return;
+      bound = false;
+      _itemParts--;
+      _scheduleVisibility();
+    };
+  }
+
+  // Parts bind and unbind together in one commit, so the list is checked
+  // once they settle: a part that rebinds at once keeps the menu open.
+  bool _visibilityQueued = false;
+  void _scheduleVisibility() {
+    if (_visibilityQueued) return;
+    _visibilityQueued = true;
+    scheduleMicrotask(() {
+      _visibilityQueued = false;
+      if (_disposed) return;
+      if (_syncVisibility(TriggerMenuReason.input)) notifyListeners();
+    });
+  }
+
   bool _visible = false;
 
   /// Counts a rendered empty part, which keeps the menu open with no matches.
   /// Returns the call that removes it.
   void Function() bindEmptyPart() {
+    _rowsBound = true;
     _emptyParts++;
     if (_syncVisibility(TriggerMenuReason.input)) notifyListeners();
     var bound = true;
@@ -493,8 +593,7 @@ class TriggerMenuController with ControllerNotifications {
       if (!bound) return;
       bound = false;
       _emptyParts--;
-      if (_disposed) return;
-      if (_syncVisibility(TriggerMenuReason.input)) notifyListeners();
+      _scheduleVisibility();
     };
   }
 
@@ -584,16 +683,19 @@ class TriggerMenuController with ControllerNotifications {
       _clearLevel();
       next = caret == null ? null : findTriggerMatch(text, caret, rules);
     }
+    _mapDismissed(text);
     final dismissed = _dismissed;
-    if (next == null ||
-        next.start != dismissed?.start ||
-        next.rule != dismissed?.rule)
-      _dismissed = null;
+    // A dismissed match stays closed until an edit removes its trigger.
+    final held =
+        next != null &&
+        dismissed != null &&
+        next.start == dismissed.start &&
+        next.rule.trigger == dismissed.trigger;
     final position = next == null
         ? null
         : (next.start, next.end, next.rule, next.query);
     if (position != _closedAt) _closedAt = null;
-    var m = _dismissed == null && _closedAt == null ? next : null;
+    var m = !held && _closedAt == null ? next : null;
     final old = _match;
     if (!allowOpen && old == null) return;
     if (!allowOpen && (old?.start != m?.start || old?.rule != m?.rule))
@@ -743,7 +845,7 @@ class TriggerMenuController with ControllerNotifications {
     );
     if (inserted) {
       _clearLevel();
-      _dismissed = m;
+      _dismissAt(m, editorSelection?.end);
       _refresh(force: true);
     }
     return inserted;
@@ -785,7 +887,7 @@ class TriggerMenuController with ControllerNotifications {
 
   void dismiss({TriggerMenuReason reason = TriggerMenuReason.escape}) {
     if (!open || !_requestOpen(false, reason) || _ownerOpen == true) return;
-    _dismissed = _match;
+    _dismissAt(_match);
     _clearLevel();
     _refresh(force: true, reason: reason, approved: true);
   }
@@ -889,7 +991,7 @@ class TriggerMenuController with ControllerNotifications {
       _match = TriggerMatch(m.rule, at, at, '');
       _startQuery();
     } else {
-      _dismissed = m;
+      _dismissAt(m, editorSelection?.end);
       _refresh(force: true, reason: TriggerMenuReason.selection);
       if (!tab && item is TriggerOption && item.after == TriggerAfter.submit)
         (onSubmit ?? editorAdapter?.submit)?.call();

@@ -1,3 +1,4 @@
+import 'group_labels.dart';
 import 'dart:async';
 
 import 'controller.dart';
@@ -98,7 +99,8 @@ typedef MenuParts = ({
   PrimitiveSlot<void, MenuContentState> content,
   PrimitiveSlot<void, ({int depth})> viewport,
   PrimitiveSlot<String, MenuItemState> item,
-  PrimitiveSlot<String, ({String id, String labelledBy})> group,
+  PrimitiveSlot<ItemIconProps, ItemIconState> itemIcon,
+  PrimitiveSlot<String, ({String id, String? labelledBy})> group,
   PrimitiveSlot<String, ({String id})> groupLabel,
   PrimitiveSlot<void, ({String role})> separator,
   PrimitiveSlot<String, ({String? keys})> shortcut,
@@ -138,6 +140,9 @@ class MenuApi {
   }
 
   final PrimitiveContext<SdkMenuOptions, bool> _context;
+  late final _groupLabels = BoundGroupLabels(() {
+    if (_context.mounted) _context.notifyListeners();
+  });
   late SdkMenuController _controller;
   void Function()? _detach;
   bool _owned = false;
@@ -146,6 +151,9 @@ class MenuApi {
   SdkMenuOptions get options => _context.options;
   String get id => options.id;
   String itemId(String item) => '$id-item-${Uri.encodeComponent(item)}';
+
+  /// A group's id. A name with spaces still makes one id.
+  String groupId(String group) => '$id-group-${Uri.encodeComponent(group)}';
 
   bool setOpen(bool open) => _context.mounted && _controller.setOpen(open);
 
@@ -282,6 +290,7 @@ final menuPrimitive =
       observedKey: 'open',
       restore: (api, open) => api.setOpen(open),
       agentActions: (_, api) => api._agentActions(),
+      bindings: (api) => {'group-label': api._groupLabels.bind},
       parts: (_, api) => (
         trigger: PrimitiveSlot<MenuTriggerProps, MenuTriggerState>(
           (props) => (
@@ -304,14 +313,20 @@ final menuPrimitive =
           (_) => (depth: api.controller.path.length),
         ),
         item: PrimitiveSlot<String, MenuItemState>(api._item),
-        group: PrimitiveSlot<String, ({String id, String labelledBy})>(
+        itemIcon: PrimitiveSlot<ItemIconProps, ItemIconState>(
+          (icon) => itemIconState('menu-item-icon', icon),
+        ),
+        group: PrimitiveSlot<String, ({String id, String? labelledBy})>(
           (group) => (
-            id: '${api.id}-group-$group',
-            labelledBy: '${api.id}-group-$group-label',
+            id: api.groupId(group),
+            labelledBy: api._groupLabels.labelledBy(
+              group,
+              '${api.groupId(group)}-label',
+            ),
           ),
         ),
         groupLabel: PrimitiveSlot<String, ({String id})>(
-          (group) => (id: '${api.id}-group-$group-label'),
+          (group) => (id: '${api.groupId(group)}-label'),
         ),
         separator: PrimitiveSlot<void, ({String role})>(
           (_) => (role: 'separator'),

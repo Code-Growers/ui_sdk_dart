@@ -60,4 +60,21 @@ void main() {
     expect(agent['close']!([]), isTrue);
     expect(instance.context.state, isFalse);
   });
+
+  test(
+    'a menu radio group whose name has a space is named by one id',
+    () async {
+      final instance = menuPrimitive.create(
+        SdkMenuOptions.declarative(id: 'm', items: items),
+      );
+      addTearDown(instance.dispose);
+      instance.mountPart('group-label').update(const {}, {
+        'group': 'sort order',
+      }, const {});
+      await Future<void>.delayed(Duration.zero);
+      final label = instance.parts.groupLabel.resolve('sort order').id;
+      expect(label, isNot(contains(' ')));
+      expect(instance.parts.group.resolve('sort order').labelledBy, label);
+    },
+  );
 }

@@ -1,3 +1,6 @@
+import 'change_source.dart' show withChangeEvent;
+import 'item_icons.dart';
+import 'group_labels.dart';
 import 'async_options.dart';
 import 'controller.dart';
 import 'dialog.dart';
@@ -94,6 +97,10 @@ class SdkSelectOptions {
 typedef SelectTriggerState = ({
   String id,
   String listId,
+
+  /// The label that names the trigger: its own until parts bind, then only
+  /// while a label part is bound.
+  String? labelledBy,
   bool open,
   bool disabled,
   bool invalid,
@@ -127,14 +134,16 @@ typedef SelectParts = ({
   PrimitiveSlot<void, ({String id, String control})> label,
   PrimitiveSlot<void, SelectTriggerState> trigger,
   PrimitiveSlot<void, SelectValueState> value,
+  PrimitiveSlot<void, ValueIconState> valueIcon,
   PrimitiveSlot<void, ({bool open, String id})> content,
   PrimitiveSlot<void, ({List<SelectOption> rows})> viewport,
   PrimitiveSlot<void, ({String id, String label, bool multiple})> list,
   PrimitiveSlot<void, ({String query, void Function(String) change})> input,
   PrimitiveSlot<String, SelectItemState> item,
   PrimitiveSlot<String, ({String id, String text})> itemText,
+  PrimitiveSlot<ItemIconProps, ItemIconState> itemIcon,
   PrimitiveSlot<String, ({bool selected})> itemIndicator,
-  PrimitiveSlot<String, ({String id, String labelledBy})> group,
+  PrimitiveSlot<String, ({String id, String? labelledBy})> group,
   PrimitiveSlot<String, ({String id})> groupLabel,
   PrimitiveSlot<void, ({String role})> separator,
   PrimitiveSlot<void, ({bool empty})> empty,
@@ -192,6 +201,14 @@ class SelectApi {
   }
 
   final PrimitiveContext<SdkSelectOptions, List<String>> _context;
+  late final _groupLabels = BoundGroupLabels(() {
+    if (_context.mounted) _context.notifyListeners();
+  });
+
+  /// The icons of the items by value, for the value icon.
+  late final icons = ItemIcons(() {
+    if (_context.mounted) _context.notifyListeners();
+  });
   late SelectController _controller;
   void Function()? _detach;
   bool _owned = false;
@@ -203,8 +220,31 @@ class SelectApi {
   String optionId(String value) => '$id-option-${Uri.encodeComponent(value)}';
   bool get disabled => _controller.disabled || _context.formDisabled;
 
-  bool setValue(List<String> values) =>
-      _context.mounted && !disabled && _controller.setValues(values);
+  var _labels = 0, _triggers = 0;
+  PrimitivePartBinding _count(void Function(int delta) change) {
+    void notify() {
+      if (_context.mounted) _context.notifyListeners();
+    }
+
+    change(1);
+    Future.microtask(notify);
+    var bound = true;
+    return (
+      update: (_) {},
+      dispose: () {
+        if (!bound) return;
+        bound = false;
+        change(-1);
+        Future.microtask(notify);
+      },
+    );
+  }
+
+  /// Chooses [values]. The [event] behind the change reaches onValueChange.
+  bool setValue(List<String> values, {Object? event}) =>
+      _context.mounted &&
+      !disabled &&
+      withChangeEvent(event, () => _controller.setValues(values));
 
   /// Restores the default selection when the owning form resets.
   bool reset() => _context.mounted && _controller.reset();
@@ -326,7 +366,7 @@ class SelectApi {
       press: () {
         if (!_context.mounted || itemDisabled) return;
         c.choose(value);
-        if (!c.multiple) c.dismiss(reason: PopupReason.action);
+        if (!c.multiple) c.dismiss(reason: PopupReason.itemPress);
       },
       highlight: () {
         if (_context.mounted && !itemDisabled) c.highlight(value);
@@ -360,6 +400,11 @@ final selectPrimitive =
       agentActions: (_, api) => api.disabled || api.controller.readOnly
           ? const {}
           : api.controller.observationActions(),
+      bindings: (api) => {
+        'group-label': api._groupLabels.bind,
+        'label': (_) => api._count((delta) => api._labels += delta),
+        'trigger': (_) => api._count((delta) => api._triggers += delta),
+      },
       agentItems: (_, api) =>
           api.controller.formOptions.map((option) => option.agentItem),
       parts: (_, api) => (
@@ -377,6 +422,9 @@ final selectPrimitive =
           (_) => (
             id: '${api.id}-trigger',
             listId: api.listId,
+            labelledBy: api._labels > 0 || api._triggers == 0
+                ? '${api.id}-label'
+                : null,
             open: api.controller.isOpen,
             disabled: api.disabled,
             invalid: api.controller.invalid,
@@ -418,7 +466,18 @@ final selectPrimitive =
                 },
               ),
             ),
+        valueIcon: PrimitiveSlot<void, ValueIconState>((_) {
+          final icon = api.icons.selected(api.controller.selectedValues);
+          return (present: icon != null, icon: icon, hidden: true);
+        }),
         item: PrimitiveSlot<String, SelectItemState>(api._item),
+        itemIcon: PrimitiveSlot<ItemIconProps, ItemIconState>(
+          (icon) => itemIconState(
+            'select-item-icon',
+            icon,
+            active: api.controller.active == icon.item,
+          ),
+        ),
         itemText: PrimitiveSlot<String, ({String id, String text})>(
           (value) =>
               (id: '${api.optionId(value)}-text', text: api._item(value).label),
@@ -426,10 +485,13 @@ final selectPrimitive =
         itemIndicator: PrimitiveSlot<String, ({bool selected})>(
           (value) => (selected: api.controller.isSelected(value)),
         ),
-        group: PrimitiveSlot<String, ({String id, String labelledBy})>(
+        group: PrimitiveSlot<String, ({String id, String? labelledBy})>(
           (group) => (
             id: '${api.id}-group-$group',
-            labelledBy: '${api.id}-group-$group-label',
+            labelledBy: api._groupLabels.labelledBy(
+              group,
+              '${api.id}-group-$group-label',
+            ),
           ),
         ),
         groupLabel: PrimitiveSlot<String, ({String id})>(

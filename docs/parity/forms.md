@@ -84,16 +84,9 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 - **history** (1): Dart SdkHistory.undoSource/seek restore synchronously without the agent's allow() permission step (observation.dart), so the pending window and its refusal of a same-control human edit do not exist; undoSource after a human edit succeeds and keeps the human value rather than reporting a failure — "undo/seek preserves a human edit to {same control, another control, no edit} while permission is pending (6 cases)"
 - **history-live** (1): same as history's pending-permission cases: no async permission step in Dart history (observation.dart) — "undo/seek preserves an unfinished human edit with default coalescing: false/true (4 cases)"
-- **otp-input** (1): Dart ValueChange carries no event and OtpController.setValue takes none (controller.dart) — "a controller hands its event to onValueChange"
 - **fieldset-live** (1): not ported and not covered: no Dart test checks agent actions on a toggle group scoped into a disabled toolbar — "an agent can't change a toggle group inside a disabled toolbar"
 - **labels-locale** (1): English half PORTED in test/upstream/label_test.dart; the second half (joining with a locale, 'Apple, Banana y 1 más') has no Dart counterpart: selectValueLabel takes no locale (select.dart, not owned) — "the default count, which is English, joins in English on a page in another language"
 - **toggle** (1): not ported and no Dart test covers the tab stop of a disabled group — "toggle group: in a disabled group, the first toggle claims the tab stop before anything binds"
-- **color-picker** (1): Dart area keys handle arrows only (no Home/End); hue survival through gray is COVERED by color_picker_test 'supported CSS colors normalize with alpha and hue preserved for gray' — "the area's thumb names both channels, and a hue survives a trip to gray"
-- **color-picker** (1): no PageUp/PageDown on Dart color sliders (color_picker_primitive.dart is not owned) — "a controlled value the parent keeps holds the thumbs and the color, as a slider does"
-- **color-picker** (1): not ported; needs PageUp on sliders (color_picker_primitive.dart, not owned) — "an owner that passes back another value at once shows that value"
-- **color-picker** (1): not ported; area End key absent in Dart — "a controlled key step fits the gamut and commits its color before the owner renders"
-- **color-picker** (2): not ported/unverified — "a controlled picker commits a key, a swatch and typed text before its owner renders"; "a swatch outside the gamut is selected once chosen"
-- **color-picker** (1): not ported; area End key absent — "in OKLCH, the value stays inside the gamut and the color moves there once a key commits"
 - **color-picker** (1): not ported; swatch color-name labels ('pink') absent in Dart — "in OKLCH, the hue slider edits the hue"
 - **color-picker** (1): not ported; area End key absent and gamut:false not expressible (gamut is SdkColorSpace) — "with no gamut, the value is any color"
 - **scroll-picker** (16): no scroll-picker component exists in the Dart SDK
@@ -103,12 +96,6 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 - **calendar** (34): not ported/unverified
 - **input-history** (13): createInputHistory has no Dart counterpart in core or either renderer
 - **check-pattern** (62): upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart
-- **reset-disabled** (1): test/upstream/reset_disabled_test.dart skips both variants: setValue on a disabled select still applies / reset keeps the current value (select_primitive.dart, not owned); the reset itself passes — "a disabled select returns to its default on a form reset"
-- **reset-disabled** (1): test/upstream/reset_disabled_test.dart skips both variants: setValue on a disabled combobox still applies / reset keeps the current value (combobox_primitive.dart, not owned); the reset itself passes — "a disabled combobox returns to its default on a form reset"
-- **reset-disabled** (1): test/upstream/reset_disabled_test.dart skips both variants: setValue on a disabled listbox still applies / reset keeps the current value (listbox_primitive.dart, not owned); the reset itself passes — "a disabled listbox returns to its default on a form reset"
-- **controlled-reset** (1): controlled select ignores defaultValue on reset (select_primitive.dart, not owned); skipped in test/upstream/controlled_reset_test.dart — "a controlled select with a default returns to it on a form reset"
-- **controlled-reset** (1): controlled combobox ignores defaultValue on reset (combobox_primitive.dart, not owned); skipped in test/upstream/controlled_reset_test.dart — "a controlled combobox with a default returns to it on a form reset"
-- **controlled-reset** (1): controlled listbox ignores defaultValue on reset (listbox_primitive.dart, not owned); skipped in test/upstream/controlled_reset_test.dart — "a controlled listbox with a default returns to it on a form reset"
 
 ## Per-file tables
 
@@ -258,7 +245,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | ArrowLeft from a selected slot selects the one before it | PORTED | test/upstream/otp_input_test.dart (through OtpController.key) |
 | ArrowLeft from the empty slot at the end selects the last character | PORTED | test/upstream/otp_input_test.dart (through OtpController.key) |
 | a caret at the end of a full code selects its last character | GAP-RENDERER | same native-caret mapping as above (focus onto the last character is covered by 'focus goes after the code...') |
-| a controller hands its event to onValueChange | GAP | Dart ValueChange carries no event and OtpController.setValue takes none (controller.dart) |
+| a controller hands its event to onValueChange | PORTED | up/otp_input_test: `ValueChange.event` carries the event a caller hands to `setValue(..., event:)` (`withChangeEvent`) |
 | accepts characters by preset | PORTED | test/upstream/otp_input_test.dart |
 | tests each character against a custom expression, whatever its flags | PORTED | test/upstream/otp_input_test.dart |
 | drops spaces and dashes from a paste, and ignores one with anything else | PORTED | test/upstream/otp_input_test.dart |
@@ -629,23 +616,23 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 |---|---|---|
 | starts black, written as hex in HSV, and shows its color as a variable | PORTED | test/upstream/color_picker_test.dart |
 | reads any CSS color and writes the format, fitting sRGB first | PORTED | test/upstream/color_picker_test.dart |
-| the area's thumb names both channels, and a hue survives a trip to gray | GAP | Dart area keys handle arrows only (no Home/End); hue survival through gray is COVERED by color_picker_test 'supported CSS colors normalize with alpha and hue preserved for gray' |
+| the area's thumb names both channels, and a hue survives a trip to gray | PORTED | up/color_picker_test: the area takes Home/End on its x channel and PageUp/PageDown on its y channel; the hue survives (the thumb's aria text is renderer work) |
 | a controlled value that comes back as the parts wrote it keeps their color | COVERED | ui_sdk_core/test/color_picker_test.dart 'an echoed color can be vetoed without changing color or committing' (partial: area Home/End not available) |
-| a controlled value the parent keeps holds the thumbs and the color, as a slider does | GAP | no PageUp/PageDown on Dart color sliders (color_picker_primitive.dart is not owned) |
+| a controlled value the parent keeps holds the thumbs and the color, as a slider does | PORTED | up/color_picker_test: sliders take PageUp/PageDown by a tenth of the range |
 | a controlled value previewed before it arrives keeps the hue the parts moved to | N/A | upstream preview() render-phase API has no Dart counterpart |
-| an owner that passes back another value at once shows that value | GAP | not ported; needs PageUp on sliders (color_picker_primitive.dart, not owned) |
-| a controlled key step fits the gamut and commits its color before the owner renders | GAP | not ported; area End key absent in Dart |
-| a controlled picker commits a key, a swatch and typed text before its owner renders | GAP | not ported/unverified |
+| an owner that passes back another value at once shows that value | PORTED | up/color_picker_test |
+| a controlled key step fits the gamut and commits its color before the owner renders | PORTED | up/color_picker_test: `commit` fits a color outside the gamut and commits the fitted color |
+| a controlled picker commits a key, a swatch and typed text before its owner renders | PORTED | up/color_picker_test |
 | sliders step by one, by ten with Shift, and jump to their ends | PORTED | test/upstream/color_picker_test.dart |
 | a slider's track draws its channel, and alpha keeps its transparency | GAP-RENDERER | track gradients are drawn by the renderers; no test |
-| in OKLCH, the value stays inside the gamut and the color moves there once a key commits | GAP | not ported; area End key absent |
+| in OKLCH, the value stays inside the gamut and the color moves there once a key commits | PORTED | up/color_picker_test |
 | in OKLCH, the hue slider edits the hue | GAP | not ported; swatch color-name labels ('pink') absent in Dart |
 | with no gamut, the value is any color | GAP | not ported; area End key absent and gamut:false not expressible (gamut is SdkColorSpace) |
 | the input reads a color on commit, and text that isn't one goes back | PORTED | test/upstream/color_picker_test.dart |
 | a channel input edits one channel in its own units | COVERED | ui_sdk_core/test/color_picker_primitive_test.dart 'a color picker drags, steps, types and picks swatches' |
 | a swatch is selected by the color it shows, whatever it's written in | PORTED | test/upstream/color_picker_test.dart |
 | a swatch writes its color variable only when the value is a color | GAP-RENDERER | CSS variable style is Jaspr renderer output; untested |
-| a swatch outside the gamut is selected once chosen | GAP | not ported/unverified |
+| a swatch outside the gamut is selected once chosen | PORTED | up/color_picker_test: swatches compare in the gamut, as upstream |
 | a canceled change leaves the value and the parts as they were | PORTED | test/upstream/color_picker_test.dart |
 | disabled and read-only pickers don't change | PORTED | test/upstream/color_picker_test.dart |
 | a drag on the area or a slider stops once the picker turns read-only | GAP-RENDERER | pointer drag is renderer work; core drag() honors _locked but no test |
@@ -906,20 +893,20 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| a disabled select returns to its default on a form reset | GAP | test/upstream/reset_disabled_test.dart skips both variants: setValue on a disabled select still applies / reset keeps the current value (select_primitive.dart, not owned); the reset itself passes |
-| a disabled combobox returns to its default on a form reset | GAP | test/upstream/reset_disabled_test.dart skips both variants: setValue on a disabled combobox still applies / reset keeps the current value (combobox_primitive.dart, not owned); the reset itself passes |
-| a disabled listbox returns to its default on a form reset | GAP | test/upstream/reset_disabled_test.dart skips both variants: setValue on a disabled listbox still applies / reset keeps the current value (listbox_primitive.dart, not owned); the reset itself passes |
+| a disabled select returns to its default on a form reset | PORTED | test/upstream/reset_disabled_test.dart |
+| a disabled combobox returns to its default on a form reset | PORTED | test/upstream/reset_disabled_test.dart |
+| a disabled listbox returns to its default on a form reset | PORTED | test/upstream/reset_disabled_test.dart |
 
 ### controlled-reset
 
 | case | class | citation / reason |
 |---|---|---|
 | a controlled select with no default keeps its value on a form reset | PORTED | test/upstream/controlled_reset_test.dart |
-| a controlled select with a default returns to it on a form reset | GAP | controlled select ignores defaultValue on reset (select_primitive.dart, not owned); skipped in test/upstream/controlled_reset_test.dart |
+| a controlled select with a default returns to it on a form reset | PORTED | test/upstream/controlled_reset_test.dart |
 | a controlled combobox with no default keeps its value on a form reset | PORTED | test/upstream/controlled_reset_test.dart |
-| a controlled combobox with a default returns to it on a form reset | GAP | controlled combobox ignores defaultValue on reset (combobox_primitive.dart, not owned); skipped in test/upstream/controlled_reset_test.dart |
+| a controlled combobox with a default returns to it on a form reset | PORTED | test/upstream/controlled_reset_test.dart |
 | a controlled listbox with no default keeps its value on a form reset | PORTED | test/upstream/controlled_reset_test.dart |
-| a controlled listbox with a default returns to it on a form reset | GAP | controlled listbox ignores defaultValue on reset (listbox_primitive.dart, not owned); skipped in test/upstream/controlled_reset_test.dart |
+| a controlled listbox with a default returns to it on a form reset | PORTED | test/upstream/controlled_reset_test.dart |
 | a controlled radioGroup with no default keeps its value on a form reset | PORTED | test/upstream/controlled_reset_test.dart |
 | a controlled radioGroup with a default returns to it on a form reset | PORTED | test/upstream/controlled_reset_test.dart |
 | a controlled slider with no default keeps its value on a form reset | PORTED | test/upstream/controlled_reset_test.dart |

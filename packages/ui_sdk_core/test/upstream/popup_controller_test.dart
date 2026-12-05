@@ -64,10 +64,6 @@ void main() {
           SuggestionReason.imperative,
         ]);
       },
-      skip:
-          'GAP: a controlled combobox closed only by syncOpen(false) reverts '
-          'its text with SuggestionReason.dismiss, not imperative '
-          '(combobox.dart _settleDismiss, outside the popups family)',
     );
   });
 

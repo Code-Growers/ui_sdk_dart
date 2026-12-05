@@ -30,9 +30,12 @@ mixin MountedFieldsets {
 }
 
 class ValueChange<T, R> {
-  ValueChange(this.value, this.reason);
+  ValueChange(this.value, this.reason) : event = currentChangeEvent;
   final T value;
   final R reason;
+
+  /// The renderer event behind the change, when one was handed to it.
+  final Object? event;
   bool _cancelled = false;
   bool get cancelled => _cancelled;
   void cancel() => _cancelled = true;

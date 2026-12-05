@@ -336,11 +336,11 @@ class PopoverController<P, R> extends DialogController<P, R> {
     }
   }
 
-  @override
   /// Whether a trigger press takes over a popup opened from code. Tooltips and
   /// hover cards close on a press instead.
   bool get pressTakesOver => true;
 
+  @override
   void pressFrom(Object trigger, {P? payload, bool shortcut = false}) {
     final previous = _activeTrigger;
     final reason = shortcut ? PopupReason.shortcut : PopupReason.triggerPress;
@@ -487,10 +487,20 @@ class PopupHoverBridge {
   final Duration restTimeout;
   Timer? _timer;
   PointerPosition? _origin, _last;
+  AnchorBox? _trigger;
   bool get active => _origin != null;
-  void start(PointerPosition origin, [void Function()? onRest]) {
+
+  /// Starts at the point the pointer left. With the [trigger]'s box, the
+  /// pointer may cross anywhere on or between the trigger and the popup, so
+  /// it can leave the trigger by any edge, even sideways.
+  void start(
+    PointerPosition origin, [
+    void Function()? onRest,
+    AnchorBox? trigger,
+  ]) {
     stop();
     _origin = _last = origin;
+    _trigger = trigger;
     if (onRest != null) _arm(onRest);
   }
 
@@ -510,6 +520,15 @@ class PopupHoverBridge {
   }) {
     final origin = _origin, last = _last;
     if (origin == null || last == null) return false;
+    if (_trigger case final trigger?) {
+      if (!popupBridgeBetween(trigger, target)(point.x, point.y)) {
+        stop();
+        return false;
+      }
+      _last = point;
+      _arm(onRest);
+      return true;
+    }
     final near = horizontal
         ? (target.x >= origin.x ? target.x : target.x + target.width)
         : (target.y >= origin.y ? target.y : target.y + target.height);
@@ -537,5 +556,50 @@ class PopupHoverBridge {
   void stop() {
     _timer?.cancel();
     _origin = _last = null;
+    _trigger = null;
   }
+}
+
+/// The area a pointer may cross between a [trigger] and its [popup]: on either,
+/// or anywhere between them, as the convex hull of both boxes grown by
+/// [padding]. Returns a test for points.
+bool Function(double x, double y) popupBridgeBetween(
+  AnchorBox trigger,
+  AnchorBox popup, {
+  double padding = 4,
+}) {
+  final corners = [
+    for (final box in [trigger, popup]) ...[
+      (x: box.x - padding, y: box.y - padding),
+      (x: box.x + box.width + padding, y: box.y - padding),
+      (x: box.x + box.width + padding, y: box.y + box.height + padding),
+      (x: box.x - padding, y: box.y + box.height + padding),
+    ],
+  ];
+  double cross(PointerPosition a, PointerPosition b, PointerPosition c) =>
+      (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  List<PointerPosition> half(Iterable<PointerPosition> points) {
+    final chain = <PointerPosition>[];
+    for (final point in points) {
+      while (chain.length >= 2 &&
+          cross(chain[chain.length - 2], chain.last, point) <= 0) {
+        chain.removeLast();
+      }
+      chain.add(point);
+    }
+    chain.removeLast();
+    return chain;
+  }
+
+  final sorted = [...corners]
+    ..sort((a, b) => a.x != b.x ? a.x.compareTo(b.x) : a.y.compareTo(b.y));
+  final hull = [...half(sorted), ...half(sorted.reversed)];
+  return (x, y) {
+    for (var i = 0; i < hull.length; i++) {
+      final from = hull[i], to = hull[(i + 1) % hull.length];
+      if ((to.x - from.x) * (y - from.y) - (to.y - from.y) * (x - from.x) < 0)
+        return false;
+    }
+    return true;
+  };
 }

@@ -37,6 +37,8 @@ export 'src/token_input.dart';
 export "src/timeline.dart";
 export 'src/avatar.dart';
 export 'src/primitive.dart';
+export 'src/item_icons.dart';
+export 'src/popup_presets.dart';
 export 'src/toggle_primitive.dart';
 export 'src/collapsible.dart';
 export 'src/text_match.dart';

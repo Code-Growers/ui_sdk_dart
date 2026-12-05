@@ -272,11 +272,13 @@ class ColorPickerController with ControllerNotifications {
   late PickerColor _color;
   PickerColor get color => _color;
   String get value => serialize(color);
+  /// Whether [text] is the same swatch: it looks alike once both colors are
+  /// shown in the gamut, whatever it's written in.
   bool matches(String text) {
     final other = SdkColor.parse(text);
     return other != null &&
-        other.alpha == color.alpha &&
-        other.distance(color.cssColor) < 0.00001;
+        (other.alpha - color.alpha).abs() < 0.005 &&
+        other.toGamut(gamut).distance(color.cssColor.toGamut(gamut)) < 0.002;
   }
 
   String serialize(PickerColor value) {
@@ -293,8 +295,20 @@ class ColorPickerController with ControllerNotifications {
     _accepted = null;
   }
 
+  /// Ends an interaction: a color outside the gamut fits it, and the color
+  /// commits if it changed.
   void commit(ColorReason reason) {
-    if (_changed) onCommit?.call(_accepted!, reason);
+    if (_changed) {
+      var held = _accepted!;
+      if (!held.cssColor.inGamut(gamut)) {
+        held = PickerColor.fromCss(
+          held.cssColor.toGamut(gamut),
+          fallbackHue: held.hue,
+        );
+        if (!controlled) sync(held);
+      }
+      onCommit?.call(held, reason);
+    }
     begin();
   }
 

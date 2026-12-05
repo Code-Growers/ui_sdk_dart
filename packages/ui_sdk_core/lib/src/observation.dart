@@ -2,7 +2,13 @@ import 'observed_value.dart';
 import 'dart:async';
 import 'change_source.dart';
 export 'change_source.dart'
-    show ChangeSource, currentChangeSource, withChangeSource;
+    show
+        ChangeSource,
+        currentChangeSource,
+        withChangeSource,
+        currentChangeEvent,
+        withChangeEvent;
+import 'primitive_schema.dart' show primitiveSchemas;
 import 'controller.dart';
 import 'text_match.dart';
 
@@ -172,12 +178,54 @@ enum AgentStatus {
   confirmationRequired,
   refused,
   confirmationTimedOut,
+
+  /// A step's value is not of the kind its option takes. Nothing changed.
+  invalidArgument,
+
+  /// The control is behind an open modal popup. Nothing changed.
+  covered,
 }
 
 class AgentResult {
-  const AgentResult(this.status, this.completed);
+  const AgentResult(this.status, this.completed, {this.message});
   final AgentStatus status;
   final int completed;
+
+  /// What went wrong, for a step whose value its option doesn't take.
+  final String? message;
+}
+
+/// Reads a `set<Key>` step's value as the kind its option takes: text with a
+/// number in it for a number option. Returns the arguments to use, or a
+/// message when the value isn't of that kind.
+(List<Object?>?, String?) _typedArguments(String component, AgentStep step) {
+  final action = step.action, args = step.arguments;
+  if (!action.startsWith('set') || action.length < 4 || args.length != 1)
+    return (args, null);
+  final key = action[3].toLowerCase() + action.substring(4);
+  final kind = primitiveSchemas[component]?.options[key]?.kind;
+  final value = args.single;
+  String quoted(Object? value) => value is String ? '"$value"' : '$value';
+  switch (kind) {
+    case 'boolean' when value is! bool:
+      return (null, '$action takes true or false, not ${quoted(value)}');
+    // Dart callers may pass a check state value itself.
+    case 'checked'
+        when value is! bool && value is! Enum && value != 'indeterminate':
+      return (
+        null,
+        '$action takes true, false or "indeterminate", not ${quoted(value)}',
+      );
+    case 'number' when value is String:
+      final number = num.tryParse(value.trim());
+      if (number == null)
+        return (null, '$action takes a number, not ${quoted(value)}');
+      return ([number], null);
+    // Null clears an optional number, like a rating's.
+    case 'number' when value != null && value is! num:
+      return (null, '$action takes a number, not ${quoted(value)}');
+  }
+  return (args, null);
 }
 
 /// A live position comparable with others of the same type in the same tree.
@@ -289,6 +337,7 @@ class ObservationRegistry {
     Iterable<AgentItem>? Function()? renderedItems,
     int? dataPreviewLimit,
     bool Function(String key, Object? expected, Object? value)? restore,
+    bool Function()? inert,
   }) {
     if (dataPreviewLimit != null && dataPreviewLimit < 0)
       throw RangeError.value(dataPreviewLimit, 'dataPreviewLimit');
@@ -315,7 +364,7 @@ class ObservationRegistry {
       items,
       renderedItems,
       dataPreviewLimit,
-    );
+    ).._inert = inert;
     _entries[ref] = control;
     return control;
   }
@@ -404,8 +453,32 @@ class ObservationRegistry {
 
   /// Executes in order and reports how many steps ran before a refusal.
   /// Resolution and availability are checked again after an asynchronous decision.
+  ///
+  /// Calls run one at a time, in the order they were made. While a step waits
+  /// on [allow], like a confirm the person must answer, another call can't
+  /// run, so an agent can't answer that confirm itself.
   Future<AgentResult> act(
     Iterable<AgentStep> steps, {
+    FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
+  }) {
+    final list = steps.toList();
+    final previous = _running;
+    // With nothing running, the first step starts at once.
+    final next = previous == null
+        ? _act(list, allow: allow)
+        : previous.then((_) => _act(list, allow: allow));
+    late final Future<void> done;
+    done = next.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
+      if (identical(_running, done)) _running = null;
+    });
+    _running = done;
+    return next;
+  }
+
+  Future<void>? _running;
+
+  Future<AgentResult> _act(
+    List<AgentStep> steps, {
     FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
   }) async {
     var completed = 0;
@@ -429,9 +502,10 @@ class ObservationRegistry {
         if (!paths.contains(reveal))
           return AgentResult(AgentStatus.unavailable, completed);
       }
+      _stepMessage = null;
       final status = await _perform(step, allow: allow);
       if (status != AgentStatus.completed)
-        return AgentResult(status, completed);
+        return AgentResult(status, completed, message: _stepMessage);
       completed++;
     }
     return AgentResult(AgentStatus.completed, completed);
@@ -454,6 +528,8 @@ class ObservationRegistry {
     return able.isEmpty ? near : able;
   }
 
+  String? _stepMessage;
+
   Future<AgentStatus> _perform(
     AgentStep step, {
     FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
@@ -467,6 +543,19 @@ class ObservationRegistry {
     if (expectation) return control._expect(step.arguments);
     if (!control._methods.containsKey(step.action))
       return AgentStatus.unavailable;
+    if (control._inert?.call() == true) {
+      _stepMessage =
+          '${control.label ?? control.component} (${control.ref}) is behind '
+          'what is open. Finish that or close it first.';
+      return AgentStatus.covered;
+    }
+    final (typed, problem) = _typedArguments(control.component, step);
+    if (typed == null) {
+      _stepMessage = problem;
+      return AgentStatus.invalidArgument;
+    }
+    if (!identical(typed, step.arguments))
+      step = AgentStep(step.ref, step.action, typed);
     if (control.component == 'command' &&
         step.action == 'run' &&
         control._items != null) {
@@ -550,6 +639,9 @@ class ObservedControl {
   );
   final ObservationRegistry _registry;
   final String ref, component;
+
+  /// Whether an open modal popup covers the control, so a step can't reach it.
+  bool Function()? _inert;
   final String? _label;
   final String? Function()? _resolveLabel, _resolvePlaceholder, _resolveRow;
   final ObservationPosition? Function()? _resolvePosition;

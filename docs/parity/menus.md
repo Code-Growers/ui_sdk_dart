@@ -177,7 +177,7 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 | an edit that isn't the user's never opens the menu | PORTED | trigger-menu_test.dart |
 | a caret move into a match doesn't open it, and one out of it closes | PORTED | trigger-menu_test.dart (with new `TriggerMenuReason.caretMove`) |
 | closing empties the query, and reports only the queries typed while open | PORTED | trigger-menu_test.dart |
-| a query that stops matching closes the menu, and Backspace reopens it | GAP | Checked directly: after `@alx` the Dart menu stays open with 0 items, and the Jaspr renderer shows its "No suggestions" empty row. Upstream closes when nothing matches, unless an authored `empty` part is mounted. Backspace brings the items back in both. |
+| a query that stops matching closes the menu, and Backspace reopens it | PORTED | up/trigger_menu_test: the menu closes when nothing matches unless it is loading, failed, or an empty part is bound |
 | choosing replaces the trigger and the query, and reports the value | PORTED | trigger-menu_test.dart |
 | preventDefault skips the insertion | PORTED | trigger-menu_test.dart |
 | an editor that takes tokens gets one, pending while onSelect's Promise runs | PORTED | trigger-menu_test.dart |
@@ -196,10 +196,10 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 ### trigger-menu-parts-unbind.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
-| an empty part that unmounts stops holding the menu open | GAP | Depends on authored `empty`/`item` parts binding and unbinding. Dart `PrimitiveSlot` has no bind/unbind tracking, and the trigger menu keeps its built-in empty state open (see trigger-menu GAP). Fixing it needs part-binding support in primitive.dart (not owned). |
-| the menu closes when its last row unmounts | GAP | Same: rows are data, not mounted parts. |
-| an empty part that rebinds in the same commit keeps the menu open | GAP | Same |
-| an empty part that mounts as the last row unmounts keeps the menu open | GAP | Same |
+| an empty part that unmounts stops holding the menu open | PORTED | up/trigger_menu_parts_unbind_test: the primitive binds `empty` and `item` parts to `bindEmptyPart`/`bindItemPart`, checked once the parts settle |
+| the menu closes when its last row unmounts | PORTED | up/trigger_menu_parts_unbind_test: the primitive binds `empty` and `item` parts to `bindEmptyPart`/`bindItemPart`, checked once the parts settle |
+| an empty part that rebinds in the same commit keeps the menu open | PORTED | up/trigger_menu_parts_unbind_test: the primitive binds `empty` and `item` parts to `bindEmptyPart`/`bindItemPart`, checked once the parts settle |
+| an empty part that mounts as the last row unmounts keeps the menu open | PORTED | up/trigger_menu_parts_unbind_test: the primitive binds `empty` and `item` parts to `bindEmptyPart`/`bindItemPart`, checked once the parts settle |
 
 ### shortcuts.test.ts
 | Case | Class | Citation / reason |
@@ -343,9 +343,9 @@ All 5 cases N/A (parts that bind together write the store once, a microtask late
 |---|---|---|---|---|---|---|
 | Menu family + typeahead | 33 | 5 | 12 | 4 | 8 | 62 |
 | Menubar, navigation menu, link triggers, tab stop | 17 | 4 | 7 | 0 | 11 | 39 |
-| Trigger menu, shortcuts | 33 | 5 | 4 | 5 | 9 | 56 |
+| Trigger menu, shortcuts | 38 | 5 | 4 | 0 | 9 | 56 |
 | Toolbar, roving, tabs, shared keys | 40 | 3 | 9 | 0 | 8 | 60 |
-| **Total** | **123** | **17** | **32** | **9** | **36** | **217** |
+| **Total** | **128** | **17** | **32** | **4** | **36** | **217** |
 
 ## Lib changes (all in owned files)
 

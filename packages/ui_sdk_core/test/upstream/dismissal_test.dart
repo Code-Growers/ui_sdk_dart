@@ -7,10 +7,6 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 /// shared `createDismissal` helper; Dart keeps that policy inside each
 /// controller's close path, so these run it through DialogController and the
 /// other dismissable controllers.
-const _focusLeaves =
-    'GAP: Dart reports focus-out/window-blur refusals to '
-    'onDismissAttempt; upstream refuses them silently';
-
 void main() {
   group('createDismissal', () {
     test('allows every close while dismissible', () {
@@ -197,7 +193,6 @@ void main() {
         expect(c.isOpen, isFalse);
         expect(changes, [PopupReason.imperative]);
       },
-      skip: '$_focusLeaves (select.dart, not owned)',
     );
 
     test('left out, dismissals close it as before', () {
@@ -265,7 +260,6 @@ void main() {
           expect(c.isOpen, isFalse);
           expect(changes, [SuggestionReason.imperative]);
         },
-        skip: '$_focusLeaves (combobox.dart, not owned)',
       );
 
       test('left out, dismissals close it as before', () {
@@ -301,7 +295,6 @@ void main() {
         expect(c.isOpen, isFalse);
         expect(changes, [DatePopupReason.imperative]);
       },
-      skip: '$_focusLeaves (date_picker.dart, not owned)',
     );
 
     test('left out, dismissals close it as before', () {

@@ -130,7 +130,7 @@ void main() {
     expect(await setChecked('indeterminate'), AgentStatus.completed);
     expect(controller.value, CheckState.mixed);
     expect(registry.snapshot().single.state, {'checked': 'indeterminate'});
-    expect(await setChecked('false'), AgentStatus.refused);
+    expect(await setChecked('false'), AgentStatus.invalidArgument);
     expect(controller.value, CheckState.mixed);
     expect(await setChecked(true), AgentStatus.completed);
     expect(registry.snapshot().single.state, {'checked': true});

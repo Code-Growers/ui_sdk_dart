@@ -129,10 +129,13 @@ void main() {
       final pending = registry.act([step], allow: (_, __) => true);
       await tester.pump();
       expect(sources, [ChangeSource.agent]);
-      expect((await registry.act([step])).status, AgentStatus.unavailable);
+      // Calls run one at a time, so a second press waits for the first.
+      final next = registry.act([step]);
       gate.complete();
       expect((await pending).status, AgentStatus.completed);
       await tester.pump();
+      expect((await next).status, AgentStatus.confirmationRequired);
+      expect(sources, [ChangeSource.agent]);
     },
   );
 

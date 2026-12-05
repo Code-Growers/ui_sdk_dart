@@ -106,7 +106,7 @@ typedef CommandParts = ({
   PrimitiveSlot<void, ({String id, String label, int count})> list,
   PrimitiveSlot<String, CommandItemState> item,
   PrimitiveSlot<String, ({String id, String text})> itemText,
-  PrimitiveSlot<String, ({bool active})> itemIcon,
+  PrimitiveSlot<ItemIconProps, ItemIconState> itemIcon,
   PrimitiveSlot<String, ({String id, String labelledBy})> group,
   PrimitiveSlot<String, ({String id})> groupLabel,
   PrimitiveSlot<void, ({String role})> separator,
@@ -313,7 +313,11 @@ final commandPrimitive =
               (id: '${api.itemId(value)}-text', text: api._item(value).label),
         ),
         itemIcon: PrimitiveSlot(
-          (value) => (active: api.controller.active == value),
+          (icon) => itemIconState(
+            'command-item-icon',
+            icon,
+            active: api.controller.active == icon.item,
+          ),
         ),
         group: PrimitiveSlot(
           (group) => (

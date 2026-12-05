@@ -1,3 +1,4 @@
+import 'group_labels.dart';
 import 'dart:async';
 
 import 'controller.dart';
@@ -104,7 +105,7 @@ typedef ListboxParts = ({
   PrimitiveSlot<ListboxItemProps, ListboxItemState> item,
   PrimitiveSlot<String, ({bool selected})> itemIndicator,
   PrimitiveSlot<String, ({bool selected})> itemIcon,
-  PrimitiveSlot<String, ({String id, String labelledBy})> group,
+  PrimitiveSlot<String, ({String id, String? labelledBy})> group,
   PrimitiveSlot<String, ({String id})> groupLabel,
   PrimitiveSlot<void, ({bool horizontal})> separator,
   PrimitiveSlot<void, ListboxFormState> formInput,
@@ -147,6 +148,9 @@ class ListboxApi {
   }
 
   final PrimitiveContext<SdkListboxOptions, List<String>> _context;
+  late final _groupLabels = BoundGroupLabels(() {
+    if (_context.mounted) _context.notifyListeners();
+  });
   late ListboxController _controller;
   void Function()? _detach;
   final _registered = <_Registered>[];
@@ -390,7 +394,10 @@ final listboxPrimitive =
       agentActions: (_, api) => api.disabled || api.controller.readOnly
           ? const {}
           : api.controller.observationActions(),
-      bindings: (api) => {'item': api._bindItem},
+      bindings: (api) => {
+        'item': api._bindItem,
+        'group-label': api._groupLabels.bind,
+      },
       parts: (_, api) => (
         root: PrimitiveSlot<void, ListboxRootState>((_) => api._root()),
         item: PrimitiveSlot<ListboxItemProps, ListboxItemState>(api._item),
@@ -400,8 +407,11 @@ final listboxPrimitive =
         itemIcon: PrimitiveSlot<String, ({bool selected})>(
           (value) => (selected: api.controller.value.contains(value)),
         ),
-        group: PrimitiveSlot<String, ({String id, String labelledBy})>(
-          (id) => (id: id, labelledBy: '$id-label'),
+        group: PrimitiveSlot<String, ({String id, String? labelledBy})>(
+          (id) => (
+            id: id,
+            labelledBy: api._groupLabels.labelledBy(id, '$id-label'),
+          ),
         ),
         groupLabel: PrimitiveSlot<String, ({String id})>(
           (group) => (id: '$group-label'),

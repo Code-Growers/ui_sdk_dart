@@ -1,3 +1,5 @@
+import 'item_icons.dart';
+import 'group_labels.dart';
 import 'async_options.dart';
 import 'combobox.dart';
 import 'controller.dart';
@@ -234,14 +236,16 @@ typedef ComboboxParts = ({
   PrimitiveSlot<void, ({String id, String label, bool multiple})> list,
   PrimitiveSlot<String, SuggestionsItemState> item,
   PrimitiveSlot<String, ({String id, String text})> itemText,
+  PrimitiveSlot<ItemIconProps, ItemIconState> itemIcon,
   PrimitiveSlot<String, ({bool selected})> itemIndicator,
-  PrimitiveSlot<String, ({String id, String labelledBy})> group,
+  PrimitiveSlot<String, ({String id, String? labelledBy})> group,
   PrimitiveSlot<String, ({String id})> groupLabel,
   PrimitiveSlot<void, ({String role})> separator,
   PrimitiveSlot<void, ({bool empty})> empty,
   PrimitiveSlot<void, _Status> status,
   PrimitiveSlot<void, ({bool hidden, void Function() press})> clear,
   PrimitiveSlot<void, ({List<SelectOption> selected, String text})> value,
+  PrimitiveSlot<void, ValueIconState> valueIcon,
   PrimitiveSlot<void, ({bool open})> arrow,
   PrimitiveSlot<void, SuggestionsFormState> formInput,
   PrimitiveSlot<void, SuggestionsFormState> valueInput,
@@ -258,8 +262,8 @@ typedef AutocompleteParts = ({
   PrimitiveSlot<void, ({String id, String label, bool multiple})> list,
   PrimitiveSlot<String, SuggestionsItemState> item,
   PrimitiveSlot<String, ({String id, String text})> itemText,
-  PrimitiveSlot<String, ({bool active})> itemIcon,
-  PrimitiveSlot<String, ({String id, String labelledBy})> group,
+  PrimitiveSlot<ItemIconProps, ItemIconState> itemIcon,
+  PrimitiveSlot<String, ({String id, String? labelledBy})> group,
   PrimitiveSlot<String, ({String id})> groupLabel,
   PrimitiveSlot<void, ({String role})> separator,
   PrimitiveSlot<void, ({bool empty})> empty,
@@ -295,6 +299,14 @@ abstract class SuggestionsApi<O, S, C extends SuggestionsController> {
   }
 
   final PrimitiveContext<O, S> _context;
+  late final _groupLabels = BoundGroupLabels(() {
+    if (_context.mounted) _context.notifyListeners();
+  });
+
+  /// The icons of the items by value, for the value icon.
+  late final icons = ItemIcons(() {
+    if (_context.mounted) _context.notifyListeners();
+  });
   late C _controller;
   void Function()? _detach;
   bool _owned = false;
@@ -424,8 +436,10 @@ abstract class SuggestionsApi<O, S, C extends SuggestionsController> {
       (id: listId, label: label, multiple: _controller.multiple);
   ({String id, String text}) _itemText(String value) =>
       (id: '${optionId(value)}-text', text: _item(value).label);
-  ({String id, String labelledBy}) _group(String group) =>
-      (id: '$id-group-$group', labelledBy: '$id-group-$group-label');
+  ({String id, String? labelledBy}) _group(String group) => (
+    id: '$id-group-$group',
+    labelledBy: _groupLabels.labelledBy(group, '$id-group-$group-label'),
+  );
   ({String id}) _groupLabel(String group) => (id: '$id-group-$group-label');
   ({bool empty}) _empty() =>
       (empty: _controller.isOpen && _controller.listRows.isEmpty);
@@ -628,6 +642,7 @@ final comboboxPrimitive =
       restore: (api, value) => api.setValue(value),
       agentActions: (_, api) => api._agentActions(),
       agentItems: (_, api) => api._controller.agentItems,
+      bindings: (api) => {'group-label': api._groupLabels.bind},
       parts: (_, api) => (
         root: PrimitiveSlot<void, ({bool open, bool disabled, bool multiple})>(
           (_) => (
@@ -645,6 +660,13 @@ final comboboxPrimitive =
         list: PrimitiveSlot((_) => api._list()),
         item: PrimitiveSlot(api._item),
         itemText: PrimitiveSlot(api._itemText),
+        itemIcon: PrimitiveSlot(
+          (icon) => itemIconState(
+            'combobox-item-icon',
+            icon,
+            active: api.controller.active == icon.item,
+          ),
+        ),
         itemIndicator: PrimitiveSlot(
           (value) => (selected: api.controller.selected.contains(value)),
         ),
@@ -660,6 +682,10 @@ final comboboxPrimitive =
             text: api.controller.selectedOptions.map((o) => o.label).join(', '),
           ),
         ),
+        valueIcon: PrimitiveSlot((_) {
+          final icon = api.icons.selected(api.controller.selected);
+          return (present: icon != null, icon: icon, hidden: true);
+        }),
         arrow: PrimitiveSlot((_) => (open: api.controller.isOpen)),
         formInput: PrimitiveSlot((_) => api._form()),
         valueInput: PrimitiveSlot((_) => api._form()),
@@ -682,6 +708,7 @@ final autocompletePrimitive =
       restore: (api, value) => api.setValue(value),
       agentActions: (_, api) => api._agentActions(),
       agentItems: (_, api) => api._controller.agentItems,
+      bindings: (api) => {'group-label': api._groupLabels.bind},
       parts: (_, api) => (
         label: PrimitiveSlot((_) => api._label()),
         input: PrimitiveSlot((_) => api._input()),
@@ -694,7 +721,11 @@ final autocompletePrimitive =
         item: PrimitiveSlot(api._item),
         itemText: PrimitiveSlot(api._itemText),
         itemIcon: PrimitiveSlot(
-          (value) => (active: api.controller.active == value),
+          (icon) => itemIconState(
+            'autocomplete-item-icon',
+            icon,
+            active: api.controller.active == icon.item,
+          ),
         ),
         group: PrimitiveSlot(api._group),
         groupLabel: PrimitiveSlot(api._groupLabel),

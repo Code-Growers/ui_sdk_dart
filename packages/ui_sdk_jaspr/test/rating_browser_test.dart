@@ -84,19 +84,24 @@ void main() {
     ])).status;
     expect(await setScore(2 / 3), AgentStatus.completed);
     expect(await setScore(2 / 3), AgentStatus.completed);
+    // A value off the scale is refused; one that isn't a number at all is
+    // not of the option's kind. Text with a number in it is read as the
+    // number, as upstream does.
+    expect(await setScore(0.5), AgentStatus.refused);
     for (final invalid in [
-      0.5,
-      '2',
       true,
       [1],
+      'two',
     ]) {
-      expect(await setScore(invalid), AgentStatus.refused);
+      expect(await setScore(invalid), AgentStatus.invalidArgument);
     }
     await pumpEventQueue();
     final owner =
         web.document.getElementById('rating-form') as web.HTMLFormElement;
     expect((web.FormData(owner).get('score') as JSString).toDart, '0.6667');
     expect(registry.snapshot().single.state, {'value': .6667});
+    expect(await setScore('2'), AgentStatus.completed);
+    expect(registry.snapshot().single.state, {'value': 2});
     expect(await setScore(2), AgentStatus.completed);
     expect(await setScore(null), AgentStatus.completed);
   });

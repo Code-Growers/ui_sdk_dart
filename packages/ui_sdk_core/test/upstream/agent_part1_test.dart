@@ -170,6 +170,105 @@ void main() {
     );
 
     test(
+      "a step whose value the option's kind doesn't take fails and changes nothing",
+      () async {
+        final instance = checkboxPrimitive.create(
+          const SdkCheckboxOptions.declarative(),
+          observer: registry,
+          label: 'Accept the terms',
+        );
+        addTearDown(instance.dispose);
+        final before = instance.context.state;
+        final outcome = await registry.act([
+          AgentStep('Accept the terms', 'setChecked', ['not-a-boolean']),
+        ]);
+        expect(outcome.status, AgentStatus.invalidArgument);
+        expect(
+          outcome.message,
+          contains('takes true, false or "indeterminate", not "not-a-boolean"'),
+        );
+        expect(instance.context.state, before);
+      },
+    );
+
+    test(
+      "acts run one at a time, so one can't answer the confirm another waits on",
+      () async {
+        final answer = Completer<bool>();
+        final first = checkboxPrimitive.create(
+          const SdkCheckboxOptions.declarative(),
+          observer: registry,
+          label: 'Accept the terms',
+        );
+        final second = checkboxPrimitive.create(
+          const SdkCheckboxOptions.declarative(),
+          observer: registry,
+          label: 'Send a weekly digest',
+        );
+        addTearDown(first.dispose);
+        addTearDown(second.dispose);
+        final waiting = registry.act([
+          AgentStep('Accept the terms', 'setChecked', [true]),
+        ], allow: (_, __) => answer.future);
+        final next = registry.act([
+          AgentStep('Send a weekly digest', 'setChecked', [true]),
+        ], allow: (_, __) => true);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(second.context.state, isFalse);
+        answer.complete(true);
+        expect((await waiting).status, AgentStatus.completed);
+        expect((await next).status, AgentStatus.completed);
+        expect([first.context.state, second.context.state], [true, true]);
+      },
+    );
+
+    test(
+      'a step on what an open modal covers is refused, with what is open',
+      () async {
+        var checked = false;
+        registry.attach(
+          'checkbox',
+          label: 'Accept the terms',
+          inert: () => true,
+          read: () => {'checked': checked},
+          actions: () => {
+            'setChecked': (args) {
+              checked = args.single == true;
+              return true;
+            },
+          },
+        );
+        final outcome = await registry.act([
+          AgentStep('Accept the terms', 'setChecked', [true]),
+        ]);
+        expect(outcome.status, AgentStatus.covered);
+        expect(
+          outcome.message,
+          matches(
+            RegExp(
+              r'^Accept the terms \(c\d+\) is behind what is open\. '
+              r'Finish that or close it first\.$',
+            ),
+          ),
+        );
+        expect(checked, isFalse);
+      },
+    );
+
+    test('a number option given text takes the number', () async {
+      final instance = paginationPrimitive.create(
+        const SdkPaginationOptions.declarative(total: 100, pageSize: 10),
+        observer: registry,
+        label: 'Results',
+      );
+      addTearDown(instance.dispose);
+      await registry.act([
+        AgentStep('Results', 'setPage', ['3']),
+      ]);
+      expect(instance.api.page, 3);
+    });
+
+    test(
       'a set whose component unmounts in its change callback takes',
       () async {
         late PrimitiveInstance<Object?, Object?, Object?, Object?> instance;

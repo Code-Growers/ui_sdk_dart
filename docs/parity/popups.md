@@ -144,14 +144,14 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | arrow: stops short of the corners and says so | PORTED | up/popover |
 | arrow: runs along the vertical edge for side placements | PORTED | up/popover |
 | hover bridge: covers the gap between the trigger and the popup | PORTED | up/popover (`PopupHoverBridge`) |
-| hover bridge: covers a path that leaves the trigger sideways toward the popup | GAP | skipped in up/popover: Dart protects a triangle from the exit point to the popup's near edge; upstream protects the convex hull of trigger and popup |
+| hover bridge: covers a path that leaves the trigger sideways toward the popup | PORTED | up/popover_test: `popupBridgeBetween` protects the convex hull of the box the pointer left and the other box, as upstream |
 | hover bridge: excludes anything beside the trigger away from the popup | PORTED | up/popover |
 | hover bridge: works for popups above the trigger | PORTED | up/popover |
-| state: before its parts bind, a popover is named by its trigger and described by nothing | GAP | skipped in up/popover: untitled authored popover has `labelledBy == null`; Jaspr uses `aria-label` from trigger text instead of `aria-labelledby=<trigger>` |
+| state: before its parts bind, a popover is named by its trigger and described by nothing | PORTED | up/popover: the untitled content's `labelledBy` is the active trigger's id |
 | state: only modal popovers are marked modal | PORTED | up/popover |
 | state: a cancelled change keeps the popover closed | PORTED | up/popover |
 | state: a controlled popover reports changes without applying them | PORTED | up/popover |
-| state: a trigger that takes over an open popover anchors it instead of the controller's anchor | GAP | skipped in up/popover: Dart forgets the last trigger on close, so pressing trigger b on a controller-opened popover closes it (core/popover_test 'a trigger press closes a popup opened without a trigger' asserts this) instead of taking it over |
+| state: a trigger that takes over an open popover anchors it instead of the controller's anchor | PORTED | up/popover (`pressTakesOver`) |
 | state: a controller's new payload on the open popover moves it to the anchor passed with it | PORTED | up/popover |
 | shortcut: the trigger's shortcut reaches it as aria-keyshortcuts | COVERED | jaspr/popover_browser_test 'trigger shortcut opens with its payload and closes with the shortcut reason' |
 | shortcut: the shortcut part shows the keys in neutral names | PORTED | up/popover (`formatShortcut(apple: false)`) |
@@ -214,7 +214,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 |---|---|---|
 | a close the owner canceled leaves nothing for a later close to report | PORTED | up/popup-controller |
 | a close the owner applies later keeps its reason and return value | PORTED | up/popup-controller |
-| a combobox closed by its prop alone reverts its text as imperative | GAP | skipped in up/popup-controller: combobox.dart (not owned) reports `SuggestionReason.dismiss` |
+| a combobox closed by its prop alone reverts its text as imperative | PORTED | up/popup-controller |
 | a controller's event reaches onOpenChange, which still hears imperative | N/A | Dart change details carry no DOM event (ChangeSource instead) |
 | onOpenChange hears what closed a popover reported | PORTED | up/popup-controller |
 | a tooltip trigger taking over drops the anchor a controller passed | PORTED | up/popup-controller |
@@ -272,7 +272,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## popup-presets
 | Case | Class | Citation / reason |
 |---|---|---|
-| all 21 cases (popoverPreset, dialogPreset, alertDialogPreset, drawerPreset, menuPreset, selectPreset, comboboxPreset, datePickerPreset, triggerMenuPreset; "keeps the browser's popover styles" x4) | GAP | Dart has no `createPopup`/preset authoring API |
+| all 21 cases (popoverPreset, dialogPreset, alertDialogPreset, drawerPreset, menuPreset, selectPreset, comboboxPreset, datePickerPreset, triggerMenuPreset; "keeps the browser's popover styles" x4) | PORTED | up/popup_presets_test: `PopupPreset` constants and `popupPrimitive(name, preset)`; the four style-reset cases check `resetStyles` |
 
 ## popup-rebind
 | Case | Class | Citation / reason |
@@ -282,8 +282,8 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## popup-title
 | Case | Class | Citation / reason |
 |---|---|---|
-| a popover open before its parts bind ... is named by its trigger | GAP | same as popover 'named by its trigger' |
-| a popover whose content binds without a title is named by its trigger | GAP | same |
+| a popover open before its parts bind ... is named by its trigger | COVERED | up/popover 'before its parts bind, a popover is named by its trigger' |
+| a popover whose content binds without a title is named by its trigger | COVERED | up/popover and core/popover_primitive_test (labelledBy is the trigger without a title) |
 | a popover whose title binds after its content is named by the title | COVERED | core/popover_primitive_test 'popover triggers press, take over and name the content' |
 
 ## popup-unbound
@@ -321,7 +321,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | createDismissal: a refused swipe on a sheet reports the attempt | PORTED | up/dismissal |
 | %s dismissible (popover): false keeps it open on Escape and an outside press | PORTED | up/dismissal (after fix) |
 | %s dismissible (menu): same | PORTED | up/dismissal |
-| %s dismissible (select, combobox, autocomplete, date picker): same | GAP | skipped: select.dart, combobox.dart and date_picker.dart (not owned) report focus-out to onDismissAttempt |
+| %s dismissible (select, combobox, autocomplete, date picker): same | PORTED | up/dismissal (focus-out is no longer reported as an attempt) |
 | %s dismissible (all layers): left out, dismissals close it as before | PORTED | up/dismissal |
 
 ## focus-trap
@@ -379,13 +379,13 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## create-popup
 | Case | Class | Citation / reason |
 |---|---|---|
-| a link preview on the hoverCard preset (8 cases) | GAP | Dart has no `createPopup` authoring API; HoverCardController behavior is covered elsewhere (up/tooltip, jaspr hover card tests) |
+| a link preview on the hoverCard preset (8 cases) | PORTED | up/create_popup_test: 7 cases on `popupPrimitive(hoverCardPreset)` (hover and focus delays, Escape, outside press, focus leaving, payloads and takeover); "renders on the server" is N/A (JS server rendering) |
 | a popup animating out: lets a press on its content through to the page (modal false/true) | GAP-RENDERER | untested |
 | a modal dialog a press on its backdrop closed swallows the next press there | GAP-RENDERER | untested |
 | a modal dialog closed with Escape lets a press on its backdrop through | GAP-RENDERER | untested |
 | a modal dialog closed by a backdrop press: lets the next click through when its own click never comes | GAP-RENDERER | untested |
-| a popover on the popover preset (8 cases) | GAP | no `createPopup` API |
-| tooltips on tooltipPreset (1) | GAP | no `createPopup` API |
+| a popover on the popover preset (8 cases) | PORTED | up/create_popup_test: 7 cases (modal marking, a modal option changing while open, open-change reasons, controlled, openOnHover with a press, hover openings closing others unless nested); the `rules` details hook has no Dart counterpart and server rendering is N/A |
+| tooltips on tooltipPreset (1) | PORTED | up/create_popup_test: the trigger is described by the content, and the next tooltip opens at once and closes the open one |
 | our popups: Popover passes the dialog pattern and its trigger's shortcut opens it | COVERED | jaspr/popover_browser_test 'trigger shortcut opens with its payload...' (pattern checker N/A) |
 | our popups: Popover closing after the trigger that opened it is gone moves focus past it | COVERED | jaspr/popup_return_focus_browser_test 'removing the detached trigger row restores its neighbour' |
 | our popups: Popover whose only trigger renders again while open returns focus to the new one | N/A | element rebinding; Jaspr keeps nodes |
@@ -491,8 +491,8 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | a %s disabled while the pointer rests on its trigger doesn't open (tooltip, hover card) | PORTED | up/disabled-during-delay |
 | a hover card disabled while keyboard focus rests on its trigger doesn't open | PORTED | up/disabled-during-delay |
 | a popover trigger disabled while the pointer rests on it doesn't open the popover | PORTED | up/disabled-during-delay (passes after the popover_primitive.dart fix) |
-| a submenu trigger disabled while the pointer rests on it doesn't open the submenu | GAP | menu family (not owned); not ported or tested |
-| a navigation menu trigger disabled while the pointer rests on it doesn't open its panel | GAP | navigation_menu family (not owned); controller items are immutable, so no core port; untested |
+| a submenu trigger disabled while the pointer rests on it doesn't open the submenu | PORTED | up/disabled_during_delay: the hover timer's `enter` takes only enabled entries |
+| a navigation menu trigger disabled while the pointer rests on it doesn't open its panel | PORTED | up/disabled_during_delay: `NavigationMenuController.replaceItems`, and the delayed open checks the item |
 
 ## Summary
 
@@ -500,11 +500,11 @@ Counts are table rows. Some rows group several upstream cases (test.each expansi
 
 | Classification | Rows |
 |---|---|
-| PORTED | 113 |
-| COVERED | 46 |
+| PORTED | 124 |
+| COVERED | 48 |
 | N/A | 33 |
 | GAP-RENDERER | 84 |
-| GAP | 13 |
+| GAP | 0 |
 | **Total** | **289** |
 
 Test status: every port in `packages/ui_sdk_core/test/upstream/` for this group passes. Full `dart test` in ui_sdk_core passes (1922 passed, 21 skipped; skips include this group's GAP cases). `dart analyze` in ui_sdk_core shows one warning, in `image_cropper.dart`, which belongs to another group. `dart analyze` in ui_sdk_jaspr is clean. `flutter test` in ui_sdk_flutter had one failure, `button_test.dart` 'a scoped agent awaits button actions and cannot press a pending button'. Run on its own, it times out after 10 minutes. It uses no dialog, popover, drawer or tooltip, and none of this group's changes touch buttons or agents. Other groups are editing lib files in parallel, so it is probably theirs, but that is not confirmed.
@@ -521,13 +521,13 @@ Port files for this group: alert-dialog, alignment, controlled-open, dialog, dis
 
 ## GAP list (behavior differs or is missing; outside owned files or not fixable here)
 
-1. Popover hover bridge, sideways exit. `PopupHoverBridge` protects a triangle from the exit point to the popup's near edge. Upstream protects the convex hull of trigger and popup, so a pointer leaving the trigger sideways toward the popup closes it in Dart. The Jaspr renderer would need the new geometry.
-2. Untitled popover name. The core content has `labelledBy == null`. Jaspr uses `aria-label` from the trigger text, while upstream uses `aria-labelledby` pointing at the trigger. This covers popover 'state', popup-title x2.
-3. Trigger takeover after a controller open. Dart forgets the last trigger on close, so pressing a trigger on a popover opened from code toggles it closed. Upstream hands it over and drops the controller's anchor. `core/popover_test` asserts the current Dart behavior, so the difference looks intentional and needs a decision.
-4. Focus-out reported as a dismiss attempt by select.dart, combobox.dart (combobox and autocomplete) and date_picker.dart. These files are not owned. Same fix as dialog.dart: report only Escape, outside press, back and swipe.
-5. combobox.dart: a combobox closed only by its owner's `open: false` reverts its text with `SuggestionReason.dismiss`. Upstream uses `imperative`. File not owned.
-6. Disabling a trigger mid-delay is not ported or tested for submenus (menu.dart) and navigation menus (navigation_menu.dart). The `NavigationMenuController` item list is immutable, so a core port is not possible.
-7. No `createPopup` or preset authoring API in Dart: popup-presets (all 21) and create-popup's link-preview (8), popover-preset (8) and tooltipPreset (1) cases.
+1. Fixed: popover hover bridge, sideways exit. `PopupHoverBridge` protects a triangle from the exit point to the popup's near edge. Upstream protects the convex hull of trigger and popup, so a pointer leaving the trigger sideways toward the popup closes it in Dart. The Jaspr renderer would need the new geometry.
+2. Fixed: Untitled popover name. The core content has `labelledBy == null`. Jaspr uses `aria-label` from the trigger text, while upstream uses `aria-labelledby` pointing at the trigger. This covers popover 'state', popup-title x2.
+3. Fixed: Trigger takeover after a controller open. Dart forgets the last trigger on close, so pressing a trigger on a popover opened from code toggles it closed. Upstream hands it over and drops the controller's anchor. `core/popover_test` asserts the current Dart behavior, so the difference looks intentional and needs a decision.
+4. Fixed: Focus-out reported as a dismiss attempt by select.dart, combobox.dart (combobox and autocomplete) and date_picker.dart. These files are not owned. Same fix as dialog.dart: report only Escape, outside press, back and swipe.
+5. Fixed: combobox.dart: a combobox closed only by its owner's `open: false` reverts its text with `SuggestionReason.dismiss`. Upstream uses `imperative`. File not owned.
+6. Fixed: disabling a trigger mid-delay is not ported or tested for submenus (menu.dart) and navigation menus (navigation_menu.dart). The `NavigationMenuController` item list is immutable, so a core port is not possible.
+7. Fixed: `PopupPreset` constants and `popupPrimitive(name, preset)` stand in for `createPopup` (the `rules` hook is not ported). Was: no `createPopup` or preset authoring API in Dart: popup-presets (all 21) and create-popup's link-preview (8), popover-preset (8) and tooltipPreset (1) cases.
 8. Alert dialogs and `presentation`. By code reading, the Jaspr `dialog_part` passes `options.presentation` through for alert dialogs, so they can present as a sheet. Upstream alert dialogs have no presentation. Not verified in a browser.
 
 GAP-RENDERER items (84 rows) are listed in the tables. The larger missing behaviors (not just untested) are:

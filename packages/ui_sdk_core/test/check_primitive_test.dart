@@ -98,7 +98,7 @@ void main() {
     expect(controller.value, CheckState.mixed);
     expect(await set(true), AgentStatus.completed);
     expect(instance.context.state, true);
-    expect(await set('yes'), AgentStatus.refused);
+    expect(await set('yes'), AgentStatus.invalidArgument);
 
     controller.readOnly = true;
     controller.notifyListeners();

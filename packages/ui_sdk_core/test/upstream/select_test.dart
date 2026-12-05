@@ -41,4 +41,19 @@ void main() {
       expect(reasons, [SelectReason.clear]);
     });
   });
+
+  test('a controller hands its event to onValueChange', () {
+    final changes = <Object?>[];
+    final instance = selectPrimitive.create(
+      SdkSelectOptions.declarative(
+        id: 's',
+        items: const [SelectOption('apple', 'Apple')],
+        onValueChange: (change) => changes.add(change.event),
+      ),
+    );
+    addTearDown(instance.dispose);
+    final event = Object();
+    instance.api.setValue(['apple'], event: event);
+    expect(changes, [same(event)]);
+  });
 }

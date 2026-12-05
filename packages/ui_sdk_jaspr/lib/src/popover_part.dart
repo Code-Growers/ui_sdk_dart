@@ -50,6 +50,11 @@ class SdkPopoverPart extends StatelessComponent {
       return first == null || first.isEmpty ? null : first;
     }
 
+    // Untitled, the panel is named by its trigger: the one that opened it,
+    // or the first one rendered when its own default id names nothing.
+    final labelledBy = view.labelledBy == '${api.id}-trigger'
+        ? primary() ?? view.labelledBy
+        : view.labelledBy;
     Component content(Object? _) => Component.fragment(children);
     return switch (api.kind) {
       PopupKind.popover => SdkPopover<Object?, Object?>(
@@ -79,7 +84,7 @@ class SdkPopoverPart extends StatelessComponent {
         onOpenChangeComplete: options.onOpenChangeComplete,
         authored: true,
         primaryTrigger: primary,
-        labelledBy: view.labelledBy,
+        labelledBy: labelledBy,
         describedBy: view.describedBy,
       ),
       PopupKind.tooltip => SdkTooltip<Object?>(
@@ -119,7 +124,7 @@ class SdkPopoverPart extends StatelessComponent {
         onOpenChangeComplete: options.onOpenChangeComplete,
         authored: true,
         primaryTrigger: primary,
-        labelledBy: view.labelledBy,
+        labelledBy: labelledBy,
         describedBy: view.describedBy,
       ),
     };

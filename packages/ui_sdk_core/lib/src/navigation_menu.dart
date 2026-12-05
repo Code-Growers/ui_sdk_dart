@@ -56,14 +56,8 @@ class NavigationMenuController with ControllerNotifications {
     this.delay = const Duration(milliseconds: 50),
     this.closeDelay = const Duration(milliseconds: 50),
     this.onChange,
-  }) : items = List.unmodifiable(items) {
-    final ids = <String>{};
-    for (final i in items) {
-      for (final id in [i.id, ...i.links.map((l) => l.id)]) {
-        if (id.isEmpty || !ids.add(id))
-          throw ArgumentError('Expected unique navigation ids');
-      }
-    }
+  }) : _items = List.unmodifiable(items) {
+    _checkIds(items);
     if (initial != null && !_panel(initial)) throw ArgumentError.value(initial);
     for (final item in items) {
       if (item.submenu case final child?) {
@@ -76,7 +70,39 @@ class NavigationMenuController with ControllerNotifications {
     }
     _value = initial;
   }
-  final List<NavigationItem> items;
+  List<NavigationItem> _items;
+  List<NavigationItem> get items => _items;
+
+  static void _checkIds(Iterable<NavigationItem> items) {
+    final ids = <String>{};
+    for (final i in items) {
+      for (final id in [i.id, ...i.links.map((l) => l.id)]) {
+        if (id.isEmpty || !ids.add(id))
+          throw ArgumentError('Expected unique navigation ids');
+      }
+    }
+  }
+
+  /// Replaces the items, as an owner does when one becomes disabled. A pending
+  /// hover opening still checks the item when its delay ends, and an open
+  /// panel whose item can't open any more closes.
+  void replaceItems(Iterable<NavigationItem> next) {
+    final list = List<NavigationItem>.unmodifiable(next);
+    _checkIds(list);
+    for (final item in list) {
+      if (item.submenu case final child?) {
+        if (child._parent != null && child._parent != this || item.href != null)
+          throw ArgumentError('A submenu requires its own disclosure item');
+      }
+    }
+    _items = list;
+    for (final item in list) {
+      item.submenu?._parent = this;
+    }
+    if (_value case final open? when !_panel(open)) _value = null;
+    notifyListeners();
+  }
+
   final bool vertical, controlled, openOnHover, closeOnSelect;
   final Duration delay, closeDelay;
   final void Function(ValueChange<String?, NavigationReason>)? onChange;

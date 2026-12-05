@@ -317,4 +317,16 @@ void main() {
       },
     );
   });
+
+  test('a controller hands its event to onValueChange', () {
+    final changes = <ValueChange<String, OtpReason>>[];
+    final otp = otpInputPrimitive.create(
+      SdkOtpInputOptions.declarative(onValueChange: changes.add),
+    );
+    addTearDown(otp.dispose);
+    final event = Object();
+    otp.api.setValue('12', event: event);
+    expect(changes.single.value, '12');
+    expect(changes.single.event, same(event));
+  });
 }

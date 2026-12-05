@@ -16,6 +16,20 @@ typedef PrimitivePartResolver =
       Map<String, Object?> ancestors,
     );
 
+/// An item icon part's input: the item it belongs to, and whether the icon
+/// flips in right-to-left text.
+typedef ItemIconProps = ({String item, bool mirror});
+
+/// An item icon is decoration: [hidden] from assistive technology, named by
+/// its [slot], and [mirror]ed in right-to-left text when asked to.
+typedef ItemIconState = ({String slot, bool hidden, bool mirror, bool active});
+
+ItemIconState itemIconState(
+  String slot,
+  ItemIconProps props, {
+  bool active = false,
+}) => (slot: slot, hidden: true, mirror: props.mirror, active: active);
+
 /// The resources a primitive attaches to one mounted part.
 typedef PrimitivePartBinding = ({
   void Function(Map<String, Object?> props) update,

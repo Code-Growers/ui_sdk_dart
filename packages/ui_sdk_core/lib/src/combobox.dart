@@ -3,6 +3,7 @@ import 'action.dart';
 import 'agent_string_list.dart';
 import 'async_options.dart';
 import 'change_request.dart';
+import 'change_source.dart' show resolveChangeSource;
 import 'observation.dart';
 import 'text_match.dart';
 import 'controller.dart';
@@ -32,7 +33,13 @@ enum SuggestionReason {
 
   /// Enter committed the editor text with no suggestion highlighted.
   inputCommit,
+
+  /// The control left the page while its list was open.
+  unmount,
 }
+
+/// How an opening of a suggestion list ended.
+typedef SuggestionResult = ({SuggestionReason reason, ChangeSource source});
 
 /// Shared query filtering and virtual focus. The two controls differ in what
 /// a commit means: Combobox stores option values, Autocomplete stores text.
@@ -101,8 +108,43 @@ abstract class SuggestionsController with ControllerNotifications {
   }
 
   void dispose() {
+    _settleSession(SuggestionReason.unmount);
     _source?.removeListener(_sourceChanged);
     _source = null;
+  }
+
+  Completer<SuggestionResult>? _session;
+  void _settleSession(SuggestionReason reason) {
+    final session = _session;
+    _session = null;
+    if (session != null && !session.isCompleted)
+      session.complete((reason: reason, source: currentChangeSource));
+  }
+
+  /// Opens the list. The result settles with how it closed: at once with
+  /// [reason] when the opening is refused, or never opens because [signal] is
+  /// already cancelled; cancelling [signal] later closes it.
+  Future<SuggestionResult> open({
+    SuggestionReason reason = SuggestionReason.imperative,
+    PopupOpenSignal? signal,
+  }) {
+    if (signal?.cancelled == true)
+      return Future.value((
+        reason: SuggestionReason.imperative,
+        source: resolveChangeSource(programmatic: true),
+      ));
+    _show(reason);
+    final session = _session;
+    if (session == null)
+      return Future.value((reason: reason, source: currentChangeSource));
+    return popupSessionResult(
+      session,
+      signal: signal,
+      requestClose: () => withChangeSource(
+        ChangeSource.programmatic,
+        () => dismiss(imperative: true),
+      ),
+    );
   }
 
   List<SelectOption>? _lastItems;
@@ -156,6 +198,11 @@ abstract class SuggestionsController with ControllerNotifications {
   void _applyOpen(bool next) {
     if (_open && !next) _closeRevision++;
     _open = next;
+    if (next) {
+      _session ??= Completer<SuggestionResult>();
+    } else {
+      _settleSession(_closeReason ?? SuggestionReason.imperative);
+    }
   }
 
   final _openRequest = ChangeRequest();
@@ -176,8 +223,9 @@ abstract class SuggestionsController with ControllerNotifications {
       if (next) {
         _applyOpeningHighlight();
       } else {
+        // Closed by the owner's prop alone, the text reverts as imperative.
         if (_closeReason != SuggestionReason.choose || _restoreOnChoose)
-          _settleDismiss();
+          _settleDismiss(SuggestionReason.imperative);
         else
           _highlight(null);
       }
@@ -205,6 +253,7 @@ abstract class SuggestionsController with ControllerNotifications {
         _highlightLastOnOpen = next ? highlightLast : null;
         _closeReason = next ? null : reason;
         _restoreOnChoose = restoreOnChoose;
+        if (next) _session ??= Completer<SuggestionResult>();
         if (!_controlledOpen) _applyOpen(next);
       },
     );
@@ -223,7 +272,9 @@ abstract class SuggestionsController with ControllerNotifications {
   bool unreachable(SelectOption o) => o.disabled || disabled;
   List<SelectOption> get visible {
     final text = filterQuery.trim(), term = foldText(text);
-    if (text.isEmpty) return emptyItems ?? options;
+    // The empty list shows while the input is empty, not while it shows the
+    // chosen label with nothing typed to filter by.
+    if (text.isEmpty) return (query.isEmpty ? emptyItems : null) ?? options;
     if (score != null || filter == SuggestionFilter.fuzzy) {
       return rankOptions(
         options,
@@ -288,6 +339,7 @@ abstract class SuggestionsController with ControllerNotifications {
         reason == SuggestionReason.input && held != null && !composing;
     _composingFrom = composing ? held ?? _filterText : null;
     if (text == _query && !commit) return true;
+    _superseding = null;
     final accepted = _queryRequest.run(() {
       final change = QueryChange(
         text,
@@ -298,9 +350,18 @@ abstract class SuggestionsController with ControllerNotifications {
       onQueryChange?.call(change);
       return !change.cancelled || commit && text == _query;
     }, () {});
+    // Text the owner set from inside onQueryChange replaces the typed text.
+    if (_superseding case final next?) {
+      _superseding = null;
+      _composingFrom = null;
+      _setQuery(next, SuggestionReason.imperative);
+      return false;
+    }
     if (!accepted) _composingFrom = held;
     return accepted;
   }
+
+  String? _superseding;
 
   void syncQuery(String next, {bool composing = false}) {
     if (!_controlsQuery) return;
@@ -427,10 +488,10 @@ abstract class SuggestionsController with ControllerNotifications {
     }
   }
 
-  void _settleDismiss() {
+  void _settleDismiss([SuggestionReason fallback = SuggestionReason.dismiss]) {
     afterDismiss();
     final text = textOnDismiss;
-    final reason = _closeReason ?? SuggestionReason.dismiss;
+    final reason = _closeReason ?? fallback;
     if (_acceptText(text, reason) && !_controlsQuery) _query = text;
     _highlight(null);
     _syncPopupFilter();
@@ -461,6 +522,13 @@ abstract class SuggestionsController with ControllerNotifications {
   }.values;
   bool setQuery(String text) => _setQuery(text, SuggestionReason.imperative);
   bool _setQuery(String text, SuggestionReason reason) {
+    if (!_controlsQuery &&
+        _queryRequest.isRequesting &&
+        !disabled &&
+        !readOnly) {
+      _superseding = text;
+      return true;
+    }
     if (disabled || readOnly || !_acceptText(text, reason)) return false;
     if (!_controlsQuery) _query = text;
     _filterText = query;

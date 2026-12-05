@@ -224,6 +224,86 @@ void main() {
       menu.dispose();
     });
   });
+  group('mapDismissed as a function', () {
+    const TriggerDismissal dismissed = (trigger: '@', start: 3, end: 6);
+
+    test('an edit before shifts it', () {
+      expect(mapDismissed(dismissed, (start: 0, end: 0), 2), (
+        trigger: '@',
+        start: 5,
+        end: 8,
+      ));
+      expect(mapDismissed(dismissed, (start: 0, end: 2), 0), (
+        trigger: '@',
+        start: 1,
+        end: 4,
+      ));
+    });
+
+    test('typing at its end or inside grows it', () {
+      expect(mapDismissed(dismissed, (start: 6, end: 6), 3), (
+        trigger: '@',
+        start: 3,
+        end: 9,
+      ));
+      expect(mapDismissed(dismissed, (start: 5, end: 6), 0), (
+        trigger: '@',
+        start: 3,
+        end: 5,
+      ));
+    });
+
+    test('deleting or replacing the trigger clears it', () {
+      expect(mapDismissed(dismissed, (start: 3, end: 4), 0), isNull);
+      expect(mapDismissed(dismissed, (start: 2, end: 4), 1), isNull);
+    });
+
+    test('an edit after it leaves it', () {
+      expect(mapDismissed(dismissed, (start: 10, end: 12), 5), dismissed);
+    });
+
+    test('random edits never leave a range that ends before its trigger', () {
+      var seed = 7;
+      double random() {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      }
+
+      for (var run = 0; run < 2000; run++) {
+        TriggerDismissal? range = (trigger: '@', start: 5, end: 9);
+        for (var step = 0; step < 10 && range != null; step++) {
+          final start = (random() * 20).floor();
+          final end = start + (random() * 4).floor();
+          range = mapDismissed(range, (
+            start: start,
+            end: end,
+          ), (random() * 4).floor());
+          if (range != null) {
+            expect(range.end, greaterThanOrEqualTo(range.start + 1));
+          }
+        }
+      }
+    });
+
+    test('an edit before a dismissed menu keeps it closed', () {
+      final editor = TokenInputController();
+      final menu = TriggerMenuController(editor, const [
+        TriggerDefinition(
+          '@',
+          items: [SelectOption('ada', 'Ada'), SelectOption('alan', 'Alan')],
+        ),
+      ]);
+      editor.insert([const TokenText('hi @al')]);
+      menu.dismiss();
+      expect(menu.open, isFalse);
+      editor.replace(0, 0, const [TokenText('oh ')]);
+      editor.select(editor.offsetText.length, editor.offsetText.length);
+      expect(menu.open, isFalse);
+      editor.insert([const TokenText('a')]);
+      expect(menu.open, isFalse);
+      menu.dispose();
+    });
+  });
 }
 
 String _json(String text) =>

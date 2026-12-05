@@ -333,7 +333,15 @@ class PopoverApi {
     open: isOpen,
     payload: controller.payload,
     kind: kind,
-    labelledBy: _titles > 0 ? '$id-title' : null,
+    labelledBy: _titles > 0
+        ? '$id-title'
+        : kind == PopupKind.tooltip
+        ? null
+        // Untitled, it's named by the trigger that opened it, or its own.
+        : switch (controller.activeTrigger) {
+            final String trigger when trigger.isNotEmpty => trigger,
+            _ => '$id-trigger',
+          },
     describedBy: _descriptions > 0 ? '$id-description' : null,
     enter: () {
       if (_context.mounted) controller.enterContent();

@@ -61,6 +61,29 @@ void ensureBackdropStyle(web.Element element) {
 ''');
 }
 
+/// Undoes the browser's own `[popover]` styles on popover, hover card and
+/// tooltip content, so an arrow outside the box isn't clipped by its
+/// `overflow: auto`, as upstream's popover reset.
+void ensurePopoverResetStyle(web.Element element) {
+  _installStyle(element, 'data-ui-sdk-popover-reset', r'''
+@layer ui-sdk {
+  :where([data-slot="popover-content"][popover], [data-slot="hover-card-content"][popover], [data-slot="tooltip-content"][popover]) {
+    inset: auto;
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    color: inherit;
+    background: none;
+  }
+}
+''');
+}
+
 void _installStyle(web.Element element, String marker, String css) {
   final tree = element.getRootNode();
   final doc = element.ownerDocument;

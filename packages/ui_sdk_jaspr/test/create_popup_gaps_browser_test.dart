@@ -566,7 +566,7 @@ void main() {
     await _settle();
     // A page without focus, like Firefox's headless runner, shows no focus
     // ring at all, and the card opens only on a visible focus.
-    if (!web.document.hasFocus()) {
+    if (!web.document.hasFocus() && !trigger.matches(':focus-visible')) {
       markTestSkipped('The page has no focus, so no focus is visible.');
       return;
     }

@@ -298,10 +298,13 @@ class ToolbarApi {
         part.disabled ||
         part.groupDisabled ||
         controller.isDisabled(id);
+    final focusable = !disabled || (part?.focusableWhenDisabled ?? false);
     return (
-      tabStop: !_context.formDisabled && _tabStop == id,
+      // An item that can't take focus can't hold the stop, as when a disabled
+      // toolbar leaves no item to focus. It returns when the item can again.
+      tabStop: !_context.formDisabled && focusable && _tabStop == id,
       disabled: disabled,
-      focusable: !disabled || (part?.focusableWhenDisabled ?? false),
+      focusable: focusable,
       orientation: orientation,
       didFocus: () {
         if (!_context.mounted || !_items.containsKey(id)) return;

@@ -4,12 +4,12 @@ Upstream: packages/core/test/*.test.ts (pinned checkout). Dart: packages/ui_sdk_
 
 ## Counts
 
-Total 659 upstream cases: PORTED 546, COVERED 94, N/A 19, GAP 0, GAP-RENDERER 0.
+Total 668 upstream cases: PORTED 555, COVERED 94, N/A 19, GAP 0, GAP-RENDERER 0.
 
 | file | PORTED | COVERED | N/A | GAP | GAP-RENDERER | total |
 |---|---|---|---|---|---|---|
 | input | 2 | 2 | 1 | 0 | 0 | 5 |
-| text-field-default | 1 | 0 | 0 | 0 | 0 | 1 |
+| text-field-default | 2 | 0 | 0 | 0 | 0 | 2 |
 | text-field-stopped-input | 1 | 0 | 0 | 0 | 0 | 1 |
 | text-fields | 5 | 0 | 0 | 0 | 0 | 5 |
 | textarea | 10 | 4 | 0 | 0 | 0 | 14 |
@@ -52,7 +52,7 @@ Total 659 upstream cases: PORTED 546, COVERED 94, N/A 19, GAP 0, GAP-RENDERER 0.
 | is-composing | 2 | 0 | 1 | 0 | 0 | 3 |
 | caret-composition | 1 | 0 | 0 | 0 | 0 | 1 |
 | input-history | 13 | 0 | 0 | 0 | 0 | 13 |
-| history | 6 | 0 | 1 | 0 | 0 | 7 |
+| history | 14 | 0 | 1 | 0 | 0 | 15 |
 | history-live | 1 | 0 | 0 | 0 | 0 | 1 |
 | value-label-locale | 3 | 0 | 0 | 0 | 0 | 3 |
 | value-wrappers | 3 | 0 | 0 | 0 | 0 | 3 |
@@ -99,7 +99,8 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| the default of a number/text input reads back as the browser keeps it (2 cases) | PORTED | ui_sdk_jaspr/test/text_gaps_browser_test.dart :: 'the default of a number input reads back as the browser keeps it', 'the default of a text input reads back as the browser keeps it' (Jaspr `readBackDefault` on bind, for the input primitive and SdkInput) |
+| the default of a number input reads back as the browser keeps it | PORTED | ui_sdk_jaspr/test/text_gaps_browser_test.dart (same name; Jaspr `readBackDefault` on bind, for the input primitive and SdkInput) |
+| the default of a text input reads back as the browser keeps it | PORTED | ui_sdk_jaspr/test/text_gaps_browser_test.dart (same name; Jaspr `readBackDefault` on bind, for the input primitive and SdkInput) |
 
 ### text-field-stopped-input
 
@@ -952,8 +953,16 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a seek a change callback refuses is reported, and the position stays | PORTED | test/upstream/history_test.dart (Dart seek returns false instead of the refused entries) |
 | an undo a controlled owner doesn't take is reported, and its entry stays applied | PORTED | test/upstream/history_test.dart |
 | a replaced act method is rejected before restoring can bypass its guard | N/A | Dart SdkHistory takes an ObservationRegistry, not an agent object whose act method can be spread and replaced |
-| undo/seek preserves a human edit to {same control, another control, no edit} while permission is pending (6 cases) | PORTED | test/upstream/history_pending_test.dart :: history (SdkHistory(allow:) with `undoSourceAsync`/`seekAsync`, which return the entries they couldn't restore; a human edit to the same control while allow decides wins and fails that restore) |
-| undo/seek acknowledges decimal restoration with refusal false/true (4 cases) | PORTED | test/upstream/history_test.dart |
+| undo preserves a human edit to same control while permission is pending | PORTED | test/upstream/history_pending_test.dart :: history (same name; SdkHistory(allow:) with `undoSourceAsync`/`seekAsync`, which return the entries they couldn't restore; a human edit to the same control while allow decides wins and fails that restore) |
+| undo preserves a human edit to another control while permission is pending | PORTED | test/upstream/history_pending_test.dart :: history (same name; SdkHistory(allow:) with `undoSourceAsync`/`seekAsync`, which return the entries they couldn't restore; a human edit to the same control while allow decides wins and fails that restore) |
+| undo preserves a human edit to no edit while permission is pending | PORTED | test/upstream/history_pending_test.dart :: history (same name; SdkHistory(allow:) with `undoSourceAsync`/`seekAsync`, which return the entries they couldn't restore; a human edit to the same control while allow decides wins and fails that restore) |
+| seek preserves a human edit to same control while permission is pending | PORTED | test/upstream/history_pending_test.dart :: history (same name; SdkHistory(allow:) with `undoSourceAsync`/`seekAsync`, which return the entries they couldn't restore; a human edit to the same control while allow decides wins and fails that restore) |
+| seek preserves a human edit to another control while permission is pending | PORTED | test/upstream/history_pending_test.dart :: history (same name; SdkHistory(allow:) with `undoSourceAsync`/`seekAsync`, which return the entries they couldn't restore; a human edit to the same control while allow decides wins and fails that restore) |
+| seek preserves a human edit to no edit while permission is pending | PORTED | test/upstream/history_pending_test.dart :: history (same name; SdkHistory(allow:) with `undoSourceAsync`/`seekAsync`, which return the entries they couldn't restore; a human edit to the same control while allow decides wins and fails that restore) |
+| undo acknowledges decimal restoration with refusal false | PORTED | test/upstream/history_test.dart (same name) |
+| undo acknowledges decimal restoration with refusal true | PORTED | test/upstream/history_test.dart (same name) |
+| seek acknowledges decimal restoration with refusal false | PORTED | test/upstream/history_test.dart (same name) |
+| seek acknowledges decimal restoration with refusal true | PORTED | test/upstream/history_test.dart (same name) |
 
 ### history-live
 

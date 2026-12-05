@@ -611,4 +611,37 @@ void main() {
       expect(web.document.activeElement, web.document.body);
     },
   );
+
+  // focus-return-everywhere: "$name opened without its trigger"
+  for (final kind in _kinds) {
+    for (final how in ['from the start', 'from code']) {
+      testClient(
+        'opened $how, it hands what had focus to the next dialog ($kind)',
+        (tester) async {
+          final popup = _Popup(kind, initialOpen: how == 'from the start');
+          final next = DialogController<void, void>();
+          final show = _mount(
+            tester,
+            popup,
+            later: true,
+            also: [_next('next', next)],
+          );
+          await pumpEventQueue();
+          _el('elsewhere').focus();
+          show();
+          if (how == 'from code') popup.setOpen(true);
+          await _settle();
+          expect(popup.isOpen, isTrue);
+          next.open();
+          await _settle();
+          popup.setOpen(false);
+          await _settle();
+          _escape();
+          await _settle();
+          expect(next.isOpen, isFalse);
+          expect(web.document.activeElement, _el('elsewhere'));
+        },
+      );
+    }
+  }
 }

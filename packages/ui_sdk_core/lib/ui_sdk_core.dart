@@ -39,6 +39,7 @@ export "src/check_primitive.dart";
 export "src/toggle_group.dart";
 export "src/separator.dart";
 export "src/image_cropper.dart";
+export "src/image_crop.dart";
 export "src/color_picker.dart";
 export "src/command.dart";
 export "src/drawer.dart";

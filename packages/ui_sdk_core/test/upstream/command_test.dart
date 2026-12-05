@@ -433,5 +433,50 @@ void main() {
         expect(changes.last, 'calendar');
       },
     );
+    test(
+      'with filter off, the highlight waits for the items the app sends for the text',
+      () {
+        final changes = <String?>[];
+        final c = CommandController(
+          commands,
+          filter: CommandFilter.none,
+          controlledQuery: true,
+          controlledValue: true,
+          initialValue: 'profile',
+          onQueryChange: (_) {},
+          onValueChange: (change) => changes.add(change.value),
+        );
+        c.search('se');
+        expect(changes, isEmpty);
+      },
+    );
+    test(
+      'two items with one value warn in development, naming the component and the value',
+      () {
+        final printed = <String>[];
+        runZoned(
+          () {
+            final c = CommandController(const [
+              CommandItem('https://example.com/docs', 'Docs'),
+            ]);
+            // The same list again is the same items.
+            c.replaceItems(c.items);
+            expect(printed, isEmpty);
+            c.replaceItems(const [
+              CommandItem('https://example.com/docs', 'Docs'),
+              CommandItem('https://example.com/docs', 'Docs again'),
+            ]);
+          },
+          zoneSpecification: ZoneSpecification(
+            print: (_, _, _, line) => printed.add(line),
+          ),
+        );
+        expect(printed, [
+          contains(
+            'command: Two items have the value "https://example.com/docs"',
+          ),
+        ]);
+      },
+    );
   });
 }

@@ -18,6 +18,7 @@ import 'dialog_layer.dart';
 import 'dom_tree.dart';
 import 'portal.dart';
 import 'document_scroll_lock.dart';
+import 'part_styles.dart' show ensurePopoverResetStyle;
 import 'viewport.dart'
     show PopupKeyboardViewport, focusSheetFieldOnTouch, isIOS;
 import 'primitive.dart' show SdkObservationScope;
@@ -398,6 +399,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     final el = panel;
     focusTrap.update(c.isOpen && (modal || component.trapFocus) ? el : null);
     if (el == null) return;
+    ensurePopoverResetStyle(el);
     scrollLock.update(modal && (c.isOpen || exiting), modal: el);
     if (!exiting) modalLayer.finishExit();
     if (c.isOpen) {
@@ -963,6 +965,16 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           id: '${w.id}-trigger',
           attributes: {
             'data-popover-owner': w.id,
+            // Open state as presence attributes, on the trigger it's open
+            // from. A tooltip's trigger leaves them to what it's composed with.
+            if (w._isTooltip)
+              ...{}
+            else if (c.isOpen &&
+                (c.activeTrigger == null ||
+                    c.activeTrigger == '${w.id}-trigger'))
+              'data-open': ''
+            else
+              'data-closed': '',
             if (w._href == null) 'type': 'button' else 'href': w._href!,
             if (w.disabled && !w.focusableWhenDisabled) 'disabled': '',
             if (w.disabled) 'aria-disabled': 'true',
@@ -1247,6 +1259,14 @@ class SdkPopoverTrigger<P, R> extends StatelessComponent {
               .toString(),
         },
         'data-popover-owner': popoverId,
+        if (controller is TooltipController)
+          ...{}
+        else if (controller.isOpen &&
+            (controller.activeTrigger == null ||
+                controller.activeTrigger == id))
+          'data-open': ''
+        else
+          'data-closed': '',
       },
       events: {
         agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {

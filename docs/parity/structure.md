@@ -4,7 +4,7 @@ Upstream: `packages/core/test` at the pinned revision. Dart ports are in `packag
 
 ## Counts
 
-Total: 592 cases in 46 files. PORTED 470, COVERED 84, N/A 38, GAP 0, GAP-RENDERER 0.
+Total: 599 cases in 47 files. PORTED 477, COVERED 84, N/A 38, GAP 0, GAP-RENDERER 0.
 
 | File | PORTED | COVERED | N/A | GAP | GAP-RENDERER |
 |---|---|---|---|---|---|
@@ -25,6 +25,7 @@ Total: 592 cases in 46 files. PORTED 470, COVERED 84, N/A 38, GAP 0, GAP-RENDERE
 | scroll-area | 27 | 0 | 0 | 0 | 0 |
 | image-cropper | 19 | 0 | 0 | 0 | 0 |
 | image-cropper-zoom-repeat | 1 | 0 | 0 | 0 | 0 |
+| image | 7 | 0 | 0 | 0 | 0 |
 | avatar | 0 | 3 | 0 | 0 | 0 |
 | button | 8 | 0 | 6 | 0 | 0 |
 | busy-click | 2 | 0 | 0 | 0 | 0 |
@@ -54,7 +55,7 @@ Total: 592 cases in 46 files. PORTED 470, COVERED 84, N/A 38, GAP 0, GAP-RENDERE
 | pointer-kind | 4 | 0 | 0 | 0 | 0 |
 | tap-target | 2 | 0 | 0 | 0 | 0 |
 | repeat | 14 | 7 | 0 | 0 | 0 |
-| **total** | **470** | **84** | **38** | **0** | **0** |
+| **total** | **477** | **84** | **38** | **0** | **0** |
 
 ## Lib changes (ui_sdk_core, owned files)
 
@@ -456,6 +457,20 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
 | 5 | the zoom input read back at the precision it keeps changes no crop | PORTED | test/upstream/image-cropper-zoom-repeat_test.dart |
+
+### image.test.ts
+
+New in this pass: `cropImage` did not exist. Core `lib/src/image_crop.dart` adds `ImageCrop`, `CropImageOptions`, `CropShape`, `cropOutputSize`, `drawImageCrop`, `cropFileName` and `cropImageWith` (upstream's steps with the platform's load, encode and file passed in); Jaspr `lib/src/crop_image.dart` adds `cropImage(source, crop, [options])`, which returns a `web.File` through `createImageBitmap` and `OffscreenCanvas`.
+
+| Line | Case | Class | Citation / reason |
+|---|---|---|---|
+| 99 | cuts the region at its own size, as PNG named after the source | PORTED | test/upstream/image_test.dart (fake canvas, as upstream); ui_sdk_jaspr/test/image_verify_browser_test.dart (real OffscreenCanvas) |
+| 111 | scales to an output width, keeping the crop's ratio | PORTED | test/upstream/image_test.dart (fake canvas, as upstream); ui_sdk_jaspr/test/image_verify_browser_test.dart (real OffscreenCanvas) |
+| 128 | turns the image before taking the region, with x and y in the turned image | PORTED | test/upstream/image_test.dart (fake canvas, as upstream); ui_sdk_jaspr/test/image_verify_browser_test.dart (real OffscreenCanvas) |
+| 134 | mirrors the turned image | PORTED | test/upstream/image_test.dart (fake canvas, as upstream); ui_sdk_jaspr/test/image_verify_browser_test.dart (real OffscreenCanvas) |
+| 139 | a circle clips to the ellipse inside the output | PORTED | test/upstream/image_test.dart (fake canvas, as upstream); ui_sdk_jaspr/test/image_verify_browser_test.dart (real OffscreenCanvas) |
+| 148 | names the file by the type the browser wrote | PORTED | test/upstream/image_test.dart (fake canvas, as upstream) |
+| 158 | a crop with no area throws | PORTED | test/upstream/image_test.dart (fake canvas, as upstream); ui_sdk_jaspr/test/image_verify_browser_test.dart (real OffscreenCanvas) |
 
 ### avatar.test.ts
 

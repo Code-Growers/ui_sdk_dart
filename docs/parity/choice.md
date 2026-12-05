@@ -39,9 +39,35 @@ Abbreviations: core = `packages/ui_sdk_core/test`, jaspr = `packages/ui_sdk_jasp
 | keys on the trigger mark the list as used by keyboard after a pointer opened it | PORTED | jaspr/select_gaps_browser_test.dart, after a Jaspr fix: select.dart tracks the input modality (trigger pointerdown and popup pointer presses or moves over 2px: pointer; keys without Ctrl/Meta: keyboard) and ChoicePopup writes it as `data-modality` while open |
 
 ## selects.test.ts (25)
-All 25 cases are N/A. They test upstream's part `selects` fine-grained update subscriptions ("no part misses a change", heard-update counts per step). Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription filter to miss or over-notify.
+Upstream's `selects` cases drive every change through each primitive and fail on a part that changed without hearing it. Dart has no per-part subscriptions, so only checks of the state itself are ported.
 
-Cases: menu "no part misses a change"; "the trigger drops aria-controls once an animated close unmounts the content"; listbox items select on the highlight × 6 (select, combobox, autocomplete, command, trigger menu, listbox); listbox items hear only the options they change × 8 (select, select with multiple, data items by index, data list scroll, combobox, autocomplete, command, trigger menu); roving items × 5 (tabs, radio, toolbar, toolbar disabled, timeline); toggles × 2; accordion; grid cells.
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| menu items: no part misses a change | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| menu items: the trigger drops aria-controls once an animated close unmounts the content | N/A | Was N/A in the grouped row: upstream's animated unmount runs through `finishExit` on the part subscription harness; Dart renderers drop the content with the popup state they rebuild from |
+| listbox items select on the highlight: select | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| listbox items select on the highlight: combobox | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| listbox items select on the highlight: autocomplete | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| listbox items select on the highlight: command | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| listbox items select on the highlight: trigger menu | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| listbox, whose items also select on the tab stop | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify. The tab stop following focus and value is checked in core/listbox_primitive_test.dart 'a listbox registers items, selects by press and key, and types ahead' |
+| listbox items hear only the options they change: select | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| select with multiple | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| select with data items placed by index, which show the list's size | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify (the per-step heard counts are the whole test) |
+| a data list doesn't list its items again as rows scroll in and out | N/A | Spies on upstream's internal `listbox.listing` recomputation as virtual rows register. Dart data lists rank `items` in the controller and rows don't register, so there is no listing to recompute |
+| combobox, whose items also show a full selection | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| listbox items hear only the options they change: autocomplete | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| command, whose items also show whether they're running | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| listbox items hear only the options they change: trigger menu | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| tabs select on the selected tab too | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| radio items select on the checked value too | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| toolbar items, which select on their element's kind too | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify (the per-step heard counts are the whole test) |
+| toolbar items that can't keep focus while disabled | PORTED | upstream/selects_test.dart, after a lib fix: toolbar_primitive.dart gives the tab stop only to an item that can take focus, so a disabled toolbar of `focusableWhenDisabled: false` items has none, and the stop comes back when it is enabled |
+| timeline items, whose inner parts hear none of it | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| in a toolbar | PORTED | upstream/selects_test.dart: joined toggles share one stop that follows focus, and disabling the toolbar reaches each. The heard count is not ported (no per-part subscriptions) |
+| the toggle that claimed the stop gives it up when the first check moves it | PORTED | upstream/selects_test.dart |
+| accordion parts: no part misses a change | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
+| no cell misses a change | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
 
 ## combobox.test.ts (13)
 All 13 are PORTED in upstream/combobox_test.dart. The fork wrote 8. I added 5: "a canceled clear keeps the value and its label in the input", "Escape after deleting the text brings the value back with the reason escape-key", "Escape after clearing keeps the value cleared", "resolving after the list closed and reopened leaves it open", and "with multiple, text typed while it was pending stays".
@@ -105,11 +131,42 @@ All 11 are PORTED in upstream/combobox-highlight_test.dart. The fork wrote 5. I 
 | ArrowRight accepts an inline completion, so Escape keeps it | COVERED | core 'inline edits retain the typed prefix…' (ArrowRight then Escape keeps 'café') |
 | a canceled change keeps the text | PORTED | Same file |
 
-## command.test.ts (28) and create-listbox.test.ts (12)
-The command fork completed command. Its full table is in `choice-command.md`, in the same folder.
+## command.test.ts (28)
+All 28 are PORTED.
 
-- **command:** 26 PORTED, 1 COVERED and 1 N/A (development console warning). 'a click on a disabled or pending command is canceled, so one rendered as a link stays put' is PORTED in ui_sdk_jaspr/test/command_gaps_browser_test.dart, after a fix in Jaspr `command.dart`.
-- **create-listbox:** 12 PORTED in upstream/create_listbox_test.dart, after a lib addition: `createListbox` in `lib/src/listbox_behavior.dart` returns a `ListboxBehavior`. The test defines a "picker" primitive with the Dart primitive framework, as upstream does, and renders it into a stand-in DOM: option parts mount while `shows` says so, `bindOrder` supplies document order, and `bindFocus` moves focus. The deferred-mount case schedules each option's sync in a microtask, as upstream's does.
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| the whole text beats a prefix, which beats a word, a substring and scattered letters | PORTED | upstream/command_test.dart |
+| letters in order match across words, and word starts count most | PORTED | upstream/command_test.dart |
+| case and accents are ignored | PORTED | upstream/command_test.dart |
+| data ranks best matches first, within groups and among them, without separators | PORTED | upstream/command_test.dart |
+| an empty query keeps the source order | PORTED | upstream/command_test.dart |
+| a scoring function ranks, and 0 hides | PORTED | upstream/command_test.dart |
+| separators stay while scores move no entry | PORTED | upstream/command_test.dart |
+| 10,000 items: a fuzzy keystroke stays well under a frame | PORTED | upstream/command_test.dart |
+| pages are the items of the command with that value | PORTED | upstream/command_test.dart |
+| commands and shortcuts are found on every page | PORTED | upstream/command_test.dart |
+| the first command is highlighted at first, without reporting a change | PORTED | upstream/command_test.dart |
+| typing ranks the commands and highlights the best match | PORTED | upstream/command_test.dart |
+| arrow keys skip disabled commands and wrap | PORTED | upstream/command_test.dart |
+| Enter runs the highlighted command, and a Promise marks it pending | PORTED | upstream/command_test.dart |
+| a click on a disabled or pending command is canceled, so one rendered as a link stays put | PORTED | jaspr/command_gaps_browser_test.dart, after a fix in Jaspr `command.dart` |
+| a controller's run() hands onSelect a real select Event, whose preventDefault() skips onAction | PORTED | upstream/command_test.dart |
+| a rejected action keeps its reason as the command's error until it runs again | PORTED | upstream/command_test.dart |
+| a command that fails while another runs leaves the other pending | PORTED | upstream/command_test.dart |
+| a pending command waits while another command runs | PORTED | upstream/command_test.dart |
+| two items with one value warn in development, naming the component and the value | PORTED | upstream/command_test.dart, after a lib addition: with asserts on, `CommandController` prints `command: Two items have the value "..."` when two items of one list share a value (Dart items are data, so the check runs when items are set, not when elements register) |
+| a command with items opens its page, and Backspace in the empty field goes back with the text | PORTED | upstream/command_test.dart |
+| Escape clears the text, then goes back a page, then leaves the key alone | PORTED | upstream/command_test.dart |
+| results that keep the highlighted command keep the highlight | PORTED | upstream/command_test.dart |
+| without autoHighlight, nothing is highlighted until the keys move | PORTED | upstream/command_test.dart |
+| a controlled value moves the highlight only when it comes back | PORTED | upstream/command_test.dart |
+| with the text and the value both controlled, typing asks for the best match with the text, once | PORTED | upstream/command_test.dart |
+| an app that takes the value but keeps its text is asked for the highlight its text has | PORTED | upstream/command_test.dart |
+| with filter off, the highlight waits for the items the app sends for the text | PORTED | upstream/command_test.dart (`CommandFilter.none`) |
+
+## create-listbox.test.ts (12)
+**create-listbox:** 12 PORTED in upstream/create_listbox_test.dart, after a lib addition: `createListbox` in `lib/src/listbox_behavior.dart` returns a `ListboxBehavior`. The test defines a "picker" primitive with the Dart primitive framework, as upstream does, and renders it into a stand-in DOM: option parts mount while `shows` says so, `bindOrder` supplies document order, and `bindFocus` moves focus. The deferred-mount case schedules each option's sync in a microtask, as upstream's does.
 
 | Case | Class | Citation / reason |
 | --- | --- | --- |
@@ -267,8 +324,12 @@ The command fork completed command. Its full table is in `choice-command.md`, in
 ## list-named-by-field.test.ts (6 = 3 views × 2)
 | Case | Class | Citation / reason |
 | --- | --- | --- |
-| combobox/autocomplete/command list takes its field's aria-label | PORTED ×3 | jaspr/combobox_gaps_browser_test.dart |
-| combobox/autocomplete/command list takes the ids that name its field | PORTED ×3 | jaspr/combobox_gaps_browser_test.dart, after a Jaspr fix: combobox.dart's list takes `labelledBy`, and SdkCommand gains `labelledBy` for its field and list |
+| a combobox list takes its field's aria-label, not the text typed in it | PORTED | jaspr/combobox_gaps_browser_test.dart (same name) |
+| a autocomplete list takes its field's aria-label, not the text typed in it | PORTED | jaspr/combobox_gaps_browser_test.dart (same name) |
+| a command list takes its field's aria-label, not the text typed in it | PORTED | jaspr/combobox_gaps_browser_test.dart (same name) |
+| a combobox list takes the ids that name its field | PORTED | jaspr/combobox_gaps_browser_test.dart (same name), after a Jaspr fix: combobox.dart's list takes `labelledBy`, and SdkCommand gains `labelledBy` for its field and list |
+| a autocomplete list takes the ids that name its field | PORTED | jaspr/combobox_gaps_browser_test.dart (same name), after a Jaspr fix: combobox.dart's list takes `labelledBy`, and SdkCommand gains `labelledBy` for its field and list |
+| a command list takes the ids that name its field | PORTED | jaspr/combobox_gaps_browser_test.dart (same name), after a Jaspr fix: combobox.dart's list takes `labelledBy`, and SdkCommand gains `labelledBy` for its field and list |
 
 ## list-reveal.test.ts (8)
 | Case | Class | Citation / reason |
@@ -299,7 +360,7 @@ The command fork completed command. Its full table is in `choice-command.md`, in
 | findableText: filtering bound rows out and refreshing doesn't read past the end | PORTED | jaspr/virtual_find_gaps_browser_test.dart |
 | findableText: rows that scroll away give their text back even when the framework never runs the cleanup | PORTED | jaspr/virtual_find_gaps_browser_test.dart |
 | findableText: without the layers, slots show plain text | PORTED | jaspr/virtual_find_gaps_browser_test.dart |
-| findableText: slots show plain text until the stand-ins load | N/A | Dart has no lazily loaded stand-in module; stand-ins render with the list |
+| findableText: slots show plain text until the stand-ins load, then hold the stand-ins' own text | N/A | Dart has no lazily loaded stand-in module; stand-ins render with the list |
 | findableText: after disconnecting, refresh shows the new text too | N/A | No imperative connect/disconnect; the stand-ins are component children and leave with the list |
 
 ## item-icon.test.ts (21 = 9 parts × 2 + 3)
@@ -317,8 +378,14 @@ The command fork completed command. Its full table is in `choice-command.md`, in
 ## group-labels.test.ts (12 = 4 lists × 2 + 4)
 | Case | Class | Citation / reason |
 | --- | --- | --- |
-| listbox/select/combobox/trigger-menu group without a label has no aria-labelledby | PORTED ×4 | up/group_labels_test: `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
-| listbox/select/combobox/trigger-menu group named by its label while the label is in the page | PORTED ×4 | up/group_labels_test: `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
+| a listbox group without a label has no aria-labelledby | PORTED | up/group_labels_test.dart (same name): `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
+| a select group without a label has no aria-labelledby | PORTED | up/group_labels_test.dart (same name): `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
+| a combobox group without a label has no aria-labelledby | PORTED | up/group_labels_test.dart (same name): `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
+| a trigger menu group without a label has no aria-labelledby | PORTED | up/group_labels_test.dart (same name): `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
+| a listbox group is named by its label while the label is in the page | PORTED | up/group_labels_test.dart (same name): `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
+| a select group is named by its label while the label is in the page | PORTED | up/group_labels_test.dart (same name): `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
+| a combobox group is named by its label while the label is in the page | PORTED | up/group_labels_test.dart (same name): `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
+| a trigger menu group is named by its label while the label is in the page | PORTED | up/group_labels_test.dart (same name): `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
 | a label bound again before its old cleanup keeps its group named | PORTED | up/group_labels_test: `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
 | menu groups and radio groups are named only by a label in the page | PORTED | up/group_labels_test: `BoundGroupLabels` counts bound group-label parts per group and reports once per microtask |
 | a menu radio group whose name has a space is named by one id | PORTED | core/menu_primitive_test: `MenuApi.groupId` encodes the name |
@@ -349,9 +416,9 @@ The command fork completed command. Its full table is in `choice-command.md`, in
 
 | Classification | Count |
 | --- | --- |
-| PORTED | 311 |
-| COVERED | 38 |
-| N/A | 37 |
+| PORTED | 316 |
+| COVERED | 37 |
+| N/A | 33 |
 | GAP (core/model) | 0 |
 | GAP-RENDERER | 0 |
 | **Total** | **386** (40 upstream files) |

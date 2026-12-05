@@ -68,6 +68,7 @@ class CommandController with ControllerNotifications {
   }) : _items = List.unmodifiable(items),
        _query = initialQuery {
     if (source?.hasLoaded == true) _items = List.unmodifiable(source!.items);
+    _warnDuplicateValues(_items);
     _setPages(initialPages);
     _settle();
     if (initialValue != null) _active = initialValue;
@@ -75,6 +76,31 @@ class CommandController with ControllerNotifications {
   }
   List<CommandItem> _items;
   List<CommandItem> get items => _items;
+
+  /// In development (with asserts on), warns when two items of one list share
+  /// a value, as upstream does when two rendered items register one value:
+  /// the highlight, `run` and the item ids can't tell them apart.
+  static void _warnDuplicateValues(List<CommandItem> items) {
+    assert(() {
+      void check(List<CommandItem> level) {
+        final seen = <String>{};
+        for (final item in level) {
+          if (!seen.add(item.value)) {
+            // ignore: avoid_print
+            print(
+              'command: Two items have the value "${item.value}". '
+              'Give each item its own value.',
+            );
+          }
+          if (item.children case final children?) check(children);
+        }
+      }
+
+      check(items);
+      return true;
+    }());
+  }
+
   final AsyncOptions<CommandItem>? source;
   final _external = ExternalOptionState();
   final _announcements = PendingAnnouncements();
@@ -105,6 +131,7 @@ class CommandController with ControllerNotifications {
   void replaceItems(Iterable<CommandItem> next) {
     final path = pages;
     _items = List.unmodifiable(next);
+    _warnDuplicateValues(_items);
     _setPages(path);
     if (!controlledValue &&
         !results.any((i) => i.value == active && !i.disabled))

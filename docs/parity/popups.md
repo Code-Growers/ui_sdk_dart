@@ -22,7 +22,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | closing: closeOnOutsidePress false keeps it open, Escape still closes | PORTED | up/dialog |
 | closing: a non-modal dialog doesn't close on an outside press by default | PORTED | up/dialog |
 | closing: canceling the close keeps it open | PORTED | up/dialog |
-| confirm: resolves true for confirm value, false otherwise | COVERED | up/alert-dialog 'an idle alert dialog opens at once' |
+| resolves true for a Close part with the confirm value, false for anything else | COVERED | up/alert-dialog 'an idle alert dialog opens at once' (confirm value resolves true, a plain Close false, payload reaches the content) |
 | dismissal policy: dismissals close unless dismissible is false | PORTED | up/dialog |
 | dismissal policy: Close parts, triggers and the controller close a non-dismissible dialog | PORTED | up/dialog |
 | dismissal policy: an outside press is an attempt when outside presses don't close | PORTED | up/dialog |
@@ -36,10 +36,10 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | typed results: open() resolves with the result close() passes | PORTED | up/dialog |
 | typed results: a pending open() resolves with reason unmount | COVERED | core/dialog_upstream_test 'a pending open resolves with reason unmount when the dialog leaves' |
 | typed results: leaving the page keeps a controller another instance attached to | PORTED | up/dialog |
-| typed results: an aborted signal closes with reason imperative, resolves once | COVERED | core/dialog_upstream_test 'a cancelled signal closes the dialog once with reason imperative' |
+| an aborted signal closes the dialog with reason imperative, and resolves once | COVERED | core/dialog_upstream_test 'a cancelled signal closes the dialog once with reason imperative' (reasons [imperative, imperative], source programmatic) |
 | typed results: an already aborted signal never opens | COVERED | core/dialog_upstream_test 'an already cancelled signal never opens' |
 | typed results: aborting after the close does nothing | COVERED | core/dialog_upstream_test 'cancelling after the close does nothing' |
-| debug: a Close action going pending and failing logs | N/A | console.debug logging has no Dart counterpart |
+| a Close action going pending and failing logs, like a change | N/A | upstream `debug: true` logs through `console.debug`; Dart dialogs have no debug-logging option |
 
 ## dialog-custom-slot
 | Case | Class | Citation / reason |
@@ -90,7 +90,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | Case | Class | Citation / reason |
 |---|---|---|
 | a settle (pointer, scroll-snap): is a spring in a linear() easing where the browser has one | N/A | Dart renderers step `SpringMotion` themselves; no WAAPI `linear()` easing or feature detection |
-| a settle: is a keyframe per frame in a browser without linear() | N/A | same |
+| is a keyframe per frame in a browser without linear(), like Safari before 17.2 | N/A | Dart renderers step `SpringMotion` per frame themselves (Jaspr drawer.dart `requestAnimationFrame`), so there is no WAAPI keyframe list or `CSS.supports('linear()')` branch to test |
 
 ## sheet-pointer-shrink
 | Case | Class | Citation / reason |
@@ -153,7 +153,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | state: a controlled popover reports changes without applying them | PORTED | up/popover |
 | state: a trigger that takes over an open popover anchors it instead of the controller's anchor | PORTED | up/popover (`pressTakesOver`) |
 | state: a controller's new payload on the open popover moves it to the anchor passed with it | PORTED | up/popover |
-| shortcut: the trigger's shortcut reaches it as aria-keyshortcuts | COVERED | jaspr/popover_browser_test 'trigger shortcut opens with its payload and closes with the shortcut reason' |
+| the trigger's shortcut reaches it as aria-keyshortcuts, in neutral names until the client binds | PORTED | jaspr/popups_verify_server_test same name (`mod+i` server-renders `Control+I`); also jaspr/popover_browser_test 'trigger shortcut opens with its payload and closes with the shortcut reason' |
 | shortcut: the shortcut part shows the keys in neutral names | PORTED | up/popover (`formatShortcut(apple: false)`) |
 | shortcut: the shortcut part is hidden from screen readers | PORTED | jaspr/popup_gaps_browser_test 'the shortcut part is hidden from screen readers, which hear aria-keyshortcuts' |
 | shortcut: a shortcut part without a shortcut is empty | PORTED | up/popover |
@@ -167,7 +167,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | Case | Class | Citation / reason |
 |---|---|---|
 | modal: true and false mean all or none of the three effects | N/A | internal `modalTriple`; Dart exposes `modal`/`trapFocus` options, effects tested in jaspr/dialog_browser_test |
-| modal: pointer only consumes the outside press | N/A | internal helper (`PopupModality.pointer` in Dart) |
+| pointer only consumes the outside press, like a menu's default | PORTED | jaspr/popups_verify_browser_test same name (a `PopupModality.pointer` select consumes the press and leaves the page uninert, unlocked and with no `:modal`) |
 | modal: trap-focus only traps Tab, and leaves the page usable | COVERED | jaspr/dialog_browser_test 'focus-only dialog wraps Tab, updates live and delivers outside presses' |
 | openers (6 cases: imperative, Enter, screen reader click, pointerdown, touch, scripted click) | PORTED | jaspr/popup_gaps_browser_test group 'openers' (6 tests). Core `popupOpenerOf` maps a detail-0 click's `ChangeSource.virtual` to `PopupOpener.keyboard` as upstream `openerOf` does; only a touch open focuses the panel |
 | initial focus: hover and an open from the start move no focus | PORTED | up/popup (`resolveInitialFocus`) |
@@ -178,29 +178,33 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | focus after an outside press: a tap returns focus at once | PORTED | jaspr/popup_gaps_browser_test 'a tap returns focus at once, since it dismisses on click' |
 | focus after an outside press: a consumed press never reached its target, so focus returns | PORTED | jaspr/popup_gaps_browser_test 'a consumed press never reached its target, so focus returns' |
 | focus return chain: takes the first candidate that exists and is usable | N/A | internal `firstUsable`; fallback behavior covered by jaspr/popup_return_focus_browser_test 'closing a $kind with a disabled trigger focuses the next control' |
-| focus return chain: stops at the first usable candidate | N/A | internal helper |
+| stops at the first usable candidate without looking further | COVERED | jaspr/dialog_browser_test 'dialog presses toggle the owning trigger and return focus to a new owner' (a usable trigger takes focus back, nothing after it is tried); the laziness itself (later candidates never evaluated) is internal to upstream `firstUsable` and not observable |
 | scrollbar presses (4 cases) | PORTED | jaspr/popup_gaps_browser_test group 'scrollbar presses' (new Jaspr `scrollbar_press.dart`; dialog and popover outside presses ignore scrollbar presses) |
 | scroll lock: a classic scrollbar keeps its gutter | PORTED | jaspr/popup_gaps_browser_test 'a classic scrollbar keeps its gutter, so the page doesn't shift' |
 | scroll lock: without scrollbar-gutter support, padding takes its place | PORTED | jaspr/popup_gaps_browser_test 'without scrollbar-gutter support, padding takes the scrollbar's place' |
-| scroll lock: overlay scrollbars reserve nothing | COVERED | jaspr/sheet_viewport_browser_test 'opening a modal preserves the scrollbar gutter measured before the render' (reopen at 0 gutter leaves the variable unset) |
-| scroll lock: on iOS, a one-finger drag nothing can take is the page's | COVERED | jaspr/modal_touch_browser_test 'modal contains page drags but allows scrollable content, sliders, pinch and tap activation on iOS' (zoomed and text-selection branches untested) |
-| without a DOM: presence follows open, nothing touches a document | N/A | core is DOM-free; presence belongs to renderers |
+| overlay scrollbars reserve nothing, so a short page gains no gutter | COVERED | jaspr/sheet_viewport_browser_test 'opening a modal preserves the scrollbar gutter measured before the render' (reopen at 0 gutter leaves the variable unset) |
+| on iOS, a one-finger drag that nothing under it can take is the page's, and stopped | PORTED | jaspr/popups_verify_browser_test same name (one finger, two fingers, zoomed, slider, selecting, scroller); also jaspr/modal_touch_browser_test |
+| presence follows open, and nothing touches a document | PORTED | up/popup_verify_test same name (core is DOM-free; presence is `triggerState.controls` following open) |
 | without a DOM: an open from the start is an initial open | PORTED | up/popup |
 | without a DOM: trigger ARIA only points at the popup while it's mounted | PORTED | up/popup (`triggerState.controls`, including exit) |
-| presets: each kind starts from its preset | N/A | internal `resolveBehavior` table |
+| each kind of popup starts from its preset, and options passed beside it win | PORTED | up/popup_verify_test same name (`popupPrimitive` with menu, popover and dialog presets; a `modal` option beside the preset wins, a null one keeps the preset's) |
 | presets: a dialog and a popover trap Tab only when modal, a dialog blocks shortcuts only when it locks the page | PORTED | jaspr/popup_gaps_browser_test 'presets: a dialog and a popover trap Tab only when modal, and a dialog blocks shortcuts only when it locks the page' |
 
 ## popup-asleep
 | Case | Class | Citation / reason |
 |---|---|---|
-| popover / hover-card / dialog / alert-dialog / drawer stay asleep (5 cases) | N/A | lazy listener wiring ("asleep") is a JS optimization |
+| popover renders its trigger and wakes on press or shortcut | PORTED | jaspr/popups_verify_browser_test 'popup-asleep' same name: the closed trigger's ARIA, no shown content, and a shortcut or press opens it (lazy listener wiring itself is a JS optimization) |
+| hover-card renders its trigger and wakes on pointer enter | PORTED | jaspr/popups_verify_browser_test same name (the closed trigger carries `data-closed`, which Jaspr triggers now write) |
+| dialog stays asleep across trigger, backdrop and content | PORTED | jaspr/popups_verify_browser_test same name |
+| alert-dialog stays asleep across trigger, backdrop and content | PORTED | jaspr/popups_verify_browser_test same name |
+| drawer stays asleep across trigger, backdrop, viewport and content | PORTED | jaspr/popups_verify_browser_test same name |
 | a dialog or popover that may present as a sheet starts awake | N/A | same |
 | parts render through a wake that changes state | N/A | same |
 | a tooltip's shortcut that arrives after its trigger binds takes the platform's names | PORTED | jaspr/popup_gaps_browser_test 'a tooltip's shortcut that arrives after its trigger binds takes the platform's names' |
 | a shortcut part inherits its trigger's shortcut while asleep | N/A | Dart keeps the shortcut on options; trigger props have none |
-| hovering or focusing a closed dialog ... keeps it asleep | N/A | lazy wiring |
+| hovering or focusing a closed dialog, alert-dialog, drawer, click popover or standalone menu keeps it asleep | PORTED | jaspr/popups_verify_browser_test same name (hover and focus open none of them) |
 | popover with openOnHover enabled after mount wakes and attaches hover listeners | PORTED | up/popup-asleep |
-| closed collapsible stays asleep until pressed | N/A | lazy wiring (collapsible family) |
+| closed collapsible stays asleep until pressed or its panel mounts | PORTED | jaspr/popups_verify_browser_test same name (closed trigger, no panel unless kept mounted, a press opens it) |
 | canceled hover events skip popover and submenu hover handlers | PORTED | jaspr/popup_gaps_browser_test 'canceled hover events skip popover and submenu hover handlers' (Jaspr popover/menu handlers now skip defaultPrevented events) |
 | a throwing afterBind write does not strand later writes | N/A | JS bind infrastructure |
 
@@ -250,7 +254,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | Case | Class | Citation / reason |
 |---|---|---|
 | Enter in a command search with nothing highlighted submits no form | PORTED | jaspr/popup_gaps_browser_test 'Enter in a command search with nothing highlighted submits no form' |
-| a popover rendered inside a form (warns / stays quiet) | N/A | development console warning |
+| a popover rendered inside a form, %s | N/A | development `console.warn` about nested forms; the SDK has no development-warning channel |
 
 ## popup-payload
 | Case | Class | Citation / reason |
@@ -272,17 +276,22 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## popup-presets
 | Case | Class | Citation / reason |
 |---|---|---|
-| all 21 cases (popoverPreset, dialogPreset, alertDialogPreset, drawerPreset, menuPreset, selectPreset, comboboxPreset, datePickerPreset, triggerMenuPreset; "keeps the browser's popover styles" x4) | PORTED | up/popup_presets_test: `PopupPreset` constants and `popupPrimitive(name, preset)`; the four style-reset cases check `resetStyles` |
+| undoes the browser's popover styles, so an arrow outside it isn't clipped | PORTED | jaspr/popups_verify_browser_test same name. New Jaspr `ensurePopoverResetStyle` (part_styles.dart, installed by popover.dart) resets `[popover]` popover, hover-card and tooltip content (inset, size, margin, padding, border, `overflow: visible`, color, background) in `@layer ui-sdk`, as upstream's `ui-sdk-popover-reset`; before, the content kept the browser's `overflow: auto` |
+| the 20 other cases (popoverPreset, dialogPreset, alertDialogPreset, drawerPreset, menuPreset, selectPreset, comboboxPreset, datePickerPreset, triggerMenuPreset; "keeps the browser's popover styles" x4) | PORTED | up/popup_presets_test: `PopupPreset` constants and `popupPrimitive(name, preset)`; the four keep-styles cases check `resetStyles` |
 
 ## popup-rebind
 | Case | Class | Citation / reason |
 |---|---|---|
-| 5 cases (a modal that binds again takes focus back, etc.) | N/A | re-binding the same popup to new elements (StrictMode); Jaspr keeps its DOM nodes and has no rebind step |
+| an open modal that binds again while focus is on the body takes focus back | N/A | re-binding the same open popup to elements (StrictMode); Jaspr's SdkDialog/SdkPopover own their content element and have no unbind/bind step an app can drive |
+| an open modal that binds again takes focus from what its return made inert | N/A | same |
+| an open modal that binds again with focus inside leaves it there, as StrictMode does | N/A | same |
+| a non-modal popover that binds again leaves focus where it is | N/A | same |
+| an open modal whose content moves to a new element before the old one unbinds keeps the new one usable | N/A | same; Jaspr swaps the element only when `modal` changes, covered by jaspr/create_popup_gaps_browser_test '$name follows modal from $from to $to while open' |
 
 ## popup-title
 | Case | Class | Citation / reason |
 |---|---|---|
-| a popover open before its parts bind ... is named by its trigger | COVERED | up/popover 'before its parts bind, a popover is named by its trigger' |
+| a popover open before its parts bind doesn't know yet whether it's titled and is named by its trigger | COVERED | up/popover 'before its parts bind, a popover is named by its trigger and described by nothing' (`labelledBy` is `p-trigger`; Dart has no tri-state `titled`, the title's presence is known from options) |
 | a popover whose content binds without a title is named by its trigger | COVERED | up/popover and core/popover_primitive_test (labelledBy is the trigger without a title) |
 | a popover whose title binds after its content is named by the title | COVERED | core/popover_primitive_test 'popover triggers press, take over and name the content' |
 
@@ -303,8 +312,8 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | groups: a tooltip that opens while another is warm opens instantly | PORTED | up/tooltip |
 | groups: a disabled tooltip refuses hover and focus but obeys its controller | PORTED | up/tooltip (passes after the hover_popup.dart fix) |
 | hover intent: opens after the delay, and at once for 0 | PORTED | up/tooltip |
-| hover intent: leaving before the delay drops the open, touch never counts | PORTED | up/tooltip (touch half is renderer filtering) |
-| hover card: the trigger carries open attributes and no popup ARIA | COVERED | jaspr/popover_browser_test 'detached hover card link takes over without closing and keeps native link semantics' |
+| leaving before the delay drops the open, and touch never counts | PORTED | jaspr/popups_verify_browser_test same name (a touch pointerenter never opens a tooltip); also up/tooltip 'leaving before the delay drops the open' |
+| the trigger carries open attributes and no popup ARIA, since it's a link | PORTED | jaspr/popups_verify_browser_test same name. Jaspr popover and hover-card triggers now write `data-open`/`data-closed` like upstream `openAttrs` (tooltip triggers still write none) |
 | hover card: the content exists only while open, unless kept mounted | PORTED | jaspr/popup_options_gaps_browser_test 'the content exists only while open, unless kept mounted' |
 | hover card: an open waiting for its delay never fires once the card has left the page | PORTED | up/tooltip |
 | hover card: a canceled change keeps the card closed | PORTED | up/tooltip |
@@ -333,8 +342,8 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## focus-return-disabled-trigger
 | Case | Class | Citation / reason |
 |---|---|---|
-| (menu, popover, dialog) closing with a controlled close after the trigger was disabled | COVERED | jaspr/popup_return_focus_browser_test 'closing a $kind with a disabled trigger focuses the next control' (dialog, popover, menu, select, date picker; closes through the controller) |
-| (menu, popover, dialog) closing with Escape after the trigger was disabled | PORTED | jaspr/focus_return_gaps_browser_test 'closed by Escape after its trigger was disabled, focus goes to what follows the trigger ($kind)' |
+| closed by %s after its trigger was disabled, focus goes to what follows the trigger (a controlled close) | COVERED | jaspr/popup_return_focus_browser_test 'closing a $kind with a disabled trigger focuses the next control' (dialog, popover, menu, select, date picker; closes through the controller) |
+| closed by %s after its trigger was disabled, focus goes to what follows the trigger (Escape) | PORTED | jaspr/focus_return_gaps_browser_test 'closed by Escape after its trigger was disabled, focus goes to what follows the trigger ($kind)' |
 | a select disabled while open gives focus to what follows its trigger | COVERED | same jaspr test (kind=select) |
 
 ## focus-return-everywhere
@@ -346,11 +355,11 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | opened from code, closing gives focus back to what had it | PORTED | jaspr/focus_return_gaps_browser_test 'opened from code, closing gives focus back to what had it ($kind)' (popover, dialog, alert dialog, drawer, menu, select, date picker) |
 | open from the start, closing gives focus back to what had it | PORTED | jaspr/focus_return_gaps_browser_test 'open from the start, closing gives focus back to what had it ($kind)' (popover, dialog, alert dialog, drawer, menu, select, date picker) |
 | closing from code while focus is outside it leaves focus alone | COVERED | jaspr/dialog_browser_test 'an outside field keeps focus when a nonmodal popup closes' |
-| opened without its trigger (from the start / from code): hands what had focus to the next dialog | COVERED | jaspr/popup_focus_handoff_browser_test 'two succeeding dialogs inherit the focus target of a $firstKind (initial=$initial)' |
-| a dialog opened from the start/from code hands focus on through two dialogs that outlive it | COVERED | same |
+| opened %s, it hands what had focus to the next dialog | PORTED | jaspr/focus_return_gaps_browser_test 'opened $how, it hands what had focus to the next dialog ($kind)' (7 kinds × from the start / from code) |
+| a dialog opened %s hands what had focus on through two dialogs that outlive it | COVERED | jaspr/popup_focus_handoff_browser_test 'two succeeding dialogs inherit the focus target of a $firstKind (initial=$initial)' (dialog, initial false/true) |
 | opened by a press that leaves focus elsewhere: gives focus to its trigger (after open from start: false/true) | PORTED | jaspr/focus_return_gaps_browser_test 'opened by a press that leaves focus elsewhere: gives focus to its trigger, after an open from the start: $first ($kind)' |
 | a popup its trigger opened still gives focus back to the trigger after an earlier open from the start | PORTED | jaspr/focus_return_gaps_browser_test 'a popup its trigger opened still gives focus back to the trigger after an earlier open from the start' |
-| a dialog opened from the start/from code and reopened from the dialog it opened still closes | PORTED | jaspr/focus_return_gaps_browser_test 'a dialog opened $how and reopened from the dialog it opened still closes' |
+| a dialog opened %s and reopened from the dialog it opened still closes | PORTED | jaspr/focus_return_gaps_browser_test 'a dialog opened $how and reopened from the dialog it opened still closes' |
 | the middle of three dialogs reopened from the last still closes | PORTED | jaspr/focus_return_gaps_browser_test 'the middle of three dialogs reopened from the last still closes' |
 | handing focus on: its trigger takes focus when what had it is disabled / hidden | COVERED | jaspr/popup_focus_handoff_browser_test 'reopening a previous layer finishes the focus search when its original target is hidden' (hidden); disabled variant untested |
 | opened from code, its trigger takes focus when what had it loses its tabindex | PORTED | jaspr/focus_return_gaps_browser_test 'opened from code, its trigger takes focus when what had it loses its tabindex ($kind)' |
@@ -358,7 +367,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## initial-focus-fallback
 | Case | Class | Citation / reason |
 |---|---|---|
-| (dialog, popover) an initialFocus that lands on a disabled button / unfocusable element focuses the content | PORTED | jaspr/focus_return_gaps_browser_test 'an initialFocus that lands on $name focuses the content ($kind)' (Jaspr `dialog.dart` fix: an unfocusable initial target focuses the dialog) |
+| an initialFocus that lands on %s focuses the content | PORTED | jaspr/focus_return_gaps_browser_test 'an initialFocus that lands on $name focuses the content ($kind)' (dialog, popover; disabled button / unfocusable element). Jaspr `dialog.dart` fix: an unfocusable initial target focuses the dialog |
 
 ## mounted-open-focus
 | Case | Class | Citation / reason |
@@ -379,12 +388,22 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## create-popup
 | Case | Class | Citation / reason |
 |---|---|---|
-| a link preview on the hoverCard preset (8 cases) | PORTED | up/create_popup_test: 7 cases on `popupPrimitive(hoverCardPreset)` (hover and focus delays, Escape, outside press, focus leaving, payloads and takeover); "renders on the server" is N/A (JS server rendering) |
+| opens when keyboard focus reaches a link, without taking focus | PORTED | jaspr/popups_verify_browser_test 'a link preview on the hoverCard preset' same name; also up/create_popup_test 'opens when keyboard focus reaches a link' |
+| Escape closes it and focus stays where it was | COVERED | jaspr/create_popup_gaps_browser_test 'Hover Card opens on keyboard focus and Escape closes it' (focus stays on the link); up/create_popup_test 'Escape closes it' (reasons) |
+| Escape on one the pointer opened leaves focus on what had it | PORTED | jaspr/popups_verify_browser_test same name |
+| Tab from the link moves into the preview, and leaving it closes it | PORTED | jaspr/popups_verify_browser_test same name (Tab on the link moves into the card, focus leaving closes with focusOut) |
+| renders on the server from state alone (link preview) | PORTED | jaspr/popups_verify_server_test group 'a link preview on the hoverCard preset' same name. Deviation: a closed card keeps an empty, unshown `popover` shell where upstream renders nothing |
+| the 3 other cases (rested pointer opens after its delay, a press outside closes it, each link hands its page and takes over) | PORTED | up/create_popup_test on `popupPrimitive(hoverCardPreset)` |
 | a popup animating out: lets a press on its content through to the page (modal false/true) | PORTED | jaspr/create_popup_gaps_browser_test 'lets a press on its content through to the page, modal: $modal' |
 | a modal dialog a press on its backdrop closed swallows the next press there | PORTED | jaspr/create_popup_gaps_browser_test 'a modal dialog a press on its backdrop closed swallows the next press there' (new Jaspr `dialog.dart` backdrop-press guard while the dialog animates out) |
 | a modal dialog closed with Escape lets a press on its backdrop through | PORTED | jaspr/create_popup_gaps_browser_test 'a modal dialog closed with Escape lets a press on its backdrop through to the page' |
 | a modal dialog closed by a backdrop press: lets the next click through when its own click never comes | PORTED | jaspr/create_popup_gaps_browser_test "a modal dialog closed by a press on its backdrop lets the next click through when the press's own click never comes" (adapted: Jaspr closes on the backdrop's click, so the test checks a key click (detail 0) is not swallowed) |
-| a popover on the popover preset (8 cases) | PORTED | up/create_popup_test: 7 cases (modal marking, a modal option changing while open, open-change reasons, controlled, openOnHover with a press, hover openings closing others unless nested); the `rules` details hook has no Dart counterpart and server rendering is N/A |
+| a modal one passes the dialog pattern | PORTED | jaspr/popups_verify_browser_test same name (modal SdkPopover, `aria-modal`, `checkPattern(root, 'dialog')`) |
+| one with no sync follows a modal option that changes while it's open | COVERED | up/create_popup_test "one follows a modal option that changes while it's open" (`popupPrimitive` reads `modal` live, so there is no sync to leave out) |
+| a non-modal one passes the dialog pattern without aria-modal | COVERED | jaspr/check_pattern_browser_test 'a non-modal popover passes as a dialog without aria-modal' |
+| onOpenChange hears the details its rules add | N/A | Dart `PopupOpenChange` is a fixed typed class and `popupPrimitive` has no `rules` hook to add fields to change details |
+| renders on the server from state alone (popover preset) | PORTED | jaspr/popups_verify_server_test group 'a popover on the popover preset' same name (role dialog, labelled by its title) |
+| the 4 other cases (onOpenChange reasons, controlled, openOnHover with a press, hover openings close others unless nested) | PORTED | up/create_popup_test |
 | tooltips on tooltipPreset (1) | PORTED | up/create_popup_test: the trigger is described by the content, and the next tooltip opens at once and closes the open one |
 | our popups: Popover passes the dialog pattern and its trigger's shortcut opens it | COVERED | jaspr/popover_browser_test 'trigger shortcut opens with its payload...' (pattern checker N/A) |
 | our popups: Popover closing after the trigger that opened it is gone moves focus past it | COVERED | jaspr/popup_return_focus_browser_test 'removing the detached trigger row restores its neighbour' |
@@ -392,7 +411,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | our popups: Popover that mounts open and whose only trigger renders again | N/A | same |
 | our popups: Popover whose triggers all bind again while open keeps the opener | N/A | same |
 | our popups: Popover closing after opener gone and another binds moves focus past it | PORTED | jaspr/create_popup_gaps_browser_test 'Popover closing after the trigger that opened it is gone and another binds moves focus past it' |
-| our popups: Popover whose content binds again after opener gone | N/A | rebinding |
+| Popover whose content binds again after the trigger that opened it is gone moves focus past it | N/A | content re-binding to the same element; Jaspr's SdkPopover owns its content element with no unbind/bind step. The focus-past-the-gone-trigger half is covered by jaspr/create_popup_gaps_browser_test 'Popover closing after the trigger that opened it is gone and another binds moves focus past it' |
 | our popups: Popover closing from its other trigger after opener gone leaves focus there | PORTED | jaspr/create_popup_gaps_browser_test 'Popover closing from its other trigger after the one that opened it is gone leaves focus there' |
 | our popups: Dialog opened by its trigger's shortcut in a field returns focus to the field | COVERED | jaspr/dialog_browser_test 'a dialog shortcut returns to the editor selection' |
 | our popups: Dialog opened from its trigger with the keyboard returns focus to the trigger | COVERED | jaspr/dialog_primitive_browser_test first test |
@@ -418,8 +437,12 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 |---|---|---|
 | change details: say why, carry extra context and cancel once | PORTED | up/alignment |
 | controllers: expose only the component's methods | N/A | JS controller object shape |
-| warnings (4 cases) | N/A | development console warnings |
-| attributes: only remove what they wrote / state is boolean presence attributes | N/A | JS attribute ownership in part binding; Jaspr renders declaratively |
+| warn once when both a value and a default value are passed | N/A | upstream `definePrimitive` warns through `console.warn` over its untyped option map; Dart primitives take typed option classes with no generic value/defaultValue pairing and the SDK has no development-warning channel |
+| warn once when a controlled value becomes undefined | N/A | same |
+| stay quiet for a value that arrives later, like a bound variable that starts empty | N/A | same |
+| stay quiet for a value that stays controlled | N/A | same |
+| only remove what they wrote, so an author's own attributes stay | N/A | tests upstream `applyAttrs` writing imperatively over author markup; Jaspr renders each element's attributes declaratively from its component, with no shared author element to write into |
+| state is boolean presence attributes | N/A | JS attribute ownership in part binding; Jaspr renders declaratively (popover and hover-card triggers now carry `data-open`/`data-closed`, see popups_verify_browser_test) |
 | data menus: checkbox items report through the item and the menu | PORTED | up/alignment |
 | data menus: canceling a checkbox change keeps the item as it was | PORTED | up/alignment |
 | data menus: radio groups report the group they belong to | PORTED | up/alignment |
@@ -496,16 +519,16 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 
 ## Summary
 
-Counts are table rows. Some rows group several upstream cases (test.each expansions, or the 21 popup-presets / 5 popup-rebind / 9 untransformed-box cases).
+Counts are table rows. Some rows group several upstream cases (test.each expansions, or the 20 popup-presets / 9 untransformed-box cases).
 
 | Classification | Rows |
 |---|---|
-| PORTED | 208 |
+| PORTED | 229 |
 | COVERED | 48 |
-| N/A | 33 |
+| N/A | 35 |
 | GAP-RENDERER | 0 |
 | GAP | 0 |
-| **Total** | **289** |
+| **Total** | **312** |
 
 Test status: every port in `packages/ui_sdk_core/test/upstream/` for this group passes. Full `dart test` in ui_sdk_core passes (1922 passed, 21 skipped; skips include this group's GAP cases). `dart analyze` in ui_sdk_core shows one warning, in `image_cropper.dart`, which belongs to another group. `dart analyze` in ui_sdk_jaspr is clean. `flutter test` in ui_sdk_flutter had one failure, `button_test.dart` 'a scoped agent awaits button actions and cannot press a pending button'. Run on its own, it times out after 10 minutes. It uses no dialog, popover, drawer or tooltip, and none of this group's changes touch buttons or agents. Other groups are editing lib files in parallel, so it is probably theirs, but that is not confirmed.
 
@@ -518,6 +541,7 @@ Port files for this group: alert-dialog, alignment, controlled-open, dialog, dis
 - `lib/src/dialog_primitive.dart` (DrawerApi._create): a recreated drawer controller no longer throws when its snap points change. An open drawer keeps its snap point if the new list still has it. Otherwise it uses the default if listed, then the first point. A closed drawer reopens at the new default. An empty list keeps the current snap point.
 - `lib/src/hover_popup.dart`: a disabled tooltip or hover card still refuses trigger hover, focus, press and shortcut openings, but now obeys imperative and controller opens.
 - `lib/src/popover_primitive.dart`: a trigger resolved as disabled while its hover or focus delay is running cancels the pending opening.
+- Jaspr `lib/src/part_styles.dart` / `lib/src/popover.dart`: new `ensurePopoverResetStyle` undoes the browser's `[popover]` styles on popover, hover-card and tooltip content (`overflow: visible` and the rest of upstream's reset), so an arrow outside the box isn't clipped. Popover and hover-card triggers now carry `data-open` / `data-closed` for the trigger the popup is open from, as upstream `openAttrs`; tooltip triggers still write neither.
 
 ## GAP list (behavior differs or is missing; outside owned files or not fixable here)
 

@@ -284,7 +284,10 @@ class ToggleGroupApi {
 
   bool get secret => _context.observationSecret;
   bool get disabled =>
-      _context.options.disabled || controller.disabled || _context.formDisabled;
+      _context.options.disabled ||
+      controller.disabled ||
+      ToolbarController.disables(controller) ||
+      _context.formDisabled;
   List<String> get value => _context.state;
   bool isPressed(String key) => value.contains(key);
   bool setValue(

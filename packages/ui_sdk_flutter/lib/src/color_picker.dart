@@ -1,6 +1,8 @@
 import 'primitive.dart' show SdkObservationScope;
+
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
 import 'slider.dart';
 
@@ -233,6 +235,10 @@ class _Picker extends State<SdkColorPicker> {
               for (final s in widget.swatches)
                 SdkActionControl(
                   button: true,
+                  label: switch (SdkColor.parse(s)) {
+                    final color? => describeColor(color),
+                    null => s,
+                  },
                   selected: c.matches(s),
                   activate: c.disabled || c.readOnly
                       ? null
@@ -265,9 +271,8 @@ class _PickerPlane extends CustomPainter {
       canvas.drawRect(
         bounds,
         Paint()
-          ..shader = LinearGradient(
-            colors: [const Color(0xffffffff), end],
-          ).createShader(bounds),
+          ..shader = LinearGradient(colors: [const Color(0xffffffff), end])
+              .createShader(bounds),
       );
       canvas.drawRect(
         bounds,

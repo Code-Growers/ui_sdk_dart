@@ -41,10 +41,10 @@ Key: COVERED = an existing Dart test checks it. PORTED = new Dart VM test. N/A =
 | waits for a pending action before running it again | PORTED | menu_lifecycle_test.dart |
 | keeps a rejected action from going unhandled | PORTED | menu_lifecycle_test.dart |
 | passes no event, as a closed menu has none | N/A | Dart `onAction(String id)` takes no event argument. |
-| keeps a sibling from opening beside it | GAP | Dart submenus are levels of one SdkMenuController (`enter`/`back`). They have no `onOpenChange` of their own, so a submenu cannot refuse a `submenu-switch` close. |
-| keeps the highlight on its trigger | GAP | Same: no submenu veto. |
-| keeps the pointer resting on another item from moving the highlight | GAP | Same: no submenu veto. |
-| keeps its parent open | GAP | Same: no submenu veto for `parent-close`. |
+| keeps a sibling from opening beside it | PORTED | upstream/menu_lifecycle_test.dart: `SdkMenuController.onSubmenuClose` (and `SdkMenuOptions.declarative(onSubmenuClose:)`) can cancel a submenu closing for a sibling (`submenuSwitch`) or its parent (`parentClose`) |
+| keeps the highlight on its trigger | PORTED | upstream/menu_lifecycle_test.dart: `SdkMenuController.onSubmenuClose` (and `SdkMenuOptions.declarative(onSubmenuClose:)`) can cancel a submenu closing for a sibling (`submenuSwitch`) or its parent (`parentClose`) |
+| keeps the pointer resting on another item from moving the highlight | PORTED | upstream/menu_lifecycle_test.dart: `SdkMenuController.onSubmenuClose` (and `SdkMenuOptions.declarative(onSubmenuClose:)`) can cancel a submenu closing for a sibling (`submenuSwitch`) or its parent (`parentClose`) |
+| keeps its parent open | PORTED | upstream/menu_lifecycle_test.dart: `SdkMenuController.onSubmenuClose` (and `SdkMenuOptions.declarative(onSubmenuClose:)`) can cancel a submenu closing for a sibling (`submenuSwitch`) or its parent (`parentClose`) |
 | returns focus to its trigger when the submenu renders elsewhere | GAP-RENDERER | No browser or widget test closes the root while focus is in a submenu and checks that focus returns to the trigger. |
 | keeps another menu from opening | COVERED | core menu_test 'menubar does not open a second menu when the first vetoes or awaits its owner' |
 | keeps focus off a disabled trigger an arrow key moves to | PORTED | menu_lifecycle_test.dart |
@@ -341,11 +341,11 @@ All 5 cases N/A (parts that bind together write the store once, a microtask late
 
 | Section | PORTED | COVERED | N/A | GAP | GAP-RENDERER | Total |
 |---|---|---|---|---|---|---|
-| Menu family + typeahead | 33 | 5 | 12 | 4 | 8 | 62 |
+| Menu family + typeahead | 37 | 5 | 12 | 0 | 8 | 62 |
 | Menubar, navigation menu, link triggers, tab stop | 17 | 4 | 7 | 0 | 11 | 39 |
 | Trigger menu, shortcuts | 38 | 5 | 4 | 0 | 9 | 56 |
 | Toolbar, roving, tabs, shared keys | 40 | 3 | 9 | 0 | 8 | 60 |
-| **Total** | **128** | **17** | **32** | **4** | **36** | **217** |
+| **Total** | **132** | **17** | **32** | **0** | **36** | **217** |
 
 ## Lib changes (all in owned files)
 

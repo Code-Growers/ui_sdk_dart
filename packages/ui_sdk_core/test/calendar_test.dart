@@ -181,7 +181,8 @@ void main() {
     expect(c.value, [day(1, 20), day(1, 21)]);
     expect(c.anchor, isNull);
     expect(c.setMonth(day(2, 1)), true);
-    expect(c.focused, day(2, 21));
+    // The tab stop leaves the month with it, for the first day to pick.
+    expect(c.focused, day(2, 1));
   });
   test('today uses the requested zone across midnight and DST', () {
     final instant = DateTime.utc(2026, 3, 9, 4, 30);
@@ -242,30 +243,33 @@ void main() {
     expect(c.cancelRange(), isTrue);
     expect(c.value.length, 2);
   });
-  test('two-month page preserves focused day and clamps the final window', () {
-    final c = CalendarController(
-      today: day(1, 31),
-      months: 2,
-      max: day(5, 10),
-      pageBy: CalendarPageBy.page,
-      locale: 'cs-CZ',
-    );
-    expect(c.weekStartsOn, 1);
-    c.move(CalendarKey.right);
-    expect(c.month, day(1, 1));
-    expect(c.focused, day(2, 1));
-    final visible = [
-      for (var i = 0; i < 2; i++)
-        ...c.gridAt(i).where((d) => c.showsCell(d, c.monthAt(i))),
-    ];
-    expect(visible.toSet().length, visible.length);
-    c.page(1);
-    expect(c.focused, day(4, 1));
-    c.page(1);
-    expect(c.month, day(4, 1));
-    expect(c.focused, day(5, 1));
-    expect(c.canPage(1), false);
-  });
+  test(
+    'two-month page moves the tab stop with it and clamps the final window',
+    () {
+      final c = CalendarController(
+        today: day(1, 31),
+        months: 2,
+        max: day(5, 10),
+        pageBy: CalendarPageBy.page,
+        locale: 'cs-CZ',
+      );
+      expect(c.weekStartsOn, 1);
+      c.move(CalendarKey.right);
+      expect(c.month, day(1, 1));
+      expect(c.focused, day(2, 1));
+      final visible = [
+        for (var i = 0; i < 2; i++)
+          ...c.gridAt(i).where((d) => c.showsCell(d, c.monthAt(i))),
+      ];
+      expect(visible.toSet().length, visible.length);
+      c.page(1);
+      expect(c.focused, day(3, 1));
+      c.page(1);
+      expect(c.month, day(4, 1));
+      expect(c.focused, day(4, 1));
+      expect(c.canPage(1), false);
+    },
+  );
   test(
     'controlled calendar requests updates and respects independent vetoes',
     () {
@@ -291,7 +295,7 @@ void main() {
       expect(months, [day(2, 1)]);
       expect(c.month, day(1, 1));
       c.syncMonth(months.single);
-      expect(c.focused, day(2, 5));
+      expect(c.focused, day(2, 1));
       expect(c.press(day(2, 8)), false);
       allowFocus = true;
       expect(c.press(day(2, 8)), false);

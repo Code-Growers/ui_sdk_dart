@@ -4,7 +4,7 @@ Upstream: packages/core/test/*.test.ts (pinned checkout). Dart: packages/ui_sdk_
 
 ## Counts
 
-Total 659 upstream cases: PORTED 351, COVERED 94, N/A 18, GAP 143, GAP-RENDERER 53.
+Total 659 upstream cases: PORTED 491, COVERED 94, N/A 19, GAP 2, GAP-RENDERER 53.
 
 | file | PORTED | COVERED | N/A | GAP | GAP-RENDERER | total |
 |---|---|---|---|---|---|---|
@@ -23,29 +23,29 @@ Total 659 upstream cases: PORTED 351, COVERED 94, N/A 18, GAP 143, GAP-RENDERER 
 | field | 10 | 0 | 0 | 0 | 1 | 11 |
 | field-control-name | 1 | 0 | 0 | 0 | 2 | 3 |
 | fieldset | 1 | 0 | 0 | 0 | 0 | 1 |
-| fieldset-live | 0 | 2 | 0 | 1 | 1 | 4 |
+| fieldset-live | 1 | 2 | 0 | 0 | 1 | 4 |
 | form-read-only | 2 | 0 | 0 | 0 | 0 | 2 |
 | forms | 26 | 0 | 1 | 0 | 0 | 27 |
 | label | 1 | 1 | 0 | 0 | 2 | 4 |
-| labels-locale | 0 | 0 | 0 | 1 | 0 | 1 |
+| labels-locale | 1 | 0 | 0 | 0 | 0 | 1 |
 | checkbox | 3 | 0 | 1 | 0 | 1 | 5 |
-| check-pattern | 0 | 0 | 0 | 62 | 0 | 62 |
+| check-pattern | 62 | 0 | 0 | 0 | 0 | 62 |
 | radio | 1 | 0 | 0 | 0 | 0 | 1 |
 | switch | 4 | 0 | 0 | 0 | 0 | 4 |
-| toggle | 0 | 25 | 2 | 1 | 0 | 28 |
+| toggle | 1 | 25 | 2 | 0 | 0 | 28 |
 | segmented-control | 3 | 0 | 0 | 0 | 0 | 3 |
 | slider | 12 | 2 | 2 | 0 | 0 | 16 |
 | slider-selects | 0 | 0 | 1 | 0 | 0 | 1 |
 | rating | 5 | 1 | 0 | 0 | 0 | 6 |
 | color | 30 | 0 | 0 | 0 | 0 | 30 |
-| color-picker | 14 | 2 | 1 | 2 | 3 | 22 |
+| color-picker | 16 | 2 | 1 | 0 | 3 | 22 |
 | file-input | 16 | 1 | 1 | 0 | 0 | 18 |
 | files | 16 | 0 | 0 | 0 | 4 | 20 |
-| date | 1 | 20 | 3 | 23 | 0 | 47 |
-| date-input | 19 | 10 | 0 | 1 | 7 | 37 |
+| date | 24 | 20 | 3 | 0 | 0 | 47 |
+| date-input | 20 | 10 | 0 | 0 | 7 | 37 |
 | date-picker | 19 | 7 | 0 | 0 | 1 | 27 |
-| calendar | 0 | 12 | 0 | 34 | 6 | 52 |
-| scroll-picker | 0 | 0 | 0 | 16 | 0 | 16 |
+| calendar | 33 | 12 | 1 | 0 | 6 | 52 |
+| scroll-picker | 16 | 0 | 0 | 0 | 0 | 16 |
 | reset-disabled | 3 | 0 | 0 | 0 | 0 | 3 |
 | controlled-reset | 12 | 0 | 0 | 0 | 0 | 12 |
 | component-validity | 0 | 0 | 0 | 0 | 6 | 6 |
@@ -69,6 +69,7 @@ Verification: `dart test` in ui_sdk_core passes (1932 passed, 21 skipped; the sk
 - `lib/src/text_input_primitive.dart`: adds `clear()`, which empties the value with the imperative reason.
 - Earlier fork edits to owned files, kept and verified by the green suite:
   - calendar.dart: turns the month only as far as the date needs.
+- `lib/src/calendar.dart` / `calendar_primitive.dart` (calendar ports): `DateMatcher`, `matchesDate` and `dateMatchers` name dates by data. Page Up and Down move focus a month (Shift a year) and stop at min and max, instead of paging. A month change that leaves the focused day off screen gives the tab stop to the preferred day (selection, else today, else the first pickable day) rather than shifting it by the months turned. A range's own start no longer reads as unpickable while its end is picked, and a press on an end the range rules refuse keeps the start. `CalendarApi.setValue` refuses a disabled or read-only calendar and dates people can't pick. A `months` below 1 shows one month instead of throwing. Root state adds `focused` and `anchor`; day state adds `unavailable`. Three existing tests in test/calendar_test.dart changed their tab-stop expectations after a month turn to match upstream.
   - calendar_primitive.dart: heading state, and a form-disabled resolver.
   - check_primitive.dart: switch thumb state, and group child callback order.
   - date_input.dart / date_input_primitive.dart: segment typing, paste and locale order; PageUp/PageDown steps.
@@ -84,17 +85,6 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 - **history** (1): Dart SdkHistory.undoSource/seek restore synchronously without the agent's allow() permission step (observation.dart), so the pending window and its refusal of a same-control human edit do not exist; undoSource after a human edit succeeds and keeps the human value rather than reporting a failure — "undo/seek preserves a human edit to {same control, another control, no edit} while permission is pending (6 cases)"
 - **history-live** (1): same as history's pending-permission cases: no async permission step in Dart history (observation.dart) — "undo/seek preserves an unfinished human edit with default coalescing: false/true (4 cases)"
-- **fieldset-live** (1): not ported and not covered: no Dart test checks agent actions on a toggle group scoped into a disabled toolbar — "an agent can't change a toggle group inside a disabled toolbar"
-- **labels-locale** (1): English half PORTED in test/upstream/label_test.dart; the second half (joining with a locale, 'Apple, Banana y 1 más') has no Dart counterpart: selectValueLabel takes no locale (select.dart, not owned) — "the default count, which is English, joins in English on a page in another language"
-- **toggle** (1): not ported and no Dart test covers the tab stop of a disabled group — "toggle group: in a disabled group, the first toggle claims the tab stop before anything binds"
-- **color-picker** (1): not ported; swatch color-name labels ('pink') absent in Dart — "in OKLCH, the hue slider edits the hue"
-- **color-picker** (1): not ported; area End key absent and gamut:false not expressible (gamut is SdkColorSpace) — "with no gamut, the value is any color"
-- **scroll-picker** (16): no scroll-picker component exists in the Dart SDK
-- **date** (21): not ported/unverified: upstream pure date helper with no matching Dart test
-- **date** (2): not ported/unverified — "a tag Intl rejects starts weeks on Monday"; "right-to-left locales have no invisible marks in their hint"
-- **date-input** (1): not ported/unverified — "a separator moves on from a segment with a digit in it"
-- **calendar** (34): not ported/unverified
-- **check-pattern** (62): upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart
 
 ## Per-file tables
 
@@ -347,7 +337,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a button rendered as a span runs no action while its fieldset is disabled, and runs it once enabled | COVERED | ui_sdk_jaspr/test/avatar_button_primitive_browser_test.dart 'an authored button holds its action and follows its field set'; button_browser_test 'fieldset inherits except its first legend...' |
 | a button moved out of a disabled fieldset is enabled without binding again | GAP-RENDERER | moving between fieldsets is tested for Toggle Group (toolbar_browser_test 'moving a mounted Toggle Group between fieldsets releases the old ancestry') but not for a button |
 | an agent can't change a toggle group inside a disabled fieldset | COVERED | ui_sdk_flutter/test/toggle_group_test.dart 'fieldset blocks Toggle Group controller and observed presses until release' (registry snapshot has no actions) |
-| an agent can't change a toggle group inside a disabled toolbar | GAP | not ported and not covered: no Dart test checks agent actions on a toggle group scoped into a disabled toolbar |
+| an agent can't change a toggle group inside a disabled toolbar | PORTED | test/upstream/fieldset_test.dart (`ToolbarController.disables`: a disabled toolbar disables the toggle groups it lays out) |
 
 ### form-read-only
 
@@ -401,7 +391,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| the default count, which is English, joins in English on a page in another language | GAP | English half PORTED in test/upstream/label_test.dart; the second half (joining with a locale, 'Apple, Banana y 1 más') has no Dart counterpart: selectValueLabel takes no locale (select.dart, not owned) |
+| the default count, which is English, joins in English on a page in another language | PORTED | test/upstream/label_test.dart: `selectValueLabel(locale:)` and `joinConjunction` join in English by default and in the given language |
 
 ### checkbox
 
@@ -417,68 +407,68 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| tabs | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| tabs right to left | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| vertical tabs with manual activation | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| listbox | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| multi-select listbox | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| the open list of a select, which its trigger owns | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| menu | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| menu opened from the keyboard | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| radio group | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| radio group with the hidden native radios a form needs | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| toolbar | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| tree | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| accordion | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| disclosure | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| switch | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| checkbox | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| an indeterminate checkbox, which Space never makes indeterminate again | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| slider | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| read-only controls, which take focus and keep their state | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a non-modal popover passes as a dialog without aria-modal | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a %s that only traps focus passes as a dialog without aria-modal | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| dialog | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| alert dialog | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| combobox, open | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| combobox, closed | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a hand-made menubar passes | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a hand-made vertical menubar passes, its menus opening with ArrowRight | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a hand-made slider with a range past a hundred steps gets its value back | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a hand-made slider with fractional steps gets its value back | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a hand-made combobox with a grid popup passes with aria-haspopup naming it | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| id references inside a shadow root resolve in that shadow root | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a hand-made listbox passes when its styles hide an option, which arrows skip | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a hand-made listbox passes when a stylesheet hides the group around options, which arrows skip | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a hand-made toolbar passes when a stylesheet hides a control, which arrows skip | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a native radio group passes when styles hide its first radio, which Tab skips | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a native range input passes as a slider, right to left too | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a native radio group passes, its arrows moving and checking the next radio | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| arrows on a native range input stay on its steps, and step any moves a hundredth | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| arrows on a native radio click the next one it can see, so the click can be cancelled | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a hand-made listbox passes when the slot it renders an option in is hidden | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a hand-made dialog that keeps Tab inside and leaves the page usable passes without aria-modal | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a dialog with no trigger that leaves the page beside it usable passes without aria-modal | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a listbox whose arrows don't move past an option its styles hide | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a tree branch whose group its styles hide, without aria-expanded | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a dialog that makes the page behind it inert, %s, without aria-modal | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a modal dialog whose Tab keeps focus where it is | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a combobox with a grid popup and no aria-haspopup | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| an accordion header button with no name | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a tablist with two tab stops | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a listbox option without aria-selected | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| an aria-controls that points nowhere | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a read-only switch that Space still toggles | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a read-only slider whose arrows still move it | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a read-only radio group whose arrows still check | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a read-only radio group whose arrows clear its radio | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a disclosure button with no name | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| arrows that don't move | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| arrows that don't swap right to left | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a key that drops focus to the body | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| one error lists every problem | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a pattern it doesn't support yet says which it does | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
-| a hand-made checkbox group passes with a hidden native input beside its checkboxes | GAP | upstream testing kit checkPattern (APG conformance checker over DOM) has no Dart counterpart |
+| tabs | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'tabs' |
+| tabs right to left | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'tabs right to left' |
+| vertical tabs with manual activation | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'vertical tabs with manual activation' |
+| listbox | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'listbox' |
+| multi-select listbox | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'multi-select listbox' |
+| the open list of a select, which its trigger owns | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'the open list of a select, which its trigger owns' |
+| menu | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'menu' |
+| menu opened from the keyboard | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'menu opened from the keyboard' |
+| radio group | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'radio group' |
+| radio group with the hidden native radios a form needs | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart (our radios are themselves the named native inputs a form submits) |
+| toolbar | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'toolbar' |
+| tree | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'tree' |
+| accordion | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'accordion' |
+| disclosure | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'disclosure' |
+| switch | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'switch' |
+| checkbox | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'checkbox' |
+| an indeterminate checkbox, which Space never makes indeterminate again | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'an indeterminate checkbox, which Space never makes indeterminate again' |
+| slider | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'slider' |
+| read-only controls, which take focus and keep their state | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'read-only controls, which take focus and keep their state' |
+| a non-modal popover passes as a dialog without aria-modal | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart; the SdkPopover trigger names its panel in aria-controls only while it is mounted, as upstream |
+| a %s that only traps focus passes as a dialog without aria-modal | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a popover/dialog that only traps focus passes as a dialog without aria-modal' (SdkPopover and SdkDialog with trapFocus) |
+| dialog | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'dialog' |
+| alert dialog | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'alert dialog' |
+| combobox, open | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'combobox, open' |
+| combobox, closed | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'combobox, closed' |
+| a hand-made menubar passes | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart (hand-made markup, as upstream) |
+| a hand-made vertical menubar passes, its menus opening with ArrowRight | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a hand-made vertical menubar passes, its menus opening with ArrowRight' |
+| a hand-made slider with a range past a hundred steps gets its value back | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a hand-made slider with a range past a hundred steps gets its value back' |
+| a hand-made slider with fractional steps gets its value back | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a hand-made slider with fractional steps gets its value back' |
+| a hand-made combobox with a grid popup passes with aria-haspopup naming it | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a hand-made combobox with a grid popup passes with aria-haspopup naming it' |
+| id references inside a shadow root resolve in that shadow root | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'id references inside a shadow root resolve in that shadow root' |
+| a hand-made listbox passes when its styles hide an option, which arrows skip | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a hand-made listbox passes when its styles hide an option, which arrows skip' |
+| a hand-made listbox passes when a stylesheet hides the group around options, which arrows skip | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a hand-made listbox passes when a stylesheet hides the group around options, which arrows skip' |
+| a hand-made toolbar passes when a stylesheet hides a control, which arrows skip | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a hand-made toolbar passes when a stylesheet hides a control, which arrows skip' |
+| a native radio group passes when styles hide its first radio, which Tab skips | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a native radio group passes when styles hide its first radio, which Tab skips' |
+| a native range input passes as a slider, right to left too | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a native range input passes as a slider, right to left too' |
+| a native radio group passes, its arrows moving and checking the next radio | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a native radio group passes, its arrows moving and checking the next radio' |
+| arrows on a native range input stay on its steps, and step any moves a hundredth | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'arrows on a native range input stay on its steps, and step any moves a hundredth' |
+| arrows on a native radio click the next one it can see, so the click can be cancelled | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'arrows on a native radio click the next one it can see, so the click can be cancelled' |
+| a hand-made listbox passes when the slot it renders an option in is hidden | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a hand-made listbox passes when the slot it renders an option in is hidden' |
+| a hand-made dialog that keeps Tab inside and leaves the page usable passes without aria-modal | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a hand-made dialog that keeps Tab inside and leaves the page usable passes without aria-modal' |
+| a dialog with no trigger that leaves the page beside it usable passes without aria-modal | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart (Escape also focuses the page's next button: a real browser drops focus to the body when the focused element is hidden) |
+| a listbox whose arrows don't move past an option its styles hide | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a listbox whose arrows don't move past an option its styles hide' |
+| a tree branch whose group its styles hide, without aria-expanded | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a tree branch whose group its styles hide, without aria-expanded' |
+| a dialog that makes the page behind it inert, %s, without aria-modal | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart (3 cases: with its trigger, with what sits beside it, behind a backdrop beside it) |
+| a modal dialog whose Tab keeps focus where it is | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart (Escape also focuses a button after the dialog: a real browser drops focus to the body when the focused element is hidden) |
+| a combobox with a grid popup and no aria-haspopup | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a combobox with a grid popup and no aria-haspopup' |
+| an accordion header button with no name | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'an accordion header button with no name' |
+| a tablist with two tab stops | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a tablist with two tab stops' |
+| a listbox option without aria-selected | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a listbox option without aria-selected' |
+| an aria-controls that points nowhere | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'an aria-controls that points nowhere' |
+| a read-only switch that Space still toggles | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a read-only switch that Space still toggles' |
+| a read-only slider whose arrows still move it | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a read-only slider whose arrows still move it' |
+| a read-only radio group whose arrows still check | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a read-only radio group whose arrows still check' |
+| a read-only radio group whose arrows clear its radio | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a read-only radio group whose arrows clear its radio' |
+| a disclosure button with no name | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a disclosure button with no name' |
+| arrows that don't move | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'arrows that don't move' |
+| arrows that don't swap right to left | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'arrows that don't swap right to left' |
+| a key that drops focus to the body | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a key that drops focus to the body' |
+| one error lists every problem | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'one error lists every problem' |
+| a pattern it doesn't support yet says which it does | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a pattern it doesn't support yet says which it does' |
+| a hand-made checkbox group passes with a hidden native input beside its checkboxes | PORTED | ui_sdk_jaspr/test/check_pattern_browser_test.dart 'a hand-made checkbox group passes with a hidden native input beside its checkboxes' |
 
 ### radio
 
@@ -519,7 +509,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | toggle group: deselectable={false} keeps the pressed toggle pressed | COVERED | toggle_group_test 'group controller toggles known values...' (deselectable: false) |
 | toggle group: a disabled group refuses presses | COVERED | same test (disabled controller) |
 | toggle group: the first eligible toggle claims the tab stop before anything binds | COVERED | ui_sdk_jaspr/test/toggle_primitive_server_test.dart 'a composed group renders the selected tab stop...'; core 'initial pressed focus, disabled navigation...' |
-| toggle group: in a disabled group, the first toggle claims the tab stop before anything binds | GAP | not ported and no Dart test covers the tab stop of a disabled group |
+| toggle group: in a disabled group, the first toggle claims the tab stop before anything binds | PORTED | ui_sdk_core/test/toggle_group_test.dart (same name) |
 | toggle group: disabled toggles in a group stay focusable with aria-disabled | COVERED | ui_sdk_flutter/test/toggle_group_test.dart 'arrow moves to disabled toggles without activating them'; core 'initial pressed focus...' (roves onto disabled b) |
 | toggle group: the tab stop starts on the first pressed enabled toggle, else the first enabled one | COVERED | ui_sdk_core/test/toggle_group_test.dart 'initial pressed focus, disabled navigation, ordered selection and unmounted values' |
 | toggle group: values keep document order with multiple | COVERED | same test (ordered selection); Jaspr toolbar_browser 'Toggle Group uses moved buttons for selection...' |
@@ -625,8 +615,8 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | sliders step by one, by ten with Shift, and jump to their ends | PORTED | test/upstream/color_picker_test.dart |
 | a slider's track draws its channel, and alpha keeps its transparency | GAP-RENDERER | track gradients are drawn by the renderers; no test |
 | in OKLCH, the value stays inside the gamut and the color moves there once a key commits | PORTED | up/color_picker_test |
-| in OKLCH, the hue slider edits the hue | GAP | not ported; swatch color-name labels ('pink') absent in Dart |
-| with no gamut, the value is any color | GAP | not ported; area End key absent and gamut:false not expressible (gamut is SdkColorSpace) |
+| in OKLCH, the hue slider edits the hue | PORTED | test/upstream/color_picker_test.dart: `gamut: null`; the swatch slot's `label` is `describeColor` of the shown color, as its aria-label |
+| with no gamut, the value is any color | PORTED | test/upstream/color_picker_test.dart: `gamut: null` maps nothing, so the area's End reaches chroma 0.4 |
 | the input reads a color on commit, and text that isn't one goes back | PORTED | test/upstream/color_picker_test.dart |
 | a channel input edits one channel in its own units | COVERED | ui_sdk_core/test/color_picker_primitive_test.dart 'a color picker drags, steps, types and picks swatches' |
 | a swatch is selected by the color it shows, whatever it's written in | PORTED | test/upstream/color_picker_test.dart |
@@ -688,28 +678,28 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| a real date is an ISO date, and an impossible one isn't | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| dates split into their parts and back | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
+| a real date is an ISO date, and an impossible one isn't | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
+| dates split into their parts and back | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
 | a Date gives the year, month and day its user saw, in any time zone | N/A | JS Date/time-zone conversion; Dart uses civil DateTime values |
 | anything with a year, month and day converts, like a Temporal.PlainDate | N/A | Temporal duck typing is JS-specific |
 | months have their lengths, with February 29 in leap years only | COVERED | ui_sdk_core/test/calendar_test.dart 'month navigation clamps leap years and respects the first weekday' |
-| adding days crosses months, years and daylight saving changes | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
+| adding days crosses months, years and daylight saving changes | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
 | adding months keeps the day where it can | COVERED | ui_sdk_core/test/calendar_test.dart 'month navigation clamps leap years and respects the first weekday' |
-| adding years moves February 29 to February 28 in a common year | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| arithmetic stays within the years an ISO date can hold | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| days between counts whole days, whatever the time zone | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| weekdays count from Sunday, like Date#getDay | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| weeks start on the day asked for | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| the end of the month is its last day | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| a date is clamped between optional bounds | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| a date that isn't real throws, so a bad value fails loudly | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
+| adding years moves February 29 to February 28 in a common year | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
+| arithmetic stays within the years an ISO date can hold | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
+| days between counts whole days, whatever the time zone | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
+| weekdays count from Sunday, like Date#getDay | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
+| weeks start on the day asked for | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
+| the end of the month is its last day | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
+| a date is clamped between optional bounds | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
+| a date that isn't real throws, so a bad value fails loudly | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
 | six weeks starting on Sunday, with the months around it filling in | COVERED | ui_sdk_core/test/calendar_primitive_test.dart 'slots describe the grid and days, and keys restore focus' |
 | weeks start on the locale's day | COVERED | ui_sdk_core/test/calendar_test.dart 'week starts follow the region, likely script region and explicit overrides' |
-| without fixed weeks, a grid has only the weeks the month touches | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
+| without fixed weeks, a grid has only the weeks the month touches | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
 | follows the locale's region | COVERED | ui_sdk_core/test/calendar_test.dart 'week starts follow the region, likely script region and explicit overrides' |
 | a tag's -u-fw- extension wins | COVERED | ui_sdk_core/test/calendar_test.dart 'week starts follow the region, likely script region and explicit overrides' |
 | engines without week info fall back to CLDR's regions | N/A | Intl.Locale weekInfo engine fallback is JS-specific; Dart uses its own CLDR table |
-| a tag Intl rejects starts weeks on Monday | GAP | not ported/unverified |
+| a tag Intl rejects starts weeks on Monday | PORTED | test/upstream/date_test.dart (`parseDate` / `DateTextFormat`) |
 | a date's label is its long form in the locale | COVERED | ui_sdk_core/test/date_text_test.dart 'accessible dates use contextual month names, eras and locale digits' |
 | labels never move a day, whatever the runtime's time zone | COVERED | ui_sdk_core/test/calendar_test.dart 'day labels retain language, calendar era and digit overrides' (Dart dates are civil, no TZ shift) |
 | a locale on another calendar labels the Gregorian grid it shows | COVERED | ui_sdk_core/test/calendar_test.dart 'day labels retain language, calendar era and digit overrides' |
@@ -719,19 +709,19 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | today is the date in the time zone asked for | COVERED | ui_sdk_core/test/calendar_test.dart 'today uses the requested zone across midnight and DST' |
 | each locale's numeric order and separator | COVERED | ui_sdk_core/test/date_text_test.dart 'numeric display and field hints use the same local grammar' |
 | placeholders use the locale's own letters where its script has capitals | COVERED | ui_sdk_core/test/date_text_test.dart 'numeric display and field hints use the same local grammar' |
-| right-to-left locales have no invisible marks in their hint | GAP | not ported/unverified |
+| right-to-left locales have no invisible marks in their hint | PORTED | test/upstream/date_test.dart (`parseDate` / `DateTextFormat`) |
 | reads the locale's order with any separator | COVERED | ui_sdk_core/test/date_text_test.dart 'typed dates follow local field order, digits, names and calendar years' |
 | reads the full-width digits East Asian input methods commit | PORTED | test/upstream/number_test.dart (full-width digits) |
-| reads ISO dates in any locale | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| reads digits alone, as a phone's number pad types them | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| two-digit years land near the reference year | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| a missing year is the reference year | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
+| reads ISO dates in any locale | PORTED | test/upstream/date_test.dart (`parseDate` / `DateTextFormat`) |
+| reads digits alone, as a phone's number pad types them | PORTED | test/upstream/date_test.dart (`parseDate` / `DateTextFormat`) |
+| two-digit years land near the reference year | PORTED | test/upstream/date_test.dart (`parseDate` / `DateTextFormat`) |
+| a missing year is the reference year | PORTED | test/upstream/date_test.dart (`parseDate` / `DateTextFormat`) |
 | reads month names, short or long, in the locale | COVERED | ui_sdk_core/test/date_text_test.dart 'typed dates follow local field order, digits, names and calendar years' |
-| reads a pasted label with its weekday | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| reads the words some locales write between numbers | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| reads the long date each locale shows, with its month name as written there | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| reads a month name date in the numeric order when the long one doesn't fit, and numbers as numbers | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
-| reads a locale's own order before the ISO shape, and the short date's order when typed with its separator | GAP | not ported/unverified: upstream pure date helper with no matching Dart test |
+| reads a pasted label with its weekday | PORTED | test/upstream/date_test.dart (`parseDate` / `DateTextFormat`) |
+| reads the words some locales write between numbers | PORTED | test/upstream/date_test.dart (`parseDate` / `DateTextFormat`) |
+| reads the long date each locale shows, with its month name as written there | PORTED | test/upstream/date_test.dart (`parseDate` / `DateTextFormat`) |
+| reads a month name date in the numeric order when the long one doesn't fit, and numbers as numbers | PORTED | test/upstream/date_test.dart (`parseDate` / `DateTextFormat`) |
+| reads a locale's own order before the ISO shape, and the short date's order when typed with its separator | PORTED | test/upstream/date_test.dart (`parseDate` / `DateTextFormat`) |
 | reads years in the calendar the locale writes them in | COVERED | ui_sdk_core/test/date_text_test.dart 'typed dates follow local field order, digits, names and calendar years' |
 | reads the locale's own digits | COVERED | ui_sdk_core/test/date_text_test.dart 'typed dates follow local field order, digits, names and calendar years' |
 | text that isn't a real date gives undefined | COVERED | ui_sdk_core/test/date_text_test.dart 'invalid calendar dates, era boundaries and ambiguous month names stay invalid' |
@@ -752,7 +742,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | shows its value in the locale's segments and submits the ISO date | PORTED | test/upstream/date_input_test.dart |
 | each segment is a spin button named by its unit | COVERED | ui_sdk_core/test/date_input_primitive_test.dart 'a date input edits, steps and moves between segments' |
 | typing fills a segment and moves on once it's done | COVERED | ui_sdk_core/test/date_input_primitive_test.dart 'a date input edits, steps and moves between segments' |
-| a separator moves on from a segment with a digit in it | GAP | not ported/unverified |
+| a separator moves on from a segment with a digit in it | PORTED | test/upstream/date_input_test.dart (`DateInputController.separatorTyped` through the primitive); ui_sdk_flutter/test/date_input_test.dart; the Jaspr segment input uses it too |
 | arrow keys step the segment, and left and right move between segments | COVERED | ui_sdk_core/test/date_input_primitive_test.dart 'a date input edits, steps and moves between segments' |
 | left and right follow the page's direction | GAP-RENDERER | RTL direction is resolved by the renderer |
 | Backspace empties a segment, then moves back, and the value goes | COVERED | ui_sdk_core/test/date_input_test.dart 'month edits clamp leap days and empty segments clear the ISO value' |
@@ -814,79 +804,79 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| matchers name dates by data or by function | GAP | not ported/unverified |
+| matchers name dates by data or by function | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | keys move by day, week, month and year, and stop at min and max | COVERED | ui_sdk_core/test/calendar_primitive_test.dart 'slots describe the grid and days, and keys restore focus' |
-| the months turn only as far as a date needs | GAP | not ported/unverified |
+| the months turn only as far as a date needs | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | a range starts, ends on either side of its start, and keeps its start through an end the rules refuse | COVERED | ui_sdk_core/test/calendar_test.dart 'range preserves anchor across forbidden dates and vetoes' |
-| outside days show only at the outer edges of the months shown | GAP | not ported/unverified |
-| renders a month with its weekdays, heading and labels | GAP | not ported/unverified |
+| outside days show only at the outer edges of the months shown | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| renders a month with its weekdays, heading and labels | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | monthFormat writes the heading's month names, while the grid keeps the full name | COVERED | ui_sdk_core/test/calendar_test.dart 'month headings name the era on the first day and grids use full month names' |
-| the heading's state has the first month shown, to format it yourself | GAP | not ported/unverified |
+| the heading's state has the first month shown, to format it yourself | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | the page's language sets the names and the first day of the week | COVERED | ui_sdk_flutter/test/calendar_test.dart 'standalone calendar adopts the locale of its widget tree' |
 | the tab stop starts on the selection, else today, else the first date that can be picked | COVERED | ui_sdk_core/test/date_picker_test.dart 'reopening returns to the selection, today or the first available default-month day' |
 | server markup has one tab stop and no today, which waits for the client | GAP-RENDERER | SSR markup (Jaspr) |
 | arrow keys move by day and week, into the next month as it renders | COVERED | ui_sdk_flutter/test/calendar_test.dart 'keyboard focus follows a day across month boundaries' |
-| Page Up and Down turn months, with Shift years, and Home and End go to the week's ends | GAP | not ported/unverified |
+| Page Up and Down turn months, with Shift years, and Home and End go to the week's ends | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | Left and Right swap in a right-to-left page | GAP-RENDERER | RTL direction is resolved by the renderer |
-| keys stop at min and max, and so do Previous and Next | GAP | not ported/unverified |
-| Previous and Next turn the month and keep the tab stop in the grid | GAP | not ported/unverified |
-| a press or Enter selects one date | GAP | not ported/unverified |
+| keys stop at min and max, and so do Previous and Next | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| Previous and Next turn the month and keep the tab stop in the grid | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| a press or Enter selects one date | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | multiple mode toggles dates and keeps them sorted | COVERED | ui_sdk_core/test/calendar_test.dart 'multiple toggles once per civil day and keeps values sorted' |
 | a range previews as the end moves, changes once both ends are picked, and Escape drops its start | COVERED | ui_sdk_core/test/calendar_primitive_test.dart 'range days preview, cancel and report their range position' |
 | a range keeps to minDays, maxDays and unavailable dates, keeping its start through an end they refuse | COVERED | ui_sdk_core/test/calendar_test.dart 'range preserves anchor across forbidden dates and vetoes' |
-| while a range is picked, the days that can't end it read as disabled | GAP | not ported/unverified |
-| a range ends before its start, which then becomes its end, and previews that way | GAP | not ported/unverified |
-| the root state and its events follow the tab stop and a range's start | GAP | not ported/unverified |
+| while a range is picked, the days that can't end it read as disabled | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| a range ends before its start, which then becomes its end, and previews that way | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| the root state and its events follow the tab stop and a range's start | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | canceling a focus change keeps focus on the day it was on | COVERED | ui_sdk_core/test/calendar_test.dart 'vetoing echoed month and range changes preserves focus and anchor' |
-| pressing another month's day before min keeps the month and focus where they were | GAP | not ported/unverified |
-| pressing another month's day after max keeps the month | GAP | not ported/unverified |
-| pressing another month's day before a min in the middle of that month keeps the month | GAP | not ported/unverified |
-| pressing another month's unavailable day within min and max still shows its month, picking nothing | GAP | not ported/unverified |
-| a press whose focus change is canceled asks once, as a press | GAP | not ported/unverified |
+| pressing another month's day before min keeps the month and focus where they were | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| pressing another month's day after max keeps the month | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| pressing another month's day before a min in the middle of that month keeps the month | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| pressing another month's unavailable day within min and max still shows its month, picking nothing | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| a press whose focus change is canceled asks once, as a press | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | a Safari press focuses the day it clicks | GAP-RENDERER | Safari focus quirk (Jaspr) |
 | a Safari press on a day a refused press left focuses it once focus is allowed | GAP-RENDERER | Safari focus quirk (Jaspr) |
 | a refused press released off its day doesn't keep a later click from focusing it | GAP-RENDERER | DOM pointer/click sequencing (Jaspr) |
 | a refused press that never clicks, like a right-button one, doesn't keep a later click from focusing its day | GAP-RENDERER | DOM pointer/click sequencing (Jaspr) |
 | a %s press on a day before min or after max leaves focus where it was | COVERED | ui_sdk_flutter/test/calendar_test.dart 'a tap on an out-of-bounds date leaves arrow navigation on the active day' |
-| an unavailable day still takes focus from a press | GAP | not ported/unverified |
+| an unavailable day still takes focus from a press | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | canceling an anchor change keeps a range's start as it was | COVERED | ui_sdk_core/test/calendar_test.dart 'vetoing echoed month and range changes preserves focus and anchor' |
-| deselectable clears the selected date when it's pressed again | GAP | not ported/unverified |
-| unavailable dates are focusable but can't be picked | GAP | not ported/unverified |
-| two months show side by side, with outside days only at the edges | GAP | not ported/unverified |
-| pressing a day of the next month selects it and turns to it | GAP | not ported/unverified |
-| a controlled month changes only when the app passes it, and focus follows | GAP | not ported/unverified |
-| a controller selects, turns months and focuses dates | GAP | not ported/unverified |
-| a controller can't select a date people can't pick | GAP | not ported/unverified |
-| a controller can't select text that isn't a date, and the value stays | GAP | not ported/unverified |
-| a controller can't select on a disabled or read-only calendar | GAP | not ported/unverified |
-| disabled leaves no tab stop and picks nothing; read only focuses but picks nothing | GAP | not ported/unverified |
-| a value of the wrong shape for its mode reads as nothing selected | GAP | not ported/unverified |
-| days hear only the changes that can affect them | GAP | not ported/unverified |
-| the month and year selects offer the months and years, with those past min and max disabled | GAP | not ported/unverified |
-| the year select labels a year below 100 as that year | GAP | not ported/unverified |
-| picking a month or a year turns the calendar there, kept between min and max | GAP | not ported/unverified |
-| months that aren't a finite number show one month | GAP | not ported/unverified |
+| deselectable clears the selected date when it's pressed again | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| unavailable dates are focusable but can't be picked | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| two months show side by side, with outside days only at the edges | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| pressing a day of the next month selects it and turns to it | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| a controlled month changes only when the app passes it, and focus follows | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| a controller selects, turns months and focuses dates | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| a controller can't select a date people can't pick | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| a controller can't select text that isn't a date, and the value stays | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| a controller can't select on a disabled or read-only calendar | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| disabled leaves no tab stop and picks nothing; read only focuses but picks nothing | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| a value of the wrong shape for its mode reads as nothing selected | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| days hear only the changes that can affect them | N/A | upstream checks per-part change subscriptions (selects); Dart slots are pure resolve functions with no per-part listeners, renderers rebuild from the instance listener |
+| the month and year selects offer the months and years, with those past min and max disabled | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| the year select labels a year below 100 as that year | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| picking a month or a year turns the calendar there, kept between min and max | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
+| months that aren't a finite number show one month | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 
 ### scroll-picker
 
 | case | class | citation / reason |
 |---|---|---|
-| is the index of the option whose center it is | GAP | no scroll-picker component exists in the Dart SDK |
-| is fractional between two centers | GAP | no scroll-picker component exists in the Dart SDK |
-| carries on at the spacing of the last two past either end | GAP | no scroll-picker component exists in the Dart SDK |
-| follows options of different sizes | GAP | no scroll-picker component exists in the Dart SDK |
-| is 0 with fewer than two options | GAP | no scroll-picker component exists in the Dart SDK |
-| rounds to the nearest option | GAP | no scroll-picker component exists in the Dart SDK |
-| stays within the options | GAP | no scroll-picker component exists in the Dart SDK |
-| skips a disabled option for the closer neighbor | GAP | no scroll-picker component exists in the Dart SDK |
-| skips several disabled options | GAP | no scroll-picker component exists in the Dart SDK |
-| is -1 when every option is disabled | GAP | no scroll-picker component exists in the Dart SDK |
-| writes each option's offset from the center, and removes it on cleanup | GAP | no scroll-picker component exists in the Dart SDK |
-| centers the selected option under a transform that scales the list | GAP | no scroll-picker component exists in the Dart SDK |
-| a list with a fractional height isn't taken for a scaled one | GAP | no scroll-picker component exists in the Dart SDK |
-| bound while hidden, a scroll as the list shows centers the selected option and selects nothing | GAP | no scroll-picker component exists in the Dart SDK |
-| a value set from outside moves focus from the old option to the new one | GAP | no scroll-picker component exists in the Dart SDK |
-| a Page Down reports the option it moves to | GAP | no scroll-picker component exists in the Dart SDK |
+| is the index of the option whose center it is | PORTED | ui_sdk_core/test/upstream/scroll_picker_test.dart |
+| is fractional between two centers | PORTED | ui_sdk_core/test/upstream/scroll_picker_test.dart |
+| carries on at the spacing of the last two past either end | PORTED | ui_sdk_core/test/upstream/scroll_picker_test.dart |
+| follows options of different sizes | PORTED | ui_sdk_core/test/upstream/scroll_picker_test.dart |
+| is 0 with fewer than two options | PORTED | ui_sdk_core/test/upstream/scroll_picker_test.dart |
+| rounds to the nearest option | PORTED | ui_sdk_core/test/upstream/scroll_picker_test.dart |
+| stays within the options | PORTED | ui_sdk_core/test/upstream/scroll_picker_test.dart |
+| skips a disabled option for the closer neighbor | PORTED | ui_sdk_core/test/upstream/scroll_picker_test.dart |
+| skips several disabled options | PORTED | ui_sdk_core/test/upstream/scroll_picker_test.dart |
+| is -1 when every option is disabled | PORTED | ui_sdk_core/test/upstream/scroll_picker_test.dart |
+| writes each option's offset from the center, and removes it on cleanup | PORTED | ui_sdk_jaspr/test/scroll_picker_browser_test.dart (browser, real CSS layout) |
+| centers the selected option under a transform that scales the list | PORTED | ui_sdk_jaspr/test/scroll_picker_browser_test.dart (browser, real CSS layout) |
+| a list with a fractional height isn't taken for a scaled one | PORTED | ui_sdk_jaspr/test/scroll_picker_browser_test.dart (browser, real CSS layout) |
+| bound while hidden, a scroll as the list shows centers the selected option and selects nothing | PORTED | ui_sdk_jaspr/test/scroll_picker_browser_test.dart (browser, real CSS layout) |
+| a value set from outside moves focus from the old option to the new one | PORTED | ui_sdk_jaspr/test/scroll_picker_browser_test.dart (browser, real CSS layout) |
+| a Page Down reports the option it moves to | PORTED | ui_sdk_jaspr/test/scroll_picker_browser_test.dart (browser, real CSS layout) |
 
 ### reset-disabled
 

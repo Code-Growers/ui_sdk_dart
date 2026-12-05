@@ -275,6 +275,29 @@ void main() {
       },
     );
 
+    test('a new ratio fits the crop about its middle', () {
+      final reasons = <CropReason>[];
+      SdkImageCropperOptions options([double? aspectRatio]) =>
+          SdkImageCropperOptions.declarative(
+            id: 'c',
+            src: 'photo.png',
+            aspectRatio: aspectRatio,
+            onCropChange: (change) => reasons.add(change.reason),
+          );
+      final instance = imageCropperPrimitive.create(options());
+      addTearDown(instance.dispose);
+      final image = instance.parts.image.resolve(null);
+      image.start('photo.png');
+      image.load('photo.png', 400, 300);
+      final loaded = instance.api.controller;
+      instance.updateOptions(options(1));
+      // The image stays loaded: the controller keeps it and its crop.
+      expect(instance.api.controller, same(loaded));
+      expect(instance.context.state, rect(80, 30, 240, 240));
+      expect(reasons.last, CropReason.aspectRatioChange);
+      expect(loaded.aspect, 1);
+    });
+
     test(
       "a default crop given after the instance is made still starts the first image's crop",
       () {

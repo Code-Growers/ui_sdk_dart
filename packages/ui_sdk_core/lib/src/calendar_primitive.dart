@@ -176,11 +176,15 @@ class CalendarDayProps {
   final int offset;
 }
 
+/// [focused] is the day with the tab stop, and [anchor] a range's start
+/// while its end is being picked.
 typedef CalendarRootState = ({
   CalendarMode mode,
   List<DateTime> value,
   bool disabled,
   bool readOnly,
+  DateTime focused,
+  DateTime? anchor,
 });
 /// [month] is the first month shown, to format the heading yourself.
 typedef CalendarHeadingState = ({String text, DateTime month});
@@ -223,6 +227,7 @@ typedef CalendarDayState = ({
   bool selected,
   bool pickable,
   bool disabled,
+  bool unavailable,
   bool today,
   bool outside,
   bool anchor,
@@ -335,8 +340,16 @@ class CalendarApi {
     _restoreFocus();
   }
 
-  bool setValue(Iterable<DateTime> next) =>
-      _context.mounted && controller.setValue(next);
+  /// Selects [next], when people could pick it: the calendar isn't disabled
+  /// or read-only, and every date and a range's length keep to the rules.
+  bool setValue(Iterable<DateTime> next) {
+    final days = next.map(civilDate).toList()..sort();
+    return _context.mounted &&
+        !controller.disabled &&
+        !controller.readOnly &&
+        controller.allowsSelection(days) &&
+        controller.setValue(days);
+  }
 
   /// Shows the previous or next page of months.
   void page(int delta) {
@@ -435,6 +448,7 @@ class CalendarPartResolver {
       selected: selected,
       pickable: !disabled && c.isPickable(date),
       disabled: disabled,
+      unavailable: c.unavailable?.call(date) == true,
       today: date == c.today,
       outside: outside,
       anchor: date == c.anchor,
@@ -494,6 +508,8 @@ final calendarPrimitive =
             value: api.controller.value,
             disabled: api.controller.disabled,
             readOnly: api.controller.readOnly,
+            focused: api.controller.focused,
+            anchor: api.controller.anchor,
           ),
         ),
         heading: PrimitiveSlot<void, CalendarHeadingState>(

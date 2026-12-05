@@ -13,6 +13,7 @@ export 'src/overlays.dart';
 export 'src/field.dart';
 export 'src/spring.dart';
 export 'src/pointer_velocity.dart';
+export 'src/scroll_picker.dart';
 export 'src/primitive_schema.dart';
 export 'src/css_color.dart';
 export 'src/shortcuts.dart';
@@ -39,6 +40,11 @@ export 'src/avatar.dart';
 export 'src/primitive.dart';
 export 'src/input_history.dart';
 export 'src/list_data.dart';
+export 'src/listbox_behavior.dart';
+export 'src/pointer_kind.dart';
+export 'src/storage.dart';
+export 'src/preference.dart';
+export 'src/color_scheme.dart';
 export 'src/item_icons.dart';
 export 'src/popup_presets.dart';
 export 'src/toggle_primitive.dart';
@@ -89,6 +95,7 @@ export 'src/file_input_primitive.dart';
 export 'src/image_cropper_primitive.dart';
 export 'src/token_input_primitive.dart';
 export "src/calendar.dart";
+export "src/iso_date.dart";
 export "src/tree.dart";
 export "src/toolbar.dart";
 export "src/popover.dart";
@@ -222,6 +229,19 @@ class TabsController with ControllerNotifications {
       read: () => selected,
       write: select,
       locked: () => false,
+      places: () => AgentPlaces.choices(
+        items: [
+          for (final item in items())
+            if (disabled.contains(item.value))
+              AgentItem(item.value, item.label, disabled: true)
+            else
+              item,
+        ],
+        read: () => selected,
+        open: select,
+        restore: (saved) =>
+            saved is String && (selected == saved || select(saved)),
+      ),
       normalizeValue: (input) {
         if (input == null) return null;
         final item = input is String ? AgentItem.resolve(items(), input) : null;

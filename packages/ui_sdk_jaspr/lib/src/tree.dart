@@ -298,6 +298,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
                 hasTreeFocus(root),
             shift: k.shiftKey,
             modifier: k.ctrlKey || k.metaKey,
+            event: k,
             rtl: web.window.getComputedStyle(root).direction == 'rtl',
             elapsed: clock.elapsed,
             labelForSearch: component.rowBuilder == null

@@ -148,6 +148,29 @@ void main() {
       },
     );
 
+    test(
+      'with `activation: "automatic"`, the child of a loading branch keeps the '
+      'key press that stepped into it',
+      () async {
+        final done = Completer<Iterable<TreeItem>>();
+        final events = <Object?>[];
+        final c = TreeController(
+          [TreeItem('remote', 'remote', children: const [])],
+          automatic: true,
+          loadChildren: (_, _) => done.future,
+          onSelect: (change) => events.add(change.event),
+        );
+        c.focus('remote');
+        const right = (key: 'ArrowRight');
+        c.key('ArrowRight', event: right);
+        c.key('ArrowRight', event: right);
+        done.complete([TreeItem('child', 'child')]);
+        await pumpEventQueue();
+        expect(c.selected, ['child']);
+        expect(events.last, right);
+      },
+    );
+
     test('`mode: "none"` writes no aria-selected and selects nothing', () {
       final c = TreeController(files(), mode: TreeMode.none);
       c.press('README.md');

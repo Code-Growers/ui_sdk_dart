@@ -112,6 +112,36 @@ void main() {
     },
   );
 
+  testClient('focus goes to the next toast, else the one before, else back', (
+    tester,
+  ) async {
+    final q = Toaster();
+    for (final text in ['One', 'Two', 'Three']) {
+      q.show(text, persistent: true);
+    }
+    tester.pumpComponent(SdkToastRegion(id: 'focus-toasts', toaster: q));
+    await pumpEventQueue();
+    List<web.HTMLElement> toasts() {
+      final list = web.document.querySelectorAll(
+        '#focus-toasts [data-toast]:not([data-leaving])',
+      );
+      return [
+        for (var i = 0; i < list.length; i++) list.item(i)! as web.HTMLElement,
+      ];
+    }
+
+    String idOf(web.HTMLElement el) => el.getAttribute('data-toast')!;
+    final order = toasts();
+    expect(order, hasLength(3));
+    order[1].focus();
+    q.dismiss(idOf(order[1]));
+    await pumpEventQueue();
+    expect(web.document.activeElement, order[2]);
+    q.dismiss(idOf(order[2]));
+    await pumpEventQueue();
+    expect(web.document.activeElement, order[0]);
+  });
+
   testClient(
     'stack measurement and inert exit follow CSS animation completion',
     (tester) async {

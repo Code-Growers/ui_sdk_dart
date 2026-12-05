@@ -412,6 +412,13 @@ class TokenInputController with ControllerNotifications {
     );
   }
 
+  /// Replaces the whole value. Returns whether it changed.
+  bool setValue(Iterable<TokenInputSegment> segments) =>
+      replace(0, length, segments);
+
+  /// Empties the value. Returns whether it changed.
+  bool clear() => replace(0, length, const []);
+
   bool replace(
     int a,
     int b,

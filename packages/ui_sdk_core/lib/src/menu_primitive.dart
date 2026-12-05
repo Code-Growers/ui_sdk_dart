@@ -25,7 +25,8 @@ class SdkMenuOptions {
        loop = true,
        delay = const Duration(milliseconds: 100),
        dismissible = true,
-       onDismissAttempt = null;
+       onDismissAttempt = null,
+       onSubmenuClose = null;
 
   /// A non-null [open] gives ownership of the open state to the caller.
   const SdkMenuOptions.declarative({
@@ -44,6 +45,7 @@ class SdkMenuOptions {
     this.delay = const Duration(milliseconds: 100),
     this.dismissible = true,
     this.onDismissAttempt,
+    this.onSubmenuClose,
   }) : controller = null;
 
   /// The menu's id, which prefixes its panels and items.
@@ -53,6 +55,10 @@ class SdkMenuOptions {
   /// The accessible name of the menu and its built-in trigger.
   final String label;
   final List<MenuEntry> items;
+
+  /// Asked before an open submenu closes; a cancelled change keeps it open.
+  final void Function(String submenu, ValueChange<bool, SubmenuCloseReason>)?
+  onSubmenuClose;
   final bool? open;
   final bool defaultOpen;
   final void Function(PopupOpenChange<MenuReason, Object?> change)?
@@ -187,6 +193,8 @@ class MenuApi {
             ? null
             : (id) => _context.options.onAction?.call(id),
         onOpenChange: (change) => _context.options.onOpenChange?.call(change),
+        onSubmenuClose: (submenu, change) =>
+            _context.options.onSubmenuClose?.call(submenu, change),
         onPayloadChange: (change) =>
             _context.options.onPayloadChange?.call(change),
         onCheckedChange: (id, change) =>

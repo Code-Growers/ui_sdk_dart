@@ -140,6 +140,7 @@ class PrimitiveDefinition<O, S, A, P> {
     this.restore,
     this.agentActions,
     this.agentItems,
+    this.agentPlaces,
     this.secretOptions,
     this.privateParent,
     this.canReplaceSecretSelection,
@@ -156,6 +157,10 @@ class PrimitiveDefinition<O, S, A, P> {
   final String Function(A api, Object? value)? keyOf;
   final Map<String, AgentMethod> Function(O options, A api)? agentActions;
   final Iterable<AgentItem> Function(O options, A api)? agentItems;
+
+  /// The closed places an agent can open to look behind, like other tabs.
+  /// Null while there are none to open, like while it's disabled.
+  final AgentPlaces? Function(O options, A api)? agentPlaces;
   final bool Function(O options)? secretOptions;
 
   /// A private enclosing control also redacts the names of its individual members.
@@ -460,6 +465,12 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
       confirm: confirm,
       items: () =>
           definition.agentItems?.call(context.options, api) ?? const [],
+      places: definition.agentPlaces == null
+          ? null
+          : () => context.mounted
+                ? definition.agentPlaces!(context.options, api)
+                : null,
+      resolveRowKey: currentRowKey,
       read: () => {definition.observedKey!: context.state},
       actions: _agentActions,
       restore: (key, expected, value) {

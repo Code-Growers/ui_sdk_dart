@@ -203,10 +203,15 @@ void main() {
         ),
       );
       await pumpEventQueue();
-      List<String?> names() =>
-          registry.snapshot().map((entry) => entry.label).toList();
+      List<String?> names() => registry
+          .snapshot()
+          // The closed tabs and sections the agent can reach end it.
+          .where((entry) => entry.component != 'closed')
+          .map((entry) => entry.label)
+          .toList();
       final refs = {
-        for (final entry in registry.snapshot()) entry.label: entry.ref,
+        for (final entry in registry.snapshot())
+          if (entry.component != 'closed') entry.label: entry.ref,
       };
       expect(names(), ['Start', 'Help topics', 'Shipping regions', 'Finish']);
       web.Element el(String id) => web.document.getElementById(id)!;
@@ -587,8 +592,10 @@ void main() {
       }
       for (final label in ['Select items', 'List', 'Combo']) {
         expect(await write(label, ['Bravo', 'a']), AgentStatus.completed);
-        expect(registry.query(within: label).single.state['value'],
-            unorderedEquals(['a', 'b']));
+        expect(
+          registry.query(within: label).single.state['value'],
+          unorderedEquals(['a', 'b']),
+        );
         expect(await write(label, ['a', 'Alpha']), AgentStatus.refused);
       }
       expect(await write('Checks', ['b', 'a']), AgentStatus.completed);

@@ -1,10 +1,14 @@
 import 'client_render.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'controller_view.dart';
+
 import 'dart:async';
+
 import 'package:universal_web/js_interop.dart';
 
 class SdkDateInput extends StatelessComponent {
@@ -34,9 +38,9 @@ class SdkDateInput extends StatelessComponent {
     final (lo, hi) = c.bounds(part);
     void focus(int i) {
       if (i < 0 || i >= c.parts.length) return;
-      (web.document.getElementById('$id-${c.parts[i].name}')
-              as web.HTMLInputElement?)
-          ?.focus();
+      (web.document.getElementById(
+        '$id-${c.parts[i].name}',
+      ) as web.HTMLInputElement?)?.focus();
     }
 
     return input(
@@ -68,6 +72,11 @@ class SdkDateInput extends StatelessComponent {
         'input': (e) {
           final el = e.currentTarget as web.HTMLInputElement;
           final digits = el.value;
+          if (c.separatorTyped(part, digits)) {
+            el.value = c.text(part);
+            focus(index + 1);
+            return;
+          }
           final accepted = c.edit(part, digits);
           el.value = c.text(part);
           if (accepted && digits.length == c.width(part)) focus(index + 1);
@@ -222,9 +231,9 @@ class _DateFormState extends State<_DateFormInput> {
     events: {
       'invalid': (e) {
         e.preventDefault();
-        (web.document.getElementById('${w.id}-${w.controller.parts.first.name}')
-                as web.HTMLElement?)
-            ?.focus();
+        (web.document.getElementById(
+          '${w.id}-${w.controller.parts.first.name}',
+        ) as web.HTMLElement?)?.focus();
       },
     },
   );

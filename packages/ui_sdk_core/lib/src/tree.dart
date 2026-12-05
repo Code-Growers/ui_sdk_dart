@@ -910,7 +910,7 @@ class TreeController with ControllerNotifications {
     );
   }
 
-  ({String parent, bool Function()? stillFocused})? _stepInto;
+  ({String parent, bool Function()? stillFocused, Object? event})? _stepInto;
 
   /// Forget a queued arrow-key move when focus leaves the tree.
   void cancelPendingNavigation() => _stepInto = null;
@@ -929,12 +929,15 @@ class TreeController with ControllerNotifications {
     focus(target.value);
     onHighlight?.call(target.value, visible.indexOf(target.value));
     if (automatic && mode == TreeMode.single) {
-      _select(
-        target.value,
-        shift: false,
-        toggle: false,
-        reason: TreeReason.navigation,
-        from: parent,
+      withChangeEvent(
+        step.event,
+        () => _select(
+          target.value,
+          shift: false,
+          toggle: false,
+          reason: TreeReason.navigation,
+          from: parent,
+        ),
       );
     }
   }
@@ -1005,6 +1008,9 @@ class TreeController with ControllerNotifications {
 
   /// Handles a tree key. When an arrow waits for lazy children, [stillFocused]
   /// lets the renderer confirm the requesting row still owns focus.
+  /// Handles a key on the active item. [event] is the renderer's own key
+  /// event, which the changes the key makes carry, even one that waits for a
+  /// loading branch's children.
   bool key(
     String key, {
     ActionInput input = const ActionInput(),
@@ -1016,6 +1022,34 @@ class TreeController with ControllerNotifications {
     bool modifier = false,
     Duration? elapsed,
     String Function(String value)? labelForSearch,
+    Object? event,
+  }) => withChangeEvent(
+    event ?? currentChangeEvent,
+    () => _key(
+      key,
+      input: input,
+      rtl: rtl,
+      alt: alt,
+      fieldsetDisabled: fieldsetDisabled,
+      stillFocused: stillFocused,
+      shift: shift,
+      modifier: modifier,
+      elapsed: elapsed,
+      labelForSearch: labelForSearch,
+    ),
+  );
+
+  bool _key(
+    String key, {
+    required ActionInput input,
+    required bool rtl,
+    required bool alt,
+    required bool fieldsetDisabled,
+    required bool Function()? stillFocused,
+    required bool shift,
+    required bool modifier,
+    required Duration? elapsed,
+    required String Function(String value)? labelForSearch,
   }) {
     final v = active;
     final inactive = disabled || fieldsetDisabled;
@@ -1049,7 +1083,12 @@ class TreeController with ControllerNotifications {
       if (!isExpanded(v)) {
         if (inactive || isDisabled(v)) return false;
         if (loading(v)) {
-          _stepInto = (parent: v, stillFocused: stillFocused);
+          // The key that stepped in is the change's, once the child lands.
+          _stepInto = (
+            parent: v,
+            stillFocused: stillFocused,
+            event: currentChangeEvent,
+          );
         } else {
           toggleBranch(v, reason: TreeReason.navigation);
         }

@@ -529,7 +529,8 @@ abstract class SuggestionsController with ControllerNotifications {
       _superseding = text;
       return true;
     }
-    if (disabled || readOnly || !_acceptText(text, reason)) return false;
+    if (disabled || readOnly || text == query) return false;
+    if (!_acceptText(text, reason)) return false;
     if (!_controlsQuery) _query = text;
     _filterText = query;
     _source?.setQuery(query);
@@ -866,6 +867,7 @@ class ComboboxController extends SuggestionsController {
     int? maxLabels,
     String Function(int remaining)? getMoreLabel,
     String Function(List<String> labels)? formatList,
+    String? locale,
   }) {
     final labels = List<String>.unmodifiable(
       selectedOptions.map((option) => option.label),
@@ -878,6 +880,7 @@ class ComboboxController extends SuggestionsController {
         maxLabels: maxLabels,
         getMoreLabel: getMoreLabel,
         formatList: formatList,
+        locale: locale,
       ),
     );
   }
@@ -1424,8 +1427,9 @@ class AutocompleteController extends SuggestionsController {
     return false;
   }
 
+  /// Empties the text. Returns whether it changed.
   @override
-  bool clear() => _clear(SuggestionReason.imperative);
+  bool clear() => query.isNotEmpty && _clear(SuggestionReason.imperative);
   @override
   bool pressClear() => _clear(SuggestionReason.clearPress);
 

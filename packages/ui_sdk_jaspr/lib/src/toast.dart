@@ -1,4 +1,5 @@
 import 'client_render.dart';
+
 import 'dart:async';
 
 import 'pointer_position.dart';
@@ -13,6 +14,9 @@ import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
+
+import 'selectable_text_stub.dart'
+    if (dart.library.js_interop) 'selectable_text_web.dart';
 
 class SdkToastRegion extends StatefulComponent {
   const SdkToastRegion({
@@ -61,7 +65,16 @@ class _Region extends State<SdkToastRegion> {
   }
 
   web.HTMLElement? previous;
-  ({int pointer, double x, double y, double time})? drag;
+  ({
+    int pointer,
+    double x,
+    double y,
+    double time,
+    List<SwipeDirection> directions,
+  })?
+  drag;
+  // The axis the running press became a swipe along, once it moved enough.
+  SwipeAxis? dragAxis;
   web.Element? get root => web.document.getElementById(component.id);
   String itemId(String id) => '${component.id}-${Uri.encodeComponent(id)}';
   void focusFirst() {
@@ -74,19 +87,37 @@ class _Region extends State<SdkToastRegion> {
     previous = null;
   }
 
+  // The toasts shown at the last render, in order, so a closing one's
+  // neighbours are known after it leaves.
+  List<String> shown = const [];
+
   void refresh() {
+    final before = shown;
+    shown = [for (final t in region.visible) t.id];
     if (kIsWeb && root?.contains(web.document.activeElement) == true) {
       final id = web.document.activeElement
           ?.closest('[data-toast]')
           ?.getAttribute('data-toast');
-      if (id != null && !region.visible.any((t) => t.id == id))
+      // Only the change that took the focused toast away moves focus.
+      if (id != null &&
+          before.contains(id) &&
+          !region.visible.any((t) => t.id == id))
         context.binding.addPostFrameCallback(() {
-          if (mounted) {
-            if (region.visible.isEmpty) {
-              restore();
-            } else {
-              focusFirst();
-            }
+          if (!mounted) return;
+          // The next toast, else the one before, else back.
+          final next = focusAfterClose(
+            [
+              for (final t in before)
+                if (t == id || region.visible.any((v) => v.id == t)) t,
+            ],
+            id,
+            null,
+          );
+          if (next == null) {
+            restore();
+          } else {
+            (web.document.getElementById(itemId(next)) as web.HTMLElement?)
+                ?.focus();
           }
         });
     }
@@ -98,6 +129,7 @@ class _Region extends State<SdkToastRegion> {
       component.toaster,
       maxVisible: component.maxVisible,
     );
+    shown = [for (final t in region.visible) t.id];
     if (kIsWeb) region.attach();
     if (rendersOnClient(context)) region.addListener(refresh);
   }
@@ -294,24 +326,45 @@ class _Region extends State<SdkToastRegion> {
           final e = event as web.PointerEvent;
           if (!t.dismissible ||
               e.button != 0 ||
-              (e.target as web.Element).closest('button,a') != null)
+              // A second finger can't start another swipe while one swipes.
+              drag != null ||
+              (e.target as web.Element).closest('button,a') != null ||
+              // A mouse drag from selectable text selects it instead.
+              e.pointerType == 'mouse' && pressedSelectableText(e))
             return;
+          final el = e.currentTarget as web.Element;
           drag = (
             pointer: e.pointerId,
             x: e.viewportX,
             y: e.viewportY,
             time: e.timeStamp,
+            directions: toastSwipeDirections(
+              w.side,
+              w.align,
+              rtl: web.window.getComputedStyle(el).direction == 'rtl',
+            ),
           );
-          (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
+          dragAxis = null;
+          try {
+            (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
+          } catch (_) {
+            // A synthetic pointer has no active pointer to capture.
+          }
           region.pause('swipe');
         },
         'pointermove': (event) {
           final e = event as web.PointerEvent, d = drag;
           if (d == null || e.pointerId != d.pointer) return;
           final el = e.currentTarget as web.HTMLElement;
+          final dx = e.viewportX - d.x, dy = e.viewportY - d.y;
+          // A press becomes a swipe past a few pixels, on an axis with a
+          // direction; on another axis it stays a press.
+          final axis = dragAxis ??= swipeAxis(dx, dy, d.directions);
+          if (axis == null || axis == SwipeAxis.none) return;
+          final offset = swipeOffset(dx, dy, axis, d.directions);
           el.setAttribute('data-swiping', '');
-          el.style.setProperty('--toast-swipe-x', '${e.viewportX - d.x}px');
-          el.style.setProperty('--toast-swipe-y', '${e.viewportY - d.y}px');
+          el.style.setProperty('--toast-swipe-x', '${offset.x}px');
+          el.style.setProperty('--toast-swipe-y', '${offset.y}px');
         },
         'pointerup': (event) {
           final e = event as web.PointerEvent, d = drag;
@@ -320,20 +373,24 @@ class _Region extends State<SdkToastRegion> {
               dy = e.viewportY - d.y,
               ms = (e.timeStamp - d.time).clamp(1, 1e10);
           drag = null;
+          final axis = dragAxis ?? swipeAxis(dx, dy, d.directions);
+          dragAxis = null;
           region.resume('swipe');
-          if (toastSwipeDismisses(
-            dx,
-            dy,
-            vx: dx / ms,
-            vy: dy / ms,
-            side: w.side,
-            align: w.align,
-            rtl:
-                web.window
-                    .getComputedStyle(e.currentTarget as web.Element)
-                    .direction ==
-                'rtl',
-          ))
+          if (axis != null &&
+              axis != SwipeAxis.none &&
+              toastSwipeDismisses(
+                dx,
+                dy,
+                vx: dx / ms,
+                vy: dy / ms,
+                side: w.side,
+                align: w.align,
+                rtl:
+                    web.window
+                        .getComputedStyle(e.currentTarget as web.Element)
+                        .direction ==
+                    'rtl',
+              ))
             c.dismiss(t.id, reason: ToastDismissReason.swipe);
         },
         'lostpointercapture': (event) {

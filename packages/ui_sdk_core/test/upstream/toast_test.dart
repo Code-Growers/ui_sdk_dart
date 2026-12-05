@@ -469,4 +469,41 @@ void main() {
       },
     );
   });
+  test('focus goes to the next toast, else the one before, else back', () {
+    expect(focusAfterClose(['a', 'b', 'c'], 'b', 'page'), 'c');
+    expect(focusAfterClose(['a', 'b', 'c'], 'c', 'page'), 'b');
+    expect(focusAfterClose(['a'], 'a', 'page'), 'page');
+  });
+  test(
+    'a press becomes a swipe past a few pixels, on an axis with a direction',
+    () {
+      const down = [SwipeDirection.down];
+      expect(swipeAxis(3, 2, down), isNull);
+      expect(swipeAxis(0, 20, down), SwipeAxis.y);
+      expect(swipeAxis(20, 2, down), SwipeAxis.none);
+      expect(
+        swipeAxis(
+          20,
+          2,
+          toastSwipeDirections(ToastSide.bottom, ToastAlign.end),
+        ),
+        SwipeAxis.x,
+      );
+    },
+  );
+
+  test('movement toward a direction is free, and against it resists', () {
+    const down = [SwipeDirection.down];
+    expect(swipeOffset(0, 50, SwipeAxis.y, down), (x: 0.0, y: 50.0));
+    final against = swipeOffset(0, -50, SwipeAxis.y, down).y;
+    expect(against, lessThan(0));
+    expect(against, greaterThan(-15));
+    expect(toastSwipeDirections(ToastSide.top, ToastAlign.center), [
+      SwipeDirection.up,
+    ]);
+    expect(toastSwipeDirections(ToastSide.bottom, ToastAlign.end, rtl: true), [
+      SwipeDirection.down,
+      SwipeDirection.left,
+    ]);
+  });
 }

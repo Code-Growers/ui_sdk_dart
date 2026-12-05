@@ -200,7 +200,9 @@ class ColorPickerController with ControllerNotifications {
   }) : _initial =
            PickerColor.parse(initial) ??
            (throw FormatException('Invalid initial color', initial)) {
-    if (gamut != SdkColorSpace.srgb && gamut != SdkColorSpace.p3)
+    if (gamut != null &&
+        gamut != SdkColorSpace.srgb &&
+        gamut != SdkColorSpace.p3)
       throw ArgumentError.value(gamut, 'gamut');
     if (!_spaceChannels.containsKey(space))
       throw ArgumentError.value(space, 'space');
@@ -208,7 +210,11 @@ class ColorPickerController with ControllerNotifications {
   }
   final bool disabled, readOnly, controlled;
   final SdkColorSpace? format;
-  final SdkColorSpace gamut, space;
+
+  /// The colors the value may hold: sRGB, P3's wider ones, or null for any
+  /// color, so nothing is mapped.
+  final SdkColorSpace? gamut;
+  final SdkColorSpace space;
   List<PickerChannel> get channels => [
     ..._spaceChannels[space]!,
     PickerChannel.alpha,
@@ -272,17 +278,29 @@ class ColorPickerController with ControllerNotifications {
   late PickerColor _color;
   PickerColor get color => _color;
   String get value => serialize(color);
+
   /// Whether [text] is the same swatch: it looks alike once both colors are
   /// shown in the gamut, whatever it's written in.
   bool matches(String text) {
     final other = SdkColor.parse(text);
     return other != null &&
         (other.alpha - color.alpha).abs() < 0.005 &&
-        other.toGamut(gamut).distance(color.cssColor.toGamut(gamut)) < 0.002;
+        _shown(other).distance(shown) < 0.002;
   }
 
+  SdkColor _shown(SdkColor color) {
+    final gamut = this.gamut;
+    return gamut == null ? color : color.toGamut(gamut);
+  }
+
+  /// The color the parts show: the color fit into the gamut, if there is one.
+  SdkColor get shown => _shown(color.cssColor);
+
+  /// A name screen readers say for the shown color, like "dark vivid blue".
+  String get label => describeColor(shown);
+
   String serialize(PickerColor value) {
-    final css = value.cssColor.toGamut(gamut);
+    final css = _shown(value.cssColor);
     return format == null && space == SdkColorSpace.hsv
         ? css.hex
         : css.format(format ?? space);
@@ -300,7 +318,8 @@ class ColorPickerController with ControllerNotifications {
   void commit(ColorReason reason) {
     if (_changed) {
       var held = _accepted!;
-      if (!held.cssColor.inGamut(gamut)) {
+      final gamut = this.gamut;
+      if (gamut != null && !held.cssColor.inGamut(gamut)) {
         held = PickerColor.fromCss(
           held.cssColor.toGamut(gamut),
           fallbackHue: held.hue,
@@ -413,4 +432,53 @@ class ColorPickerController with ControllerNotifications {
     finish: finish,
   );
   bool reset() => setColor(_initial, ColorReason.reset);
+}
+
+const _hueNames = [
+  (20.0, 'pink'),
+  (45.0, 'red'),
+  (70.0, 'orange'),
+  (110.0, 'yellow'),
+  (135.0, 'lime'),
+  (170.0, 'green'),
+  (215.0, 'cyan'),
+  (270.0, 'blue'),
+  (320.0, 'purple'),
+  (350.0, 'magenta'),
+  (360.0, 'pink'),
+];
+
+/// A name screen readers say for [color], like "dark vivid blue", in English.
+String describeColor(SdkColor color) {
+  if (color.alpha == 0) return 'transparent';
+  final coords = color.convert(SdkColorSpace.oklch).coords;
+  final lightness = coords[0] ?? 0, chroma = coords[1] ?? 0;
+  final angle = coords[2] ?? 0;
+  final opacity = color.alpha < 1
+      ? ', ${(color.alpha * 100).round()}% opaque'
+      : '';
+  if (chroma < 0.02) {
+    final gray = lightness < 0.15
+        ? 'black'
+        : lightness > 0.97
+        ? 'white'
+        : null;
+    if (gray != null) return gray + opacity;
+  }
+  final tone = lightness < 0.45
+      ? 'dark '
+      : lightness > 0.82
+      ? 'light '
+      : '';
+  final strength = chroma < 0.02
+      ? ''
+      : chroma < 0.08
+      ? 'grayish '
+      : chroma > 0.2
+      ? 'vivid '
+      : '';
+  final name = chroma < 0.02
+      ? 'gray'
+      : _hueNames.firstWhere((entry) => angle % 360 < entry.$1).$2;
+  return '$tone$strength$name$opacity';
 }

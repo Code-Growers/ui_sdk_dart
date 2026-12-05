@@ -144,7 +144,6 @@ class ImageCropperApi {
           old.width != options.width ||
           old.height != options.height ||
           old.frame != options.frame ||
-          old.aspectRatio != options.aspectRatio ||
           old.circle != options.circle ||
           old.minWidth != options.minWidth ||
           old.minHeight != options.minHeight ||
@@ -153,8 +152,16 @@ class ImageCropperApi {
           // A default crop given before the first image loads still starts it.
           old.defaultCrop != options.defaultCrop && _controller.crop == null) {
         _use(_build(keep: old != null && old.src == options.src));
-      } else if (options.crop case final crop? when crop != _controller.crop) {
-        _controller.sync(crop);
+      } else {
+        // A new ratio fits the crop about its middle, as the crop is.
+        if (old.aspectRatio != options.aspectRatio) {
+          _controller.setAspect(
+            (options.aspectRatio ?? 0) > 0 ? options.aspectRatio : null,
+          );
+        }
+        if (options.crop case final crop? when crop != _controller.crop) {
+          _controller.sync(crop);
+        }
       }
       _context.notifyListeners();
     }

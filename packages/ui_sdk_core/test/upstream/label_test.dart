@@ -18,6 +18,27 @@ void main() {
         selectValueLabel(['Apple', 'Banana', 'Orange', 'Pear'], maxLabels: 2),
         'Apple, Banana, and 2 more',
       );
+      expect(
+        selectValueLabel(
+          ['Apple', 'Banana', 'Pear'],
+          maxLabels: 2,
+          getMoreLabel: (n) => '$n más',
+          locale: 'es',
+        ),
+        'Apple, Banana y 1 más',
+      );
     },
   );
+
+  test('joinConjunction follows each language, and English by default', () {
+    expect(joinConjunction(['A', 'B', 'C']), 'A, B, and C');
+    expect(joinConjunction(['A', 'B'], locale: 'en-GB'), 'A and B');
+    expect(joinConjunction(['A', 'B', 'C'], locale: 'fr'), 'A, B et C');
+    expect(joinConjunction(['A', 'B', 'C'], locale: 'de_DE'), 'A, B und C');
+    expect(joinConjunction(['Paz', 'Iglesia'], locale: 'es'), 'Paz e Iglesia');
+    expect(joinConjunction(['A', 'B'], locale: 'ja'), 'A、B');
+    expect(joinConjunction(['A', 'B', 'C'], locale: 'zh'), 'A、B和C');
+    expect(joinConjunction(['A', 'B', 'C'], locale: 'xx'), 'A, B, and C');
+    expect(joinConjunction(['A']), 'A');
+  });
 }

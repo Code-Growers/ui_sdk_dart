@@ -79,4 +79,69 @@ void main() {
       expect(bar.active, 'file');
     });
   });
+  group('a submenu that refuses to close', () {
+    ({SdkMenuController root, List<SubmenuCloseReason> asked}) tree(
+      SubmenuCloseReason refuse,
+    ) {
+      final asked = <SubmenuCloseReason>[];
+      final root = SdkMenuController(
+        const [
+          MenuEntry(
+            'share',
+            'Share',
+            kind: MenuEntryKind.submenu,
+            children: [MenuEntry('email', 'Email')],
+          ),
+          MenuEntry(
+            'export',
+            'Export',
+            kind: MenuEntryKind.submenu,
+            children: [MenuEntry('pdf', 'PDF')],
+          ),
+          MenuEntry('copy', 'Copy'),
+        ],
+        initialOpen: true,
+        onSubmenuClose: (submenu, change) {
+          asked.add(change.reason);
+          if (submenu == 'share' && change.reason == refuse) change.cancel();
+        },
+      );
+      addTearDown(root.dispose);
+      root.enter('share');
+      return (root: root, asked: asked);
+    }
+
+    test('keeps a sibling from opening beside it', () {
+      final (:root, asked: _) = tree(SubmenuCloseReason.submenuSwitch);
+      expect(root.address(0, 'export') && root.enter('export'), isFalse);
+      expect(root.path, ['share']);
+    });
+
+    test('keeps the highlight on its trigger', () {
+      final (:root, asked: _) = tree(SubmenuCloseReason.submenuSwitch);
+      expect(root.address(0, 'copy'), isFalse);
+      expect(root.path, ['share']);
+      expect(root.active, 'email');
+    });
+
+    test(
+      'keeps the pointer resting on another item from moving the highlight',
+      () {
+        final (:root, :asked) = tree(SubmenuCloseReason.submenuSwitch);
+        final pointer = MenuPointer(root);
+        addTearDown(pointer.dispose);
+        pointer.move(0, 'copy', (x: 1, y: 0));
+        expect(root.path, ['share']);
+        expect(root.active, 'email');
+        expect(asked, [SubmenuCloseReason.submenuSwitch]);
+      },
+    );
+
+    test('keeps its parent open', () {
+      final (:root, asked: _) = tree(SubmenuCloseReason.parentClose);
+      expect(root.close(), isFalse);
+      expect(root.open, isTrue);
+      expect(root.path, ['share']);
+    });
+  });
 }

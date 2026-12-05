@@ -308,6 +308,23 @@ class DateInputController with ControllerNotifications {
     return _apply(next, reason);
   }
 
+  static final _separatorTyped = RegExp(r'[\s/.,:\-–]$');
+
+  /// Whether [text], a segment's text as typed, ends with a separator, like
+  /// the `/` in `1/`. The digits before it are kept, and a segment with a
+  /// digit in it then moves on: the result says whether it does. A separator
+  /// typed into an empty segment does nothing.
+  bool separatorTyped(DatePart part, String text) {
+    if (part == DatePart.dayPeriod || !_separatorTyped.hasMatch(text)) {
+      return false;
+    }
+    final digits = text.substring(0, text.length - 1);
+    if (digits.isNotEmpty && digits != (_fields[part] ?? '')) {
+      edit(part, digits);
+    }
+    return (_fields[part] ?? '').isNotEmpty;
+  }
+
   bool step(DatePart part, int delta, {bool boundary = false}) {
     final (lo, hi) = bounds(part);
     final old = number(part);

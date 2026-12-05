@@ -277,6 +277,10 @@ class DateInputApi {
       invalid: c.invalid,
       edit: (text) {
         if (!_context.mounted || disabled) return false;
+        if (c.separatorTyped(part, text)) {
+          if (index + 1 < c.parts.length) _focus?.call(c.parts[index + 1]);
+          return true;
+        }
         final accepted = c.edit(part, text);
         if (accepted &&
             text.length == c.width(part) &&

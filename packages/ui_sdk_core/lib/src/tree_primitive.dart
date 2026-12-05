@@ -104,6 +104,7 @@ typedef TreeRootState = ({
     bool alt,
     bool rtl,
     ActionInput input,
+    Object? event,
   })
   key,
 });
@@ -347,6 +348,7 @@ class TreeApi {
           alt = false,
           rtl = false,
           input = const ActionInput(),
+          event,
         }) {
           if (!_context.mounted) return false;
           final handled = _controller.key(
@@ -357,6 +359,7 @@ class TreeApi {
             fieldsetDisabled: _context.formDisabled,
             shift: shift,
             modifier: modifier,
+            event: event,
           );
           if (handled) _focusActive();
           return handled;

@@ -185,6 +185,7 @@ class TabsApi {
     _context.onDispose(() {
       detach?.call();
       _items.clear();
+      _confirms.clear();
       _kept.clear();
       _order = null;
       _focus = null;
@@ -199,6 +200,10 @@ class TabsApi {
   /// Whether the controller holds the rendered tabs yet.
   bool _synced = false;
   final _items = <String, bool>{};
+
+  /// What a person must approve before an agent selects a tab, from the
+  /// tab's `confirm` property, like a tab inside `data-agent-confirm`.
+  final _confirms = <String, String>{};
 
   /// Panels an agent's change left. They stay present, so what a person
   /// typed there survives until a person leaves the tab.
@@ -395,11 +400,15 @@ class TabsApi {
       throw ArgumentError('Tab values must be unique: $key.');
     }
     _items[key] = props['disabled'] == true;
+    if (props['confirm'] case final String confirm) _confirms[key] = confirm;
     _itemsChanged();
     return (
       update: (next) {
         if (!_context.mounted || !_items.containsKey(key)) return;
         final value = read(next), off = next['disabled'] == true;
+        final confirm = next['confirm'];
+        _confirms.remove(key);
+        if (confirm is String) _confirms[value] = confirm;
         if (value == key && _items[key] == off) return;
         if (value != key && _items.containsKey(value)) {
           throw ArgumentError('Tab values must be unique: $value.');
@@ -410,6 +419,7 @@ class TabsApi {
         _itemsChanged();
       },
       dispose: () {
+        _confirms.remove(key);
         if (!_context.mounted || _items.remove(key) == null) return;
         _itemsChanged();
       },
@@ -455,8 +465,20 @@ class TabsApi {
 
   Iterable<AgentItem> _choices() => [
     for (final item in items)
-      AgentItem(item, _label?.call(item) ?? item, disabled: !isEnabled(item)),
+      AgentItem(
+        item,
+        _label?.call(item) ?? item,
+        disabled: !isEnabled(item),
+        confirm: _confirms[item],
+      ),
   ];
+
+  AgentPlaces _places() => AgentPlaces.choices(
+    items: _choices(),
+    read: () => value,
+    open: setValue,
+    restore: (saved) => saved is String && (value == saved || setValue(saved)),
+  );
 
   Map<String, AgentMethod> _actions() => {
     'setValue': (args) {
@@ -481,6 +503,7 @@ final tabsPrimitive =
           value is String && api.isEnabled(value) && api.setValue(value),
       agentActions: (_, api) => api._actions(),
       agentItems: (_, api) => api._choices(),
+      agentPlaces: (_, api) => api._places(),
       parts: (context, api) => (
         root: PrimitiveSlot<void, TabsRootState>(
           (_) => (value: api.value, orientation: api.controller.orientation),

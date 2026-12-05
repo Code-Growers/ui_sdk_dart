@@ -168,6 +168,13 @@ class ListboxController with ControllerNotifications {
     return true;
   }
 
+  /// Clears the selection. Returns whether it changed.
+  bool clear() => setValue(const []);
+
+  /// Selects every option that can be chosen, in a multiple list. Returns
+  /// whether the selection changed.
+  bool selectAll() => multiple && setValue(_enabled);
+
   Map<String, AgentMethod> observationActions() => {
     'setValue': (args) {
       if (args.length != 1) return false;

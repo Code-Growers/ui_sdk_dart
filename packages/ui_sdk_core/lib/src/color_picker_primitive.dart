@@ -53,7 +53,10 @@ class SdkColorPickerOptions {
   final void Function(ValueChange<PickerColor, ColorReason> change)?
   onValueChange;
   final void Function(PickerColor color, ColorReason reason)? onValueCommit;
-  final SdkColorSpace space, gamut;
+  final SdkColorSpace space;
+
+  /// The colors the value may hold; null allows any color.
+  final SdkColorSpace? gamut;
   final SdkColorSpace? format;
   final bool disabled, readOnly, required;
   final List<String> swatches;
@@ -111,12 +114,18 @@ typedef ColorPickerParts = ({
   >
   input,
   PrimitiveSlot<PickerChannel, ColorChannelState> channelInput,
-  PrimitiveSlot<void, ({String color, String hex})> swatch,
+  PrimitiveSlot<void, ({String color, String hex, String label})> swatch,
   PrimitiveSlot<void, ({bool disabled})> eyeDropper,
   PrimitiveSlot<void, ({List<String> colors})> swatches,
   PrimitiveSlot<
     String,
-    ({String color, bool selected, bool disabled, bool Function() press})
+    ({
+      String color,
+      String label,
+      bool selected,
+      bool disabled,
+      bool Function() press,
+    })
   >
   swatchItem,
   PrimitiveSlot<void, ColorFormState> hiddenInput,
@@ -327,7 +336,11 @@ final colorPickerPrimitive =
         ),
         channelInput: PrimitiveSlot(api._channel),
         swatch: PrimitiveSlot(
-          (_) => (color: api.controller.value, hex: api.controller.color.hex),
+          (_) => (
+            color: api.controller.value,
+            hex: api.controller.color.hex,
+            label: api.controller.label,
+          ),
         ),
         eyeDropper: PrimitiveSlot(
           (_) => (disabled: api.disabled || api.controller.readOnly),
@@ -336,6 +349,10 @@ final colorPickerPrimitive =
         swatchItem: PrimitiveSlot(
           (color) => (
             color: color,
+            label: switch (SdkColor.parse(color)) {
+              final parsed? => describeColor(parsed),
+              null => color,
+            },
             selected: api.controller.matches(color),
             disabled: api.disabled || api.controller.readOnly,
             press: () =>

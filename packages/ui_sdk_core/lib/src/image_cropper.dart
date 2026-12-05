@@ -56,6 +56,9 @@ enum CropReason {
   flip,
   reset,
   imperative,
+
+  /// The ratio changed, and the crop was fitted to it about its middle.
+  aspectRatioChange,
 }
 
 class ImageCropperController with ControllerNotifications {
@@ -64,7 +67,7 @@ class ImageCropperController with ControllerNotifications {
     int? height,
     this.initialCrop,
     this.circle = false,
-    this.aspect,
+    double? aspect,
     this.minWidth = 1,
     this.minHeight = 1,
     this.maxZoom = 10,
@@ -73,7 +76,8 @@ class ImageCropperController with ControllerNotifications {
     this.controlled = false,
     this.onChange,
     this.onCommit,
-  }) : _width = width ?? 1,
+  }) : _aspect = aspect,
+       _width = width ?? 1,
        _height = height ?? 1,
        inferDimensions = width == null && height == null,
        _status = width == null
@@ -86,7 +90,7 @@ class ImageCropperController with ControllerNotifications {
         minHeight < 1 ||
         !maxZoom.isFinite ||
         maxZoom < 1 ||
-        aspect != null && (!aspect!.isFinite || aspect! <= 0))
+        aspect != null && (!aspect.isFinite || aspect <= 0))
       throw ArgumentError('Invalid crop dimensions or constraints');
     _value = _initial = _defaultCrop();
     if (!inferDimensions && initialCrop != null)
@@ -189,7 +193,48 @@ class ImageCropperController with ControllerNotifications {
   }
 
   final double maxZoom;
-  final double? aspect;
+  double? _aspect;
+
+  /// The width-to-height ratio a crop keeps, or null for any.
+  double? get aspect => _aspect;
+
+  /// Changes the ratio a crop keeps. A loaded crop off the new ratio is
+  /// fitted to it about its middle, at the same zoom where it can be, and
+  /// reported as [CropReason.aspectRatioChange]. Clearing the ratio keeps the
+  /// crop. Returns whether the crop changed.
+  bool setAspect(double? next) {
+    if (next != null && (!next.isFinite || next <= 0))
+      throw ArgumentError.value(next, 'aspect');
+    if (next == _aspect) return false;
+    _aspect = next;
+    final v = value;
+    if (next == null ||
+        crop == null ||
+        (v.width / next - v.height).abs() <= 1) {
+      notifyListeners();
+      return false;
+    }
+    final sw = shownWidth, sh = shownHeight;
+    final fullWidth = math.min(sw.toDouble(), sh * next);
+    final smallest = _size(0, 0, sw, sh, next).$1;
+    final scale = math.min(zoom, fullWidth / smallest);
+    final w = fullWidth / scale, h = fullWidth / next / scale;
+    final changed = _write(
+      _rect(
+        v.x + v.width / 2 - w / 2,
+        v.y + v.height / 2 - h / 2,
+        w,
+        h,
+        v.rotation,
+        v.flipX,
+        v.flipY,
+      ),
+      CropReason.aspectRatioChange,
+    );
+    if (!changed) notifyListeners();
+    return changed;
+  }
+
   final bool frame, disabled, controlled;
   final void Function(ValueChange<CropValue, CropReason>)? onChange;
   final void Function(CropValue, CropReason)? onCommit;

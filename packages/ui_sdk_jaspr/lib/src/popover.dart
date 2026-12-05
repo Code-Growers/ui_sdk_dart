@@ -827,7 +827,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
               'aria-haspopup': 'dialog',
               'aria-expanded':
                   '${c.isOpen && (c.activeTrigger == null || c.activeTrigger == '${w.id}-trigger')}',
-              'aria-controls': w.id,
+              // Only while its panel is in the page, as upstream's.
+              if (c.isOpen || w.keepMounted) 'aria-controls': w.id,
             },
             if (w._isTooltip && w._namesTrigger) 'aria-label': w.label,
             if (w._isTooltip && !w._namesTrigger) 'aria-describedby': w.id,
@@ -1145,7 +1146,8 @@ class SdkPopoverTrigger<P, R> extends StatelessComponent {
             'aria-label': tooltipLabel!,
         } else if (href == null) ...{
           'aria-haspopup': 'dialog',
-          'aria-controls': popoverId,
+          if (controller.isOpen && controller.activeTrigger == id)
+            'aria-controls': popoverId,
           'aria-expanded': (controller.isOpen && controller.activeTrigger == id)
               .toString(),
         },

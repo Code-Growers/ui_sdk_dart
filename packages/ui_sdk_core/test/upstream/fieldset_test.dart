@@ -63,4 +63,39 @@ void main() {
       },
     );
   }
+
+  // Ported from fieldset-live.test.ts.
+  test(
+    "an agent can't change a toggle group inside a disabled toolbar",
+    () async {
+      final registry = ObservationRegistry();
+      final controller = ToggleGroupController(const [
+        ToggleItem('bold', 'Bold'),
+        ToggleItem('italic', 'Italic'),
+      ]);
+      addTearDown(controller.dispose);
+      final group = toggleGroupPrimitive.create(
+        ToggleGroupOptions(controller: controller),
+        observer: registry,
+        label: 'Format',
+      );
+      addTearDown(group.dispose);
+      final toolbar = ToolbarController([
+        controller.asToolbarGroup('Format'),
+      ], disabled: true);
+      final seen = registry.snapshot();
+      expect(seen, hasLength(1));
+      expect(seen.single.actions, isEmpty);
+      final outcome = await registry.act([
+        AgentStep(seen.single.ref, 'setValue', const [
+          ['bold'],
+        ]),
+      ]);
+      expect(outcome.status, isNot(AgentStatus.completed));
+      expect(controller.value, isEmpty);
+      expect(group.api.disabled, isTrue);
+      toolbar.replaceParts(const []);
+      expect(registry.snapshot().single.actions, isNotEmpty);
+    },
+  );
 }

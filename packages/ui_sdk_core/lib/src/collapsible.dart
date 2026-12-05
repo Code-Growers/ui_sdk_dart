@@ -1,5 +1,6 @@
 import 'change_source.dart';
 import 'controller.dart';
+import 'observation.dart';
 import 'primitive.dart';
 import 'panel_opening.dart';
 
@@ -216,6 +217,12 @@ final collapsiblePrimitive =
                           api.isOpen == args.first),
             },
       restore: (api, value) => api.setOpen(value),
+      agentPlaces: (_, api) => api.disabled
+          ? null
+          : AgentPlaces.disclosure(
+              isOpen: () => api.isOpen,
+              setOpen: (open) => api.setOpen(open),
+            ),
       observedKey: 'open',
       initial: (options) => options.open ?? options.defaultOpen,
       sync: (options, previous) => options.open ?? previous,

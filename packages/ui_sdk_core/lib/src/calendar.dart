@@ -79,6 +79,59 @@ DateTime shiftCalendarMonth(DateTime value, int delta) {
   return DateTime.utc(last.year, last.month, value.day.clamp(1, last.day));
 }
 
+/// A rule naming dates, like the dates a calendar shouldn't let anyone pick.
+/// Pass several to [matchesDate], or [dateMatchers] as `unavailable`.
+final class DateMatcher {
+  DateMatcher._(this._matches);
+
+  /// One date.
+  factory DateMatcher.date(DateTime date) {
+    final day = civilDate(date);
+    return DateMatcher._((d) => d == day);
+  }
+
+  /// The dates from [from] to [to], inclusive.
+  factory DateMatcher.range(DateTime from, DateTime to) {
+    final start = civilDate(from), end = civilDate(to);
+    return DateMatcher._((d) => !d.isBefore(start) && !d.isAfter(end));
+  }
+
+  /// The dates on these weekdays, where 0 is Sunday and 6 is Saturday.
+  factory DateMatcher.weekdays(Iterable<int> weekdays) {
+    final days = weekdays.toSet();
+    return DateMatcher._((d) => days.contains(d.weekday % 7));
+  }
+
+  /// The dates before [date].
+  factory DateMatcher.before(DateTime date) {
+    final day = civilDate(date);
+    return DateMatcher._((d) => d.isBefore(day));
+  }
+
+  /// The dates after [date].
+  factory DateMatcher.after(DateTime date) {
+    final day = civilDate(date);
+    return DateMatcher._((d) => d.isAfter(day));
+  }
+
+  /// The dates [test] accepts.
+  factory DateMatcher.where(bool Function(DateTime date) test) =
+      DateMatcher._;
+
+  final bool Function(DateTime) _matches;
+  bool matches(DateTime date) => _matches(civilDate(date));
+}
+
+/// Whether [date] is one of the dates [matchers] name.
+bool matchesDate(DateTime date, Iterable<DateMatcher>? matchers) =>
+    matchers?.any((matcher) => matcher.matches(date)) ?? false;
+
+/// A predicate for `unavailable` from [matchers].
+bool Function(DateTime) dateMatchers(Iterable<DateMatcher> matchers) {
+  final list = List.of(matchers);
+  return (date) => matchesDate(date, list);
+}
+
 class CalendarController with ControllerNotifications {
   CalendarController({
     this.mode = CalendarMode.single,
@@ -93,7 +146,7 @@ class CalendarController with ControllerNotifications {
     this.readOnly = false,
     this.deselectable = false,
     int? weekStartsOn,
-    this.months = 1,
+    int months = 1,
     this.pageBy = CalendarPageBy.month,
     this.locale,
     this.monthFormat = CalendarNameFormat.long,
@@ -109,15 +162,15 @@ class CalendarController with ControllerNotifications {
     this.onMonthChange,
     this.onAnchorChange,
     this.onChange,
-  }) : today = today == null
+  }) : months = months < 1 ? 1 : months,
+       today = today == null
            ? calendarToday(timeZone: timeZone)
            : civilDate(today),
        min = min == null ? null : civilDate(min),
        max = max == null ? null : civilDate(max) {
     _configuredWeekStart = weekStartsOn;
     _updateLocale();
-    if (months < 1 ||
-        this.min != null && this.max != null && this.min!.isAfter(this.max!) ||
+    if (this.min != null && this.max != null && this.min!.isAfter(this.max!) ||
         this.weekStartsOn < 0 ||
         this.weekStartsOn > 6 ||
         minDays < 1 ||
@@ -411,10 +464,18 @@ class CalendarController with ControllerNotifications {
   bool isAvailable(DateTime day) =>
       !disabled && inBounds(day) && unavailable?.call(day) != true;
 
+  /// Whether [day] can be pressed now: a range being picked takes only an
+  /// end its rules allow, besides its own start.
   bool isPickable(DateTime day) {
     if (!isAvailable(day)) return false;
     final anchor = _anchor;
-    if (anchor == null) return true;
+    return anchor == null || day == anchor || allowsRangeTo(day);
+  }
+
+  /// Whether the range from the anchor to [day] keeps to the range rules.
+  bool allowsRangeTo(DateTime day) {
+    final anchor = _anchor;
+    if (anchor == null) return false;
     final start = anchor.isBefore(day) ? anchor : day;
     final end = anchor.isBefore(day) ? day : anchor;
     final count = end.difference(start).inDays + 1;
@@ -464,9 +525,8 @@ class CalendarController with ControllerNotifications {
     final next = _boundMonth(date);
     _monthRequest.sync(() {
       if (month == next) return;
-      final shift = (next.year - month.year) * 12 + next.month - month.month;
       _month = next;
-      _focused = _bound(shiftCalendarMonth(focused, shift));
+      _settleFocus();
       notifyListeners();
     });
   }
@@ -477,15 +537,17 @@ class CalendarController with ControllerNotifications {
   }) {
     final next = _boundMonth(date), previous = month, previousFocus = focused;
     if (next == previous || !_requestMonth(next, reason)) return false;
-    if (focused == previousFocus) {
-      final shift =
-          (next.year - previous.year) * 12 + next.month - previous.month;
-      _focused = _bound(shiftCalendarMonth(previousFocus, shift));
-    }
+    if (focused == previousFocus) _settleFocus();
     if (reason == CalendarNavigationReason.listNavigation)
       _updatePreview(focused);
     notifyListeners();
     return true;
+  }
+
+  /// A focused day the months turned away from gives the tab stop to the
+  /// preferred day of the months shown.
+  void _settleFocus() {
+    if (!showsMonth(focused)) _focused = preferredDay;
   }
 
   bool focus(
@@ -553,17 +615,14 @@ class CalendarController with ControllerNotifications {
       _ => 0,
     };
     if (key == CalendarKey.pageUp || key == CalendarKey.pageDown) {
-      if (shift) {
-        focus(
-          shiftCalendarMonth(focused, key == CalendarKey.pageUp ? -12 : 12),
-          reason: CalendarNavigationReason.listNavigation,
-        );
-      } else {
-        page(
-          key == CalendarKey.pageUp ? -1 : 1,
-          reason: CalendarNavigationReason.listNavigation,
-        );
-      }
+      final months = shift ? 12 : 1;
+      focus(
+        shiftCalendarMonth(
+          focused,
+          key == CalendarKey.pageUp ? -months : months,
+        ),
+        reason: CalendarNavigationReason.listNavigation,
+      );
     } else {
       focus(
         focused.add(Duration(days: days)),
@@ -648,6 +707,8 @@ class CalendarController with ControllerNotifications {
     if (mode == CalendarMode.range && anchor == null) {
       return setRangeAnchor(day, reason: CalendarAnchorReason.itemPress);
     }
+    // An end the rules refuse keeps the range's start.
+    if (mode == CalendarMode.range && !allowsRangeTo(day)) return false;
     final next = switch (mode) {
       CalendarMode.single =>
         deselectable && isSelected(day) ? <DateTime>[] : [day],

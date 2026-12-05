@@ -12,15 +12,15 @@ Total cases: 836
 
 | Class | Count |
 | --- | --- |
-| COVERED | 196 |
-| PORTED | 69 |
-| N/A | 214 |
-| GAP | 262 |
-| GAP-RENDERER | 95 |
+| COVERED | 195 |
+| PORTED | 157 |
+| N/A | 213 |
+| GAP | 175 |
+| GAP-RENDERER | 96 |
 
 | Upstream file | Cases | COVERED | PORTED | N/A | GAP | GAP-RENDERER |
 | --- | --- | --- | --- | --- | --- | --- |
-| agent | 220 | 47 | 56 | 28 | 69 | 20 |
+| agent | 220 | 46 | 86 | 28 | 39 | 21 |
 | agent-changed-nothing | 8 | 3 | 0 | 1 | 4 | 0 |
 | agent-command-run | 2 | 1 | 0 | 0 | 1 | 0 |
 | agent-field-errors | 1 | 0 | 0 | 0 | 1 | 0 |
@@ -52,9 +52,9 @@ Total cases: 836
 | store | 21 | 0 | 1 | 20 | 0 | 0 |
 | store-fanout | 5 | 0 | 0 | 5 | 0 | 0 |
 | store-order | 4 | 3 | 1 | 0 | 0 | 0 |
-| storage | 9 | 0 | 0 | 0 | 9 | 0 |
-| storage-script | 7 | 0 | 0 | 0 | 7 | 0 |
-| storage-server | 3 | 0 | 0 | 3 | 0 | 0 |
+| storage | 9 | 0 | 9 | 0 | 0 | 0 |
+| storage-script | 7 | 0 | 2 | 5 | 0 | 0 |
+| storage-server | 3 | 0 | 3 | 0 | 0 | 0 |
 | server-kept-work | 5 | 1 | 0 | 4 | 0 | 0 |
 | server-references | 7 | 2 | 0 | 0 | 0 | 5 |
 | server-references-everywhere | 2 | 0 | 0 | 0 | 0 | 2 |
@@ -77,9 +77,9 @@ Total cases: 836
 | unchanged-render | 1 | 0 | 0 | 1 | 0 | 0 |
 | write-from-script | 1 | 0 | 0 | 0 | 0 | 1 |
 | web-css-has | 1 | 0 | 0 | 1 | 0 | 0 |
-| color-scheme | 20 | 0 | 0 | 0 | 20 | 0 |
-| color-scheme-server | 5 | 0 | 0 | 5 | 0 | 0 |
-| preference | 11 | 0 | 0 | 0 | 11 | 0 |
+| color-scheme | 20 | 0 | 20 | 0 | 0 | 0 |
+| color-scheme-server | 5 | 0 | 5 | 0 | 0 | 0 |
+| preference | 11 | 0 | 9 | 2 | 0 | 0 |
 | viewport | 19 | 9 | 0 | 0 | 0 | 10 |
 | author-ids | 23 | 0 | 0 | 21 | 0 | 2 |
 | second-copy-ids | 2 | 0 | 0 | 2 | 0 | 0 |
@@ -92,7 +92,7 @@ Total cases: 836
 | disabled-everywhere | 3 | 3 | 0 | 0 | 0 | 0 |
 | hidden-guard | 3 | 0 | 0 | 3 | 0 | 0 |
 | controller-swap | 10 | 3 | 0 | 7 | 0 | 0 |
-| controller-writes | 13 | 3 | 0 | 0 | 10 | 0 |
+| controller-writes | 13 | 3 | 10 | 0 | 0 | 0 |
 | order | 9 | 4 | 0 | 4 | 0 | 1 |
 | indicator-template-list | 1 | 1 | 0 | 0 | 0 | 0 |
 | mount-announcements | 2 | 0 | 0 | 0 | 0 | 2 |
@@ -108,6 +108,10 @@ Total cases: 836
   - `query(text:)` names a control by whole words of its label, row, kind and ref (upstream `wordsOf`), so "save" no longer finds "Saved replies". Item matching inside a list is unchanged.
   - A step ref matches whole words of a control's label even when it has no row ("name" finds "Display name", not "Username"). Before, word matching applied only with row text.
   - `AgentStep.expect` on a value held as a one-entry list (single Select) compares against that entry and its item label.
+- New `packages/ui_sdk_core/lib/src/storage.dart`, `preference.dart` and `color_scheme.dart`: `ValueStorage` (local, session, cookie) over a renderer's `StorageHost`, `Preference` with `preferencesScript`, and `ColorSchemePreference` with `colorSchemeOf` over a `MediaQueryView`. `MediaQueryWatch` gained `media` ("not all" for an unknown feature). Jaspr supplies `webStorageHost()` (packages/ui_sdk_jaspr/lib/src/web_storage.dart, untested in a browser).
+
+- Look behind closed places (`observation.dart`, agent 1635, 4617-5776): a holder registers its closed places with `attach(places:)`, an `AgentPlaces` (`action`, `closed` `AgentPlace`s with value, label, swaps, paged and confirm, `read`, `open`, `restore`; factories `choices`, `disclosure`, `pages`). Tabs, accordion, collapsible and pagination primitives supply them through the new `PrimitiveDefinition.agentPlaces`, and the `TabsController`/`AccordionController` views through `ValueObservationBinding.bind(places:)`. A step whose component isn't on the page opens each place in turn (sections before tabs and pages, asking `allow` with the place's step, skipping confirm-marked places and disabled tabs, at most 24 looks), puts it back, and enters the one way that holds it; two ways are refused with the places listed. `act(cancel:)` stops looking. `AgentResult` gained `appeared` and `gone`, and failed steps now carry upstream's messages (`No component ... Its labels`, `No item ... Its items`, `Needs a person`, "Behind what is closed"). `snapshot()` ends with a `closed` entry, and the new `queryClosed` reads what closed places hold (three rows per place in a full listing, with a `more` entry). `ObservationRegistry` gained `settle` and `placePatience`.
+- Smaller registry changes that came with it: a ref no label has can name a kind ("accordion"); "Email > Name" matches when every word of the place is in the control's sections, not only the exact qualified label; a step that names a tab or section with no value, or a press with its label, selects or opens it; `AgentItem.confirm` (tabs read a tab part's `confirm` property) marks an item a person must approve; `ObservationPlacement.surroundingRowKey` and `attach(resolveRowKey:)` identify a row.
 
 Tried and reverted: serializing `ObservationRegistry.act` (see agent line 1727 in the agent table).
 
@@ -117,6 +121,8 @@ Verification after the changes: `dart test` in ui_sdk_core (all passing), `dart 
 
 - ui_sdk_core/test/upstream/agent_part1_test.dart (agent.test.ts, first half; fixed from the half-written WIP: DateTime month, `controller.selected`, typed allow callback; select and combobox cases use the same `ValueObservationBinding` the renderers use, because the typed select/combobox primitives expose no agent items)
 - ui_sdk_core/test/upstream/agent_part2_test.dart (agent.test.ts, second half)
+- ui_sdk_core/test/upstream/agent_closed_places_test.dart (agent.test.ts looks behind closed tabs, sections, collapsibles and pages, with the real tabs, accordion, collapsible and pagination primitives)
+- ui_sdk_core/test/upstream/{storage,storage_script,storage_server,preference,color_scheme,color_scheme_server}_test.dart (storage, preference and color scheme over fake `StorageHost` and `MediaQueryView`; shared fakes in storage_fakes.dart)
 - ui_sdk_core/test/upstream/{destroy,follow_after_destroy,part,part_keys,primitive_props,store,store_order,testing_kit}_test.dart
 
 ## GAP list (grouped)
@@ -129,15 +135,15 @@ Fixes that need non-owned files:
 - Fixed: concurrent `act` calls run one at a time (agent 1727). Upstream queues them. Dart's Flutter button test relies on concurrent calls, so changing this needs a product decision and a renderer test update.
 
 Missing features (no Dart counterpart):
-- Automatic look behind closed tabs, sections, collapsibles and pagination: upstream `closed` query, wrong-guess listings, allow per look and put-back. Dart needs app-declared `AgentRevealPath`. Covers about 35 agent.test.ts cases and agent-look-open.
+- Off-page memory of what a look read: upstream lists a component an earlier look left off the page with `offPage: true`; Dart's `queryClosed` reads closed places only while it runs (agent 4773, last assertions). Closed-list looks (agent-look-open) are still missing. Renderers don't yet pass a tab's `confirm`, mark an ending panel's content hidden (agent 5727), or set `ObservationRegistry.settle` to wait for their rebuild after a look opens a place.
 - Press through popups: pressing a button inside a closed or open popup, near-miss word-prefix press matching, the "click" alias, and listing popover text in the snapshot.
 - Off-page entries, ref reuse for components that leave and return (500-label memory), the 100-entry snapshot cap, the "action-capable of two components on one field" tie-break, and the modal-covers refusal.
 - Per-option and per-row confirm marks (listbox, select, tree, combobox items). Field error text, readings (progress/meter) and toast regions are not observed. Checkbox and switch submit values are not in the snapshot.
 - Settle waits: a parent that takes a vetoed value "a moment later", and late takes before the next step.
 - act results carry no touched-field values. createCommit/on<Key>Commit helper. Text-to-number option coercion at the registry.
-- Storage (local/session/cookie), storage script, color scheme and preference primitives. Browser form-state restore (restore-guards, restore-late-items). Markup testing kit (press/keys/checkDirection/settle). Primitive "features". Part-level shortcut registration.
+- Browser form-state restore (restore-guards, restore-late-items). Markup testing kit (press/keys/checkDirection/settle). Primitive "features". Part-level shortcut registration.
 - Building blocks: createSelection, createFocusRecovery, custom roving move, createConnect, createPreview, createLasso, createCellRange and cellsToText, nearestInDirection/spatialMove, bindLayer, createInlineEdit, createUndoStack. grid_focus.dart exists but has no test. Missing tests: prepend/scrollMargin in virtualizer, items identity, moveBy reason, owner edits during span drags.
-- controller-writes return values for select, combobox, autocomplete, listbox, input, OTP, token input, command, drawer snap point and date picker clear. Change to another key inside a change callback. Toast action source. Input hints (keyboard/autofill/enterKeyHint).
+- Change to another key inside a change callback. Toast action source. Input hints (keyboard/autofill/enterKeyHint).
 
 GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details (title-only, labelledby whitespace, hidden labelledby target, icon alt/title, nested labels, block vs inline words), aria-hidden/inert/visibility:hidden exclusion, rendered-only list items, sheet-mode name retention, toast and toolbar press by text, date segment placeholder, number input name vs step button, table header rows, author-id references for field set and trigger menu, server references for unlabelled parts, viewport safe areas and scroll/focus measurement details, mount announcements after unmount, multi-touch second-finger handling, drag preview copies of radios/details, focus deferral to unbound roving items, and exit ending styles.
 
@@ -203,7 +209,7 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 1589 | setValue takes text that matches a disabled suggestion in an autocomplete, as a person can type it | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent setValue takes text that matches a disabled suggestion in an autocomplete, as a person can type it |
 | 1607 | setValue takes an item's label ignoring accents and case | COVERED | ui_sdk_core/test/radio_group_primitive_test.dart :: agents choose radios by value or visible label; ported accent/case naming in upstream/agent_part2_test.dart |
 | 1621 | a label two items share is refused, with their values | COVERED | ui_sdk_core/test/agent_test.dart :: duplicate labels, off-limits entries and unmount during confirmation |
-| 1635 | a name two closed sections share is refused, with the sections, and opening one first finds it | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 1635 | a name two closed sections share is refused, with the sections, and opening one first finds it | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: a name two closed sections share is refused, with the sections, and opening one first finds it |
 | 1686 | act finishes in a hidden tab, where the browser runs no frames | N/A | Browser hidden-tab frame throttling; Dart act awaits futures, no frame wait |
 | 1702 | registerTools warns when a tool name is taken, and not when the page turns WebMCP off | N/A | WebMCP registerTools |
 | 1727 | acts run one at a time, so one can't answer the confirm another waits on | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart: `ObservationRegistry.act` runs calls one at a time, starting at once when idle |
@@ -315,24 +321,24 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 4385 | names where the app uses a Svelte component with no element of its own around it | N/A | Svelte |
 | 4409 | skips the Svelte adapter's own files for the app's | N/A | Svelte |
 | 4432 | leaves it out when nothing says where | N/A | Source-location stamping |
-| 4617 | a step finds its component on another tab, selects the tab and says what came with it | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 4640 | a step finds its component in a closed section of another tab | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4617 | a step finds its component on another tab, selects the tab and says what came with it | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a step finds its component on another tab, selects the tab and says what came with it |
+| 4640 | a step finds its component in a closed section of another tab | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a step finds its component in a closed section of another tab |
 | 4652 | a name with its tab or section in front and no > finds the component there | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: rendered roots qualify text fields, controller views and custom primitives in repeated sections (section > name form); no-">" form untested |
-| 4677 | snapshot ends by naming the closed tabs and sections, which act reaches | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 4695 | snapshot has no closed entry on a page with nothing closed | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 4703 | a name two sections behind a tab share is refused, and the page goes back | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4677 | snapshot ends by naming the closed tabs and sections, which act reaches | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section snapshot ends by naming the closed tabs and sections, which act reaches |
+| 4695 | snapshot has no closed entry on a page with nothing closed | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section snapshot has no closed entry on a page with nothing closed |
+| 4703 | a name two sections behind a tab share is refused, and the page goes back | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a name two sections behind a tab share is refused, and the page goes back |
 | 4714 | a section before the name picks between look-alikes, by the words it shares with where each is | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: named sections distinguish duplicate native and SDK controls |
-| 4736 | a place that only half fits is refused, with what each closed place holds | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 4749 | a wrong guess says what the closed tabs and sections hold, so the steps after it can be fixed with it | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 4773 | a closed query reads what the other tabs and closed sections hold, and goes back | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 4810 | a closed query asks allow before each look, and a browser agent's asks registerTools' allow too | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 4855 | a closed query whose look nobody answers says so and leaves the page as it was | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 4873 | a wrong guess still fails as a step when the look for what is closed isn't answered | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4736 | a place that only half fits is refused, with what each closed place holds | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a place that only half fits is refused, with what each closed place holds |
+| 4749 | a wrong guess says what the closed tabs and sections hold, so the steps after it can be fixed with it | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a wrong guess says what the closed tabs and sections hold, so the steps after it can be fixed with it (Dart leaves out the "Send it again" prose, see 5217) |
+| 4773 | a closed query reads what the other tabs and closed sections hold, and goes back | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a closed query reads what the other tabs and closed sections hold, and goes back (partial: the last assertions read an earlier look's off-page component; Dart keeps no off-page memory) |
+| 4810 | a closed query asks allow before each look, and a browser agent's asks registerTools' allow too | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a closed query asks allow before each look, and a browser agent's asks registerTools' allow too (partial: registerTools' allow is the browser's modelContext, N/A) |
+| 4855 | a closed query whose look nobody answers says so and leaves the page as it was | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a closed query whose look nobody answers says so and leaves the page as it was |
+| 4873 | a wrong guess still fails as a step when the look for what is closed isn't answered | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a wrong guess still fails as a step when the look for what is closed isn't answered |
 | 4890 | a browser agent's call that is cancelled or throws gets an error it can read | N/A | Browser-agent cancellation/AbortSignal error text |
 | 4934 | a set with no value, or a call with no steps, fails | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act behind a closed tab or section a set with no value, or a call with no steps, fails |
 | 4948 | look-alikes in two sections keep their own refs, and say their section | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act behind a closed tab or section look-alikes in two sections keep their own refs, and say their section |
 | 4980 | a row whose text holds a place and a name doesn't take the step for them | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act behind a closed tab or section a row whose text holds a place and a name doesn't take the step for them |
-| 4999 | a step that names a tab or a section and gives no value means that one | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4999 | a step that names a tab or a section and gives no value means that one | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a step that names a tab or a section and gives no value means that one |
 | 5026 | values keep a field its framework hasn't let go of yet | GAP | act result carries no field values |
 | 5048 | a section isn't named by a heading inside data-agent-hidden, and one that holds some names it with its other text | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: private label text never enters live agent control names; heading-in-hidden section naming partial |
 | 5080 | a component isn't named by text inside data-agent-hidden | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: private label text never enters live agent control names |
@@ -340,30 +346,30 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 5161 | a confirm mark on a part alone in its slot with a key of its own asks on every step, and shows in the snapshot | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act behind a closed tab or section a confirm mark on a part alone in its slot with a key of its own asks on every step, and shows in the snapshot |
 | 5185 | a field that was never shown isn't in a call's values, on a failed call either | GAP | act result carries no field values |
 | 5217 | a failed step says the steps before it stay done and what to send again | N/A | Error message prose; Dart returns AgentResult(status, completed) (completed count covered by core agent_test) |
-| 5239 | allow is asked before each tab or section opens to look, and a no keeps it closed | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5257 | a tab its parent selects a moment later is still looked behind | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5266 | a tab its parent selects a moment later is back before the next one opens | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5285 | a tab inside data-agent-confirm isn't opened to look, and a step on it needs a person | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5313 | a look that allow stops part way puts the tab back | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5329 | a disabled tab isn't opened to look | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5337 | sections open to look before tabs do, and tabs stay when a section has it | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5239 | allow is asked before each tab or section opens to look, and a no keeps it closed | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section allow is asked before each tab or section opens to look, and a no keeps it closed |
+| 5257 | a tab its parent selects a moment later is still looked behind | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a tab its parent selects a moment later is still looked behind |
+| 5266 | a tab its parent selects a moment later is back before the next one opens | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a tab its parent selects a moment later is back before the next one opens |
+| 5285 | a tab inside data-agent-confirm isn't opened to look, and a step on it needs a person | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a tab inside data-agent-confirm isn't opened to look, and a step on it needs a person (the tab's `confirm` part property stands for data-agent-confirm) |
+| 5313 | a look that allow stops part way puts the tab back | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a look that allow stops part way puts the tab back (what allow throws reaches the act caller after the tab goes back) |
+| 5329 | a disabled tab isn't opened to look | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a disabled tab isn't opened to look |
+| 5337 | sections open to look before tabs do, and tabs stay when a section has it | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section sections open to look before tabs do, and tabs stay when a section has it |
 | 5353 | a name the page has twice is refused without opening anything | COVERED | ui_sdk_core/test/agent_test.dart :: ambiguous reveal routes and private values do not run actions |
-| 5425 | a section and a collapsible inside data-agent-confirm aren't opened to look, and a step on one needs a person | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5454 | what a closed section still holds as it animates out isn't taken for the next one's | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5514 | a step finds its component on another page of a pagination and goes there | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5533 | a step finds its component in a closed collapsible and opens it | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: a declared path reveals a closed section before applying an agent step (declared path only) |
-| 5542 | a wrong guess says what the other pages and a closed collapsible hold, and the page goes back | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5553 | what one step's look found is not said again by a later step that looks nowhere | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5425 | a section and a collapsible inside data-agent-confirm aren't opened to look, and a step on one needs a person | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a section and a collapsible inside data-agent-confirm aren't opened to look, and a step on one needs a person (AgentItem.confirm and the collapsible's confirm stand for data-agent-confirm) |
+| 5454 | what a closed section still holds as it animates out isn't taken for the next one's | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section what a closed section still holds as it animates out isn't taken for the next one's (leaving content attached with `inert`) |
+| 5514 | a step finds its component on another page of a pagination and goes there | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a step finds its component on another page of a pagination and goes there |
+| 5533 | a step finds its component in a closed collapsible and opens it | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a step finds its component in a closed collapsible and opens it |
+| 5542 | a wrong guess says what the other pages and a closed collapsible hold, and the page goes back | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a wrong guess says what the other pages and a closed collapsible hold, and the page goes back |
+| 5553 | what one step's look found is not said again by a later step that looks nowhere | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section what one step's look found is not said again by a later step that looks nowhere |
 | 5564 | a press that names a button and no component presses it in the popup that is open | GAP | press by button text with no component not implemented |
 | 5598 | an open popover says its own text beside its buttons, up to a limit | GAP | Open popover text summary not in snapshot |
 | 5622 | an open popover's text leaves out what a private field or region inside it says | GAP | Open popover text summary not in snapshot |
 | 5649 | a name the page lacks under an open modal says what is open over it, with its buttons | GAP | No modal-aware refusal message |
 | 5671 | a name can put a component around it first, by its label or its kind | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: rendered roots qualify text fields, controller views and custom primitives in repeated sections (by label); by kind untested |
-| 5708 | a cancelled call stops looking behind what is closed | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5727 | what a closing panel still holds counts as gone | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5739 | a listing of the whole page shows three rows of each closed place and counts the rest, and text finds them all | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5762 | a listing of one kind shows every row of a closed place | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
-| 5776 | two controls on one row count as one of a closed place's three rows | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5708 | a cancelled call stops looking behind what is closed | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a cancelled call stops looking behind what is closed |
+| 5727 | what a closing panel still holds counts as gone | GAP-RENDERER | Needs the renderer to treat a panel with `data-ending-style` as gone (a hidden scope); the core already leaves hidden controls out |
+| 5739 | a listing of the whole page shows three rows of each closed place and counts the rest, and text finds them all | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a listing of the whole page shows three rows of each closed place and counts the rest, and text finds them all |
+| 5762 | a listing of one kind shows every row of a closed place | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section a listing of one kind shows every row of a closed place |
+| 5776 | two controls on one row count as one of a closed place's three rows | PORTED | ui_sdk_core/test/upstream/agent_closed_places_test.dart :: agent act behind a closed tab or section two controls on one row count as one of a closed place's three rows |
 | 5799 | a long list of what left the page stops at ten and counts the rest | GAP | No off-page list |
 
 ## agent-changed-nothing
@@ -706,35 +712,35 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 
 | Line | Case | Class | Citation / reason |
 | --- | --- | --- | --- |
-| 23 | needs an ID | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
-| 27 | keeps, reads and removes a value in localStorage | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
-| 38 | localStorage and sessionStorage keep separate values | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
-| 46 | storages with the same ID hear each other's writes, and others don't | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
-| 65 | hears another tab's write through the storage event | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
-| 89 | a blocked storage reads null and writes nothing | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
-| 104 | a full storage reports the write failed | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
-| 123 | keeps a value in a cookie, encoded, and removes it | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
-| 134 | a storage that was full takes writes again once space frees up, and reads while full | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
+| 23 | needs an ID | PORTED | ui_sdk_core/test/upstream/storage_test.dart :: needs an ID |
+| 27 | keeps, reads and removes a value in localStorage | PORTED | ui_sdk_core/test/upstream/storage_test.dart :: keeps, reads and removes a value in localStorage |
+| 38 | localStorage and sessionStorage keep separate values | PORTED | ui_sdk_core/test/upstream/storage_test.dart :: localStorage and sessionStorage keep separate values |
+| 46 | storages with the same ID hear each other's writes, and others don't | PORTED | ui_sdk_core/test/upstream/storage_test.dart :: storages with the same ID hear each other's writes, and others don't |
+| 65 | hears another tab's write through the storage event | PORTED | ui_sdk_core/test/upstream/storage_test.dart :: hears another tab's write through the storage event |
+| 89 | a blocked storage reads null and writes nothing | PORTED | ui_sdk_core/test/upstream/storage_test.dart :: a blocked storage reads null and writes nothing |
+| 104 | a full storage reports the write failed | PORTED | ui_sdk_core/test/upstream/storage_test.dart :: a full storage reports the write failed |
+| 123 | keeps a value in a cookie, encoded, and removes it | PORTED | ui_sdk_core/test/upstream/storage_test.dart :: keeps a value in a cookie, encoded, and removes it |
+| 134 | a storage that was full takes writes again once space frees up, and reads while full | PORTED | ui_sdk_core/test/upstream/storage_test.dart :: a storage that was full takes writes again once space frees up, and reads while full |
 
 ## storage-script
 
 | Line | Case | Class | Citation / reason |
 | --- | --- | --- | --- |
-| 37 | puts the saved value on the root right before it | GAP | Missing: no storage pre-paint script |
-| 49 | scripts with the same ID read the storage once and patch their own roots | GAP | Missing: no storage pre-paint script |
-| 83 | leaves the root alone for a value it doesn't allow, or nothing saved | GAP | Missing: no storage pre-paint script |
-| 100 | reads sessionStorage for a session storage | GAP | Missing: no storage pre-paint script |
-| 113 | keeps going when storage is blocked | GAP | Missing: no storage pre-paint script |
-| 136 | only sets data attributes, and can't be closed by its own text | GAP | Missing: no storage pre-paint script |
-| 149 | a cookie needs no script, since the server renders its value | GAP | Missing: no storage pre-paint script |
+| 37 | puts the saved value on the root right before it | N/A | Runs the inline JS in a document as the page loads; Dart builds the same script text (`ValueStorage.script`, `preferencesScript`) but only a browser runs it |
+| 49 | scripts with the same ID read the storage once and patch their own roots | N/A | Runs the inline JS in a document as the page loads; Dart builds the same script text (`ValueStorage.script`, `preferencesScript`) but only a browser runs it |
+| 83 | leaves the root alone for a value it doesn't allow, or nothing saved | N/A | Runs the inline JS in a document as the page loads; Dart builds the same script text (`ValueStorage.script`, `preferencesScript`) but only a browser runs it |
+| 100 | reads sessionStorage for a session storage | N/A | Runs the inline JS in a document as the page loads; Dart builds the same script text (`ValueStorage.script`, `preferencesScript`) but only a browser runs it |
+| 113 | keeps going when storage is blocked | N/A | Runs the inline JS in a document as the page loads; Dart builds the same script text (`ValueStorage.script`, `preferencesScript`) but only a browser runs it |
+| 136 | only sets data attributes, and can't be closed by its own text | PORTED | ui_sdk_core/test/upstream/storage_script_test.dart :: only sets data attributes, and can't be closed by its own text |
+| 149 | a cookie needs no script, since the server renders its value | PORTED | ui_sdk_core/test/upstream/storage_script_test.dart :: a cookie needs no script, since the server renders its value |
 
 ## storage-server
 
 | Line | Case | Class | Citation / reason |
 | --- | --- | --- | --- |
-| 8 | localStorage and sessionStorage are unavailable on the server | N/A | JS server rendering/hydration |
-| 21 | a cookie reads the request's Cookie header on the server | N/A | JS server rendering/hydration |
-| 30 | a cookie without the request's header reads nothing | N/A | JS server rendering/hydration |
+| 8 | localStorage and sessionStorage are unavailable on the server | PORTED | ui_sdk_core/test/upstream/storage_server_test.dart :: localStorage and sessionStorage are unavailable on the server |
+| 21 | a cookie reads the request's Cookie header on the server | PORTED | ui_sdk_core/test/upstream/storage_server_test.dart :: a cookie reads the request's Cookie header on the server |
+| 30 | a cookie without the request's header reads nothing | PORTED | ui_sdk_core/test/upstream/storage_server_test.dart :: a cookie without the request's header reads nothing |
 
 ## server-kept-work
 
@@ -1087,52 +1093,52 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 
 | Line | Case | Class | Citation / reason |
 | --- | --- | --- | --- |
-| 70 | system follows the browser's preference, and shows it | GAP | Missing: Dart has no color-scheme preference primitive |
-| 86 | a chosen scheme shows whatever the browser prefers | GAP | Missing: Dart has no color-scheme preference primitive |
-| 99 | get returns the same object until something changes | GAP | Missing: Dart has no color-scheme preference primitive |
-| 108 | set changes the scheme through onValueChange, with its reason | GAP | Missing: Dart has no color-scheme preference primitive |
-| 128 | a canceled change keeps the scheme | GAP | Missing: Dart has no color-scheme preference primitive |
-| 136 | onSystemValueChange hears the browser while something subscribes | GAP | Missing: Dart has no color-scheme preference primitive |
-| 152 | color schemes on one window share one query and one change listener | GAP | Missing: Dart has no color-scheme preference primitive |
-| 167 | the same listener subscribed twice stops once per call | GAP | Missing: Dart has no color-scheme preference primitive |
-| 180 | a browser without prefers-color-scheme keeps the initial preference, with no listener | GAP | Missing: Dart has no color-scheme preference primitive |
-| 192 | reads its initial preference without a matchMedia, as jsdom has none | GAP | Missing: Dart has no color-scheme preference primitive |
-| 202 | follow keeps the initial state until a microtask after it starts | GAP | Missing: Dart has no color-scheme preference primitive |
-| 224 | follow stopped before its microtask never subscribes | GAP | Missing: Dart has no color-scheme preference primitive |
-| 234 | primitives render the preseeded state, then follow the color scheme once a part binds | GAP | Missing: Dart has no color-scheme preference primitive |
-| 265 | reads a saved choice back once something subscribes, with the reason restore | GAP | Missing: Dart has no color-scheme preference primitive |
-| 282 | saves each choice, and hears another storage with the same ID | GAP | Missing: Dart has no color-scheme preference primitive |
-| 299 | ignores a saved value that isn't a scheme | GAP | Missing: Dart has no color-scheme preference primitive |
-| 309 | a cookie starts the choice right away, since the server reads it too | GAP | Missing: Dart has no color-scheme preference primitive |
-| 320 | a choice removed while nothing subscribes goes back to the default on the next subscribe | GAP | Missing: Dart has no color-scheme preference primitive |
-| 336 | a choice saved elsewhere while nothing subscribes comes back on the next subscribe | GAP | Missing: Dart has no color-scheme preference primitive |
-| 349 | a choice that couldn't be saved survives subscribing again | GAP | Missing: Dart has no color-scheme preference primitive |
+| 70 | system follows the browser's preference, and shows it | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: system follows the browser's preference, and shows it |
+| 86 | a chosen scheme shows whatever the browser prefers | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: a chosen scheme shows whatever the browser prefers |
+| 99 | get returns the same object until something changes | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: get returns the same object until something changes |
+| 108 | set changes the scheme through onValueChange, with its reason | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: set changes the scheme through onValueChange, with its reason |
+| 128 | a canceled change keeps the scheme | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: a canceled change keeps the scheme |
+| 136 | onSystemValueChange hears the browser while something subscribes | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: onSystemValueChange hears the browser while something subscribes |
+| 152 | color schemes on one window share one query and one change listener | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: color schemes on one window share one query and one change listener |
+| 167 | the same listener subscribed twice stops once per call | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: the same listener subscribed twice stops once per call |
+| 180 | a browser without prefers-color-scheme keeps the initial preference, with no listener | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: a browser without prefers-color-scheme keeps the initial preference, with no listener |
+| 192 | reads its initial preference without a matchMedia, as jsdom has none | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: reads its initial preference without a matchMedia, as jsdom has none |
+| 202 | follow keeps the initial state until a microtask after it starts | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: follow keeps the initial state until a microtask after it starts |
+| 224 | follow stopped before its microtask never subscribes | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: follow stopped before its microtask never subscribes |
+| 234 | primitives render the preseeded state, then follow the color scheme once a part binds | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: primitives render the preseeded state, then follow the color scheme once a part binds |
+| 265 | reads a saved choice back once something subscribes, with the reason restore | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: reads a saved choice back once something subscribes, with the reason restore |
+| 282 | saves each choice, and hears another storage with the same ID | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: saves each choice, and hears another storage with the same ID |
+| 299 | ignores a saved value that isn't a scheme | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: ignores a saved value that isn't a scheme |
+| 309 | a cookie starts the choice right away, since the server reads it too | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: a cookie starts the choice right away, since the server reads it too |
+| 320 | a choice removed while nothing subscribes goes back to the default on the next subscribe | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: a choice removed while nothing subscribes goes back to the default on the next subscribe |
+| 336 | a choice saved elsewhere while nothing subscribes comes back on the next subscribe | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: a choice saved elsewhere while nothing subscribes comes back on the next subscribe |
+| 349 | a choice that couldn't be saved survives subscribing again | PORTED | ui_sdk_core/test/upstream/color_scheme_test.dart :: a choice that couldn't be saved survives subscribing again |
 
 ## color-scheme-server
 
 | Line | Case | Class | Citation / reason |
 | --- | --- | --- | --- |
-| 8 | follows the system on the server, with the preference unknown | N/A | Server rendering of color scheme (JS SSR / client hints) |
-| 18 | renders a saved choice and a preseeded preference on the server | N/A | Server rendering of color scheme (JS SSR / client hints) |
-| 31 | reads the Sec-CH-Prefers-Color-Scheme hint, quoted or not | N/A | Server rendering of color scheme (JS SSR / client hints) |
-| 37 | reads a missing or unknown hint as unknown | N/A | Server rendering of color scheme (JS SSR / client hints) |
-| 44 | renders the choice a cookie keeps, from the request's header | N/A | Server rendering of color scheme (JS SSR / client hints) |
+| 8 | follows the system on the server, with the preference unknown | PORTED | ui_sdk_core/test/upstream/color_scheme_server_test.dart :: follows the system on the server, with the preference unknown |
+| 18 | renders a saved choice and a preseeded preference on the server | PORTED | ui_sdk_core/test/upstream/color_scheme_server_test.dart :: renders a saved choice and a preseeded preference on the server |
+| 31 | reads the Sec-CH-Prefers-Color-Scheme hint, quoted or not | PORTED | ui_sdk_core/test/upstream/color_scheme_server_test.dart :: reads the Sec-CH-Prefers-Color-Scheme hint, quoted or not |
+| 37 | reads a missing or unknown hint as unknown | PORTED | ui_sdk_core/test/upstream/color_scheme_server_test.dart :: reads a missing or unknown hint as unknown |
+| 44 | renders the choice a cookie keeps, from the request's header | PORTED | ui_sdk_core/test/upstream/color_scheme_server_test.dart :: renders the choice a cookie keeps, from the request's header |
 
 ## preference
 
 | Line | Case | Class | Citation / reason |
 | --- | --- | --- | --- |
-| 49 | needs a data attribute and a default among its values | GAP | Missing: Dart has no persisted preference primitive |
-| 66 | keeps a value, saves it, and refuses values outside its list | GAP | Missing: Dart has no persisted preference primitive |
-| 83 | reads a saved value back once something subscribes, and goes back to the default once it's removed | GAP | Missing: Dart has no persisted preference primitive |
-| 103 | a cookie starts the value right away, as the server's does | GAP | Missing: Dart has no persisted preference primitive |
-| 114 | the script puts global preferences on <html> and the rest on its own element | GAP | Missing: no preference pre-paint script |
-| 136 | the script shows the default for nothing saved, a value it doesn't allow, or no storage | GAP | Missing: no preference pre-paint script |
-| 158 | the script reads a cookie, for a global preference the server can't put on <html> | GAP | Missing: no preference pre-paint script |
-| 171 | the script and the storage read the same cookie when two share a name | GAP | Missing: no preference pre-paint script |
-| 195 | follow keeps a primitive's key in step after a microtask | GAP | Missing: Dart has no persisted preference primitive |
-| 214 | a value set before anything subscribes shows, even when saving it failed | GAP | Missing: Dart has no persisted preference primitive |
-| 228 | setting the default before anything subscribes goes through when a different value is saved | GAP | Missing: Dart has no persisted preference primitive |
+| 49 | needs a data attribute and a default among its values | PORTED | ui_sdk_core/test/upstream/preference_test.dart :: needs a data attribute and a default among its values |
+| 66 | keeps a value, saves it, and refuses values outside its list | PORTED | ui_sdk_core/test/upstream/preference_test.dart :: keeps a value, saves it, and refuses values outside its list |
+| 83 | reads a saved value back once something subscribes, and goes back to the default once it's removed | PORTED | ui_sdk_core/test/upstream/preference_test.dart :: reads a saved value back once something subscribes, and goes back to the default once it's removed |
+| 103 | a cookie starts the value right away, as the server's does | PORTED | ui_sdk_core/test/upstream/preference_test.dart :: a cookie starts the value right away, as the server's does |
+| 114 | the script puts global preferences on <html> and the rest on its own element | N/A | Runs the inline JS in a document as the page loads; Dart builds the same script text (`ValueStorage.script`, `preferencesScript`) but only a browser runs it |
+| 136 | the script shows the default for nothing saved, a value it doesn't allow, or no storage | PORTED | ui_sdk_core/test/upstream/preference_test.dart :: the script shows the default for nothing saved, a value it doesn't allow, or no storage (partial: the script text has no `<img` and carries each preference's storage, values and default; running it needs a browser) |
+| 158 | the script reads a cookie, for a global preference the server can't put on <html> | N/A | Runs the inline JS in a document as the page loads; Dart builds the same script text (`ValueStorage.script`, `preferencesScript`) but only a browser runs it |
+| 171 | the script and the storage read the same cookie when two share a name | PORTED | ui_sdk_core/test/upstream/preference_test.dart :: the script and the storage read the same cookie when two share a name (partial: the storage and the preference read the first of two cookies with one name; running the script needs a browser) |
+| 195 | follow keeps a primitive's key in step after a microtask | PORTED | ui_sdk_core/test/upstream/preference_test.dart :: follow keeps a primitive's key in step after a microtask |
+| 214 | a value set before anything subscribes shows, even when saving it failed | PORTED | ui_sdk_core/test/upstream/preference_test.dart :: a value set before anything subscribes shows, even when saving it failed |
+| 228 | setting the default before anything subscribes goes through when a different value is saved | PORTED | ui_sdk_core/test/upstream/preference_test.dart :: setting the default before anything subscribes goes through when a different value is saved |
 
 ## viewport
 
@@ -1310,16 +1316,16 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 43 | setOpen, close and toggle say whether it opened or closed | COVERED | ui_sdk_core/test/dialog_test.dart :: alert refuses outside press and open changes are cancellable (bool returns partial) |
 | 53 | a canceled change returns false | COVERED | ui_sdk_core/test/collapsible_test.dart :: controlled request waits for owner, veto and controller replacement are respected |
 | 63 | a controlled change it asked for returns true | COVERED | ui_sdk_core/test/collapsible_test.dart :: controlled request waits for owner, veto and controller replacement are respected |
-| 71 | select | GAP | controller-writes per-family return-value checks not ported for select |
-| 81 | combobox | GAP | combobox: not checked |
-| 91 | autocomplete | GAP | autocomplete: not checked |
-| 99 | listbox | GAP | listbox: not checked |
-| 108 | input | GAP | input: not checked |
-| 116 | otp input | GAP | otp: not checked |
-| 124 | token input | GAP | token input: not checked |
-| 132 | command | GAP | command: not checked |
-| 143 | drawer snap point | GAP | drawer snap point: not checked |
-| 152 | date picker clears its value | GAP | date picker clear: not checked |
+| 71 | select | PORTED | ui_sdk_core/test/upstream/controller_writes_test.dart |
+| 81 | combobox | PORTED | ui_sdk_core/test/upstream/controller_writes_test.dart |
+| 91 | autocomplete | PORTED | ui_sdk_core/test/upstream/controller_writes_test.dart |
+| 99 | listbox | PORTED | ui_sdk_core/test/upstream/controller_writes_test.dart |
+| 108 | input | PORTED | ui_sdk_core/test/upstream/controller_writes_test.dart |
+| 116 | otp input | PORTED | ui_sdk_core/test/upstream/controller_writes_test.dart |
+| 124 | token input | PORTED | ui_sdk_core/test/upstream/controller_writes_test.dart |
+| 132 | command | PORTED | ui_sdk_core/test/upstream/controller_writes_test.dart |
+| 143 | drawer snap point | PORTED | ui_sdk_core/test/upstream/controller_writes_test.dart |
+| 152 | date picker clears its value | PORTED | ui_sdk_core/test/upstream/controller_writes_test.dart |
 
 ## order
 

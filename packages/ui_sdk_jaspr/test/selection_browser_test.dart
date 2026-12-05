@@ -104,9 +104,16 @@ void main() {
       );
       await pumpEventQueue();
       AgentComponent snapshot() => registry.query(within: 'Pages').single;
-      Future<AgentStatus> select(String name) async => (await registry.act([
-        AgentStep('Pages', 'setValue', [name]),
-      ])).status;
+      // Only the step itself: a refused step's look behind the other tabs
+      // would select them, and rendering them puts back the attributes this
+      // test changes by hand.
+      Future<AgentStatus> select(String name) async {
+        final step = AgentStep('Pages', 'setValue', [name]);
+        return (await registry.act([
+          step,
+        ], allow: (_, asked) => identical(asked, step))).status;
+      }
+
       final ref = snapshot().ref;
       expect(snapshot().items.map((item) => item.label), [
         'Overview',
@@ -402,15 +409,15 @@ void main() {
         ),
       );
       await pumpEventQueue();
-      final trigger =
-          web.document.getElementById('searchable-trigger')
-              as web.HTMLButtonElement;
+      final trigger = web.document.getElementById(
+        'searchable-trigger',
+      ) as web.HTMLButtonElement;
       trigger.focus();
       trigger.click();
       await pumpEventQueue();
-      final search =
-          web.document.getElementById('searchable-search')
-              as web.HTMLInputElement;
+      final search = web.document.getElementById(
+        'searchable-search',
+      ) as web.HTMLInputElement;
       expect(web.document.activeElement?.id, search.id);
       search.value = 'missing';
       search.dispatchEvent(web.InputEvent('input'));
@@ -462,9 +469,10 @@ void main() {
       expect(web.document.getElementById('many-trigger')!.textContent, 'B, A');
       expect(formNode.checkValidity(), true);
       expect(
-        web.FormData(
-          formNode,
-        ).getAll('item').toDart.map((value) => (value as JSString).toDart),
+        web.FormData(formNode)
+            .getAll('item')
+            .toDart
+            .map((value) => (value as JSString).toDart),
         ['a', 'b'],
       );
       formNode.reset();

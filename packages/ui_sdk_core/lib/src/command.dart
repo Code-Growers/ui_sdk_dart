@@ -417,7 +417,7 @@ class CommandController with ControllerNotifications {
     bool applied() =>
         path.length == pages.length &&
         path.indexed.every((e) => pages[e.$1] == e.$2);
-    if (applied()) return true;
+    if (applied()) return false;
     final event = ValueChange(
       List<String>.unmodifiable(path),
       CommandReason.imperative,

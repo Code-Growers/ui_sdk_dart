@@ -4,7 +4,7 @@ Upstream: `packages/core/test` at the pinned revision. Dart ports are in `packag
 
 ## Counts
 
-Total: 592 cases in 46 files. PORTED 381, COVERED 83, N/A 38, GAP 21, GAP-RENDERER 69.
+Total: 592 cases in 46 files. PORTED 399, COVERED 83, N/A 38, GAP 3, GAP-RENDERER 69.
 
 | File | PORTED | COVERED | N/A | GAP | GAP-RENDERER |
 |---|---|---|---|---|---|
@@ -13,7 +13,7 @@ Total: 592 cases in 46 files. PORTED 381, COVERED 83, N/A 38, GAP 21, GAP-RENDER
 | details | 0 | 3 | 6 | 0 | 4 |
 | carousel | 19 | 6 | 2 | 1 | 3 |
 | carousel-snap | 0 | 0 | 0 | 0 | 1 |
-| tree | 21 | 9 | 2 | 1 | 1 |
+| tree | 22 | 9 | 2 | 0 | 1 |
 | tree-checked | 9 | 0 | 0 | 0 | 0 |
 | tree-collection | 8 | 0 | 2 | 0 | 0 |
 | tree-reorder | 13 | 1 | 1 | 0 | 1 |
@@ -23,7 +23,7 @@ Total: 592 cases in 46 files. PORTED 381, COVERED 83, N/A 38, GAP 21, GAP-RENDER
 | resizable-props | 12 | 0 | 3 | 0 | 1 |
 | resizable-selects | 0 | 1 | 2 | 0 | 0 |
 | scroll-area | 21 | 0 | 0 | 0 | 6 |
-| image-cropper | 18 | 0 | 0 | 1 | 0 |
+| image-cropper | 19 | 0 | 0 | 0 | 0 |
 | image-cropper-zoom-repeat | 1 | 0 | 0 | 0 | 0 |
 | avatar | 0 | 3 | 0 | 0 | 0 |
 | button | 8 | 0 | 6 | 0 | 0 |
@@ -32,26 +32,26 @@ Total: 592 cases in 46 files. PORTED 381, COVERED 83, N/A 38, GAP 21, GAP-RENDER
 | gauge | 10 | 0 | 0 | 0 | 1 |
 | gauge-value-hidden | 1 | 0 | 0 | 0 | 0 |
 | pagination | 31 | 0 | 1 | 0 | 0 |
-| toast | 24 | 2 | 3 | 4 | 0 |
+| toast | 27 | 2 | 3 | 1 | 0 |
 | toast-height | 0 | 0 | 1 | 0 | 0 |
-| toast-swipe | 2 | 0 | 0 | 2 | 1 |
-| drag-helpers | 3 | 2 | 0 | 3 | 3 |
+| toast-swipe | 4 | 0 | 0 | 0 | 1 |
+| drag-helpers | 6 | 2 | 0 | 0 | 3 |
 | drag-session | 0 | 9 | 0 | 0 | 18 |
 | reorder | 19 | 18 | 1 | 0 | 7 |
 | hold | 9 | 12 | 0 | 0 | 5 |
 | gesture/curves | 3 | 0 | 0 | 0 | 0 |
-| gesture/golden | 0 | 0 | 0 | 3 | 0 |
+| gesture/golden | 3 | 0 | 0 | 0 | 0 |
 | gesture/machine | 11 | 7 | 0 | 0 | 0 |
 | gesture/projection | 6 | 0 | 0 | 0 | 0 |
 | gesture/rubber-band | 4 | 0 | 0 | 0 | 0 |
-| gesture/spring | 5 | 0 | 0 | 1 | 0 |
+| gesture/spring | 6 | 0 | 0 | 0 | 0 |
 | gesture/velocity | 10 | 0 | 0 | 0 | 0 |
 | orientation | 0 | 0 | 2 | 0 | 0 |
 | grid-cell-moved | 2 | 0 | 0 | 0 | 0 |
 | grid-focus-ctrl-ends | 3 | 0 | 0 | 0 | 0 |
 | svg-button-keys | 0 | 0 | 1 | 0 | 0 |
 | press-keeps-focus | 0 | 0 | 0 | 1 | 4 |
-| pointer-kind | 0 | 0 | 0 | 4 | 0 |
+| pointer-kind | 4 | 0 | 0 | 0 | 0 |
 | tap-target | 0 | 0 | 0 | 0 | 2 |
 | repeat | 11 | 7 | 0 | 0 | 3 |
 | **total** | **381** | **83** | **38** | **21** | **69** |
@@ -78,26 +78,8 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 ### GAP (behavior missing or different in Dart)
 
 - **carousel:418** "before measuring, there's always a next page, no previous one on the first, and no progress": Design difference: Dart's `CarouselController` knows its slide count, so before measuring it reports a page count, and a looping carousel can go Previous from the first page; upstream has no pages and refuses Previous until measured. Changing this in carousel.dart would break the Flutter fixed-page loop, which never measures. "No progress before measuring" holds (`progress` is 0 without `readProgress`).
-- **tree:325** "with `activation: "automatic"`, the child of a loading branch keeps the key press that stepped into it": Dart tree selection changes (`ValueChange<List<String>, TreeReason>`) carry no triggering event, so the delayed step-in selection cannot report the ArrowRight that caused it. Adding an input to tree changes would change the public `TreeChange` callback type used by both renderers.
-- **image-cropper:270** "a new ratio fits the crop about its middle": Changing aspectRatio rebuilds the Dart controller with the old crop as its initial crop. That keeps the crop's corner, not its middle, and reports no change (no aspect-ratio-change reason exists).
 - **toast:205** "the first toast asks the overlay host for a region, unless the app placed one": Partially ported as "the first toast asks the overlay host for a region" (test/upstream/toast_test.dart). The second half has no counterpart: `Overlays.toaster` (overlays.dart, not owned) mounts the host's toaster entry on first access, and nothing lets an app-placed region for the shared toaster suppress it.
-- **toast:349** "a press becomes a swipe past a few pixels, on an axis with a direction": No axis lock: Jaspr (ui_sdk_jaspr/lib/src/toast.dart pointermove) and Flutter follow the pointer on both axes from the first move. Neither has the few-pixel threshold nor picks an axis from the allowed directions. Core has no `swipeAxis` counterpart.
-- **toast:356** "movement toward a direction is free, and against it resists": No resistance against a disallowed direction: the Jaspr toast writes the raw pointer delta to --toast-swipe-x/y. Core has no `swipeOffset` counterpart.
-- **toast:418** "focus goes to the next toast, else the one before, else back": When the focused toast closes, Jaspr (`focusFirst` in ui_sdk_jaspr/lib/src/toast.dart) moves focus to the first visible toast, not the next toast and then the previous one. Focus returns to the page only when none is left. Core has no `focusAfterClose` counterpart.
-- **toast-swipe:50** "a second finger can't start another swipe of a toast while one swipes it": Jaspr's toast pointerdown replaces the running swipe with any new pointer (ui_sdk_jaspr/lib/src/toast.dart:291-303). A second finger takes over the swipe instead of being ignored.
-- **toast-swipe:92** "a mouse drag %s": Jaspr swipes a toast on any primary-button press outside buttons and links. It doesn't leave selectable text to a mouse selection (ui_sdk_jaspr/lib/src/toast.dart:291).
-- **drag-helpers:138** "moves focus off a button disabled while it has focus": Dart has no general keepFocus. keepDragFocus focuses only a moved sortable item's own descendants, so focus left on a button disabled mid-render is not moved to the next target.
-- **drag-helpers:149** "moves focus off an element made inert while it has focus": As 138, for an element made inert while it has focus.
-- **drag-helpers:163** "takes focus from an ancestor that a click focused instead": keepDragFocus leaves focus on any element other than body, so an ancestor focused by a click keeps it instead of handing it to the target.
-- **gesture/golden:31** "there are 24 recorded gestures": Dart doesn't replay the 24 recorded UIKit gestures (upstream test/gesture/goldens), so the fitted iOS drawer preset is never checked against them.
-- **gesture/golden:35** "the iOS preset rests where UIKit rested for at least 22 of 24 gestures": As 31: no check that the preset rests where UIKit rested.
-- **gesture/golden:46** "the median path error is under 15px": As 31: no path-error check.
-- **gesture/spring:49** "a spring that starts at its target has no progress to ease, so the easing is plain linear": A SpringMotion whose from equals its to gives a cssEasing of linear(0.0000,1.0000,…), a jump, not plain "linear" (progress() returns 0 at t=0 and 1 after). spring.dart is not owned.
 - **press-keeps-focus:55** "a press on a part's non-editable item inside an editor keeps the caret in the editor": Dart has no shared pressKeepsFocus, and nothing keeps the caret on a press on a part's non-editable item inside an editor.
-- **pointer-kind:49** "starts unknown, or at the server's guess, then reads the device": Dart has no pointer-kind store (createPointerKind/pointerKindOf). Renderers query (pointer: coarse) ad hoc, for example ui_sdk_jaspr/lib/src/drawer.dart:179.
-- **pointer-kind:68** "hears a trackpad attached to a tablet, sharing one set of listeners between kinds": As 49: there are no shared listeners for pointer kinds.
-- **pointer-kind:90** "reads unknown where the browser doesn't know the features": As 49.
-- **pointer-kind:100** "guesses from Sec-CH-UA-Mobile only when it's sent": As 49: there is no server guess from Sec-CH-UA-Mobile.
 
 ### GAP-RENDERER (implemented in a renderer, but no browser test checks it)
 
@@ -174,10 +156,8 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 ### Fixes outside owned files
 
 - Export `src/grid_focus.dart` from lib/ui_sdk_core.dart.
-- spring.dart: a spring from a value to itself should ease as plain `linear`.
 - Jaspr toast: ignore a second pointer during a swipe, and leave selectable text to mouse selection.
 - overlays.dart: let the app tell the overlay host that it placed its own toast region.
-- Add a shared pointer-kind store and a general keepFocus helper.
 
 
 ## Per-file tables
@@ -304,7 +284,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 263 | with `activation: "automatic"`, focus selects | PORTED | test/upstream/tree_test.dart |
 | 271 | with `activation: "automatic"`, Right into a branch, Left out of it and typing select too | PORTED | test/upstream/tree_test.dart |
 | 289 | with `activation: "automatic"`, Right into a branch whose children are loading selects the first once it shows | COVERED | ui_sdk_jaspr/test/tree_browser_test.dart "a second forward arrow waits for lazy children and respects focus ($destination)" (destination stay); ui_sdk_flutter/test/tree_test.dart "a second forward arrow selects the first lazy child when it arrives"; ui_sdk_core/test/tree_loading_test.dart "queued child navigation waits for controlled expansion" |
-| 325 | with `activation: "automatic"`, the child of a loading branch keeps the key press that stepped into it | GAP | Dart tree selection changes (`ValueChange<List<String>, TreeReason>`) carry no triggering event, so the delayed step-in selection cannot report the ArrowRight that caused it. Adding an input to tree changes would change the public `TreeChange` callback type used by both renderers. |
+| 325 | with `activation: "automatic"`, the child of a loading branch keeps the key press that stepped into it | PORTED | test/upstream/tree_test.dart: `TreeController.key(event:)` keeps the key for a step into a loading branch, and the selection change carries it (`ValueChange.event`); both renderers pass their key event |
 | 366 | with `activation: "automatic"`, the child of a loading branch selects nothing once focus moved on | COVERED | ui_sdk_jaspr/test/tree_browser_test.dart "a second forward arrow waits for lazy children and respects focus ($destination)" (destination other row) |
 | 403 | with `activation: "automatic"`, the child of a loading branch selects nothing once focus left the tree | COVERED | ui_sdk_jaspr/test/tree_browser_test.dart "a second forward arrow waits for lazy children and respects focus ($destination)" (destination outside) |
 | 442 | with `activation: "automatic"`, the child of a loading branch is selected inside a shadow root too | GAP-RENDERER | Jaspr checks focus through `stillFocused`, but no browser test runs the lazy step-in inside a shadow root. |
@@ -536,7 +516,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 237 | a flip mirrors the crop across the image | PORTED | test/upstream/image-cropper_test.dart |
 | 248 | a controlled crop changes only when the owner passes it back | PORTED | test/upstream/image-cropper_test.dart |
 | 261 | a controlled crop changed in place moves the cropper | PORTED | test/upstream/image-cropper_test.dart |
-| 270 | a new ratio fits the crop about its middle | GAP | Changing aspectRatio rebuilds the Dart controller with the old crop as its initial crop. That keeps the crop's corner, not its middle, and reports no change (no aspect-ratio-change reason exists). |
+| 270 | a new ratio fits the crop about its middle | PORTED | test/upstream/image_cropper_test.dart: `ImageCropperController.setAspect` fits the crop about its middle (`CropReason.aspectRatioChange`), and the primitive calls it rather than rebuilding |
 | 290 | a new image loads again and starts its own crop | PORTED | test/upstream/image-cropper_test.dart |
 | 309 | nothing changes while disabled, and the buttons are disabled | PORTED | test/upstream/image-cropper_test.dart |
 | 320 | a drag or a pan stops where it is once the cropper is disabled | PORTED | test/upstream/image-cropper_test.dart |
@@ -683,11 +663,11 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 308 | a canceled timeout counts the full duration again, and a pause only pauses it | PORTED | test/upstream/toast_test.dart |
 | 330 | a duration changed from Infinity to a number starts counting | PORTED | test/upstream/toast_test.dart |
 | 342 | directions follow the side, and the alignment in the writing direction | PORTED | test/upstream/toast_test.dart |
-| 349 | a press becomes a swipe past a few pixels, on an axis with a direction | GAP | No axis lock: Jaspr (ui_sdk_jaspr/lib/src/toast.dart pointermove) and Flutter follow the pointer on both axes from the first move. Neither has the few-pixel threshold nor picks an axis from the allowed directions. Core has no `swipeAxis` counterpart. |
-| 356 | movement toward a direction is free, and against it resists | GAP | No resistance against a disallowed direction: the Jaspr toast writes the raw pointer delta to --toast-swipe-x/y. Core has no `swipeOffset` counterpart. |
+| 349 | a press becomes a swipe past a few pixels, on an axis with a direction | PORTED | test/upstream/toast_test.dart (`swipeAxis`, `toastSwipeDirections`); ui_sdk_jaspr/test/toast_swipe_browser_test.dart |
+| 356 | movement toward a direction is free, and against it resists | PORTED | test/upstream/toast_test.dart (`swipeOffset`); ui_sdk_jaspr/test/toast_swipe_browser_test.dart |
 | 363 | far enough or fast enough dismisses, toward allowed directions only | PORTED | test/upstream/toast_test.dart |
 | 397 | offsets add up the heights in front, and closing toasts keep their place | COVERED | ui_sdk_jaspr/test/toast_browser_test.dart "stack measurement and inert exit follow CSS animation completion" (--toast-offset sums the heights in front); ui_sdk_core/test/toast_test.dart "leaving entries retain their index and pending announcements wait one second" |
-| 418 | focus goes to the next toast, else the one before, else back | GAP | When the focused toast closes, Jaspr (`focusFirst` in ui_sdk_jaspr/lib/src/toast.dart) moves focus to the first visible toast, not the next toast and then the previous one. Focus returns to the page only when none is left. Core has no `focusAfterClose` counterpart. |
+| 418 | focus goes to the next toast, else the one before, else back | PORTED | test/upstream/toast_test.dart (`focusAfterClose`); ui_sdk_jaspr/test/toast_browser_test.dart: the Jaspr region moves focus to the next toast, else the one before, else back |
 | 426 | without an alert dialog of yours, the overlay host renders one and it answers | PORTED | test/upstream/toast_test.dart |
 | 445 | questions the host renders wait for the one before | COVERED | ui_sdk_core/test/confirm_test.dart "concurrent questions receive their own answer and unmount drains the queue"; ui_sdk_jaspr/test/dialog_browser_test.dart "confirm host focuses Cancel and advances the question queue"; ui_sdk_flutter/test/dialog_test.dart "confirm host queues two questions and honors cancel" |
 | 466 | a press that succeeds leaves no entry, and a failed one goes with its toast | PORTED | test/upstream/toast_test.dart |
@@ -704,9 +684,9 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
-| 50 | a second finger can't start another swipe of a toast while one swipes it | GAP | Jaspr's toast pointerdown replaces the running swipe with any new pointer (ui_sdk_jaspr/lib/src/toast.dart:291-303). A second finger takes over the swipe instead of being ignored. |
+| 50 | a second finger can't start another swipe of a toast while one swipes it | PORTED | ui_sdk_jaspr/test/toast_swipe_browser_test.dart |
 | 65 | a swipe cut short by its region going away lets go of the toast | GAP-RENDERER | Jaspr clears data-swiping and the swipe variables on lostpointercapture (ui_sdk_jaspr/lib/src/toast.dart:338-347). No browser test unmounts the region mid-swipe. |
-| 92 | a mouse drag %s | GAP | Jaspr swipes a toast on any primary-button press outside buttons and links. It doesn't leave selectable text to a mouse selection (ui_sdk_jaspr/lib/src/toast.dart:291). |
+| 92 | a mouse drag %s | PORTED | ui_sdk_jaspr/test/toast_swipe_browser_test.dart: a mouse press on selectable text is left to select (`pressedSelectableText`) |
 | 110 | a quick short swipe held still before release snaps back, and one released at once dismisses | PORTED | test/upstream/toast-swipe_test.dart |
 | 124 | a flick after a short rest dismisses, counting the move that starts the swipe | PORTED | test/upstream/toast-swipe_test.dart |
 
@@ -721,9 +701,9 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 95 | keeps the draft until a controlled value arrives | PORTED | test/upstream/drag-helpers_test.dart |
 | 104 | clears a task later when the parent keeps the old value, and only once | PORTED | test/upstream/drag-helpers_test.dart |
 | 117 | focuses the element again once a render moves it, or replaces it | GAP-RENDERER | Jaspr keepDragFocus (ui_sdk_jaspr/lib/src/drag_focus.dart) refocuses the moved or replaced item, but no browser test asserts document.activeElement after a reorder render. |
-| 138 | moves focus off a button disabled while it has focus | GAP | Dart has no general keepFocus. keepDragFocus focuses only a moved sortable item's own descendants, so focus left on a button disabled mid-render is not moved to the next target. |
-| 149 | moves focus off an element made inert while it has focus | GAP | As 138, for an element made inert while it has focus. |
-| 163 | takes focus from an ancestor that a click focused instead | GAP | keepDragFocus leaves focus on any element other than body, so an ancestor focused by a click keeps it instead of handing it to the target. |
+| 138 | moves focus off a button disabled while it has focus | PORTED | ui_sdk_jaspr/test/keep_focus_browser_test.dart (`keepFocus`) |
+| 149 | moves focus off an element made inert while it has focus | PORTED | ui_sdk_jaspr/test/keep_focus_browser_test.dart (`keepFocus`) |
+| 163 | takes focus from an ancestor that a click focused instead | PORTED | ui_sdk_jaspr/test/keep_focus_browser_test.dart (`keepFocus`) |
 | 175 | leaves focus that went somewhere else | GAP-RENDERER | keepDragFocus leaves focus that went elsewhere (now != body), but no browser test checks it. |
 
 ### drag-session.test.ts
@@ -851,9 +831,9 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
-| 31 | there are 24 recorded gestures | GAP | Dart doesn't replay the 24 recorded UIKit gestures (upstream test/gesture/goldens), so the fitted iOS drawer preset is never checked against them. |
-| 35 | the iOS preset rests where UIKit rested for at least 22 of 24 gestures | GAP | As 31: no check that the preset rests where UIKit rested. |
-| 46 | the median path error is under 15px | GAP | As 31: no path-error check. |
+| 31 | there are 24 recorded gestures | PORTED | test/upstream/gesture_golden_test.dart (fixtures in test/upstream/gesture_goldens/) |
+| 35 | the iOS preset rests where UIKit rested for at least 22 of 24 gestures | PORTED | test/upstream/gesture_golden_test.dart (22 of 24, the same two misses as upstream: custom-detents-07, detents-13) |
+| 46 | the median path error is under 15px | PORTED | test/upstream/gesture_golden_test.dart (median RMS 10.87px; upstream 10.76px) |
 
 ### gesture/machine.test.ts
 
@@ -907,7 +887,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 30 | a 500px critically damped move with response 0.5 settles in about 0.735s | PORTED | test/upstream/gesture_spring_test.dart |
 | 35 | an underdamped spring overshoots and a critically damped one doesn't | PORTED | test/upstream/gesture_spring_test.dart |
 | 42 | the linear() easing runs from 0 to 1 | PORTED | test/upstream/gesture_spring_test.dart |
-| 49 | a spring that starts at its target has no progress to ease, so the easing is plain linear | GAP | A SpringMotion whose from equals its to gives a cssEasing of linear(0.0000,1.0000,…), a jump, not plain "linear" (progress() returns 0 at t=0 and 1 after). spring.dart is not owned. |
+| 49 | a spring that starts at its target has no progress to ease, so the easing is plain linear | PORTED | test/upstream/gesture_spring_test.dart: `SpringMotion.cssEasing` is plain `linear` when from equals to |
 
 ### gesture/velocity.test.ts
 
@@ -966,10 +946,10 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
-| 49 | starts unknown, or at the server's guess, then reads the device | GAP | Dart has no pointer-kind store (createPointerKind/pointerKindOf). Renderers query (pointer: coarse) ad hoc, for example ui_sdk_jaspr/lib/src/drawer.dart:179. |
-| 68 | hears a trackpad attached to a tablet, sharing one set of listeners between kinds | GAP | As 49: there are no shared listeners for pointer kinds. |
-| 90 | reads unknown where the browser doesn't know the features | GAP | As 49. |
-| 100 | guesses from Sec-CH-UA-Mobile only when it's sent | GAP | As 49: there is no server guess from Sec-CH-UA-Mobile. |
+| 49 | starts unknown, or at the server's guess, then reads the device | PORTED | test/upstream/pointer_kind_test.dart: `PointerKind` and `pointerKindOf` over a `MediaQueryView`; the Jaspr view is `webMediaView()` (ui_sdk_jaspr/test/pointer_kind_browser_test.dart) |
+| 68 | hears a trackpad attached to a tablet, sharing one set of listeners between kinds | PORTED | test/upstream/pointer_kind_test.dart: `PointerKind` and `pointerKindOf` over a `MediaQueryView`; the Jaspr view is `webMediaView()` (ui_sdk_jaspr/test/pointer_kind_browser_test.dart) |
+| 90 | reads unknown where the browser doesn't know the features | PORTED | test/upstream/pointer_kind_test.dart: `PointerKind` and `pointerKindOf` over a `MediaQueryView`; the Jaspr view is `webMediaView()` (ui_sdk_jaspr/test/pointer_kind_browser_test.dart) |
+| 100 | guesses from Sec-CH-UA-Mobile only when it's sent | PORTED | test/upstream/pointer_kind_test.dart: `PointerKind` and `pointerKindOf` over a `MediaQueryView`; the Jaspr view is `webMediaView()` (ui_sdk_jaspr/test/pointer_kind_browser_test.dart) |
 
 ### tap-target.test.ts
 

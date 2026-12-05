@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 import 'controller.dart';
 import 'observation.dart';
@@ -261,6 +262,19 @@ class _Countdown {
 /// hiding it behind newer entries preserves the remaining time.
 typedef ToastRegionItem = ({ToastEntry toast, int index, bool leaving});
 
+/// Where focus goes when the focused toast of [toasts] closes: the next
+/// toast, else the one before, else [fallback], like the element that had
+/// focus before the region took it.
+T? focusAfterClose<T>(List<T> toasts, T closing, T? fallback) {
+  final index = toasts.indexOf(closing);
+  final rest = [
+    for (final toast in toasts)
+      if (toast != closing) toast,
+  ];
+  if (rest.isEmpty) return fallback;
+  return rest[index.clamp(0, rest.length - 1)];
+}
+
 class ToastRegionController with ControllerNotifications {
   ToastRegionController(
     this.toaster, {
@@ -432,6 +446,71 @@ class ToastRegionController with ControllerNotifications {
 enum ToastSide { top, bottom }
 
 enum ToastAlign { start, center, end }
+
+/// A direction a swipe can dismiss a toast toward.
+enum SwipeDirection { up, down, left, right }
+
+/// The axis a press became a swipe along, or [none] when it moved along an
+/// axis without a direction, so it stays a press.
+enum SwipeAxis { x, y, none }
+
+/// Where a toast can be swiped to dismiss it: toward the edge its region sits
+/// on, and toward the side it's aligned to. Start and end follow the writing
+/// direction.
+List<SwipeDirection> toastSwipeDirections(
+  ToastSide side,
+  ToastAlign align, {
+  bool rtl = false,
+}) => [
+  side == ToastSide.top ? SwipeDirection.up : SwipeDirection.down,
+  if (align == ToastAlign.end) rtl ? SwipeDirection.left : SwipeDirection.right,
+  if (align == ToastAlign.start)
+    rtl ? SwipeDirection.right : SwipeDirection.left,
+];
+
+const _swipeSlop = 8.0;
+
+/// Whether a press that moved by ([x], [y]) became a swipe: null until it
+/// moves past a few pixels, then the axis it moved most along, or
+/// [SwipeAxis.none] when that axis has no direction.
+SwipeAxis? swipeAxis(double x, double y, List<SwipeDirection> directions) {
+  if (math.sqrt(x * x + y * y) < _swipeSlop) return null;
+  final horizontal = x.abs() > y.abs();
+  final allowed = directions.any(
+    (d) => horizontal
+        ? d == SwipeDirection.left || d == SwipeDirection.right
+        : d == SwipeDirection.up || d == SwipeDirection.down,
+  );
+  if (!allowed) return SwipeAxis.none;
+  return horizontal ? SwipeAxis.x : SwipeAxis.y;
+}
+
+double _resist(double distance) =>
+    distance.sign * 4 * math.log(1 + distance.abs() / 4);
+
+/// Where a swiped toast shows, from how far the pointer moved along [axis]:
+/// freely toward an allowed direction, and resisting on the rest of that
+/// axis. The other axis stays put.
+({double x, double y}) swipeOffset(
+  double x,
+  double y,
+  SwipeAxis axis,
+  List<SwipeDirection> directions,
+) {
+  double free(double value, SwipeDirection negative, SwipeDirection positive) =>
+      value < 0 && directions.contains(negative) ||
+          value > 0 && directions.contains(positive)
+      ? value
+      : _resist(value);
+  return switch (axis) {
+    SwipeAxis.x => (
+      x: free(x, SwipeDirection.left, SwipeDirection.right),
+      y: 0.0,
+    ),
+    SwipeAxis.y => (x: 0.0, y: free(y, SwipeDirection.up, SwipeDirection.down)),
+    SwipeAxis.none => (x: 0.0, y: 0.0),
+  };
+}
 
 bool toastSwipeDismisses(
   double dx,

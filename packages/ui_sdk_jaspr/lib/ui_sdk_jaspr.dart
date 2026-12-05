@@ -9,7 +9,12 @@ export 'src/area.dart' show SdkArea;
 export 'src/swipe_actions.dart' show SdkSwipeRow;
 export 'src/repeat.dart' show bindRepeat;
 export 'src/input_history.dart' show historyKeyOf, inputHistoryKeydown;
+export 'src/media_view.dart' show webMediaView;
+export 'src/web_storage.dart' show webStorageHost;
+export 'src/keep_focus.dart' show keepFocus;
 export 'src/hold.dart' show bindHold;
+export 'src/scroll_picker.dart'
+    show bindScrollPicker, pagedElsewhere, ScrollPickerSelectDetails;
 export 'src/reorder.dart';
 export 'src/transfer.dart';
 export 'src/drag_preview.dart';

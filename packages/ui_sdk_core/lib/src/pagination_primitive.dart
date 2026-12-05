@@ -226,6 +226,14 @@ final paginationPrimitive =
       observedKey: 'page',
       restore: (api, page) => api.setPage(page),
       agentActions: (_, api) => api._actions(),
+      agentPlaces: (_, api) => api.disabled
+          ? null
+          : AgentPlaces.pages(
+              page: api.page,
+              pageCount: api.pageCount,
+              read: () => api.page,
+              setPage: api.setPage,
+            ),
       parts: (context, api) => (
         root: PrimitiveSlot<void, PaginationRootState>(
           (_) => (

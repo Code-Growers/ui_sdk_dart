@@ -482,6 +482,8 @@ final accordionPrimitive =
           api.controller.setValue(value) && api.controller._sameValue(value),
       agentActions: (_, api) => api._actions(),
       agentItems: (_, api) => api._choices(),
+      agentPlaces: (_, api) =>
+          api.disabled ? null : api.controller._places(api._choices),
       parts: (context, api) => (
         root: PrimitiveSlot<void, AccordionRoot>(
           (_) => (

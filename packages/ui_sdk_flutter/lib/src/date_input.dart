@@ -1,7 +1,9 @@
 import 'controller_form_field.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'controller_view.dart';
 
 class SdkDateInput extends StatelessWidget {
@@ -195,11 +197,17 @@ class _SegmentState extends State<_Segment> {
           inputFormatters: [
             if (p != DatePart.dayPeriod)
               FilteringTextInputFormatter.allow(
-                RegExp(r'\p{Nd}', unicode: true),
+                // Separators come through, so a typed one moves on.
+                RegExp(r'[\p{Nd}\s/.,:\-–]', unicode: true),
               ),
             LengthLimitingTextInputFormatter(width),
           ],
           onChanged: (text) {
+            if (c.separatorTyped(p, text)) {
+              sync();
+              if (widget.hasNext) focus.nextFocus();
+              return;
+            }
             final accepted = c.edit(p, text);
             sync();
             if (accepted && text.length == width && widget.hasNext)

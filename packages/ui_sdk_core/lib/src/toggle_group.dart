@@ -210,7 +210,10 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
       action: 'setValue',
       read: () => value,
       write: (next) => _setAgentValue(next, itemDisabled: itemDisabled),
-      locked: () => disabled || (inheritedDisabled?.call() ?? false),
+      locked: () =>
+          disabled ||
+          ToolbarController.disables(this) ||
+          (inheritedDisabled?.call() ?? false),
       extraActions: () => _agentActions(itemDisabled: itemDisabled),
     );
   }

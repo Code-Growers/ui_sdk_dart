@@ -106,10 +106,25 @@ All 11 are PORTED in upstream/combobox-highlight_test.dart. The fork wrote 5. I 
 | a canceled change keeps the text | PORTED | Same file |
 
 ## command.test.ts (28) and create-listbox.test.ts (12)
-The command fork completed these. Its full tables are in `choice-command.md`, in the same folder.
+The command fork completed command. Its full table is in `choice-command.md`, in the same folder.
 
 - **command:** 25 PORTED, 1 COVERED, 1 N/A (development console warning) and 1 GAP-RENDERER (Jaspr command item click doesn't call preventDefault for a disabled or pending item).
-- **create-listbox:** 12 GAP. There is no reusable `createListbox` behavior for custom primitives (primitive.dart, not owned).
+- **create-listbox:** 12 PORTED in upstream/create_listbox_test.dart, after a lib addition: `createListbox` in `lib/src/listbox_behavior.dart` returns a `ListboxBehavior`. The test defines a "picker" primitive with the Dart primitive framework, as upstream does, and renders it into a stand-in DOM: option parts mount while `shows` says so, `bindOrder` supplies document order, and `bindFocus` moves focus. The deferred-mount case schedules each option's sync in a microtask, as upstream's does.
+
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| options render their attributes on the server, before anything binds | PORTED | `attrs` from props alone, before any part binds |
+| with virtual focus, the arrows move the highlight and focus stays in the input | PORTED | `activeId`, `keydown`. Home is not handled with virtual focus. |
+| moving past either end wraps, or stops without loop | PORTED | |
+| typing filters the bound options, and the highlight leaves with its option | PORTED | `shows`, `count`. An unbound highlighted option clears the highlight in a microtask. |
+| with real focus, the keys move focus, and Home, End and typing find options | PORTED | `bindFocus(option:)`, typeahead. Space is not handled while no search is running. |
+| data items render filtered, and a function filter ranks them | PORTED | `ListFilter.score`, `rankListData` |
+| the highlight reports its index, and reaching the last option asks for the next page | PORTED | `onHighlight` details `index`, `onEnd` |
+| the highlighted option leaving the list reports no highlight | PORTED | |
+| with real focus, focus that lands on an option another way highlights it | PORTED | `focused(key)` is called from the option's focus event |
+| an empty list highlights nothing, so Enter can't choose a hidden option | PORTED | `moveTo(ListboxEdge.first)` |
+| the first match stays highlighted while options mount after the query changes | PORTED | Deferred mount is emulated with `scheduleMicrotask`. |
+| with real focus, focus returns to the list when its option leaves | PORTED | `bindFocus(list:)` |
 
 ## listbox.test.ts (44)
 | Case | Class | Citation / reason |
@@ -326,14 +341,14 @@ The command fork completed these. Its full tables are in `choice-command.md`, in
 
 | Classification | Count |
 | --- | --- |
-| PORTED | 258 |
+| PORTED | 270 |
 | COVERED | 38 |
 | N/A | 35 |
-| GAP (core/model) | 12 |
+| GAP (core/model) | 0 |
 | GAP-RENDERER | 43 |
 | **Total** | **386** (40 upstream files) |
 
-These were tallied per file from the tables above. Two ported-but-skipped tests count as GAP, not PORTED. Partially ported cases count as PORTED, with the remainder noted.
+These were tallied per file from the tables above. Partially ported cases count as PORTED, with the remainder noted.
 
 ## Lib changes
 
@@ -361,7 +376,7 @@ All changes are in owned files. The core `dart test` passes except `test/upstrea
 2. Fixed: `SelectController.open` and `SuggestionsController.open` return the session result and take a `PopupOpenSignal`; `PopupReason.itemPress` is the item-press reason.
 3. Fixed: Combobox shows `emptyItems` only while its input is empty, not while it shows or composes over the chosen label.
 4. Fixed: an uncontrolled Autocomplete `setQuery` inside onQueryChange replaces the typed text.
-5. There is no `createListbox` reusable behavior for custom primitives (12 create-listbox cases). Fixed: the engine modes over list data, non-skipping disabled navigation and a highlight resting on a disabled option, with `ListNavigator`.
+5. Fixed: `createListbox` (`ListboxBehavior` in listbox_behavior.dart) is the reusable behavior for custom primitives (12 create-listbox cases). Also fixed: the engine modes over list data, non-skipping disabled navigation and a highlight resting on a disabled option, with `ListNavigator`.
 6. Fixed: list data has separator entries (`ListSeparator`), and `filterListData` keeps them only between kept entries.
 7. Fixed: with `valueToLabel`, a select takes a value outside its options and labels it.
 8. Fixed: a ListboxController range can start from a disabled anchor, and starts after it.

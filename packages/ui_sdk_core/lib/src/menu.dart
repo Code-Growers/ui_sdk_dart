@@ -66,6 +66,10 @@ class MenuRadioGroup extends MenuEntry {
   bool get _controlled => controlled || value != null;
 }
 
+/// Why an open submenu would close: a sibling of its trigger was highlighted
+/// or opened, or its parent menu is closing.
+enum SubmenuCloseReason { submenuSwitch, parentClose }
+
 enum MenuReason {
   trigger,
   triggerHover,
@@ -117,6 +121,7 @@ class SdkMenuController with ControllerNotifications {
     this.onCheckedChange,
     this.onRadioChange,
     this.hoverDelay = const Duration(milliseconds: 100),
+    this.onSubmenuClose,
   }) : _itemShortcuts = itemShortcuts,
        _controlled = controlledOpen != null,
        _open = controlledOpen ?? initialOpen {
@@ -448,6 +453,27 @@ class SdkMenuController with ControllerNotifications {
   final FutureOr<void> Function(String id, ActionDetails details)?
   onActionWithDetails;
   final void Function(PopupOpenChange<MenuReason, Object?>)? onOpenChange;
+
+  /// Asked before an open submenu closes, with the submenu's entry id. A
+  /// cancelled change keeps it open: a sibling can't open beside it, the
+  /// highlight stays on its trigger, and its parent stays open. Upstream's
+  /// `onOpenChange` on a submenu menu.
+  final void Function(String submenu, ValueChange<bool, SubmenuCloseReason>)?
+  onSubmenuClose;
+
+  // Whether the submenus from [depth] down let themselves close, deepest
+  // first.
+  bool _submenusClose(int depth, SubmenuCloseReason reason) {
+    final ask = onSubmenuClose;
+    if (ask == null) return true;
+    for (var i = _path.length - 1; i >= depth; i--) {
+      final change = ValueChange(false, reason);
+      ask(_path[i], change);
+      if (change.cancelled) return false;
+    }
+    return true;
+  }
+
   final void Function(String id, ValueChange<bool, MenuReason>)?
   onCheckedChange;
   final void Function(String group, ValueChange<String, MenuReason>)?
@@ -521,6 +547,7 @@ class SdkMenuController with ControllerNotifications {
         item.kind == MenuEntryKind.separator)
       return false;
     if (depth == _path.length) return true;
+    if (!_submenusClose(depth, SubmenuCloseReason.submenuSwitch)) return false;
     _timer?.cancel();
     _path.removeRange(depth, _path.length);
     _typeahead.reset();
@@ -591,6 +618,10 @@ class SdkMenuController with ControllerNotifications {
     Object? returnValue,
   }) {
     if (_disposed || _disclosureRequest.isRequesting || _open == value)
+      return false;
+    if (!value &&
+        _path.isNotEmpty &&
+        !_submenusClose(0, SubmenuCloseReason.parentClose))
       return false;
     if (!value &&
         !dismissible &&

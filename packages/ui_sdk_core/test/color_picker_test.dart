@@ -57,4 +57,20 @@ void main() {
       expect(c.value, prior);
     },
   );
+
+  test('describeColor names colors in English', () {
+    String name(String css) => describeColor(SdkColor.parse(css)!);
+    expect(name('transparent'), 'transparent');
+    expect(name('#000'), 'black');
+    expect(name('#fff'), 'white');
+    expect(name('#808080'), 'gray');
+    expect(name('#00f'), 'vivid blue');
+    expect(name('#000080'), 'dark blue');
+    expect(name('rgb(255 0 0 / 0.5)'), 'vivid red, 50% opaque');
+    expect(name('oklch(0.9 0.05 250)'), 'light grayish blue');
+    expect(
+      ColorPickerController(initial: '#ff0000', gamut: null).label,
+      'vivid red',
+    );
+  });
 }

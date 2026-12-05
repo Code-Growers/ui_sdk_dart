@@ -200,6 +200,7 @@ String selectValueLabel(
   int? maxLabels,
   String Function(int remaining)? getMoreLabel,
   String Function(List<String> labels)? formatList,
+  String? locale,
 }) {
   if (maxLabels == null) return labels.join(', ');
   final items = labels.toList();
@@ -210,11 +211,50 @@ String selectValueLabel(
       getMoreLabel?.call(items.length - cap) ?? '${items.length - cap} more',
   ];
   if (formatList != null) return formatList(List.unmodifiable(shown));
-  return switch (shown.length) {
-    0 || 1 => shown.join(),
-    2 => '${shown.first} and ${shown.last}',
-    _ => '${shown.take(shown.length - 1).join(', ')}, and ${shown.last}',
+  return joinConjunction(shown, locale: locale);
+}
+
+/// Joins [items] with "and" in [locale]'s words, like `Intl.ListFormat` with
+/// the conjunction type. English, which the default count is in, is the
+/// default, so a page in another language still reads in one language.
+/// A language without its own entry joins in English.
+String joinConjunction(List<String> items, {String? locale}) {
+  final language = (locale ?? 'en').split(RegExp('[-_]')).first.toLowerCase();
+  if (items.length < 2) return items.join();
+  final last = items.last;
+  final head = items.take(items.length - 1);
+  // Spanish writes "e" before a word that starts with an "i" sound.
+  String spanish() {
+    final word = last.toLowerCase();
+    final e =
+        (word.startsWith('i') || word.startsWith('hi')) &&
+        !word.startsWith('hie') &&
+        !word.startsWith('hia');
+    return e ? 'e' : 'y';
+  }
+
+  final (String separator, String? and, bool serial) = switch (language) {
+    'en' => (', ', 'and', true),
+    'es' => (', ', spanish(), false),
+    'fr' => (', ', 'et', false),
+    'de' => (', ', 'und', false),
+    'it' => (', ', 'e', false),
+    'pt' => (', ', 'e', false),
+    'nl' => (', ', 'en', false),
+    'sv' => (', ', 'och', false),
+    'da' || 'nb' || 'no' || 'nn' => (', ', 'og', false),
+    'fi' => (', ', 'ja', false),
+    'pl' => (', ', 'i', false),
+    'cs' || 'sk' => (', ', 'a', false),
+    'ru' || 'uk' => (', ', 'и', false),
+    'ja' => ('、', null, false),
+    'zh' => ('、', '和', false),
+    _ => (', ', 'and', true),
   };
+  if (and == null) return items.join(separator);
+  if (language == 'zh') return '${head.join(separator)}$and$last';
+  if (items.length == 2) return '${items.first} $and $last';
+  return '${head.join(separator)}${serial ? ',' : ''} $and $last';
 }
 
 enum SelectReason { itemPress, typeahead, clear, reset, imperative, input }
@@ -369,10 +409,11 @@ class SelectController with ControllerNotifications {
 
   final _queryRequest = ChangeRequest(), _valueRequest = ChangeRequest();
 
-  void setQuery(String query, {bool composing = false}) {
+  /// Changes the search text. Returns whether the change went through.
+  bool setQuery(String query, {bool composing = false}) {
     final held = _composingFrom;
     final commit = held != null && !composing;
-    if (_query == query && !commit) return;
+    if (_query == query && !commit) return false;
     final event = QueryChange(query, SelectReason.input, composing: composing);
     _composingFrom = composing ? held ?? _query : null;
     final accepted = _queryRequest.run(
@@ -388,6 +429,7 @@ class SelectController with ControllerNotifications {
     );
     if (!accepted) _composingFrom = held;
     if (_controlsQuery || !accepted) notifyListeners();
+    return accepted;
   }
 
   void endComposition(String text) {
@@ -740,8 +782,10 @@ class SelectController with ControllerNotifications {
     },
   };
 
+  /// Selects [values]. A disabled or read-only select refuses. Returns
+  /// whether the value changed.
   bool setValues(Iterable<String> values) =>
-      _setValues(values, SelectReason.imperative);
+      !disabled && !readOnly && _setValues(values, SelectReason.imperative);
   bool clear() => !disabled && !readOnly && _setValues([], SelectReason.clear);
   bool reset() => _setValues(_initial, SelectReason.reset, close: true);
   bool _setValues(

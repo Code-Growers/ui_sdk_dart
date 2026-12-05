@@ -68,6 +68,21 @@ void main() {
       expect(c.number(DatePart.month), 5);
     });
 
+    test('a separator moves on from a segment with a digit in it', () {
+      final focused = <DatePart>[];
+      final instance = dateInputPrimitive.create(
+        const SdkDateInputOptions.declarative(id: 'due', name: 'due'),
+      );
+      addTearDown(instance.dispose);
+      instance.api.bindFocusHandler(focused.add);
+      final month = instance.parts.segment.resolve(DatePart.month);
+      expect(month.edit('/'), isFalse);
+      expect(focused, isEmpty);
+      expect(month.edit('1/'), isTrue);
+      expect(focused, [DatePart.day]);
+      expect(instance.api.controller.number(DatePart.month), 1);
+    });
+
     test('a zero waits for the digit after it', () {
       final c = DateInputController(initial: '2026-11-02');
       expect(c.edit(DatePart.day, '0'), isTrue);

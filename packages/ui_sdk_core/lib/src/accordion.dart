@@ -259,8 +259,20 @@ class AccordionController with ControllerNotifications, MountedFieldsets {
       items: choices,
       normalizeValue: (input) => _resolveAgentValue(input, choices().toList()),
       extraActions: () => observationActions(choices: choices),
+      places: () => locked() || disabled ? null : _places(choices),
     );
   }
+
+  /// The closed sections an agent can open to look behind.
+  AgentPlaces _places(Iterable<AgentItem> Function() choices) =>
+      AgentPlaces.choices(
+        action: 'open',
+        items: choices(),
+        read: () => value,
+        open: (key) => open(key),
+        restore: (saved) =>
+            saved is List<String> && (_sameValue(saved) || setValue(saved)),
+      );
 
   List<String> _resolveAgentValue(Object? input, Iterable<AgentItem> rows) {
     final names = agentStringList(input);

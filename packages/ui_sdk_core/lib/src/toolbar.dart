@@ -164,6 +164,12 @@ class ToolbarController with ControllerNotifications {
     _items = items;
     _text = text;
     _disabled = unavailable;
+    for (final source in _sources.difference(sources)) {
+      _holders[source]?.remove(this);
+    }
+    for (final source in sources) {
+      (_holders[source] ??= {}).add(this);
+    }
     _sources = sources;
     if (_active == null || !focusable(_active!) || !_hasFocused) {
       _active =
@@ -174,6 +180,14 @@ class ToolbarController with ControllerNotifications {
   }
 
   Set<ControllerNotifications> _sources = {};
+
+  static final _holders = Expando<Set<ToolbarController>>('toolbars');
+
+  /// Whether a disabled toolbar holds [source], like a toggle group whose
+  /// toggles it lays out, which disables it too.
+  static bool disables(ControllerNotifications source) =>
+      _holders[source]?.any((toolbar) => toolbar.disabled) ?? false;
+
   @override
   void addListener(void Function() listener) {
     if (!hasListeners) {

@@ -3,6 +3,7 @@ import 'pointer_position.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'eye_dropper_stub.dart'
     if (dart.library.js_interop) 'eye_dropper_web.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -60,10 +61,9 @@ class _Picker extends State<SdkColorPicker> {
   }
 
   late final reset = ((web.Event e) {
-    final form =
-        (web.document.getElementById('${component.id}-value')
-                as web.HTMLInputElement?)
-            ?.form;
+    final form = (web.document.getElementById(
+      '${component.id}-value',
+    ) as web.HTMLInputElement?)?.form;
     if (form != null && e.target == form) c.reset();
   }).toJS;
   void update() => setState(() {});
@@ -100,7 +100,10 @@ class _Picker extends State<SdkColorPicker> {
   void area(web.PointerEvent e) {
     final r = (e.currentTarget as web.Element).getBoundingClientRect();
     if (r.width > 0 && r.height > 0)
-      c.area((e.viewportX - r.left) / r.width, (e.viewportY - r.top) / r.height);
+      c.area(
+        (e.viewportX - r.left) / r.width,
+        (e.viewportY - r.top) / r.height,
+      );
   }
 
   @override
@@ -257,7 +260,10 @@ class _Picker extends State<SdkColorPicker> {
             type: ButtonType.button,
             disabled: c.disabled,
             attributes: {
-              'aria-label': s,
+              'aria-label': switch (SdkColor.parse(s)) {
+                final color? => describeColor(color),
+                null => s,
+              },
               'aria-pressed': (c.matches(s)).toString(),
             },
             onClick: () => c.setText(s, reason: ColorReason.swatch),

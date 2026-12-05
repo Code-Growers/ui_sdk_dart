@@ -183,6 +183,7 @@ class _TreeState extends State<SdkTree> {
                 focus.hasFocus,
             shift: keyboard.isShiftPressed,
             modifier: keyboard.isMetaPressed || keyboard.isControlPressed,
+            event: event,
             elapsed: clock.elapsed,
             labelForSearch: widget.rowBuilder == null ? null : labelForSearch,
           ),

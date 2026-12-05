@@ -447,4 +447,23 @@ void main() {
       expect(controller.setPressed(true), false);
     },
   );
+
+  test('in a disabled group, the first toggle claims the tab stop before '
+      'anything binds', () {
+    final group = toggleGroupPrimitive.create(
+      const ToggleGroupOptions.declarative(defaultValue: ['b'], disabled: true),
+    );
+    addTearDown(group.dispose);
+    final a = togglePrimitive.create(
+      ToggleOptions(group: group.api, value: 'a'),
+    );
+    final b = togglePrimitive.create(
+      ToggleOptions(group: group.api, value: 'b'),
+    );
+    addTearDown(a.dispose);
+    addTearDown(b.dispose);
+    expect(a.api.tabIndex, 0);
+    expect(a.api.disabled, isTrue);
+    expect(b.api.tabIndex, -1);
+  });
 }

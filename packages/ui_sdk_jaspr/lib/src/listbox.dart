@@ -1,6 +1,7 @@
 import 'option_groups.dart';
 import 'observation_names.dart' show visibleObservationChoice;
 import 'list_option_reveal.dart';
+import 'scroll_picker.dart' show pagedElsewhere;
 import 'dom_tree.dart' show elementInTree, typeaheadLabel;
 import 'dart:async';
 import 'package:universal_web/js_interop.dart';
@@ -165,6 +166,10 @@ class _ListboxState extends State<SdkListbox> {
                 if (target != null &&
                     target.isA<web.Element>() &&
                     (target as web.Element).closest('[role=listbox]') != node)
+                  return;
+                // A scroll picker pages by what fits in view.
+                if ((k.key == 'PageDown' || k.key == 'PageUp') &&
+                    pagedElsewhere(node))
                   return;
                 if (c.handleKey(
                   k.key,

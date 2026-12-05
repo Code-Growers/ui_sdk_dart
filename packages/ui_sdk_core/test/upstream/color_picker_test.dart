@@ -202,6 +202,37 @@ void main() {
       },
     );
 
+    test('in OKLCH, the hue slider edits the hue', () {
+      final picker = make(
+        const SdkColorPickerOptions.declarative(
+          id: 'c',
+          space: SdkColorSpace.oklch,
+          defaultValue: 'oklch(0.7 0.1 150)',
+          gamut: null,
+        ),
+      );
+      ColorChannelState hue() =>
+          picker.parts.sliderThumb.resolve(PickerChannel.hue);
+      expect(hue().value, closeTo(150, 1e-6));
+      expect(hue().key('ArrowRight'), isTrue);
+      expect(picker.context.state, 'oklch(0.7 0.1 151)');
+      expect(hue().key('End'), isTrue);
+      expect(picker.parts.swatch.resolve(null).label, 'pink');
+    });
+
+    test('with no gamut, the value is any color', () {
+      final picker = make(
+        const SdkColorPickerOptions.declarative(
+          id: 'c',
+          space: SdkColorSpace.oklch,
+          defaultValue: 'oklch(0.7 0.1 150)',
+          gamut: null,
+        ),
+      );
+      expect(picker.parts.area.resolve(null).key('End'), isTrue);
+      expect(picker.context.state, 'oklch(0.7 0.4 150)');
+    });
+
     test('a swatch outside the gamut is selected once chosen', () {
       const vivid = 'oklch(0.7 0.3 150)';
       final picker = make(
@@ -306,9 +337,14 @@ void main() {
           picker.parts.swatchItem.resolve('rgb(0 0 255)').selected,
           isTrue,
         );
+        expect(
+          picker.parts.swatchItem.resolve('rgb(0 0 255)').label,
+          'vivid blue',
+        );
         expect(picker.parts.swatchItem.resolve('#ff0000').selected, isFalse);
         expect(picker.parts.swatchItem.resolve('#ff0000').press(), isTrue);
         expect(picker.parts.root.resolve(null).hex, '#ff0000');
+        expect(picker.parts.swatch.resolve(null).label, 'vivid red');
       },
     );
   });

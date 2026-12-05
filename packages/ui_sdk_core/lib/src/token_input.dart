@@ -623,6 +623,30 @@ class TokenInputController with ControllerNotifications {
         removeToken(args.first as String),
   };
 
+  /// Rewrites the token with [id] everywhere, history included, without an
+  /// undo step or a caret move. The token keeps its id.
+  bool updateToken(String id, InputToken Function(InputToken token) patch) {
+    List<TokenInputSegment> rewrite(List<TokenInputSegment> segments) =>
+        List.unmodifiable([
+          for (final s in segments)
+            s is InputToken && s.id == id ? patch(s).withId(id) : s,
+        ]);
+    for (final history in [_undo, _redo]) {
+      for (var i = 0; i < history.length; i++) {
+        final (segments, start, end) = history[i];
+        history[i] = (rewrite(segments), start, end);
+      }
+    }
+    if (!value.any((s) => s is InputToken && s.id == id)) return false;
+    return _apply(
+      rewrite(value),
+      start,
+      end,
+      TokenChangeReason.imperative,
+      () {},
+    );
+  }
+
   bool paste(String text) =>
       insert(codec.parse(text), reason: TokenChangeReason.paste);
   bool reset() => replace(0, length, _initial, reason: TokenChangeReason.reset);

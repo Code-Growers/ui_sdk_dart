@@ -1,0 +1,149 @@
+import 'package:test/test.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+/// Ports of the pinned upstream autocomplete.test.ts headless cases.
+void main() {
+  const fruits = [
+    SelectOption('Apple', 'Apple'),
+    SelectOption('Apricot', 'Apricot'),
+    SelectOption('Banana', 'Banana'),
+    SelectOption('Blueberry', 'Blueberry'),
+    SelectOption('cherry', 'Cherry', disabled: true),
+  ];
+  List<String> keys(AutocompleteController c) =>
+      c.visible.map((o) => o.value).toList();
+
+  test(
+    'Enter with nothing highlighted closes the suggestions as a commit of the text',
+    () {
+      final reasons = <(bool, SuggestionReason)>[];
+      final c = AutocompleteController(
+        fruits,
+        onOpenChange: (change) => reasons.add((change.value, change.reason)),
+      );
+      c.edit('ap', insertionAtEnd: true);
+      expect(c.isOpen, true);
+      c.handleKey('Enter');
+      expect(c.isOpen, false);
+      expect(reasons.last, (false, SuggestionReason.inputCommit));
+    },
+  );
+
+  test(
+    'the text is the value, and typing filters and opens the suggestions',
+    () {
+      final changes = <QueryChange<SuggestionReason>>[];
+      final c = AutocompleteController(fruits, onQueryChange: changes.add);
+      c.edit('ap', insertionAtEnd: true);
+      expect(c.formValue, 'ap');
+      expect(keys(c), ['Apple', 'Apricot']);
+      expect(c.isOpen, true);
+      expect(changes.last.value, 'ap');
+      expect(changes.last.reason, SuggestionReason.input);
+    },
+  );
+
+  test('Enter with nothing highlighted submits the text', () {
+    final submitted = <String>[];
+    final c = AutocompleteController(fruits, onSubmit: submitted.add);
+    c.edit('kiwi', insertionAtEnd: true);
+    c.handleKey('Enter');
+    expect(submitted, ['kiwi']);
+    expect(c.isOpen, false);
+    // Upstream leaves the native form submission alone (defaultPrevented is
+    // false); Dart reports the key as handled when onSubmit is set. See GAP.
+  });
+
+  test('Enter on a highlighted suggestion fills it in without submitting', () {
+    final submitted = <String>[];
+    final c = AutocompleteController(
+      fruits,
+      autoHighlight: true,
+      onSubmit: submitted.add,
+    );
+    c.edit('blu', insertionAtEnd: true);
+    expect(c.handleKey('Enter'), true);
+    expect(c.formValue, 'Blueberry');
+    expect(submitted, isEmpty);
+  });
+
+  test('a value from outside also becomes what filters', () {
+    final c = AutocompleteController(fruits);
+    c.setQuery('blue');
+    expect(keys(c), ['Blueberry']);
+  });
+
+  test(
+    'a value that onValueChange puts in place of the typed one is what filters',
+    () {
+      late AutocompleteController c;
+      c = AutocompleteController(
+        fruits,
+        onQueryChange: (change) {
+          if (change.value == 'ap') c.setQuery('ban');
+        },
+      );
+      c.edit('ap', insertionAtEnd: true);
+      expect(c.formValue, 'ban');
+      expect(c.filterQuery, 'ban');
+      expect(keys(c), ['Banana']);
+    },
+    skip:
+        'GAP: an uncontrolled setQuery inside onQueryChange is refused by '
+        'ChangeRequest instead of superseding the typed text.',
+  );
+
+  test(
+    'items that drop the highlighted suggestion clear the highlight in the same change',
+    () {
+      final c = AutocompleteController(fruits, initialOpen: true);
+      c.handleKey('ArrowDown');
+      expect(c.active, 'Apple');
+      final seen = <String?>[];
+      c.addListener(() => seen.add(c.active));
+      c.replaceOptions(const [SelectOption('Banana', 'Banana')]);
+      expect(c.active, isNull);
+      expect(seen, [null]);
+    },
+  );
+
+  test('Escape takes an inline completion back out', () {
+    final changes = <QueryChange<SuggestionReason>>[];
+    final c = AutocompleteController(
+      fruits,
+      inlineComplete: true,
+      onQueryChange: changes.add,
+    );
+    c.edit('apr', insertionAtEnd: true);
+    expect(c.formValue, 'apricot');
+    c.handleKey('Escape');
+    expect(c.formValue, 'apr');
+    expect(changes.last.value, 'apr');
+    expect(changes.last.reason, SuggestionReason.escapeKey);
+  });
+
+  test('a canceled change keeps the text', () {
+    final c = AutocompleteController(
+      fruits,
+      initial: 'a',
+      onQueryChange: (change) => change.cancel(),
+    );
+    c.edit('ab', insertionAtEnd: true);
+    expect(c.formValue, 'a');
+    expect(keys(c), ['Apple', 'Apricot', 'Banana']);
+  });
+
+  test('a pick says which suggestion it was, though two share a label', () {
+    final changes = <QueryChange<SuggestionReason>>[];
+    final c = AutocompleteController(const [
+      SelectOption('site-1', 'Example'),
+      SelectOption('site-2', 'Example'),
+    ], onQueryChange: changes.add);
+    c.edit('ex', insertionAtEnd: true);
+    expect(changes.last.item, isNull);
+    expect(c.choose('site-2'), isTrue);
+    expect(changes.last.value, 'Example');
+    expect(changes.last.reason, SuggestionReason.choose);
+    expect(changes.last.item?.value, 'site-2');
+  });
+}

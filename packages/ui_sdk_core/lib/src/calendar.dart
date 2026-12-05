@@ -498,9 +498,16 @@ class CalendarController with ControllerNotifications {
     onFocusedChange?.call(request);
     if (request.cancelled) return false;
     var first = month;
-    if (next.isBefore(first)) first = _boundMonth(next);
-    if (!next.isBefore(monthAt(months)))
-      first = _boundMonth(DateTime.utc(next.year, next.month - months + 1));
+    if (!showsMonth(next)) {
+      final offset = (next.year - month.year) * 12 + next.month - month.month;
+      first = _boundMonth(
+        pageBy == CalendarPageBy.page
+            ? monthAt((offset / months).floor() * months)
+            : next.isBefore(month)
+            ? next
+            : DateTime.utc(next.year, next.month - months + 1),
+      );
+    }
     if (!_requestMonth(first, reason)) return false;
     _focused = next;
     if (reason == CalendarNavigationReason.listNavigation) _updatePreview(next);

@@ -11,7 +11,7 @@ class SdkCheckboxGroupOptions {
     this.name,
     this.form,
   }) : value = null,
-       defaultValue = const [],
+       defaultValue = null,
        onValueChange = null,
        allValues = null;
 
@@ -19,7 +19,7 @@ class SdkCheckboxGroupOptions {
   /// the selection to the caller.
   const SdkCheckboxGroupOptions.declarative({
     this.value,
-    this.defaultValue = const [],
+    this.defaultValue,
     this.onValueChange,
     this.allValues,
     this.disabled = false,
@@ -31,7 +31,10 @@ class SdkCheckboxGroupOptions {
 
   final CheckboxGroupController? controller;
   final List<String>? value;
-  final List<String> defaultValue;
+
+  /// What a form reset returns to. Without one, a reset returns to the first
+  /// value: [value] when controlled, so a reset asks for no change.
+  final List<String>? defaultValue;
   final void Function(ValueChange<List<String>, CheckReason>)? onValueChange;
 
   /// The values a parent checkbox checks. Defaults to the grouped checkboxes.
@@ -51,7 +54,7 @@ typedef CheckboxGroupState = ({
 });
 
 /// A hidden native checkbox that validates a required group. It is checked
-/// while any value is selected.
+/// while an enabled checkbox in the group submits a value.
 typedef CheckboxGroupInputState = ({
   bool checked,
   bool disabled,
@@ -86,16 +89,18 @@ class CheckboxGroupApi {
             supplied ??
             CheckboxGroupController(
               const [],
-              initial: options.value ?? options.defaultValue,
+              initial: options.value ?? options.defaultValue ?? const [],
               controlled: options.value != null,
               onChange: (change) =>
                   _context.options.onValueChange?.call(change),
             );
-        _initial = supplied == null ? options.defaultValue : null;
+        _initial = supplied == null
+            ? options.defaultValue ?? options.value ?? const []
+            : null;
         detach = _context.listenTo(controller, sync);
       } else if (supplied == null) {
         if (options.value case final value?) controller.sync(value);
-        _initial = options.defaultValue;
+        _initial = options.defaultValue ?? _initial;
       }
       sync();
     }
@@ -140,6 +145,17 @@ class CheckboxGroupApi {
 
   bool isChecked(String value) => controller.checked(value);
 
+  /// The values a form receives, as native checkboxes submit them: those
+  /// checked on a joined checkbox that is not disabled.
+  List<String> get submitted => [
+    for (final member in _members)
+      if (!member._parent &&
+          member._groupValue.isNotEmpty &&
+          !member._ownDisabled &&
+          isChecked(member._groupValue))
+        member._groupValue,
+  ];
+
   /// Whether a press may change [value]: the group and its checkbox are
   /// enabled and editable.
   bool isEnabled(String value) =>
@@ -183,15 +199,23 @@ class CheckboxGroupApi {
     }
   }
 
+  /// Sets the checked values, in the order of [allValues].
   bool setValue(
     Iterable<String> next, {
     CheckReason reason = CheckReason.imperative,
-  }) =>
-      _context.mounted &&
-      (reason == CheckReason.reset ||
-          reason == CheckReason.restore ||
-          !disabled && !readOnly) &&
-      controller.setValue(next, reason: reason);
+  }) {
+    if (!_context.mounted ||
+        reason != CheckReason.reset &&
+            reason != CheckReason.restore &&
+            (disabled || readOnly)) {
+      return false;
+    }
+    final ids = next.toSet();
+    return controller.setValue({
+      ...allValues.where(ids.contains),
+      ...ids,
+    }, reason: reason);
+  }
 
   /// Checks or clears one value, as a grouped checkbox does.
   bool setChecked(
@@ -302,7 +326,7 @@ final checkboxGroupPrimitive =
       schema: primitiveSchemas['checkboxGroup']!,
       initial: (options) =>
           options.controller?.value ??
-          List.unmodifiable(options.value ?? options.defaultValue),
+          List.unmodifiable(options.value ?? options.defaultValue ?? const []),
       api: CheckboxGroupApi._,
       observedKey: 'value',
       restore: (api, value) => api._restore(value),
@@ -319,7 +343,7 @@ final checkboxGroupPrimitive =
         ),
         groupInput: PrimitiveSlot<void, CheckboxGroupInputState>(
           (_) => (
-            checked: api.value.isNotEmpty,
+            checked: api.submitted.isNotEmpty,
             disabled: api.disabled,
             required: api.required,
             form: api.form,

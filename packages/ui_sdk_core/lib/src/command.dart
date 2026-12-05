@@ -320,6 +320,7 @@ class CommandController with ControllerNotifications {
     _requestedHighlight = null;
     _composingFrom = composing ? held ?? query : null;
     final change = QueryChange(text, reason, composing: composing);
+    final before = active;
     final accepted = _queryRequest.run(
       () {
         onQueryChange?.call(change);
@@ -330,6 +331,10 @@ class CommandController with ControllerNotifications {
           syncQuery(text, composing: composing);
       },
     );
+    // An uncontrolled highlight that follows the new results is reported.
+    if (accepted && !controlledValue && active != before) {
+      onValueChange?.call(ValueChange(active, reason));
+    }
     if (!accepted) {
       _composingFrom = held;
     } else if (!composing &&

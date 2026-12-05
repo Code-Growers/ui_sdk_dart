@@ -12,6 +12,9 @@ enum DatePickerReason {
   presetPress,
   clearPress,
   reset,
+
+  /// The browser put back a saved form, as on going back to the page.
+  restore,
   imperative,
 }
 
@@ -342,6 +345,24 @@ class DatePickerController with ControllerNotifications {
   bool applyPreset(DatePickerPreset preset) =>
       canApplyPreset(preset) &&
       setValue(preset.dates, reason: DatePickerReason.presetPress);
+
+  /// Whether [preset] holds the current selection.
+  bool presetSelected(DatePickerPreset preset) =>
+      sameCalendarSelection(preset.dates.toList()..sort(), value);
+
+  /// Puts back a value the browser saved with its form, even on a disabled
+  /// or read-only picker. Only a selection that fits the mode applies.
+  bool restore(Iterable<DateTime> dates) {
+    final next = dates.map(civilDate).toList()..sort();
+    if (next.isNotEmpty && next.length != fields) return false;
+    final previousReason = _reason;
+    _reason = DatePickerReason.restore;
+    try {
+      return calendar.setValue(next);
+    } finally {
+      _reason = previousReason;
+    }
+  }
 
   bool setValue(
     Iterable<DateTime> dates, {

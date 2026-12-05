@@ -224,8 +224,14 @@ class RadioGroupApi {
     if (tabStop case final stop?) _focus?.call(stop);
   }
 
+  /// Selects [next]. A disabled radio, by its group or its rendered part,
+  /// cannot be selected, and a read-only group keeps its value.
   bool setValue(String? next) =>
-      _context.mounted && !disabled && controller.setValue(next);
+      _context.mounted &&
+      !disabled &&
+      !readOnly &&
+      (next == null || _items[next] != true) &&
+      controller.setValue(next);
 
   /// Restores the default selection when the owning form resets.
   bool reset() => _context.mounted && controller.reset();
@@ -331,6 +337,9 @@ class RadioGroupApi {
     navigate: (key, {rtl = false}) => _navigate(item, key, rtl: rtl),
   );
 
+  static var _unnamed = 0;
+  String? _requiredName;
+
   RadioInputState _input(String item) {
     final options = _context.options;
     return (
@@ -338,7 +347,10 @@ class RadioGroupApi {
       disabled: !isEnabled(item),
       required: required,
       value: item,
-      name: options.name,
+      // Required radios without a name still validate as one group.
+      name:
+          options.name ??
+          (required ? _requiredName ??= 'sdk-radio-${_unnamed++}' : null),
       form: options.form,
     );
   }

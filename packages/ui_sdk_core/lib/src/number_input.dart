@@ -66,7 +66,9 @@ class NumberInputController with ControllerNotifications {
             ? math.pow(10, -2 - this.format.maximumFractionDigits).toDouble()
             : 1);
     this.largeStep = largeStep ?? this.step * 10;
-    this.smallStep = smallStep ?? this.step / 10;
+    // A tenth of the step, without binary noise such as 0.7 / 10.
+    this.smallStep =
+        smallStep ?? double.parse((this.step / 10).toStringAsPrecision(15));
     if (min.isNaN ||
         max.isNaN ||
         min == double.infinity ||

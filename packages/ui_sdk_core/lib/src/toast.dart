@@ -3,9 +3,14 @@ import 'controller.dart';
 import 'observation.dart';
 import 'shortcuts.dart';
 
-bool matchesToastShortcut(ShortcutPress press, String keys, {required bool apple}) {
+bool matchesToastShortcut(
+  ShortcutPress press,
+  String keys, {
+  required bool apple,
+}) {
   final functionKey = RegExp(r'^F\d+$', caseSensitive: false).hasMatch(keys);
-  return (functionKey || press.allowedInInput()) && matchesShortcut(press, keys, apple: apple);
+  return (functionKey || press.allowedInInput()) &&
+      matchesShortcut(press, keys, apple: apple);
 }
 
 enum ToastType { normal, success, error, info, warning, loading }
@@ -205,23 +210,32 @@ class Toaster with ControllerNotifications {
     required String loading,
     String Function(T)? success,
     String Function(Object)? failure,
+    String? Function(T)? successDescription,
+    String? Function(Object)? failureDescription,
     String? id,
   }) {
     final key = show(loading, id: id, type: ToastType.loading),
         old = entry(key);
-    void settle(String? message, ToastType type) {
+    void settle(String? message, String? description, ToastType type) {
       if (entry(key) != old) return;
       if (message == null) {
         dismiss(key);
       } else {
-        update(key, title: message, type: type);
+        update(key, title: message, description: description, type: type);
       }
     }
 
     Future.sync(operation).then(
-      (value) => settle(success?.call(value), ToastType.success),
-      onError: (Object error, StackTrace stack) =>
-          settle(failure?.call(error), ToastType.error),
+      (value) => settle(
+        success?.call(value),
+        successDescription?.call(value),
+        ToastType.success,
+      ),
+      onError: (Object error, StackTrace stack) => settle(
+        failure?.call(error),
+        failureDescription?.call(error),
+        ToastType.error,
+      ),
     );
     return key;
   }

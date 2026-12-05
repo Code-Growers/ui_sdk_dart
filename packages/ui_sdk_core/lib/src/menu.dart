@@ -221,7 +221,12 @@ class SdkMenuController with ControllerNotifications {
 
   final _agentTriggers =
       <
-        ({String? owner, MenuAgentTrigger? Function() resolve, Object? anchor})
+        ({
+          String? owner,
+          MenuAgentTrigger? Function() resolve,
+          Object? anchor,
+          Object? key,
+        })
       >[];
 
   /// Mounted detached anchors, including disabled triggers that still occupy a row.
@@ -231,14 +236,32 @@ class SdkMenuController with ControllerNotifications {
       .nonNulls;
 
   /// Registers a mounted detached trigger for agent-initiated opening.
+  ///
+  /// A trigger that passes its [key] (the key it opens the menu with) closes
+  /// the menu with [MenuReason.unmount] when it leaves while it holds the menu
+  /// open, unless a trigger with the same key registers again before the next
+  /// event-loop task, as a rebuilt or re-parented trigger does.
   void Function() registerAgentTrigger(
     MenuAgentTrigger? Function() resolve, {
     String? owner,
     Object? anchor,
+    Object? key,
   }) {
-    final entry = (owner: owner, resolve: resolve, anchor: anchor);
+    final entry = (owner: owner, resolve: resolve, anchor: anchor, key: key);
     _agentTriggers.add(entry);
-    return () => _agentTriggers.remove(entry);
+    return () {
+      if (!_agentTriggers.remove(entry) || key == null) return;
+      if (!open || _activeTrigger != key) return;
+      Timer.run(() {
+        if (_disposed ||
+            !open ||
+            _activeTrigger != key ||
+            _agentTriggers.any((other) => other.key == key)) {
+          return;
+        }
+        setOpen(false, reason: MenuReason.unmount);
+      });
+    };
   }
 
   Completer<MenuResult>? _closeResult;

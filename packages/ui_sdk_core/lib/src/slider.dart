@@ -137,7 +137,13 @@ class SliderController with ControllerNotifications {
   void syncValues(List<double> input) {
     final next = _normalize(input);
     _changeRequest.sync(() {
-      if (matches(next)) return;
+      // A change of zero's sign still reaches the value text, as upstream's.
+      if (matches(next) &&
+          Iterable<int>.generate(
+            length,
+          ).every((i) => next[i].isNegative == _values[i].isNegative)) {
+        return;
+      }
       _values = next;
       if ((_lastChangedThumb ?? -1) >= length) _lastChangedThumb = null;
       notifyListeners();

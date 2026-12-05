@@ -37,7 +37,9 @@ class MenubarController with ControllerNotifications {
       }
     }
     _open = opened.firstOrNull?.id;
-    _active = _open ?? _enabled.firstOrNull?.id;
+    // A menubar with no enabled trigger still keeps one tab stop, on its
+    // first trigger.
+    _active = _open ?? _enabled.firstOrNull?.id ?? this.entries.firstOrNull?.id;
     for (final entry in this.entries) {
       void listener() => _changed(entry);
       entry.menu.addListener(listener);

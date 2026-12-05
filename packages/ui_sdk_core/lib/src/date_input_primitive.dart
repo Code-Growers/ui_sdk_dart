@@ -245,6 +245,11 @@ class DateInputApi {
           );
         }
         return true;
+      case 'PageUp' || 'PageDown':
+        if (!c.readOnly) {
+          c.step(part, (key == 'PageDown' ? -1 : 1) * _pageSteps[part]!);
+        }
+        return true;
       case 'ArrowLeft' || 'ArrowRight':
         final next = index + (key == 'ArrowLeft' ? -1 : 1);
         if (next >= 0 && next < c.parts.length) _focus?.call(c.parts[next]);
@@ -295,6 +300,17 @@ class DateInputApi {
     };
   }
 }
+
+/// The step Page Up and Page Down take in each segment.
+const _pageSteps = {
+  DatePart.year: 5,
+  DatePart.month: 3,
+  DatePart.day: 7,
+  DatePart.hour: 3,
+  DatePart.minute: 15,
+  DatePart.second: 15,
+  DatePart.dayPeriod: 1,
+};
 
 DateInputParts _parts(Object? _, DateInputApi api) => (
   root: PrimitiveSlot(

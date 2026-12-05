@@ -205,6 +205,13 @@ class TextInputApi {
   bool setValue(String text) =>
       _context.mounted && !locked && controller.setValue(text);
 
+  /// Empties the text from code. Like [setValue], its change reports
+  /// [InputReason.imperative]; a clear button reports [InputReason.clear].
+  bool clear() =>
+      _context.mounted &&
+      !locked &&
+      controller.setValue('', reason: InputReason.imperative);
+
   /// Restores the default text when the owning form resets. A password hides.
   bool reset() => _context.mounted && controller.reset();
 

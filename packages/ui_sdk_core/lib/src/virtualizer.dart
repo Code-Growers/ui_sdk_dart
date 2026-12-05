@@ -159,8 +159,10 @@ class Virtualizer with ControllerNotifications {
         .toDouble();
   }
 
+  /// Scrolls a find-in-page match to the middle of the viewport and marks it
+  /// found until it leaves the rendered range or [clearFound] is called.
   double reveal(int index) {
-    final offset = offsetFor(index);
+    final offset = offsetFor(index, align: VirtualAlign.center);
     _found = _keys[index];
     _offset = offset;
     _scrollRequest++;

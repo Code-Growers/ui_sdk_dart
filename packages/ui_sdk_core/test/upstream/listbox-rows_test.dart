@@ -1,0 +1,194 @@
+import 'package:test/test.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+/// Ports of the pinned upstream listbox-rows.test.ts cases with a Dart
+/// counterpart.
+void main() {
+  const fruits = [
+    SelectOption('apple', 'Apple'),
+    SelectOption('banana', 'Banana'),
+    SelectOption('cherry', 'Cherry', disabled: true),
+    SelectOption('orange', 'Orange'),
+  ];
+  const recent = [SelectOption('orange', 'Orange', group: 'Recent')];
+
+  group('items shown while the query is empty', () {
+    test(
+      'a combobox shows them while its input is empty, not while it shows the chosen label',
+      () {
+        final c = ComboboxController(
+          fruits,
+          emptyItems: recent,
+          initial: ['apple'],
+        )..show();
+        List<String> keys() => c.visible.map((o) => o.value).toList();
+        expect(keys(), ['apple', 'banana', 'cherry', 'orange']);
+        c.edit('');
+        expect(keys(), ['orange']);
+      },
+      skip:
+          'GAP: Dart shows emptyItems whenever the filter text is empty, '
+          'including while the editor shows the chosen label; '
+          'test/combobox_test.dart "recent suggestions change independently '
+          '..." asserts that behavior.',
+    );
+  });
+
+  group('select all', () {
+    String allKey(SuggestionsController c) =>
+        c.listRows.whereType<SelectAllOption>().first.value;
+
+    test(
+      'selects every item that matches and can be chosen, then clears them',
+      () {
+        final c = ComboboxController(
+          fruits,
+          multiple: true,
+          selectAllLabel: 'All',
+        )..show();
+        c.choose(allKey(c));
+        expect(c.selected, ['apple', 'banana', 'orange']);
+        c.choose(allKey(c));
+        expect(c.selected, isEmpty);
+      },
+    );
+
+    test(
+      'covers only what the text matches, and keeps what else was selected',
+      () {
+        final c = ComboboxController(
+          fruits,
+          multiple: true,
+          initial: ['apple'],
+          selectAllLabel: 'All',
+        )..show();
+        c.edit('an');
+        c.choose(allKey(c));
+        expect(c.selected.toSet(), {'apple', 'banana', 'orange'});
+      },
+    );
+
+    test(
+      'is indeterminate while some are selected, and disabled when choosing all would pass maxSelected',
+      () {
+        final s = SelectController(
+          fruits,
+          multiple: true,
+          initialValues: ['banana'],
+          selectAllLabel: 'All',
+        )..open();
+        SelectAllOption all() => s.listRows.whereType<SelectAllOption>().single;
+        expect((all().checked, all().indeterminate), (false, true));
+        s.choose(all().value);
+        expect((all().checked, all().indeterminate), (true, false));
+        final limited = ComboboxController(
+          fruits,
+          multiple: true,
+          maxSelected: 2,
+          selectAllLabel: 'All',
+        )..show();
+        final row = limited.listRows.whereType<SelectAllOption>().single;
+        expect(row.disabled, isTrue);
+        limited.choose(row.value);
+        expect(limited.selected, isEmpty);
+      },
+    );
+  });
+
+  group('labels as a list', () {
+    test(
+      "joins with commas without maxLabels, and counts the rest in the page's language with it",
+      () {
+        expect(
+          selectValueLabel(['Apple', 'Banana', 'Orange']),
+          'Apple, Banana, Orange',
+        );
+        expect(
+          selectValueLabel(['Apple', 'Banana', 'Orange', 'Pear'], maxLabels: 2),
+          'Apple, Banana, and 2 more',
+        );
+        expect(
+          selectValueLabel(['Apple', 'Banana'], maxLabels: 2),
+          'Apple and Banana',
+        );
+        expect(
+          selectValueLabel(
+            ['Apple', 'Banana', 'Pear'],
+            maxLabels: 1,
+            getMoreLabel: (n) => '+$n',
+          ),
+          'Apple and +2',
+        );
+      },
+    );
+  });
+
+  group('chips that fit', () {
+    int fit(List<double?> widths) => comboboxChipsThatFit(
+      available: 300,
+      gap: 4,
+      overflow: 40,
+      reserve: 60,
+      widths: widths,
+    );
+
+    test('all fit without room for the overflow part', () {
+      expect(fit([70, 70, 80]), 3);
+    });
+
+    test(
+      "those that fit beside the overflow part and the input, when some don't",
+      () {
+        expect(fit([70, 70, 80, 60]), 2);
+        expect(fit([250, 20]), 0);
+      },
+    );
+
+    test(
+      'a chip never measured shows when everything before it fits, so it can be measured',
+      () {
+        expect(fit([70, null]), 2);
+        expect(fit([70, 70, 80, null]), 2);
+      },
+    );
+  });
+
+  group('loading more', () {
+    test(
+      'asks once per page, never while loading, and again after a failure',
+      () async {
+        var asked = 0;
+        final s = SelectController([
+          for (var i = 0; i < 20; i++) SelectOption('$i', 'Row $i'),
+        ]);
+        void more() => asked++;
+        s.syncStatus(AsyncOptionsStatus.idle, loadMore: more);
+        await s.loadMore();
+        await s.loadMore();
+        expect(asked, 1);
+        s.replaceOptions([
+          for (var i = 0; i < 40; i++) SelectOption('$i', 'Row $i'),
+        ]);
+        s.syncStatus(AsyncOptionsStatus.loading, loadMore: more);
+        await s.loadMore();
+        expect(asked, 1);
+        s.syncStatus(AsyncOptionsStatus.idle, loadMore: more);
+        await s.loadMore();
+        expect(asked, 2);
+        s.syncStatus(AsyncOptionsStatus.error, loadMore: more);
+        await s.loadMore();
+        expect(asked, 3);
+      },
+    );
+
+    test('the highlight reaching the last item asks for more', () async {
+      var asked = 0;
+      final c = ComboboxController(fruits)
+        ..syncStatus(AsyncOptionsStatus.idle, loadMore: () => asked++)
+        ..show();
+      c.move(1, edge: true);
+      await pumpEventQueue();
+      expect(asked, 1);
+    });
+  });
+}

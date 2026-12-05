@@ -842,7 +842,11 @@ void main() {
         (await registry.act([step])).status,
         AgentStatus.confirmationRequired,
       );
-      final b = registry.attach('button', label: 'Save');
+      final b = registry.attach(
+        'button',
+        label: 'Save',
+        actions: () => {'press': (_) => true},
+      );
       expect((await registry.act([step])).status, AgentStatus.ambiguous);
       b.detach();
       final allow = Completer<bool>();

@@ -367,19 +367,27 @@ class ObservationRegistry {
     }
     final term = _foldAgentText(text);
     final results = <AgentComponent>[];
+    final withinExact =
+        within != null &&
+        controls.any(
+          (c) => !c.hidden && c._matchesLabel(within, exactOnly: true),
+        );
     for (final control in controls) {
       if (control.hidden || component != null && component != control.component)
         continue;
       if (within != null &&
           within != control.ref &&
-          !control._matchesLabel(within))
+          !control._matchesLabel(within, exactOnly: withinExact))
         continue;
+      // A name matches on whole words, so "save" misses "Saved replies".
       final named =
           within != null ||
           term.isEmpty ||
-          _foldAgentText(
-            '${control._qualifiedControlLabel ?? ''} ${control.row ?? ''} ${control.component} ${control.ref}',
-          ).contains(term);
+          _agentWords(
+            _foldAgentText(
+              '${control._qualifiedControlLabel ?? ''} ${control.row ?? ''} ${control.component} ${control.ref}',
+            ),
+          ).contains(_agentWords(term));
       if (!named && !matchItems) continue;
       final searchOptions = within != null || !named;
       final page = control._itemPage(
@@ -429,13 +437,21 @@ class ObservationRegistry {
     return AgentResult(AgentStatus.completed, completed);
   }
 
-  List<ObservedControl> _candidates(String ref) {
+  List<ObservedControl> _candidates(String ref, [String? action]) {
     final direct = _entries[ref];
     if (direct != null) return direct.hidden ? [] : [direct];
-    return [
+    final near = [
       for (final control in _entries.values)
         if (!control.hidden && control._matchesLabel(ref)) control,
     ];
+    if (near.length < 2 || action == null || action == 'expect') return near;
+    // Of the ones a name reaches, like a group and the boxes in it, the one
+    // that takes the action. An exact label alone never beats the others.
+    final able = [
+      for (final control in near)
+        if (control._methods.containsKey(action)) control,
+    ];
+    return able.isEmpty ? near : able;
   }
 
   Future<AgentStatus> _perform(
@@ -443,7 +459,7 @@ class ObservationRegistry {
     FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
     bool Function(ObservedControl)? before,
   }) async {
-    final candidates = _candidates(step.ref);
+    final candidates = _candidates(step.ref, step.action);
     if (candidates.isEmpty) return AgentStatus.unavailable;
     if (candidates.length != 1) return AgentStatus.ambiguous;
     final control = candidates.single;
@@ -473,7 +489,7 @@ class ObservationRegistry {
       } else if (!decision) {
         return AgentStatus.refused;
       }
-      final live = _candidates(step.ref);
+      final live = _candidates(step.ref, step.action);
       if (live.length > 1) return AgentStatus.ambiguous;
       if (!identical(live.singleOrNull, control))
         return AgentStatus.unavailable;
@@ -546,7 +562,7 @@ class ObservedControl {
     return resolve == null || secret ? null : resolve();
   }
 
-  bool _matchesLabel(String target) {
+  bool _matchesLabel(String target, {bool exactOnly = false}) {
     final name = label;
     if (name == target) return true;
     final needle = _foldAgentText(target);
@@ -555,11 +571,14 @@ class ObservedControl {
       return qualified != null && _foldAgentText(qualified) == needle;
     }
     if (name != null && _foldAgentText(name) == needle) return true;
-    final record = row;
-    if (record == null) return false;
+    if (exactOnly) return false;
+    // Whole words of the label or row name it, so "name" finds "Display name"
+    // but not "Username".
     final words = _agentWords(needle);
     return words.trim().isNotEmpty &&
-        _agentWords(_foldAgentText('${name ?? ''} $record')).contains(words);
+        _agentWords(
+          _foldAgentText('${name ?? ''} ${row ?? ''}'),
+        ).contains(words);
   }
 
   String? get label {
@@ -676,10 +695,16 @@ class ObservedControl {
       final value = state[key];
       if (sameObservedValue(value, expected)) return AgentStatus.completed;
       if (key == 'value' && expected is String) {
+        // A single choice held as a one-entry list reads as that entry.
+        final single = value is List && value.length == 1
+            ? value.single
+            : value;
+        if (single == expected) return AgentStatus.completed;
         final items = _items?.call() ?? const [];
         if (items.any(
           (item) =>
-              item.value == value && foldText(item.label) == foldText(expected),
+              item.value == single &&
+              foldText(item.label) == foldText(expected),
         ))
           return AgentStatus.completed;
       }

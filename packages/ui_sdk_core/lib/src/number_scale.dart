@@ -37,3 +37,11 @@ double valueAt(
   final value = scale.from(low + fraction.clamp(0, 1) * (scale.to(max) - low));
   return value.isNaN ? value : value.clamp(min, max);
 }
+
+/// Wraps a value into the loop from [min] up to, but excluding, [max], as an
+/// angle or a carousel index does. An empty loop gives [min].
+double wrap(double value, double min, double max) {
+  final span = max - min;
+  if (!(span > 0) || !value.isFinite) return min;
+  return min + (value - min) % span;
+}

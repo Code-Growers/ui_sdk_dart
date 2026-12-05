@@ -150,6 +150,16 @@ class ResizableController with ControllerNotifications {
         (layout.length != next.length ||
             layout.any((v) => !v.isFinite || v < 0)))
       throw ArgumentError.value(layout);
+    _pendingCommit = null;
+    if (_start != null &&
+        next.length == panels.length &&
+        next.indexed.every((p) => p.$2.id == panels[p.$1].id)) {
+      // A drag or key run keeps going on the new bounds and fits at its end.
+      _panels = next;
+      _rules = _resolve();
+      notifyListeners();
+      return;
+    }
     final kept = {for (final (i, p) in panels.indexed) p.id: _layout[i]};
     final memory = {
       for (final e in _remember.entries) panels[e.key].id: e.value,
@@ -165,6 +175,13 @@ class ResizableController with ControllerNotifications {
       if (memory[p.id] case final size?) _remember[i] = size;
     }
     final saved = controlled ? null : _storedLayout();
+    if (controlled && layout != null) {
+      // The owner's layout stays until it accepts one that fits the bounds.
+      _layout = List.of(layout);
+      _changed = true;
+      if (!_write(_fit(layout), ResizeReason.resize)) notifyListeners();
+      return;
+    }
     if (layout != null || saved != null) {
       _layout = _fit(layout ?? saved!);
     } else if (next.any((p) => kept.containsKey(p.id))) {
@@ -202,6 +219,7 @@ class ResizableController with ControllerNotifications {
   List<double>? _start, _asked;
   int? _handle;
   ResizeReason? _reason;
+  ({List<double> layout, ResizeReason reason})? _pendingCommit;
   bool _changed = false;
   int? get dragging => _reason == ResizeReason.drag ? _handle : null;
   bool get hasLayout => _space > 0 || _changed || _defaults != null;
@@ -407,6 +425,11 @@ class ResizableController with ControllerNotifications {
     _layoutRequest.sync(() {
       _layout = _fit(next);
       _changed = true;
+      final pending = _pendingCommit;
+      _pendingCommit = null;
+      if (pending != null && _same(_layout, pending.layout)) {
+        _commit(pending.layout, pending.reason);
+      }
       notifyListeners();
     });
   }
@@ -499,7 +522,8 @@ class ResizableController with ControllerNotifications {
       extraActions: () => {
         'setLayout': (args) {
           if (args.length != 1) return false;
-          final raw = primitiveSchemas['resizable']!.options['layout']!.listArgument(args.single);
+          final raw = primitiveSchemas['resizable']!.options['layout']!
+              .listArgument(args.single);
           if (raw == null ||
               raw.length != panels.length ||
               raw.any((n) => n is! num || !n.isFinite || n < 0))
@@ -582,12 +606,23 @@ class ResizableController with ControllerNotifications {
   void end() {
     final start = _start, reason = _reason;
     if (start == null || reason == null) return;
+    // Bounds or space that changed during the run apply at its end.
+    final fitted = _fit(_current);
+    if (!_same(fitted, _current)) _write(fitted, reason);
     final finalLayout = _current;
     _start = null;
     _asked = null;
     _handle = null;
     _reason = null;
-    if (!_same(start, finalLayout)) _commit(finalLayout, reason);
+    _pendingCommit = null;
+    if (!_same(start, finalLayout)) {
+      // A controlled owner commits once it passes the final layout back.
+      if (controlled && !_same(_layout, finalLayout)) {
+        _pendingCommit = (layout: finalLayout, reason: reason);
+      } else {
+        _commit(finalLayout, reason);
+      }
+    }
     notifyListeners();
   }
 }

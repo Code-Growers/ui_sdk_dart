@@ -186,7 +186,7 @@ class DialogController<P, R> with ControllerNotifications {
     try {
       if (value) _anchor = openingAnchor;
       if (value && openingPayload != previous) {
-        final update = ValueChange(openingPayload, reason);
+        final update = ValueChange(openingPayload, _payloadReason ?? reason);
         onPayloadChange?.call(update);
         if (revision != _unmountRevision) return false;
         if (!update.cancelled) _payload = openingPayload;
@@ -198,7 +198,7 @@ class DialogController<P, R> with ControllerNotifications {
           change.cancelled &&
           revision == _unmountRevision &&
           _payload != previous) {
-        onPayloadChange?.call(ValueChange(previous, reason));
+        onPayloadChange?.call(ValueChange(previous, _payloadReason ?? reason));
       }
       accepted = !change.cancelled && revision == _unmountRevision;
       return accepted;
@@ -485,6 +485,24 @@ class DialogController<P, R> with ControllerNotifications {
     );
   }
 
+  PopupReason? _payloadReason;
+
+  /// Opens or closes for [reason] without a payload, so a payload cleared by
+  /// the opening reports [PopupReason.imperative]. Returns whether it applied.
+  bool setOpen(bool value, {PopupReason reason = PopupReason.imperative}) {
+    if (!value) return close(reason: reason);
+    if (isOpen) return true;
+    _payloadReason = PopupReason.imperative;
+    try {
+      return open(reason: reason) != null;
+    } finally {
+      _payloadReason = null;
+    }
+  }
+
+  bool toggle({PopupReason reason = PopupReason.imperative}) =>
+      setOpen(!isOpen, reason: reason);
+
   void setPayload(P? next) => updatePayload(next, PopupReason.imperative);
 
   /// A new trigger takes ownership even when the payload callback vetoes its value.
@@ -532,21 +550,19 @@ class DialogController<P, R> with ControllerNotifications {
         reason != PopupReason.imperative &&
         reason != PopupReason.action &&
         reason != PopupReason.parentClose) {
-      onDismissAttempt?.call(reason);
+      // Focus or the window leaving, and other Close parts, aren't attempts.
+      if (_attempt(reason)) onDismissAttempt?.call(reason);
       return false;
     }
     final dismiss =
-        reason == PopupReason.escapeKey ||
+        _attempt(reason) ||
         reason == PopupReason.focusOut ||
-        reason == PopupReason.windowBlur ||
-        reason == PopupReason.outsidePress ||
-        reason == PopupReason.back ||
-        reason == PopupReason.swipe;
+        reason == PopupReason.windowBlur;
     if (dismiss &&
         (!dismissible ||
             (alert || !closeOnOutsidePress) &&
                 reason == PopupReason.outsidePress)) {
-      onDismissAttempt?.call(reason);
+      if (_attempt(reason)) onDismissAttempt?.call(reason);
       return false;
     }
     if (_changing || !_request(false, reason, returnValue: value)) return false;
@@ -559,6 +575,13 @@ class DialogController<P, R> with ControllerNotifications {
     }
     return true;
   }
+
+  /// Dismissals made on purpose, which [onDismissAttempt] hears when refused.
+  static bool _attempt(PopupReason reason) =>
+      reason == PopupReason.escapeKey ||
+      reason == PopupReason.outsidePress ||
+      reason == PopupReason.back ||
+      reason == PopupReason.swipe;
 
   void _finish(
     Completer<PopupResult<R>> session,

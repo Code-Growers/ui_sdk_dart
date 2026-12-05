@@ -1,0 +1,94 @@
+import 'dart:async';
+
+import 'package:test/test.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart';
+
+/// Ports of the pinned upstream token-input.test.ts cases.
+void main() {
+  const file = InputToken(type: 'file', value: 'src/a.ts', label: 'a.ts');
+  InputToken withLabel(InputToken t, String label, {String? id}) =>
+      InputToken(type: t.type, value: t.value, label: label, id: id ?? t.id);
+  List<InputToken> tokens(TokenInputController c) =>
+      c.value.whereType<InputToken>().toList();
+  Future<void> settle(Future<void> failed) async {
+    await failed.catchError((_) {});
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  group('token ids', () {
+    test(
+      'a repeated id names one token, so updating or removing it touches only that one',
+      () {
+        final c = TokenInputController(
+          initial: [
+            withLabel(file, 'a.ts', id: 'a'),
+            const TokenText(' '),
+            withLabel(file, 'a.ts', id: 'a'),
+          ],
+        );
+        expect(tokens(c).map((t) => t.id).toSet(), hasLength(2));
+        expect(c.updateToken('a', (t) => withLabel(t, 'b.ts')), isTrue);
+        expect(tokens(c).map((t) => t.label), ['b.ts', 'a.ts']);
+        expect(c.canUndo, isFalse, reason: 'An update adds no undo step.');
+        c.removeToken('a');
+        expect(tokens(c), hasLength(1));
+      },
+    );
+
+    test(
+      'a token that fails to load leaves a supplied token with the id it would have generated',
+      () async {
+        final generated = tokens(
+          TokenInputController(initial: [file]),
+        ).single.id!;
+        final next = 't${int.parse(generated.substring(1)) + 1}';
+        final c = TokenInputController(
+          initial: [withLabel(file, 'b.ts', id: next)],
+        );
+        final failed = Future<InputToken?>.error(StateError('offline'));
+        c.replacePending(c.length, c.length, file, failed);
+        await settle(failed);
+        expect(tokens(c).map((t) => t.label), ['b.ts']);
+      },
+    );
+
+    test(
+      'a loading token inserted with an id the value has settles itself, not the other token',
+      () async {
+        final c = TokenInputController(
+          initial: [withLabel(file, 'b.ts', id: 'a')],
+        );
+        final failed = Future<InputToken?>.error(StateError('offline'));
+        c.replacePending(
+          c.length,
+          c.length,
+          withLabel(file, 'a.ts', id: 'a'),
+          failed,
+        );
+        expect(tokens(c), hasLength(2));
+        await settle(failed);
+        expect(tokens(c).map((t) => t.label), ['b.ts']);
+      },
+    );
+
+    test(
+      "a loading token settles itself when onValueChange replaces the value as it's inserted",
+      () async {
+        var replaced = false;
+        late final TokenInputController c;
+        c = TokenInputController(
+          onChange: (_) {
+            if (replaced) return;
+            replaced = true;
+            // The Dart counterpart of upstream's setValue from the callback.
+            c.syncValue([withLabel(file, 'b.ts', id: 'b')]);
+          },
+        );
+        final failed = Future<InputToken?>.error(StateError('offline'));
+        c.replacePending(c.length, c.length, file, failed);
+        await settle(failed);
+        expect(tokens(c).map((t) => t.label), ['b.ts']);
+      },
+    );
+  });
+}

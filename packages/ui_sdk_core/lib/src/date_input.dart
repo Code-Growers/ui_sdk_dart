@@ -1,4 +1,5 @@
 import 'calendar.dart';
+import 'date_text.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'controller.dart';
@@ -57,6 +58,11 @@ class DateInputController with ControllerNotifications {
       final clockPattern = time.pattern!;
       hourCycle ??= clockPattern.contains('h') ? HourCycle.h12 : HourCycle.h24;
       periodFirst = clockPattern.trimLeft().startsWith('a');
+      final joined = date.dateSymbols.DATETIMEFORMATS[3];
+      final at = joined.indexOf('{1}'), to = joined.indexOf('{0}');
+      if (at >= 0 && to > at) {
+        _dateTimeSeparator = joined.substring(at + 3, to).replaceAll("'", '');
+      }
       amLabel ??= date.dateSymbols.AMPMS[0];
       pmLabel ??= date.dateSymbols.AMPMS[1];
       _zero = date.dateSymbols.ZERODIGIT?.runes.firstOrNull ?? 48;
@@ -94,6 +100,7 @@ class DateInputController with ControllerNotifications {
   final DatePrecision precision;
   final String? locale;
   final _dateSeparators = <DatePart, String>{};
+  String _dateTimeSeparator = ' ';
   int _zero = 48;
   late final HourCycle hourCycle;
   late final String amLabel, pmLabel;
@@ -168,9 +175,7 @@ class DateInputController with ControllerNotifications {
   bool get invalid {
     final v = value;
     if (v == null) return required || _fields.values.any((v) => v.isNotEmpty);
-    int compare(String bound) => !timeOnly && bound.length == 10
-        ? v.substring(0, 10).compareTo(bound)
-        : v.compareTo(bound);
+    int compare(String bound) => _compareTo(v, bound);
     return min != null && compare(min!) < 0 ||
         max != null && compare(max!) > 0 ||
         !timeOnly &&
@@ -180,37 +185,26 @@ class DateInputController with ControllerNotifications {
                 true;
   }
 
+  /// Reads an ISO date, time or date-time into the shown fields. A date-only
+  /// value fills a date-time at midnight, a date-time fills a date input with
+  /// its day, and a time input takes the time of a date-time.
   Map<DatePart, String>? _parse(String v) {
+    final parsed = _isoParts(v);
+    if (parsed == null) return null;
+    final (date, time) = parsed;
     final fields = <DatePart, String>{};
-    final split = v.split('T');
-    if (split.length > 2) return null;
     if (!timeOnly) {
-      final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(split.first);
-      if (m == null) return null;
-      final date = DateTime.utc(
-        int.parse(m[1]!),
-        int.parse(m[2]!),
-        int.parse(m[3]!),
-      );
-      if (date.year < 1 || isoDay(date) != split.first) return null;
+      if (date == null) return null;
       fields.addAll({
-        DatePart.year: m[1]!,
-        DatePart.month: m[2]!,
-        DatePart.day: m[3]!,
+        DatePart.year: date.$1,
+        DatePart.month: date.$2,
+        DatePart.day: date.$3,
       });
     }
     if (parts.contains(DatePart.hour)) {
-      if (timeOnly && split.length != 1 || !timeOnly && split.length != 2)
-        return null;
-      final m = RegExp(
-        r'^(\d{2}):(\d{2})(?::(\d{2}))?$',
-      ).firstMatch(split.last);
-      if (m == null ||
-          int.parse(m[1]!) > 23 ||
-          int.parse(m[2]!) > 59 ||
-          int.parse(m[3] ?? '0') > 59)
-        return null;
-      final hour = int.parse(m[1]!);
+      if (time == null && timeOnly) return null;
+      final (h, m, sec) = time ?? ('00', '00', '00');
+      final hour = int.parse(h);
       if (hourCycle == HourCycle.h12) {
         fields[DatePart.hour] = ((hour + 11) % 12 + 1).toString().padLeft(
           2,
@@ -218,13 +212,11 @@ class DateInputController with ControllerNotifications {
         );
         fields[DatePart.dayPeriod] = hour < 12 ? '0' : '1';
       } else {
-        fields[DatePart.hour] = m[1]!;
+        fields[DatePart.hour] = h;
       }
-      if (parts.contains(DatePart.minute)) fields[DatePart.minute] = m[2]!;
-      if (parts.contains(DatePart.second))
-        fields[DatePart.second] = m[3] ?? '00';
-    } else if (split.length != 1)
-      return null;
+      if (parts.contains(DatePart.minute)) fields[DatePart.minute] = m;
+      if (parts.contains(DatePart.second)) fields[DatePart.second] = sec;
+    }
     return fields;
   }
 
@@ -246,7 +238,12 @@ class DateInputController with ControllerNotifications {
     String? value, {
     DateInputReason reason = DateInputReason.imperative,
   }) {
-    final next = value == null ? <DatePart, String>{} : _parse(value);
+    var next = value == null ? <DatePart, String>{} : _parse(value);
+    // A pasted date may be written in the locale's own order and words.
+    if (next == null && reason == DateInputReason.paste && !timeOnly) {
+      final date = DateTextFormat(locale).parse(value!.trim());
+      if (date != null) next = _parse(isoDay(date));
+    }
     return next != null && _apply(next, reason);
   }
 
@@ -267,15 +264,19 @@ class DateInputController with ControllerNotifications {
     if (part == DatePart.dayPeriod) {
       if (disabled || readOnly || !parts.contains(part)) return false;
       final typed = digits.trim().toLowerCase();
-      final matches = [
-        amLabel,
-        pmLabel,
-      ].indexed.where((v) => v.$2.toLowerCase().startsWith(typed)).toList();
-      if (typed.isNotEmpty && matches.length != 1) return false;
-      return _apply({
-        ..._fields,
-        part: typed.isEmpty ? '' : '${matches.single.$1}',
-      }, reason);
+      final names = [amLabel.toLowerCase(), pmLabel.toLowerCase()];
+      // Where both names start with it, like Malay's PG and PTG, English decides.
+      final shared = names.every((name) => name.startsWith(typed));
+      final index = typed.isEmpty
+          ? -1
+          : [0, 1].firstWhere(
+              (i) =>
+                  !shared && names[i].startsWith(typed) ||
+                  (i == 0 ? 'am' : 'pm').startsWith(typed),
+              orElse: () => -1,
+            );
+      if (typed.isNotEmpty && index < 0) return false;
+      return _apply({..._fields, part: typed.isEmpty ? '' : '$index'}, reason);
     }
     digits = _asciiDigits(digits);
     if (disabled ||
@@ -285,6 +286,13 @@ class DateInputController with ControllerNotifications {
         digits.length > (part == DatePart.year ? 4 : 2))
       return false;
     final (lo, hi) = bounds(part);
+    final current = _fields[part] ?? '';
+    // A digit typed after the segment's text that doesn't fit starts it over.
+    if (digits.length > 1 &&
+        current.isNotEmpty &&
+        digits.startsWith(current) &&
+        (int.tryParse(digits) ?? 0) > hi)
+      digits = digits.substring(current.length);
     final n = int.tryParse(digits);
     if (n != null &&
         (n > hi || n < lo && digits.length == (part == DatePart.year ? 4 : 2)))
@@ -306,7 +314,7 @@ class DateInputController with ControllerNotifications {
     final n = boundary
         ? (delta < 0 ? lo : hi)
         : old == null
-        ? lo
+        ? (delta < 0 ? hi : lo)
         : lo + (old - lo + delta) % (hi - lo + 1);
     return edit(
       part,
@@ -319,6 +327,9 @@ class DateInputController with ControllerNotifications {
 
   String separatorAfter(int index) {
     if (index + 1 == parts.length) return '';
+    const date = {DatePart.year, DatePart.month, DatePart.day};
+    if (date.contains(parts[index]) && !date.contains(parts[index + 1]))
+      return _dateTimeSeparator;
     if (parts[index] == DatePart.dayPeriod ||
         parts[index + 1] == DatePart.hour ||
         parts[index + 1] == DatePart.dayPeriod)
@@ -346,4 +357,61 @@ class TimeInputController extends DateInputController {
     super.required,
     super.onChange,
   }) : super(timeOnly: true);
+}
+
+final _isoDate = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+final _isoTime = RegExp(r'^(\d{2}):(\d{2})(?::(\d{2}))?$');
+
+/// The date and time an ISO value holds, or null when either isn't real.
+((String, String, String)?, (String, String, String)?)? _isoParts(String v) {
+  final split = v.split('T');
+  if (split.length > 2) return null;
+  final datePart = split.length == 2
+      ? split.first
+      : _isoTime.hasMatch(v)
+      ? ''
+      : v;
+  final timePart = split.length == 2 ? split.last : (datePart.isEmpty ? v : '');
+  (String, String, String)? date, time;
+  if (datePart.isNotEmpty) {
+    final m = _isoDate.firstMatch(datePart);
+    if (m == null) return null;
+    final d = DateTime.utc(
+      int.parse(m[1]!),
+      int.parse(m[2]!),
+      int.parse(m[3]!),
+    );
+    if (d.year < 1 || isoDay(d) != datePart) return null;
+    date = (m[1]!, m[2]!, m[3]!);
+  }
+  if (timePart.isNotEmpty) {
+    final m = _isoTime.firstMatch(timePart);
+    if (m == null ||
+        int.parse(m[1]!) > 23 ||
+        int.parse(m[2]!) > 59 ||
+        int.parse(m[3] ?? '0') > 59)
+      return null;
+    time = (m[1]!, m[2]!, m[3] ?? '00');
+  }
+  if (date == null && time == null) return null;
+  return (date, time);
+}
+
+/// How [value] compares with [bound]. A bound with a date alone compares
+/// dates, so a maximum of `2026-12-31` takes any time that day.
+int _compareTo(String value, String bound) {
+  final a = _isoParts(value), b = _isoParts(bound);
+  if (a == null || b == null) return 0;
+  String key((String, String, String)? d, (String, String, String)? t) {
+    final time = t == null ? '' : '${t.$1}:${t.$2}:${t.$3}';
+    if (d == null) return time;
+    return '${d.$1}-${d.$2}-${d.$3}${time.isEmpty ? '' : 'T$time'}';
+  }
+
+  var left = key(a.$1, a.$2), right = key(b.$1, b.$2);
+  if (a.$1 != null && b.$1 != null && (a.$2 == null || b.$2 == null)) {
+    left = left.substring(0, 10);
+    right = right.substring(0, 10);
+  }
+  return left.compareTo(right).sign;
 }

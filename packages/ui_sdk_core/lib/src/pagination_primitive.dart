@@ -177,8 +177,9 @@ class PaginationApi {
       press: () {
         if (!_context.mounted || isDisabled) return false;
         if (controller.page == target) return true;
-        // A link keeps its address until the browser has followed it.
-        if (number == null) {
+        // A link keeps its address until the browser has followed it. A
+        // button has no address to keep, so it steps from the current page.
+        if (number == null && options.getHref != null) {
           _held[action] = target;
           _release?.cancel();
           _release = Timer(Duration.zero, () {

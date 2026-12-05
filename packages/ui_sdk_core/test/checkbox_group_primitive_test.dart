@@ -51,21 +51,22 @@ void main() {
     expect(all.api.press(), isFalse, reason: 'All enabled values are on.');
     expect(apple.api.press(), isTrue);
     expect(all.api.press(), isTrue);
-    expect(api.value, ['pear', 'apple']);
+    // Values keep the members' order, as upstream's document order does.
+    expect(api.value, ['apple', 'pear']);
     expect(all.api.checked, CheckState.mixed, reason: 'Plum stays off.');
     plum.updateOptions(
       SdkCheckboxOptions.declarative(group: api, value: 'plum'),
     );
     expect(all.api.press(), isTrue);
-    expect(api.value, ['pear', 'apple', 'plum']);
+    expect(api.value, ['apple', 'pear', 'plum']);
     expect(all.api.checked, CheckState.checked);
     expect(all.api.press(), isTrue);
     expect(api.value, isEmpty);
     expect(changes, [
       ['apple', 'pear'],
       ['pear'],
-      ['pear', 'apple'],
-      ['pear', 'apple', 'plum'],
+      ['apple', 'pear'],
+      ['apple', 'pear', 'plum'],
       <String>[],
     ]);
 

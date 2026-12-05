@@ -90,15 +90,33 @@ FieldValidity? _match(Object? value) => switch (value) {
   _ => null,
 };
 
+// A `match` of true shows the error always, and false never.
 bool? _visible(Object? visible, Object? match) => switch ((visible, match)) {
   (final bool visible, _) => visible,
-  (_, true) => true,
+  (_, final bool match) => match,
   _ => null,
 };
 
 class FieldApi {
-  FieldApi._(this._context);
+  FieldApi._(this._context) : _external = _context.options.invalid != null {
+    // Passing `invalid`, or no longer passing it, starts the control's own
+    // validation over.
+    _context.onOptions((options) {
+      final external = options.invalid != null;
+      if (external == _external) return;
+      _external = external;
+      final current = validation;
+      if (current.revealed) {
+        _context.setState((
+          message: current.message,
+          revealed: false,
+          flags: current.flags,
+        ));
+      }
+    });
+  }
   final PrimitiveContext<SdkFieldOptions, FieldValidation> _context;
+  bool _external;
   final _descriptions = <_Registered>[];
   final _errors = <_Registered>[];
   bool _focused = false;
@@ -123,6 +141,10 @@ class FieldApi {
         external: options.invalid != null,
         flags: validation.flags,
       );
+
+  /// Whether a mounted error part shows now. A renderer then replaces the
+  /// platform's own validation message with it and focuses the control.
+  bool get showsError => _errors.any(_shows);
 
   String? get describedBy {
     final ids = {

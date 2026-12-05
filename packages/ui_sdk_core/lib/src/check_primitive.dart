@@ -177,7 +177,12 @@ typedef CheckInputState = ({
   String? form,
 });
 typedef CheckIndicatorState = ({bool present, bool on, bool mixed});
-typedef SwitchThumbState = ({bool on, bool disabled});
+typedef SwitchThumbState = ({
+  bool on,
+  bool disabled,
+  bool readOnly,
+  bool required,
+});
 
 typedef CheckboxParts = ({
   PrimitiveSlot<void, CheckRootState<CheckState>> root,
@@ -231,7 +236,13 @@ class CheckApi<T> {
             onChange: (change) {
               if (!_forward(change.value as CheckState, change.reason)) {
                 change.cancel();
+                return;
               }
+              // The checkbox hears after its group, with the state the
+              // group's value now gives it.
+              _context.options.onCheckedChange?.call(
+                ValueChange(_grouped(group) as T, change.reason),
+              );
             },
           );
           final stopController = _context.listenTo(controller, sync);
@@ -475,7 +486,12 @@ final switchPrimitive =
         root: PrimitiveSlot<void, CheckRootState<bool>>((_) => api._root()),
         input: PrimitiveSlot<void, CheckInputState>((_) => api._input()),
         thumb: PrimitiveSlot<void, SwitchThumbState>(
-          (_) => (on: api.on, disabled: api.disabled),
+          (_) => (
+            on: api.on,
+            disabled: api.disabled,
+            readOnly: api.readOnly,
+            required: api.required,
+          ),
         ),
       ),
     );

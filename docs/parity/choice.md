@@ -1,0 +1,378 @@
+# Choice lists parity audit
+
+Ported tests are in `packages/ui_sdk_core/test/upstream/`, one file per upstream file. Some file names use underscores because forks created them (`select_test.dart`, `select_virtual_focus_test.dart`, `controlled_lists_test.dart`, `value_selection_test.dart`). Every ported test passes. Two ported tests are skipped on purpose because they record gaps.
+
+Abbreviations: core = `packages/ui_sdk_core/test`, jaspr = `packages/ui_sdk_jaspr/test`, flutter = `packages/ui_sdk_flutter/test`.
+
+## select.test.ts (3)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| clearing a read-only or disabled select keeps its value | PORTED | upstream/select_test.dart |
+| a canceled clear keeps the value | PORTED | upstream/select_test.dart |
+| a controller hands its event to onValueChange | GAP | `ValueChange` (controller.dart, not owned) carries no renderer event |
+
+## select-label.test.ts (3)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| the trigger points at its label before anything binds | GAP | The typed Select primitive's trigger view has no labelledBy. The label slot only names its `control`. The built-in Jaspr Select always renders and references its label, but nothing tracks whether an authored label is present (select_primitive.dart). |
+| a trigger bound with its label keeps the reference | GAP | Same as above |
+| a trigger bound without a label drops the reference | GAP | Same as above |
+
+## select-list-name.test.ts (6)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| a closed list points at its trigger, so the name is the trigger's alone | GAP-RENDERER | The list's name isn't derived from an authored trigger's naming. The built-in Jaspr list always uses `aria-labelledby=<id>-label`. |
+| a trigger named by aria-label names the list | GAP-RENDERER | Same as above |
+| a trigger named by a label element names the list | GAP-RENDERER | Same as above |
+| a list around a search field takes the trigger's name too | GAP-RENDERER | Same as above |
+| a select's own label names the list by reference | GAP-RENDERER | Jaspr select.dart implements it (list `aria-labelledby` = label id), but no browser test asserts it |
+| a trigger with no name keeps the list pointing at it | GAP-RENDERER | Same as the first case |
+
+## select-virtual-focus.test.ts (6)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| arrow keys move the highlight while focus stays on the trigger | PORTED | upstream/select_virtual_focus_test.dart |
+| Enter chooses the highlighted item and closes, with focus still on the trigger | PORTED | Same file |
+| Escape closes without choosing | PORTED | Same file |
+| Tab closes the list and focus moves on from the trigger | PORTED | Same file. The killed select fork added Tab handling to select_primitive.dart; I verified it. |
+| without it, focus moves onto the highlighted item | COVERED | jaspr/choice_popup_browser_test.dart 'Select reveals highlighted rows in its own viewport (virtual=false)', which checks activeElement == row |
+| keys on the trigger mark the list as used by keyboard after a pointer opened it | GAP-RENDERER | Jaspr has no `data-modality` input-modality marker |
+
+## selects.test.ts (25)
+All 25 cases are N/A. They test upstream's part `selects` fine-grained update subscriptions ("no part misses a change", heard-update counts per step). Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription filter to miss or over-notify.
+
+Cases: menu "no part misses a change"; "the trigger drops aria-controls once an animated close unmounts the content"; listbox items select on the highlight × 6 (select, combobox, autocomplete, command, trigger menu, listbox); listbox items hear only the options they change × 8 (select, select with multiple, data items by index, data list scroll, combobox, autocomplete, command, trigger menu); roving items × 5 (tabs, radio, toolbar, toolbar disabled, timeline); toggles × 2; accordion; grid cells.
+
+## combobox.test.ts (13)
+All 13 are PORTED in upstream/combobox_test.dart. The fork wrote 8. I added 5: "a canceled clear keeps the value and its label in the input", "Escape after deleting the text brings the value back with the reason escape-key", "Escape after clearing keeps the value cleared", "resolving after the list closed and reopened leaves it open", and "with multiple, text typed while it was pending stays".
+
+## combobox-chip-role.test.ts (1)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| a chip is a group named by its label | GAP-RENDERER | Jaspr combobox.dart renders the chip with `role=group` and `aria-label` = label, but no browser test asserts it |
+
+## combobox-chips-field-name.test.ts (3)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| inside a Field, the chips toolbar takes the name the field's label gives the input | COVERED | jaspr/combobox_browser_test.dart 'chip toolbars follow field label changes and preserve an authored name' (inherited labelledBy) |
+| a name the author gave the chips toolbar stays | COVERED | Same test (`chipsLabelledBy`) |
+| an aria-label the author gave the chips toolbar stays its name | COVERED | Same test (`chipsLabel`, no labelledby) |
+
+## combobox-composition.test.ts (6)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| composing text follows the input but doesn't filter until it ends | COVERED | core/combobox_test.dart 'query callbacks report composition while options and highlight retain the committed filter'; jaspr 'composition holds local suggestions and Hangul filters immediately' |
+| an input after the composition ends reports the text once | PORTED | upstream/combobox-composition_test.dart |
+| text typed after a filter keeps filtering from it while composing | PORTED | Same file |
+| composing over a selected value's label keeps the items, not the empty list's | GAP | Ported but skipped. Dart shows emptyItems whenever the filter text is empty, and core/combobox_test.dart 'recent suggestions change independently …' asserts that. |
+| an Android keyboard composing each word filters as it's typed | COVERED | core/combobox_test.dart same test (`deferListComposition('word', android: true)`) |
+| Hangul composing each syllable filters as it's typed | COVERED | jaspr 'composition holds local suggestions and Hangul filters immediately'; core `deferListComposition` Hangul checks |
+
+## combobox-enter-closed.test.ts (3)
+All 3 are PORTED in upstream/combobox-enter-closed_test.dart. `handleKey`'s return value stands in for defaultPrevented.
+
+## combobox-focus-out.test.ts (2)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| focus moved elsewhere by code closes the list with focus-out | COVERED | jaspr/combobox_browser_test.dart focus-out test (reasons `[focusOut]`); flutter/combobox_test.dart 'popup header focus stays inside and a focus-out close can be vetoed' |
+| canceling a focus-out close keeps the list open | COVERED | Same tests (veto keeps `isOpen`) |
+
+## combobox-highlight.test.ts (11)
+All 11 are PORTED in upstream/combobox-highlight_test.dart. The fork wrote 5. I added the 4 `"always"`/`"selected"` cases, "items appended while open leave a highlight the user moved", and "results that keep the first match's item still move the highlight to the new first match".
+
+## combobox-native-label.test.ts (2)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| a click on a native label for the input leaves the list closed | COVERED | jaspr/combobox_browser_test.dart 'native labels leave the Combobox closed while direct editor clicks open it' |
+| a click on the input inside a native label still opens the list | COVERED | Same test (nested label) |
+
+## autocomplete.test.ts (15)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| Enter with nothing highlighted closes the suggestions as a commit of the text | PORTED | upstream/autocomplete_test.dart. The fork added `SuggestionReason.inputCommit`. |
+| the text is the value, and typing filters and opens the suggestions | PORTED | Same file |
+| inline completion fills in the first match, keeps the typed case and selects the rest | COVERED | core/combobox_test.dart 'inline edits retain the typed prefix for search and select the suffix' |
+| deleting never completes again | COVERED | Same test (`insertionAtEnd: false`) |
+| disabled suggestions are never completed | COVERED | Same test (disabled 'Cannot' is skipped) |
+| Enter with nothing highlighted submits the text | PORTED | Same file |
+| Enter on a highlighted suggestion fills it in without submitting | PORTED | Same file |
+| with submitOnSelect, choosing a suggestion submits it | COVERED | core/combobox_test.dart 'recent options, ranked filtering, bounded navigation and submit on choice' |
+| a pick says which suggestion it was, though two share a label | PORTED | After a lib fix: `QueryChange.item` |
+| a value from outside also becomes what filters | PORTED | Same file |
+| a value that onValueChange puts in place of the typed one is what filters | GAP | Ported but skipped. An uncontrolled `setQuery` inside onQueryChange is refused by ChangeRequest instead of replacing the typed text. |
+| items that drop the highlighted suggestion clear the highlight in the same change | PORTED | Same file |
+| Escape takes an inline completion back out | PORTED | Same file |
+| ArrowRight accepts an inline completion, so Escape keeps it | COVERED | core 'inline edits retain the typed prefix…' (ArrowRight then Escape keeps 'café') |
+| a canceled change keeps the text | PORTED | Same file |
+
+## command.test.ts (28) and create-listbox.test.ts (12)
+The command fork completed these. Its full tables are in `choice-command.md`, in the same folder.
+
+- **command:** 25 PORTED, 1 COVERED, 1 N/A (development console warning) and 1 GAP-RENDERER (Jaspr command item click doesn't call preventDefault for a disabled or pending item).
+- **create-listbox:** 12 GAP. There is no reusable `createListbox` behavior for custom primitives (primitive.dart, not owned).
+
+## listbox.test.ts (44)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| strings pass through, objects use value or id, and itemToValue wins | COVERED | core/select_test.dart 'object adapters preserve original items and consecutive groups keep keyboard order' (`SelectCollection.itemToValue`). Untyped item shapes are JS-only. |
+| contains and startsWith ignore case and accents | PORTED | upstream/listbox_test.dart |
+| keywords match too | COVERED | core/combobox_test.dart 'select and suggestions search option keywords without replacing their labels' |
+| false keeps everything, and a function decides for itself | PORTED | |
+| groups keep only matching items, and drop when empty | PORTED | |
+| separators stay only between kept entries | GAP | Dart option data has no separator entries |
+| a separator whose entries after it were all filtered out goes too | GAP | Same as above |
+| flattening keeps order and each item's group | COVERED | core/select_test.dart 'object adapters preserve original items and consecutive groups keep keyboard order' |
+| a list whose items all unmounted counts none, even when nothing filters | PORTED | |
+| moves through every item, disabled ones included, and wraps, without skipDisabled | GAP | Dart controllers always skip disabled options. There is no non-skipping mode (the engine option that belongs with the create-listbox gap). |
+| stops at the ends without loop | PORTED | |
+| with skipDisabled, steps pass over disabled items | PORTED | |
+| with skipDisabled, a step from a disabled item counts from where it sits | GAP | The highlight never rests on a disabled option in Dart. Engine-level behavior. |
+| with skipDisabled and no loop, a step past the end from a disabled item stays on it | GAP | Same as above |
+| with skipDisabled and nothing enabled, steps land nowhere | PORTED | |
+| with skipDisabled, the last enabled item counts as the end of the page | PORTED | After a lib fix (see lib changes) |
+| a page step wraps in a list shorter than the page | PORTED | |
+| typeahead skips disabled items | PORTED | |
+| typeahead from a disabled item finds the next match after it | GAP | Same as "a step from a disabled item" |
+| moves only through items that match the query | PORTED | |
+| labels come from data without anything mounted | N/A | Dart labels always come from option data. There is no mounted-item registry or `labelOf`. |
+| a remembered item made again with the same label keeps its new value | N/A | Upstream engine label cache (`remember`) has no Dart counterpart |
+| a remembered item's new label or keywords reach the filter | N/A | Same (`labelsVersion`) |
+| 10,000 items: moving and filtering stay well under a frame | PORTED | |
+| a select opens, chooses an item and closes with reasons | PORTED | |
+| a multiple select toggles values and stays open | PORTED | |
+| disabled items can't be chosen, and a form reset returns to the default | PORTED | |
+| the label of a value outside the items comes from itemToLabel | GAP | SelectController throws for an initial value outside its options |
+| a combobox filters by its text and puts the label in it when an item is chosen | PORTED | |
+| a controlled value shows its label as the options land, and onQueryChange still hears it | PORTED | After a lib fix (see lib changes) |
+| a value and items that change together show the label from the new items | PORTED | After the same lib fix |
+| a multiple combobox empties its text after each choice and respects maxSelected | PORTED | |
+| allowCustomValue keeps typed text as the value when the list closes | PORTED | |
+| the create option hides on an exact match and respects minLength | PORTED | |
+| a select's open() resolves with how the list closed | GAP | SelectController and SuggestionsController have no awaitable open session (`Future<PopupResult>`). PopupReason has no item-press reason. |
+| a pending open() resolves with reason unmount when the select leaves the page | GAP | Same as above |
+| an aborted signal closes a combobox with reason imperative | GAP | No `PopupOpenSignal` support on Select or Combobox |
+| an already aborted signal never opens a combobox | GAP | Same as above |
+| a refused open resolves at once with the reason it asked with | GAP | Same as above |
+| results and details are typed by the component's reasons | N/A | TypeScript type-level assertion |
+| change details carry a source | PORTED | |
+| waits for typing to pause and lands only the latest answer | PORTED | |
+| reports loading while typing pauses, before the load starts | PORTED | |
+| keeps the last items while loading, reports errors, and loads more pages | PORTED | |
+
+## listbox-keyboard.test.ts (14)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| listStep × 6 (arrows; Cmd+arrow; PageDown/PageUp; Ctrl+N/P on Apple only; Ctrl+N with another modifier and N alone; Home/End/other) | PORTED | upstream/listbox-keyboard_test.dart against `listInputStep` |
+| select: Ctrl+N and Ctrl+P move the highlight on Apple platforms | GAP-RENDERER | Jaspr select.dart returns early on ctrl/meta keys, and SelectController doesn't use `listInputStep` |
+| select: Ctrl+N moves nothing on other platforms | GAP-RENDERER | The early return makes it hold, but no browser test checks it |
+| select: Cmd with an arrow highlights the last or first item | GAP-RENDERER | Same as the first select case |
+| select: typing still searches by first letters | COVERED | core/select_test.dart typeahead (`single.type('n', …)`) |
+| combobox × 4 (Ctrl+N/P on Apple; nothing on other platforms; Ctrl+N opens closed; Cmd+arrow) | PORTED | upstream/listbox-keyboard_test.dart |
+
+## listbox-range.test.ts (12)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| 11 cases: keys between both directions; keys not in list; replacing range; additive keeps base order; extending again shrinks; skips unselectable; toggle add/remove; toggle all on/off; toggle all keeps unselectable; toggle all with nothing selectable; same keys only in same order | PORTED | upstream/listbox-range_test.dart, through ListboxController (`setAnchor`, Shift press, `matchesValue`) and SelectController select-all |
+| a range from an anchor that can't be chosen starts after it | GAP | `ListboxController` ranges index only enabled options, so a disabled anchor can't be set or used |
+
+## listbox-root.test.ts (18)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| the root is a listbox that says how it selects | GAP-RENDERER | The core root state exposes `multiple`/`horizontal`, but no browser test asserts role, aria-multiselectable or aria-orientation |
+| options say whether they're selected, as true or false | COVERED | core/listbox_primitive_test.dart 'a listbox registers items, selects by press and key, and types ahead'; jaspr/listbox_primitive_browser_test.dart 'an authored listbox roves focus, selects, submits and resets' |
+| before options bind, the selected one claims the only tab stop | COVERED | core/listbox_primitive_test.dart same test (root `active` 'b' from defaultValue) |
+| before options bind, with nothing selected, the first enabled one claims the tab stop | PORTED | upstream/listbox-root_test.dart |
+| data items know their tab stop at once | PORTED | |
+| a disabled listbox has no tab stop | GAP-RENDERER | Untested in Jaspr |
+| selection follows focus in a single list, and waits for a press with several | PORTED | |
+| a press chooses the option | PORTED | |
+| pressing the selected option keeps it, unless the listbox is deselectable | PORTED | |
+| a disabled option can't be chosen | PORTED | |
+| presses without modifiers toggle with multiple, whatever the activation | PORTED | After a lib fix (listbox.dart) |
+| a read-only listbox doesn't change | PORTED | |
+| a canceled change keeps the value | PORTED | |
+| the controller sets, clears and selects every enabled item | PORTED | |
+| a form reset returns to the default value | PORTED | |
+| object values are identified by itemToValue and keep their identity | COVERED | core/select_test.dart 'object adapters preserve original items…' (`byValue` identity) |
+| a data option that holds only its key is matched by its data value | N/A | Web Component string-key items with `isItemEqualToValue` object equality |
+| the hidden input submits the selected keys | COVERED | core/listbox_primitive_test.dart 'a multiple listbox toggles and resets for its form'; jaspr 'an authored listbox roves focus, selects, submits and resets' |
+
+## listbox-rows.test.ts (12)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| show instead of the items while the query is empty, and the items once it isn't | COVERED | core/combobox_test.dart 'select and suggestions search option keywords without replacing their labels' (emptyItems vs search) |
+| labels come from both, whatever shows | N/A | Upstream engine `labelOf` |
+| a combobox shows them while its input is empty, not while it shows the chosen label | GAP | Ported but skipped. Same divergence as the combobox-composition case. |
+| select all × 3 (selects matching then clears; covers only matches and keeps other selections; indeterminate and maxSelected-disabled) | PORTED | upstream/listbox-rows_test.dart |
+| joins with commas without maxLabels, and counts the rest… | PORTED | `selectValueLabel` |
+| chips that fit × 3 | PORTED | `comboboxChipsThatFit` |
+| asks once per page, never while loading, and again after a failure | PORTED | `SelectController.syncStatus`/`loadMore` |
+| the highlight reaching the last item asks for more | PORTED | After a lib fix (combobox.dart `move`) |
+
+## listbox-virtual-focus.test.ts (5)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| the list is the tab stop, and its options aren't | GAP-RENDERER | No browser test asserts the tab stops |
+| the pointer moves the highlight, but not onto a disabled option | GAP-RENDERER | The core refusal of disabled options is ported in highlight-from-code. The pointer path is untested. |
+| keys move the highlight while focus stays on the list | GAP-RENDERER | jaspr/listbox_browser_test.dart 'initial and keyboard reveal…' drives End/Home with virtualFocus, but doesn't assert activeElement == root or that Enter selects |
+| leaving the list drops the highlight | GAP-RENDERER | Untested |
+| without it, focus moves onto the options | COVERED | jaspr/listbox_primitive_browser_test.dart 'an authored listbox roves focus, selects, submits and resets' |
+
+## async-options-* (7)
+| File (cases) | Class | Citation / reason |
+| --- | --- | --- |
+| async-options-composing (1) | PORTED | upstream/async-options-composing_test.dart |
+| async-options-empty-result (1) | PORTED | upstream/async-options-empty-result_test.dart. Dart loaders are typed, so an empty page stands in for null. |
+| async-options-failed-page (2) | PORTED | upstream/async-options-failed-page_test.dart |
+| async-options-min-length (3) | PORTED | upstream/async-options-min-length_test.dart |
+
+## filter-rank (3), match (12), text-match-window (1)
+| File (cases) | Class | Citation / reason |
+| --- | --- | --- |
+| filter-rank (3) | PORTED | upstream/filter-rank_test.dart |
+| match (12) | PORTED | upstream/match_test.dart. `setMatchLocale` maps to `Intl.withLocale`. The "Pear removed" string is the renderer default, checked by jaspr/flutter combobox removal-announcement tests. |
+| text-match-window: text matching works with a global window that has no events | N/A | React Native global `window` stub. Dart matching doesn't touch browser globals. |
+
+## composition-highlight.test.ts (3)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| a select's search that commits a composition highlights a match the committed text shows | COVERED | core/combobox_test.dart 'query callbacks report composition while options and highlight retain the committed filter' (SelectController) |
+| a command with its text and value controlled asks for a highlight only for committed text | COVERED | core/command_test.dart 'controlled search requests its ranked highlight before the owner echoes' |
+| a select with emptyItems keeps them while composing from an empty search | PORTED | upstream/composition-highlight_test.dart |
+
+## highlight-from-code.test.ts (5)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| a combobox highlights an item from code once its list is open | PORTED | upstream/highlight-from-code_test.dart |
+| a combobox highlights only the items its query shows, and no action | PORTED | Same file. The "create row is not reported as highlighted" half is not ported. |
+| an autocomplete highlights a suggestion from code once it's open | PORTED | Same file |
+| a listbox highlights an option from code, or gives it the tab stop while focus is outside | PORTED | Controller half only. The DOM tab-stop/focus half is GAP-RENDERER (untested). |
+| a listbox called from a control that just took focus gives the option the tab stop | GAP-RENDERER | Focus-timing behavior; no Jaspr test |
+
+## list-named-by-field.test.ts (6 = 3 views × 2)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| combobox/autocomplete/command list takes its field's aria-label | GAP-RENDERER ×3 | The built-in Jaspr list copies the component `label` (same as the field), but doesn't follow an authored field `aria-label`. No browser test checks it. |
+| combobox/autocomplete/command list takes the ids that name its field | GAP-RENDERER ×3 | The Jaspr list never takes the field's `aria-labelledby` (combobox.dart sets only `aria-label`; command.dart the same) |
+
+## list-reveal.test.ts (8)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| scrollToShow: keeps the span its padding away from the edge it scrolls toward | GAP-RENDERER | jaspr list_option_reveal.dart implements the padding, but no test asserts padding offsets |
+| scrollToShow: leaves a span already inside the padding where it is | COVERED | jaspr/choice_popup_browser_test.dart 'Select reveals highlighted rows in its own viewport' (scrollTop unchanged for a visible row) |
+| scrollToShow: doesn't scroll past the start to clear the padding of the first span | COVERED | jaspr/listbox_browser_test.dart 'initial and keyboard reveal stay inside the list' (`scroll-padding:4px`; Home → offset 0) |
+| scrollToShow: is unchanged without padding | GAP-RENDERER | No exact-offset test |
+| revealInList: keeps an option clear of the scroll padding at both ends | GAP-RENDERER | Same as above |
+| revealInList: stops at the end of the list for the last option | COVERED | jaspr/listbox_browser_test.dart same test (End → last row inside the list) |
+| revealInList: reads padding of auto as none | GAP-RENDERER | Implemented (`tryParse` → 0), untested |
+| reveals an option inside a scaled ancestor | GAP-RENDERER | Implemented (offsetHeight/rect scale), untested |
+
+## virtualizer-find.test.ts (16)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| a match scrolls the list to the row, marks it found, then moves its stand-in into the row | PORTED (core) | upstream/virtualizer-find_test.dart, after a lib fix (centered reveal, 9960). Moving the stand-in into the row is GAP-RENDERER. |
+| pressing in the list ends the found row and puts its stand-in back | PORTED (core) | `clearFound`. Jaspr calls it on pointerdown/keydown, untested. |
+| stand-ins sit before and after the rows in row order, and rendered rows have none | GAP-RENDERER | Jaspr SdkVirtualList appends every stand-in after the rendered rows, so find-in-page order isn't row order |
+| the order holds through small scrolls both ways and a run of matches | GAP-RENDERER | Same as above |
+| without the option, connect adds no layers, and nothing loads | GAP-RENDERER | Implemented (no `findable` means no stand-ins), untested |
+| refresh keeps the stand-ins and changes only the text that changed… | GAP-RENDERER | No refresh/text-diff contract or test |
+| disconnecting removes the layers | N/A | Imperative connect/disconnect. Jaspr stand-ins are component children and leave with the list. |
+| findableText slots × 9 (plain text until load; text once in page; match moves text into slots; ref re-run keeps text; refresh with/without layers; after disconnect; filtering past end; scroll-away gives text back; without layers plain text) | GAP-RENDERER | Dart has no `findableText` slot API to move matched text between stand-ins and row slots |
+
+## item-icon.test.ts (21 = 9 parts × 2 + 3)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| toggle-icon hidden / mirror | COVERED ×2 | jaspr/primitive_browser_test.dart toggle icon test (`aria-hidden`, `data-mirror`, scale); jaspr/toggle_primitive_server_test.dart |
+| tabs-tab-icon hidden / mirror | COVERED ×2 | jaspr/selection_browser_test.dart (tab icon `aria-hidden`, scale -1 1) |
+| navigation-menu-link-icon hidden / mirror | COVERED ×2 | jaspr/navigation_menu_browser_test.dart (link icon `aria-hidden`, scale -1 1) |
+| menu-item-icon, select-item-icon hidden / mirror | GAP ×4 | menu_primitive.dart and select_primitive.dart have no item-icon slot |
+| combobox, autocomplete, command, trigger-menu item-icon hidden / mirror | GAP ×8 | The item-icon slot view is only `(active)` (or `(selected)`). There is no aria-hidden/mirror contract and no `data-slot` naming in the renderer. |
+| a select's value icon is present once the selected item's icon is known | GAP | No value-icon slot or icon registry |
+| a combobox shows no value icon while several items are selected | GAP | Same as above |
+| an icon stays known after its item leaves, as what `keep` leaves | GAP | Same as above |
+
+## group-labels.test.ts (12 = 4 lists × 2 + 4)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| listbox/select/combobox/trigger-menu group without a label has no aria-labelledby | GAP ×4 | The typed primitive group slots (listbox_, select_, combobox_, trigger_menu_primitive.dart) always return `labelledBy`, whether or not a label is mounted. Built-in Jaspr Select/Combobox render only labelled groups. |
+| listbox/select/combobox/trigger-menu group named by its label while the label is in the page | GAP ×4 | Same as above. There is no label-presence tracking. |
+| a label bound again before its old cleanup keeps its group named | GAP | Same as above (needs bind refcounting) |
+| menu groups and radio groups are named only by a label in the page | GAP | menu_primitive.dart has the same unconditional `labelledBy`. Built-in Jaspr menu groups are covered by jaspr/menu_browser_test.dart (unlabelled group has no aria-labelledby), but radio groups aren't. |
+| a menu radio group whose name has a space is named by one id | GAP | menu_primitive.dart builds `'$id-group-$group'` with the raw name |
+| labels that bind together change the state once | GAP | No label binding |
+
+## trigger-match.test.ts (41)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| matches %j as %s × 12 | PORTED | upstream/trigger-match_test.dart |
+| doesn't match %j × 7 | PORTED | Same file |
+| 13 other findTriggerMatch cases | PORTED | Same file. The offset case is adapted: Dart reads the whole text, so the offset is the caret position. |
+| isValidQuery and isAtBoundary × 4 | PORTED | Behavioral, through `findTriggerMatch` (Dart has no separate helpers) |
+| mapDismissed: typing at its end or inside grows it | PORTED | Behavioral, through TriggerMenuController |
+| mapDismissed: deleting or replacing the trigger clears it | PORTED | Same as above |
+| mapDismissed: an edit before shifts it | GAP | trigger_menu.dart (not owned) keeps the dismissed match only while its start is unchanged. An edit before the trigger re-opens the dismissed menu once the caret returns (verified with a probe). |
+| mapDismissed: an edit after it leaves it | GAP | Same file. Leaving the match forgets the dismissal, so removing the trailing edit re-opens (verified). |
+| mapDismissed: random edits never leave a range that ends before its trigger | GAP | No dismissed-range mapping exists |
+
+## selection-anchor (1), controlled-lists (2), value-selection (4)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| setAnchor starts the next range where focus is, keeping the selection | PORTED | upstream/selection-anchor_test.dart, after a lib addition (`ListboxController.setAnchor`/`anchor`) |
+| controlled-lists × 2 | PORTED | upstream/controlled_lists_test.dart. Depends on the fork's select_primitive.dart in-place list comparison. |
+| value-selection: pushed / spliced / reordered × 3 | PORTED | upstream/value_selection_test.dart |
+| value-selection: an object pushed into the selected list matches its item through isItemEqualToValue | N/A | Dart selection values are string keys from `itemToValue`. There is no object-equality comparator. |
+
+## Counts
+
+| Classification | Count |
+| --- | --- |
+| PORTED | 208 |
+| COVERED | 38 |
+| N/A | 35 |
+| GAP (core/model) | 62 |
+| GAP-RENDERER | 43 |
+| **Total** | **386** (40 upstream files) |
+
+These were tallied per file from the tables above. Two ported-but-skipped tests count as GAP, not PORTED. Partially ported cases count as PORTED, with the remainder noted.
+
+## Lib changes
+
+All changes are in owned files. The core `dart test` passes except `test/upstream/number_input_test.dart`, which belongs to another family. Core `dart analyze` is clean and Jaspr `dart analyze` is clean. The full `flutter test` run in ui_sdk_flutter failed one test: button_test.dart 'a scoped agent awaits button actions and cannot press a pending button'. It passes when run alone (5/5). The run happened under parallel load from other agents, and the test doesn't touch choice lists. The Flutter combobox, listbox, select and virtual list tests pass.
+
+- `lib/src/virtualizer.dart`: `reveal()` centers the match (`VirtualAlign.center`), as upstream does. This edit had been reverted externally once and was re-applied.
+- `lib/src/listbox.dart`:
+  - Added `anchor` and `setAnchor()` (selection-anchor, listbox-range).
+  - Presses in a multiple list toggle whatever the activation (listbox-root). Before, automatic multiple presses replaced the selection.
+- `lib/src/list_composition.dart`: `QueryChange.item` reports the chosen suggestion (autocomplete pick with shared labels).
+- `lib/src/combobox.dart`:
+  - Autocomplete `choose` passes the option as `QueryChange.item`.
+  - An owner `syncValue` or an item replacement that puts a new label in the editor reports `onQueryChange(label, imperative)` (`_showValueLabel`).
+  - `move()` asks for the next page when the highlight reaches the last row.
+  - Edits by the killed combobox fork are kept and verified by the suite: `SuggestionReason.inputCommit`; `unreachable()`, so a maxSelected-blocked row stays reachable; owner-held values before their items arrive in controlled mode.
+- `lib/src/command.dart` (command fork): typing reports the best-match highlight through `onValueChange`.
+- `lib/src/select_primitive.dart` (killed select fork, verified complete):
+  - An items list edited in place is detected by comparing its options.
+  - The trigger handles Tab (closes with focusOut) and printable keys (typeahead).
+
+## GAP list
+
+### Core and model (files I don't own, or deliberate divergences)
+1. `ValueChange` (controller.dart) carries no renderer event or index (select "controller hands its event"; command index).
+2. Select and Combobox have no awaitable open session or `PopupOpenSignal`, and PopupReason has no item-press reason (5 listbox.test cases).
+3. Combobox/Autocomplete show `emptyItems` while the editor shows the chosen label or composes over it. An existing core test asserts this, so I left it as is (2 skipped ports).
+4. An uncontrolled Autocomplete `setQuery` inside onQueryChange is refused instead of replacing the typed text (1 skipped port).
+5. There is no `createListbox` reusable behavior for custom primitives (12 create-listbox cases, plus the engine modes: non-skipping disabled navigation and a highlight resting on a disabled option, 4 listbox.test cases).
+6. Option data has no separator entries (2).
+7. SelectController refuses an initial value outside its options (no itemToLabel fallback) (1).
+8. A ListboxController range can't start from a disabled anchor (1).
+9. Typed primitive group slots always set `labelledBy` with no label-presence tracking, and menu radio-group ids keep spaces: listbox_, select_, combobox_, trigger_menu_, menu_primitive.dart (12).
+10. Item icons: no item-icon slot in the menu/select primitives, no hidden/mirror contract on the other item-icon slots, and no value-icon slot or icon registry (15).
+11. Select primitive trigger has no label-presence-driven labelledBy (3 select-label).
+12. TriggerMenuController doesn't map a dismissed range through edits before or after it (trigger_menu.dart) (3).
+
+### GAP-RENDERER (Jaspr behavior missing or untested)
+13. Naming the list from an authored trigger or field: select-list-name ×6, list-named-by-field ×6.
+14. Jaspr Select ignores Ctrl/Meta keys: no Apple Ctrl+N/P and no Cmd+Arrow edges (3).
+15. No `data-modality` keyboard marker on Select content (1).
+16. Find-in-page: stand-ins aren't in row order, there's no findableText slot API, and stand-ins aren't moved into the matched row (13, plus the stand-in half of 2 ported cases).
+17. Untested renderer details: chip `role=group` name; list-reveal padding, exact offsets, auto padding and scaled ancestor (5); listbox root role and orientation, disabled tab stop, virtual-focus tab stop, pointer, focus retention and leaving (6); listbox focus-timing tab stop (1); command click preventDefault on disabled or pending items (1).

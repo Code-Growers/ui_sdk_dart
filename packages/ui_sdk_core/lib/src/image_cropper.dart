@@ -212,8 +212,9 @@ class ImageCropperController with ControllerNotifications {
         sh = rotation % 180 == 0 ? height : width;
     final rw = w.round().clamp(1, sw), rh = h.round().clamp(1, sh);
     return (
-      x: x.clamp(0, math.max(0, sw - w)).round(),
-      y: y.clamp(0, math.max(0, sh - h)).round(),
+      // Clamp against the rounded size, so a rounded crop stays inside.
+      x: x.clamp(0, math.max(0, sw - rw)).round(),
+      y: y.clamp(0, math.max(0, sh - rh)).round(),
       width: rw,
       height: rh,
       rotation: rotation,
@@ -699,13 +700,22 @@ class ImageCropperController with ControllerNotifications {
       throw ArgumentError.value(next.rotation);
     final sw = next.rotation % 180 == 0 ? width : height,
         sh = next.rotation % 180 == 0 ? height : width;
-    final (w, h) = _size(
-      next.width.toDouble(),
+    // An off-ratio crop takes the shorter side at the ratio. A crop within a
+    // pixel of the ratio keeps its size, so setting a rounded crop back
+    // changes nothing.
+    final ratio = aspect;
+    final onRatio =
+        ratio == null || (next.width / ratio - next.height).abs() <= 1;
+    var (w, h) = _size(
+      onRatio
+          ? next.width.toDouble()
+          : math.min(next.width.toDouble(), next.height * ratio),
       next.height.toDouble(),
       sw,
       sh,
-      aspect,
+      ratio,
     );
+    if (ratio != null && onRatio && w == next.width) h = next.height.toDouble();
     return _rect(
       next.x.toDouble(),
       next.y.toDouble(),

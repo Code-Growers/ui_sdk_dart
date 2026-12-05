@@ -82,6 +82,10 @@ class NavigationMenuController with ControllerNotifications {
   final void Function(ValueChange<String?, NavigationReason>)? onChange;
   NavigationMenuController? _parent;
   String? _value, previous, focusTarget;
+
+  /// The item an arrow key asked to enter while its open awaited a
+  /// controlled value; focus moves into its panel once that value arrives.
+  String? _entering;
   String? get value => _value;
   int focusRequest = 0;
   Timer? _timer;
@@ -98,8 +102,24 @@ class NavigationMenuController with ControllerNotifications {
     previous = _value;
     _value = id;
     item(previous)?.submenu?.setValue(null);
-    notifyListeners();
+    final entering = _entering;
+    _entering = null;
+    if (id != null && id == entering) {
+      _enter(id);
+    } else {
+      notifyListeners();
+    }
   });
+
+  void _enter(String id) {
+    final opened = item(id)!;
+    if (opened.links.isNotEmpty) {
+      focus(opened.links.first.id);
+    } else {
+      opened.submenu?.focus();
+      notifyListeners();
+    }
+  }
 
   String? motion(String id) {
     if (previous == null || value == null) return null;
@@ -116,6 +136,7 @@ class NavigationMenuController with ControllerNotifications {
     NavigationReason reason = NavigationReason.imperative,
   }) {
     cancelHover();
+    _entering = null;
     if (id == value || id != null && !_panel(id)) return false;
     return _request.run(
       () {
@@ -130,6 +151,7 @@ class NavigationMenuController with ControllerNotifications {
   }
 
   void focus([String? id]) {
+    _entering = null;
     id ??= value ?? items.where((i) => !i.disabled).firstOrNull?.id;
     if (id == null) return;
     focusTarget = id;
@@ -193,6 +215,8 @@ class NavigationMenuController with ControllerNotifications {
         } else {
           opened.submenu?.focus();
         }
+      } else {
+        _entering = id;
       }
       return true;
     }

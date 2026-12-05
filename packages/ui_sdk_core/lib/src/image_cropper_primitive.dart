@@ -149,7 +149,9 @@ class ImageCropperApi {
           old.minWidth != options.minWidth ||
           old.minHeight != options.minHeight ||
           old.maxZoom != options.maxZoom ||
-          old.disabled != options.disabled) {
+          old.disabled != options.disabled ||
+          // A default crop given before the first image loads still starts it.
+          old.defaultCrop != options.defaultCrop && _controller.crop == null) {
         _use(_build(keep: old != null && old.src == options.src));
       } else if (options.crop case final crop? when crop != _controller.crop) {
         _controller.sync(crop);

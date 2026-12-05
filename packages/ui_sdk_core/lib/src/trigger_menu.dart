@@ -15,6 +15,9 @@ enum TriggerBoundary { start, line, word, anywhere }
 
 enum TriggerMenuReason {
   input,
+
+  /// The caret left the match in an external editor.
+  caretMove,
   selection,
   escape,
   outside,
@@ -236,6 +239,9 @@ class TriggerMenuController with ControllerNotifications {
           allowOpen:
               event == EditorChange.userInput ||
               event == EditorChange.compositionEnd,
+          reason: event == EditorChange.selection
+              ? TriggerMenuReason.caretMove
+              : TriggerMenuReason.input,
         );
       });
     } else {

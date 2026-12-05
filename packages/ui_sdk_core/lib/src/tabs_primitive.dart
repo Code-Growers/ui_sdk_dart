@@ -111,6 +111,19 @@ class TabsApi {
     SdkTabsOptions? previous;
     void Function()? detach;
     void sync() {
+      final now = value, from = _seen;
+      _seen = now;
+      // A change from outside select, like an arrow key or a supplied
+      // controller, is handled as select would handle it.
+      if (now != from && !_selecting && from != null) {
+        if (currentChangeSource == ChangeSource.agent) {
+          if (from != _agentOn) _kept.add(from);
+          _agentOn = now;
+        } else {
+          _kept.remove(from);
+          _agentOn = null;
+        }
+      }
       if (!_context.setState(value)) _context.notifyListeners();
     }
 
@@ -146,7 +159,23 @@ class TabsApi {
           _syncTabs(keep: options.value ?? selected);
         }
       } else if (supplied == null) {
-        if (options.value case final value?) controller.syncSelection(value);
+        if (options.value case final next?) {
+          final left = value;
+          if (next != left) {
+            // Any value but the one an agent asked for is the app's or a
+            // person's, so the panel it leaves is no longer kept.
+            if (next != _agentOn) {
+              if (left != null) _kept.remove(left);
+              _agentOn = null;
+            }
+            _selecting = true;
+            try {
+              controller.syncSelection(next);
+            } finally {
+              _selecting = false;
+            }
+          }
+        }
       }
       sync();
     }
@@ -156,6 +185,7 @@ class TabsApi {
     _context.onDispose(() {
       detach?.call();
       _items.clear();
+      _kept.clear();
       _order = null;
       _focus = null;
       _label = null;
@@ -169,6 +199,15 @@ class TabsApi {
   /// Whether the controller holds the rendered tabs yet.
   bool _synced = false;
   final _items = <String, bool>{};
+
+  /// Panels an agent's change left. They stay present, so what a person
+  /// typed there survives until a person leaves the tab.
+  final _kept = <String>{};
+  String? _agentOn, _seen;
+  bool _selecting = false;
+
+  /// The panels an agent's change left, which stay present.
+  Iterable<String> get kept => List.unmodifiable(_kept);
   Iterable<String> Function()? _order;
   void Function(String value)? _focus;
   String? Function(String value)? _label;
@@ -247,7 +286,31 @@ class TabsApi {
   }) {
     if (!_context.mounted) return false;
     _syncTabs();
-    return controller.select(next, reason: reason);
+    final from = value;
+    final leaves = from != null && from != next;
+    final agent = currentChangeSource == ChangeSource.agent;
+    final was = _agentOn;
+    // Kept before the change, so the panel is never absent in between.
+    final keeps = leaves && agent && from != was && _kept.add(from);
+    _agentOn = agent ? next : null;
+    bool accepted;
+    _selecting = true;
+    try {
+      accepted = controller.select(next, reason: reason);
+    } finally {
+      _selecting = false;
+    }
+    _seen = value;
+    if (!accepted) {
+      _agentOn = was;
+      if (keeps) {
+        _kept.remove(from);
+        _context.notifyListeners();
+      }
+      return false;
+    }
+    if (leaves && !agent) _kept.remove(from);
+    return true;
   }
 
   /// Puts the rendered tabs into the controller and repairs its selection.
@@ -375,7 +438,11 @@ class TabsApi {
         props.hiddenUntilFound ?? _context.options.hiddenUntilFound;
     return (
       selected: selected,
-      present: selected || props.keepMounted || untilFound,
+      present:
+          selected ||
+          props.keepMounted ||
+          untilFound ||
+          _kept.contains(props.value),
       hiddenUntilFound: untilFound,
       id: panelId(props.value),
       labelledBy: tabId(props.value),

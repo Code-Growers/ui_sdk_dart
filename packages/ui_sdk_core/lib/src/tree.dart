@@ -135,7 +135,7 @@ class TreeController with ControllerNotifications {
     if (!controlledExpansion &&
         current != null &&
         _items.containsKey(current)) {
-      _expanded.addAll(_ancestors(current));
+      _expanded = _ordered({..._expanded, ..._ancestors(current)});
     }
     _current = current;
     _active = _items.containsKey(current)
@@ -1118,10 +1118,16 @@ class TreeController with ControllerNotifications {
     focus(target);
     onHighlight?.call(target, visible.indexOf(target));
     if (inactive) return true;
-    if (mode == TreeMode.multiple &&
+    // Only vertical moves extend a range or stay put with Shift. Stepping in,
+    // stepping out and typeahead follow focus with automatic activation.
+    final vertical =
+        key == 'ArrowUp' || key == 'ArrowDown' || key == 'Home' || key == 'End';
+    final follows = mode == TreeMode.single && automatic && !modifier;
+    if (vertical &&
+            mode == TreeMode.multiple &&
             shift &&
             (!(key == 'Home' || key == 'End') || modifier) ||
-        mode == TreeMode.single && automatic && !modifier && !shift) {
+        follows && (!vertical || !shift)) {
       _select(
         target,
         shift: shift,

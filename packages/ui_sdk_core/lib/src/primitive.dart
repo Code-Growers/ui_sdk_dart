@@ -300,6 +300,12 @@ class PrimitiveContext<O, S> with ControllerNotifications {
   }
 }
 
+/// Snapshots name components the way upstream's agent does: in kebab case.
+String _observedComponentName(String name) => name.replaceAllMapped(
+  RegExp('[A-Z]'),
+  (match) => '-${match[0]!.toLowerCase()}',
+);
+
 class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
   PrimitiveInstance._(
     this.definition,
@@ -421,7 +427,7 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
     _offLimits = offLimits;
     _confirmation = confirm;
     context._control = registry?.attach(
-      definition.name,
+      _observedComponentName(definition.name),
       resolvePosition: currentPosition,
       resolveSections: currentSections,
       resolveRow: currentRow,

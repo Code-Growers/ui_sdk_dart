@@ -336,6 +336,101 @@ _Channels _toXyz(SdkColorSpace space, _Channels v) {
   }
 }
 
+const _rgbFamily = {
+  SdkColorSpace.srgb,
+  SdkColorSpace.hsl,
+  SdkColorSpace.hsv,
+  SdkColorSpace.hwb,
+};
+
+// Upstream's conversion graph within the sRGB family: HSL and HSV hang off
+// sRGB and HWB off HSV, so these conversions never pass through XYZ.
+double _familyHue(_Channels rgb, double max, double delta) {
+  if (delta < 1e-7) return double.nan;
+  final [r, g, b] = rgb;
+  final hue = max == r
+      ? 60 * ((g - b) / delta + (g < b ? 6 : 0))
+      : max == g
+      ? 60 * ((b - r) / delta + 2)
+      : 60 * ((r - g) / delta + 4);
+  return ((hue % 360) + 360) % 360;
+}
+
+_Channels _srgbToHsv(_Channels rgb) {
+  final max = rgb.reduce(math.max), delta = max - rgb.reduce(math.min);
+  final hue = _familyHue(rgb, max, delta);
+  return [hue, hue.isNaN || max == 0 ? 0 : delta / max * 100, max * 100];
+}
+
+_Channels _hsvToSrgb(_Channels v) {
+  final s = v[1] / 100, value = v[2] / 100;
+  double channel(double n) {
+    final k = (n + v[0] / 60) % 6;
+    return value - value * s * math.max(0, math.min(math.min(k, 4 - k), 1));
+  }
+
+  return [channel(5), channel(3), channel(1)];
+}
+
+_Channels _hwbToHsv(_Channels v) {
+  final total = v[1] + v[2];
+  if (total >= 100) return [v[0], 0, v[1] / total * 100];
+  final value = 100 - v[2];
+  return [v[0], value == 0 ? 0 : (1 - v[1] / value) * 100, value];
+}
+
+_Channels _hsvToHwb(_Channels v) => [
+  v[0],
+  (100 - v[1]) * (v[2] / 100),
+  100 - v[2],
+];
+
+_Channels _srgbToHsl(_Channels rgb) {
+  final max = rgb.reduce(math.max), min = rgb.reduce(math.min);
+  final l = (max + min) / 2;
+  var hue = _familyHue(rgb, max, max - min);
+  var s = hue.isNaN || l == 0 || l == 1 ? 0.0 : (max - l) / math.min(l, 1 - l);
+  if (s < 0) {
+    hue += 180;
+    s = -s;
+  }
+  return [((hue % 360) + 360) % 360, s * 100, l * 100];
+}
+
+_Channels _hslToSrgb(_Channels v) {
+  final s = v[1] / 100, l = v[2] / 100;
+  double channel(double n) {
+    final k = (n + v[0] / 30) % 12;
+    return l -
+        s *
+            math.min(l, 1 - l) *
+            math.max(-1, math.min(math.min(k - 3, 9 - k), 1));
+  }
+
+  return [channel(0), channel(8), channel(4)];
+}
+
+_Channels _familyConvert(SdkColorSpace from, SdkColorSpace to, _Channels v) {
+  if (from == SdkColorSpace.hwb && to == SdkColorSpace.hsv) {
+    return _hwbToHsv(v);
+  }
+  if (from == SdkColorSpace.hsv && to == SdkColorSpace.hwb) {
+    return _hsvToHwb(v);
+  }
+  final rgb = switch (from) {
+    SdkColorSpace.hsl => _hslToSrgb(v),
+    SdkColorSpace.hsv => _hsvToSrgb(v),
+    SdkColorSpace.hwb => _hsvToSrgb(_hwbToHsv(v)),
+    _ => v,
+  };
+  return switch (to) {
+    SdkColorSpace.hsl => _srgbToHsl(rgb),
+    SdkColorSpace.hsv => _srgbToHsv(rgb),
+    SdkColorSpace.hwb => _hsvToHwb(_srgbToHsv(rgb)),
+    _ => rgb,
+  };
+}
+
 _Channels _fromXyz(SdkColorSpace space, _Channels v) {
   switch (space) {
     case SdkColorSpace.xyzD65:
@@ -392,7 +487,11 @@ class SdkColor {
   _Channels get _numbers => coords.map((v) => v ?? 0.0).toList();
   SdkColor convert(SdkColorSpace target) {
     if (target == space) return this;
-    final result = _fromXyz(target, _toXyz(space, _numbers));
+    // The sRGB family converts within itself, as upstream's conversion graph
+    // does, so no round trip through XYZ adds drift (red keeps hue 0).
+    final result = _rgbFamily.contains(space) && _rgbFamily.contains(target)
+        ? _familyConvert(space, target, _numbers)
+        : _fromXyz(target, _toXyz(space, _numbers));
     return SdkColor(target, result.map((n) => n.isNaN ? null : n), alpha);
   }
 
@@ -632,7 +731,7 @@ class SdkColor {
     double? read(String text, int i) {
       if (text == 'none') return null;
       final token = RegExp(
-        r'^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(%|deg|rad|grad|turn)?$',
+        r'^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)(%|deg|rad|grad|turn)?$',
       ).firstMatch(text);
       if (token == null) throw const FormatException();
       final n = double.parse(token[1]!), unit = token[2] ?? '';

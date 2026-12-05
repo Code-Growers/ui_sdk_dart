@@ -51,6 +51,14 @@ sealed class HoverPopupController<P> extends PopoverController<P, String> {
     super.onPayloadChange,
   }) : super(openOnHover: true);
   final bool disabled;
+
+  /// A disabled popup ignores its triggers but still obeys its controller.
+  bool refusesOpening(PopupReason reason) =>
+      disabled &&
+      (reason == PopupReason.triggerHover ||
+          reason == PopupReason.triggerFocus ||
+          reason == PopupReason.triggerPress ||
+          reason == PopupReason.shortcut);
   Timer? _pending;
   bool _focus = false, _hover = false;
   Duration get focusDelay => delay;
@@ -146,7 +154,7 @@ sealed class HoverPopupController<P> extends PopoverController<P, String> {
   }) {
     if (signal?.cancelled == true)
       return PopupResult.cancelledOpening<String>();
-    if (disabled) return null;
+    if (refusesOpening(reason)) return null;
     return super.open(
       payload: payload,
       anchor: anchor,
@@ -232,7 +240,8 @@ class TooltipController<P> extends HoverPopupController<P> {
   }) {
     if (signal?.cancelled == true)
       return PopupResult.cancelledOpening<String>();
-    if (disabled || !isOpen && !group._dismissOther(this, reason)) return null;
+    if (refusesOpening(reason) || !isOpen && !group._dismissOther(this, reason))
+      return null;
     return super.open(
       payload: payload,
       anchor: anchor,

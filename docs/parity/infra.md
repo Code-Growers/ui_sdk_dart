@@ -1,0 +1,1378 @@
+# Parity audit: agent observation and primitive infrastructure
+
+Upstream: core tests (packages/core/test) at the revision pinned in UPSTREAM.md.
+
+Classes: COVERED (existing Dart test, cited), PORTED (new passing test in packages/ui_sdk_core/test/upstream/), N/A (no Dart counterpart), GAP (missing or different behavior), GAP-RENDERER (DOM behavior without a Jaspr/Flutter test). "partial" in a citation means the cited test checks the core of the behavior but not every assertion of the upstream case.
+
+`debug.test.ts` does not exist upstream at the pinned revision (listed in the brief; nothing to classify).
+
+## Counts
+
+Total cases: 836
+
+| Class | Count |
+| --- | --- |
+| COVERED | 196 |
+| PORTED | 65 |
+| N/A | 214 |
+| GAP | 266 |
+| GAP-RENDERER | 95 |
+
+| Upstream file | Cases | COVERED | PORTED | N/A | GAP | GAP-RENDERER |
+| --- | --- | --- | --- | --- | --- | --- |
+| agent | 220 | 47 | 52 | 28 | 73 | 20 |
+| agent-changed-nothing | 8 | 3 | 0 | 1 | 4 | 0 |
+| agent-command-run | 2 | 1 | 0 | 0 | 1 | 0 |
+| agent-field-errors | 1 | 0 | 0 | 0 | 1 | 0 |
+| agent-file-input | 3 | 0 | 0 | 1 | 2 | 0 |
+| agent-hidden-items | 5 | 4 | 0 | 0 | 0 | 1 |
+| agent-late-take | 1 | 0 | 0 | 0 | 1 | 0 |
+| agent-later | 1 | 1 | 0 | 0 | 0 | 0 |
+| agent-look-open | 5 | 0 | 0 | 0 | 4 | 1 |
+| agent-marks | 35 | 13 | 0 | 10 | 10 | 2 |
+| agent-security | 7 | 4 | 0 | 1 | 0 | 2 |
+| agent-server | 1 | 1 | 0 | 0 | 0 | 0 |
+| agent-sheet-label | 2 | 0 | 0 | 0 | 0 | 2 |
+| agent-sweep | 1 | 1 | 0 | 0 | 0 | 0 |
+| agent-toggle-value | 2 | 0 | 0 | 0 | 2 | 0 |
+| agent-trigger-order | 1 | 1 | 0 | 0 | 0 | 0 |
+| observe | 16 | 9 | 0 | 4 | 3 | 0 |
+| accessible-name | 13 | 5 | 0 | 1 | 0 | 7 |
+| name-check-hidden | 2 | 0 | 0 | 2 | 0 | 0 |
+| slot-role-messages | 1 | 0 | 0 | 1 | 0 | 0 |
+| slot-roles | 10 | 1 | 0 | 8 | 0 | 1 |
+| slot-types | 1 | 0 | 0 | 1 | 0 | 0 |
+| part | 5 | 1 | 2 | 2 | 0 | 0 |
+| part-keys | 6 | 0 | 2 | 4 | 0 | 0 |
+| part-props-types | 1 | 0 | 0 | 1 | 0 | 0 |
+| part-shortcut | 3 | 0 | 0 | 0 | 3 | 0 |
+| primitive-direct | 5 | 0 | 0 | 4 | 0 | 1 |
+| primitive-features | 4 | 0 | 0 | 1 | 3 | 0 |
+| primitive-props | 9 | 0 | 2 | 7 | 0 | 0 |
+| store | 21 | 0 | 1 | 20 | 0 | 0 |
+| store-fanout | 5 | 0 | 0 | 5 | 0 | 0 |
+| store-order | 4 | 3 | 1 | 0 | 0 | 0 |
+| storage | 9 | 0 | 0 | 0 | 9 | 0 |
+| storage-script | 7 | 0 | 0 | 0 | 7 | 0 |
+| storage-server | 3 | 0 | 0 | 3 | 0 | 0 |
+| server-kept-work | 5 | 1 | 0 | 4 | 0 | 0 |
+| server-references | 7 | 2 | 0 | 0 | 0 | 5 |
+| server-references-everywhere | 2 | 0 | 0 | 0 | 0 | 2 |
+| debug-production | 1 | 0 | 0 | 1 | 0 | 0 |
+| dev | 11 | 0 | 0 | 11 | 0 | 0 |
+| dev-events | 2 | 0 | 0 | 2 | 0 | 0 |
+| production | 2 | 0 | 0 | 2 | 0 | 0 |
+| testing-kit | 24 | 0 | 2 | 8 | 14 | 0 |
+| testing-settle | 1 | 0 | 0 | 0 | 1 | 0 |
+| leaks | 1 | 1 | 0 | 0 | 0 | 0 |
+| destroy | 5 | 0 | 2 | 3 | 0 | 0 |
+| follow-after-destroy | 1 | 0 | 1 | 0 | 0 | 0 |
+| after-mount | 1 | 0 | 0 | 1 | 0 | 0 |
+| asleep | 5 | 0 | 0 | 5 | 0 | 0 |
+| building-blocks | 30 | 9 | 0 | 2 | 9 | 10 |
+| canvas-blocks | 36 | 19 | 0 | 2 | 11 | 4 |
+| editor-blocks | 37 | 16 | 0 | 1 | 11 | 9 |
+| experiment-blocks | 17 | 5 | 0 | 2 | 8 | 2 |
+| rebuilt-blocks | 46 | 17 | 0 | 0 | 23 | 6 |
+| unchanged-render | 1 | 0 | 0 | 1 | 0 | 0 |
+| write-from-script | 1 | 0 | 0 | 0 | 0 | 1 |
+| web-css-has | 1 | 0 | 0 | 1 | 0 | 0 |
+| color-scheme | 20 | 0 | 0 | 0 | 20 | 0 |
+| color-scheme-server | 5 | 0 | 0 | 5 | 0 | 0 |
+| preference | 11 | 0 | 0 | 0 | 11 | 0 |
+| viewport | 19 | 9 | 0 | 0 | 0 | 10 |
+| author-ids | 23 | 0 | 0 | 21 | 0 | 2 |
+| second-copy-ids | 2 | 0 | 0 | 2 | 0 | 0 |
+| release-attrs | 13 | 0 | 0 | 13 | 0 | 0 |
+| restore-guards | 10 | 0 | 0 | 0 | 10 | 0 |
+| restore-late-items | 11 | 0 | 0 | 0 | 11 | 0 |
+| first-write | 4 | 0 | 0 | 4 | 0 | 0 |
+| change-callbacks | 5 | 4 | 0 | 0 | 1 | 0 |
+| action-source | 6 | 4 | 0 | 0 | 1 | 1 |
+| disabled-everywhere | 3 | 3 | 0 | 0 | 0 | 0 |
+| hidden-guard | 3 | 0 | 0 | 3 | 0 | 0 |
+| controller-swap | 10 | 3 | 0 | 7 | 0 | 0 |
+| controller-writes | 13 | 3 | 0 | 0 | 10 | 0 |
+| order | 9 | 4 | 0 | 4 | 0 | 1 |
+| indicator-template-list | 1 | 1 | 0 | 0 | 0 | 0 |
+| mount-announcements | 2 | 0 | 0 | 0 | 0 | 2 |
+| input-hints | 2 | 0 | 0 | 0 | 2 | 0 |
+| input-tracking | 2 | 0 | 0 | 1 | 0 | 1 |
+| style-ahead | 3 | 0 | 0 | 3 | 0 | 0 |
+| focus-from-surroundings | 2 | 0 | 0 | 0 | 0 | 2 |
+
+## Lib changes
+
+- `packages/ui_sdk_core/lib/src/primitive.dart`: an observed primitive now registers under the kebab-case form of its definition name (`date-picker`, `color-picker`, `trigger-menu`, `token-input`, `navigation-menu`, `file-input`, `image-cropper`, `date-input`, `time-input`), matching upstream snapshots and the Dart controller views that already used kebab case. Part ids still use the definition name.
+- `packages/ui_sdk_core/lib/src/observation.dart`:
+  - `query(text:)` names a control by whole words of its label, row, kind and ref (upstream `wordsOf`), so "save" no longer finds "Saved replies". Item matching inside a list is unchanged.
+  - A step ref matches whole words of a control's label even when it has no row ("name" finds "Display name", not "Username"). Before, word matching applied only with row text.
+  - `AgentStep.expect` on a value held as a one-entry list (single Select) compares against that entry and its item label.
+
+Tried and reverted: serializing `ObservationRegistry.act` (see agent line 1727 in the agent table).
+
+Verification after the changes: `dart test` in ui_sdk_core (all passing), `dart analyze` in ui_sdk_core and ui_sdk_jaspr (clean), `flutter test` in ui_sdk_flutter (500 passing). Jaspr browser tests were not run (per the rules). Jaspr `registry.query(text:)` callers in observation_browser_test.dart and selection_browser_test.dart were read: all use whole labels, so the whole-word change should not affect them, but this is unverified in a browser.
+
+## Ported test files
+
+- ui_sdk_core/test/upstream/agent_part1_test.dart (agent.test.ts, first half; fixed from the half-written WIP: DateTime month, `controller.selected`, typed allow callback; select and combobox cases use the same `ValueObservationBinding` the renderers use, because the typed select/combobox primitives expose no agent items)
+- ui_sdk_core/test/upstream/agent_part2_test.dart (agent.test.ts, second half)
+- ui_sdk_core/test/upstream/{destroy,follow_after_destroy,part,part_keys,primitive_props,store,store_order,testing_kit}_test.dart
+
+## GAP list (grouped)
+
+Fixes that need non-owned files:
+- Typed `selectPrimitive` and `comboboxPrimitive` define no `agentItems`, so a primitive-mounted Select or Combobox exposes no items to the registry. Labels do not resolve, `expect` by label fails, and `query(within:)` returns no items. Proposed fix (select_primitive.dart, combobox_primitive.dart): `agentItems: (_, api) => api.controller.formOptions.map((o) => o.agentItem)`. The same applies to the combobox options list. The renderer controller views already do this.
+- `SelectOption` refuses an empty value, so a disabled empty placeholder option cannot exist (agent 1518; select.dart).
+- Jaspr and Flutter `date_input.dart` controller views name components `timeInput`/`dateInput`. Upstream and the primitives now use `time-input`/`date-input` (renderer files).
+
+- Concurrent `act` calls are not serialized (agent 1727). Upstream queues them. Dart's Flutter button test relies on concurrent calls, so changing this needs a product decision and a renderer test update.
+
+Missing features (no Dart counterpart):
+- Automatic look behind closed tabs, sections, collapsibles and pagination: upstream `closed` query, wrong-guess listings, allow per look and put-back. Dart needs app-declared `AgentRevealPath`. Covers about 35 agent.test.ts cases and agent-look-open.
+- Press through popups: pressing a button inside a closed or open popup, near-miss word-prefix press matching, the "click" alias, and listing popover text in the snapshot.
+- Off-page entries, ref reuse for components that leave and return (500-label memory), the 100-entry snapshot cap, the "action-capable of two components on one field" tie-break, and the modal-covers refusal.
+- Per-option and per-row confirm marks (listbox, select, tree, combobox items). Field error text, readings (progress/meter) and toast regions are not observed. Checkbox and switch submit values are not in the snapshot.
+- Settle waits: a parent that takes a vetoed value "a moment later", and late takes before the next step.
+- act results carry no touched-field values. createCommit/on<Key>Commit helper. Text-to-number option coercion at the registry.
+- Storage (local/session/cookie), storage script, color scheme and preference primitives. Browser form-state restore (restore-guards, restore-late-items). Markup testing kit (press/keys/checkDirection/settle). Primitive "features". Part-level shortcut registration.
+- Building blocks: createSelection, createFocusRecovery, custom roving move, createConnect, createPreview, createLasso, createCellRange and cellsToText, nearestInDirection/spatialMove, bindLayer, createInlineEdit, createUndoStack. grid_focus.dart exists but has no test. Missing tests: prepend/scrollMargin in virtualizer, items identity, moveBy reason, owner edits during span drags.
+- controller-writes return values for select, combobox, autocomplete, listbox, input, OTP, token input, command, drawer snap point and date picker clear. Change to another key inside a change callback. Toast action source. Input hints (keyboard/autofill/enterKeyHint).
+
+GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details (title-only, labelledby whitespace, hidden labelledby target, icon alt/title, nested labels, block vs inline words), aria-hidden/inert/visibility:hidden exclusion, rendered-only list items, sheet-mode name retention, toast and toolbar press by text, date segment placeholder, number input name vs step button, table header rows, author-id references for field set and trigger menu, server references for unlabelled parts, viewport safe areas and scroll/focus measurement details, mount announcements after unmount, multi-touch second-finger handling, drag preview copies of radios/details, focus deferral to unbound roving items, and exit ending styles.
+
+## agent
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 70 | lists the components on the page with their label, state and actions | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent lists the components on the page with their label, state and actions |
+| 85 | a step changes the component, reports the source agent and returns what changed | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a step changes the component, reports the source agent and returns what changed |
+| 116 | a step whose value the option's kind doesn't take fails and changes nothing | GAP | Dart agent actions take untyped args and each primitive validates; no schema-kind check producing a step error at the registry |
+| 139 | a value its parent takes a moment later did take | GAP | No "parent takes it a moment later" settle: Dart act checks the write synchronously after the action returns |
+| 154 | a number option given text takes the number | GAP | No option-kind coercion of text to numbers at the registry (primitive-specific) |
+| 167 | the app can refuse a step in its change callback, since it knows the agent asked | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent the app can refuse a step in its change callback, since it knows the agent asked |
+| 194 | a set whose component unmounts in its change callback takes | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a set whose component unmounts in its change callback takes |
+| 220 | a set to the value a field already holds, or one it formats, takes | GAP-RENDERER | Formatted-value equality for an existing field value is renderer/field specific; no Dart test |
+| 237 | an empty field lists its placeholder, and a filled one doesn't | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: native and SDK text editors disclose empty placeholders and redact sensitive fields immediately |
+| 257 | an empty date field's segment dashes aren't its placeholder | GAP-RENDERER | Date input segment dashes vs placeholder not checked in Jaspr |
+| 282 | a step on what an open modal covers is refused, with what is open | GAP | Registry does not refuse steps on controls an open modal covers nor list what is open |
+| 297 | allow refuses an action before it runs | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent allow refuses an action before it runs |
+| 323 | a disabled component takes no actions, and a call says what it takes | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a disabled component takes no actions, and a call says what it takes |
+| 334 | a component inside a disabled fieldset takes no actions | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a component inside a disabled fieldset takes no actions |
+| 362 | a %s inside a disabled fieldset takes no actions | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a input inside a disabled fieldset takes no actions; ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a textarea inside a disabled fieldset takes no actions |
+| 392 | a read-only %s takes no actions, and a required one says so | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a read-only input takes no actions, and a required one says so; ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a read-only textarea takes no actions, and a required one says so |
+| 422 | a date picker whose input a disabled fieldset disables takes no actions | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a date picker whose input a disabled fieldset disables takes no actions |
+| 447 | a date picker whose keyed input a disabled fieldset disables takes no actions, as adapters bind it | COVERED | ui_sdk_core/test/date_input_primitive_test.dart / ui_sdk_jaspr/test/menu_browser_test.dart :: agent opening respects disabled fieldsets (fieldset gating of keyed inputs is Jaspr-specific; date-picker keyed input not separately tested -> partial) |
+| 471 | a number input at its max still takes actions, though its increment button is disabled | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a number input at its max still takes actions, though its increment button is disabled |
+| 491 | a number input takes its field's name, not the name of a step button before it | GAP-RENDERER | Number input name vs step button label: no Jaspr test |
+| 517 | a component that leaves the page stays in the snapshot as off the page, with the state it had | GAP | Detached controls leave the snapshot; Dart has no offPage entries |
+| 539 | a password field isn't kept once it leaves the page | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a password field isn't kept once it leaves the page |
+| 555 | a toast's action and close are pressed by their text, a link action too | GAP-RENDERER | Toast action/close press by text: no Jaspr/Flutter agent test |
+| 613 | a toolbar's buttons are pressed by their text | GAP-RENDERER | Toolbar buttons pressed by text: no agent test |
+| 638 | a password's value never reaches the agent, even while it's shown | COVERED | ui_sdk_core/test/text_input_primitive_test.dart :: a password toggles its visibility, hides on submit and stays secret; ui_sdk_jaspr/test/observation_browser_test.dart :: text editor history restores its native value and redacts a revealed password |
+| 670 | how a private field shows isn't redacted: a password's visible and a list's open | GAP | Redaction of open/visible keys: Dart redacts whole secret state; not checked that "visible"/"open" stay readable |
+| 718 | registerTools registers the three methods as WebMCP tools, and unregisters them | N/A | WebMCP registerTools (navigator.modelContext) has no Dart counterpart |
+| 806 | an expect step checks a value or its item's label, changes nothing, and stops the call when it differs | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent an expect step checks a value or its item's label, changes nothing, and stops the call when it differs |
+| 839 | setValue refuses an item a select doesn't have, and lists its items | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent setValue refuses an item a select doesn't have, and lists its items |
+| 858 | setValue names an item of a select whose values are numbers by its label | N/A | Dart select values are Strings; numeric item values do not exist |
+| 882 | setValue by a label sets that item's own value, not a disabled item's number that reads like it | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent setValue by a label sets that item's own value, not a disabled item's number that reads like it |
+| 903 | setValue by a label sets that item's own value when the values are objects | N/A | Dart select values are Strings; object item values do not exist |
+| 924 | setValue by a label refuses a disabled item of a select with its own keys | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent setValue by a label refuses a disabled item of a select with its own keys |
+| 964 | a combobox refuses a value that isn't in its list, unless it allows custom values | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a combobox refuses a value that isn't in its list, unless it allows custom values |
+| 1004 | a combobox takes an item it shows while its query is empty, by its value or its label | COVERED | ui_sdk_core/test/combobox_test.dart :: agent labels resolve before custom values and preserve retained option keys |
+| 1033 | a combobox or select whose data has no items refuses any value | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a combobox or select whose data has no items refuses any value |
+| 1064 | a combobox that renders its own items and shows none refuses a value, unless it allows custom values | GAP | Combobox rendering its own items with none shown: no Dart counterpart of rendered-only items for combobox |
+| 1094 | a combobox takes the value it holds, even one its list no longer has | COVERED | ui_sdk_core/test/combobox_test.dart :: agent labels resolve before custom values and preserve retained option keys (retained option keys) |
+| 1118 | setValue takes labels in a list of values, like a multiple combobox's | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent setValue takes labels in a list of values, like a multiple combobox's |
+| 1144 | setValue takes one value or label for a list, like a multiple combobox's | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent setValue takes one value or label for a list, like a multiple combobox's |
+| 1169 | setValue reads a token input's text as tokens, not as a list of one | COVERED | ui_sdk_core/test/agent_test.dart :: token edits validate whole values and preserve generated identity through undo |
+| 1191 | setValue refuses a disabled item, by its label or its value, as a person can't choose it | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent setValue refuses a disabled item, by its label or its value, as a person can't choose it |
+| 1216 | setValue compares object values by their contents, not as text | N/A | Object values do not exist in Dart lists (String keys) |
+| 1241 | setValue keys object values the way the select does, so other fields can't pass a disabled item | N/A | Object values do not exist in Dart lists (String keys) |
+| 1292 | setValue by an item's key or label sets the item's own object value in a select | N/A | Object values do not exist in Dart lists (String keys) |
+| 1313 | setValue by an item's key sets the item's own object value in a combobox | N/A | Object values do not exist in Dart lists (String keys) |
+| 1332 | setValue by keys and labels sets each item's own object value in a multiple listbox | N/A | Object values do not exist in Dart lists (String keys) |
+| 1358 | a list whose data holds object values lists each by its key, and setValue by that key sets the object | N/A | Object values do not exist in Dart lists (String keys) |
+| 1383 | an item's label puts a space between its blocks, as it reads on the page | GAP-RENDERER | Item label block spacing from DOM text: no Jaspr test |
+| 1412 | setValue refuses a disabled option that renders only while its select is open | GAP-RENDERER | Disabled option rendered only while open: Dart select items come from data; no rendered-only items test |
+| 1489 | setValue refuses a list of values holding a disabled option that renders only while open | GAP-RENDERER | Same as above for a list of values |
+| 1499 | an item enabled after a failed step can be chosen, since disabled items are read anew each step | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent an item enabled after a failed step can be chosen, since disabled items are read anew each step |
+| 1518 | opening a select names no item, so a disabled empty placeholder doesn't stop it | GAP | Dart SelectOption refuses an empty value ("Expected unique, nonempty option values"), so an empty disabled placeholder item cannot exist (select.dart, not owned) |
+| 1543 | opening a dialog with a payload opens it once, since a payload names no item | COVERED | ui_sdk_core/test/dialog_primitive_test.dart :: triggers open the content, close parts run actions, agents toggle it |
+| 1561 | setValue refuses a disabled object-valued option named by its label | N/A | Object values do not exist in Dart lists |
+| 1589 | setValue takes text that matches a disabled suggestion in an autocomplete, as a person can type it | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent setValue takes text that matches a disabled suggestion in an autocomplete, as a person can type it |
+| 1607 | setValue takes an item's label ignoring accents and case | COVERED | ui_sdk_core/test/radio_group_primitive_test.dart :: agents choose radios by value or visible label; ported accent/case naming in upstream/agent_part2_test.dart |
+| 1621 | a label two items share is refused, with their values | COVERED | ui_sdk_core/test/agent_test.dart :: duplicate labels, off-limits entries and unmount during confirmation |
+| 1635 | a name two closed sections share is refused, with the sections, and opening one first finds it | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 1686 | act finishes in a hidden tab, where the browser runs no frames | N/A | Browser hidden-tab frame throttling; Dart act awaits futures, no frame wait |
+| 1702 | registerTools warns when a tool name is taken, and not when the page turns WebMCP off | N/A | WebMCP registerTools |
+| 1727 | acts run one at a time, so one can't answer the confirm another waits on | GAP | Dart act calls run concurrently. Serializing them in observation.dart was tried and reverted, because the established Dart contract in ui_sdk_flutter/test/button_test.dart :: a scoped agent awaits button actions and cannot press a pending button expects a second act to see the pending button as unavailable immediately; the queued call hung that test. Resolving it needs a product decision and a renderer test change |
+| 1751 | a tree's items reach inside collapsed branches, and come from paths too | COVERED | ui_sdk_core/test/tree_test.dart :: agent Tree writes resolve unique known labels even inside collapsed branches |
+| 1797 | a component whose elements are all hidden, like one in a closed dialog, isn't on the page | GAP-RENDERER | Component whose elements are all hidden leaves snapshot: Jaspr uses hidden() scope; no direct test of closed-dialog contents |
+| 1813 | a component in a popup that's animating out, like a menu after a choice, isn't on the page | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: private $kind reads current DOM privacy and item availability (panels animating out excluded per docs/upstream-review 9945702); partial |
+| 1831 | a component inside aria-hidden isn't on the page | GAP-RENDERER | aria-hidden ancestor exclusion: no Jaspr test |
+| 1846 | a reading, like a progress bar's value, is in the snapshot | GAP | Readings (progress/meter value) are not observed controls in Dart |
+| 1860 | a step without a ref or an action fails with a message the model can act on | N/A | N/A: JS call-shape validation/error-message text of the untyped agent.act({steps}) API; Dart AgentStep is typed |
+| 1879 | a call that isn't { steps } fails before anything runs, and says what act takes | N/A | N/A: JS call-shape validation/error-message text of the untyped agent.act({steps}) API; Dart AgentStep is typed |
+| 1912 | a step with a key it doesn't take, or args that aren't a list, fails before any step runs | N/A | N/A: JS call-shape validation/error-message text of the untyped agent.act({steps}) API; Dart AgentStep is typed |
+| 1977 | a number past a slider's range is refused, not clamped, and one off its steps fails the step | COVERED | ui_sdk_core/test/slider_primitive_test.dart :: a controlled vertical slider waits for its owner and agents set it (range refusal); partial |
+| 2004 | a range slider's numbers that moved fail the step too | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: JSON arrays update live slider thumbs and history restores them |
+| 2026 | a range slider refuses %s and keeps its thumbs | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: JSON arrays update live slider thumbs and history restores them |
+| 2051 | a private field a callback keeps as it is passes a right guess and a wrong one alike | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a private field a callback keeps as it is passes a right guess and a wrong one alike |
+| 2075 | a number field with only a max says so | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a number field with only a max says so |
+| 2092 | a number is text to a field that holds text | N/A | Dart AgentStep args are typed; a number for a text field is a Dart type error, not coercion |
+| 2105 | a file input takes no text, so a set fails and its value stays as it was | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a file input takes no text, so a set fails and its value stays as it was |
+| 2130 | a number is text to a list of text with nothing chosen, and a number to a list of numbers | N/A | Same: typed args, no number/text coercion |
+| 2157 | the bridge carries its tools, for an agent that finds it on the page | N/A | window bridge for page-discovered tools (JS global) |
+| 2170 | a reading inside data-agent-secret is redacted | GAP | Readings are not observed in Dart, so data-agent-secret reading redaction has no counterpart |
+| 2189 | a date picker takes a date without opening its calendar to look for an item | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a date picker takes a date without opening its calendar to look for an item |
+| 2206 | a date picker is named by its input's label, not by the month its calendar shows | GAP-RENDERER | Date picker named by its input label vs calendar month: no Jaspr test |
+| 2226 | a select keeps its trigger's name when its popup's search field mounts | GAP-RENDERER | Select keeps trigger name when search field mounts: no Jaspr test |
+| 2246 | a dialog without a title is named by its content's label, not by a button inside it | COVERED | ui_sdk_jaspr/test/popup_agent_browser_test.dart :: popover targets follow the live panel label and a unique trigger (dialog naming fallback per docs 12af339); partial |
+| 2269 | item labels read as text: spaces collapsed, and without a nested item's text | GAP-RENDERER | Item label whitespace collapse/nested item exclusion: no Jaspr test |
+| 2311 | a single tab doesn't name its tabs over the list's label | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: composites follow names on their own roots, including with one item |
+| 2335 | an item's label leaves out text a screen reader skips, like its check mark | GAP-RENDERER | Item labels excluding screen-reader-skipped text: no Jaspr test |
+| 2374 | a button whose text a screen reader skips is pressed by its name | COVERED | ui_sdk_jaspr/test/button_browser_test.dart :: agent activation uses the accessible name and the native submit path |
+| 2400 | a button with no text but what's off-limits isn't named by it | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: private label text never enters live agent control names |
+| 2420 | of two components on one field, the step goes to the one that takes its action | GAP | Registry refuses a ref matching two controls (ambiguous) instead of routing to the one that takes the action |
+| 2449 | a press waits for the button's action, and a failed action fails the step | COVERED | ui_sdk_flutter/test/button_test.dart :: a scoped agent awaits button actions and cannot press a pending button |
+| 2489 | a button rendered as a link lists press and takes it | GAP-RENDERER | Button rendered as a link: no agent test |
+| 2514 | a press takes a button's own text | COVERED | ui_sdk_jaspr/test/button_browser_test.dart :: agent activation uses the accessible name and the native submit path |
+| 2544 | a closed select's items come from its data, without opening it | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a closed select's items come from its data, without opening it |
+| 2605 | finds components by the words of their label, and lists with matching items under them | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent query finds components by the words of their label, and lists with matching items under them |
+| 2624 | kind keeps one kind of component, and a query needs something to look for | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent query kind keeps one kind of component, and a query needs something to look for |
+| 2644 | a long list's items stop at 50 and say how many more there were | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent query a long list's items stop at 50 and say how many more there were |
+| 2657 | from skips items, so a long list reads past its first 50 | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent query from skips items, so a long list reads past its first 50 |
+| 2688 | from needs within and a count of items to skip | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent query from needs within and a count of items to skip |
+| 2700 | a list with more items than a snapshot lists says how many it has | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent query a list with more items than a snapshot lists says how many it has |
+| 2725 | a long page's snapshot stops at 100, keeps what's open and ends with how many were left out | GAP | No 100-entry snapshot cap with a left-out count |
+| 2749 | presses the button a component is, and a button inside an open one | GAP | No press on a button inside an open component; Dart buttons are separate observed controls |
+| 2788 | a component on a row carries the row's text, so rows with the same controls differ | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: row text distinguishes native and SDK buttons with the same label |
+| 2798 | a row's text is whole on its first component and brief on the next, and a press with the row's name and a button's text is on that button | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: row text names SDK editors and custom primitives without including their contents (brief second-row text not checked: partial) |
+| 2832 | a table's header row adds no row text, so a header button is found by its label | GAP-RENDERER | Table header row text exclusion: no Jaspr test |
+| 2858 | an expect step checks a row's text and a checked state | GAP | expect step checks only state keys; no row-text expectation |
+| 2874 | a component that leaves and comes back, like a tab's, keeps its ref | COVERED | ui_sdk_flutter/test/primitive_test.dart :: snapshots follow keyed widgets as records move around a nested control (refs preserved); Jaspr remount ref reuse untested |
+| 2920 | twins with the same label that leave and come back keep their own refs, with no off-page copy left | GAP | No ref reuse for remounted twins/off-page copies in core |
+| 2947 | only the last 500 labels that left keep a ref for when they come back | GAP | No 500-label departed-ref memory |
+| 2982 | a row's text leaves out the component's own label | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: row text names SDK editors and custom primitives without including their contents |
+| 2991 | a component keeps its ref when its row's text changed before it left | GAP | No ref retention across leave/return keyed by row text |
+| 3020 | runs several steps in order, finds components by label or row text, and reports what they changed | COVERED | ui_sdk_core/test/agent_test.dart :: awaits an action before starting the next and stops on refusal |
+| 3057 | names a component by whole words of its label, so part of a word matches nothing | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: names a component by whole words of its label, so part of a word matches nothing |
+| 3073 | names a component ignoring accents and case | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act names a component ignoring accents and case |
+| 3097 | labels that differ only by an accent name both components, with their refs | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act labels that differ only by an accent name both components, with their refs |
+| 3116 | an exact label doesn't beat a row that holds the same words, since page text can be anyone's | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act an exact label doesn't beat a row that holds the same words, since page text can be anyone's |
+| 3144 | an open component whose label only holds the words doesn't beat the exact label | GAP | Exact label vs words-only match tie-break for open components not in core |
+| 3177 | a label that matches exactly still wins when nothing else holds its words | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act a label that matches exactly still wins when nothing else holds its words |
+| 3188 | stops at the first step that fails and says which | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act stops at the first step that fails and says which |
+| 3206 | a label that names two components is refused, with their refs | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act a label that names two components is refused, with their refs |
+| 3216 | a press by label on a Button that opens a tooltip and a menu presses the Button | GAP-RENDERER | Button that opens tooltip and menu: no test |
+| 3238 | the snapshot leaves out a closed tooltip whose trigger is a listed Button | GAP-RENDERER | Closed tooltip omitted while its trigger button is listed: no test |
+| 3264 | a press with the text of a button in the dialog a Button opens is on the dialog | GAP | Press with text of a button inside the dialog a Button opens: no counterpart |
+| 3290 | setValue takes an item's label as well as its value | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act setValue takes an item's label as well as its value |
+| 3313 | an accordion's open takes a section's label, and "dialog" names an alert dialog | COVERED | ui_sdk_core/test/accordion_primitive_test.dart :: observed custom items accept names and preserve disabled selections (alert dialog kind alias untested: partial) |
+| 3348 | a step finds a component inside a closed accordion section and opens it | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: a declared path reveals a closed section before applying an agent step (Dart needs an app-declared path) |
+| 3389 | a step's change commits once, like a drag that ended or text typed and left | COVERED | ui_sdk_core/test/observation_test.dart :: staged edits settle once, secrets are redacted, and detach stops reporting |
+| 3439 | a change that didn't take, or one code makes, commits nothing | COVERED | ui_sdk_core/test/observation_test.dart :: history respects vetoes, replays through the API and drops the redo branch |
+| 3463 | what a private field's commit throws reads redacted, and a public field's reads as it is | COVERED | ui_sdk_core/test/agent_test.dart :: committing a newly private control redacts the buffered previous value |
+| 3497 | only the component a step names commits, so a private one its callback mounts and changes commits nothing | GAP | Commit attribution limited to the named component not checked |
+| 3542 | a step that fails after it moved the value still commits where it landed | GAP | Commit on a failed step that already moved the value not checked |
+| 3558 | a slider given text takes the number in it | N/A | Typed args: slider takes a num, not text |
+| 3580 | a number field refuses text with grouped digits, which would read as the first group | COVERED | ui_sdk_core/test/number_input_test.dart (observed numeric field rejects nonnumeric values per docs 02a1369); partial |
+| 3599 | a select with a few items shows them | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act a select with a few items shows them |
+| 3682 | press opens a closed popup to press a button inside it | GAP | press does not open a closed popup to reach a button inside it |
+| 3702 | press takes a button whose words the text holds in order from its first, and refuses any other near miss | GAP | press near-miss word-prefix matching ("Mark paid" for "Mark as paid") not implemented |
+| 3735 | press with no text clicks a closed popup's trigger, which opens it | COVERED | ui_sdk_jaspr/test/popup_agent_browser_test.dart :: agent opener checks all attached dialog and popover triggers |
+| 3745 | press with no text opens a popup whose one trigger has a key, like a web component's id | N/A | Web Component id keyed trigger |
+| 3755 | a press on a disabled button fails, and closes the popup it opened | GAP | press-opened popup closing on failure: no press-through-popup |
+| 3770 | a press on an aria-disabled button fails, and closes the popup it opened | GAP | Same, aria-disabled |
+| 3785 | a press on a disabled button in a popup the person opened fails, and leaves it open | GAP | Same, person-opened popup |
+| 3800 | a press on a button a disabled fieldset disables fails | COVERED | ui_sdk_jaspr/test/menu_browser_test.dart :: agent opening respects disabled fieldsets and uses the enabled detached trigger; ui_sdk_flutter/test/toggle_group_test.dart :: fieldset blocks Toggle Group controller and observed presses until release |
+| 3813 | a press on a button disabled while its confirmation is pending fails, and closes the popup | COVERED | ui_sdk_jaspr/test/primitive_browser_test.dart :: individual Toggle observation checks the rendered button again after confirmation |
+| 3841 | a press allow refuses doesn't open the popup | GAP | press-through-popup absent |
+| 3857 | a press refused once its button shows closes the popup it opened | GAP | press-through-popup absent |
+| 3882 | a dialog shared by many triggers lists them, and a press opens it through the one it names | COVERED | ui_sdk_jaspr/test/popup_agent_browser_test.dart :: agent opener checks all attached dialog and popover triggers |
+| 3911 | a refused press returns once the dialog it opened has left the page | GAP | press-through-popup absent |
+| 3961 | query and a refused step's message read a closed popup without opening it | GAP | Closed popup contents not read by query |
+| 3976 | a click is a press, and so is a value that names a button on a component with only buttons | GAP | "click" alias and value-naming-a-button press not implemented |
+| 4024 | a list whose items show only while it's open is opened for a label only once allow lets the step | GAP-RENDERER | Rendered-only list items opened for a label: no test |
+| 4045 | query on a list whose items show only while it's open leaves it closed and says how act reaches them | GAP | No "how act reaches them" note on query |
+| 4058 | on a long page, act's values keep the fields it touched or changed, then others up to 100, and how many more | GAP | act result carries no touched-field values |
+| 4098 | is still running when the step ends | COVERED | ui_sdk_flutter/test/button_test.dart :: a scoped agent awaits button actions and cannot press a pending button |
+| 4107 | fails the step when it rejects before the step ends | COVERED | ui_sdk_core/test/agent_test.dart :: awaits an action before starting the next and stops on refusal |
+| 4152 | without one, the actions are the api's methods named like a change | N/A | Dart primitives declare agentActions explicitly; no reflection over api method names |
+| 4158 | its items show in the snapshot when none are on the page | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: a primitive's agent key its items show in the snapshot when none are on the page |
+| 4168 | the items its agent key gives show in the snapshot for any action | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: a primitive's agent key the items its agent key gives show in the snapshot for any action |
+| 4200 | an item on the page goes by the label its agent key gives, which act takes | COVERED | ui_sdk_core/test/primitive_test.dart / upstream/agent_part2_test.dart :: the items its agent key gives show in the snapshot for any action |
+| 4238 | its actions are the only ones an agent sees and takes | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: a primitive's agent key its actions are the only ones an agent sees and takes |
+| 4249 | a closed list refuses text that names none of its items | COVERED | ui_sdk_core/test/agent_test.dart :: scoped menu actions use item labels and await the selected action; partial |
+| 4266 | an action with no option in the schema takes its arguments unchecked | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: a primitive's agent key an action with no option in the schema takes its arguments unchecked |
+| 4276 | an input in a group with a clear button is one input, and clears by its label | GAP-RENDERER | Input group with clear button as one input: no agent test |
+| 4310 | shown hides it from the agent while it returns false | GAP | No per-component shown() predicate option (Dart uses hidden scope) |
+| 4321 | a separator on the page is never listed, since it has nothing to read or change | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: a primitive's agent key a separator on the page is never listed, since it has nothing to read or change |
+| 4332 | a toast region is listed only while it holds a toast | GAP | Toast region not observed |
+| 4349 | names where the app writes a component, from the nearest stamped element | N/A | Source-location stamping by JS bundler plugins |
+| 4368 | reads Svelte's element locations | N/A | Svelte |
+| 4385 | names where the app uses a Svelte component with no element of its own around it | N/A | Svelte |
+| 4409 | skips the Svelte adapter's own files for the app's | N/A | Svelte |
+| 4432 | leaves it out when nothing says where | N/A | Source-location stamping |
+| 4617 | a step finds its component on another tab, selects the tab and says what came with it | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4640 | a step finds its component in a closed section of another tab | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4652 | a name with its tab or section in front and no > finds the component there | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: rendered roots qualify text fields, controller views and custom primitives in repeated sections (section > name form); no-">" form untested |
+| 4677 | snapshot ends by naming the closed tabs and sections, which act reaches | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4695 | snapshot has no closed entry on a page with nothing closed | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4703 | a name two sections behind a tab share is refused, and the page goes back | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4714 | a section before the name picks between look-alikes, by the words it shares with where each is | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: named sections distinguish duplicate native and SDK controls |
+| 4736 | a place that only half fits is refused, with what each closed place holds | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4749 | a wrong guess says what the closed tabs and sections hold, so the steps after it can be fixed with it | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4773 | a closed query reads what the other tabs and closed sections hold, and goes back | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4810 | a closed query asks allow before each look, and a browser agent's asks registerTools' allow too | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4855 | a closed query whose look nobody answers says so and leaves the page as it was | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4873 | a wrong guess still fails as a step when the look for what is closed isn't answered | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 4890 | a browser agent's call that is cancelled or throws gets an error it can read | N/A | Browser-agent cancellation/AbortSignal error text |
+| 4934 | a set with no value, or a call with no steps, fails | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act behind a closed tab or section a set with no value, or a call with no steps, fails |
+| 4948 | look-alikes in two sections keep their own refs, and say their section | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act behind a closed tab or section look-alikes in two sections keep their own refs, and say their section |
+| 4980 | a row whose text holds a place and a name doesn't take the step for them | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act behind a closed tab or section a row whose text holds a place and a name doesn't take the step for them |
+| 4999 | a step that names a tab or a section and gives no value means that one | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5026 | values keep a field its framework hasn't let go of yet | GAP | act result carries no field values |
+| 5048 | a section isn't named by a heading inside data-agent-hidden, and one that holds some names it with its other text | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: private label text never enters live agent control names; heading-in-hidden section naming partial |
+| 5080 | a component isn't named by text inside data-agent-hidden | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: private label text never enters live agent control names |
+| 5119 | what a field holds, or what hidden takes off the page, is never read as a name or as a row's text | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: row text names SDK editors and custom primitives without including their contents |
+| 5161 | a confirm mark on a part alone in its slot with a key of its own asks on every step, and shows in the snapshot | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act behind a closed tab or section a confirm mark on a part alone in its slot with a key of its own asks on every step, and shows in the snapshot |
+| 5185 | a field that was never shown isn't in a call's values, on a failed call either | GAP | act result carries no field values |
+| 5217 | a failed step says the steps before it stay done and what to send again | N/A | Error message prose; Dart returns AgentResult(status, completed) (completed count covered by core agent_test) |
+| 5239 | allow is asked before each tab or section opens to look, and a no keeps it closed | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5257 | a tab its parent selects a moment later is still looked behind | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5266 | a tab its parent selects a moment later is back before the next one opens | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5285 | a tab inside data-agent-confirm isn't opened to look, and a step on it needs a person | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5313 | a look that allow stops part way puts the tab back | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5329 | a disabled tab isn't opened to look | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5337 | sections open to look before tabs do, and tabs stay when a section has it | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5353 | a name the page has twice is refused without opening anything | COVERED | ui_sdk_core/test/agent_test.dart :: ambiguous reveal routes and private values do not run actions |
+| 5425 | a section and a collapsible inside data-agent-confirm aren't opened to look, and a step on one needs a person | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5454 | what a closed section still holds as it animates out isn't taken for the next one's | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5514 | a step finds its component on another page of a pagination and goes there | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5533 | a step finds its component in a closed collapsible and opens it | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: a declared path reveals a closed section before applying an agent step (declared path only) |
+| 5542 | a wrong guess says what the other pages and a closed collapsible hold, and the page goes back | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5553 | what one step's look found is not said again by a later step that looks nowhere | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5564 | a press that names a button and no component presses it in the popup that is open | GAP | press by button text with no component not implemented |
+| 5598 | an open popover says its own text beside its buttons, up to a limit | GAP | Open popover text summary not in snapshot |
+| 5622 | an open popover's text leaves out what a private field or region inside it says | GAP | Open popover text summary not in snapshot |
+| 5649 | a name the page lacks under an open modal says what is open over it, with its buttons | GAP | No modal-aware refusal message |
+| 5671 | a name can put a component around it first, by its label or its kind | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: rendered roots qualify text fields, controller views and custom primitives in repeated sections (by label); by kind untested |
+| 5708 | a cancelled call stops looking behind what is closed | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5727 | what a closing panel still holds counts as gone | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5739 | a listing of the whole page shows three rows of each closed place and counts the rest, and text finds them all | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5762 | a listing of one kind shows every row of a closed place | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5776 | two controls on one row count as one of a closed place's three rows | GAP | GAP: Dart has no automatic look behind closed tabs/sections/pages; only app-declared AgentRevealPath routes (observation.dart registerRevealPath) |
+| 5799 | a long list of what left the page stops at ten and counts the rest | GAP | No off-page list |
+
+## agent-changed-nothing
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 61 | a clear the app cancels fails, and the step after it doesn't run | COVERED | ui_sdk_core/test/agent_test.dart :: snapshots and scoped actions respect disabled state, redaction and veto (vetoed write refuses, later steps stop per "awaits an action before starting the next and stops on refusal") |
+| 81 | a clear of an empty field passes | GAP | No test that clear of an already empty field reports completed |
+| 89 | a clear of files the app cancels fails | GAP | No test of a vetoed file clear through the agent |
+| 109 | a close the app cancels fails, and a close of a closed popover passes | COVERED | ui_sdk_core/test/dialog_primitive_test.dart :: triggers open the content, close parts run actions, agents toggle it; vetoed close: GAP partial |
+| 129 | a close of a menubar with no menu open passes | COVERED | ui_sdk_core/test/menubar_primitive_test.dart :: a menubar switches open menus and lets agents open and close (closing with none open untested: partial) |
+| 140 | an increment the app turns down and makes itself a moment later passes | GAP | No settle wait for a parent that applies a vetoed increment later |
+| 161 | an increment at the max fails and says what the field holds | GAP | Increment at max reports refused but carries no "what the field holds" message (Dart status only) |
+| 177 | a private field's increment at the max says nothing | N/A | Message prose redaction; Dart AgentResult carries no message |
+
+## agent-command-run
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 12 | an agent runs a command by its label | COVERED | ui_sdk_jaspr/test/choice_popup_browser_test.dart :: an observed command runs only while its result is shown; ui_sdk_flutter/test/command_test.dart :: same |
+| 42 | a run names one command, so a list can't reach a marked one | GAP | Confirm marks on individual command items are not modelled; run with a list-wide target not checked |
+
+## agent-field-errors
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 12 | a field's errors reach the agent as their text | GAP | Field error text is not part of an observed control snapshot |
+
+## agent-file-input
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 19 | an agent removes one file by its name or its item's value | GAP | No Dart test of agent removing one file by name/value |
+| 36 | naming no file fails the step and lists the files | GAP | No Dart test |
+| 49 | a step's text isn't a file, so setValue and addFiles refuse it | N/A | Typed args: a String is not a file object in Dart |
+
+## agent-hidden-items
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 47 | a query doesn't list an item in a hidden part of the page | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: private $kind reads current DOM privacy and item availability |
+| 56 | a step doesn't reach an item in a hidden part of the page by its text | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: queries and pending actions follow privacy changes on the rendered ancestor |
+| 92 | setValue refuses a disabled option that is hidden %s | GAP-RENDERER | Disabled hidden option variants: no Jaspr test |
+| 131 | a step doesn't open a navigation menu item whose trigger is disabled | COVERED | ui_sdk_jaspr/test/navigation_menu_browser_test.dart :: agent navigation panels follow live trigger order, names and availability |
+| 141 | a step doesn't open an accordion section whose trigger is disabled | COVERED | ui_sdk_jaspr/test/primitive_browser_test.dart :: custom Accordion actions resolve live visible trigger labels and availability |
+
+## agent-late-take
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 32 | a step after a change its parent takes late waits for the page to render it | GAP | act does not wait for the page to render a late parent take before the next step |
+
+## agent-later
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 9 | an agent created later finds the components already on the page | COVERED | Dart ObservationRegistry is the page scope; controls attach on mount independent of when a reader queries (core agent_test.dart :: renderer positions preserve registration slots...) |
+
+## agent-look-open
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 48 | a component without an open state isn't opened to look | GAP | GAP: no automatic look behind closed lists/places; Dart uses app-declared AgentRevealPath |
+| 59 | a list that stays closed isn't waited on, and is asked once | GAP | GAP: no automatic look behind closed lists/places; Dart uses app-declared AgentRevealPath |
+| 70 | a multiple select whose items show only while open takes them by label | GAP-RENDERER | Rendered-only items of a multiple select: Dart items come from data |
+| 140 | looking at a closed list's items moves no focus${modal ? ", modal" : ""} | GAP | GAP: no automatic look behind closed lists/places; Dart uses app-declared AgentRevealPath |
+| 166 | looking at a closed list's items leaves focus on the page | GAP | GAP: no automatic look behind closed lists/places; Dart uses app-declared AgentRevealPath |
+
+## agent-marks
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 76 | without allow, a marked press fails, says what it does and leaves the click to the person | COVERED | ui_sdk_core/test/agent_test.dart :: confirmation expires and a late reply cannot run the action (confirmationRequired without allow) |
+| 96 | the snapshot says which component needs a person | COVERED | ui_sdk_core/test/upstream/agent_part2_test.dart :: a confirm mark on a part ... shows in the snapshot; AgentComponent.confirm |
+| 112 | with allow, a marked press waits for the answer and carries what it does | COVERED | ui_sdk_core/test/agent_test.dart :: a stage reads after confirmation and revert keeps newer changes |
+| 139 | a mark on a region covers every control inside it, for any action | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: marked native controls join observation and honor dynamic privacy and confirmation |
+| 156 | through WebMCP, a refusal by registerTools' allow isn't reported as the person's | N/A | N/A: WebMCP registerTools / AbortSignal call plumbing has no Dart counterpart |
+| 188 | through WebMCP, registerTools' allow answers for the person | N/A | N/A: WebMCP registerTools / AbortSignal call plumbing has no Dart counterpart |
+| 222 | through WebMCP, a call the browser cancels stops waiting and frees the next call | N/A | N/A: WebMCP registerTools / AbortSignal call plumbing has no Dart counterpart |
+| 269 | aborting act's signal ends a step waiting on allow, skips the rest and frees the next call | N/A | AbortSignal cancellation of act has no Dart counterpart (no cancel token on act) |
+| 301 | act with a signal that already aborted runs no step | N/A | AbortSignal |
+| 315 | aborting a call waiting for its turn settles it at once, and it never runs | N/A | AbortSignal |
+| 354 | a call cancelled while it waits for its turn rejects when its input can't be read | N/A | AbortSignal |
+| 381 | a step nobody answers fails after the timeout, aborts allow's signal and frees the next call | COVERED | ui_sdk_core/test/agent_test.dart :: confirmation expires and a late reply cannot run the action (confirmationTimeout) |
+| 430 | a listbox step that picks a marked option among others, or every option, needs a person | GAP | Per-option confirm marks on listbox items not modelled |
+| 450 | a listbox step that takes a marked option out, by setValue or clear, needs a person | GAP | Per-option marks not modelled |
+| 470 | replacing one marked option with another shows both warnings to allow | GAP | Per-option marks not modelled |
+| 498 | a tree's setChecked with a marked row needs a person, and refuses a disabled one | GAP | Per-row marks on tree not modelled |
+| 529 | a toggle group's step reads each toggle's own mark and disabled state | COVERED | ui_sdk_jaspr/test/primitive_browser_test.dart :: custom group observation reads live names and rechecks member availability after approval (disabled); per-toggle marks GAP |
+| 577 | a marked option that renders only while its select is open needs a person | GAP | Per-option marks not modelled |
+| 639 | a select with items data still reads the mark on an option that renders while it's open | GAP | Per-option marks not modelled |
+| 663 | a select whose values are numbers keeps an option's mark and disabled state when it's named by its label | N/A | Numeric values do not exist |
+| 696 | a combobox's empty-query suggestion still reads the mark on its option, with no items of its own | GAP | Per-option marks not modelled |
+| 760 | one a query hides isn't chosen, since its marks can't be read | GAP | Per-option marks not modelled |
+| 775 | a marked one that mounts after the list opens still needs a person | GAP | Per-option marks not modelled |
+| 790 | a mark the page adds asks again, and a field disabled meanwhile refuses the step | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: marked native controls join observation and honor dynamic privacy and confirmation; ui_sdk_jaspr/test/primitive_browser_test.dart :: individual Toggle observation checks the rendered button again after confirmation |
+| 826 | a component inside is left out of the snapshot, and a step that names it is told so | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: queries and pending actions follow privacy changes on the rendered ancestor |
+| 840 | its buttons can't be pressed, and its fields aren't kept after they leave | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: queries and pending actions follow privacy changes on the rendered ancestor (buttons); kept-after-leave N/A in Dart |
+| 853 | a hidden input is left out too, and isn't kept after it leaves | GAP-RENDERER | Hidden native input exclusion: no test |
+| 863 | the agent doesn't hear its changes, and the app's observe does | GAP | Registry.observe does not distinguish app observe from agent subscribe for hidden controls |
+| 888 | text inside a marked element doesn't reach the agent | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: private label text never enters live agent control names |
+| 906 | the agent sees a value is filled, never what it is, and can still type it | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: native and SDK text editors disclose empty placeholders and redact sensitive fields immediately |
+| 923 | a failed action's error stays out of the snapshot and the step | N/A | Error text from a failed action; Dart actions return bool |
+| 943 | a password field is secret whatever the case of its type | GAP-RENDERER | Password type case-insensitivity in native marked controls: no test |
+| 951 | observe redacts it too | COVERED | ui_sdk_core/test/observation_test.dart :: staged edits settle once, secrets are redacted, and detach stops reporting |
+| 971 | covers the controls in its shadow root | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: shadow roots resolve local labels and honor private host ancestry |
+| 990 | development warns about a misspelled mark, and not about an app's own data-agent attribute | N/A | N/A: development console warning (vitest console spy); Dart asserts types statically |
+
+## agent-security
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 64 | changes nothing for a step allow refused, whatever the action | COVERED | ui_sdk_core/test/agent_test.dart :: snapshots and scoped actions respect disabled state, redaction and veto; ported allow refusal in upstream/agent_part1_test.dart |
+| 92 | is out of an agent's reach inside data-agent-hidden | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: queries and pending actions follow privacy changes on the rendered ancestor |
+| 118 | takes nothing from an agent inside an inert region, like a person | GAP-RENDERER | inert region exclusion: no Jaspr test |
+| 145 | takes no method it inherits as an action | N/A | JS prototype inheritance of api methods; Dart actions are explicit maps |
+| 167 | never tells an agent a value it holds inside data-agent-secret | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: private $kind reads current DOM privacy and item availability |
+| 200 | the secret check held a value in every component that takes text or a number | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: native and SDK text editors disclose empty placeholders and redact sensitive fields immediately (text/number editors; not every component) |
+| 218 | a component hidden with visibility: hidden isn't on the page | GAP-RENDERER | visibility:hidden exclusion: no Jaspr test |
+
+## agent-server
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 8 | an agent on a server hears no components | COVERED | ui_sdk_jaspr/test/server_listener_test.dart :: server requests do not keep listeners on controllers shared between requests (Jaspr subscribes only in client render) |
+
+## agent-sheet-label
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 83 | an autocomplete open as a sheet keeps its field's name | GAP-RENDERER | Autocomplete sheet keeps field name: no test |
+| 95 | a combobox open as a sheet keeps its trigger's name over its search field | GAP-RENDERER | Combobox sheet keeps trigger name: no test |
+
+## agent-sweep
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 90 | no tool reads what is private, and no step or look changes what needs a person | COVERED | Aggregate sweep; Dart equivalents spread over ui_sdk_jaspr/test/observation_browser_test.dart privacy tests and core agent_test.dart redaction/confirmation tests; no single sweep test (partial) |
+
+## agent-toggle-value
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 28 | a switch or checkbox lists no value when it submits the default | GAP | Checkbox/switch snapshot value key for the default submit value not modelled |
+| 39 | a checkbox the page gives a value keeps it | GAP | Same |
+
+## agent-trigger-order
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 13 | a closed popup lists its triggers in page order, whatever order they bind in | COVERED | ui_sdk_jaspr/test/popup_agent_browser_test.dart :: agent opener checks all attached dialog and popover triggers (page order partial) |
+
+## observe
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 101 | reports a person's change with the component's label, the reason and the source | COVERED | ui_sdk_core/test/observation_test.dart :: scoped history folds a continuous key edit and describes its final value (ObservedChange label/reason/source) |
+| 119 | reports an agent's change with the source agent and the ref its snapshot uses | COVERED | ui_sdk_core/test/dialog_test.dart :: imperative popup results distinguish agent calls from ambient input; observation_test.dart source undo |
+| 139 | reports a controlled component's change when it's asked for, before the owner passes it back | COVERED | ui_sdk_core/test/checkbox_group_primitive_test.dart :: a controlled group waits for its owner and agents set values; partial |
+| 148 | leaves out a change the app canceled | COVERED | ui_sdk_core/test/observation_test.dart :: history respects vetoes, replays through the API and drops the redo branch |
+| 158 | redacts a password field's value | COVERED | ui_sdk_core/test/observation_test.dart :: staged edits settle once, secrets are redacted, and detach stops reporting |
+| 176 | stops when the returned function runs | COVERED | ui_sdk_core/test/observation_test.dart :: staged edits settle once, secrets are redacted, and detach stops reporting |
+| 185 | createCommit fires on<Key>Commit with the reason, the event, the source and what else it's given | GAP | No createCommit helper / on<Key>Commit callback convention in the Dart kernel |
+| 201 | reports a key the component commits once per commit, from the value before the interaction | COVERED | ui_sdk_core/test/observation_test.dart :: staged edits settle once, secrets are redacted, and detach stops reporting |
+| 227 | with live, reports every step and no commits | COVERED | ui_sdk_core/test/observation_test.dart :: scoped history folds a continuous key edit and describes its final value (live) |
+| 241 | reports a committed key set from code as it changes, and the next commit starts from it | GAP | Committed key set from code then next commit baseline: no test |
+| 262 | reports every change to a key the component doesn't commit | GAP | No test |
+| 275 | a slider's drag is one change when it ends, and onValueCommit names its thumb | COVERED | ui_sdk_core/test/slider_primitive_test.dart :: a range slider drags, steps with keys and commits once |
+| 301 | agent.subscribe hears the same changes | N/A | agent.subscribe is a separate JS API; Dart has one ObservationRegistry.observe |
+| 312 | agent.subscribe leaves out a change to a hidden component, which observe reports | N/A | agent.subscribe |
+| 328 | agent.subscribe hears a component before its element binds | N/A | agent.subscribe |
+| 338 | agent.subscribe hears a panel open and close while it's hidden | N/A | agent.subscribe |
+
+## accessible-name
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 15 | an input with only a title is named by it | GAP-RENDERER | title-only naming: no Jaspr test |
+| 19 | an input's labels join in order | COVERED | ui_sdk_jaspr/test/label_browser_test.dart :: external labels follow a replaced control, respect explicit names and activate once (partial) |
+| 27 | aria-labelledby text collapses its whitespace | GAP-RENDERER | labelledby whitespace collapse: no test |
+| 35 | an element's content leaves out what's hidden inside it | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: private label text never enters live agent control names (hidden content partial) |
+| 51 | a hidden element aria-labelledby points at still names it | GAP-RENDERER | hidden labelledby target: no test |
+| 58 | an icon button is named by its image's alt or its icon's label or title | GAP-RENDERER | icon button alt/title naming: no test |
+| 77 | an element inside another's content adds its own label | GAP-RENDERER | no test |
+| 88 | a field inside its label doesn't repeat in its name | GAP-RENDERER | no test |
+| 94 | aria-labelledby inside a shadow root finds its label there | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: shadow roots resolve local labels and honor private host ancestry |
+| 102 | an untitled dialog opened from an icon trigger is named by the icon, without a warning | COVERED | ui_sdk_jaspr/test/primitive_browser_test.dart :: a popup with an unnamed trigger can use its hidden panel name (icon trigger naming partial) |
+| 131 | asking whether a button its text names has a name reads no labels | N/A | Performance detail of JS name computation |
+| 138 | a button only its label names has a name | COVERED | ui_sdk_jaspr/test/button_browser_test.dart :: agent activation uses the accessible name and the native submit path |
+| 145 | children that aren't plain inline read as separate words, inline ones run together | GAP-RENDERER | block vs inline word joining: no test |
+
+## name-check-hidden
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 16 | a part hidden from assistive tech needs no name | N/A | N/A: development console warning (vitest console spy); Dart asserts types statically |
+| 25 | an unnamed part still warns | N/A | N/A: development console warning (vitest console spy); Dart asserts types statically |
+
+## slot-role-messages
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 48 | type errors name what a slot leaves out or can't have | N/A | TypeScript type-error message text; Dart slots are statically typed |
+
+## slot-roles
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 29 | writes the declared role, from state too, over one in attrs | GAP-RENDERER | Declared role over attrs role: no Jaspr test |
+| 55 | warns once per need a role's slot doesn't meet | N/A | N/A: development console warning (vitest console spy); Dart asserts types statically |
+| 87 | warns about keys no keydown handles, on a role the types don't ask for keys | N/A | N/A: development console warning (vitest console spy); Dart asserts types statically |
+| 102 | warns when a role picked from state isn't one the slot lists | N/A | N/A: development console warning (vitest console spy); Dart asserts types statically |
+| 120 | warns once about ARIA a part's role doesn't take, or a state it renders without | N/A | N/A: development console warning (vitest console spy); Dart asserts types statically |
+| 179 | checks the element can take focus the way the slot says | N/A | N/A: development console warning (vitest console spy); Dart asserts types statically |
+| 220 | throws instead of warning when strict, as in tests | N/A | strict mode of the dev warning checker |
+| 236 | doesn't ask a part that can't take focus now for a tabindex, like a disabled list's option | N/A | N/A: development console warning (vitest console spy); Dart asserts types statically |
+| 249 | listbox declares its roles and what they need | COVERED | ui_sdk_core/test/primitive_schema_test.dart :: pinned primitive definitions carry public schemas and bind inherited slot properties (role metadata partial) |
+| 258 | every component's slots meet what their roles need | N/A | JS role-requirement self-check over every component (dev tooling) |
+
+## slot-types
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 8 | slot names are typed, features included | N/A | TypeScript typing; Dart PrimitiveSlot is statically typed |
+
+## part
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 33 | renders of one key share a part, which reads the newest render's props | PORTED | ui_sdk_core/test/upstream/part_test.dart :: renders of one key share a part, which reads the newest render's props |
+| 43 | reads with the props they're given, like the ones a framework committed | PORTED | ui_sdk_core/test/upstream/part_test.dart :: reads with the props they're given, like the ones a framework committed |
+| 52 | a part's selected keys are empty without selects, and change with the values it selects on | N/A | JS selects on parts; Dart slots resolve from immutable state |
+| 73 | element() finds only an element in the page, by key or not | N/A | part.element() DOM lookup; Dart renderers own the element binding |
+| 83 | every onProps listener hears each render | COVERED | ui_sdk_core/test/upstream/part_test.dart :: renders of one key share a part, which reads the newest render's props (binding.update per render) |
+
+## part-keys
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 31 | parts valued 1 and 2 are two parts, and a press reads its own part's props | PORTED | ui_sdk_core/test/upstream/part_keys_test.dart :: parts valued 1 and 2 are two parts, and a press reads its own part's props |
+| 41 | a value that isn't a string keys its part by its text | PORTED | ui_sdk_core/test/upstream/part_keys_test.dart :: a value that isn't a string keys its part by its text |
+| 51 | two elements in the page binding parts of one key warn | N/A | Dev warning on duplicate bound elements |
+| 63 | a framework's ref handing parts of one key two elements in the page warns | N/A | Dev warning |
+| 73 | an element that replaces one that left the page, or parts with no key, don't warn | N/A | Dev warning |
+| 91 | an update that hands a part to another element before that element's next part binds doesn't warn | N/A | Dev warning |
+
+## part-props-types
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 26 | part props are typed only when named | N/A | TypeScript typing |
+
+## part-shortcut
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 31 | registers nothing while the part has none, so key presses never ask it | GAP | Part-level shortcut registration is not in the Dart kernel (shortcuts are renderer widgets) |
+| 41 | registers when a render adds one, again when one changes it, and unregisters when one drops it | GAP | same |
+| 60 | unregisters when the part unbinds, and stops hearing its renders | GAP | same |
+
+## primitive-direct
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 41 | render, so the server and every render have them | N/A | JS direct attribute channel and server markup |
+| 51 | follow state on an element a framework rendered, without a render | GAP-RENDERER | Direct attribute following without render: Jaspr re-renders instead; no test |
+| 65 | are removed when the framework wrote them, not core | N/A | JS framework-vs-core attribute ownership |
+| 80 | are removed from an element a framework reuses for a part that doesn't have them | N/A | JS element reuse attribute cleanup |
+| 103 | are left to elements core renders, like web components, which write every attribute | N/A | Web Components |
+
+## primitive-features
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 38 | a feature's slots read like the primitive's own once it's used | GAP | No primitive "features" extension mechanism in Dart |
+| 51 | using a feature again extends the api once | GAP | same |
+| 60 | features belong to the instance that used them | GAP | same |
+| 68 | a part whose feature no one used warns in development and renders as a plain element | N/A | Dev warning |
+
+## primitive-props
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 44 | binding and unbinding 100 parts with new keys keeps nothing of them | PORTED | ui_sdk_core/test/upstream/primitive_props_test.dart :: binding and unbinding 100 parts with new keys keeps nothing of them |
+| 65 | a part that binds again in the same task, like a moved element, keeps its props and ref | N/A | JS ref rebinding in the same task |
+| 78 | an unbound part that still listens, like closed content kept mounted, keeps its props | N/A | JS framework subscription lifecycle |
+| 90 | a ref called again after its part was forgotten, like content Suspense showed again, binds with the props it last rendered with | N/A | React Suspense |
+| 106 | a part that renders again before it's forgotten and binds after keeps the props it rendered with | N/A | JS ref timing |
+| 120 | a part that subscribes again after it was forgotten gets its props back | N/A | JS subscription |
+| 131 | a part whose key changes needs a new subscription, so the old key is let go | PORTED | ui_sdk_core/test/upstream/primitive_props_test.dart :: a part whose key changes needs a new subscription, so the old key is let go |
+| 138 | a part bound again while it unbinds, like a web component rebinding as its state changes, keeps its element | N/A | Web Components |
+| 157 | a part that never binds, like one rendered on the server, keeps its props | N/A | N/A: JS server rendering/hydration |
+
+## store
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 15 | setting a value the state already has reaches no listener | PORTED | ui_sdk_core/test/upstream/store_test.dart :: setting a value the state already has reaches no listener |
+| 26 | a selected listener runs only when the key takes or leaves its value | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 39 | a selected listener on an array runs when its value joins or leaves it | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 51 | no value joins or leaves an array unheard, whatever else moves | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 83 | a selected listener on a record runs when its entry is added, removed or changed | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 111 | a new record with the same entries reaches no selected listener | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 128 | entries named like Object's own properties are diffed as entries | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 139 | a selected listener on an array hears its value join when the array was null | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 149 | a selected listener on a record hears its entry added when the record was undefined | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 162 | a selected listener on a value hears it taken from null | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 171 | listeners that skip keys hear a key named like an Object.prototype member | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 182 | a write while a view is read keeps the viewed state out of the store | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 193 | listeners that skip keys miss only changes to those keys | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 207 | listeners that hear every change run before those that skip or select | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 220 | listeners hear whether a change touched only live keys | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 235 | unsubscribing frees every listener | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 296 | changes with state that renders, and not with live keys alone | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 308 | plain objects and arrays with the same values are the same, however deep | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 320 | a list changed in place is never the same as another | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 325 | distinct cyclic objects and arrays compare without overflowing, and still see differences | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+| 349 | other objects compare by identity | N/A | JS keyed store internals (createStore/select/subscribeSkipping/sameSlotState); the Dart kernel holds one immutable state value with Dart equality (PrimitiveContext.setState/watch) |
+
+## store-fanout
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 13 | a highlight change notifies two items (n=${n}) | N/A | JS per-key render fan-out counts; Dart renderers rebuild from controller notifications |
+| 24 | a checkbox toggle notifies its item and its indicator (n=${n}) | N/A | JS per-key render fan-out counts; Dart renderers rebuild from controller notifications |
+| 75 | a move in a grid notifies the cell it leaves and the one it lands on (n=${n}) | N/A | JS per-key render fan-out counts; Dart renderers rebuild from controller notifications |
+| 83 | a range growing by a row notifies that row and the one that was its bottom edge (n=${n}) | N/A | JS per-key render fan-out counts; Dart renderers rebuild from controller notifications |
+| 92 | a toolbar button rendered as another element notifies only itself (n=${n}) | N/A | JS per-key render fan-out counts; Dart renderers rebuild from controller notifications |
+
+## store-order
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 39 | an api listener writes before the narrowed parts hear a change | PORTED | ui_sdk_core/test/upstream/store_order_test.dart :: an api listener writes before the narrowed parts hear a change |
+| 64 | a component listener that subscribes after a narrowed part still hears first | COVERED | ui_sdk_core/test/upstream/store_order_test.dart (listeners registered on PrimitiveContext run in order; api listener first) |
+| 82 | a component listener that subscribes after a part without selects still hears first | COVERED | ui_sdk_core/test/upstream/store_order_test.dart (same mechanism) |
+| 91 | a tab panel is exiting by the time any panel hears the switch | COVERED | ui_sdk_core/test/tabs_primitive_test.dart :: controlled tabs wait for their owner, and agents pick by label (exiting panel partial); store_order port covers ordering |
+
+## storage
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 23 | needs an ID | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
+| 27 | keeps, reads and removes a value in localStorage | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
+| 38 | localStorage and sessionStorage keep separate values | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
+| 46 | storages with the same ID hear each other's writes, and others don't | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
+| 65 | hears another tab's write through the storage event | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
+| 89 | a blocked storage reads null and writes nothing | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
+| 104 | a full storage reports the write failed | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
+| 123 | keeps a value in a cookie, encoded, and removes it | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
+| 134 | a storage that was full takes writes again once space frees up, and reads while full | GAP | Missing: Dart has no persistent storage primitive (localStorage/sessionStorage/cookie) |
+
+## storage-script
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 37 | puts the saved value on the root right before it | GAP | Missing: no storage pre-paint script |
+| 49 | scripts with the same ID read the storage once and patch their own roots | GAP | Missing: no storage pre-paint script |
+| 83 | leaves the root alone for a value it doesn't allow, or nothing saved | GAP | Missing: no storage pre-paint script |
+| 100 | reads sessionStorage for a session storage | GAP | Missing: no storage pre-paint script |
+| 113 | keeps going when storage is blocked | GAP | Missing: no storage pre-paint script |
+| 136 | only sets data attributes, and can't be closed by its own text | GAP | Missing: no storage pre-paint script |
+| 149 | a cookie needs no script, since the server renders its value | GAP | Missing: no storage pre-paint script |
+
+## storage-server
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 8 | localStorage and sessionStorage are unavailable on the server | N/A | JS server rendering/hydration |
+| 21 | a cookie reads the request's Cookie header on the server | N/A | JS server rendering/hydration |
+| 30 | a cookie without the request's header reads nothing | N/A | JS server rendering/hydration |
+
+## server-kept-work
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 12 | an instance made on a server attaches no controller | COVERED | ui_sdk_jaspr/test/server_listener_test.dart :: server requests do not keep listeners on controllers shared between requests |
+| 20 | an instance made on a server starts nothing whenKept waits on | N/A | JS server rendering/hydration |
+| 37 | checkServer passes tabs in plain Node | N/A | checkServer testing kit in Node |
+| 46 | checkServer passes a checkbox in plain Node | N/A | checkServer |
+| 52 | checkServer passes a collapsible in plain Node | N/A | checkServer |
+
+## server-references
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 19 | an open collapsible's trigger controls its panel in the server's HTML | COVERED | ui_sdk_jaspr/test/accordion_primitive_server_test.dart / check_primitive_server_test.dart (server markup references; collapsible partial) |
+| 31 | an open collapsible without a panel controls nothing once it binds | GAP-RENDERER | no test |
+| 42 | a collapsible opened after it binds controls its panel once the panel mounts | GAP-RENDERER | no test |
+| 58 | a %s is named by its label in the server's HTML | COVERED | ui_sdk_jaspr/test/radio_group_primitive_server_test.dart / checkbox_group_primitive_server_test.dart (server label references) |
+| 76 | a %s without a label points at none once it binds | GAP-RENDERER | no test |
+| 93 | a timeline item is named by its title in the server's HTML | GAP-RENDERER | timeline server reference: no test |
+| 105 | a timeline item without a title points at none once it binds | GAP-RENDERER | no test |
+
+## server-references-everywhere
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 117 | $name: every reference names an element | GAP-RENDERER | No sweep that every server-rendered reference names an element |
+| 124 | no part is named or described by a part that was left out | GAP-RENDERER | same |
+
+## debug-production
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 6 | in a production build, a button's debug logs nothing | N/A | JS devtools hook/console warnings; no Dart counterpart |
+
+## dev
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 27 | hears instances and every change, with its reason and source | N/A | JS devtools hook/console warnings; no Dart counterpart |
+| 56 | hears a commit, with its reason and source | N/A | JS devtools hook/console warnings; no Dart counterpart |
+| 75 | hears a button's action going pending and failing, which no one can refuse | N/A | JS devtools hook/console warnings; no Dart counterpart |
+| 101 | details.event.preventDefault() in a change callback warns once that the change went on | N/A | JS devtools hook/console warnings; no Dart counterpart |
+| 124 | details.cancel() with the event's preventDefault() doesn't warn | N/A | JS devtools hook/console warnings; no Dart counterpart |
+| 141 | the console view lists changes by component | N/A | JS devtools hook/console warnings; no Dart counterpart |
+| 147 | a controlled value the owner never passes back warns once, naming the instance | N/A | JS devtools hook/console warnings; no Dart counterpart |
+| 159 | a controlled value passed back after a slow navigation doesn't warn | N/A | JS devtools hook/console warnings; no Dart counterpart |
+| 170 | a controlled value passed back doesn't warn | N/A | JS devtools hook/console warnings; no Dart counterpart |
+| 180 | a controlled value passed back and changed again before the check doesn't warn | N/A | JS devtools hook/console warnings; no Dart counterpart |
+| 195 | a slot no one defined warns once for its primitive, however often its parts read it | N/A | JS devtools hook/console warnings; no Dart counterpart |
+
+## dev-events
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 6 | checks link-press, collapse, timeout and resize against the vocabulary | N/A | JS devtools hook/console warnings; no Dart counterpart |
+| 27 | admits a window blur that is a plain Event, as Chrome sends it | N/A | JS devtools hook/console warnings; no Dart counterpart |
+
+## production
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 21 | have no devtools hook, console view or warnings | N/A | JS devtools hook/console warnings; no Dart counterpart |
+| 27 | development builds have them | N/A | JS devtools hook/console warnings; no Dart counterpart |
+
+## testing-kit
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 18 | tabs move with the arrow keys, as a person's keyboard changes | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 46 | a click selects with the mouse as its source | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 61 | Enter on a button clicks it with the keyboard as its source | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 75 | Tab from elsewhere in the page goes into the markup | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 99 | a playlist reorders from the keyboard and announces it | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 120 | a playlist reorders by a drag past the threshold | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 140 | tabs render on a server from state alone | N/A | checkServer / server rendering testing kit |
+| 147 | checkServer names a part whose attributes read the clock or an option | N/A | checkServer / server rendering testing kit |
+| 165 | checkServer fails a primitive whose state starts from randomness or the window | N/A | checkServer / server rendering testing kit |
+| 190 | tabs follow the reading direction | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 197 | a horizontal playlist follows the reading direction | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 204 | checkDirection fails when arrows ignore the direction | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 230 | a slider and a dialog render on a server from state alone | N/A | checkServer / server rendering testing kit |
+| 248 | an open dialog is named on the server | N/A | checkServer / server rendering testing kit |
+| 259 | a menu renders on a server from state alone | N/A | checkServer / server rendering testing kit |
+| 266 | a slider follows the reading direction | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 274 | a dialog with no title is named by its trigger once mounted, and points at no title | N/A | checkServer / server rendering testing kit |
+| 314 | a mount that throws leaves no markup and gives announcements back to the page | PORTED | ui_sdk_core/test/upstream/testing_kit_test.dart :: a mount that throws leaves no markup and gives announcements back to the page |
+| 325 | unmount runs every step when a cleanup throws, once | PORTED | ui_sdk_core/test/upstream/testing_kit_test.dart :: unmount runs every step when a cleanup throws, once |
+| 351 | checkDirection puts the page's direction back when mounting throws | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 358 | checks of the reading direction at once each get the page to themselves | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 371 | a toolbar follows the reading direction, though its tab stop is a generated id | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 379 | checkDirection compares values named left and right as they are | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+| 410 | checkServer fails a primitive whose state reads the clock with new Date, randomness from crypto or the location | N/A | checkServer / server rendering testing kit |
+
+## testing-settle
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 4 | settle waits for a frame scheduled after an event | GAP | Dart has no markup testing kit (mount/press/checkServer/checkDirection); Flutter/Jaspr tests drive widgets directly |
+
+## leaks
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 30 | leaves nothing running after it unmounts | COVERED | ui_sdk_core/test/primitive_test.dart :: typed custom slots share one API and dispose resources in reverse order; ui_sdk_core/test/upstream/primitive_props_test.dart |
+
+## destroy
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 15 | destroy() runs each onDestroy cleanup once, however often it's called | PORTED | ui_sdk_core/test/upstream/destroy_test.dart :: destroy() runs each onDestroy cleanup once, however often it's called |
+| 32 | destroy() stops what whenKept started for an instance no framework releases | N/A | whenKept (framework keep/release) has no Dart counterpart |
+| 49 | a destroyed instance never takes its controller back | PORTED | ui_sdk_core/test/upstream/destroy_test.dart :: a destroyed instance never takes its controller back |
+| 69 | an instance made while another is made has a lifecycle of its own, kept with the outer one | N/A | JS nested instance creation lifecycle |
+| 114 | whenKept outside an instance's setup starts nothing and warns | N/A | whenKept warning |
+
+## follow-after-destroy
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 6 | a destroyed instance keeps what its framework last delivered, without asking again | PORTED | ui_sdk_core/test/upstream/follow_after_destroy_test.dart :: a destroyed instance keeps what its framework last delivered, without asking again |
+
+## after-mount
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 53 | names values for every option and prop it doesn't skip | N/A | JS dev check that names a value for every option |
+
+## asleep
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 36 | binds only `asleep` until an event reaches a part, which wakes it first | N/A | JS lazy "asleep" instances (wake on event); Dart instances are created on mount |
+| 47 | wakes when its api is read, or options arrive that need it awake | N/A | JS lazy "asleep" instances (wake on event); Dart instances are created on mount |
+| 55 | a part made while asleep reads the api once it wakes | N/A | JS lazy "asleep" instances (wake on event); Dart instances are created on mount |
+| 64 | gives a part swept while it slept the api it woke with | N/A | JS lazy "asleep" instances (wake on event); Dart instances are created on mount |
+| 77 | never sleeps with options that need it awake | N/A | JS lazy "asleep" instances (wake on event); Dart instances are created on mount |
+
+## building-blocks
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 214 | before items bind, one item claims the stop, so server markup has one | COVERED | ui_sdk_core/test/upstream/roving_test.dart :: the first enabled toolbar item claims it, whatever the part (another agent's port); server stop: ui_sdk_jaspr/test/toolbar_primitive_server_test.dart |
+| 229 | once items bind, the stop goes to the preferred item, and follows focus | COVERED | ui_sdk_core/test/upstream/roving_test.dart :: a remembered item keeps it while it can take focus |
+| 245 | items that can't take focus are skipped, and joining or leaving is reported | COVERED | ui_sdk_core/test/upstream/roving_test.dart :: a group where every item is disabled keeps a focusable one, unless none can take focus (join/leave reporting partial) |
+| 259 | horizontal groups swap Left and Right right to left | COVERED | ui_sdk_core/test/upstream/roving_test.dart :: right to left, the arrows swap |
+| 276 | both orientations use every arrow, with Left and Right swapped right to left | COVERED | ui_sdk_core/test/upstream/roving_test.dart :: right to left, the arrows swap (both orientations partial) |
+| 301 | a custom move serves any shape, like a grid | GAP | Missing building block in Dart: custom roving move function (createRovingFocus move option) |
+| 312 | a move to an item that isn't rendered yet focuses it once it binds | GAP-RENDERER | Deferred focus to a not-yet-bound item: no test |
+| 332 | focus follows an item to its new element, like a card an undo moves to another list | COVERED | ui_sdk_jaspr/test/reorder_browser_test.dart / ui_sdk_core/test/transfer_test.dart (focus follows moved card) partial |
+| 349 | an item that renders again doesn't take focus it didn't have | GAP-RENDERER | no test |
+| 368 | a move to an item that can't take focus yet focuses it once it can | GAP-RENDERER | no test |
+| 385 | a pending move doesn't take focus that went elsewhere meanwhile | GAP-RENDERER | no test |
+| 399 | a move to an item that never renders gives the stop back to the group's rules | GAP-RENDERER | no test |
+| 411 | focus on an item that isn't rendered yet waits for it | GAP-RENDERER | no test |
+| 420 | remember moves the stop to an item whose focus went elsewhere | GAP-RENDERER | no test |
+| 432 | Shift is reported, so a list can extend its selection | GAP | Missing building block in Dart: generic selection model (createSelection) with Shift reporting |
+| 460 | choose, toggle and select all | GAP | Missing building block in Dart: createSelection |
+| 477 | ranges start at the anchor, keep its base, skip disabled items and can shrink | GAP | Missing building block in Dart: createSelection ranges/anchor |
+| 489 | a controlled value that comes back in another order keeps the anchor | GAP | Missing building block in Dart: createSelection |
+| 513 | a value from outside starts ranges over, and a refused change moves no anchor | GAP | Missing building block in Dart: createSelection |
+| 527 | single mode chooses, and toggling the selected item clears it | GAP | Missing building block in Dart: createSelection single mode |
+| 540 | focus that leaves with its part goes to the fallback | GAP | Missing building block in Dart: createFocusRecovery |
+| 552 | focus that moved elsewhere first stays there | GAP | Missing building block in Dart: createFocusRecovery |
+| 571 | a closing panel settles, and an exiting one reports when its exit ends | COVERED | ui_sdk_core/test/collapsible_test.dart :: custom slots keep the closing panel present until exit completes; ui_sdk_core/test/accordion_primitive_test.dart :: keyed slots share selection and retain only mounted exiting panels |
+| 621 | an exited element keeps its ending style until the framework unmounts it | GAP-RENDERER | Exit ending style retention: Jaspr presence_browser_test covers presence but not ending-style retention specifically |
+| 636 | an element still mounted after its exit loses its ending style and inert | GAP-RENDERER | no test |
+| 648 | a scroll-driven animation inside doesn't hold the exit | GAP-RENDERER | scroll-driven animation exclusion: no test |
+| 666 | an inert its owner writes during the exit stays, and one it had before comes back | COVERED | docs/upstream-review 0c63e51: Jaspr modal isolation preserves page-written inert (ui_sdk_jaspr/test/dialog_browser_test.dart) partial |
+| 689 | attributes, state and presence, the way adapters read them | N/A | partAttrs/partState adapter helpers (JS adapter API) |
+| 704 | tags Intl rejects become ones it accepts | N/A | JS Intl tag normalization (toLocale); Dart uses its own locale data |
+| 718 | reads text through a live region, politely unless asked to interrupt | COVERED | ui_sdk_jaspr/test/announce_browser_test.dart :: live regions repeat and replace messages independently per document and priority |
+
+## canvas-blocks
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 53 | picks the wedge a stroke points into, clockwise from the top | COVERED | ui_sdk_core/test/gesture_test.dart :: stroke sectors wrap clockwise, rotate and share a radial dead zone |
+| 60 | points nowhere inside the dead zone | COVERED | ui_sdk_core/test/gesture_test.dart :: stroke sectors wrap clockwise, rotate and share a radial dead zone |
+| 127 | converts screen points to canvas points and back | COVERED | ui_sdk_core/test/canvas_viewport_test.dart :: zoom keeps the pointer over its canvas point as the surface moves |
+| 142 | zooms around a point, keeping the canvas under it still, within bounds | COVERED | ui_sdk_core/test/canvas_viewport_test.dart :: zoom keeps the pointer over its canvas point as the surface moves |
+| 151 | fits a box, and reveals one with the least pan | COVERED | ui_sdk_core/test/canvas_viewport_test.dart :: fit and reveal honor uniform and asymmetric screen-space padding |
+| 166 | the wheel pans, and with Ctrl it zooms at the pointer | COVERED | ui_sdk_jaspr/test/canvas_viewport_browser_test.dart :: wheel and keyboard transform the world without remounting its child |
+| 190 | +, - and 0 zoom from the keyboard | COVERED | ui_sdk_jaspr/test/canvas_viewport_browser_test.dart :: wheel and keyboard transform the world without remounting its child |
+| 203 | style is one transform for the world | COVERED | ui_sdk_jaspr/test/canvas_viewport_browser_test.dart :: wheel and keyboard transform the world without remounting its child |
+| 240 | rests the surface far from its origin, with the world offset to match, until it's unbound | COVERED | ui_sdk_jaspr/test/canvas_viewport_browser_test.dart :: native scroll reveals a canvas item and resets the pane (rtl=$rtl) |
+| 262 | a scroll the browser makes, like to a find in page match, becomes a pan, and the surface goes back to rest | COVERED | ui_sdk_jaspr/test/canvas_viewport_browser_test.dart :: native scroll reveals a canvas item and resets the pane (rtl=$rtl) |
+| 277 | reports a pan as find-in-page, or as focus-in when focus moved into the pane | GAP-RENDERER | find-in-page vs focus-in pan reason: no test |
+| 318 | a pane bound while hidden rests once it shows, and a lost rest doesn't pan | GAP-RENDERER | hidden pane rest: no test |
+| 366 | right to left, the pane rests on the negative side, and the world follows | COVERED | ui_sdk_jaspr/test/canvas_viewport_browser_test.dart :: native scroll reveals a canvas item and resets the pane (rtl=$rtl) |
+| 400 | unbinding before the next frame leaves the pane unbound | GAP-RENDERER | no test |
+| 414 | a scroll clamped because the spacer went missing puts it back without panning | GAP-RENDERER | no test |
+| 434 | the keyboard starts from a port, arrows go to the nearest target that way, Enter connects | GAP | Missing building block in Dart: createConnect (port connection) |
+| 465 | Escape lets go without connecting, and role marks each port | GAP | Missing building block in Dart: createConnect |
+| 482 | a port no target can take doesn't start | GAP | Missing building block in Dart: createConnect |
+| 521 | shows an option without choosing it, and Enter keeps it | GAP | Missing building block in Dart: createPreview (show option without choosing) |
+| 537 | Escape puts the page back; the chosen and disabled options preview as nothing | GAP | Missing building block in Dart: createPreview |
+| 661 | a rectangle selects every card it touches, once, when the pointer lifts | GAP | Missing building block in Dart: createLasso |
+| 686 | Shift adds to the selection, and cards that can't be selected are skipped | GAP | Missing building block in Dart: createLasso |
+| 699 | Escape lets go without selecting, and keeps the press from anything around it | GAP | Missing building block in Dart: createLasso |
+| 721 | a second finger pressing the surface mid-rectangle leaves it to the first finger | GAP | Missing building block in Dart: createLasso |
+| 750 | a press that doesn't move past the threshold selects nothing | GAP | Missing building block in Dart: createLasso |
+| 761 | joins declarations into a style attribute, skipping empty ones | N/A | css() string helper; Dart renderers use typed styles |
+| 770 | records changes with their source, seeks back and forth, and undoes only the agent's | COVERED | ui_sdk_core/test/observation_test.dart :: source undo preserves a later human edit and seek skips reverted entries |
+| 814 | a drag that commits is one entry, and every step without coalescing | COVERED | ui_sdk_core/test/observation_test.dart :: scoped history folds a continuous key edit and describes its final value |
+| 841 | a change made from the past drops the future | COVERED | ui_sdk_core/test/observation_test.dart :: history respects vetoes, replays through the API and drops the redo branch |
+| 855 | keeps a person's changes made while an undo waits for permission | COVERED | ui_sdk_core/test/observation_test.dart :: source undo preserves a later human edit and seek skips reverted entries (permission wait: see upstream/history_live_test.dart) |
+| 897 | a refused restore leaves its entries applied and resolves with what stayed | COVERED | ui_sdk_core/test/observation_test.dart :: history respects vetoes, replays through the API and drops the redo branch |
+| 916 | a seek puts back the controls still on the page and resolves with the ones that left | COVERED | ui_sdk_core/test/agent_test.dart :: a stage restores repeated edits in reverse and reports detached controls |
+| 934 | a password's change is marked redacted, and seeking or undoing leaves it and reports it | COVERED | ui_sdk_core/test/observation_test.dart :: staged edits settle once, secrets are redacted, and detach stops reporting |
+| 963 | revert leaves a filled password field as staged and resolves with it | COVERED | ui_sdk_core/test/agent_test.dart :: a stage reads after confirmation and revert keeps newer changes (password staged partial) |
+| 981 | finds a control by ref past the snapshot's limit | GAP | No snapshot limit, so "past the limit" does not apply; lookup(ref) exists but untested |
+| 993 | puts values on through the bridge and reverts them | N/A | window bridge |
+
+## editor-blocks
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 78 | overlapping spans share their track's width, and touching ones don't overlap | COVERED | ui_sdk_core/test/spans_test.dart :: tracks stack connected overlaps, reuse lanes and keep input order on ties |
+| 160 | arrows move a span a step, Shift moves its end, across moves its day, each in one change | COVERED | ui_sdk_core/test/span_controller_test.dart :: keyboard respects RTL track order, resizes fixed edges and labels a cancellation |
+| 185 | a span can't overlap another when overlap is off | COVERED | ui_sdk_core/test/spans_test.dart :: availability ignores the original, other tracks and touching endpoints |
+| 204 | a drag moves a span across days in a draft, and only the drop commits | COVERED | ui_sdk_jaspr/test/spans_browser_test.dart (drag draft/drop) partial |
+| 233 | a drop keeps the spans the owner changed during the drag, and a deleted span ends it | GAP | Owner edits during a span drag: no test |
+| 270 | a span the owner puts where a drag would drop ends the drag when overlap is off | GAP | no test |
+| 296 | a drag on an edge resizes, and Escape puts it back | COVERED | ui_sdk_core/test/span_controller_test.dart :: keyboard respects RTL track order, resizes fixed edges and labels a cancellation (Escape partial) |
+| 328 | a drag on an empty track draws a span, and a click makes one of the default size | COVERED | ui_sdk_core/test/span_controller_test.dart :: drawing uses outer grid edges and a click uses its own duration |
+| 367 | a press on a span that bubbles to its track still moves the span | GAP-RENDERER | event bubbling from span to track: no test |
+| 391 | a press the browser takes over for a scroll makes no span | GAP-RENDERER | pointercancel: no test |
+| 418 | a press on a span the browser takes over says nothing and changes nothing | GAP-RENDERER | no test |
+| 437 | spanStyle places a span along its track and in its lane | N/A | spanStyle CSS helper |
+| 491 | arrows on a handle move its edges, within the minimum size, one change each | COVERED | ui_sdk_core/test/resize_test.dart :: edge size keys use limits, preserve anchors and respect shortcuts |
+| 525 | the box's own move ignores presses and keys from the handles inside it | GAP-RENDERER | handle events isolated from box move: no test (docs mention edge handle nested in a movable box verified in browsers) |
+| 548 | a box stays inside its bounds, moved or resized | COVERED | ui_sdk_core/test/resize_test.dart :: Shift drawing uses the longer side, fits bounds and honors disabled keys |
+| 567 | a ratio holds on corners and edges, and an edge grows about the middle | COVERED | ui_sdk_core/test/resize_test.dart :: an aspect-locked edge grows about its center within the bounds |
+| 594 | a press on a handle that bubbles to its box still resizes from the handle | GAP-RENDERER | no test |
+| 617 | a drag resizes in a draft as custom properties, Escape puts it back, and the drop commits once | COVERED | ui_sdk_core/test/resize_test.dart :: snapped preview clears before one rounded, vetoable commit |
+| 668 | a second finger pressing another box mid-drag leaves both boxes to the first finger | GAP-RENDERER | multi-touch second finger: no test |
+| 713 | Shift on a corner drag keeps the box's ratio, and handles carry their cursor | COVERED | ui_sdk_core/test/resize_test.dart :: Shift drawing uses the longer side, fits bounds and honors disabled keys (cursor partial) |
+| 780 | Shift with the arrows grows the range from the active cell, which keeps focus | GAP | Missing building block in Dart: createCellRange |
+| 800 | an arrow alone moves the active cell and drops the range, and Escape drops it too | GAP | Missing building block in Dart: createCellRange |
+| 816 | Space with Shift takes rows, with Control columns, and Control+A every cell | GAP | Missing building block in Dart: createCellRange |
+| 830 | Control+A announces every cell when the range is controlled | GAP | Missing building block in Dart: createCellRange |
+| 863 | cells say whether they're selected and which sides of the range they sit on | GAP | Missing building block in Dart: createCellRange |
+| 890 | a drag paints the range to the cell under the pointer, and Shift with a press stretches it | GAP | Missing building block in Dart: createCellRange |
+| 927 | a drag paints from a press inside a cell, when the event's currentTarget is the document | GAP | Missing building block in Dart: createCellRange |
+| 953 | a range reads as tab-separated text, which reads back as cells | GAP | Missing building block in Dart: cellsToText/textToCells |
+| 1027 | a slow swipe past half the actions opens them, and short of half snaps back | COVERED | ui_sdk_core/test/swipe_actions_test.dart :: vertical movement stays a scroll, a short flick opens and a late release uses distance |
+| 1043 | a swipe moves the row in a live draft, and a flick decides whichever way it went | COVERED | ui_sdk_core/test/swipe_actions_test.dart :: vertical movement stays a scroll, a short flick opens and a late release uses distance |
+| 1072 | a second finger pressing another row mid-swipe leaves the first row to the first finger | GAP-RENDERER | multi-touch: no test |
+| 1107 | a second finger outside an open row leaves the first finger's swipe of it where it is | GAP-RENDERER | multi-touch: no test |
+| 1136 | a swipe cut short by its component going away puts the row back | GAP | unmount mid-swipe: no test |
+| 1150 | a long swipe runs the first action, and only then | COVERED | ui_sdk_core/test/swipe_actions_test.dart :: full swipes respect direction, cancellation, disabled rows and the action result |
+| 1158 | Left and Right open the actions and move through them, and Escape closes them | COVERED | ui_sdk_core/test/swipe_actions_test.dart :: keyboard opens one row, walks its actions in RTL, and returns focus to the row |
+| 1195 | a press anywhere but the open row closes it | GAP-RENDERER | outside press closes open row: no test |
+| 1207 | a row disabled mid-swipe neither opens nor runs its full-swipe action on release | COVERED | ui_sdk_core/test/swipe_actions_test.dart :: full swipes respect direction, cancellation, disabled rows and the action result |
+
+## experiment-blocks
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 45 | goes to the nearest box straight ahead | GAP | Missing building block in Dart: nearestInDirection |
+| 50 | prefers the cone ahead over a closer box off to the side | GAP | Missing building block in Dart: nearestInDirection |
+| 64 | returns undefined when nothing lies that way | GAP | Missing building block in Dart: nearestInDirection |
+| 157 | arrows go to the nearest card on screen | GAP | Missing building block in Dart: spatialMove |
+| 173 | Alt with an arrow nudges the card a step, Shift a large step, in one change each | COVERED | ui_sdk_core/test/move_test.dart :: keyboard nudges respect vetoes and negative grid ties match the web |
+| 196 | moveBy moves a group and reports imperative | GAP | moveBy imperative reason: no test |
+| 207 | a drag follows the pointer from the press, threshold included, and commits once | COVERED | ui_sdk_core/test/move_test.dart :: a scaled group drag previews guides and commits once after its draft ends |
+| 225 | a second finger pressing another card mid-drag leaves the first card following the first finger | GAP-RENDERER | multi-touch: no test |
+| 255 | a second finger landing before the first has moved past the threshold leaves the card to the first finger | GAP-RENDERER | multi-touch: no test |
+| 280 | style gives dragged items their offset | N/A | style() CSS helper |
+| 293 | calls the option with change details, and reports a cancel | COVERED | ui_sdk_core/test/collapsible_test.dart :: change details preserve controller events, cancellation, and source (createChange equivalent ValueChange) |
+| 315 | Escape and an outside press ask the topmost layer to close | GAP | Missing building block in Dart: bindLayer (generic dismissable layer stack); popups implement their own dismissal |
+| 337 | a modal layer swallows the click of the press that closed it, even as the last layer | GAP | Missing building block in Dart: bindLayer |
+| 383 | a layer in an iframe hears Escape and outside presses there | GAP | Missing building block in Dart: bindLayer (iframe) |
+| 427 | reports the value before, scopes to an element, and finds a component's element | N/A | elementOf/observe DOM helper |
+| 458 | a flick has velocity, a stop before release has none | COVERED | ui_sdk_core/test/pointer_velocity_test.dart :: release speed follows an accelerating flick at different sample rates |
+| 466 | a throw lands further the faster it goes, and a spring settles at its target | COVERED | ui_sdk_core/test/gesture_test.dart :: projection preserves direction and snap selection can limit a fling to the next stop (spring settle partial) |
+
+## rebuilt-blocks
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 105 | renders only the rows in view and the overscan, in a box as tall as every row | COVERED | ui_sdk_core/test/virtualizer_test.dart :: batched measurements shift only later rows without re-estimating |
+| 125 | items keeps its identity until something changes, and subscribers hear changes | GAP | items identity/subscription: no test |
+| 139 | a measured row moves every row after it, and keeps its size by key | COVERED | ui_sdk_core/test/virtualizer_test.dart :: measurements follow keys, focus can stay mounted and pagination fires once per count |
+| 162 | keep renders a row out of view, and scrollToIndex brings one in | COVERED | ui_sdk_core/test/virtualizer_test.dart :: measurements follow keys, focus can stay mounted and pagination fires once per count |
+| 178 | scrollToIndex puts a row below scrollMargin, as under a sticky header | GAP | scrollMargin: no test |
+| 195 | onEnd asks for more once per count as the end comes near | COVERED | ui_sdk_core/test/virtualizer_test.dart :: measurements follow keys, focus can stay mounted and pagination fires once per count |
+| 245 | the first cell has the tab stop, then arrows, Home, End and pages move it | GAP | grid_focus.dart exists but no Dart test |
+| 265 | Command on a Mac is Control, for Home and End | GAP | no test |
+| 276 | before the grid is entered, the first cell that isn't disabled has the tab stop and keys start there | GAP | no test |
+| 296 | a first row of disabled cells passes the tab stop to the next row, and follows new options | GAP | no test |
+| 312 | the tab stop is found once for all the cells, not once per cell | GAP | no test |
+| 328 | skips disabled cells, reveals the target and reports Shift | GAP | no test |
+| 339 | focus lands on a cell that binds after it was moved to | GAP | no test |
+| 393 | Enter starts with the text selected, Enter saves and focus goes back | GAP | Missing building block in Dart: createInlineEdit |
+| 411 | an Enter that confirms an input method's text doesn't save, even Safari's | GAP | Missing building block in Dart: createInlineEdit |
+| 425 | typing starts over with the character, and Escape puts the text back | GAP | Missing building block in Dart: createInlineEdit |
+| 436 | text that doesn't save keeps editing | GAP | Missing building block in Dart: createInlineEdit |
+| 466 | %s after the button that started editing left goes to the focusable element around the input | GAP | Missing building block in Dart: createInlineEdit |
+| 480 | focus moved on purpose stays put when the button that started editing left | GAP | Missing building block in Dart: createInlineEdit |
+| 495 | starts at the end, stops following when scrolled up, and follows again from scrollToBottom | COVERED | ui_sdk_core/test/scroll_area_primitive_test.dart :: a sticky scroll area follows content until scrolled away |
+| 509 | a key a field or a widget inside uses keeps following, and one for the scroller lets go | GAP | no test |
+| 528 | content that pushes the end out of view while not following is unseen | GAP | no test |
+| 545 | rows removed or added above keep the rows in view still while not following | COVERED | ui_sdk_core/test/virtualizer_test.dart :: only changes above the viewport adjust its scroll position (partial) |
+| 597 | rows in a wrapper, like Scroll Area's content, stay still when rows above them go | GAP-RENDERER | no test |
+| 630 | one row alone stays still when a row goes in above it | GAP-RENDERER | no test |
+| 656 | prepend called after older rows went in above leaves them where they are | GAP | prepend anchoring: no test |
+| 683 | prepend keeps the distance from the end | GAP | no test |
+| 699 | prepend while a change is still unmeasured keeps the distance it last measured | GAP | no test |
+| 715 | prepend right after a scroll, before its event, keeps the new position | GAP | no test |
+| 766 | Space picks up, arrows move within and across lists, Space drops in one change | COVERED | ui_sdk_core/test/transfer_test.dart :: keyboard skips rejected columns, preserves height and reports one drop |
+| 802 | focus on a card's handle follows the card into another list, where a framework renders it as a new element | COVERED | ui_sdk_jaspr/test/transfer_browser_test.dart (focus follows card) partial |
+| 828 | Escape puts it back, and a full list is skipped | COVERED | ui_sdk_core/test/transfer_test.dart :: keyboard skips rejected columns, preserves height and reports one drop |
+| 846 | lists the owner changes mid-move stay changed, with the moved item where the user put it | COVERED | ui_sdk_core/test/transfer_test.dart :: rebases held items on owner edits and cancels if the destination disappears |
+| 864 | an item the owner deletes mid-move ends the move | COVERED | ui_sdk_core/test/transfer_test.dart :: rebases held items on owner edits and cancels if the destination disappears |
+| 876 | a list the owner fills mid-move ends the move into it | GAP | owner filling destination mid-move: no test |
+| 896 | move commits at once, and the messages name the list | COVERED | ui_sdk_core/test/transfer_test.dart :: destination lookup, programmatic moves and immutable snapshots |
+| 913 | a pointer drag shows a copy over the page, moves the item between lists, and drops once | COVERED | ui_sdk_jaspr/test/drag_preview_browser_test.dart; ui_sdk_flutter/test/drag_preview_test.dart |
+| 966 | copies the element without ids, hidden from screen readers and the pointer, and follows it | COVERED | ui_sdk_jaspr/test/drag_preview_browser_test.dart (copy without ids, inert) partial |
+| 999 | leaves a checked radio in the element checked, and shows it checked in the copy | GAP-RENDERER | no test |
+| 1013 | takes the copy out of named details groups, its own root and any inside, and keeps them open | GAP-RENDERER | no test |
+| 1037 | takes a radio inside a label out of its group in the copy only | GAP-RENDERER | no test |
+| 1047 | keeps other names in the copy, like an icon's | GAP-RENDERER | no test |
+| 1086 | arrows step each axis without float noise, Shift ten steps, clamped | COVERED | ui_sdk_core/test/area_test.dart :: keyboard uses logical x, upward y, and the controlled owner value |
+| 1100 | a press jumps to the point, with y from the bottom, and the thumb names both axes | COVERED | ui_sdk_core/test/area_test.dart :: keyboard uses logical x, upward y, and the controlled owner value (press jump partial) |
+| 1120 | reports a press as track-press, a drag as drag and a key as step-key, like a slider | COVERED | ui_sdk_core/test/area_test.dart :: both axes snap and the last accepted input names a single commit |
+| 1139 | undo and redo walk the recorded states, and mod+z matches per platform | GAP | Missing building block in Dart: createUndoStack |
+
+## unchanged-render
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 27 | does nothing when rendered again unchanged | N/A | JS render-count of unchanged parts |
+
+## write-from-script
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 5 | state set from script quiets input and change on that element only | GAP-RENDERER | Jaspr text_value_writes.dart suppresses events for programmatic writes, but no test checks that only that element is quieted |
+
+## web-css-has
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 33 | a :has() that can match the root is never followed by a descendant combinator | N/A | web.css :has() stylesheet check |
+
+## color-scheme
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 70 | system follows the browser's preference, and shows it | GAP | Missing: Dart has no color-scheme preference primitive |
+| 86 | a chosen scheme shows whatever the browser prefers | GAP | Missing: Dart has no color-scheme preference primitive |
+| 99 | get returns the same object until something changes | GAP | Missing: Dart has no color-scheme preference primitive |
+| 108 | set changes the scheme through onValueChange, with its reason | GAP | Missing: Dart has no color-scheme preference primitive |
+| 128 | a canceled change keeps the scheme | GAP | Missing: Dart has no color-scheme preference primitive |
+| 136 | onSystemValueChange hears the browser while something subscribes | GAP | Missing: Dart has no color-scheme preference primitive |
+| 152 | color schemes on one window share one query and one change listener | GAP | Missing: Dart has no color-scheme preference primitive |
+| 167 | the same listener subscribed twice stops once per call | GAP | Missing: Dart has no color-scheme preference primitive |
+| 180 | a browser without prefers-color-scheme keeps the initial preference, with no listener | GAP | Missing: Dart has no color-scheme preference primitive |
+| 192 | reads its initial preference without a matchMedia, as jsdom has none | GAP | Missing: Dart has no color-scheme preference primitive |
+| 202 | follow keeps the initial state until a microtask after it starts | GAP | Missing: Dart has no color-scheme preference primitive |
+| 224 | follow stopped before its microtask never subscribes | GAP | Missing: Dart has no color-scheme preference primitive |
+| 234 | primitives render the preseeded state, then follow the color scheme once a part binds | GAP | Missing: Dart has no color-scheme preference primitive |
+| 265 | reads a saved choice back once something subscribes, with the reason restore | GAP | Missing: Dart has no color-scheme preference primitive |
+| 282 | saves each choice, and hears another storage with the same ID | GAP | Missing: Dart has no color-scheme preference primitive |
+| 299 | ignores a saved value that isn't a scheme | GAP | Missing: Dart has no color-scheme preference primitive |
+| 309 | a cookie starts the choice right away, since the server reads it too | GAP | Missing: Dart has no color-scheme preference primitive |
+| 320 | a choice removed while nothing subscribes goes back to the default on the next subscribe | GAP | Missing: Dart has no color-scheme preference primitive |
+| 336 | a choice saved elsewhere while nothing subscribes comes back on the next subscribe | GAP | Missing: Dart has no color-scheme preference primitive |
+| 349 | a choice that couldn't be saved survives subscribing again | GAP | Missing: Dart has no color-scheme preference primitive |
+
+## color-scheme-server
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 8 | follows the system on the server, with the preference unknown | N/A | Server rendering of color scheme (JS SSR / client hints) |
+| 18 | renders a saved choice and a preseeded preference on the server | N/A | Server rendering of color scheme (JS SSR / client hints) |
+| 31 | reads the Sec-CH-Prefers-Color-Scheme hint, quoted or not | N/A | Server rendering of color scheme (JS SSR / client hints) |
+| 37 | reads a missing or unknown hint as unknown | N/A | Server rendering of color scheme (JS SSR / client hints) |
+| 44 | renders the choice a cookie keeps, from the request's header | N/A | Server rendering of color scheme (JS SSR / client hints) |
+
+## preference
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 49 | needs a data attribute and a default among its values | GAP | Missing: Dart has no persisted preference primitive |
+| 66 | keeps a value, saves it, and refuses values outside its list | GAP | Missing: Dart has no persisted preference primitive |
+| 83 | reads a saved value back once something subscribes, and goes back to the default once it's removed | GAP | Missing: Dart has no persisted preference primitive |
+| 103 | a cookie starts the value right away, as the server's does | GAP | Missing: Dart has no persisted preference primitive |
+| 114 | the script puts global preferences on <html> and the rest on its own element | GAP | Missing: no preference pre-paint script |
+| 136 | the script shows the default for nothing saved, a value it doesn't allow, or no storage | GAP | Missing: no preference pre-paint script |
+| 158 | the script reads a cookie, for a global preference the server can't put on <html> | GAP | Missing: no preference pre-paint script |
+| 171 | the script and the storage read the same cookie when two share a name | GAP | Missing: no preference pre-paint script |
+| 195 | follow keeps a primitive's key in step after a microtask | GAP | Missing: Dart has no persisted preference primitive |
+| 214 | a value set before anything subscribes shows, even when saving it failed | GAP | Missing: Dart has no persisted preference primitive |
+| 228 | setting the default before anything subscribes goes through when a different value is saved | GAP | Missing: Dart has no persisted preference primitive |
+
+## viewport
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 106 | writes the keyboard and the visual viewport, and reports each change once | COVERED | ui_sdk_jaspr/test/viewport_browser_test.dart :: tracks panned and resized keyboards, shares the focused baseline and cleans up |
+| 147 | finds the keyboard when iOS zooms into a small field, or shrinks the layout viewport with it | COVERED | ui_sdk_jaspr/test/viewport_browser_test.dart :: distinguishes pinch zoom from page zoom and follows a field in a shadow root |
+| 170 | keeps the keyboard while focus goes from one field to the next, and measures again once it closes | COVERED | ui_sdk_jaspr/test/viewport_browser_test.dart :: tracks panned and resized keyboards, shares the focused baseline and cleans up |
+| 191 | keeps the keyboard for everything following it when another binding mounts between two fields | COVERED | ui_sdk_jaspr/test/viewport_browser_test.dart :: tracks panned and resized keyboards, shares the focused baseline and cleans up |
+| 214 | reports the inset at Safari's page zoom without a focused field, and sees fields inside shadow roots | COVERED | ui_sdk_jaspr/test/viewport_browser_test.dart :: distinguishes pinch zoom from page zoom and follows a field in a shadow root |
+| 237 | reads the safe areas from env() through a hidden element | GAP-RENDERER | env() safe-area read: no Jaspr test (core upstream/safe_area_test.dart is another family port) |
+| 267 | reads the safe areas again on a resize, not on a focus change | GAP-RENDERER | no test |
+| 278 | writes nothing on a focus change that changes nothing | GAP-RENDERER | no test |
+| 295 | lifts a bar at the bottom by the whole keyboard, and an inline composer only by what's covered | COVERED | ui_sdk_jaspr/test/viewport_browser_test.dart :: keyboard avoidance lifts only covered elements and restores the authored translate |
+| 340 | measures iOS's boxes, which start at the panned visual viewport, from the layout viewport | GAP-RENDERER | iOS panned layout measurement: no test |
+| 375 | keeps a toolbar's own percentages, like -50% to center it, and lifts its y around them | COVERED | ui_sdk_jaspr/test/viewport_browser_test.dart :: keyboard avoidance lifts only covered elements and restores the authored translate |
+| 404 | measures again when a container around it scrolls, whose scroll doesn't bubble | GAP-RENDERER | no test |
+| 428 | doesn't measure on scroll while the keyboard is closed | GAP-RENDERER | no test |
+| 449 | doesn't measure itself on a focus change while the keyboard is closed | GAP-RENDERER | no test |
+| 473 | does nothing without a visual viewport | COVERED | ui_sdk_jaspr/test/viewport_browser_test.dart :: falls back to the window when the visual viewport is unavailable |
+| 486 | writes the covered part and the visual viewport's height on each element | GAP-RENDERER | no test |
+| 508 | measures again when the early read saw a covered strip with no keyboard | GAP-RENDERER | no test |
+| 527 | measures the visual viewport once per event for everything following it | GAP-RENDERER | no test |
+| 538 | stops listening once the last element stops following it | COVERED | ui_sdk_jaspr/test/viewport_browser_test.dart :: tracks panned and resized keyboards, shares the focused baseline and cleans up |
+
+## author-ids
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 62 | an element's own id wins, and references to its part point at it | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 73 | a part's attributes keep the id its slot makes, which the author's replaces on the element | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 81 | references follow an author's id while its element is bound, and parts hear both changes | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 97 | references follow an author's id that changes or goes while its element is bound | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 112 | a field set points at its legend's and description's author ids as they change | GAP-RENDERER | Field set aria references following an author id on the legend/description: no Jaspr test |
+| 133 | live references follow an author's id too | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 141 | an id a part takes as it renders names it in the parts rendered after it, with no element bound | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 149 | parts hear once the element of a part that took its id as it rendered binds | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 162 | an id a bound part renders with names it once its element carries it | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 176 | an id a slot reads names its part in place of the one the slot makes without it | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 182 | an id the server rendered stays until a microtask after the part binds | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 189 | a part that points at no id reads no other part's id, so each cell of a grid renders alone | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 216 | an id on an element whose slot makes none tells no part | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 235 | a form's id is its attribute, not a control named id | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 246 | writing attributes keeps an id the element's author wrote | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 258 | writing attributes keeps an id a script set after it wrote its own | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 271 | a part binding with the id it rendered reads no attribute back | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 285 | writing attributes reads each one once, and an id only where one is written | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 297 | writing attributes replaces an id ui-sdk made, like one a copied element carries | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 303 | a trigger menu points its editor at an option's author id | GAP-RENDERER | Trigger menu editor active-descendant pointing at an option author id: no Jaspr test |
+| 330 | writing attributes replaces a label reference to an id ui-sdk made, like one a copied element carries | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 337 | references follow an author's id after its bound element moves into a shadow root | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 353 | two parts sharing one element both follow its id, and unbinding one leaves the other watching | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+
+## second-copy-ids
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 3 | a second copy of core names its anchors apart from the first's | N/A | Two copies of the JS module bundle |
+| 13 | a second copy of core gives its labels ids apart from the first's | N/A | Two copies of the JS module bundle |
+
+## release-attrs
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 15 | letting go of an element removes what was written on it | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 22 | letting go of an element keeps what its author wrote with the same value | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 38 | letting go of an element puts back what its author wrote that was written over | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 46 | an attribute its author writes again with the written value stays when the element is let go of | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 55 | letting go of an element another channel wrote the same attribute on keeps that channel's | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 63 | letting go of a copied element doesn't give back the ids the original's parts made | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 87 | letting go of a copied element keeps its author's ${name} without the original's made ids | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 94 | letting go of a copied element that referenced only the original's made ids removes the reference | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 103 | letting go of an element puts back its author's value that starts like a made id | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 115 | letting go of an element keeps a value its author wrote over the written one | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 123 | letting go of an element keeps a value its author wrote over the written one before another write | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 132 | letting go of an element doesn't put back what its author removed before another write | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 141 | letting go of an element doesn't put back what it stopped writing and wrote again | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+
+## restore-guards
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 68 | is refused by a ${guard} ${name}, multiple: ${multiple} | GAP | Missing: no browser form-state restore path (internal.restore) for lists/toggles in Dart; guard semantics untested |
+| 82 | is refused by a ${guard} ${name} | GAP | Missing: no browser form-state restore path (internal.restore) for lists/toggles in Dart; guard semantics untested |
+| 91 | is refused by a ${guard} radio group | GAP | Missing: no browser form-state restore path (internal.restore) for lists/toggles in Dart; guard semantics untested |
+| 101 | is refused for a disabled radio | GAP | Missing: no browser form-state restore path (internal.restore) for lists/toggles in Dart; guard semantics untested |
+| 110 | is refused by a ${guard} checkbox group | GAP | Missing: no browser form-state restore path (internal.restore) for lists/toggles in Dart; guard semantics untested |
+| 125 | lands on a ${guard} ${name}, multiple: ${multiple} | GAP | Missing: no browser form-state restore path (internal.restore) for lists/toggles in Dart; guard semantics untested |
+| 138 | of a value that isn't a list of keys selects nothing in a ${name} | GAP | Missing: no browser form-state restore path (internal.restore) for lists/toggles in Dart; guard semantics untested |
+| 149 | lands on a ${guard} ${name} | GAP | Missing: no browser form-state restore path (internal.restore) for lists/toggles in Dart; guard semantics untested |
+| 158 | lands on a ${guard} radio group | GAP | Missing: no browser form-state restore path (internal.restore) for lists/toggles in Dart; guard semantics untested |
+| 170 | lands on a ${guard} checkbox group | GAP | Missing: no browser form-state restore path (internal.restore) for lists/toggles in Dart; guard semantics untested |
+
+## restore-late-items
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 65 | restored before its items arrive takes the items' values | GAP | Missing: no form-state restore before items arrive; Dart items are String-keyed |
+| 71 | submits the saved keys while their items haven't arrived | GAP | Missing: no form-state restore before items arrive; Dart items are String-keyed |
+| 76 | keeps a canceled restore canceled once the items arrive | GAP | Missing: no form-state restore before items arrive; Dart items are String-keyed |
+| 87 | keeps a value a callback set during the restore once the items arrive | GAP | Missing: no form-state restore before items arrive; Dart items are String-keyed |
+| 101 | keeps a newer write of the same value once the items arrive | GAP | Missing: no form-state restore before items arrive; Dart items are String-keyed |
+| 108 | keeps a newer write of another value once the items arrive | GAP | Missing: no form-state restore before items arrive; Dart items are String-keyed |
+| 115 | keeps a form reset once the items arrive | GAP | Missing: no form-state restore before items arrive; Dart items are String-keyed |
+| 122 | stops waiting for the items once destroyed | GAP | Missing: no form-state restore before items arrive; Dart items are String-keyed |
+| 131 | keeps the items already restored as the rest arrive | GAP | Missing: no form-state restore before items arrive; Dart items are String-keyed |
+| 137 | waits only for the first saved key | GAP | Missing: no form-state restore before items arrive; Dart items are String-keyed |
+| 146 | a combobox shows its restored item's label as the item arrives, with no query change | GAP | Missing: no form-state restore before items arrive; Dart items are String-keyed |
+
+## first-write
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 11 | a first write keeps an author's name and replaces a made label | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 25 | a first write fills a text field's value, not only its attribute | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 32 | what a first write wrote, styles included, goes when a later write drops it | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+| 42 | letting go after a first write puts back the author's value it wrote over | N/A | JS live attribute writer (applyAttrs/live) over author-written DOM; Jaspr renders attributes declaratively through its VDOM |
+
+## change-callbacks
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 28 | a change made inside on<Key>Change stands over the change that called it | COVERED | ui_sdk_core/test/date_picker_test.dart :: a value callback may echo, replace or put back the requested date |
+| 41 | a change back to the value the state holds, from inside on<Key>Change, stands too | COVERED | ui_sdk_core/test/date_picker_test.dart :: a value callback may echo, replace or put back the requested date |
+| 55 | asking for the same value from inside on<Key>Change, like a view rendering it back, is the same change | COVERED | ui_sdk_core/test/toggle_group_test.dart :: a controlled group accepts owner order and discards a vetoed synchronous echo |
+| 69 | a change inside on<Key>Change to another key leaves the outer change in place | GAP | Change to another key inside a change callback: no kernel test |
+| 96 | changes made from on<Key>Change and on<Key>Commit report the interaction's source alike | COVERED | ui_sdk_core/test/number_input_test.dart :: a change callback may replace a clamped edit and the commit reports its final value (source partial) |
+
+## action-source
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 88 | a press hands its action how the button was pressed | COVERED | ui_sdk_core/test/action_test.dart :: pending actions suppress repeats and recover from failure; ui_sdk_core/test/menu_test.dart :: an item and its menu action share the initiating source |
+| 98 | Enter and Space on a button rendered as a span hand its action the keyboard | COVERED | ui_sdk_jaspr/test/button_browser_test.dart :: custom roots synthesize Enter and Space once, and disabled links retain their href |
+| 111 | Enter and Space on a toggle rendered as a span report the keyboard | GAP-RENDERER | Toggle rendered as span keyboard source: no test |
+| 126 | a change the action makes after an await reports the agent that pressed, and undo reverts only it | COVERED | ui_sdk_core/test/shortcuts_test.dart :: shortcut handlers retain their source across async actions; ui_sdk_core/test/observation_test.dart :: source undo preserves a later human edit and seek skips reverted entries |
+| 158 | a Close part's action hears how it was pressed, and the dialog closes with that source once it settles | COVERED | ui_sdk_core/test/dialog_test.dart :: controlled close keeps the input source through acknowledgement and nested dismissal |
+| 175 | a toast's action and close buttons hear how they were pressed, and the toast closes with that source | GAP | Toast action/close source: no test |
+
+## disabled-everywhere
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 64 | marks every part a person uses disabled | COVERED | Per-family disabled tests, e.g. ui_sdk_core/test/carousel_primitive_test.dart :: a disabled carousel ignores navigation (no sweep over every primitive) |
+| 80 | changes nothing when its parts are pressed | COVERED | ui_sdk_core/test/carousel_primitive_test.dart :: a disabled carousel ignores navigation (partial, no sweep) |
+| 90 | shows an agent it disabled, with no actions | COVERED | ui_sdk_core/test/agent_test.dart :: snapshots and scoped actions respect disabled state, redaction and veto |
+
+## hidden-guard
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 20 | a kept, closed Collapsible panel writes the rule that keeps hidden parts hidden | N/A | web.css [hidden] guard rule written by JS |
+| 31 | an inactive, kept Tabs panel writes the rule | N/A | same |
+| 42 | a part that never renders hidden writes no rule | N/A | same |
+
+## controller-swap
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 12 | a controller swapped for another detaches, and the new one attaches | COVERED | ui_sdk_core/test/accordion_primitive_test.dart :: a controlled request waits for the owner and controller replacement detaches |
+| 32 | an instance its framework lets go of releases its controller, and takes it back when kept again | N/A | keep/release framework lifecycle |
+| 48 | a re-render of one instance leaves a shared controller with the instance it's attached to | COVERED | ui_sdk_flutter/test/tabs_test.dart :: replacing and unmounting the controller releases the old subscription |
+| 61 | a controller hands out the same method on every read, calling the instance attached now | N/A | JS proxy controller method identity |
+| 72 | a controller lists the attached api's members, without its internal one | N/A | JS proxy member listing |
+| 97 | a primitive that takes a controller connects it to whatever its api returns | COVERED | ui_sdk_core/test/accordion_primitive_test.dart :: primitive commands follow controller replacement, causes and disposal |
+| 105 | an instance its framework may throw away connects its controller only once kept | N/A | keep/release |
+| 115 | a controller's methods can be called before it attaches and once it detaches, and return nothing | N/A | JS proxy methods before attach |
+| 127 | a method called before its controller attaches warns once in development, and reads never do | N/A | Dev warning |
+| 146 | a controller that isn't attached is never taken for a promise, a ref or a React element | N/A | JS promise/ref/React element duck typing |
+
+## controller-writes
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 43 | setOpen, close and toggle say whether it opened or closed | COVERED | ui_sdk_core/test/dialog_test.dart :: alert refuses outside press and open changes are cancellable (bool returns partial) |
+| 53 | a canceled change returns false | COVERED | ui_sdk_core/test/collapsible_test.dart :: controlled request waits for owner, veto and controller replacement are respected |
+| 63 | a controlled change it asked for returns true | COVERED | ui_sdk_core/test/collapsible_test.dart :: controlled request waits for owner, veto and controller replacement are respected |
+| 71 | select | GAP | controller-writes per-family return-value checks not ported for select |
+| 81 | combobox | GAP | combobox: not checked |
+| 91 | autocomplete | GAP | autocomplete: not checked |
+| 99 | listbox | GAP | listbox: not checked |
+| 108 | input | GAP | input: not checked |
+| 116 | otp input | GAP | otp: not checked |
+| 124 | token input | GAP | token input: not checked |
+| 132 | command | GAP | command: not checked |
+| 143 | drawer snap point | GAP | drawer snap point: not checked |
+| 152 | date picker clears its value | GAP | date picker clear: not checked |
+
+## order
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 93 | a long list registered out of order comes back in document order without comparing | COVERED | ui_sdk_jaspr/test/primitive_browser_test.dart :: elements orders large collections of bound leaves after their containers move |
+| 108 | a list in separate trees, like a shadow root and the page, is compared | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: snapshots follow live page order across native controls, nested components and shadow hosts |
+| 119 | an item that holds the others comes first, without comparing | N/A | JS createOrder comparison-count internals |
+| 128 | a list spread across a large page is compared instead of walking the page | N/A | comparison-count internals |
+| 162 | take their places by binary search, without sorting or walking the list again | N/A | binary-search internals |
+| 172 | items that leave drop out without comparing | COVERED | ui_sdk_jaspr/test/primitive_browser_test.dart :: elements returns live connected parts in DOM order within one primitive |
+| 183 | an item added again under its key replaces the old one in its place | GAP-RENDERER | no test |
+| 192 | many items joining at once sort the whole list instead | N/A | sort strategy internals |
+| 215 | come back in document order after the items move, from one walk instead of comparing | COVERED | ui_sdk_jaspr/test/primitive_browser_test.dart :: elements orders large collections of bound leaves after their containers move |
+
+## indicator-template-list
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 11 | an indicator binds to a list still in a template, and follows a new dir once it's in the page | COVERED | ui_sdk_jaspr/test/primitive_browser_test.dart :: toggle icons keep a stable authored slot and follow direction (template adoption partial) |
+
+## mount-announcements
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 14 | a mounted primitive still hears announcements after another one unmounts | GAP-RENDERER | announcer survives another mount unmounting: no test |
+| 24 | once every mount is gone, announcements go to the page's live regions again | GAP-RENDERER | no test |
+
+## input-hints
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 5 | gives each kind its keyboard, autofill and corrections | GAP | No per-kind keyboard/autofill/autocorrect hint table in Dart text inputs checked by tests |
+| 23 | takes the Return key's label, without changing the kind's own | GAP | enterKeyHint: not modelled/tested |
+
+## input-tracking
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 110 | the census holds the primitives that report input sources | N/A | JS input-source census internals |
+| 116 | %s %s tracks input once its %s part is bound | GAP-RENDERER | Input-source tracking once a part binds: Jaspr input_source.dart has no direct test |
+
+## style-ahead
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 20 | before the first paint, the work runs at once | N/A | JS idle-callback style scheduling |
+| 26 | after it, work queued before the page is idle runs in one idle callback | N/A | same |
+| 37 | work queued while the queue runs waits for the next idle callback | N/A | same |
+
+## focus-from-surroundings
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 4 | a press on a button that leaves the page as it's pressed doesn't focus the field | GAP-RENDERER | press on a button removed while pressed must not focus the field: no test |
+| 17 | a press on the group's own text still focuses the field | GAP-RENDERER | group text press focuses field: no test |

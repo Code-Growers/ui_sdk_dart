@@ -286,6 +286,8 @@ class PopoverApi {
   PopoverTriggerState _trigger(PopoverTriggerProps props) {
     final disabled = props.disabled || _disabled;
     final active = controller.activeTrigger, token = _token(props.id);
+    // A trigger disabled while its hover or focus delay runs drops the opening.
+    if (disabled && !isOpen && active == token) controller.cancelHover();
     return (
       id: props.id,
       group: controller,

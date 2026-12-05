@@ -29,6 +29,9 @@ enum SuggestionReason {
   focusOut,
   outsidePress,
   swipe,
+
+  /// Enter committed the editor text with no suggestion highlighted.
+  inputCommit,
 }
 
 /// Shared query filtering and virtual focus. The two controls differ in what
@@ -214,6 +217,10 @@ abstract class SuggestionsController with ControllerNotifications {
   List<String> get selected;
   bool get multiple => false;
   bool blocked(SelectOption o) => o.disabled || disabled;
+
+  /// Whether keys and the pointer pass over a row. A row the selection limit
+  /// blocks can't be chosen but stays reachable.
+  bool unreachable(SelectOption o) => o.disabled || disabled;
   List<SelectOption> get visible {
     final text = filterQuery.trim(), term = foldText(text);
     if (text.isEmpty) return emptyItems ?? options;
@@ -268,6 +275,9 @@ abstract class SuggestionsController with ControllerNotifications {
     );
   }
 
+  /// The suggestion being chosen, reported with the text it puts in place.
+  SelectOption? _choosing;
+
   bool _acceptText(
     String text,
     SuggestionReason reason, {
@@ -279,7 +289,12 @@ abstract class SuggestionsController with ControllerNotifications {
     _composingFrom = composing ? held ?? _filterText : null;
     if (text == _query && !commit) return true;
     final accepted = _queryRequest.run(() {
-      final change = QueryChange(text, reason, composing: composing);
+      final change = QueryChange(
+        text,
+        reason,
+        composing: composing,
+        item: reason == SuggestionReason.choose ? _choosing : null,
+      );
       onQueryChange?.call(change);
       return !change.cancelled || commit && text == _query;
     }, () {});
@@ -365,7 +380,7 @@ abstract class SuggestionsController with ControllerNotifications {
     if (_preferOpeningHighlight(last) || fromEdit) {
       _settleHighlight();
     } else if (last != null) {
-      final enabled = listRows.where((option) => !blocked(option));
+      final enabled = listRows.where((option) => !unreachable(option));
       _highlight((last ? enabled.lastOrNull : enabled.firstOrNull)?.value);
     } else {
       _highlight(null);
@@ -497,7 +512,8 @@ abstract class SuggestionsController with ControllerNotifications {
   /// Sets virtual focus to a visible enabled suggestion. Null clears it.
   bool highlight(String? value) {
     if (!isOpen || value == active) return false;
-    if (value != null && !listRows.any((o) => o.value == value && !blocked(o)))
+    if (value != null &&
+        !listRows.any((o) => o.value == value && !unreachable(o)))
       return false;
     _highlight(value);
     notifyListeners();
@@ -514,7 +530,7 @@ abstract class SuggestionsController with ControllerNotifications {
     if (disabled || readOnly) return;
     if (!_open) show();
     if (!_open) return;
-    final enabled = listRows.where((o) => !blocked(o)).toList();
+    final enabled = listRows.where((o) => !unreachable(o)).toList();
     if (enabled.isEmpty) return;
     final index = enabled.indexWhere((o) => o.value == active);
     if (!edge && delta > 0 && index == enabled.length - 1 && hasMore) {
@@ -530,6 +546,12 @@ abstract class SuggestionsController with ControllerNotifications {
               : (index + delta).clamp(0, enabled.length - 1)];
     _highlight(next.value);
     navigated(next);
+    // Reaching the last row asks for the next page before the user steps past it.
+    if (delta > 0 &&
+        identical(next, enabled.last) &&
+        hasMore &&
+        status == AsyncOptionsStatus.idle)
+      loadMore();
     notifyListeners();
   }
 
@@ -729,7 +751,8 @@ class ComboboxController extends SuggestionsController {
       return;
     }
     final kept =
-        active != null && listRows.any((o) => o.value == active && !blocked(o));
+        active != null &&
+        listRows.any((o) => o.value == active && !unreachable(o));
     final target = _typingHighlight;
     if (target != null && (fresh || !kept || _automaticallyPlaced)) {
       _highlight(target, automatic: true);
@@ -743,7 +766,8 @@ class ComboboxController extends SuggestionsController {
   };
   Iterable<SelectOption> _knownOptions(Iterable<String> keys) {
     final byValue = _choices;
-    if (allowCustomValue) {
+    // An owner-held value may arrive before its items; its key is its label until then.
+    if (allowCustomValue || controlled) {
       for (final key in keys.where((key) => key.isNotEmpty)) {
         byValue.putIfAbsent(key, () => SelectOption(key, key));
       }
@@ -810,7 +834,16 @@ class ComboboxController extends SuggestionsController {
       readOnly: readOnly,
       onChange: onChange,
     );
-    if (!_controlsQuery && !isOpen && !multiple) _query = textOnDismiss;
+    if (!_controlsQuery && !isOpen && !multiple) _showValueLabel();
+  }
+
+  /// Puts the selected label in the editor after the owner changes the value
+  /// or its items, and reports the new text as an imperative query change.
+  void _showValueLabel() {
+    final label = textOnDismiss;
+    if (label == _query) return;
+    _query = label;
+    onQueryChange?.call(QueryChange(label, SuggestionReason.imperative));
   }
 
   @override
@@ -993,12 +1026,12 @@ class ComboboxController extends SuggestionsController {
           maxSelected != null &&
           selected.length >= maxSelected! &&
           !selected.contains(o.value);
-  bool _remember(Iterable<String> keys) {
+  bool _remember(Iterable<String> keys, {bool owner = false}) {
     final known = {for (final o in _selection.options) o.value: o};
     for (final key in keys) {
       if (key.isEmpty || known[key]?.disabled == true) return false;
       if (!known.containsKey(key)) {
-        if (!allowCustomValue) return false;
+        if (!allowCustomValue && !(owner && controlled)) return false;
         known[key] = SelectOption(key, key);
       }
     }
@@ -1025,11 +1058,11 @@ class ComboboxController extends SuggestionsController {
 
   void syncValue(Iterable<String> raw) {
     final values = raw.toList();
-    if (!_validSize(values) || !_remember(values))
+    if (!_validSize(values) || !_remember(values, owner: true))
       throw ArgumentError.value(values);
     _selection.syncValue(values);
     if (values.isNotEmpty) _deletedSelection = null;
-    if (!_controlsQuery && !multiple && !_dirty) _query = textOnDismiss;
+    if (!_controlsQuery && !multiple && !_dirty) _showValueLabel();
     notifyListeners();
   }
 
@@ -1429,11 +1462,14 @@ class AutocompleteController extends SuggestionsController {
   @override
   bool choose(String value) {
     final option = visible.where((o) => o.value == value).firstOrNull;
-    if (option == null ||
-        blocked(option) ||
-        readOnly ||
-        !_setEditorValue(option.label, option.label, SuggestionReason.choose))
-      return false;
+    if (option == null || blocked(option) || readOnly) return false;
+    _choosing = option;
+    try {
+      if (!_setEditorValue(option.label, option.label, SuggestionReason.choose))
+        return false;
+    } finally {
+      _choosing = null;
+    }
     _highlight(null);
     _requestOpen(false, SuggestionReason.choose);
     _syncPopupFilter();
@@ -1463,7 +1499,7 @@ class AutocompleteController extends SuggestionsController {
       notifyListeners();
     }
     if (!disabled && !readOnly && key == 'Enter' && active == null) {
-      dismiss();
+      dismiss(reason: SuggestionReason.inputCommit);
       onSubmit?.call(query);
       return onSubmit != null;
     }

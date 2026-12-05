@@ -1,6 +1,6 @@
 import 'virtualizer.dart';
 import 'dart:math' as math;
-import 'package:intl/intl.dart';
+import 'number_format.dart';
 import 'controller.dart';
 import 'observation.dart';
 import 'tree.dart';
@@ -218,6 +218,16 @@ class WaterfallController with ControllerNotifications {
         isExpanded(id) ? expanded.where((key) => key != id) : [...expanded, id],
         reason: reason,
       );
+  /// Opens a span with children. Returns false when nothing changed.
+  bool expand(String id) =>
+      _rows[id]?.span.children.isNotEmpty == true &&
+      !isExpanded(id) &&
+      setExpanded([...expanded, id]);
+
+  /// Closes an open span. Returns false when nothing changed.
+  bool collapse(String id) =>
+      isExpanded(id) && setExpanded(expanded.where((key) => key != id));
+
   bool expandAll() => setExpanded(
     _rows.keys.where((id) => _rows[id]!.span.children.isNotEmpty),
   );
@@ -341,18 +351,24 @@ class WaterfallController with ControllerNotifications {
         : unit == 1000
         ? 2
         : 1;
-    final nf = NumberFormat.decimalPattern(locale)
-      ..maximumFractionDigits = math.max(
-        digits,
-        step == null
-            ? 0
-            : (-math.log(step / unit) / math.ln10 - 1e-9).ceil().clamp(0, 6),
-      );
-    return '${nf.format(ms / unit)} ${unit == 1
-        ? 'ms'
-        : unit == 1000
-        ? 's'
-        : 'min'}';
+    return formatNumber(
+      ms / unit,
+      locale: locale,
+      options: NumberInputFormat(
+        style: NumberInputStyle.unit,
+        unit: switch (unit) {
+          1 => 'millisecond',
+          1000 => 'second',
+          _ => 'minute',
+        },
+        maximumFractionDigits: math.max(
+          digits,
+          step == null || step <= 0
+              ? 0
+              : (-math.log(step / unit) / math.ln10 - 1e-9).ceil().clamp(0, 6),
+        ),
+      ),
+    );
   }
 
   String barLabel(WaterfallSpan s) {

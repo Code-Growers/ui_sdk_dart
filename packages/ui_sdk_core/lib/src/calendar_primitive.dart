@@ -182,7 +182,8 @@ typedef CalendarRootState = ({
   bool disabled,
   bool readOnly,
 });
-typedef CalendarHeadingState = ({String text});
+/// [month] is the first month shown, to format the heading yourself.
+typedef CalendarHeadingState = ({String text, DateTime month});
 
 /// The previous or next page button.
 typedef CalendarPageState = ({
@@ -356,9 +357,16 @@ class CalendarApi {
 
 /// Resolves the calendar slots for any primitive that embeds a calendar.
 class CalendarPartResolver {
-  CalendarPartResolver(this._controller, this._mounted, this._restoreFocus);
+  CalendarPartResolver(
+    this._controller,
+    this._mounted,
+    this._restoreFocus, {
+    bool Function()? formDisabled,
+  }) : _formDisabled = formDisabled;
 
   final CalendarController Function() _controller;
+  final bool Function()? _formDisabled;
+  bool get _disabled => controller.disabled || _formDisabled?.call() == true;
   final bool Function() _mounted;
   final void Function() _restoreFocus;
   CalendarController get controller => _controller();
@@ -368,21 +376,23 @@ class CalendarPartResolver {
       controller.month,
       controller.monthAt(controller.months - 1),
     ),
+    month: controller.month,
   );
 
   CalendarPageState page(int delta) => (
     label: delta < 0 ? controller.labels.previous : controller.labels.next,
-    disabled: !controller.canPage(delta),
+    disabled: _disabled || !controller.canPage(delta),
     press: () {
-      if (_mounted()) controller.page(delta);
+      if (_mounted() && !_disabled) controller.page(delta);
     },
   );
 
   CalendarSelectState select(CalendarChoice kind) => (
     value: controller.choiceValue(kind),
     options: controller.choices(kind),
-    disabled: controller.disabled,
-    choose: (picked) => _mounted() && controller.choosePeriod(kind, picked),
+    disabled: _disabled,
+    choose: (picked) =>
+        _mounted() && !_disabled && controller.choosePeriod(kind, picked),
   );
 
   CalendarGridState grid(int offset) {
@@ -416,15 +426,15 @@ class CalendarPartResolver {
     final month = c.monthAt(props.offset.clamp(0, c.months - 1));
     final outside = !CalendarController.sameMonth(date, month);
     final selected = c.isSelected(date), range = c.shownRange;
-    final inRange = selected && range != null;
+    final inRange = selected && range != null, disabled = _disabled;
     return (
       label: c.labels.day(date),
       text: c.labels.dayNumber(date),
       visible: c.showsCell(date, month),
-      tabStop: date == c.focused && !outside,
+      tabStop: !disabled && date == c.focused && !outside,
       selected: selected,
-      pickable: c.isPickable(date),
-      disabled: c.disabled,
+      pickable: !disabled && c.isPickable(date),
+      disabled: disabled,
       today: date == c.today,
       outside: outside,
       anchor: date == c.anchor,
@@ -433,13 +443,13 @@ class CalendarPartResolver {
       rangeMiddle: inRange && date != range.start && date != range.end,
       preview: inRange && c.anchor != null,
       press: () {
-        if (!_mounted() || !c.inBounds(date)) return false;
+        if (!_mounted() || disabled || !c.inBounds(date)) return false;
         final pressed = c.press(date);
         _restoreFocus();
         return pressed;
       },
       navigate: (key, {rtl = false, shift = false}) {
-        if (!_mounted()) return;
+        if (!_mounted() || disabled) return;
         c.move(key, rtl: rtl, shift: shift);
         _restoreFocus();
       },

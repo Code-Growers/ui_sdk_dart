@@ -167,7 +167,10 @@ class SelectApi {
           old.filter != options.filter) {
         _create(keep: old != null);
       } else {
-        if (!identical(old.items, options.items)) {
+        // A list edited in place arrives as the same object, so compare the
+        // options it holds now with the ones the controller last received.
+        if (!identical(old.items, options.items) ||
+            !_sameOptions(_controller.options, options.items)) {
           _controller.replaceOptions(options.items);
         }
         if (!identical(old.emptyItems, options.emptyItems)) {
@@ -250,9 +253,28 @@ class SelectApi {
     );
   }
 
+  static bool _sameOptions(List<SelectOption> a, List<SelectOption> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
+    }
+    return true;
+  }
+
+  /// Times typeahead keys reported through the trigger.
+  final _typeaheadClock = Stopwatch()..start();
+
   bool _key(String key) {
     final c = _controller;
     if (!_context.mounted || disabled) return false;
+    if (key == 'Tab') {
+      // Tab leaves the trigger; the list closes and focus moves on.
+      if (c.isOpen) c.dismiss(reason: PopupReason.focusOut);
+      return false;
+    }
+    if (key.runes.length == 1 && key != ' ') {
+      return c.type(key, _typeaheadClock.elapsed);
+    }
     switch (key) {
       case 'ArrowDown' when !c.isOpen:
       case 'ArrowUp' when !c.isOpen:

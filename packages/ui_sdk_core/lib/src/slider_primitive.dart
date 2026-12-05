@@ -265,9 +265,11 @@ class SliderApi {
     if (!editable) _finishDrag();
   }
 
+  /// Formats [value] in the slider's locale, the page's, or English, so a
+  /// server in another language renders what the page hydrates.
   String format(double value) => controller.formatValue(
     value,
-    locale: _context.options.locale ?? _pageLocale,
+    locale: _context.options.locale ?? _pageLocale ?? 'en',
     formatOptions: _context.options.format,
   );
 
@@ -277,10 +279,17 @@ class SliderApi {
     }
   }
 
+  /// Sets every thumb. A disabled or read-only slider accepts only a form
+  /// reset or restore.
   bool setValues(
     List<double> next, {
     SliderReason reason = SliderReason.imperative,
-  }) => _context.mounted && controller.setValues(next, reason: reason);
+  }) =>
+      (editable ||
+          _context.mounted &&
+              (reason == SliderReason.reset ||
+                  reason == SliderReason.restore)) &&
+      controller.setValues(next, reason: reason);
 
   /// Restores the default thumbs when the owning form resets.
   bool reset() => _context.mounted && controller.reset();

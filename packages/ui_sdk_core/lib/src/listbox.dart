@@ -108,6 +108,17 @@ class ListboxController with ControllerNotifications {
   Set<String>? _rangeBase;
   final _typeahead = Typeahead();
   String? get active => _active;
+
+  /// Where the next Shift range starts. Null starts it at the focused option.
+  String? get anchor => _anchor;
+
+  /// Starts the next range at [key] without changing the selection.
+  void setAnchor(String? key) {
+    if (key != null && !_enabled.contains(key)) return;
+    _anchor = key;
+    _rangeBase = null;
+  }
+
   List<String> get value => _value;
   bool matchesValue(List<String> values) =>
       values.length == value.length &&
@@ -202,7 +213,9 @@ class ListboxController with ControllerNotifications {
     } else {
       _rangeBase = null;
       _anchor = key;
-      if (multiple && (!automatic || modifier || touch)) {
+      // A press toggles in a multiple list; activation only decides whether
+      // keyboard focus selects.
+      if (multiple) {
         _select(
           value.contains(key) ? value.where((v) => v != key) : [...value, key],
           ListboxReason.itemPress,

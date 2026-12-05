@@ -138,13 +138,24 @@ typedef DatePickerFormState = ({
 typedef DatePickerPresetState = ({
   String label,
   bool disabled,
+
+  /// Whether the preset's dates are the current selection.
+  bool pressed,
   bool Function() press,
 });
 
 typedef DatePickerParts = ({
   PrimitiveSlot<
     void,
-    ({String id, bool open, bool disabled, List<DateTime> value})
+    ({
+      String id,
+      bool open,
+      bool disabled,
+      List<DateTime> value,
+
+      /// Whether a field holds text that isn't a date people can pick.
+      bool invalid,
+    })
   >
   root,
   PrimitiveSlot<bool, DatePickerInputState> input,
@@ -156,7 +167,7 @@ typedef DatePickerParts = ({
   trigger,
   PrimitiveSlot<void, ({String id, bool open, void Function() close})> content,
   PrimitiveSlot<void, ({bool open})> viewport,
-  PrimitiveSlot<void, ({bool open, bool range})> hint,
+  PrimitiveSlot<void, ({bool open, bool range, String placeholder})> hint,
   PrimitiveSlot<void, ({bool hidden, bool Function() press})> clear,
   PrimitiveSlot<int, DatePickerPresetState> preset,
   PrimitiveSlot<void, CalendarHeadingState> heading,
@@ -215,6 +226,7 @@ class DatePickerApi {
     () {
       if (_context.mounted) _focus?.call(_controller.calendar.focused);
     },
+    formDisabled: () => _context.formDisabled,
   );
 
   /// The renderer moves focus to the day button for this date.
@@ -312,16 +324,26 @@ class DatePickerApi {
     _context.setState(_isoDays(next.value));
   }
 
-  bool _writeIso(Object? input) {
-    if (input is! List) return false;
+  List<DateTime>? _parseIso(Object? input) {
+    if (input is! List) return null;
     final parsed = [
       for (final v in input) v is String ? parseCivilDate(v) : null,
     ];
     if (parsed.contains(null) ||
         parsed.length == 2 && parsed.first!.isAfter(parsed.last!)) {
-      return false;
+      return null;
     }
-    return setValue(parsed.cast<DateTime>());
+    return parsed.cast<DateTime>();
+  }
+
+  bool _writeIso(Object? input) {
+    final parsed = _parseIso(input);
+    return parsed != null && setValue(parsed);
+  }
+
+  bool _restore(Object? input) {
+    final parsed = _parseIso(input);
+    return parsed != null && _context.mounted && _controller.restore(parsed);
   }
 
   DatePickerInputState _input(bool end) {
@@ -357,6 +379,7 @@ class DatePickerApi {
     return (
       label: preset?.label ?? '',
       disabled: disabled || !usable,
+      pressed: preset != null && _controller.presetSelected(preset),
       press: () =>
           _context.mounted && usable && _controller.applyPreset(preset),
     );
@@ -393,7 +416,7 @@ final datePickerPrimitive =
       ),
       api: DatePickerApi._,
       observedKey: 'value',
-      restore: (api, value) => api._writeIso(value),
+      restore: (api, value) => api._restore(value),
       agentActions: (_, api) => api._agentActions(),
       parts: (_, api) => (
         root: PrimitiveSlot(
@@ -402,6 +425,10 @@ final datePickerPrimitive =
             open: api.controller.isOpen,
             disabled: api.disabled,
             value: api.controller.value,
+            invalid: [
+              for (var i = 0; i < api.controller.fields; i++)
+                api.controller.invalid(i),
+            ].contains(true),
           ),
         ),
         input: PrimitiveSlot(api._input),
@@ -409,7 +436,9 @@ final datePickerPrimitive =
         trigger: PrimitiveSlot(
           (_) => (
             id: '${api.id}-trigger',
-            label: api.controller.triggerAccessibleName(api.options.label),
+            label: api.controller.triggerAccessibleName(
+              api.controller.defaultTriggerLabel,
+            ),
             open: api.controller.isOpen,
             press: () {
               if (api._context.mounted && !api.disabled) {
@@ -437,8 +466,11 @@ final datePickerPrimitive =
         ),
         viewport: PrimitiveSlot((_) => (open: api.controller.isOpen)),
         hint: PrimitiveSlot(
-          (_) =>
-              (open: api.controller.isOpen, range: api.controller.fields > 1),
+          (_) => (
+            open: api.controller.isOpen,
+            range: api.controller.fields > 1,
+            placeholder: api.controller.textFormat.placeholder,
+          ),
         ),
         clear: PrimitiveSlot(
           (_) => (

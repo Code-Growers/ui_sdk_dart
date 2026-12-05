@@ -1,0 +1,22 @@
+# Behavioral parity with upstream core tests
+
+Every case in upstream `packages/core/test` (at the revision pinned in
+`UPSTREAM.md`) is classified in one of the group reports below:
+
+- **PORTED**: re-expressed as a Dart test in `packages/ui_sdk_core/test/upstream/`, named after the upstream file. Cases that record a known difference are ported but skipped, with the reason.
+- **COVERED**: an existing Dart core, Jaspr browser or Flutter test checks the same behavior (cited).
+- **N/A**: depends on something with no Dart counterpart (JS server rendering, Web Component parsing, console debug logging).
+- **GAP**: core behavior differs or is missing.
+- **GAP-RENDERER**: DOM or widget behavior that is missing or has no renderer test.
+
+| Group | Ported | Covered | N/A | Gap | Renderer gap |
+| --- | --- | --- | --- | --- | --- |
+| [Popups](popups.md) (rows) | 113 | 46 | 33 | 13 | 84 |
+| [Menus and navigation](menus.md) | 123 | 17 | 32 | 9 | 36 |
+| [Choice lists](choice.md) | 208 | 38 | 35 | 62 | 43 |
+| [Forms and inputs](forms.md) | 324 | 94 | 18 | 170 | 53 |
+| [Structure, media and gestures](structure.md) | 381 | 83 | 38 | 21 | 69 |
+| [Agent observation and infrastructure](infra.md) | 65 | 196 | 214 | 266 | 95 |
+| **Total** | **1214** | **474** | **370** | **541** | **380** |
+
+The GAP and GAP-RENDERER rows are the remaining parity work.

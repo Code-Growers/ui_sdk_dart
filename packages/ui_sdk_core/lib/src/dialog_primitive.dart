@@ -468,9 +468,21 @@ class DrawerApi extends DialogApi {
   SdkDialogController _create(SdkDialogOptions options, bool wasOpen) {
     final o = options as SdkDrawerOptions;
     final before = _created;
+    // An empty list keeps the drawer where it rests.
+    final points = o.snapPoints.isNotEmpty
+        ? o.snapPoints
+        : [before?.snap ?? const DrawerSnap.content()];
+    DrawerSnap? listed(DrawerSnap? point) =>
+        point != null && points.contains(point) ? point : null;
+    // An open drawer stays at its snap point while the new list keeps it,
+    // and otherwise rests on its default, or the first point left.
     final created = SdkDrawerController(
-      points: o.snapPoints,
-      initial: o.snapPoint ?? before?.snap ?? o.defaultSnapPoint,
+      points: points,
+      initial:
+          listed(o.snapPoint) ??
+          (wasOpen ? listed(before?.snap) : null) ??
+          listed(o.defaultSnapPoint) ??
+          points.first,
       side: o.side,
       controlled: o.snapPoint != null,
       onSnapChange: (change) => (_context.options as SdkDrawerOptions)

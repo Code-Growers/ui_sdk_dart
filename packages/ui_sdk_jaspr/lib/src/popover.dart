@@ -74,6 +74,7 @@ class SdkPopover<P, R> extends StatefulComponent {
     this.primaryTrigger,
     this.labelledBy,
     this.describedBy,
+    this.externalTrigger,
   }) : modalOverride = modal;
   final String? container, initialFocusSelector, finalFocusSelector;
 
@@ -86,6 +87,12 @@ class SdkPopover<P, R> extends StatefulComponent {
 
   /// Override the ids that name and describe the content.
   final String? labelledBy, describedBy;
+
+  /// The DOM id of an element the app renders, like an [SdkButton]'s, that
+  /// opens the popup in place of a trigger of its own. One element can
+  /// trigger a tooltip and a menu and be a Button, and an agent sees it as
+  /// that one Button.
+  final String? externalTrigger;
 
   /// Element targets take precedence over their corresponding CSS selectors.
   final PopupFocusTarget? initialFocusTarget, finalFocusTarget;
@@ -147,6 +154,7 @@ class SdkTooltip<P> extends SdkPopover<P, String> {
     super.primaryTrigger,
     super.labelledBy,
     super.describedBy,
+    super.externalTrigger,
   }) : super(
          controller: controller,
          label: message,
@@ -226,7 +234,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   web.HTMLElement? get panel =>
       web.document.getElementById(component.id) as web.HTMLElement?;
   String get primaryTrigger =>
-      component.primaryTrigger?.call() ?? '${component.id}-trigger';
+      component.primaryTrigger?.call() ??
+      component.externalTrigger ??
+      '${component.id}-trigger';
   web.HTMLElement? get trigger => web.document.getElementById(
     c.activeTrigger is String ? c.activeTrigger as String : primaryTrigger,
   ) as web.HTMLElement?;
@@ -752,6 +762,13 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     scrollLock.release();
     if (kIsWeb) modalLayer.release();
     observation.dispose();
+    if (externalElement != null) {
+      externalListeners.forEach(
+        (type, listener) =>
+            externalElement!.removeEventListener(type, listener),
+      );
+      externalElement = null;
+    }
     stopBridge();
     _openPopovers.remove(this);
     resize?.disconnect();
@@ -771,13 +788,112 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     super.dispose();
   }
 
+  /// What a trigger with the DOM id [id] does: the popup's own or the app's.
+  Map<String, EventCallback> triggerEvents(String id) {
+    final w = component;
+    return {
+      agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {
+        if (!w.disabled) c.pressFrom(id, payload: w.payload);
+      }),
+      'click': (event) => InputSource.run(event, () {
+        if (!w.disabled) {
+          c.pressFrom(id, payload: w.payload);
+          w._activation?.call();
+        }
+      }),
+      'focus': (event) {
+        if (c case final HoverPopupController<P> hover
+            when (event.currentTarget as web.Element).matches(':focus-visible'))
+          InputSource.run(event, () => hover.focusFrom(id, payload: w.payload));
+      },
+      'blur': (event) {
+        if (c case final HoverPopupController<P> hover
+            when !inside((event as web.FocusEvent).relatedTarget))
+          InputSource.run(event, hover.blur);
+      },
+      'pointerenter': (e) {
+        // An app that canceled the hover keeps the popup closed.
+        if (e.defaultPrevented) return;
+        stopBridge();
+        if (!w.disabled && (e as web.PointerEvent).pointerType != 'touch')
+          InputSource.run(e, () => c.enterFrom(id, payload: w.payload));
+      },
+      'pointerleave': (e) =>
+          InputSource.run(e, () => startBridge(e as web.PointerEvent, panel)),
+      if (w._href != null)
+        'keydown': (event) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(event)) return;
+          final e = event as web.KeyboardEvent;
+          if (c.isOpen && e.key == 'Tab' && !e.shiftKey) {
+            final target = firstStop;
+            if (target != null) {
+              e.preventDefault();
+              target.focus();
+            }
+          }
+        },
+    };
+  }
+
+  web.HTMLElement? externalElement;
+  final externalListeners = <String, JSFunction>{};
+
+  /// Wires [SdkPopover.externalTrigger]'s element like a trigger of its own.
+  void bindExternalTrigger() {
+    final id = mounted ? component.externalTrigger : null;
+    final el = id == null
+        ? null
+        : web.document.getElementById(id) as web.HTMLElement?;
+    if (el != externalElement) {
+      final old = externalElement;
+      if (old != null) {
+        externalListeners.forEach(
+          (type, listener) => old.removeEventListener(type, listener),
+        );
+        old.removeAttribute('data-popover-owner');
+        final described = (old.getAttribute('aria-describedby') ?? '')
+            .split(' ')
+            .where((token) => token.isNotEmpty && token != component.id);
+        if (described.isEmpty) {
+          old.removeAttribute('aria-describedby');
+        } else {
+          old.setAttribute('aria-describedby', described.join(' '));
+        }
+      }
+      externalListeners.clear();
+      externalElement = el;
+      if (el == null) return;
+      for (final type in triggerEvents(id!).keys) {
+        final listener = ((web.Event event) {
+          if (component.externalTrigger case final current?)
+            triggerEvents(current)[type]?.call(event);
+        }).toJS;
+        externalListeners[type] = listener;
+        el.addEventListener(type, listener);
+      }
+    }
+    if (el == null) return;
+    el.setAttribute('data-popover-owner', component.id);
+    if (component._isTooltip && !component._namesTrigger) {
+      final described = (el.getAttribute('aria-describedby') ?? '')
+          .split(' ')
+          .where((token) => token.isNotEmpty)
+          .toSet();
+      if (described.add(component.id))
+        el.setAttribute('aria-describedby', described.join(' '));
+    }
+  }
+
   @override
   Component build(BuildContext context) {
     if (kIsWeb)
       keyboard.update(sheet && (c.isOpen || exiting || component.keepMounted));
     final w = component;
     web.Element? agentTrigger() {
-      final primary = web.document.getElementById('${w.id}-trigger');
+      final primary = web.document.getElementById(
+        w.externalTrigger ?? '${w.id}-trigger',
+      );
       return canUsePopupTrigger(primary)
           ? primary
           : availablePopupTrigger(popupTriggers('data-popover-owner', w.id));
@@ -791,6 +907,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       ];
     }
 
+    // The trigger an agent's Button shares, so it counts as one button.
+    observation.trigger = () => trigger;
+    if (kIsWeb) context.binding.addPostFrameCallback(bindExternalTrigger);
     if (!w.authored) {
       c.bindObservation(
         observation,
@@ -838,7 +957,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       );
     }
     return div(key: observationRoot, [
-      if (!w.authored)
+      if (!w.authored && w.externalTrigger == null)
         Component.element(
           tag: w._href == null ? 'button' : 'a',
           id: '${w.id}-trigger',
@@ -862,60 +981,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                 apple: appleShortcuts,
               ),
           },
-          events: {
-            agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {
-              if (!w.disabled)
-                c.pressFrom('${w.id}-trigger', payload: w.payload);
-            }),
-            'click': (event) => InputSource.run(event, () {
-              if (!w.disabled) {
-                c.pressFrom('${w.id}-trigger', payload: w.payload);
-                w._activation?.call();
-              }
-            }),
-            'focus': (event) {
-              if (c case final HoverPopupController<P> hover
-                  when (event.currentTarget as web.Element).matches(
-                    ':focus-visible',
-                  ))
-                InputSource.run(
-                  event,
-                  () => hover.focusFrom('${w.id}-trigger', payload: w.payload),
-                );
-            },
-            'blur': (event) {
-              if (c case final HoverPopupController<P> hover
-                  when !inside((event as web.FocusEvent).relatedTarget))
-                InputSource.run(event, hover.blur);
-            },
-            'pointerenter': (e) {
-              // An app that canceled the hover keeps the popup closed.
-              if (e.defaultPrevented) return;
-              stopBridge();
-              if (!w.disabled && (e as web.PointerEvent).pointerType != 'touch')
-                InputSource.run(
-                  e,
-                  () => c.enterFrom('${w.id}-trigger', payload: w.payload),
-                );
-            },
-            'pointerleave': (e) => InputSource.run(
-              e,
-              () => startBridge(e as web.PointerEvent, panel),
-            ),
-            if (w._href != null)
-              'keydown': (event) {
-                // A keydown with no key, like the one autofill sends, isn't a key.
-                if (!isKeyEvent(event)) return;
-                final e = event as web.KeyboardEvent;
-                if (c.isOpen && e.key == 'Tab' && !e.shiftKey) {
-                  final target = firstStop;
-                  if (target != null) {
-                    e.preventDefault();
-                    target.focus();
-                  }
-                }
-              },
-          },
+          events: triggerEvents('${w.id}-trigger'),
           children: [
             .text(w.trigger),
             if (!w._isTooltip && w.showShortcut && w._shortcut != null)

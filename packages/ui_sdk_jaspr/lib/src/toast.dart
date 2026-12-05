@@ -452,8 +452,28 @@ class _Region extends State<SdkToastRegion> {
     );
   }
 
+  /// The action, cancel and close buttons of the toasts on the page, which a
+  /// press names by their text.
+  Iterable<AgentButton> renderedButtons() {
+    final element = root;
+    if (!kIsWeb || element == null) return const [];
+    final found = element.querySelectorAll(
+      '[data-toast]:not([data-leaving]) > :is(button, a)',
+    );
+    return [
+      for (var index = 0; index < found.length; index++)
+        if ((found.item(index) as web.HTMLElement?) case final button?)
+          AgentButton(
+            button.textContent?.trim() ?? '',
+            press: () => button.click(),
+            disabled: button.getAttribute('aria-disabled') == 'true',
+          ),
+    ];
+  }
+
   @override
   Component build(BuildContext context) {
+    observation.renderedButtons = renderedButtons;
     region.bindObservation(
       observation,
       SdkObservationScope.of(context, placement: observation),

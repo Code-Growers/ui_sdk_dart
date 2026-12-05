@@ -407,6 +407,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                 : null),
       );
       if (component.modal || c.alert) {
+        layer.releaseChild();
         layer.show(
           el,
           [
@@ -424,6 +425,15 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         layer.release();
         if (el.matches(':modal')) el.close();
         if (!el.open) el.show();
+        // A nonmodal child rendered outside the dialog it opened from stays
+        // usable when that dialog turns modal.
+        if (_openDialogs.any(
+          (open) =>
+              open != this &&
+              opensFrom(open.c) &&
+              open.element?.contains(el) == false,
+        ))
+          layer.showChild(el);
       }
       syncBack();
       if (!opening) return;

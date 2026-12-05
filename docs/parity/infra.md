@@ -13,14 +13,14 @@ Total cases: 836
 | Class | Count |
 | --- | --- |
 | COVERED | 191 |
-| PORTED | 424 |
+| PORTED | 428 |
 | N/A | 217 |
 | GAP | 0 |
-| GAP-RENDERER | 4 |
+| GAP-RENDERER | 0 |
 
 | Upstream file | Cases | COVERED | PORTED | N/A | GAP | GAP-RENDERER |
 | --- | --- | --- | --- | --- | --- | --- |
-| agent | 220 | 46 | 143 | 27 | 0 | 4 |
+| agent | 220 | 46 | 147 | 27 | 0 | 0 |
 | agent-changed-nothing | 8 | 3 | 4 | 1 | 0 | 0 |
 | agent-command-run | 2 | 1 | 1 | 0 | 0 | 0 |
 | agent-field-errors | 1 | 0 | 1 | 0 | 0 | 0 |
@@ -140,7 +140,7 @@ Missing features (no Dart counterpart):
 - Text-to-number option coercion at the registry.
 - Building blocks: ported to core with tests (UndoStack, InlineEdit, StickToBottom, CellRangeController with cellsToText/textToCells, ConnectController, OptionPreview, LassoController, SelectionModel, RovingFocus with a custom move, FocusRecovery, nearestInDirection/spatialMove, LayerStack/bindLayer; GridFocus and Virtualizer scrollMargin/items now tested). No renderer uses the new blocks yet; in particular nothing forwards page Escape, pointerdown and click to LayerStack.
 
-GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details (title-only, labelledby whitespace, hidden labelledby target, icon alt/title, nested labels, block vs inline words), aria-hidden/inert/visibility:hidden exclusion, rendered-only list items, sheet-mode name retention, toast and toolbar press by text, date segment placeholder, number input name vs step button, table header rows, author-id references for field set and trigger menu, server references for unlabelled parts, viewport safe areas and scroll/focus measurement details, mount announcements after unmount, multi-touch second-finger handling, drag preview copies of radios/details, focus deferral to unbound roving items, layers in iframes, stick-to-bottom rows inside a wrapper, and exit ending styles.
+GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details (title-only, labelledby whitespace, hidden labelledby target, icon alt/title, nested labels, block vs inline words), aria-hidden/inert/visibility:hidden exclusion, rendered-only list items, sheet-mode name retention, date segment placeholder, number input name vs step button, table header rows, author-id references for field set and trigger menu, server references for unlabelled parts, viewport safe areas and scroll/focus measurement details, mount announcements after unmount, multi-touch second-finger handling, drag preview copies of radios/details, focus deferral to unbound roving items, layers in iframes, stick-to-bottom rows inside a wrapper, and exit ending styles.
 
 ## agent
 
@@ -168,8 +168,8 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 491 | a number input takes its field's name, not the name of a step button before it | PORTED | ui_sdk_jaspr/test/agent_gaps_browser_test.dart :: a number input takes its field's name, not the name of a step button before it |
 | 517 | a component that leaves the page stays in the snapshot as off the page, with the state it had | PORTED | ui_sdk_core/test/upstream/agent_part5_test.dart :: agent a component that leaves the page stays in the snapshot as off the page, with the state it had |
 | 539 | a password field isn't kept once it leaves the page | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a password field isn't kept once it leaves the page |
-| 555 | a toast's action and close are pressed by their text, a link action too | GAP-RENDERER | No Jaspr placement sets renderedButtons, and SdkToastRegion observes the region as one list value rather than one component per toast, so a toast's action and close can't be pressed by their text |
-| 613 | a toolbar's buttons are pressed by their text | GAP-RENDERER | The toolbar primitive isn't observed (no observedKey) and no renderer sets placement.renderedButtons, so a toolbar isn't in the snapshot to press its buttons by text |
+| 555 | a toast's action and close are pressed by their text, a link action too | PORTED | ui_sdk_jaspr/test/agent_buttons_gaps_browser_test.dart :: a toast's action and close are pressed by their text, a link action too |
+| 613 | a toolbar's buttons are pressed by their text | PORTED | ui_sdk_jaspr/test/agent_buttons_gaps_browser_test.dart :: a toolbar's buttons are pressed by their text |
 | 638 | a password's value never reaches the agent, even while it's shown | COVERED | ui_sdk_core/test/text_input_primitive_test.dart :: a password toggles its visibility, hides on submit and stays secret; ui_sdk_jaspr/test/observation_browser_test.dart :: text editor history restores its native value and redacts a revealed password |
 | 670 | how a private field shows isn't redacted: a password's visible and a list's open | PORTED | ui_sdk_core/test/upstream/agent_part5_test.dart :: agent how a private field shows isn't redacted: a password's visible and a list's open |
 | 718 | registerTools registers the three methods as WebMCP tools, and unregisters them | N/A | WebMCP registerTools (navigator.modelContext) has no Dart counterpart |
@@ -266,8 +266,8 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 3177 | a label that matches exactly still wins when nothing else holds its words | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act a label that matches exactly still wins when nothing else holds its words |
 | 3188 | stops at the first step that fails and says which | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act stops at the first step that fails and says which |
 | 3206 | a label that names two components is refused, with their refs | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act a label that names two components is refused, with their refs |
-| 3216 | a press by label on a Button that opens a tooltip and a menu presses the Button | GAP-RENDERER | Jaspr sets no placement.ownButton, and SdkTooltip/SdkMenu render their own trigger, so a Button can't share one element with a tooltip and a menu trigger and be pressed as one |
-| 3238 | the snapshot leaves out a closed tooltip whose trigger is a listed Button | GAP-RENDERER | Same as above: without ownButton a closed tooltip on a listed Button's element can't be merged into the Button |
+| 3216 | a press by label on a Button that opens a tooltip and a menu presses the Button | PORTED | ui_sdk_jaspr/test/agent_buttons_gaps_browser_test.dart :: a press by label on a Button that opens a tooltip and a menu presses the Button |
+| 3238 | the snapshot leaves out a closed tooltip whose trigger is a listed Button | PORTED | ui_sdk_jaspr/test/agent_buttons_gaps_browser_test.dart :: the snapshot leaves out a closed tooltip whose trigger is a listed Button |
 | 3264 | a press with the text of a button in the dialog a Button opens is on the dialog | PORTED | ui_sdk_core/test/upstream/agent_part5_test.dart :: agent press a press with the text of a button in the dialog a Button opens is on the dialog |
 | 3290 | setValue takes an item's label as well as its value | PORTED | ui_sdk_core/test/upstream/agent_part2_test.dart :: agent act setValue takes an item's label as well as its value |
 | 3313 | an accordion's open takes a section's label, and "dialog" names an alert dialog | COVERED | ui_sdk_core/test/accordion_primitive_test.dart :: observed custom items accept names and preserve disabled selections (alert dialog kind alias untested: partial) |

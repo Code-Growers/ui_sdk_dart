@@ -272,8 +272,8 @@ All 10 cases PORTED in roving_test.dart. Upstream tests a shared `rovingStop` he
 ### roving-rebind.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
-| a move waiting for its item ignores the element it left rebinding under another key | GAP-RENDERER | Not implemented. Jaspr primitives focus roving items synchronously through `bindFocusHandler` on elements already rendered, so a move can't wait for an item that hasn't bound yet. Porting this needs upstream's pending-move state (`roving-focus.ts` `pending`/`focusPending`) in the shared primitive element binding (primitive_elements.dart). |
-| a focused item removed and rebound under a new key in the same task takes focus back | GAP-RENDERER | Same: there is no pending move, so an element rebound under a new key in the same task doesn't take focus back. |
+| a move waiting for its item ignores the element it left rebinding under another key | PORTED | ui_sdk_jaspr/test/roving_gaps_browser_test.dart (core `RovingFocus` on real DOM elements) |
+| a focused item removed and rebound under a new key in the same task takes focus back | PORTED | ui_sdk_jaspr/test/roving_gaps_browser_test.dart. After a lib fix: core `RovingFocus` keeps a pending move for an item that leaves with focus and the stop, and the same element binding again under a new key takes it over (upstream `pending.left`). New `reportsBlur`/`blurred` track the focused element after focus drops to the page. |
 
 ### tabs.test.ts
 | Case | Class | Citation / reason |
@@ -344,8 +344,8 @@ All 5 cases N/A (parts that bind together write the store once, a microtask late
 | Menu family + typeahead | 45 | 5 | 12 | 0 | 0 | 62 |
 | Menubar, navigation menu, link triggers, tab stop | 28 | 4 | 7 | 0 | 0 | 39 |
 | Trigger menu, shortcuts | 47 | 5 | 4 | 0 | 0 | 56 |
-| Toolbar, roving, tabs, shared keys | 46 | 3 | 9 | 0 | 2 | 60 |
-| **Total** | **166** | **17** | **32** | **0** | **2** | **217** |
+| Toolbar, roving, tabs, shared keys | 48 | 3 | 9 | 0 | 0 | 60 |
+| **Total** | **168** | **17** | **32** | **0** | **0** | **217** |
 
 ## Lib changes (all in owned files)
 
@@ -371,4 +371,4 @@ All 5 cases N/A (parts that bind together write the store once, a microtask late
 
 ### GAP-RENDERER
 4. Menu trigger unmount: core support was added (`registerAgentTrigger(key:)`), but Jaspr (`menu.dart` lines 1317 and 1340) and Flutter (`menu.dart` lines 1187 and 1198) don't pass `key`. A menu therefore does not yet close when its opening trigger unmounts.
-5. Roving focus has no pending move in the Jaspr primitive binding, so a move can't wait for an item that hasn't bound yet, and an element rebound under a new key doesn't take focus back (roving-rebind ×2).
+5. Fixed: roving-rebind ×2. Core `RovingFocus` takes focus back for a focused item whose element binds again under a new key in the same task.

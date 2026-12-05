@@ -77,6 +77,8 @@ class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
 
   void bindObservation() {
     if (!mounted) return;
+    // Its element, so a tooltip or menu it triggers counts as one button.
+    observation.ownButton = () => element.node.currentNode;
     observation.bind(
       registry,
       label: component.observationLabel,

@@ -84,7 +84,32 @@ class DialogLayer {
   web.HTMLDialogElement? _element;
   ({web.HTMLDialogElement element, bool topLayer})? _exit;
   bool get showingExit => _exit != null;
-  bool get usesPopover => managed || _exit?.topLayer == true;
+  bool get usesPopover =>
+      managed || _exit?.topLayer == true || _releaseChild != null;
+  void Function()? _releaseChild;
+  web.HTMLDialogElement? _child;
+
+  /// Shows a nonmodal dialog rendered outside the dialog it opened from as a
+  /// top-layer popover kept out of modal isolation, so it stays usable when
+  /// that parent turns modal.
+  void showChild(web.HTMLDialogElement element) {
+    if (!element.open) element.show();
+    element.setAttribute('popover', 'manual');
+    if (!element.matches(':popover-open')) element.showPopover();
+    _child = element;
+    _releaseChild ??= keepPersistent(element);
+  }
+
+  void releaseChild() {
+    final release = _releaseChild, element = _child;
+    if (release == null || element == null) return;
+    _releaseChild = null;
+    _child = null;
+    if (element.matches(':popover-open')) element.hidePopover();
+    element.removeAttribute('popover');
+    release();
+  }
+
   List<web.Element> _persistent = const [];
   bool managed = false;
   bool get top => _stack.lastOrNull == this;
@@ -130,6 +155,7 @@ class DialogLayer {
 
   void release() {
     finishExit();
+    releaseChild();
     if (!_stack.remove(this)) return;
     if (managed) _hidePopover();
     managed = false;
@@ -240,7 +266,8 @@ class DialogLayer {
         .toList();
     final custom =
         _globalPersistent.any((element) => element.isConnected) ||
-        layers.any((l) => l._persistent.isNotEmpty);
+        layers.any((l) => l._persistent.isNotEmpty) ||
+        (layers.isNotEmpty && _liveRegions(layers).isNotEmpty);
     // Restore background branches before a child or its opener requests focus.
     _isolate(custom && layers.isNotEmpty ? _allowed : const []);
     // A layer shown again rises above those opened after it, so they rise too.
@@ -291,7 +318,28 @@ class DialogLayer {
     }
   }
 
+  // A carousel's slides are live, but they are page content, so they go
+  // inert with the page. The SDK's own announcer stays live on its own.
+  static const _liveSelector =
+      '[aria-live]:not([aria-live="off"]):not([data-slot="carousel-content"]),'
+      '[role="status"],[role="alert"],[role="log"],output';
+
+  /// Page live regions outside the layers and popups, which a modal leaves
+  /// live.
+  static List<web.Element> _liveRegions(List<DialogLayer> layers) {
+    final found = web.document.querySelectorAll(_liveSelector);
+    return [
+      for (var i = 0; i < found.length; i++)
+        if (found.item(i) case final web.Element el
+            // Popups' own regions, even one closing, live and go with them.
+            when el.closest('[data-ui-sdk-announcer],dialog') == null &&
+                !layers.any((l) => l._element?.contains(el) == true))
+          el,
+    ];
+  }
+
   static List<web.Element> get _allowed => [
+    ..._liveRegions(_stack),
     ..._globalPersistent.where((el) => el.isConnected),
     if (_stack
             .where((l) => l._element?.isConnected == true)

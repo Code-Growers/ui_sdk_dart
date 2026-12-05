@@ -94,10 +94,14 @@ class SdkCommand extends StatefulComponent {
             }
           },
           'mousedown': (e) => e.preventDefault(),
-          'click': (event) => InputSource.run(
-            event,
-            () => c.run(i.value, InputSource.actionInput(event)),
-          ),
+          // A disabled or pending command cancels the click, so one rendered
+          // as a link stays put.
+          'click': (event) => i.disabled || c.pending(i.value)
+              ? event.preventDefault()
+              : InputSource.run(
+                  event,
+                  () => c.run(i.value, InputSource.actionInput(event)),
+                ),
         },
         [
           optionBuilder?.call(i, c.active == i.value, c.pending(i.value)) ??

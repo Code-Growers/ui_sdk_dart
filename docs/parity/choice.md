@@ -108,7 +108,7 @@ All 11 are PORTED in upstream/combobox-highlight_test.dart. The fork wrote 5. I 
 ## command.test.ts (28) and create-listbox.test.ts (12)
 The command fork completed command. Its full table is in `choice-command.md`, in the same folder.
 
-- **command:** 25 PORTED, 1 COVERED, 1 N/A (development console warning) and 1 GAP-RENDERER (Jaspr command item click doesn't call preventDefault for a disabled or pending item).
+- **command:** 26 PORTED, 1 COVERED and 1 N/A (development console warning). 'a click on a disabled or pending command is canceled, so one rendered as a link stays put' is PORTED in ui_sdk_jaspr/test/command_gaps_browser_test.dart, after a fix in Jaspr `command.dart`.
 - **create-listbox:** 12 PORTED in upstream/create_listbox_test.dart, after a lib addition: `createListbox` in `lib/src/listbox_behavior.dart` returns a `ListboxBehavior`. The test defines a "picker" primitive with the Dart primitive framework, as upstream does, and renders it into a stand-in DOM: option parts mount while `shows` says so, `bindOrder` supplies document order, and `bindFocus` moves focus. The deferred-mount case schedules each option's sync in a microtask, as upstream's does.
 
 | Case | Class | Citation / reason |
@@ -349,11 +349,11 @@ The command fork completed command. Its full table is in `choice-command.md`, in
 
 | Classification | Count |
 | --- | --- |
-| PORTED | 310 |
+| PORTED | 311 |
 | COVERED | 38 |
 | N/A | 37 |
 | GAP (core/model) | 0 |
-| GAP-RENDERER | 1 |
+| GAP-RENDERER | 0 |
 | **Total** | **386** (40 upstream files) |
 
 These were tallied per file from the tables above. Partially ported cases count as PORTED, with the remainder noted.
@@ -398,4 +398,4 @@ All changes are in owned files. The core `dart test` passes except `test/upstrea
 14. Fixed: Jaspr Select handles Apple Ctrl+N/P and Cmd+Arrow through `listInputStep`.
 15. Fixed: Select content carries `data-modality`.
 16. Fixed: stand-ins sit in row order and a found row keeps its stand-in over it. The `findableText` slot API isn't needed in Jaspr: rows render their own text (2 slot cases are N/A).
-17. Fixed and tested: chip group name, list-reveal padding and scale, listbox root attributes, tab stops, pointer highlight, leaving, and focus following a highlight from code. Still open: command click preventDefault on disabled or pending items (tracked in choice-command.md).
+17. Fixed and tested: chip group name, list-reveal padding and scale, listbox root attributes, tab stops, pointer highlight, leaving, and focus following a highlight from code. Also fixed: a click on a disabled or pending command item calls preventDefault.

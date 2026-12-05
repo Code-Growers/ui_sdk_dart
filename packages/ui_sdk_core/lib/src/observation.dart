@@ -887,13 +887,31 @@ class ObservationRegistry {
       matchItems: false,
     );
     if (query.isNotEmpty || component != null) return found;
+    // A closed tooltip on a listed Button says what the Button's label
+    // already says, so the snapshot leaves it out.
+    final owned = {
+      for (final listed in found) ?_entries[listed.ref]?._ownButtonKey,
+    };
+    bool echoesTrigger(AgentComponent listed) {
+      final control = _entries[listed.ref];
+      if (control == null ||
+          control.component != 'tooltip' ||
+          control._read?.call()['open'] == true) {
+        return false;
+      }
+      final trigger = control._trigger?.call();
+      return trigger != null &&
+          trigger != control._ownButtonKey &&
+          owned.contains(trigger);
+    }
+
     final closed = [
       for (final place in _placesOf())
         if (!place.place.paged) place.label,
     ];
     // What left the page follows, with the state it had. A long page stops
     // at 100, keeping what's open, since it's in front of the person.
-    var all = [...found, ..._leftPage()];
+    var all = [...found.where((c) => !echoesTrigger(c)), ..._leftPage()];
     if (all.length > _limit) {
       final open = {
         for (final component in all)

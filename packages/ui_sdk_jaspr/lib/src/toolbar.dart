@@ -1,6 +1,7 @@
 import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
-import 'primitive.dart' show PrimitiveScopeLookup, enclosingParts;
+import 'primitive.dart'
+    show PrimitiveScopeLookup, SdkObservationScope, enclosingParts;
 import 'fieldset_state.dart';
 import 'separator.dart';
 import 'button_element.dart' show activateCustomButtonKey;
@@ -42,6 +43,49 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
   String? initialStop;
   final joined = <String, ({ToolbarItem item, void Function() focus})>{};
   late final joint = _ComposedJoint(this);
+
+  /// Where the toolbar is for an agent, which presses its buttons by text.
+  final placement = _ToolbarPlacement();
+  ObservedControl? observed;
+  (ObservationRegistry, String)? observedAs;
+
+  void bindObservation(ObservationRegistry? registry) {
+    final identity = registry == null ? null : (registry, component.label);
+    if (identity == observedAs) return;
+    observed?.detach();
+    observed = null;
+    observedAs = identity;
+    if (registry == null || !mounted) return;
+    observed = registry.attach(
+      'toolbar',
+      label: component.label,
+      resolvePosition: placement.currentPosition,
+      resolveSections: placement.currentSections,
+      resolveRow: placement.currentRow,
+      hidden: () => root.currentNode == null || placement.isInHiddenScope(),
+      resolveSecret: placement.isInSecretScope,
+      placement: placement,
+      read: () => const {},
+      buttons: () {
+        final element = root.currentNode;
+        if (element == null) return const [];
+        final found = element.querySelectorAll(
+          '[data-slot=toolbar-button], [data-slot=toolbar-link]',
+        );
+        return [
+          for (var index = 0; index < found.length; index++)
+            if ((found.item(index) as web.HTMLElement?) case final button?)
+              AgentButton(
+                button.textContent?.trim().isNotEmpty == true
+                    ? button.textContent!.trim()
+                    : button.getAttribute('aria-label') ?? '',
+                press: () => button.click(),
+                disabled: button.getAttribute('aria-disabled') == 'true',
+              ),
+        ];
+      },
+    );
+  }
 
   web.MutationObserver? observer;
   void scheduleScan() {
@@ -162,6 +206,8 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
 
   @override
   void dispose() {
+    observed?.detach();
+    observed = null;
     c.removeListener(refresh);
     observer?.disconnect();
     composition?.dispose();
@@ -355,6 +401,14 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
   Component build(BuildContext context) {
     initialStop = null;
     scheduleScan();
+    final registry = SdkObservationScope.of(
+      context,
+      placement: placement,
+      anchor: () => root.currentNode,
+    );
+    if (kIsWeb) {
+      context.binding.addPostFrameCallback(() => bindObservation(registry));
+    }
     final tree = div(
       key: root,
       id: component.id,
@@ -618,3 +672,5 @@ class SdkToolbarSeparator extends StatelessComponent {
     );
   }
 }
+
+class _ToolbarPlacement with ObservationPlacement {}

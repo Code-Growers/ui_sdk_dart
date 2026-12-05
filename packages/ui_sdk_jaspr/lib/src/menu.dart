@@ -73,7 +73,14 @@ class SdkMenu extends StatefulComponent {
     this.shouldRestoreFocus,
     this.observe = true,
     this.triggerChild,
+    this.externalTrigger,
   });
+
+  /// The DOM id of an element the app renders, like an [SdkButton]'s, that
+  /// opens the menu in place of the built-in trigger. One element can trigger
+  /// a menu and a tooltip and be a Button, and an agent sees it as that one
+  /// Button.
+  final String? externalTrigger;
 
   /// Registers the menu for agent observation. A typed primitive that hosts
   /// the menu observes it instead.
@@ -300,7 +307,8 @@ class _Menu extends State<SdkMenu> {
               .closest('[data-menu-owner]')
               ?.getAttribute('data-menu-owner') ==
           component.id;
-  String get triggerId => '${component.id}-trigger';
+  String get triggerId =>
+      component.externalTrigger ?? '${component.id}-trigger';
   MenuAgentTrigger? agentTrigger() {
     if (!kIsWeb || !canUsePopupTrigger(web.document.getElementById(triggerId)))
       return null;
@@ -733,6 +741,7 @@ class _Menu extends State<SdkMenu> {
     scrollLock.release();
     if (kIsWeb) modalLayer.release();
     observation.dispose();
+    if (kIsWeb) unbindExternalTrigger();
     c.removeListener(update);
     c.cancelHover();
     if (kIsWeb) {
@@ -787,12 +796,123 @@ class _Menu extends State<SdkMenu> {
     e.stopPropagation();
   }
 
+  /// What the trigger does: the built-in one's or the app's element's.
+  Map<String, void Function(web.Event)> triggerEvents() {
+    return {
+      if (!component.disabled && !component.contextTrigger)
+        ...triggerPress.events(
+          c,
+          menuId: component.id,
+          triggerId: triggerId,
+          payload: component.payload,
+          keepHovered: component.modalGroupId != null,
+        ),
+      if (!component.disabled && component.contextTrigger)
+        'contextmenu': (event) {
+          event.preventDefault();
+          InputSource.run(event, () => openContext(event as web.MouseEvent));
+        },
+      'keydown': (event) {
+        if (component.disabled) return;
+        // A keydown with no key, like the one autofill sends, isn't a key.
+        if (!isKeyEvent(event)) return;
+        final e = event as web.KeyboardEvent;
+        if (component.contextTrigger &&
+            (e.key == 'ContextMenu' ||
+                e.key == 'F10' && e.shiftKey ||
+                e.key == 'Enter' ||
+                e.key == ' ')) {
+          e.preventDefault();
+          InputSource.run(e, () => openContext());
+          return;
+        }
+        if (component.verticalBar
+            ? ['ArrowRight', 'ArrowLeft'].contains(e.key)
+            : ['ArrowDown', 'ArrowUp'].contains(e.key)) {
+          e.preventDefault();
+          e.stopPropagation();
+          InputSource.run(
+            e,
+            () => c.triggerFrom(
+              triggerId,
+              payload: component.payload,
+              toggle: false,
+              reason: MenuReason.trigger,
+              last: e.key == 'ArrowUp',
+            ),
+          );
+        }
+      },
+    };
+  }
+
+  web.HTMLElement? externalElement;
+  final externalListeners = <String, JSFunction>{};
+
+  /// The built-in trigger's state on [SdkMenu.externalTrigger]'s element.
+  Map<String, String?> externalAttributes() => {
+    'aria-haspopup': 'menu',
+    'aria-expanded': (c.open && activeId == triggerId).toString(),
+    'aria-controls': c.open ? popupId(sheet ? c.path.length : 0) : null,
+    'data-menu-trigger': component.id,
+  };
+
+  /// Wires [SdkMenu.externalTrigger]'s element like the built-in trigger.
+  void bindExternalTrigger() {
+    final id = mounted ? component.externalTrigger : null;
+    final el = id == null
+        ? null
+        : web.document.getElementById(id) as web.HTMLElement?;
+    if (el != externalElement) {
+      unbindExternalTrigger();
+      externalElement = el;
+      if (el == null) return;
+      for (final type in [
+        ...triggerEvents().keys,
+        'click',
+        'pointerdown',
+        'keydown',
+        'contextmenu',
+      ].toSet()) {
+        final listener = ((web.Event event) {
+          if (mounted && component.externalTrigger != null)
+            triggerEvents()[type]?.call(event);
+        }).toJS;
+        externalListeners[type] = listener;
+        el.addEventListener(type, listener);
+      }
+    }
+    if (el == null) return;
+    for (final MapEntry(:key, :value) in externalAttributes().entries) {
+      if (value == null) {
+        el.removeAttribute(key);
+      } else {
+        el.setAttribute(key, value);
+      }
+    }
+  }
+
+  void unbindExternalTrigger() {
+    final old = externalElement;
+    if (old == null) return;
+    externalListeners.forEach(
+      (type, listener) => old.removeEventListener(type, listener),
+    );
+    externalListeners.clear();
+    for (final key in externalAttributes().keys) old.removeAttribute(key);
+    externalElement = null;
+  }
+
   @override
   Component build(BuildContext context) {
     if (kIsWeb) {
       keyboard.update(sheet && (c.open || exiting || component.keepMounted));
       context.binding.addPostFrameCallback(bindContextHold);
+      context.binding.addPostFrameCallback(bindExternalTrigger);
     }
+    // The trigger an agent's Button shares, so it counts as one button.
+    observation.trigger = () =>
+        kIsWeb ? web.document.getElementById(triggerId) : null;
     c.bindObservation(
       observation,
       component.observe
@@ -845,79 +965,33 @@ class _Menu extends State<SdkMenu> {
       },
       [
         SdkShortcutHost(registry: shortcuts, anchors: shortcutAnchors),
-        button(
-          id: triggerId,
-          type: ButtonType.button,
-          disabled: component.disabled && !component.focusableWhenDisabled,
-          attributes: {
-            'aria-haspopup': 'menu',
-            if (component.triggerShortcut case final keys? when keys.isNotEmpty)
-              'aria-keyshortcuts': ariaKeyshortcuts(
-                keys,
-                apple: appleShortcuts,
-              ),
-            'aria-expanded': (c.open && activeId == triggerId).toString(),
-            if (c.open) 'aria-controls': popupId(sheet ? c.path.length : 0),
-            // A native button is a tab stop of its own.
-            if (component.triggerTabIndex != 0)
-              'tabindex': '${component.triggerTabIndex}',
-            ...component.triggerAttributes,
-            if (component.disabled) ...{
-              'aria-disabled': 'true',
-              'data-disabled': '',
-            },
-          },
-          events: {
-            if (!component.disabled && !component.contextTrigger)
-              ...triggerPress.events(
-                c,
-                menuId: component.id,
-                triggerId: triggerId,
-                payload: component.payload,
-                keepHovered: component.modalGroupId != null,
-              ),
-            if (!component.disabled && component.contextTrigger)
-              'contextmenu': (event) {
-                event.preventDefault();
-                InputSource.run(
-                  event,
-                  () => openContext(event as web.MouseEvent),
-                );
+        if (component.externalTrigger == null)
+          button(
+            id: triggerId,
+            type: ButtonType.button,
+            disabled: component.disabled && !component.focusableWhenDisabled,
+            attributes: {
+              'aria-haspopup': 'menu',
+              if (component.triggerShortcut case final keys?
+                  when keys.isNotEmpty)
+                'aria-keyshortcuts': ariaKeyshortcuts(
+                  keys,
+                  apple: appleShortcuts,
+                ),
+              'aria-expanded': (c.open && activeId == triggerId).toString(),
+              if (c.open) 'aria-controls': popupId(sheet ? c.path.length : 0),
+              // A native button is a tab stop of its own.
+              if (component.triggerTabIndex != 0)
+                'tabindex': '${component.triggerTabIndex}',
+              ...component.triggerAttributes,
+              if (component.disabled) ...{
+                'aria-disabled': 'true',
+                'data-disabled': '',
               },
-            'keydown': (event) {
-              if (component.disabled) return;
-              // A keydown with no key, like the one autofill sends, isn't a key.
-              if (!isKeyEvent(event)) return;
-              final e = event as web.KeyboardEvent;
-              if (component.contextTrigger &&
-                  (e.key == 'ContextMenu' ||
-                      e.key == 'F10' && e.shiftKey ||
-                      e.key == 'Enter' ||
-                      e.key == ' ')) {
-                e.preventDefault();
-                InputSource.run(e, () => openContext());
-                return;
-              }
-              if (component.verticalBar
-                  ? ['ArrowRight', 'ArrowLeft'].contains(e.key)
-                  : ['ArrowDown', 'ArrowUp'].contains(e.key)) {
-                e.preventDefault();
-                e.stopPropagation();
-                InputSource.run(
-                  e,
-                  () => c.triggerFrom(
-                    triggerId,
-                    payload: component.payload,
-                    toggle: false,
-                    reason: MenuReason.trigger,
-                    last: e.key == 'ArrowUp',
-                  ),
-                );
-              }
             },
-          },
-          [component.triggerChild ?? .text(component.label)],
-        ),
+            events: triggerEvents(),
+            [component.triggerChild ?? .text(component.label)],
+          ),
         SdkPortal(
           container: component.container,
           onMount: position,

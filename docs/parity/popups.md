@@ -403,8 +403,8 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | our popups: Hover Card opens on keyboard focus and Escape closes it | PORTED | jaspr/create_popup_gaps_browser_test 'Hover Card opens on keyboard focus and Escape closes it' |
 | our popups: Tooltip opens at once on keyboard focus, a press closes it, renders on the server | COVERED | core/popover_primitive_test same; jaspr/popover_primitive_browser_test 'an authored tooltip opens on hover and describes its trigger' (press closes) |
 | a shown popup's modal effects: $name follows modal from $from to $to while open | PORTED | jaspr/create_popup_gaps_browser_test '$name follows modal from $from to $to while open' (Dialog, Popover, Select; Jaspr `popover.dart`/`choice_popup.dart` fixes for the element swap. Deviations: native `showModal` moves focus from the body into the popup where upstream keeps it on the body; Combobox/Autocomplete not ported, since a modal Jaspr combobox renders its own input inside the dialog) |
-| a child shown outside its parent stays usable when the parent turns modal | GAP-RENDERER | child modal: true half ported: jaspr/create_popup_gaps_browser_test 'a child shown outside its parent stays usable when the parent turns modal, child modal: true' (`DialogLayer` `under:` fix). The child-modal-false half is skipped: a non-modal child shown with `show()` is not in the top layer, so the parent's `showModal` makes it inert; fixing it needs such children shown as top-layer popovers |
-| a modal makes a carousel's slides inert, and leaves a status region live | GAP-RENDERER | native `showModal` inerts the whole document, a page `role=status` region included; only `DialogLayer` persistent elements (managed popover mode) are exempted, so keeping a status region live needs that redesign |
+| a child shown outside its parent stays usable when the parent turns modal | PORTED | jaspr/create_popup_gaps_browser_test 'a child shown outside its parent stays usable when the parent turns modal, child modal: $modal' (both halves). A modal child goes `under:` its children in `DialogLayer`; a non-modal child rendered outside the dialog it opened from is shown as a top-layer popover kept live (`DialogLayer.showChild`), which switches the modal parent to the popover layer with sibling `inert` isolation |
+| a modal makes a carousel's slides inert, and leaves a status region live | PORTED | jaspr/create_popup_gaps_browser_test "a modal makes a carousel's slides inert, and leaves a status region live". Like upstream `applyInert`, page live regions (`aria-live` except carousel content, `status`, `alert`, `log`, `output`) outside popups stay live: their presence switches the modal to the popover layer, inerting siblings instead of using native `showModal` |
 
 ## anchoring
 | Case | Class | Citation / reason |
@@ -500,10 +500,10 @@ Counts are table rows. Some rows group several upstream cases (test.each expansi
 
 | Classification | Rows |
 |---|---|
-| PORTED | 206 |
+| PORTED | 208 |
 | COVERED | 48 |
 | N/A | 33 |
-| GAP-RENDERER | 2 |
+| GAP-RENDERER | 0 |
 | GAP | 0 |
 | **Total** | **289** |
 
@@ -530,8 +530,6 @@ Port files for this group: alert-dialog, alignment, controlled-open, dialog, dis
 7. Fixed: `PopupPreset` constants and `popupPrimitive(name, preset)` stand in for `createPopup` (the `rules` hook is not ported). Was: no `createPopup` or preset authoring API in Dart: popup-presets (all 21) and create-popup's link-preview (8), popover-preset (8) and tooltipPreset (1) cases.
 8. Fixed: alert dialogs no longer write `data-presentation` or present as a sheet (jaspr/sheet_gaps_browser_test 'an alert dialog has none'). Was: alert dialogs and `presentation`. By code reading, the Jaspr `dialog_part` passes `options.presentation` through for alert dialogs, so they can present as a sheet. Upstream alert dialogs have no presentation. Not verified in a browser.
 
-GAP-RENDERER items: 2 rows remain, both in create-popup, both needing a top-layer redesign:
-- A non-modal child shown outside a parent that turns modal becomes inert (it is not in the top layer).
-- A modal dialog cannot leave a page `role=status` region live, since native `showModal` inerts the whole document.
+GAP-RENDERER items: none remain. The two create-popup rows (a non-modal child outside a parent that turns modal; a page status region staying live under a modal) were closed by keeping such elements out of modal isolation in `DialogLayer`.
 
 Fixed in the renderer pass (Jaspr): a filled field's text is selected when a dialog opens; dialog and popover outside presses ignore scrollbar presses (`scrollbar_press.dart`); a modal dialog takes Escape from anywhere and handles Escape from its own content first; a backdrop-closed modal swallows the next backdrop press while it animates out; the backdrop's exit transitions outlive the modal-to-popover swap; an unfocusable initial focus target focuses the dialog; popups that change modality while open keep focus and layering. Still true: Jaspr reports a screen-reader click (detail 0) as `ChangeSource.virtual`, though it moves focus as a keyboard open does. Menu, select and combobox outside presses do not yet ignore scrollbar presses.

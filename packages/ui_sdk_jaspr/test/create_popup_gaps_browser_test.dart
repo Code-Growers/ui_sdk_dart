@@ -810,10 +810,50 @@ void main() {
           inside,
         );
       },
-      // A native modal parent blocks a non-modal dialog shown outside it:
-      // show() keeps it out of the top layer, so it falls under the parent's
-      // inertness. Only a modal child rises above the parent.
-      skip: !modal,
     );
   }
+
+  testClient(
+    "a modal makes a carousel's slides inert, and leaves a status region live",
+    (tester) async {
+      final view = DialogController<void, void>();
+      tester.pumpComponent(
+        div([
+          SdkCarousel(
+            id: 'photos',
+            label: 'Photos',
+            controller: CarouselController(slideCount: 2),
+            slideBuilder: (i) => div([.text(i == 0 ? 'One' : 'Two')]),
+          ),
+          SdkDialog<void, void>(
+            id: 'view',
+            title: 'View',
+            controller: view,
+            content: (_) => button(id: 'view-inside', [.text('Go')]),
+          ),
+        ]),
+      );
+      await _settle();
+      // The page's status region, appended outside the app before the modal opens.
+      final status = web.document.body!.appendChild(
+        web.document.createElement('div')..setAttribute('role', 'status'),
+      ) as web.HTMLElement;
+      addTearDown(() => status.remove());
+      view.open();
+      await _settle();
+      bool inert(web.Element? node) => node?.closest('[inert]') != null;
+      final slides = web.document.querySelector(
+        '#photos [data-slot=carousel-content]',
+      );
+      expect(slides?.getAttribute('aria-live'), 'polite');
+      expect(inert(slides), isTrue);
+      expect(
+        inert(
+          web.document.querySelector('#photos [data-slot=carousel-viewport]'),
+        ),
+        isTrue,
+      );
+      expect(inert(status), isFalse);
+    },
+  );
 }

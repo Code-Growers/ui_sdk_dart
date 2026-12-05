@@ -60,7 +60,13 @@ class RovingFocus<P, E extends Object> {
     this.focusable,
     this.preferred,
     this.move,
+    this.reportsBlur = false,
   });
+
+  /// Whether the renderer calls [blurred] when an item loses focus, so the
+  /// group knows an item removed with focus had it after focus dropped to the
+  /// page, and takes focus back when its element binds again under a new key.
+  final bool reportsBlur;
 
   /// Moves platform focus to an element, and returns whether it took it.
   final bool Function(E element) focusElement;
@@ -83,6 +89,8 @@ class RovingFocus<P, E extends Object> {
   final _order = <RovingEntry<P, E>>[];
   String? _remembered, _stop;
   _PendingMove<E>? _pending;
+  // The item element with focus, from [focused] until [blurred].
+  E? _holder;
 
   bool _focusable(RovingEntry<P, E> item) => focusable?.call(item) ?? true;
   bool _disabled(RovingEntry<P, E> item) => disabled?.call(item) ?? false;
@@ -116,18 +124,58 @@ class RovingFocus<P, E extends Object> {
   void Function() bind(E element, String key, P props) {
     final entry = RovingEntry<P, E>._(key, props, element);
     _order.add(entry);
+    // The same element joining again under a new key, like an item whose
+    // value changed while it had focus, keeps the stop it had and takes
+    // focus back.
+    final left = _pending;
+    if (left != null && left.left && left.from == element) {
+      final was = left.key;
+      left.key = key;
+      if (_remembered == was) _remembered = key;
+      if (_stop == was) _stop = key;
+    }
     if (_pending?.key == key) _focusPending();
     return () {
+      // An element removed with focus fires no blur, and focus drops to the
+      // page.
+      final active = activeElement?.call();
+      final had = active == element || (active == null && _holder == element);
+      final hadStop = stop == key;
+      if (_holder == element) _holder = null;
       _order.remove(entry);
       if (_stop == key && !_order.any((item) => item.key == key)) {
         _stop = null;
+      }
+      // The item with the stop may render again as a new element, or the
+      // same one under a new key: focus follows it there if it binds by the
+      // next task, unless a move already sends focus elsewhere.
+      if (had && _pending == null && hadStop) {
+        final wait = _pending = _PendingMove<E>(key, element, left: true);
+        _stop = key;
+        Timer.run(() {
+          if (!identical(_pending, wait)) return;
+          _pending = null;
+          if (_stop == wait.key) _stop = null;
+        });
       }
     };
   }
 
   /// Reports that an item took focus, so a group that remembers keeps it.
   void focused(String key) {
+    if (reportsBlur) {
+      _holder = _order.where((item) => item.key == key).firstOrNull?.element;
+    }
     if (remembers) remember(key);
+  }
+
+  /// Reports that an item's element lost focus. Some browsers blur an
+  /// element as it leaves the page, so a renderer reports a blur a microtask
+  /// later: an item that leaves first keeps the focus it had, and takes it
+  /// back if its element binds again by the next task.
+  void blurred(String key) {
+    final item = _order.where((item) => item.key == key).firstOrNull;
+    if (item != null && _holder == item.element) _holder = null;
   }
 
   /// Moves the stop to an item as if focus had landed on it, for an item
@@ -232,7 +280,10 @@ class RovingFocus<P, E extends Object> {
 }
 
 class _PendingMove<E> {
-  _PendingMove(this.key, this.from);
-  final String key;
+  _PendingMove(this.key, this.from, {this.left = false});
+  String key;
   final E? from;
+
+  /// Whether the move waits for the item that left with focus.
+  final bool left;
 }

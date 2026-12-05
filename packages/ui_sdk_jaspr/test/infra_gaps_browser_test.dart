@@ -60,6 +60,8 @@ void main() {
           ),
         );
         await pumpEventQueue();
+        // A field an earlier test focused may be the element this one reuses.
+        (web.document.activeElement as web.HTMLElement?)?.blur();
         final item = web.document.getElementById('item')!;
         final remove =
             web.document.getElementById('remove')! as web.HTMLElement;

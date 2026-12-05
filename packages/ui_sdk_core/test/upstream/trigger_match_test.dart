@@ -194,7 +194,10 @@ void main() {
     (TokenInputController, TriggerMenuController) dismissed() {
       final editor = TokenInputController();
       final menu = TriggerMenuController(editor, const [
-        TriggerDefinition('@', items: [SelectOption('ada', 'Ada')]),
+        TriggerDefinition(
+          '@',
+          items: [SelectOption('ada', 'Ada'), SelectOption('alan', 'Alan')],
+        ),
       ]);
       editor.insert([const TokenText('hi @al')]);
       expect(menu.open, isTrue);

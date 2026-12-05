@@ -77,6 +77,37 @@ void main() {
       c.dispose();
     });
 
+    test(
+      'a query that stops matching closes the menu, and Backspace reopens it',
+      () {
+        final changes = <bool>[];
+        final editor = FakeEditor();
+        final c = TriggerMenuController.withEditor(
+          editor.adapter,
+          at(),
+          onOpenChange: (change) => changes.add(change.value),
+        );
+        editor.type('@alx');
+        expect(c.open, isFalse);
+        editor.backspace();
+        expect(c.open, isTrue);
+        expect(changes, [true, false, true]);
+        c.dispose();
+      },
+    );
+
+    test('a rendered empty part keeps the menu open with no matches', () {
+      final editor = FakeEditor();
+      final c = TriggerMenuController.withEditor(editor.adapter, at());
+      final unbind = c.bindEmptyPart();
+      editor.type('@alx');
+      expect(c.open, isTrue);
+      expect(c.items, isEmpty);
+      unbind();
+      expect(c.open, isFalse);
+      c.dispose();
+    });
+
     test("an edit that isn't the user's never opens the menu", () {
       final editor = FakeEditor();
       final c = TriggerMenuController.withEditor(editor.adapter, at());

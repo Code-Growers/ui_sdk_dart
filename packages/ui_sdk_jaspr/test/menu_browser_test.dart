@@ -715,6 +715,50 @@ void main() {
   });
 
   testClient(
+    'a menu closes with reason unmount when the trigger holding it open leaves',
+    (tester) async {
+      final c = SdkMenuController(const [MenuEntry('item', 'Item')]);
+      var show = true;
+      late StateSetter update;
+      tester.pumpComponent(
+        StatefulBuilder(
+          builder: (_, setState) {
+            update = setState;
+            return div([
+              SdkMenu(id: 'tools', label: 'Tools', controller: c),
+              if (show)
+                SdkMenuTrigger(
+                  id: 'more',
+                  menuId: 'tools',
+                  controller: c,
+                  child: .text('More'),
+                ),
+            ]);
+          },
+        ),
+      );
+      await pumpEventQueue();
+      final more = web.document.getElementById('more') as web.HTMLElement;
+      more.focus();
+      more.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'ArrowDown', bubbles: true),
+        ),
+      );
+      await pumpEventQueue();
+      expect(c.open, isTrue);
+      expect(c.activeTrigger, 'more');
+      update(() => show = false);
+      await pumpEventQueue();
+      // The menu waits a task in case the trigger mounts again.
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      expect(c.open, isFalse);
+      expect(c.closeReason, MenuReason.unmount);
+    },
+  );
+
+  testClient(
     'trigger shortcuts toggle from the named opener and track rebinding',
     (tester) async {
       final events = <(MenuReason, ChangeSource)>[];

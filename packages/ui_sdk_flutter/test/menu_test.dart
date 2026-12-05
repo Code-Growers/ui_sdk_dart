@@ -1294,4 +1294,43 @@ void main() {
       bar.dispose();
     },
   );
+
+  testWidgets(
+    'a menu closes with reason unmount when the trigger holding it open leaves',
+    (tester) async {
+      final c = SdkMenuController(const [MenuEntry('run', 'Run')]);
+      final shown = ValueNotifier(true);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => ValueListenableBuilder<bool>(
+              valueListenable: shown,
+              builder: (_, show, _) => Column(
+                children: [
+                  SdkMenu(label: 'Tools', controller: c),
+                  if (show)
+                    SdkMenuTrigger(
+                      controller: c,
+                      payload: 'row',
+                      child: const Text('More'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(c.open, isTrue);
+      shown.value = false;
+      // The menu waits a task in case the trigger mounts again.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(c.open, isFalse);
+      expect(c.closeReason, MenuReason.unmount);
+      await tester.pumpAndSettle();
+    },
+  );
 }

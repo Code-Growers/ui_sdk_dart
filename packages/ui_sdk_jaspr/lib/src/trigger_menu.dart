@@ -43,12 +43,11 @@ class SdkTriggerMenu extends StatefulComponent {
     this.loadingLabel = 'Loading',
     this.errorLabel = 'Suggestions unavailable',
   });
-  final String id,
-      label,
-      suggestionsLabel,
-      emptyLabel,
-      loadingLabel,
-      errorLabel;
+  final String id, label, suggestionsLabel, loadingLabel, errorLabel;
+
+  /// Shown when nothing matches, keeping the menu open. Null closes the menu
+  /// when nothing matches instead.
+  final String? emptyLabel;
   final String? name;
   final Component Function(Map<String, String> attributes)? editorBuilder;
   final bool editorMultiline, keepMounted;
@@ -248,7 +247,7 @@ class SdkTriggerMenu extends StatefulComponent {
                 ),
               if (c.loading ||
                   c.error != null ||
-                  c.items.isEmpty && c.argument == null)
+                  c.items.isEmpty && c.argument == null && emptyLabel != null)
                 div(
                   attributes: {
                     'role': 'status',
@@ -262,7 +261,7 @@ class SdkTriggerMenu extends StatefulComponent {
                           ? loadingLabel
                           : c.error != null
                           ? errorLabel
-                          : emptyLabel,
+                          : emptyLabel!,
                     ),
                   ],
                 ),
@@ -293,6 +292,35 @@ class SdkTriggerMenu extends StatefulComponent {
 
 class _TriggerMenuState extends State<SdkTriggerMenu> {
   final root = GlobalNodeKey<web.HTMLElement>();
+  void Function()? unbindEmpty;
+
+  // The built-in empty row is the menu's empty part while it has a label.
+  void bindEmpty() {
+    unbindEmpty?.call();
+    unbindEmpty = component.emptyLabel == null
+        ? null
+        : component.controller.bindEmptyPart();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    bindEmpty();
+  }
+
+  @override
+  void didUpdateComponent(SdkTriggerMenu old) {
+    super.didUpdateComponent(old);
+    if (old.controller != component.controller ||
+        (old.emptyLabel == null) != (component.emptyLabel == null))
+      bindEmpty();
+  }
+
+  @override
+  void dispose() {
+    unbindEmpty?.call();
+    super.dispose();
+  }
 
   web.HTMLElement? editorNode() {
     final wrapper = root.currentNode;

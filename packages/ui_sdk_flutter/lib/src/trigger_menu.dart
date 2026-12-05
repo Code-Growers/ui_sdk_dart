@@ -32,7 +32,11 @@ class SdkTriggerMenu extends StatelessWidget {
     this.loadingLabel = 'Loading',
     this.errorLabel = 'Suggestions unavailable',
   });
-  final String label, emptyLabel, loadingLabel, errorLabel;
+  final String label, loadingLabel, errorLabel;
+
+  /// Shown when nothing matches, keeping the menu open. Null closes the menu
+  /// when nothing matches instead.
+  final String? emptyLabel;
   final String? shortcut;
   final WidgetBuilder? editorBuilder;
   final ValueChanged<bool>? onOpenChangeComplete;
@@ -129,7 +133,7 @@ class SdkTriggerMenu extends StatelessWidget {
                 if (c.hint case final hint?) Text(hint),
                 if (c.loading ||
                     c.error != null ||
-                    c.items.isEmpty && c.argument == null)
+                    c.items.isEmpty && c.argument == null && emptyLabel != null)
                   Semantics(
                     liveRegion: true,
                     child: Text(
@@ -137,7 +141,7 @@ class SdkTriggerMenu extends StatelessWidget {
                           ? loadingLabel
                           : c.error != null
                           ? errorLabel
-                          : emptyLabel,
+                          : emptyLabel!,
                     ),
                   ),
               ],
@@ -183,6 +187,28 @@ class _EditorPopupState extends State<_EditorPopup> {
   final key = GlobalKey<EditableTextState>();
   final portal = OverlayPortalController();
   bool reportedOpen = false;
+  void Function()? unbindEmpty;
+
+  // The built-in empty row is the menu's empty part while it has a label.
+  void bindEmpty() {
+    unbindEmpty?.call();
+    unbindEmpty = widget.menu.emptyLabel == null
+        ? null
+        : widget.menu.controller.bindEmptyPart();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    bindEmpty();
+  }
+
+  @override
+  void dispose() {
+    unbindEmpty?.call();
+    super.dispose();
+  }
+
   void sync() {
     if (!mounted) return;
     final visible = widget.open || widget.menu.keepMounted;
@@ -209,6 +235,9 @@ class _EditorPopupState extends State<_EditorPopup> {
   @override
   void didUpdateWidget(_EditorPopup old) {
     super.didUpdateWidget(old);
+    if (old.menu.controller != widget.menu.controller ||
+        (old.menu.emptyLabel == null) != (widget.menu.emptyLabel == null))
+      bindEmpty();
     if (old.open != widget.open ||
         old.menu.keepMounted != widget.menu.keepMounted)
       WidgetsBinding.instance.addPostFrameCallback((_) => sync());

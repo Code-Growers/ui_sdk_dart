@@ -414,7 +414,9 @@ abstract class SuggestionsController with ControllerNotifications {
           SuggestionReason.outsidePress,
           SuggestionReason.swipe,
         }.contains(closeReason)) {
-      onDismissAttempt?.call(closeReason);
+      // Focus leaving is refused silently: it isn't an attempt to dismiss.
+      if (closeReason != SuggestionReason.focusOut)
+        onDismissAttempt?.call(closeReason);
       return;
     }
     if (!_requestOpen(false, closeReason, restoreOnChoose: true) || isOpen)

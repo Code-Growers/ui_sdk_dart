@@ -81,16 +81,17 @@ void main() {
     expect(c.anchor, isNull);
     c.unmount();
   });
-  test('a trigger press closes a popup opened without a trigger', () async {
+  test('a trigger press takes over a popup opened without a trigger', () async {
     for (final c in <DialogController<String, int>>[
       DialogController(),
       PopoverController(),
     ]) {
-      final result = c.open(payload: 'first');
+      c.open(payload: 'first');
       c.pressFrom('trigger', payload: 'other');
-      expect(c.isOpen, isFalse);
-      expect((await result!).reason, PopupReason.triggerPress);
-      expect(c.payload, 'first');
+      expect(c.isOpen, isTrue);
+      expect(c.payload, 'other');
+      c.pressFrom('trigger');
+      expect(c.isOpen, isFalse, reason: 'Its own trigger toggles it closed.');
       c.unmount();
     }
   });

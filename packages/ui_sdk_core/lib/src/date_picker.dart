@@ -245,7 +245,8 @@ class DatePickerController with ControllerNotifications {
           DatePopupReason.focusOut,
           DatePopupReason.swipe,
         }.contains(reason)) {
-      onDismissAttempt?.call(reason);
+      // Focus leaving is refused silently: it isn't an attempt to dismiss.
+      if (reason != DatePopupReason.focusOut) onDismissAttempt?.call(reason);
       return false;
     }
     final event = ValueChange(open, reason);

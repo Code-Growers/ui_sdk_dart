@@ -23,10 +23,10 @@ void main() {
       fixed.handleKey('Tab');
       fixed.dismiss(reason: SuggestionReason.swipe);
       expect(fixed.isOpen, true);
+      // Tab leaving is refused silently, as upstream's dismissal rule does.
       expect(attempts, [
         SuggestionReason.escapeKey,
         SuggestionReason.outsidePress,
-        SuggestionReason.focusOut,
         SuggestionReason.swipe,
       ]);
       final changes = <SuggestionReason>[];

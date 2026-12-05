@@ -421,8 +421,7 @@ class DialogController<P, R> with ControllerNotifications {
   /// over the session. A dialog shortcut toggles the current opening.
   void pressFrom(Object trigger, {P? payload, bool shortcut = false}) {
     final reason = shortcut ? PopupReason.shortcut : PopupReason.triggerPress;
-    if (isOpen &&
-        (shortcut || openingTrigger == null || openingTrigger == trigger)) {
+    if (isOpen && (shortcut || openingTrigger == trigger)) {
       close(reason: reason);
     } else {
       openFrom(trigger, payload: payload, reason: reason);

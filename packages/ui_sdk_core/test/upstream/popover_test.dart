@@ -167,10 +167,6 @@ void main() {
         expect(c.payload, 'row b');
         expect(c.anchor, isNot(point));
       },
-      skip:
-          'GAP: Dart forgets the last trigger on close, so a trigger pressed '
-          'while a controller-opened popover is open closes it (toggle) '
-          'instead of taking it over',
     );
 
     test(

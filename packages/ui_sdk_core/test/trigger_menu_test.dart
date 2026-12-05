@@ -421,6 +421,10 @@ void main() {
     c.dismiss();
     e.insert([const TokenText('m')]);
     expect(c.open, false);
+    // Nothing matches "Adam", so reopening shows nothing until it matches.
+    c.reopen();
+    expect(c.open, false);
+    e.delete();
     c.reopen();
     expect(c.open, true);
     c.dispose();

@@ -1318,6 +1318,7 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
       resolve,
       owner: component.menuId,
       anchor: node,
+      key: component.id,
     );
   }
 
@@ -1334,13 +1335,15 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
         old.shortcut != component.shortcut)
       bindKey();
     if (old.controller == component.controller &&
-        old.menuId == component.menuId)
+        old.menuId == component.menuId &&
+        old.id == component.id)
       return;
     unregister?.call();
     unregister = component.controller.registerAgentTrigger(
       resolve,
       owner: component.menuId,
       anchor: node,
+      key: component.id,
     );
   }
 

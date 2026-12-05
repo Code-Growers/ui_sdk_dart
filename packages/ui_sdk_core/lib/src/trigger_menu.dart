@@ -332,7 +332,8 @@ class TriggerMenuController with ControllerNotifications {
           TriggerMenuReason.outside,
           TriggerMenuReason.focusOut,
         }.contains(reason)) {
-      onDismissAttempt?.call(reason);
+      // Focus leaving is refused silently: it isn't an attempt to dismiss.
+      if (reason != TriggerMenuReason.focusOut) onDismissAttempt?.call(reason);
       return false;
     }
     final change = ValueChange(open, reason);
@@ -460,7 +461,53 @@ class TriggerMenuController with ControllerNotifications {
   TriggerMatch? _match, _dismissed;
   (int, int, TriggerDefinition, String)? _closedAt;
   TriggerMatch? get match => _match;
-  bool get open => _match != null;
+
+  /// Whether the menu is open. A trigger opens it, and it closes when nothing
+  /// matches unless it's loading, failed, or a view renders an empty part.
+  bool get open => _match != null && _listed;
+  bool get _listed =>
+      _items.isNotEmpty ||
+      loading ||
+      error != null ||
+      argument != null ||
+      _emptyParts > 0 ||
+      _external;
+
+  // A level with no items and no loader gets its results from the owner
+  // through [syncOptions], so it has nothing of its own to stop matching.
+  bool get _external {
+    final rule = _match?.rule;
+    return rule != null && rule.items.isEmpty && rule.load == null;
+  }
+
+  int _emptyParts = 0;
+  bool _visible = false;
+
+  /// Counts a rendered empty part, which keeps the menu open with no matches.
+  /// Returns the call that removes it.
+  void Function() bindEmptyPart() {
+    _emptyParts++;
+    if (_syncVisibility(TriggerMenuReason.input)) notifyListeners();
+    var bound = true;
+    return () {
+      if (!bound) return;
+      bound = false;
+      _emptyParts--;
+      if (_disposed) return;
+      if (_syncVisibility(TriggerMenuReason.input)) notifyListeners();
+    };
+  }
+
+  // The list opens and closes the menu while the match stays, as results
+  // arrive or stop matching. Returns whether it did.
+  bool _syncVisibility(TriggerMenuReason reason) {
+    final now = open;
+    if (now == _visible) return false;
+    _visible = now;
+    if (_match != null || !now) onOpenChange?.call(ValueChange(now, reason));
+    return true;
+  }
+
   bool loading = false;
   Object? error;
   TriggerArgument? _listedArgument;
@@ -563,6 +610,7 @@ class TriggerMenuController with ControllerNotifications {
       return;
     if (_ownerOpen == false) m = null;
     if (m == null && old == null) return;
+    if ((m != null) != (old != null)) _visible = m != null;
     _match = m;
     _navigated = false;
     final generation = ++_generation;
@@ -598,6 +646,7 @@ class TriggerMenuController with ControllerNotifications {
       notifyListeners();
       return;
     }
+    _syncVisibility(reason);
     if (!sameLevel || old?.query != m.query) {
       onQueryChange?.call(m, level);
       if (generation != _generation || _disposed) return;
@@ -609,12 +658,14 @@ class TriggerMenuController with ControllerNotifications {
           if (generation != _generation) return;
           loading = false;
           _show(values);
+          _syncVisibility(reason);
           notifyListeners();
         },
         onError: (Object e) {
           if (generation != _generation) return;
           error = e;
           loading = false;
+          _syncVisibility(reason);
           notifyListeners();
         },
       );
@@ -645,6 +696,7 @@ class TriggerMenuController with ControllerNotifications {
     _show(options);
     loading = status == AsyncOptionsStatus.loading;
     error = status == AsyncOptionsStatus.error ? failure ?? status : null;
+    _syncVisibility(TriggerMenuReason.input);
     notifyListeners();
     return true;
   }
@@ -666,6 +718,7 @@ class TriggerMenuController with ControllerNotifications {
           ? null
           : (current.start, current.end, current.rule, current.query);
       _match = null;
+      _visible = false;
       _navigated = false;
       _listedArgument = null;
       _settle(TriggerMenuReason.imperative);

@@ -1184,7 +1184,11 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
   void initState() {
     super.initState();
     bindKey();
-    unregister = widget.controller.registerAgentTrigger(resolve, anchor: this);
+    unregister = widget.controller.registerAgentTrigger(
+      resolve,
+      anchor: this,
+      key: this,
+    );
   }
 
   @override
@@ -1195,7 +1199,11 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
       bindKey();
     if (oldWidget.controller == widget.controller) return;
     unregister?.call();
-    unregister = widget.controller.registerAgentTrigger(resolve, anchor: this);
+    unregister = widget.controller.registerAgentTrigger(
+      resolve,
+      anchor: this,
+      key: this,
+    );
   }
 
   @override

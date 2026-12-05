@@ -504,7 +504,8 @@ class SelectController with ControllerNotifications {
           PopupReason.swipe,
           PopupReason.back,
         }.contains(reason)) {
-      onDismissAttempt?.call(reason);
+      // Focus leaving is refused silently: it isn't an attempt to dismiss.
+      if (reason != PopupReason.focusOut) onDismissAttempt?.call(reason);
       return;
     }
     _requestOpen(false, reason);

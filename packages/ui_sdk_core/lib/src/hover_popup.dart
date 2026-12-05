@@ -52,6 +52,9 @@ sealed class HoverPopupController<P> extends PopoverController<P, String> {
   }) : super(openOnHover: true);
   final bool disabled;
 
+  @override
+  bool get pressTakesOver => false;
+
   /// A disabled popup ignores its triggers but still obeys its controller.
   bool refusesOpening(PopupReason reason) =>
       disabled &&

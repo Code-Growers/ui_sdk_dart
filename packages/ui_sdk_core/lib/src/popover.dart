@@ -337,10 +337,15 @@ class PopoverController<P, R> extends DialogController<P, R> {
   }
 
   @override
+  /// Whether a trigger press takes over a popup opened from code. Tooltips and
+  /// hover cards close on a press instead.
+  bool get pressTakesOver => true;
+
   void pressFrom(Object trigger, {P? payload, bool shortcut = false}) {
     final previous = _activeTrigger;
     final reason = shortcut ? PopupReason.shortcut : PopupReason.triggerPress;
-    if (isOpen && previous != null && previous != trigger) {
+    // Another trigger takes the open popover over, even one opened from code.
+    if (isOpen && previous != trigger && (previous != null || pressTakesOver)) {
       cancelHover();
       _takeOver(trigger, payload, reason);
       return;

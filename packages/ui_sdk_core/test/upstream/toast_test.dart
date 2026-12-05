@@ -187,11 +187,18 @@ void main() {
 
     // Only the first half: Dart has no way to tell the host that the app
     // placed its own region (see the GAP list).
-    test('the first toast asks the overlay host for a region', () {
+    test('the first toast asks the overlay host for a region, unless the app '
+        'placed one', () {
       final overlays = createOverlays();
       overlays.toaster.show('A');
       overlays.toaster.show('B');
       expect(overlays.entries.map((e) => e.type), ['toaster']);
+
+      final other = createOverlays();
+      final placed = ToastRegionController(other.toaster)..attach();
+      addTearDown(placed.dispose);
+      other.toaster.show('A');
+      expect(other.entries, isEmpty);
     });
   });
 

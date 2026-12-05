@@ -423,6 +423,12 @@ abstract class SuggestionsApi<O, S, C extends SuggestionsController> {
           setOpen(args.single as bool),
       'setValue': (args) => args.length == 1 && c.applyAgentValue(args.single),
       'clear': (args) => args.isEmpty && (!c.hasValue || c.clear()),
+      if (c is ComboboxController)
+        'setQuery': (args) =>
+            args.length == 1 &&
+            args.single is String &&
+            (c.query == args.single ||
+                c.setQuery(args.single as String) && c.query == args.single),
     };
   }
 
@@ -464,6 +470,15 @@ class ComboboxApi
   void reset() {
     if (_context.mounted) _controller.reset();
   }
+
+  /// Takes the value the browser restored from the form state it saved, a
+  /// JSON list of keys, as on going back to the page. It lands on a disabled
+  /// or read-only combobox too, as on a native control, with the reason
+  /// [ListboxReason.restore]. Keys whose items haven't arrived are kept, and
+  /// submitted, until they do. Returns whether the value changed.
+  bool restoreFormState(String saved) =>
+      _context.mounted &&
+      _controller.restore(savedFormKeys(saved, multiple: _controller.multiple));
 
   @override
   ComboboxController? _supplied(SdkComboboxOptions options) =>
@@ -642,6 +657,8 @@ final comboboxPrimitive =
       restore: (api, value) => api.setValue(value),
       agentActions: (_, api) => api._agentActions(),
       agentItems: (_, api) => api._controller.agentItems,
+      // Whether its list is open, which an agent opens to read its options.
+      agentState: (_, api) => {'open': api.controller.isOpen},
       bindings: (api) => {'group-label': api._groupLabels.bind},
       parts: (_, api) => (
         root: PrimitiveSlot<void, ({bool open, bool disabled, bool multiple})>(
@@ -708,6 +725,8 @@ final autocompletePrimitive =
       restore: (api, value) => api.setValue(value),
       agentActions: (_, api) => api._agentActions(),
       agentItems: (_, api) => api._controller.agentItems,
+      // Whether its list is open, which an agent opens to read its options.
+      agentState: (_, api) => {'open': api.controller.isOpen},
       bindings: (api) => {'group-label': api._groupLabels.bind},
       parts: (_, api) => (
         label: PrimitiveSlot((_) => api._label()),

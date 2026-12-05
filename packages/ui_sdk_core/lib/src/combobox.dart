@@ -512,14 +512,20 @@ abstract class SuggestionsController with ControllerNotifications {
   bool applyAgentValue(Object? input) => _applyAgentValue(input);
 
   /// The options an agent can choose, the empty-search ones included.
-  Iterable<AgentItem> get agentItems => {
-    for (final option in [...?emptyItems, ...options])
-      option.value: AgentItem(
-        option.value,
-        option.label,
-        disabled: blocked(option),
-      ),
-  }.values;
+  Iterable<AgentItem> get agentItems {
+    final listed = {for (final option in options) option.value};
+    return {
+      for (final option in [...?emptyItems, ...options])
+        option.value: AgentItem(
+          option.value,
+          option.label,
+          disabled: blocked(option),
+          // One only the empty query lists shows only while the query is.
+          suggestion: !listed.contains(option.value),
+        ),
+    }.values;
+  }
+
   bool setQuery(String text) => _setQuery(text, SuggestionReason.imperative);
   bool _setQuery(String text, SuggestionReason reason) {
     if (!_controlsQuery &&
@@ -892,6 +898,9 @@ class ComboboxController extends SuggestionsController {
       byValue.putIfAbsent(option.value, () => option);
     }
     final initial = selected;
+    // A restored key's item arrived: its label shows without a query change.
+    final arrived = _restoredKeys.where(byValue.containsKey).toSet();
+    _restoredKeys.removeAll(arrived);
     // Keep committed labels and values while a different result page is shown.
     for (final o in retained) {
       final option = byValue.putIfAbsent(o.value, () => o);
@@ -914,7 +923,53 @@ class ComboboxController extends SuggestionsController {
       readOnly: readOnly,
       onChange: onChange,
     );
-    if (!_controlsQuery && !isOpen && !multiple) _showValueLabel();
+    if (!_controlsQuery && !isOpen && !multiple) {
+      if (selected.any(arrived.contains)) {
+        _query = textOnDismiss;
+      } else {
+        _showValueLabel();
+      }
+    }
+  }
+
+  // Restored keys still waiting for their items, held under their key.
+  final _restoredKeys = <String>{};
+
+  /// Selects [keys] the browser restored into the form, as a native control
+  /// takes them: a disabled or read-only combobox too. A key whose item hasn't
+  /// arrived holds its place under its key until it does, and its label then
+  /// shows without a query change. A write a change callback makes meanwhile
+  /// wins over the restore. Returns whether the value changed.
+  bool restore(Iterable<String> keys) {
+    final values = (multiple ? keys.toSet() : keys.take(1)).toList();
+    if (!_validSize(values)) return false;
+    final known = {for (final o in _selection.options) o.value: o};
+    if (values.any((key) => key.isEmpty || known[key]?.disabled == true)) {
+      return false;
+    }
+    final waiting = values.where((key) => !known.containsKey(key)).toSet();
+    if (waiting.isNotEmpty) {
+      _selection.replaceOptions([
+        ...known.values,
+        for (final key in waiting) SelectOption(key, key),
+      ]);
+    }
+    if (!_selection.restore(values)) {
+      final held = selected.toSet();
+      if (waiting.any((key) => !held.contains(key))) {
+        _selection.replaceOptions(
+          _selection.options.where(
+            (o) => !waiting.contains(o.value) || held.contains(o.value),
+          ),
+        );
+      }
+      return false;
+    }
+    _restoredKeys.addAll(waiting);
+    _deletedSelection = null;
+    if (!_controlsQuery && !multiple) _query = textOnDismiss;
+    notifyListeners();
+    return true;
   }
 
   /// Puts the selected label in the editor after the owner changes the value

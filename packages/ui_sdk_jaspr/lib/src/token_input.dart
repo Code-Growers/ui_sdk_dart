@@ -1,9 +1,14 @@
+import 'press_keeps_focus.dart';
 import 'client_render.dart';
 import 'fieldset_state.dart';
+
 import 'dart:async';
+
 import 'package:universal_web/js_interop.dart';
+
 import 'shortcuts.dart' show appleShortcuts, shortcutPress;
 import 'primitive.dart' show SdkObservationScope;
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -379,8 +384,7 @@ class _TokenEditor extends State<SdkTokenInput>
             attributes: {
               'aria-hidden': 'true',
               'data-slot': 'token-input-placeholder',
-              'style':
-                  'position:absolute;inset-block-start:0;inset-inline-start:0;pointer-events:none',
+              'style': 'position:absolute;inset-block-start:0;inset-inline-start:0;pointer-events:none',
             },
             [.text(placeholder)],
           ),
@@ -450,7 +454,8 @@ class _TokenEditor extends State<SdkTokenInput>
             'data-slot': 'token-input-token-remove',
           },
           events: {
-            'pointerdown': (event) => event.preventDefault(),
+            // The caret stays in the editor around the button.
+            ...pressKeepsFocus(),
             'click': (_) {
               if (!editable) return;
               readSelection();

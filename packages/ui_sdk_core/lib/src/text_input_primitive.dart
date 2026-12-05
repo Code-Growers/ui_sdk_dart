@@ -284,6 +284,14 @@ class TextInputApi {
             controller.clear();
             return value.isEmpty;
           },
+          if (controller case final PasswordController password)
+            'setVisible': (args) {
+              if (args.length != 1 || args.single is! bool) return false;
+              final visible = args.single as bool;
+              return password.visible == visible ||
+                  password.setVisible(visible, reason: PasswordReason.toggle) &&
+                      password.visible == visible;
+            },
         };
 }
 
@@ -301,6 +309,8 @@ PrimitiveDefinition<SdkInputOptions, String, TextInputApi, P> _text<P>(
   api: (context) => TextInputApi._(context, password),
   observedKey: 'value',
   secretOptions: password ? (_) => true : null,
+  // How a password shows isn't what it holds.
+  agentState: password ? (_, api) => {'visible': api.visible} : null,
   restore: (api, value) => api.setValue(value),
   agentActions: (_, api) => api._actions(),
   parts: parts,

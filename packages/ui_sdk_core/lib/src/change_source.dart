@@ -38,3 +38,20 @@ Object? get currentChangeEvent => Zone.current[_eventKey];
 /// [ValueChange] it reports carries it. A null [event] keeps the current one.
 T withChangeEvent<T>(Object? event, T Function() run) =>
     event == null ? run() : runZoned(run, zoneValues: {_eventKey: event});
+
+/// Counts the change requests made while a call runs, and whether one was
+/// canceled, so an agent can tell a change its app turned down from one a
+/// parent takes a moment later.
+class ChangeWatch {
+  int made = 0;
+  bool cancelled = false;
+}
+
+final _watchKey = Object();
+
+/// The watch of the call running now, if any.
+ChangeWatch? get currentChangeWatch => Zone.current[_watchKey] as ChangeWatch?;
+
+/// Runs [run] with [watch] counting the change requests it makes.
+T watchChanges<T>(ChangeWatch watch, T Function() run) =>
+    runZoned(run, zoneValues: {_watchKey: watch});

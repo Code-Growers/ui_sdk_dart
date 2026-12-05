@@ -141,6 +141,9 @@ class PrimitiveDefinition<O, S, A, P> {
     this.agentActions,
     this.agentItems,
     this.agentPlaces,
+    this.agentState,
+    this.agentShown,
+    this.agentCommit,
     this.secretOptions,
     this.privateParent,
     this.canReplaceSecretSelection,
@@ -161,6 +164,18 @@ class PrimitiveDefinition<O, S, A, P> {
   /// The closed places an agent can open to look behind, like other tabs.
   /// Null while there are none to open, like while it's disabled.
   final AgentPlaces? Function(O options, A api)? agentPlaces;
+
+  /// More state an agent reads beside the observed key, like a password's
+  /// `visible` or a checkbox's submitted `value`.
+  final Map<String, Object?> Function(O options, A api)? agentState;
+
+  /// Whether an agent sees it now, like a toast region while it holds a
+  /// toast. It's off the page while this returns false.
+  final bool Function(S state)? agentShown;
+
+  /// Commits what an agent's step changed, like a slider's value, the way a
+  /// person's interaction ends. Runs once per step that moved the value.
+  final void Function(A api)? agentCommit;
   final bool Function(O options)? secretOptions;
 
   /// A private enclosing control also redacts the names of its individual members.
@@ -253,6 +268,33 @@ class PrimitiveContext<O, S> with ControllerNotifications {
         reason: reason is Enum ? reason.name : reason.toString(),
       );
     }
+    return true;
+  }
+
+  /// Changes one field of the state, read by [read] and written by [write],
+  /// with the same veto and ownership rules as [change]. The field is written
+  /// into the state as it stands after [onChange] returns, so a change the
+  /// callback makes to another field stays. A change the callback makes to
+  /// this field stands over this one.
+  bool changeField<T, R>(
+    T Function(S state) read,
+    S Function(S state, T value) write,
+    T value,
+    R reason, {
+    void Function(ValueChange<T, R>)? onChange,
+    bool controlled = false,
+  }) {
+    if (!mounted) return false;
+    final before = read(state);
+    if (before == value) return false;
+    final details = ValueChange<T, R>(value, reason);
+    onChange?.call(details);
+    if (!mounted || details.cancelled) return false;
+    if (controlled || read(state) != before) return true;
+    setState(
+      write(state, value),
+      reason: reason is Enum ? reason.name : reason.toString(),
+    );
     return true;
   }
 
@@ -367,6 +409,31 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
   late final Map<String, PrimitivePartBinder> _bindings;
   int _nextPartId = 0;
 
+  final _features = <PrimitiveFeature<S, A>>{};
+  final _featureSlots = <String, PrimitiveSlot<Object?, Object?>>{};
+  final _featureBindings = <String, PrimitivePartBinder>{};
+
+  /// Adds [feature]'s slots and api to this instance. Using a feature again
+  /// changes nothing and returns false. Other instances don't get it.
+  bool use(PrimitiveFeature<S, A> feature) {
+    if (!context.mounted) throw StateError('The primitive is disposed.');
+    if (!_features.add(feature)) return false;
+    for (final MapEntry(key: name, value: view) in feature.slots.entries) {
+      _featureSlots.putIfAbsent(
+        name,
+        () => PrimitiveSlot((props) => view(context.state, props)),
+      );
+    }
+    _featureBindings.addAll(feature.bindings?.call(api) ?? const {});
+    feature.extend?.call(api);
+    return true;
+  }
+
+  /// A slot a used feature added, read like the primitive's own slots. Null
+  /// while no feature used here has one by that name.
+  PrimitiveSlot<Object?, Object?>? featureSlot(String name) =>
+      _featureSlots[name];
+
   MountedPrimitivePart mountPart(String slot) {
     if (!context.mounted) throw StateError('The primitive is disposed.');
     final fields = definition.schema?.slots[slot];
@@ -377,7 +444,7 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
     final part = MountedPrimitivePart._(
       slot,
       resolvePart,
-      _bindings[slot],
+      _bindings[slot] ?? _featureBindings[slot],
       idField,
       () => 'ui-${definition.name}-$slot-${++_nextPartId}',
       (part) => context._cleanups.remove(part.dispose),
@@ -454,7 +521,13 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
       canReplaceSecretSelection: definition.canReplaceSecretSelection == null
           ? null
           : () => definition.canReplaceSecretSelection!(api),
-      hidden: isInHiddenScope,
+      hidden: () =>
+          isInHiddenScope() ||
+          definition.agentShown?.call(context.state) == false,
+      placement: this,
+      commit: definition.agentCommit == null
+          ? null
+          : () => definition.agentCommit!(api),
       resolveLabel: () =>
           definition.privateParent?.call(context.options) == true
           ? null
@@ -471,7 +544,10 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
                 ? definition.agentPlaces!(context.options, api)
                 : null,
       resolveRowKey: currentRowKey,
-      read: () => {definition.observedKey!: context.state},
+      read: () => {
+        definition.observedKey!: context.state,
+        ...?definition.agentState?.call(context.options, api),
+      },
       actions: _agentActions,
       restore: (key, expected, value) {
         if (key != definition.observedKey ||
@@ -520,6 +596,18 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
   }
 
   void dispose() => context._dispose();
+}
+
+/// Slots and api that a primitive takes on only once an instance uses it, like
+/// a select's select-all option. [extend] runs once per instance, with that
+/// instance's api, so it can fill hooks the api calls.
+class PrimitiveFeature<S, A> {
+  const PrimitiveFeature({this.slots = const {}, this.bindings, this.extend});
+
+  /// Each slot's view, from the instance's current state and the part's props.
+  final Map<String, Object? Function(S state, Object? props)> slots;
+  final Map<String, PrimitivePartBinder> Function(A api)? bindings;
+  final void Function(A api)? extend;
 }
 
 /// Reusable slot with typed per-part properties and a derived render value.

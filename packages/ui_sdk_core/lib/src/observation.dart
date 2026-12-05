@@ -92,6 +92,7 @@ class AgentItem {
     this.label, {
     this.disabled = false,
     this.confirm,
+    this.suggestion = false,
   });
   final String value, label;
   final bool disabled;
@@ -99,6 +100,11 @@ class AgentItem {
   /// What a person must approve before an agent picks this item, like a tab
   /// inside `data-agent-confirm`. An agent never opens it to look behind it.
   final String? confirm;
+
+  /// Whether it's a suggestion its list shows only for an empty query, like a
+  /// combobox's `emptyItems`. One the open list doesn't show can't be chosen,
+  /// since a person couldn't, and its marks can't be read.
+  final bool suggestion;
 
   /// An exact value wins over labels. A folded label must name a single item.
   static AgentItem? resolve(Iterable<AgentItem> items, String target) =>
@@ -141,6 +147,71 @@ class AgentItem {
   }
 }
 
+/// A button inside a component, like an open popover's Remove or a dialog's
+/// Delete, which a `press` step names by its text.
+class AgentButton {
+  const AgentButton(
+    this.text, {
+    this.press,
+    this.disabled = false,
+    this.confirm,
+  });
+  final String text;
+
+  /// What clicking it does.
+  final FutureOr<void> Function()? press;
+
+  /// A disabled or `aria-disabled` button, which a press refuses.
+  final bool disabled;
+
+  /// What a person must approve before an agent presses it, like a button
+  /// inside `data-agent-confirm`.
+  final String? confirm;
+}
+
+/// A piece of text a component shows, like a paragraph of an open popover.
+/// [secret] text, like what a private field or region inside it says, is
+/// never read to an agent.
+class AgentText {
+  const AgentText(this.text, {this.secret = false});
+  final String text;
+  final bool secret;
+}
+
+/// A change a step made, as the component's change callback saw it.
+class AgentChange {
+  const AgentChange(this.component, this.label, this.key, this.value);
+  final String component;
+  final String? label;
+  final String key;
+  final Object? value;
+}
+
+/// What one step of an `act` did.
+class AgentStepReport {
+  AgentStepReport(
+    this.step,
+    this.ref, {
+    this.result,
+    Iterable<AgentChange> changes = const [],
+    Iterable<String> gone = const [],
+  }) : changes = List.unmodifiable(changes),
+       gone = List.unmodifiable(gone);
+  final int step;
+
+  /// The component the step acted on.
+  final String ref;
+
+  /// What it says it did, like `Pressed "Remove".`, when there's more to it
+  /// than its changes.
+  final Object? result;
+  final List<AgentChange> changes;
+
+  /// The components that left the page with it, by ref and name, ten at
+  /// most and then how many more.
+  final List<String> gone;
+}
+
 class AgentComponent {
   AgentComponent(
     this.ref,
@@ -158,11 +229,25 @@ class AgentComponent {
     Iterable<String> closed = const [],
     this.note,
     this.more = 0,
+    this.use,
+    Iterable<String> text = const [],
+    Iterable<String> buttons = const [],
   }) : sections = List.unmodifiable(sections),
        items = List.unmodifiable(items),
        state = Map.unmodifiable(state),
        actions = List.unmodifiable(actions),
-       closed = List.unmodifiable(closed);
+       closed = List.unmodifiable(closed),
+       text = List.unmodifiable(text),
+       buttons = List.unmodifiable(buttons);
+
+  /// The tool that finds what a "more" entry left out: "query".
+  final String? use;
+
+  /// Text it shows, like an open popover's own text beside its buttons.
+  final List<String> text;
+
+  /// The buttons inside it a press names, like an open popover's.
+  final List<String> buttons;
   final String ref, component;
   final String? label, confirm, placeholder, row;
   final Map<String, Object?> state;
@@ -201,6 +286,39 @@ class AgentComponent {
     moreItems: moreItems,
     sections: sections,
     offPage: true,
+  );
+
+  AgentComponent _withNote(String note) => AgentComponent(
+    ref,
+    component,
+    label,
+    state,
+    actions,
+    confirm,
+    placeholder: placeholder,
+    row: row,
+    items: items,
+    moreItems: moreItems,
+    sections: sections,
+    note: note,
+    text: text,
+    buttons: buttons,
+  );
+
+  AgentComponent _withConfirm(String? confirm) => AgentComponent(
+    ref,
+    component,
+    label,
+    state,
+    actions,
+    confirm,
+    placeholder: placeholder,
+    row: row,
+    items: items,
+    moreItems: moreItems,
+    sections: sections,
+    text: text,
+    buttons: buttons,
   );
 }
 
@@ -357,9 +475,23 @@ class AgentResult {
     this.message,
     this.appeared = const [],
     this.gone = const [],
+    this.steps = const [],
+    this.values = const {},
   });
   final AgentStatus status;
   final int completed;
+
+  /// Whether every step ran.
+  bool get ok => status == AgentStatus.completed;
+
+  /// What each step that ran did, like the changes it made.
+  final List<AgentStepReport> steps;
+
+  /// Each field's value after the call, by `"<ref> <label>"`, on the page or
+  /// remembered, so an agent checks its work without a snapshot. A long page
+  /// keeps the fields the steps touched or changed, then others up to 100,
+  /// and says how many more under "more".
+  final Map<String, Object?> values;
 
   /// What went wrong, like a name the page doesn't have, with what it has.
   final String? message;
@@ -432,6 +564,32 @@ mixin ObservationPlacement {
 
   bool Function()? surroundingHidden;
   bool isInHiddenScope() => surroundingHidden?.call() == true;
+
+  /// Whether an open modal covers the component, like the page behind a
+  /// modal dialog, so it takes nothing from a person or an agent.
+  bool Function()? surroundingInert;
+
+  /// The buttons rendered inside the component, like an open popover's Remove,
+  /// a toolbar's or a collapsible's trigger. A press names one by its text.
+  Iterable<AgentButton> Function()? renderedButtons;
+
+  /// The text the component shows, like an open popover's paragraphs.
+  Iterable<AgentText> Function()? renderedText;
+
+  /// The items the component's page renders now, with the marks on them,
+  /// like an option inside `data-agent-confirm`, or null when it renders
+  /// none of its own.
+  Iterable<AgentItem>? Function()? renderedItemMarks;
+
+  /// What the component's error parts say, like a field's.
+  Iterable<String> Function()? renderedErrors;
+
+  /// Identifies the button the component is, like a Button's element, so a
+  /// popup that this button opens counts as one button with it.
+  Object? Function()? ownButton;
+
+  /// Identifies the one trigger that opens the component, like a dialog's.
+  Object? Function()? trigger;
 }
 
 class ObservationRegistry {
@@ -455,6 +613,19 @@ class ObservationRegistry {
   final _listeners = <void Function(ObservedChange, bool)>{};
   final _entries = <String, ObservedControl>{};
   final _paths = <String, Set<AgentRevealPath>>{};
+
+  /// Refs of components that left, by what named them, for the same
+  /// components when they come back, like a tab's fields. Components that
+  /// leave together, with none attached between them, like twins with one
+  /// label, queue in the order they left. The most recent [_retiredLimit].
+  final _retired = <String, ({int at, List<String> refs})>{};
+  static const _retiredLimit = 500;
+
+  /// What the components that left the page showed, the most recent 50.
+  final _left = <String, ({AgentComponent component, int? listed})>{};
+
+  /// The refs an `act` call has had on the page, which its values may list.
+  Set<ObservedControl>? _shownInCall;
 
   void Function() registerRevealPath(AgentRevealPath path) {
     final paths = _paths.putIfAbsent(path.target, () => {});
@@ -480,7 +651,9 @@ class ObservationRegistry {
       !_entries.values.any((c) => c._matchesLabel(ref));
 
   List<ObservedControl> get controls {
-    final ordered = _entries.values.toList();
+    // A component that came back takes its old ref, not its old place.
+    final ordered = _entries.values.toList()
+      ..sort((a, b) => a._order.compareTo(b._order));
     // Only reorder entries that share a rendered tree. Headless entries and
     // controls from other trees retain their registration slots.
     final groups =
@@ -535,6 +708,13 @@ class ObservationRegistry {
     bool Function()? inert,
     AgentPlaces? Function()? places,
     Object? Function()? resolveRowKey,
+    ObservationPlacement? placement,
+    Iterable<AgentButton> Function()? buttons,
+    Iterable<AgentText> Function()? text,
+    Iterable<String> Function()? errors,
+    Object? Function()? ownButton,
+    Object? Function()? trigger,
+    void Function()? commit,
   }) {
     if (dataPreviewLimit != null && dataPreviewLimit < 0)
       throw RangeError.value(dataPreviewLimit, 'dataPreviewLimit');
@@ -560,15 +740,138 @@ class ObservationRegistry {
             read,
             actions,
             items,
-            renderedItems,
+            renderedItems ?? () => placement?.renderedItemMarks?.call(),
             dataPreviewLimit,
           )
-          .._inert = inert
+          .._inert =
+              (inert ?? () => placement?.surroundingInert?.call() == true)
           .._places = places
-          .._resolveRowKey = resolveRowKey;
+          .._resolveRowKey = resolveRowKey
+          .._order = _sequence
+          .._buttons = (buttons ?? () => placement?.renderedButtons?.call())
+          .._text = (text ?? () => placement?.renderedText?.call())
+          .._errors = (errors ?? () => placement?.renderedErrors?.call())
+          .._ownButton = (ownButton ?? () => placement?.ownButton?.call())
+          .._trigger = (trigger ?? () => placement?.trigger?.call())
+          .._commit = commit;
     _entries[ref] = control;
     return control;
   }
+
+  /// The most components one snapshot lists before a "more" entry.
+  static const _limit = 100;
+
+  /// The components on the page now, in page order. Each one keeps what names
+  /// it, and the first time it shows takes back the ref it had before it left
+  /// the page, when one with the same name, row and sections did.
+  List<ObservedControl> _scan() {
+    final found = [
+      for (final control in controls)
+        if (!control.hidden) control,
+    ];
+    for (final (index, control) in found.indexed) {
+      _remember(control);
+      control._listed = index;
+      _shownInCall?.add(control);
+    }
+    return found;
+  }
+
+  void _remember(ObservedControl control) {
+    final label = control.label, row = control.row;
+    final sections = control._sections;
+    final secret = control.secret;
+    control
+      .._seenLabel = label
+      .._seenRow = row
+      .._seenSections = sections
+      .._seenSecret = secret
+      .._shown = true
+      // A private value isn't read, and isn't kept once it leaves.
+      .._seen = secret ? null : control._read?.call();
+    _left.remove(control.ref);
+    final first = control._key == null;
+    final key = control._key =
+        '${control.component}|$label|$row|${sections.join('>')}';
+    if (!first) return;
+    final queue = _retired[key];
+    if (queue == null) return;
+    final ref = queue.refs.removeAt(0);
+    if (queue.refs.isEmpty) _retired.remove(key);
+    _left.remove(ref);
+    if (_entries.containsKey(ref)) return;
+    _entries.remove(control.ref);
+    control._ref = ref;
+    _entries[ref] = control;
+  }
+
+  /// Keeps the ref of a component that leaves, and what it showed.
+  void _retire(ObservedControl control) {
+    final key = control._key;
+    if (key == null ||
+        !control._shown ||
+        control._seenSecret ||
+        control.offLimits) {
+      return;
+    }
+    final queued = _retired[key];
+    if (queued != null && queued.at == _sequence) {
+      queued.refs.add(control.ref);
+    } else {
+      // Removed first, so the name moves to the newest end.
+      _retired.remove(key);
+      _retired[key] = (at: _sequence, refs: [control.ref]);
+      if (_retired.length > _retiredLimit) _retired.remove(_retired.keys.first);
+    }
+    // Values and checks are worth keeping. A closed menu's `open: false` isn't.
+    final seen = control._seen;
+    if (seen == null) return;
+    final state = {
+      for (final MapEntry(:key, :value) in seen.entries)
+        if (key != 'open' && (key == 'value' || value != '')) key: value,
+    };
+    if (state.isEmpty) return;
+    _left.remove(control.ref);
+    _left[control.ref] = (
+      component: AgentComponent(
+        control.ref,
+        control.component,
+        control._seenLabel,
+        state,
+        const [],
+        null,
+        row: control._seenRow,
+        sections: control._seenSections,
+        offPage: true,
+      ),
+      listed: control._listed,
+    );
+    if (_left.length > 50) _left.remove(_left.keys.first);
+  }
+
+  /// The components that left the page, in the order they were listed.
+  List<AgentComponent> _leftPage() {
+    int number(String ref) => int.tryParse(ref.substring(1)) ?? 0;
+    final left = _left.values.toList()
+      ..sort((a, b) {
+        final at = (a.listed ?? 1 << 30).compareTo(b.listed ?? 1 << 30);
+        return at != 0
+            ? at
+            : number(a.component.ref).compareTo(number(b.component.ref));
+      });
+    return [for (final entry in left) entry.component];
+  }
+
+  static AgentComponent _moreOf(int more) => AgentComponent(
+    'more',
+    'more',
+    null,
+    const {},
+    const [],
+    null,
+    more: more,
+    use: 'query',
+  );
 
   /// A full snapshot, with no [query] or [component], ends with a "closed"
   /// entry naming the closed tabs and sections when the page has some.
@@ -588,9 +891,23 @@ class ObservationRegistry {
       for (final place in _placesOf())
         if (!place.place.paged) place.label,
     ];
-    if (closed.isEmpty) return found;
+    // What left the page follows, with the state it had. A long page stops
+    // at 100, keeping what's open, since it's in front of the person.
+    var all = [...found, ..._leftPage()];
+    if (all.length > _limit) {
+      final open = {
+        for (final component in all)
+          if (component.state['open'] == true) component,
+      };
+      final kept = {
+        ...open,
+        ...all.where((c) => !open.contains(c)).take(_limit - open.length),
+      };
+      all = [...all.where(kept.contains), _moreOf(all.length - kept.length)];
+    }
+    if (closed.isEmpty) return List.unmodifiable(all);
     return List.unmodifiable([
-      ...found,
+      ...all,
       AgentComponent(
         'closed',
         'closed',
@@ -631,6 +948,7 @@ class ObservationRegistry {
     String? within,
     int? from,
     int? itemLimit,
+    bool left = true,
   }) {
     if (itemLimit != null && itemLimit < 0)
       throw RangeError.value(itemLimit, 'itemLimit');
@@ -643,14 +961,12 @@ class ObservationRegistry {
     }
     final term = _foldAgentText(text);
     final results = <AgentComponent>[];
+    final shown = _scan();
     final withinExact =
         within != null &&
-        controls.any(
-          (c) => !c.hidden && c._matchesLabel(within, exactOnly: true),
-        );
-    for (final control in controls) {
-      if (control.hidden || component != null && component != control.component)
-        continue;
+        shown.any((c) => c._matchesLabel(within, exactOnly: true));
+    for (final control in shown) {
+      if (component != null && component != control.component) continue;
       if (within != null &&
           within != control.ref &&
           !control._matchesLabel(within, exactOnly: withinExact))
@@ -672,8 +988,37 @@ class ObservationRegistry {
         itemQuery: searchOptions ? term : '',
         useData: searchOptions,
       );
-      if (named || page.items.isNotEmpty || page.more > 0)
-        results.add(control._snapshot(page: page));
+      if (named || page.items.isNotEmpty || page.more > 0) {
+        var found = control._snapshot(page: page);
+        // A query changes nothing, so a list whose items show only while it's
+        // open says how a step reaches them instead.
+        if (within != null && found.items.isEmpty && found.moreItems == 0) {
+          final methods = control._methods;
+          if (found.state['open'] == false &&
+              methods.containsKey('setOpen') &&
+              methods.containsKey('setValue')) {
+            found = found._withNote(
+              "Its items show while it's open. act's setValue takes an item's "
+              'label and opens ${control.ref} to find it.',
+            );
+          }
+        }
+        results.add(found);
+      }
+    }
+    // What left the page, by its name or kind too.
+    if (within == null && (term.isNotEmpty || component != null) && !matchItems)
+      return List.unmodifiable(results);
+    if (left && within == null && (term.isNotEmpty || component != null)) {
+      for (final gone in _leftPage()) {
+        if (component != null && gone.component != component) continue;
+        if (term.isNotEmpty &&
+            !_agentWords(
+              _foldAgentText('${gone.label ?? ''} ${gone.row ?? ''}'),
+            ).contains(_agentWords(term)))
+          continue;
+        results.add(gone);
+      }
     }
     return List.unmodifiable(results);
   }
@@ -734,13 +1079,30 @@ class ObservationRegistry {
     var completed = 0;
     final look = _Look(allow, cancel);
     final appeared = <AgentComponent>[], gone = <AgentComponent>[];
-    AgentResult result(AgentStatus status, [String? message]) => AgentResult(
-      status,
-      completed,
-      message: message,
-      appeared: appeared,
-      gone: gone,
-    );
+    final reports = <AgentStepReport>[];
+    final touched = <String>{};
+    _shownInCall = {};
+    final start = _capture();
+    AgentResult result(AgentStatus status, [String? message]) {
+      if (message != null && status != AgentStatus.completed) {
+        final rest = steps.length - completed - 1;
+        message =
+            '$message${completed > 0 ? ' The steps before this one stay done.' : ''}'
+            '${rest > 0 && status != AgentStatus.confirmationTimedOut ? ' Send it again with the ${rest == 1 ? 'step' : '$rest steps'} after it, ${rest + 1} steps in one call.' : ''}';
+      }
+      final values = _values(start, touched);
+      _shownInCall = null;
+      return AgentResult(
+        status,
+        completed,
+        message: message,
+        appeared: appeared,
+        gone: gone,
+        steps: List.unmodifiable(reports),
+        values: Map.unmodifiable(values),
+      );
+    }
+
     for (var step in steps) {
       var declared = false;
       if (_paths[step.ref] case final paths? when _canReveal(step.ref)) {
@@ -760,8 +1122,24 @@ class ObservationRegistry {
         if (!paths.contains(reveal)) return result(AgentStatus.unavailable);
       }
       _stepMessage = null;
+      _stepResult = null;
+      _stepRef = null;
+      _stepWas = null;
       _guessed = false;
+      _looked.clear();
+      // A click is a press.
+      if (step.action == 'click')
+        step = AgentStep(step.ref, 'press', step.arguments);
+      // A press that names a button and no component presses it in the one
+      // component that holds it, like the popup that is open.
+      if (step.action == 'press' &&
+          step.arguments.isEmpty &&
+          _candidates(step.ref, 'press').isEmpty) {
+        if (_holding(step.ref) case final holder?)
+          step = AgentStep(holder.ref, 'press', [step.ref]);
+      }
       step = _itemStep(step);
+      final prior = _capture();
       Map<String, AgentComponent>? before;
       if (!declared && _candidates(step.ref, step.action).isEmpty) {
         final AgentStatus? missing;
@@ -787,6 +1165,7 @@ class ObservationRegistry {
             if (!now.containsKey(entry.key)) entry.value,
         ]);
       }
+      final ref = _stepRef;
       if (status != AgentStatus.completed) {
         final outline = _guessed ? await _outline(look) : '';
         final message = _stepMessage;
@@ -797,15 +1176,212 @@ class ObservationRegistry {
               : '${message ?? ''}$outline',
         );
       }
+      if (ref != null) {
+        touched.add(ref);
+        final (:changes, gone: left) = _since(prior);
+        reports.add(
+          AgentStepReport(
+            completed,
+            ref,
+            result: _stepResult,
+            changes: changes,
+            gone: left,
+          ),
+        );
+      }
       completed++;
     }
     return result(AgentStatus.completed);
   }
 
+  /// Every component's state, shown or not, and which ones are on the page,
+  /// with what names them, before a step.
+  _Capture _capture() {
+    final shown = {for (final control in _scan()) control.ref};
+    return (
+      shown: shown,
+      // A private component's state is read only by a step on it.
+      states: {
+        for (final control in _entries.values)
+          if (!control.secret)
+            if (control._read?.call() case final state?) control.ref: state,
+      },
+      names: {
+        for (final control in _entries.values)
+          if (shown.contains(control.ref))
+            control.ref: (
+              component: control.component,
+              label: control.label,
+              row: control.row,
+            ),
+      },
+    );
+  }
+
+  /// What a step changed since [before], and the components that left the
+  /// page with it.
+  ({List<AgentChange> changes, List<String> gone}) _since(_Capture before) {
+    final changes = <AgentChange>[];
+    final after = _scan();
+    for (final control in after) {
+      final was =
+          before.states[control.ref] ??
+          (control.ref == _stepRef ? _stepWas : null);
+      if (was == null) continue;
+      final state = control._read?.call() ?? const {};
+      for (final MapEntry(:key, :value) in state.entries) {
+        if (!sameObservedValue(was[key], value))
+          changes.add(
+            AgentChange(
+              control.component,
+              control.label,
+              key,
+              control._redact(value, key),
+            ),
+          );
+      }
+      final name = before.names[control.ref];
+      if (name != null && name.row != control.row)
+        changes.add(
+          AgentChange(control.component, control.label, 'row', control.row),
+        );
+    }
+    final now = {for (final control in after) control.ref};
+    final left = [
+      for (final ref in before.shown)
+        if (!now.contains(ref)) ref,
+    ];
+    return (changes: changes, gone: _named(before, left));
+  }
+
+  /// Refs that left, with their names while they're few.
+  static List<String> _named(_Capture before, List<String> refs) =>
+      refs.length > 10
+      ? [...refs.take(10), 'and ${refs.length - 10} more']
+      : [
+          for (final ref in refs)
+            if (before.names[ref] case final name?)
+              [
+                ref,
+                [
+                  if (name.label case final label? when label.isNotEmpty) label,
+                  if (name.row case final row? when row.isNotEmpty) _brief(row),
+                ].join(', '),
+              ].where((part) => part.isNotEmpty).join(' ')
+            else
+              ref,
+        ];
+
+  static String _brief(String row) =>
+      row.length > 80 ? row.substring(0, 80) : row;
+
+  /// Each field's value after a call: on the page, remembered, or one this
+  /// call had on the page that its framework hasn't let go of yet. A long page
+  /// keeps the fields the steps touched or changed, then others, up to 100,
+  /// and how many more there were.
+  Map<String, Object?> _values(_Capture before, Set<String> touched) {
+    final fields =
+        <
+          ({
+            String ref,
+            String label,
+            String? section,
+            Object? value,
+            bool first,
+          })
+        >[];
+    String? fieldKey(Iterable<String> keys) => keys.contains('checked')
+        ? 'checked'
+        : keys.contains('value')
+        ? 'value'
+        : null;
+    final listed = <String>{};
+    for (final control in _scan()) {
+      if (control.secret) {
+        listed.add(control.ref);
+        fields.add((
+          ref: control.ref,
+          label: control.label ?? control.component,
+          section: control._sections.lastOrNull,
+          value: '[redacted]',
+          first: touched.contains(control.ref),
+        ));
+        continue;
+      }
+      final state = control._read?.call() ?? const {};
+      final key = fieldKey(state.keys);
+      if (key == null || state['open'] == true) continue;
+      final was = before.states[control.ref];
+      listed.add(control.ref);
+      fields.add((
+        ref: control.ref,
+        label: control.label ?? control.component,
+        section: control._sections.lastOrNull,
+        value: control._redact(state[key], key),
+        first:
+            touched.contains(control.ref) ||
+            was == null ||
+            !sameObservedValue(was[key], state[key]),
+      ));
+    }
+    for (final left in _leftPage()) {
+      final key = fieldKey(left.state.keys);
+      if (key == null || !listed.add(left.ref)) continue;
+      fields.add((
+        ref: left.ref,
+        label: left.label ?? left.component,
+        section: left.sections.lastOrNull,
+        value: left.state[key],
+        first: touched.contains(left.ref),
+      ));
+    }
+    // Only one this call had on the page: a field hidden all along was never
+    // the agent's to read.
+    for (final control in _shownInCall ?? const <ObservedControl>{}) {
+      if (!control._mounted ||
+          control.offLimits ||
+          control.secret ||
+          listed.contains(control.ref))
+        continue;
+      final state = control._read?.call() ?? const {};
+      final key = fieldKey(state.keys);
+      if (key == null) continue;
+      listed.add(control.ref);
+      fields.add((
+        ref: control.ref,
+        label: control.label ?? control.component,
+        section: control._sections.lastOrNull,
+        value: control._redact(state[key], key),
+        first: touched.contains(control.ref),
+      ));
+    }
+    final kept = {
+      for (final (index, field) in fields.indexed)
+        if (field.first) index,
+    };
+    for (var index = 0; index < fields.length; index++) {
+      if (kept.length >= _limit) break;
+      kept.add(index);
+    }
+    final out = <String, Object?>{};
+    for (final (index, field) in fields.indexed) {
+      if (!kept.contains(index)) continue;
+      // Two fields with one label say where each is.
+      final alike = fields.indexed.any(
+        (other) => other.$1 != index && other.$2.label == field.label,
+      );
+      final name = alike && field.section != null
+          ? '${field.section} > ${field.label}'
+          : field.label;
+      out['${field.ref} $name'] = field.value;
+    }
+    if (fields.length > kept.length) out['more'] = fields.length - kept.length;
+    return out;
+  }
+
   /// Visible controls by ref, in page order.
   Map<String, ObservedControl> _visible() => {
-    for (final control in controls)
-      if (!control.hidden) control.ref: control,
+    for (final control in _scan()) control.ref: control,
   };
 
   /// A step that names a tab or a section and gives no value means that one,
@@ -919,10 +1495,24 @@ class ObservationRegistry {
       for (final control in visible)
         if (control.label case final label? when label.isNotEmpty) label,
     }.take(30);
+    // What an open modal covers can't be reached until it closes.
+    final over = visible.any((control) => control._inert?.call() == true)
+        ? _above()
+        : null;
+    final buttons = [
+      for (final button in over?._listedButtons ?? const <AgentButton>[])
+        button.text,
+    ];
+    final cover = over == null
+        ? ''
+        : ' ${over.label ?? over.component} (${over.ref}) is open over the '
+              'rest of the page'
+              '${buttons.isEmpty ? '' : ', with the buttons ${buttons.join(', ')}'}'
+              ': finish it or close it before a step on what it covers.';
     final none =
         'No component "$ref" on the page. Its labels: '
         '${labels.isEmpty ? 'none' : labels.join(', ')}.';
-    if (!hint) return none;
+    if (!hint) return '$none$cover';
     // What it might be behind, like a closed accordion section or another
     // tab, which a step can open first.
     final closed = [
@@ -933,9 +1523,9 @@ class ObservationRegistry {
                 '${shut.join(', ')}',
     ];
     return closed.isEmpty
-        ? none
+        ? '$none$cover'
         : '$none It may be behind one of these, which a step can open first: '
-              '${closed.join('; ')}.';
+              '${closed.join('; ')}.$cover';
   }
 
   List<String> _shutItems(ObservedControl control) {
@@ -1176,7 +1766,7 @@ class ObservationRegistry {
       );
     }
     final found = [
-      ..._find(text: text, component: component, matchItems: true),
+      ..._find(text: text, component: component, matchItems: true, left: false),
     ];
     final words = _agentWords(_foldAgentText(text));
     bool named(AgentComponent found) =>
@@ -1204,6 +1794,15 @@ class ObservationRegistry {
       }
       found.add(behind);
     }
+    // Then what earlier calls saw leave the page, which these looks didn't read.
+    final read = {for (final noted in look.noted!) noted.component.ref};
+    for (final gone in _leftPage()) {
+      if (read.contains(gone.ref) ||
+          component != null && gone.component != component ||
+          !named(gone))
+        continue;
+      found.add(gone);
+    }
     return AgentQueryResult([
       ...found,
       if (left.isNotEmpty)
@@ -1219,58 +1818,438 @@ class ObservationRegistry {
     ]);
   }
 
-  List<ObservedControl> _candidates(String ref, [String? action]) {
+  /// The components a step's ref names: by ref, else by label or row words,
+  /// else by kind. Of several, the one that takes the action, an open popup
+  /// among labels that match alike, a Button over the popup it opens, a label
+  /// over the components beside it on its row, or the one whose button a
+  /// press's text names. Labels are page text, so an exact one alone never
+  /// beats another component whose label or row holds the same words.
+  List<ObservedControl> _candidates(
+    String ref, [
+    String? action,
+    String? text,
+  ]) {
     final direct = _entries[ref];
     if (direct != null) return direct.hidden ? [] : [direct];
-    var near = [
-      for (final control in _entries.values)
-        if (!control.hidden && control._matchesLabel(ref)) control,
+    final shown = [
+      for (final control in controls)
+        if (!control.hidden) control,
     ];
-    if (near.isEmpty) {
+    final kind = _foldAgentText(ref);
+    final tiers = [
+      [
+        for (final control in shown)
+          if (control._matchesLabel(ref)) control,
+      ],
       // A name no label has can name a kind, like "accordion".
-      final kind = _foldAgentText(ref);
-      near = [
-        for (final control in _entries.values)
-          if (!control.hidden &&
-              kind.isNotEmpty &&
+      [
+        for (final control in shown)
+          if (kind.isNotEmpty &&
               (control.component == kind ||
                   control.component.endsWith('-$kind')))
             control,
-      ];
-    }
-    if (near.length < 2 || action == null || action == 'expect') return near;
-    // Of the ones a name reaches, like a group and the boxes in it, the one
-    // that takes the action. An exact label alone never beats the others.
-    final able = [
-      for (final control in near)
-        if (control._methods.containsKey(action)) control,
+      ],
     ];
-    return able.isEmpty ? near : able;
+    for (final near in tiers) {
+      if (near.isEmpty) continue;
+      if (near.length < 2 || action == null || action == 'expect') return near;
+      // Of the ones that share a field, like a textarea and its trigger
+      // menu, the one that takes the action.
+      final able = [
+        for (final control in near)
+          if (_actionsOf(control).contains(action)) control,
+      ];
+      final meant = able.isEmpty ? near : able;
+      if (meant.length == 1) return meant;
+      final needle = _foldAgentText(ref);
+      final exact = [
+        for (final control in meant)
+          if (control.label case final label?
+              when _foldAgentText(label) == needle)
+            control,
+      ];
+      final open = [
+        for (final control in meant)
+          if (control._read?.call()['open'] == true) control,
+      ];
+      if (open.length == 1 && (exact.isEmpty || exact.length == meant.length)) {
+        return open;
+      }
+      // A Button and the popups it opens are one button on the page.
+      final own = [
+        for (final control in meant)
+          if (control._ownButtonKey != null) control,
+      ];
+      if (action == 'press' && own.length == 1) {
+        final button = own.single, key = button._ownButtonKey;
+        final popups = [
+          for (final control in meant)
+            if (!identical(control, button)) control,
+        ];
+        if (popups.every((popup) => popup._trigger?.call() == key)) {
+          if (text == null ||
+              _foldAgentText(button.label ?? '') == _foldAgentText(text)) {
+            return [button];
+          }
+          if (popups.length == 1) return popups;
+        }
+      }
+      // A label beats the components beside it on its row.
+      if (exact.length == 1) {
+        final labelled = exact.single;
+        final row = labelled._resolveRowKey?.call();
+        if (row != null &&
+            meant.every(
+              (other) =>
+                  identical(other, labelled) ||
+                  other._resolveRowKey?.call() == row,
+            )) {
+          return [labelled];
+        }
+      }
+      // A press with a row's name and a button's text is on that button.
+      if (action == 'press' && text != null) {
+        final words = _agentWords(_foldAgentText(text));
+        final pressed = [
+          for (final control in meant)
+            if (control._ownButtonKey != null &&
+                _agentWords(
+                  _foldAgentText(control.label ?? ''),
+                ).contains(words))
+              control,
+        ];
+        if (pressed.length == 1) return pressed;
+      }
+      return meant;
+    }
+    return const [];
+  }
+
+  /// A component with what names it: `c3 Admin (Jane Doe)`, and where it is.
+  static String _placed(ObservedControl control) {
+    final named = [
+      control.ref,
+      if (control.label case final label? when label.isNotEmpty) label,
+      if (control.row case final row? when row.isNotEmpty) '(${_brief(row)})',
+    ].join(' ');
+    final section = control._sections.lastOrNull;
+    return section == null ? named : '$named (in $section)';
+  }
+
+  String _namesMany(String ref, List<ObservedControl> near) {
+    final section = near
+        .map((control) => control._sections.lastOrNull)
+        .whereType<String>()
+        .firstOrNull;
+    return '"$ref" names ${near.length} components: '
+        '${near.map(_placed).join(', ')}. Use a ref'
+        '${section == null ? '' : ', or put its section first, like "$section > $ref"'}'
+        '. A page tells them apart with a word in one label the other lacks, '
+        "like a verb or the row's name.";
+  }
+
+  /// The one component whose button a press names when the name is no
+  /// component's, like "Apply" in the popup that is open.
+  ObservedControl? _holding(String text) {
+    final needle = _foldAgentText(text);
+    final holders = [
+      for (final control in _scan())
+        if (control._inert?.call() != true &&
+            (control._listedButtons ?? const <AgentButton>[]).any(
+              (button) => _foldAgentText(button.text) == needle,
+            ))
+          control,
+    ];
+    return holders.length == 1 ? holders.single : null;
+  }
+
+  /// The open component in front of the rest of the page, like a modal.
+  ObservedControl? _above() => _scan()
+      .where(
+        (control) =>
+            control._read?.call()['open'] == true &&
+            control._inert?.call() != true,
+      )
+      .lastOrNull;
+
+  /// The actions an agent sees on a component: its own, and press where it
+  /// holds buttons, like an open popover, or opens to show them.
+  List<String> _actionsOf(ObservedControl control) {
+    final methods = control._methods;
+    final actions = [...methods.keys];
+    final buttons = control._currentButtons;
+    if (buttons != null &&
+        !actions.contains('press') &&
+        !control.hidden &&
+        (control._listedButtons?.isNotEmpty == true ||
+            methods.containsKey('setOpen') &&
+                !methods.containsKey('setValue'))) {
+      actions.add('press');
+    }
+    return actions;
   }
 
   String? _stepMessage;
 
+  /// What the step that ran says it did, like `Pressed "Remove".`.
+  Object? _stepResult;
+
+  /// The component the step acted on, and its state before the step ran.
+  String? _stepRef;
+  Map<String, Object?>? _stepWas;
+
+  /// The items a closed list showed while a step opened it, by component.
+  final _looked = <ObservedControl, List<AgentItem>>{};
+
   /// Whether the step that failed named something the page doesn't have.
   bool _guessed = false;
+
+  /// Asks [allow] about a step once for its arguments and confirm. Returns
+  /// why it can't run, with its message, or null once it may.
+  FutureOr<AgentStatus?> _ask(
+    ObservedControl control,
+    AgentStep step,
+    String? confirm,
+    String what,
+    FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
+    Set<String> asked,
+  ) {
+    final key = '${_shown(step.arguments)}|$confirm';
+    if (asked.contains(key)) return null;
+    if (confirm != null && allow == null) {
+      _stepMessage =
+          'Needs a person: "$confirm". Ask them to $what themselves.';
+      return AgentStatus.confirmationRequired;
+    }
+    AgentStatus? answer(bool allowed) {
+      if (!allowed) {
+        _stepMessage = confirm != null
+            ? 'The person said no to "$confirm".'
+            : 'The app refused ${step.action} on ${control.ref}.';
+        return AgentStatus.refused;
+      }
+      asked.add(key);
+      return null;
+    }
+
+    if (allow == null) return answer(true);
+    final decision = allow(control._snapshot()._withConfirm(confirm), step);
+    if (decision is! Future<bool>) return answer(decision);
+    final timeout = confirmationTimeout;
+    return (timeout == null ? decision : decision.timeout(timeout)).then(
+      answer,
+      onError: (Object error) {
+        if (error is! TimeoutException) throw error;
+        _stepMessage =
+            'No answer to ${step.action} on ${control.ref} in '
+            '${_duration(timeout!)}'
+            ", so it didn't run. The page asks before an agent's step and "
+            "nobody answered: tell the person what you could and couldn't "
+            'do before trying again.';
+        return AgentStatus.confirmationTimedOut;
+      },
+    );
+  }
+
+  static String _duration(Duration timeout) => timeout.inMilliseconds < 1000
+      ? '${timeout.inMilliseconds} ms'
+      : '${(timeout.inMilliseconds / 1000).round()} seconds';
+
+  /// A value as a step's message shows it, like JSON.
+  static String _shown(Object? value) => switch (value) {
+    null => 'null',
+    String() => '"${value.replaceAll('"', r'\"')}"',
+    double() when value.isFinite && value == value.truncateToDouble() =>
+      value.toInt().toString(),
+    num() || bool() => '$value',
+    Enum() => '"${value.name}"',
+    Iterable() => '[${value.map(_shown).join(',')}]',
+    Map() =>
+      '{${value.entries.map((e) => '${_shown('${e.key}')}:${_shown(e.value)}').join(',')}}',
+    _ => _shown(value.toString()),
+  };
+
+  static bool _plain(Object? value) =>
+      value is! Iterable && value is! Map ||
+      value is Iterable &&
+          value.every((item) => item is! Iterable && item is! Map);
+
+  static bool _empty(Object? value) =>
+      value == null || value == '' || value is Iterable && value.isEmpty;
+
+  /// Whether what a component holds now is what a step asked for: a list for
+  /// a list or its one item, and text regardless of case.
+  static bool _sameValue(Object? now, Object? asked) {
+    final held = now is List && asked is! List && now.length == 1
+        ? now.single
+        : now;
+    if (_empty(held) && _empty(asked)) return true;
+    if (held is Iterable || asked is Iterable || held is Map || asked is Map)
+      return sameObservedValue(held, asked);
+    if (held is num && asked is num) return held == asked;
+    String text(Object? value) => switch (value) {
+      Enum() => value.name,
+      double() when value == value.truncateToDouble() =>
+        value.toInt().toString(),
+      _ => '$value',
+    };
+    return foldText(text(held).trim()) == foldText(text(asked).trim());
+  }
+
+  /// A list's items: its data, else what it renders. A step that `ask` lets
+  /// opens a closed list a moment to read them, like a select whose options
+  /// render only while it's open, or one whose chosen item's mark is on an
+  /// option the page hasn't rendered.
+  /// Whether reading a list's items for [chosen] opens it a moment.
+  bool _wouldLook(ObservedControl control, List<String> chosen) {
+    final data = [...?control._items?.call()];
+    final rendered = [...?control._renderedItems?.call()];
+    final items = data.isNotEmpty ? data : rendered;
+    final unseen =
+        control._rendersItems &&
+        chosen.any(
+          (value) =>
+              data.any((item) => item.value == value) &&
+              !rendered.any((item) => item.value == value),
+        );
+    return (items.isEmpty || unseen) &&
+        control._methods.containsKey('setOpen') &&
+        control._read?.call()['open'] == false;
+  }
+
+  Future<(List<AgentItem>, AgentStatus?)> _listItems(
+    ObservedControl control,
+    FutureOr<AgentStatus?> Function()? ask, [
+    List<String> chosen = const [],
+  ]) async {
+    final data = [...?control._items?.call()];
+    final renders = control._rendersItems;
+    List<AgentItem> rendered() => [...?control._renderedItems?.call()];
+    var items = data.isNotEmpty ? data : rendered();
+    bool unseen() =>
+        renders &&
+        chosen.any(
+          (value) =>
+              data.any((item) => item.value == value) &&
+              !rendered().any((item) => item.value == value),
+        );
+    final methods = control._methods;
+    final open = methods['setOpen'];
+    if ((items.isEmpty || unseen()) &&
+        ask != null &&
+        open != null &&
+        control._read?.call()['open'] == false) {
+      if (_looked[control] case final seen?)
+        return (data.isNotEmpty ? data : seen, null);
+      final refused = await ask();
+      if (refused != null) return (const <AgentItem>[], refused);
+      await withChangeSource(ChangeSource.agent, () => open([true]));
+      bool opened() => control._read?.call()['open'] == true;
+      // Items that load can take a while. Ones the data lists mount with the
+      // list, and a list that didn't open shows none.
+      final end = DateTime.now().add(
+        data.isNotEmpty ? const Duration(milliseconds: 64) : placePatience,
+      );
+      var tries = 0;
+      await (settle ?? _turn)();
+      while ((rendered().isEmpty || unseen()) &&
+          (tries < 4 || opened()) &&
+          DateTime.now().isBefore(end)) {
+        tries++;
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+      }
+      final shown = rendered();
+      _looked[control] = shown;
+      items = data.isNotEmpty ? data : shown;
+      if (control._mounted)
+        await withChangeSource(ChangeSource.agent, () => open([false]));
+      await (settle ?? _turn)();
+    }
+    return (items, null);
+  }
+
+  /// The items a component's data lists and its page shows, with the marks
+  /// and disabled state the page shows on them.
+  List<AgentItem> _markedItems(ObservedControl control) {
+    final byValue = <String, AgentItem>{};
+    for (final item in [
+      ...?control._items?.call(),
+      ...?control._renderedItems?.call(),
+      ...?_looked[control],
+    ]) {
+      final known = byValue[item.value];
+      byValue[item.value] = known == null
+          ? item
+          : AgentItem(
+              item.value,
+              known.label.isNotEmpty ? known.label : item.label,
+              disabled: known.disabled || item.disabled,
+              confirm: item.confirm ?? known.confirm,
+              suggestion: known.suggestion || item.suggestion,
+            );
+    }
+    return [...byValue.values];
+  }
+
+  static List<String> _chosenOf(Object? value) => switch (value) {
+    String() => [value],
+    Iterable() => [...value.whereType<String>()],
+    _ => const [],
+  };
 
   Future<AgentStatus> _perform(
     AgentStep step, {
     FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
     bool Function(ObservedControl)? before,
   }) async {
-    final candidates = _candidates(step.ref, step.action);
+    final text = step.action == 'press'
+        ? step.arguments.firstOrNull as String?
+        : null;
+    final candidates = _candidates(step.ref, step.action, text);
     if (candidates.isEmpty) return AgentStatus.unavailable;
-    if (candidates.length != 1) return AgentStatus.ambiguous;
+    if (candidates.length != 1) {
+      _stepMessage = _namesMany(step.ref, candidates);
+      return AgentStatus.ambiguous;
+    }
     final control = candidates.single;
-    final expectation = step.action == 'expect';
-    if (expectation) return control._expect(step.arguments);
-    if (!control._methods.containsKey(step.action))
-      return AgentStatus.unavailable;
+    _stepRef = control.ref;
+    final name = '${control.label ?? control.component} (${control.ref})';
+    if (step.action == 'expect') return control._expect(step.arguments, this);
+    // What an open modal covers is out of a person's reach.
     if (control._inert?.call() == true) {
+      final over = _above();
       _stepMessage =
-          '${control.label ?? control.component} (${control.ref}) is behind '
-          'what is open. Finish that or close it first.';
+          '$name is behind '
+          '${over == null ? 'what is open' : '${over.label ?? over.component} (${over.ref}), which is open'}'
+          '. Finish that or close it first.';
       return AgentStatus.covered;
+    }
+    var action = step.action;
+    // A value that names a button on a component with only buttons, like a
+    // row's menu, is a press.
+    final actions = _actionsOf(control);
+    if (action == 'setValue' &&
+        step.arguments.firstOrNull is String &&
+        actions.contains('press') &&
+        !control._methods.containsKey('setValue')) {
+      action = 'press';
+      step = AgentStep(step.ref, action, step.arguments);
+    }
+    final asked = <String>{};
+    if (action == 'press' && control._currentButtons != null)
+      return _press(control, step, allow, asked);
+    if (!control._methods.containsKey(action)) {
+      final buttons = control._currentButtons;
+      final pressable = !actions.contains('press') || buttons == null
+          ? ''
+          : control._listedButtons?.isNotEmpty == true
+          ? " press takes a button's text: ${control._listedButtons!.map((b) => b.text).join(', ')}."
+          : ' press takes the text of a button inside it, and opens it first '
+                'to find the button.';
+      _stepMessage =
+          '${control.component} ${control.ref} takes no $action now. It takes: '
+          '${actions.isEmpty ? 'nothing' : actions.join(', ')}.$pressable';
+      return AgentStatus.unavailable;
     }
     final (typed, problem) = _typedArguments(control.component, step);
     if (typed == null) {
@@ -1286,41 +2265,457 @@ class ObservationRegistry {
       if (run == null) return AgentStatus.refused;
       step = run;
     }
-    // A confirm mark on the component, or on the item a step names, like a
-    // tab inside `data-agent-confirm`.
-    final confirm = control.confirm ?? control._itemConfirm(step.arguments);
-    if (confirm != null && allow == null) {
-      _stepMessage =
-          'Needs a person: "$confirm". Ask them to make this change themselves.';
-      return AgentStatus.confirmationRequired;
-    }
-    if (allow != null) {
-      final decision = allow(control._snapshot(), step);
-      if (decision is Future<bool>) {
-        final timeout = confirmationTimeout;
-        try {
-          if (!await (timeout == null ? decision : decision.timeout(timeout)))
-            return AgentStatus.refused;
-        } on TimeoutException {
-          return AgentStatus.confirmationTimedOut;
+    // The items a step names, read from a list that renders them only while
+    // it's open by opening it a moment, once `allow` lets the step.
+    final state = control._read?.call() ?? const <String, Object?>{};
+    // A closed one that can open may show its items only while it's open.
+    final listy =
+        control._rendersItems ||
+        (control._items?.call().isNotEmpty ?? false) ||
+        state['open'] == false && control._methods.containsKey('setOpen');
+    final heldKey = action == 'setChecked' && !state.containsKey('value')
+        ? 'checked'
+        : action == 'setChecked'
+        ? 'checked'
+        : 'value';
+    final held = _chosenOf(state[heldKey]);
+    final chosen = _chosenOf(step.arguments.firstOrNull);
+    final unheld = [
+      for (final value in chosen)
+        if (!held.contains(value)) value,
+    ];
+    if (listy &&
+        !control.secret &&
+        const {'setValue', 'select'}.contains(action) &&
+        chosen.isNotEmpty &&
+        (_looked.containsKey(control) || _wouldLook(control, unheld))) {
+      final (items, refused) = await _listItems(
+        control,
+        () => _ask(
+          control,
+          step,
+          control.confirm,
+          'make this change',
+          allow,
+          asked,
+        ),
+        unheld,
+      );
+      if (refused != null) return refused;
+      // A label names an item the page rendered, whose value the step takes.
+      final looked = _looked[control];
+      if (looked != null && looked.isNotEmpty) {
+        String valueOf(String asked) {
+          if (items.any((item) => item.value == asked)) return asked;
+          final named = [
+            for (final item in looked)
+              if (_foldAgentText(item.label) == _foldAgentText(asked)) item,
+          ];
+          return named.length == 1 ? named.single.value : asked;
         }
-      } else if (!decision) {
-        return AgentStatus.refused;
+
+        final first = step.arguments.first;
+        final mapped = first is String
+            ? valueOf(first)
+            : [for (final value in first as Iterable) valueOf('$value')];
+        step = AgentStep(step.ref, step.action, [
+          mapped,
+          ...step.arguments.skip(1),
+        ]);
       }
+      // A suggestion for an empty query that the open list didn't show has no
+      // element to read its marks from, and a person can't choose it.
+      if (looked != null && looked.isNotEmpty) {
+        final marked = _markedItems(control);
+        for (final value in _chosenOf(step.arguments.first)) {
+          final item = marked.where((item) => item.value == value).firstOrNull;
+          if (item != null &&
+              item.suggestion &&
+              !held.contains(value) &&
+              !looked.any((shown) => shown.value == value)) {
+            _stepMessage =
+                '"${item.label}" isn\'t shown in $name now. Set the query '
+                'that shows it, then choose it.';
+            return AgentStatus.refused;
+          }
+        }
+      }
+    }
+    // An item a person can't choose, like a disabled one, refuses the step.
+    String? blocked() {
+      // An autocomplete's value is text, which a person can still type.
+      if (!listy ||
+          control.component == 'autocomplete' ||
+          !const {
+            'setValue',
+            'setChecked',
+            'select',
+            'open',
+            'toggle',
+          }.contains(action) ||
+          step.arguments.isEmpty)
+        return null;
+      final now = control._read?.call() ?? const <String, Object?>{};
+      final holds = _chosenOf(now[heldKey]);
+      final marked = _markedItems(control);
+      for (final value in _chosenOf(step.arguments.first)) {
+        final item = marked.where((item) => item.value == value).firstOrNull;
+        if (item != null && item.disabled && !holds.contains(value))
+          return '"${item.label}" in $name is disabled now.';
+      }
+      return null;
+    }
+
+    if (blocked() case final message?) {
+      _stepMessage = message;
+      return AgentStatus.refused;
+    }
+    // Replacing or clearing a value asks about the items it takes out too,
+    // so dropping a marked choice needs a person just as adding it does.
+    final confirm = control.confirm ?? control._itemConfirm(step, held);
+    final asking = _ask(
+      control,
+      step,
+      confirm,
+      'make this change',
+      allow,
+      asked,
+    );
+    final refused = asking is Future<AgentStatus?> ? await asking : asking;
+    if (refused != null) return refused;
+    if (allow != null) {
       final live = _candidates(step.ref, step.action);
       if (live.length > 1) return AgentStatus.ambiguous;
       if (!identical(live.singleOrNull, control))
         return AgentStatus.unavailable;
+      if (blocked() case final message?) {
+        _stepMessage = message;
+        return AgentStatus.refused;
+      }
     }
     final method = control._mounted ? control._methods[step.action] : null;
     if (method == null) return AgentStatus.unavailable;
     if (before?.call(control) == false) return AgentStatus.refused;
+    final was = control._read?.call() ?? const <String, Object?>{};
+    _stepWas = was;
+    final goal = step.action.startsWith('set') && step.action.length > 3
+        ? (
+            key: step.action[3].toLowerCase() + step.action.substring(4),
+            value: step.arguments.firstOrNull,
+          )
+        : step.action == 'clear'
+        ? (key: 'value', value: null)
+        : const {'open': true, 'close': false}.containsKey(step.action) &&
+              step.arguments.isEmpty &&
+              was['open'] is bool
+        ? (key: 'open', value: step.action == 'open')
+        : null;
+    final watch = ChangeWatch();
     final accepted = await withChangeSource(
       ChangeSource.agent,
-      () => method(step.arguments),
+      () => watchChanges(watch, () => method(step.arguments)),
     );
-    if (!accepted) control._explainRefusal(this, step);
-    return accepted ? AgentStatus.completed : AgentStatus.refused;
+    bool same() {
+      final now = control._read?.call() ?? const <String, Object?>{};
+      return was.keys.every((key) => sameObservedValue(was[key], now[key]));
+    }
+
+    // The step commits where the value landed, even when it fails.
+    void commitStep() {
+      if (control._commit case final commit? when !same()) {
+        withChangeSource(ChangeSource.agent, commit);
+      }
+    }
+
+    final setKey = goal?.key;
+    bool stays() {
+      if (!control._mounted || control.secret || setKey == null) return false;
+      final now = control._read?.call() ?? const <String, Object?>{};
+      if (!now.containsKey(setKey) || !_plain(goal!.value)) return false;
+      if (!_empty(goal.value) && !_plain(now[setKey])) return false;
+      return sameObservedValue(was[setKey], now[setKey]) &&
+          !_sameValue(now[setKey], goal.value);
+    }
+
+    final moves = RegExp(
+      r'^(increment|decrement|next|previous|toggle|insert|remove)([A-Z]|$)',
+    ).hasMatch(step.action);
+    // A parent can take a controlled value after work of its own, and a page
+    // can turn a move down and make it itself a moment later, so each gets a
+    // moment before it didn't take. One the app canceled didn't take now.
+    var took = accepted;
+    final waits =
+        !accepted && watch.made > 0 && (moves || !watch.cancelled && stays());
+    if (waits) {
+      await _settle(_Look(null, null), moves ? same : stays);
+      took = moves
+          ? !same()
+          : !stays() && _sameValue(control._read?.call()[setKey], goal!.value);
+      // A late change renders after it takes, like a modal making the page
+      // behind it inert, and the next step must find the page that way.
+      if (took) await (settle ?? _turn)();
+    }
+    // A write of what it already holds, like a second setValue of the same
+    // value or a clear of an empty field, passes: there was nothing to do.
+    if (!took &&
+        setKey != null &&
+        !watch.cancelled &&
+        watch.made == 0 &&
+        control._mounted &&
+        !control.secret) {
+      final now = control._read?.call() ?? const <String, Object?>{};
+      if (now.containsKey(setKey) && _sameValue(now[setKey], goal!.value)) {
+        took = true;
+      }
+    }
+    commitStep();
+    if (!took) {
+      control._explainRefusal(this, step);
+      if (_stepMessage != null || control.secret) return AgentStatus.refused;
+      final now = control._read?.call() ?? const <String, Object?>{};
+      if (setKey != null && now.containsKey(setKey) && stays()) {
+        final value = now[setKey];
+        final plain =
+            _plain(value) &&
+            !(control.component == 'file-input' && value is List);
+        _stepMessage =
+            "${step.action} on $name didn't take"
+            '${plain ? ': it is still ${_shown(control._redact(value, setKey))}' : ''}.';
+      } else if (setKey != null &&
+          control.component == 'file-input' &&
+          sameObservedValue(was[setKey], now[setKey])) {
+        _stepMessage = "${step.action} on $name didn't take.";
+      } else if (moves && same()) {
+        final key = was.keys.where((key) => key != 'open').firstOrNull;
+        _stepMessage =
+            '${step.action} on $name changed nothing'
+            '${key == null ? '' : ': it is still ${_shown(control._redact(was[key], key))}'}.';
+      }
+      return AgentStatus.refused;
+    }
+    // A number the component moved, like a slider's to its nearest step,
+    // isn't the one asked for.
+    if (setKey == 'value' && !control.secret) {
+      List<num>? numbers(Object? value) {
+        final list = value is Iterable ? [...value] : [value];
+        return list.isNotEmpty && list.every((item) => item is num)
+            ? (list.cast<num>()..sort())
+            : null;
+      }
+
+      final asked = numbers(goal!.value);
+      final now = control._read?.call()[setKey];
+      final landed = numbers(now);
+      if (asked != null &&
+          landed != null &&
+          landed.length == asked.length &&
+          [
+            for (var i = 0; i < asked.length; i++)
+              (landed[i] - asked[i]).abs() >
+                  1e-9 * (asked[i].abs() > 1 ? asked[i].abs() : 1),
+          ].any((off) => off)) {
+        final stepSize = state['step'];
+        final steps = stepSize is num
+            ? 'it moves in steps of ${_shown(stepSize)}'
+            : '';
+        final shown = landed.length == 1 && goal.value is! List
+            ? _shown(landed.single)
+            : _shown(landed);
+        _stepMessage =
+            '${step.action} on $name took $shown, not ${_shown(goal.value)}'
+            '${steps.isEmpty ? '' : ': $steps'}. It is $shown now.';
+        return AgentStatus.refused;
+      }
+    }
+    return AgentStatus.completed;
+  }
+
+  /// A press: the button a step's text names inside the component, or the
+  /// component's own. A closed popup opens first, since its buttons aren't on
+  /// the page yet, once `allow` lets the press, and a press that fails closes
+  /// it again.
+  Future<AgentStatus> _press(
+    ObservedControl control,
+    AgentStep step,
+    FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
+    Set<String> asked,
+  ) async {
+    final text = step.arguments.firstOrNull as String?;
+    final methods = control._methods;
+    final setOpen = methods['setOpen'];
+    bool isOpen() => control._read?.call()['open'] == true;
+    // Exact text first, then whole words, like "Delete" for "Delete
+    // project", then a button whose words the text holds in order from its
+    // first, like "Mark paid" for "Mark as paid". Two alike are refused.
+    ({List<AgentButton> buttons, AgentButton? button})? match() {
+      final buttons = [...?control._listedButtons];
+      if (text == null) return (buttons: buttons, button: null);
+      final needle = _foldAgentText(text);
+      final words = _agentWords(needle);
+      final asked = words.trim().split(' ');
+      final exact = [
+        for (final b in buttons)
+          if (_foldAgentText(b.text) == needle) b,
+      ];
+      final near = [
+        for (final b in buttons)
+          if (words.trim().isNotEmpty &&
+              _agentWords(_foldAgentText(b.text)).contains(words))
+            b,
+      ];
+      final loose = [
+        for (final b in buttons)
+          if (_agentWords(_foldAgentText(b.text)).trim().split(' ') case [
+            final first,
+            ...final rest,
+          ] when rest.isNotEmpty && first == asked.first)
+            if (() {
+              var at = 0;
+              for (final word in rest) {
+                at = asked.indexOf(word, at + 1);
+                if (at <= 0) return false;
+              }
+              return true;
+            }())
+              b,
+      ];
+      final matches = exact.isNotEmpty
+          ? exact
+          : near.isNotEmpty
+          ? near
+          : loose;
+      if (matches.length > 1) {
+        _stepMessage =
+            '"$text" names ${matches.length} buttons in ${control.ref}. Use '
+            'the whole text of one.';
+        return null;
+      }
+      return (buttons: buttons, button: matches.firstOrNull);
+    }
+
+    // A press with no text is on the component itself: its trigger opens it.
+    if (text == null) {
+      if (methods['press'] case final press?) {
+        final asking = _ask(
+          control,
+          step,
+          control.confirm,
+          'make this change',
+          allow,
+          asked,
+        );
+        final refused = asking is Future<AgentStatus?> ? await asking : asking;
+        if (refused != null) return refused;
+        final done = await withChangeSource(
+          ChangeSource.agent,
+          () => press([]),
+        );
+        return done ? AgentStatus.completed : AgentStatus.refused;
+      }
+      if (setOpen != null && !isOpen()) {
+        final asking = _ask(
+          control,
+          step,
+          control.confirm,
+          'make this change',
+          allow,
+          asked,
+        );
+        final refused = asking is Future<AgentStatus?> ? await asking : asking;
+        if (refused != null) return refused;
+        await withChangeSource(ChangeSource.agent, () => setOpen([true]));
+        return isOpen() ? AgentStatus.completed : AgentStatus.refused;
+      }
+      _stepMessage =
+          '${control.component} ${control.ref} has nothing to press now.';
+      return AgentStatus.unavailable;
+    }
+    var found = match();
+    if (found == null) return AgentStatus.ambiguous;
+    var opened = false;
+    Future<void> close() async {
+      if (setOpen == null) return;
+      await withChangeSource(ChangeSource.agent, () => setOpen([false]));
+      // A refusal returns once what the press opened has left, so the next
+      // step finds the component by its own label again.
+      await _settle(
+        _Look(null, null),
+        () => control._currentButtons?.isNotEmpty == true,
+      );
+    }
+
+    if (found.button == null && setOpen != null && !isOpen()) {
+      final asking = _ask(
+        control,
+        step,
+        control.confirm,
+        'press "$text"',
+        allow,
+        asked,
+      );
+      final refused = asking is Future<AgentStatus?> ? await asking : asking;
+      if (refused != null) return refused;
+      opened = true;
+      await withChangeSource(ChangeSource.agent, () => setOpen([true]));
+      await (settle ?? _turn)();
+      final end = DateTime.now().add(placePatience);
+      while ((found = match()) != null &&
+          found!.button == null &&
+          DateTime.now().isBefore(end)) {
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+      }
+      if (found == null) {
+        await close();
+        return AgentStatus.ambiguous;
+      }
+      if (found.button == null) await close();
+    }
+    final button = found.button;
+    if (button == null) {
+      _guessed = true;
+      _stepMessage =
+          'No button "$text" in ${control.ref}. Buttons: '
+          '${found.buttons.isEmpty ? 'none' : found.buttons.map((b) => b.text).join(', ')}.';
+      return AgentStatus.unavailable;
+    }
+    if (button.disabled) {
+      if (opened) await close();
+      _stepMessage = '"${button.text}" in ${control.ref} is disabled now.';
+      return AgentStatus.refused;
+    }
+    final asking = _ask(
+      control,
+      step,
+      button.confirm ?? control.confirm,
+      'press "${button.text}"',
+      allow,
+      asked,
+    );
+    final refused = asking is Future<AgentStatus?> ? await asking : asking;
+    if (refused != null) {
+      if (opened) await close();
+      return refused;
+    }
+    // The button can turn disabled while the person decides.
+    final now = control._listedButtons
+        ?.where((other) => other.text == button.text)
+        .firstOrNull;
+    if (now == null || now.disabled) {
+      if (opened) await close();
+      _stepMessage = '"${button.text}" in ${control.ref} is disabled now.';
+      return AgentStatus.refused;
+    }
+    final pressed = 'Pressed "${now.text}"';
+    await withChangeSource(
+      ChangeSource.agent,
+      () async => await now.press?.call(),
+    );
+    await (settle ?? _turn)();
+    final closed = control._read?.call()['open'] == false;
+    _stepResult =
+        '$pressed${opened ? ', after opening ${control.ref}' : ''}'
+        '${closed ? '. ${control.ref} is closed now.' : '.'}';
+    return AgentStatus.completed;
   }
 
   void Function() observe(
@@ -1336,12 +2731,29 @@ class ObservationRegistry {
     return () => _listeners.remove(hear);
   }
 
+  /// Like [observe], for an agent: a change to a component inside
+  /// `data-agent-hidden`, or to one that is hidden, which a snapshot leaves
+  /// out, isn't reported, apart from it opening or closing.
+  void Function() subscribe(void Function(ObservedChange) listener) =>
+      observe((change) {
+        final control = _entries[change.ref];
+        if (control == null) return listener(change);
+        if (control.offLimits) return;
+        if (change.key == 'open' || !control.hidden) listener(change);
+      });
+
   void _emit(ObservedChange change, bool live) {
     for (final listener in _listeners.toList()) {
       if (_listeners.contains(listener)) listener(change, live);
     }
   }
 }
+
+typedef _Capture = ({
+  Set<String> shown,
+  Map<String, Map<String, Object?>> states,
+  Map<String, ({String component, String? label, String? row})> names,
+});
 
 /// One look's progress: what each closed place it opened holds, by path.
 class _Look {
@@ -1384,7 +2796,7 @@ class _LookStopped implements Exception {
 class ObservedControl {
   ObservedControl._(
     this._registry,
-    this.ref,
+    this._ref,
     this.component,
     this._label,
     this._resolveLabel,
@@ -1406,7 +2818,57 @@ class ObservedControl {
     this._dataPreviewLimit,
   );
   final ObservationRegistry _registry;
-  final String ref, component;
+  final String component;
+
+  /// Stable while the control stays on the page. A control that comes back
+  /// with the name, row and sections one had when it left takes its ref.
+  String get ref => _ref;
+  String _ref;
+  int _order = 0;
+
+  /// What named it when it was last on the page, and what it showed then.
+  String? _key, _seenLabel, _seenRow;
+  List<String> _seenSections = const [];
+  bool _shown = false, _seenSecret = false;
+  Map<String, Object?>? _seen;
+  int? _listed;
+
+  Iterable<AgentButton>? Function()? _buttons;
+  Iterable<AgentText>? Function()? _text;
+  Iterable<String>? Function()? _errors;
+  Object? Function()? _ownButton, _trigger;
+  void Function()? _commit;
+
+  /// Whether it says which items its page renders now.
+  bool get _rendersItems => _renderedItems?.call() != null;
+
+  /// The buttons rendered inside it, or null when it has none to name.
+  Iterable<AgentButton>? get _currentButtons => _buttons?.call();
+
+  /// Its buttons an agent sees: an open popup's, or ones always on the page
+  /// for a component with no open state, like a toolbar's. None while it's
+  /// closed, or while it's private.
+  List<AgentButton>? get _listedButtons {
+    final buttons = _currentButtons;
+    if (buttons == null) return null;
+    final open = _read?.call()['open'];
+    return open == false ? const [] : [...buttons];
+  }
+
+  /// What identifies the button it is: a Button's own element.
+  Object? get _ownButtonKey =>
+      _ownButton?.call() ?? (component == 'button' ? this : null);
+
+  /// A private component shows only whether it holds a value, never what. How
+  /// it shows, like a password as text or a list open, isn't what it holds.
+  Object? _redact(Object? value, [String key = 'value']) =>
+      secret &&
+          key != 'open' &&
+          key != 'visible' &&
+          value != '' &&
+          value != null
+      ? '[redacted]'
+      : value;
 
   /// Whether an open modal popup covers the control, so a step can't reach it.
   bool Function()? _inert;
@@ -1476,14 +2938,21 @@ class ObservedControl {
   Map<String, AgentMethod> get _methods {
     if (hidden) return const {};
     if (!secret) return _actions?.call() ?? const {};
+    // How a private field shows, like a password as text or a list open,
+    // isn't what it holds, so an agent can change that.
+    final actions = _actions?.call() ?? const <String, AgentMethod>{};
+    final shows = {
+      for (final name in const ['setVisible', 'setOpen', 'open', 'close'])
+        if (actions[name] case final method?) name: method,
+    };
     final guard = _canReplaceSecretSelection;
     if (guard == null ||
         (component != 'checkbox-group' && component != 'toggle-group')) {
-      return const {};
+      return shows;
     }
-    final replace = _actions?.call()['setValue'];
-    if (replace == null) return const {};
-    return {'setValue': (args) => guard() ? replace(args) : false};
+    final replace = actions['setValue'];
+    if (replace == null) return shows;
+    return {...shows, 'setValue': (args) => guard() ? replace(args) : false};
   }
 
   // Resolve the command before asking the app to approve it. A moving highlight
@@ -1536,21 +3005,47 @@ class ObservedControl {
     return (items: page, more: more);
   }
 
+  /// The most characters of an open popup's own text one entry carries.
+  static const _reads = 1500;
+
   AgentComponent _snapshot({({List<AgentItem> items, int more})? page}) {
     final visible = page ?? _itemPage();
+    final read = _read?.call() ?? const <String, Object?>{};
     final state = secret
-        ? const {'value': '[redacted]'}
-        : _read?.call() ?? const <String, Object?>{};
+        ? {
+            // How it shows, like a password as text or a list open, stays.
+            for (final key in const ['open', 'visible'])
+              if (read.containsKey(key)) key: read[key],
+            'value': '[redacted]',
+          }
+        : {...read};
+    if (_errors?.call() case final errors? when errors.isNotEmpty) {
+      state['errors'] = [
+        for (final error in errors) secret ? '[redacted]' : error,
+      ];
+    }
     final value = state['value'];
     final placeholder = !secret && (value == null || value == '')
         ? _resolvePlaceholder?.call()
         : null;
+    final methods = _methods;
+    // What an open popup says beside its buttons, like a popover's notes.
+    final text = <String>[];
+    if (read['open'] == true && !secret && !methods.containsKey('setValue')) {
+      final said = [
+        for (final piece in _text?.call() ?? const <AgentText>[])
+          if (!piece.secret) piece.text.trim().replaceAll(_spaces, ' '),
+      ].where((piece) => piece.isNotEmpty).join(' ');
+      if (said.isNotEmpty) {
+        text.add(said.length > _reads ? '${said.substring(0, _reads)}…' : said);
+      }
+    }
     return AgentComponent(
       ref,
       component,
       label,
       state,
-      _methods.keys,
+      _registry._actionsOf(this),
       confirm,
       placeholder: placeholder == null || placeholder.isEmpty
           ? null
@@ -1559,15 +3054,26 @@ class ObservedControl {
       row: row,
       items: visible.items,
       moreItems: visible.more,
+      text: text,
+      buttons: [for (final button in _listedButtons ?? const []) button.text],
     );
   }
 
-  AgentStatus _expect(List<Object?> arguments) {
-    if (secret) return AgentStatus.unavailable;
-    if (arguments case [final String key, final expected]) {
-      final state = _read?.call();
-      if (state == null || !state.containsKey(key))
-        return AgentStatus.unavailable;
+  static final _spaces = RegExp(r'\s+');
+
+  /// A check changes nothing: the component's value, that value's label or
+  /// its row text is what the step says. `[key, value]` checks one key.
+  AgentStatus _expect(List<Object?> arguments, ObservationRegistry registry) {
+    final name = '${label ?? component} ($ref)';
+    if (secret) {
+      registry._stepMessage = "$name is private, so expect can't check it.";
+      return AgentStatus.unavailable;
+    }
+    final state = _read?.call() ?? const <String, Object?>{};
+    if (arguments case [
+      final String key,
+      final expected,
+    ] when state.containsKey(key)) {
       final value = state[key];
       if (sameObservedValue(value, expected)) return AgentStatus.completed;
       if (key == 'value' && expected is String) {
@@ -1584,40 +3090,128 @@ class ObservedControl {
         ))
           return AgentStatus.completed;
       }
+      registry._stepMessage =
+          '$name is ${ObservationRegistry._shown(value)}, not '
+          '${ObservationRegistry._shown(expected)}.';
       return AgentStatus.refused;
     }
-    return AgentStatus.unavailable;
+    if (arguments.length != 1) {
+      if (arguments case [final String _, _]) return AgentStatus.unavailable;
+      return AgentStatus.unavailable;
+    }
+    final expected = arguments.single;
+    final key = state.containsKey('checked')
+        ? 'checked'
+        : state.containsKey('value')
+        ? 'value'
+        : null;
+    final held = key == null ? null : state[key];
+    final shown = _items
+        ?.call()
+        .where((item) => item.value == held)
+        .firstOrNull
+        ?.label;
+    final words = expected is String
+        ? _agentWords(_foldAgentText(expected))
+        : '';
+    final onRow =
+        words.trim().isNotEmpty &&
+        _agentWords(
+          _foldAgentText('${label ?? ''} ${row ?? ''}'),
+        ).contains(words);
+    final fits =
+        key != null &&
+        (ObservationRegistry._sameValue(held, expected) ||
+            shown != null && ObservationRegistry._sameValue(shown, expected));
+    if (fits || onRow) return AgentStatus.completed;
+    final now = words.isNotEmpty && row != null
+        ? row
+        : key != null
+        ? held
+        : row;
+    registry._stepMessage =
+        '$name is ${ObservationRegistry._shown(now)}, not '
+        '${ObservationRegistry._shown(expected)}.';
+    return AgentStatus.refused;
   }
 
-  /// The confirm mark of an item a step's arguments name.
-  String? _itemConfirm(List<Object?> arguments) {
-    final items = _items;
-    if (items == null || secret) return null;
-    final names = [
-      for (final argument in arguments)
-        if (argument is String)
-          argument
-        else if (argument is List)
-          ...argument.whereType<String>(),
-    ];
-    if (names.isEmpty) return null;
-    final choices = items().toList();
-    for (final name in names) {
-      if (AgentItem.resolve(choices, name)?.confirm case final confirm?)
-        return confirm;
+  /// What a person must approve for a step, from the items it names, those
+  /// it takes out when it replaces or clears a value, or every item for a
+  /// step like `selectAll`, joined in their list's order.
+  String? _itemConfirm(AgentStep step, List<String> held) {
+    if (secret || _items == null && !_rendersItems) return null;
+    final items = _registry._markedItems(this);
+    final action = step.action;
+    final Set<String> named;
+    if (action.endsWith('All')) {
+      named = {for (final item in items) item.value};
+    } else {
+      named = {
+        for (final argument in step.arguments)
+          ...ObservationRegistry._chosenOf(argument),
+        if (action == 'setValue' || action.startsWith('clear')) ...held,
+      };
     }
-    return null;
+    if (named.isEmpty) return null;
+    final confirms = <String>[];
+    for (final item in items) {
+      final hit =
+          named.contains(item.value) ||
+          named.any(
+            (name) => _foldAgentText(name) == _foldAgentText(item.label),
+          );
+      if (hit && item.confirm != null && !confirms.contains(item.confirm))
+        confirms.add(item.confirm!);
+    }
+    return confirms.isEmpty ? null : confirms.join('; ');
   }
 
   /// Says why a step its component refused failed, when the step named an
-  /// item the component doesn't have or gave none to a list of places.
+  /// item or file the component doesn't have or gave none to a list of places.
   void _explainRefusal(ObservationRegistry registry, AgentStep step) {
-    final items = _items;
-    if (items == null || secret) return;
-    final choices = items().toList();
-    if (choices.isEmpty) return;
+    if (secret) return;
     final name = '${label ?? component} ($ref)';
-    final labels = choices.map((item) => item.label).take(30).join(', ');
+    // A step can't pass a file, so it names one by its value or name.
+    if (step.action == 'removeFile') {
+      if (step.arguments case [final String asked]) {
+        final files = _read?.call()['value'];
+        if (files is Iterable && !files.contains(asked)) {
+          registry._stepMessage =
+              'No file "$asked" in $name. Its files: '
+              '${files.isEmpty ? 'none' : files.join(', ')}.';
+          registry._guessed = true;
+        }
+      }
+      return;
+    }
+    final rendered = _renderedItems?.call();
+    final looked = registry._looked[this];
+    final data = _items?.call().toList() ?? const <AgentItem>[];
+    final choices = data.isNotEmpty ? data : rendered ?? looked;
+    if (choices == null ||
+        choices.isEmpty && rendered == null && looked == null)
+      return;
+    final labels = choices.isEmpty
+        ? 'none'
+        : '${choices.take(20).map((item) => item.label).join(', ')}'
+              '${choices.length > 20 ? ', …' : ''}';
+    if (step.action == 'setValue' ||
+        step.action == 'select' ||
+        step.action == 'setChecked') {
+      final asked = ObservationRegistry._chosenOf(step.arguments.firstOrNull);
+      for (final value in asked) {
+        final folded = _foldAgentText(value);
+        if (choices.any(
+          (item) => item.value == value || _foldAgentText(item.label) == folded,
+        ))
+          continue;
+        registry._stepMessage =
+            'No item "$value" in $name. Its items: $labels.';
+        registry._guessed = true;
+        return;
+      }
+      if (asked.isNotEmpty) return;
+    }
     if (step.arguments case [final String asked]) {
       final folded = _foldAgentText(asked);
       if (choices.any(
@@ -1645,6 +3239,8 @@ class ObservedControl {
     bool step = false,
   }) {
     if (!_mounted || previous == value) return;
+    // A change while it's on the page is part of what it leaves with.
+    if (_shown && _seen != null && !hidden) _seen = {..._seen!, key: value};
     final from = secret ? '[redacted]' : previous;
     final to = secret ? '[redacted]' : value;
     if (step) _started.putIfAbsent(key, () => from);
@@ -1682,9 +3278,13 @@ class ObservedControl {
     redacted: secret,
   );
   void detach() {
+    if (!_mounted) return;
     _mounted = false;
     _started.clear();
-    _registry._entries.remove(ref);
+    if (identical(_registry._entries[ref], this)) {
+      _registry._entries.remove(ref);
+      _registry._retire(this);
+    }
   }
 }
 
@@ -1696,6 +3296,7 @@ class SdkHistory with ControllerNotifications {
     Set<String> keys = const {'value', 'checked', 'pressed'},
     bool coalesce = true,
     bool Function(ObservedChange)? within,
+    this.allow,
   }) {
     _stop = registry.observe(
       (event) {
@@ -1732,10 +3333,15 @@ class SdkHistory with ControllerNotifications {
     );
   }
   final ObservationRegistry registry;
+
+  /// Asks before each restore that [undoSourceAsync] and [seekAsync] make,
+  /// like an agent's `allow` asks before its step. A person can keep working
+  /// while it decides, and a restore their edit overtook fails.
+  final FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow;
   final _entries = <ObservedChange>[];
   late final void Function() _stop;
   int _position = 0;
-  bool _disposed = false;
+  bool _disposed = false, _asking = false;
   (String, String)? _restoring;
   int get position => _position;
   List<ObservedChange> get entries => List.unmodifiable(_entries);
@@ -1831,6 +3437,110 @@ class SdkHistory with ControllerNotifications {
     return List.unmodifiable(failed);
   }
 
+  /// Whether [allow] lets the restore of [change] to [value].
+  Future<bool> _allowed(ObservedChange change, Object? value) async {
+    final ask = allow;
+    if (ask == null) return true;
+    final control = registry.lookup(change.ref);
+    if (control == null) return false;
+    final key = change.key;
+    final step = AgentStep(
+      change.ref,
+      'set${key[0].toUpperCase()}${key.substring(1)}',
+      [value],
+    );
+    return await ask(control._snapshot(), step) && !_disposed;
+  }
+
+  /// [undoSource] that asks [allow] first, and returns the entries it
+  /// couldn't restore. A person's edit to the same control while it asks
+  /// wins, and its undo of that control fails; one to another control stays.
+  Future<List<ObservedChange>> undoSourceAsync(ChangeSource source) async {
+    if (allow == null) return undoSource(source);
+    final keys = <(String, String), ObservedChange>{};
+    for (final event in _entries.take(_position)) {
+      if (!event.reverted && event.source == source)
+        keys[(event.ref, event.key)] = event;
+    }
+    if (_disposed || _restoring != null || _asking)
+      return List.unmodifiable(keys.values);
+    final failed = <ObservedChange>[];
+    final upTo = _position;
+    var restored = false;
+    _asking = true;
+    try {
+      for (final change in keys.values) {
+        final expected = _valueAt(change, _position);
+        final next = _valueAt(change, _position, omit: source);
+        if (!await _allowed(change, next) ||
+            !_restore(change, expected, next)) {
+          failed.add(change);
+          continue;
+        }
+        restored = true;
+        // Up to where it started: a person's edit since comes after.
+        for (var i = 0; i < upTo && i < _entries.length; i++) {
+          final e = _entries[i];
+          if (e.source == source &&
+              e.ref == change.ref &&
+              e.key == change.key &&
+              !e.reverted)
+            _entries[i] = e.asReverted();
+        }
+      }
+    } finally {
+      _asking = false;
+    }
+    if (restored) notifyListeners();
+    return List.unmodifiable(failed);
+  }
+
+  /// [seek] that asks [allow] before each restore, and returns the entries
+  /// it couldn't restore. It stops at the first one, and at a person's edit
+  /// while it asks, which takes the cursor to the end.
+  Future<List<ObservedChange>> seekAsync(int target) async {
+    if (target < 0 || target > _entries.length)
+      throw RangeError.range(target, 0, _entries.length);
+    if (allow == null) {
+      final from = _position;
+      if (seek(target)) return const [];
+      final at = _position;
+      return [_entries[target < from ? at - 1 : at]];
+    }
+    if (_disposed || _restoring != null || _asking) return const [];
+    _asking = true;
+    try {
+      while (_position != target) {
+        final undo = target < _position;
+        final at = _position, length = _entries.length;
+        final change = _entries[undo ? at - 1 : at];
+        final next = at + (undo ? -1 : 1);
+        final expected = _valueAt(change, at), value = _valueAt(change, next);
+        if (change.reverted) {
+          _position = next;
+          notifyListeners();
+          continue;
+        }
+        if (!await _allowed(change, value) ||
+            !_restore(change, expected, value))
+          return [change];
+        // A person's edit while it asked starts a new end: the restore
+        // stays as a revert of its entry, and the seek ends there.
+        if (_position != at || _entries.length != length) {
+          final index = _entries.indexOf(change);
+          if (index >= 0) _entries[index] = change.asReverted();
+          notifyListeners();
+          return const [];
+        }
+        _position = next;
+        notifyListeners();
+      }
+      return const [];
+    } finally {
+      _asking = false;
+    }
+  }
+
   void dispose() {
     _disposed = true;
     _stop();
@@ -1890,6 +3600,7 @@ class ButtonObservationBinding with ObservationPlacement {
       resolveSections: () => _resolveSections?.call() ?? currentSections(),
       hidden: () => isInHiddenScope() || _hidden?.call() == true,
       resolveSecret: isInSecretScope,
+      placement: this,
       offLimits: offLimits,
       confirm: confirm,
       read: () => _read(),
@@ -2040,6 +3751,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
       resolveRow: () => (_resolveRow ?? currentRow)(),
       resolveRowKey: currentRowKey,
       places: places == null ? null : () => _places?.call(),
+      placement: this,
       resolveSecret: () => isInSecretScope() || _resolveSecret?.call() == true,
       hidden: isInHiddenScope,
       canReplaceSecretSelection: canReplaceSecretSelection == null
@@ -2047,7 +3759,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
           : () => _canReplaceSecretSelection?.call() == true,
       read: () => {key: _read()},
       items: () => _items?.call() ?? const [],
-      renderedItems: () => _renderedItems?.call(),
+      renderedItems: () => _renderedItems?.call() ?? renderedItemMarks?.call(),
       dataPreviewLimit: dataPreviewLimit,
       actions: () => _locked()
           ? {}

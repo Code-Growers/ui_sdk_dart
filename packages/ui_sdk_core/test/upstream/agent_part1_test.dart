@@ -284,7 +284,7 @@ void main() {
           AgentStatus.completed,
         );
         await Future<void>.delayed(Duration.zero);
-        expect(registry.snapshot(), isEmpty);
+        expect(registry.snapshot().where((c) => !c.offPage), isEmpty);
       },
     );
 

@@ -1,10 +1,14 @@
 // The event sequences a browser sends for a person's keys and clicks, in the
 // order it sends them. Events sent from script never get a browser's default
 // actions, so Tab follows tab order here, Enter and Space click buttons, and
-// arrows move native radios and range inputs, as a browser would.
+// arrows move native radios and range inputs, as a browser would. Events sent
+// from script aren't trusted, so each runs with the source a person's input
+// has, the keyboard or the mouse, which a change it makes reports.
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:ui_sdk_core/ui_sdk_core.dart'
+    show ChangeSource, dragThreshold, withChangeSource;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -292,28 +296,32 @@ Future<void> pressKeys(
   web.Element? scope,
 }) async {
   for (final name in names) {
-    final init = _parseKey(name);
-    final target = doc.activeElement ?? doc.body!;
-    final proceeds = target.dispatchEvent(_keyEvent('keydown', init));
-    if (proceeds && init.key == 'Tab') {
-      _moveTab(doc, init.shiftKey, scope);
-    }
-    final printable = init.key.length == 1 && !init.ctrlKey && !init.metaKey;
-    if (proceeds && printable && _isEditable(target)) {
-      _insert(target, init.key);
-    }
-    if (proceeds && target.isA<web.HTMLInputElement>()) {
-      _nativeKey(target as web.HTMLInputElement, init.key);
-    }
-    if (proceeds && init.key == 'Enter' && _activates(target, 'Enter')) {
-      _keyClick(target);
-    }
-    final up = doc.activeElement ?? doc.body!;
-    up.dispatchEvent(_keyEvent('keyup', init));
-    if (proceeds && init.key == ' ' && _activates(target, ' ')) {
-      _keyClick(target);
-    }
+    withChangeSource(ChangeSource.keyboard, () => _press(doc, name, scope));
     await settle();
+  }
+}
+
+void _press(web.Document doc, String name, web.Element? scope) {
+  final init = _parseKey(name);
+  final target = doc.activeElement ?? doc.body!;
+  final proceeds = target.dispatchEvent(_keyEvent('keydown', init));
+  if (proceeds && init.key == 'Tab') {
+    _moveTab(doc, init.shiftKey, scope);
+  }
+  final printable = init.key.length == 1 && !init.ctrlKey && !init.metaKey;
+  if (proceeds && printable && _isEditable(target)) {
+    _insert(target, init.key);
+  }
+  if (proceeds && target.isA<web.HTMLInputElement>()) {
+    _nativeKey(target as web.HTMLInputElement, init.key);
+  }
+  if (proceeds && init.key == 'Enter' && _activates(target, 'Enter')) {
+    _keyClick(target);
+  }
+  final up = doc.activeElement ?? doc.body!;
+  up.dispatchEvent(_keyEvent('keyup', init));
+  if (proceeds && init.key == ' ' && _activates(target, ' ')) {
+    _keyClick(target);
   }
 }
 
@@ -370,19 +378,60 @@ web.Event _pointer(String type, ({int x, int y}) at, bool pressed) {
 /// Clicks an element with a mouse: down, focus, up, then click. A disabled
 /// form control gets the pointer events and nothing else, as in browsers.
 Future<void> clickElement(web.Element el) async {
-  final at = _center(el);
-  final disabled =
-      el.closest('button, input, select, textarea')?.matches(':disabled') ??
-      false;
-  final down = el.dispatchEvent(_pointer('pointerdown', at, true));
-  if (!disabled && el.dispatchEvent(_pointer('mousedown', at, true)) && down) {
-    final target = el.closest(focusableSelector) as web.HTMLElement?;
-    if (target != null && !target.matches(':disabled')) target.focus();
+  withChangeSource(ChangeSource.mouse, () {
+    final at = _center(el);
+    final disabled =
+        el.closest('button, input, select, textarea')?.matches(':disabled') ??
+        false;
+    final down = el.dispatchEvent(_pointer('pointerdown', at, true));
+    if (!disabled &&
+        el.dispatchEvent(_pointer('mousedown', at, true)) &&
+        down) {
+      final target = el.closest(focusableSelector) as web.HTMLElement?;
+      if (target != null && !target.matches(':disabled')) target.focus();
+    }
+    el.dispatchEvent(_pointer('pointerup', at, false));
+    if (!disabled) {
+      el.dispatchEvent(_pointer('mouseup', at, false));
+      el.dispatchEvent(_pointer('click', at, false));
+    }
+  });
+  await settle();
+}
+
+/// Drags an element with a mouse onto another, [to], or by a distance, [by]:
+/// down, moves in steps no longer than a drag's threshold, then up.
+Future<void> dragElement(
+  web.Element el, {
+  web.Element? to,
+  ({int x, int y})? by,
+}) async {
+  if ((to == null) == (by == null)) {
+    throw ArgumentError('Drag to an element or by a distance, not both.');
   }
-  el.dispatchEvent(_pointer('pointerup', at, false));
-  if (!disabled) {
-    el.dispatchEvent(_pointer('mouseup', at, false));
-    el.dispatchEvent(_pointer('click', at, false));
+  final from = _center(el);
+  final end = to != null ? _center(to) : (x: from.x + by!.x, y: from.y + by.y);
+  void send(String type, ({int x, int y}) at, bool pressed) => withChangeSource(
+    ChangeSource.mouse,
+    () => el.dispatchEvent(_pointer(type, at, pressed)),
+  );
+  send('pointerdown', from, true);
+  send('mousedown', from, true);
+  await settle();
+  final distance = math.sqrt(
+    math.pow(end.x - from.x, 2) + math.pow(end.y - from.y, 2),
+  );
+  final steps = math.max(2, (distance / dragThreshold).ceil());
+  for (var step = 1; step <= steps; step++) {
+    final at = (
+      x: (from.x + (end.x - from.x) * step / steps).round(),
+      y: (from.y + (end.y - from.y) * step / steps).round(),
+    );
+    send('pointermove', at, true);
+    send('mousemove', at, true);
   }
+  await settle();
+  send('pointerup', end, false);
+  send('mouseup', end, false);
   await settle();
 }

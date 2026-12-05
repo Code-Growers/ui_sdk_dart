@@ -119,6 +119,15 @@ class SwipeActionsController<K extends Object> with ControllerNotifications {
     return true;
   }
 
+  bool _disposed = false;
+
+  /// Ends any swipe in progress, as when the component goes away: the row
+  /// goes back, and later moves of its pointer change nothing.
+  void dispose() {
+    _disposed = true;
+    if (_drag != null || _draft != null) _setOpen(_open);
+  }
+
   SwipeDrag<K>? begin(
     K key, {
     required double x,
@@ -126,7 +135,10 @@ class SwipeActionsController<K extends Object> with ControllerNotifications {
     required double time,
   }) {
     final row = _rows[key];
-    if (_drag != null || row == null || row.disabled?.call() == true)
+    if (_disposed ||
+        _drag != null ||
+        row == null ||
+        row.disabled?.call() == true)
       return null;
     final geometry = row.measure();
     if (geometry.start <= 0 && geometry.end <= 0) return null;

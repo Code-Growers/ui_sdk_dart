@@ -137,6 +137,7 @@ class ListboxApi {
           old.required != options.required) {
         _create(keep: old != null);
       } else if (options.value case final value?) {
+        _stopRestoring();
         _controller.syncValue(value);
       }
       _context.notifyListeners();
@@ -169,20 +170,87 @@ class ListboxApi {
   /// Moves focus to the rendered item with a value after keyboard moves.
   void bindFocusHandler(void Function(String value) focus) => _focus = focus;
 
-  bool setValue(List<String> value) =>
-      _context.mounted && !disabled && _controller.setValue(value);
+  bool setValue(List<String> value) {
+    if (!_context.mounted || disabled) return false;
+    final held = _restoring;
+    if (held != null) {
+      // The list already holds the restored keys.
+      if (value.toSet().length == held.length && held.every(value.contains)) {
+        return false;
+      }
+      _restoring = null;
+    }
+    if (_controller.setValue(value)) {
+      if (held != null) _stopRestoring();
+      return true;
+    }
+    _restoring = held;
+    return false;
+  }
 
   /// Restores the default selection when the owning form resets.
-  bool reset() => _context.mounted && _controller.reset();
+  bool reset() {
+    if (!_context.mounted) return false;
+    _stopRestoring();
+    return _controller.reset();
+  }
+
+  /// Saved keys the browser restored before their items mounted. The list
+  /// holds and submits them until the items arrive, unless a write comes first.
+  List<String>? _restoring;
+
+  void _stopRestoring() {
+    if (_restoring == null) return;
+    _restoring = null;
+    _desired = _controller.value;
+    _complete = true;
+    _context.setState(_controller.value);
+  }
+
+  /// Takes the value the browser restored from the form state it saved, a
+  /// JSON list of keys, as on going back to the page. It lands on a disabled
+  /// or read-only list too, as on a native one, with the reason
+  /// [ListboxReason.restore]. Keys whose items haven't mounted are held, and
+  /// submitted, until they do. Returns whether the value changed.
+  bool restoreFormState(String saved) {
+    if (!_context.mounted) return false;
+    _stopRestoring();
+    final keys = savedFormKeys(saved, multiple: _controller.multiple);
+    final enabled = {
+      for (final option in _controller.options)
+        if (!option.disabled) option.value,
+    };
+    if (!owned || keys.every(enabled.contains)) {
+      return _controller.restore(keys);
+    }
+    final controller = _controller, before = controller.value;
+    final change = ValueChange(keys, ListboxReason.restore);
+    options.onValueChange?.call(change);
+    // A callback may have canceled the restore, or set a value of its own.
+    if (!_context.mounted ||
+        change.cancelled ||
+        options.value != null ||
+        !identical(controller, _controller) ||
+        !identical(before, controller.value)) {
+      return false;
+    }
+    _restoring = keys;
+    _desired = keys;
+    _complete = false;
+    _context.setState(keys);
+    return true;
+  }
 
   void _use(ListboxController next) {
     if (_detach != null && identical(next, _controller)) return;
     _detach?.call();
     _controller = next;
     _detach = _context.listenTo(next, () {
-      if (!_context.setState(next.value)) _context.notifyListeners();
+      if (!_context.setState(_restoring ?? next.value)) {
+        _context.notifyListeners();
+      }
     });
-    _context.setState(next.value);
+    _context.setState(_restoring ?? next.value);
   }
 
   List<SelectOption> _options() {
@@ -208,10 +276,14 @@ class ListboxApi {
       for (final option in options_)
         if (!option.disabled) option.value,
     };
-    _desired = desired ?? o.value ?? before?.value ?? o.defaultValue;
+    if (o.value != null) _restoring = null;
+    _desired =
+        desired ?? o.value ?? _restoring ?? before?.value ?? o.defaultValue;
     var initial = _desired.where(enabled.contains).toList();
     if (!o.multiple && initial.length > 1) initial = [initial.first];
     _complete = initial.length == _desired.length;
+    // Restored keys whose items have all arrived become the value.
+    if (_complete) _restoring = null;
     _use(
       ListboxController(
         options_,
@@ -317,7 +389,7 @@ class ListboxApi {
   ListboxFormState _form() => (
     name: options.name,
     form: options.form,
-    values: _controller.value,
+    values: _restoring ?? _controller.value,
     required: _controller.required,
     disabled: disabled,
   );

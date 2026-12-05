@@ -450,10 +450,13 @@ class DrawerController<P, R> extends DialogController<P, R> {
           );
       }
     }
-    if (isOpen && (at - extent).abs() > .01) {
+    // A swipe that dismissed it springs down to closed, as upstream's does,
+    // so an exit can follow the sheet from where the finger left it.
+    final dismissed = !cancel && !isOpen && at > .01;
+    if (dismissed || isOpen && (at - extent).abs() > .01) {
       _motion = SpringMotion(
         from: at,
-        to: extent,
+        to: dismissed ? 0 : extent,
         response: physics.response,
         dampingRatio: v.abs() >= physics.minFlingVelocity
             ? physics.momentumDampingRatio

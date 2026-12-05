@@ -226,15 +226,24 @@ class RadioGroupApi {
 
   /// Selects [next]. A disabled radio, by its group or its rendered part,
   /// cannot be selected, and a read-only group keeps its value.
-  bool setValue(String? next) =>
+  /// The [reason] reaches onValueChange; a disabled or read-only group
+  /// refuses whatever it is.
+  bool setValue(String? next, {RadioReason reason = RadioReason.imperative}) =>
       _context.mounted &&
       !disabled &&
       !readOnly &&
       (next == null || _items[next] != true) &&
-      controller.setValue(next);
+      controller.setValue(next, reason: reason);
 
   /// Restores the default selection when the owning form resets.
   bool reset() => _context.mounted && controller.reset();
+
+  /// Takes the value the browser restored from the form state it saved, as
+  /// on going back to the page; an empty one selects nothing. It lands on a
+  /// disabled or read-only group too, as on a native one, with the reason
+  /// [RadioReason.restore]. Returns whether the value changed.
+  bool restoreFormState(String saved) =>
+      _context.mounted && controller.restore(saved.isEmpty ? null : saved);
 
   bool _select(String target, RadioReason reason) {
     if (readOnly || !isEnabled(target)) return false;

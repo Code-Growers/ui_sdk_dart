@@ -15,10 +15,15 @@ void main() {
     final instance = thing.create(null, observer: registry, label: 'Thing');
     expect(registry.snapshot(), hasLength(1));
     instance.dispose();
-    expect(registry.snapshot(), isEmpty);
+    // What left the page stays listed as off the page (agent 517).
+    List<AgentComponent> onPage() => [
+      for (final component in registry.snapshot())
+        if (!component.offPage) component,
+    ];
+    expect(onPage(), isEmpty);
     instance.setObserver(registry, label: 'Again');
     instance.setObserver(ObservationRegistry(), label: 'Other');
-    expect(registry.snapshot(), isEmpty);
+    expect(onPage(), isEmpty);
     expect(() => instance.updateOptions(null), throwsStateError);
   });
 

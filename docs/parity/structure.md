@@ -4,14 +4,14 @@ Upstream: `packages/core/test` at the pinned revision. Dart ports are in `packag
 
 ## Counts
 
-Total: 592 cases in 46 files. PORTED 399, COVERED 83, N/A 38, GAP 3, GAP-RENDERER 69.
+Total: 592 cases in 46 files. PORTED 406, COVERED 83, N/A 38, GAP 0, GAP-RENDERER 65.
 
 | File | PORTED | COVERED | N/A | GAP | GAP-RENDERER |
 |---|---|---|---|---|---|
 | accordion | 24 | 0 | 2 | 0 | 1 |
 | collapsible | 11 | 0 | 0 | 0 | 0 |
 | details | 0 | 3 | 6 | 0 | 4 |
-| carousel | 19 | 6 | 2 | 1 | 3 |
+| carousel | 20 | 6 | 2 | 0 | 3 |
 | carousel-snap | 0 | 0 | 0 | 0 | 1 |
 | tree | 22 | 9 | 2 | 0 | 1 |
 | tree-checked | 9 | 0 | 0 | 0 | 0 |
@@ -32,7 +32,7 @@ Total: 592 cases in 46 files. PORTED 399, COVERED 83, N/A 38, GAP 3, GAP-RENDERE
 | gauge | 10 | 0 | 0 | 0 | 1 |
 | gauge-value-hidden | 1 | 0 | 0 | 0 | 0 |
 | pagination | 31 | 0 | 1 | 0 | 0 |
-| toast | 27 | 2 | 3 | 1 | 0 |
+| toast | 28 | 2 | 3 | 0 | 0 |
 | toast-height | 0 | 0 | 1 | 0 | 0 |
 | toast-swipe | 4 | 0 | 0 | 0 | 1 |
 | drag-helpers | 6 | 2 | 0 | 0 | 3 |
@@ -50,7 +50,7 @@ Total: 592 cases in 46 files. PORTED 399, COVERED 83, N/A 38, GAP 3, GAP-RENDERE
 | grid-cell-moved | 2 | 0 | 0 | 0 | 0 |
 | grid-focus-ctrl-ends | 3 | 0 | 0 | 0 | 0 |
 | svg-button-keys | 0 | 0 | 1 | 0 | 0 |
-| press-keeps-focus | 0 | 0 | 0 | 1 | 4 |
+| press-keeps-focus | 5 | 0 | 0 | 0 | 0 |
 | pointer-kind | 4 | 0 | 0 | 0 | 0 |
 | tap-target | 0 | 0 | 0 | 0 | 2 |
 | repeat | 11 | 7 | 0 | 0 | 3 |
@@ -77,9 +77,6 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 
 ### GAP (behavior missing or different in Dart)
 
-- **carousel:418** "before measuring, there's always a next page, no previous one on the first, and no progress": Design difference: Dart's `CarouselController` knows its slide count, so before measuring it reports a page count, and a looping carousel can go Previous from the first page; upstream has no pages and refuses Previous until measured. Changing this in carousel.dart would break the Flutter fixed-page loop, which never measures. "No progress before measuring" holds (`progress` is 0 without `readProgress`).
-- **toast:205** "the first toast asks the overlay host for a region, unless the app placed one": Partially ported as "the first toast asks the overlay host for a region" (test/upstream/toast_test.dart). The second half has no counterpart: `Overlays.toaster` (overlays.dart, not owned) mounts the host's toaster entry on first access, and nothing lets an app-placed region for the shared toaster suppress it.
-- **press-keeps-focus:55** "a press on a part's non-editable item inside an editor keeps the caret in the editor": Dart has no shared pressKeepsFocus, and nothing keeps the caret on a press on a part's non-editable item inside an editor.
 
 ### GAP-RENDERER (implemented in a renderer, but no browser test checks it)
 
@@ -143,10 +140,6 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 - hold:268 "a mouse released outside the window ends the press": Jaspr ends a mouse press whose pointermove reports buttons 0 (ui_sdk_jaspr/lib/src/hold.dart:123), but no browser test releases a mouse outside the window.
 - hold:303 "leaves keys alone when keys is empty": Jaspr takes a `keys` list (ui_sdk_jaspr/lib/src/hold.dart:16), but no test passes an empty one.
 - hold:338 "keeps a long press from opening the browser's context menu": Jaspr prevents contextmenu during a touch press (ui_sdk_jaspr/lib/src/hold.dart:148), but no browser test checks it.
-- press-keeps-focus:31 "a press on the element keeps focus where it is": Dart has no shared pressKeepsFocus. Jaspr components prevent mousedown one by one (for example token_input.dart and listbox.dart), and no browser test checks a press on non-field content.
-- press-keeps-focus:36 "a press on a field inside the element focuses the field": As 31: no browser test checks that a press on a field inside still focuses the field.
-- press-keeps-focus:44 "a press on a field a portal renders from inside the element focuses the field": As 31, for a field rendered through a portal.
-- press-keeps-focus:68 "a press on a token's remove button keeps the caret in the editor around it": Jaspr's token remove button prevents pointerdown (ui_sdk_jaspr/lib/src/token_input.dart:453), but no browser test asserts it.
 - tap-target:30 "a slider's control listens for clicks": WebKit tap retargeting: Jaspr's slider control has pointer listeners but no click listener, and no browser test checks it (slider family).
 - tap-target:41 "a color picker's area and channel slider listen for clicks": As 30, for the color picker's area and channel slider (color family).
 - repeat:135 "a click another listener prevented doesn't step": Jaspr's repeat adapter skips a click whose defaultPrevented is set, but no browser test sends one.
@@ -259,7 +252,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 373 | indicators with a page select it, and the selected one holds the tab stop | GAP-RENDERER | Jaspr indicators use role tab (ui_sdk_jaspr/lib/src/carousel.dart:987). Browser tests check data-selected and focus but not aria-selected or tabindex roving. |
 | 390 | rotation turns the live region off | COVERED | ui_sdk_jaspr/test/carousel_browser_test.dart "carousel content accepts grid styling and exposes its live region to its controls" (aria-live off and data-playing while playing) |
 | 398 | pages before measuring, and reports why | PORTED | test/upstream/carousel_test.dart |
-| 418 | before measuring, there's always a next page, no previous one on the first, and no progress | GAP | Design difference: Dart's `CarouselController` knows its slide count, so before measuring it reports a page count, and a looping carousel can go Previous from the first page; upstream has no pages and refuses Previous until measured. Changing this in carousel.dart would break the Flutter fixed-page loop, which never measures. "No progress before measuring" holds (`progress` is 0 without `readProgress`). |
+| 418 | before measuring, there's always a next page, no previous one on the first, and no progress | PORTED | test/upstream/carousel_test.dart: a carousel whose pages wait for `measure` (`CarouselController.measuring`: sized slides, no layout yet) can always go Next and can't go Previous from the first page, even looping; progress is 0. A fixed-page carousel knows its pages and is unchanged |
 | 427 | a canceled change stays on the page | PORTED | test/upstream/carousel_test.dart |
 | 439 | paging by the user stops rotation, with the same reason | PORTED | test/upstream/carousel_test.dart |
 | 454 | a controller's paging leaves rotation running | PORTED | test/upstream/carousel_test.dart |
@@ -653,7 +646,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 158 | a rejected promise turns into an error | PORTED | test/upstream/toast_test.dart |
 | 175 | a function that throws before it returns a promise turns into an error | PORTED | test/upstream/toast_test.dart |
 | 192 | a promise toast dismissed while loading stays closed | PORTED | test/upstream/toast_test.dart |
-| 205 | the first toast asks the overlay host for a region, unless the app placed one | GAP | Partially ported as "the first toast asks the overlay host for a region" (test/upstream/toast_test.dart). The second half has no counterpart: `Overlays.toaster` (overlays.dart, not owned) mounts the host's toaster entry on first access, and nothing lets an app-placed region for the shared toaster suppress it. |
+| 205 | the first toast asks the overlay host for a region, unless the app placed one | PORTED | test/upstream/toast_test.dart: `Toaster.needsRegion` asks the overlay host for a region only when a toast shows with none attached (`Toaster.attachRegion`, which `ToastRegionController.attach` calls) |
 | 231 | a shown toast expires after its duration | PORTED | test/upstream/toast_test.dart |
 | 241 | Infinity never expires | PORTED | test/upstream/toast_test.dart |
 | 249 | pausing keeps the time left, and resuming continues from it | PORTED | test/upstream/toast_test.dart |
@@ -936,11 +929,11 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
-| 31 | a press on the element keeps focus where it is | GAP-RENDERER | Dart has no shared pressKeepsFocus. Jaspr components prevent mousedown one by one (for example token_input.dart and listbox.dart), and no browser test checks a press on non-field content. |
-| 36 | a press on a field inside the element focuses the field | GAP-RENDERER | As 31: no browser test checks that a press on a field inside still focuses the field. |
-| 44 | a press on a field a portal renders from inside the element focuses the field | GAP-RENDERER | As 31, for a field rendered through a portal. |
-| 55 | a press on a part's non-editable item inside an editor keeps the caret in the editor | GAP | Dart has no shared pressKeepsFocus, and nothing keeps the caret on a press on a part's non-editable item inside an editor. |
-| 68 | a press on a token's remove button keeps the caret in the editor around it | GAP-RENDERER | Jaspr's token remove button prevents pointerdown (ui_sdk_jaspr/lib/src/token_input.dart:453), but no browser test asserts it. |
+| 31 | a press on the element keeps focus where it is | PORTED | ui_sdk_jaspr/test/press_keeps_focus_browser_test.dart (`holdFocus`, `pressKeepsFocus` in ui_sdk_jaspr) |
+| 36 | a press on a field inside the element focuses the field | PORTED | ui_sdk_jaspr/test/press_keeps_focus_browser_test.dart (`holdFocus`, `pressKeepsFocus` in ui_sdk_jaspr) |
+| 44 | a press on a field a portal renders from inside the element focuses the field | PORTED | ui_sdk_jaspr/test/press_keeps_focus_browser_test.dart (`holdFocus`, `pressKeepsFocus` in ui_sdk_jaspr) |
+| 55 | a press on a part's non-editable item inside an editor keeps the caret in the editor | PORTED | ui_sdk_jaspr/test/press_keeps_focus_browser_test.dart (`holdFocus`, `pressKeepsFocus` in ui_sdk_jaspr) |
+| 68 | a press on a token's remove button keeps the caret in the editor around it | PORTED | ui_sdk_jaspr/test/press_keeps_focus_browser_test.dart (`holdFocus`, `pressKeepsFocus` in ui_sdk_jaspr); the Jaspr token remove button uses `pressKeepsFocus()` on pointerdown and mousedown |
 
 ### pointer-kind.test.ts
 

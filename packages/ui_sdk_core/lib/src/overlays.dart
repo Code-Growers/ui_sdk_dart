@@ -49,13 +49,15 @@ class SdkOverlays with ControllerNotifications {
   Toaster? _toaster;
   ConfirmQueue<ConfirmOptions>? _confirm;
 
-  Toaster get toaster {
-    final current = _toaster ??= Toaster();
-    if (!_entries.any((entry) => identical(entry.data, current))) {
-      mount('toaster', current);
-    }
-    return current;
-  }
+  /// The shared toaster. Its first toast asks the host for a region, unless
+  /// the app placed one for it.
+  Toaster get toaster => _toaster ??= Toaster()
+    ..needsRegion = () {
+      final current = _toaster!;
+      if (!_entries.any((entry) => identical(entry.data, current))) {
+        mount('toaster', current);
+      }
+    };
 
   Future<bool> confirm(ConfirmOptions options) {
     final queue = _confirm ??= ConfirmQueue<ConfirmOptions>();

@@ -28,6 +28,7 @@ class GridFocus<E extends Object> {
     this.reveal,
     this.onMove,
     this.isConnected,
+    this.tabStopKey,
     GridCell? initial,
   }) : _active = initial;
 
@@ -42,6 +43,14 @@ class GridFocus<E extends Object> {
 
   /// Whether a bound element is still rendered. Defaults to true.
   final bool Function(E element)? isConnected;
+
+  /// What [disabled] depends on, like the owner's options, compared by
+  /// identity. With it the first enabled cell is searched once until it,
+  /// [rows] or [cols] change, so rendering every cell scans the grid once.
+  /// Without it [firstAllowed] searches on every call.
+  final Object? Function()? tabStopKey;
+
+  ({Object? key, int rows, int cols, GridCell? cell})? _first;
 
   GridCell? _active, _pending;
   final _cells = <E, GridCell>{};
@@ -60,12 +69,26 @@ class GridFocus<E extends Object> {
   /// the grid is entered.
   GridCell? get firstAllowed {
     final r = rows(), c = cols();
+    final key = tabStopKey?.call(), first = _first;
+    if (tabStopKey != null &&
+        first != null &&
+        identical(first.key, key) &&
+        first.rows == r &&
+        first.cols == c) {
+      return first.cell;
+    }
+    GridCell? found;
+    search:
     for (var row = 0; row < r; row++) {
       for (var col = 0; col < c; col++) {
-        if (allowed((row: row, col: col))) return (row: row, col: col);
+        if (allowed((row: row, col: col))) {
+          found = (row: row, col: col);
+          break search;
+        }
       }
     }
-    return null;
+    if (tabStopKey != null) _first = (key: key, rows: r, cols: c, cell: found);
+    return found;
   }
 
   /// Whether [cell] holds the grid's single tab stop.
@@ -149,15 +172,18 @@ class GridFocus<E extends Object> {
   }
 
   /// Handles a key and returns whether focus moved, in which case the caller
-  /// prevents the key's default action. [control] is Control or Command.
+  /// prevents the key's default action. [control] is Control, and [meta]
+  /// Command on a Mac, which acts as Control.
   bool keydown(
     String key, {
     bool control = false,
+    bool meta = false,
     bool alt = false,
     bool shift = false,
     bool rtl = false,
   }) {
     if (alt) return false;
+    control = control || meta;
     final from = _active ?? firstAllowed;
     if (from == null) return false;
     final page = pageSize?.call() ?? 10;

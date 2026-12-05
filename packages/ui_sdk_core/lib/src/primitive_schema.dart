@@ -67,6 +67,8 @@ class SchemaField {
   /// A scalar string names one item unless the option declares a text parser.
   List<Object?>? listArgument(Object? input) {
     if (input is List<Object?>) return input;
+    // A single number is a one-thumb slider's whole value.
+    if (input is num && kind == 'range') return [input];
     if (input is! String) return null;
     if (_listParser == null &&
         !const {'numberList', 'snapList', 'tokens'}.contains(kind))

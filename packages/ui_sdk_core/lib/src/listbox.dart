@@ -14,6 +14,9 @@ enum ListboxReason {
   inputChange,
   escapeKey,
   removePress,
+
+  /// The browser restored the form state it saved, as on going back to the page.
+  restore,
 }
 
 class ListboxController with ControllerNotifications {
@@ -161,6 +164,29 @@ class ListboxController with ControllerNotifications {
     ListboxReason reason = ListboxReason.imperative,
   }) {
     if (!_select(next, reason)) return false;
+    _anchor = value.firstOrNull;
+    _rangeBase = null;
+    _focus(_anchor ?? _enabled.firstOrNull);
+    notifyListeners();
+    return true;
+  }
+
+  /// Selects [keys] the browser restored into the form, as a native control
+  /// takes them: a disabled or read-only list too. Each key has to be an
+  /// enabled option. A write a change callback makes meanwhile wins over the
+  /// restore. Returns whether the value changed.
+  bool restore(Iterable<String> keys) {
+    final requested = keys.toSet();
+    if (!requested.every(_enabled.contains) ||
+        !multiple && requested.length > 1)
+      return false;
+    final next = _normalize(requested);
+    if (matchesValue(next)) return false;
+    final before = _value;
+    final change = ValueChange(next, ListboxReason.restore);
+    onChange?.call(change);
+    if (change.cancelled || !identical(before, _value)) return false;
+    if (!controlled) _value = next;
     _anchor = value.firstOrNull;
     _rangeBase = null;
     _focus(_anchor ?? _enabled.firstOrNull);

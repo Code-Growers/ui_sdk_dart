@@ -61,6 +61,27 @@ class ToastEntry {
 class Toaster with ControllerNotifications {
   Toaster({this.defaultDuration = const Duration(seconds: 5)});
   final Duration defaultDuration;
+
+  int _regions = 0;
+
+  /// Whether a region shows this toaster's toasts.
+  bool get hasRegion => _regions > 0;
+
+  /// Runs before a toast shows while no region does, like an overlay host
+  /// mounting one. An app that placed its own region keeps it from running.
+  void Function()? needsRegion;
+
+  /// Tells the toaster a region shows its toasts. Returns the detach.
+  void Function() attachRegion() {
+    _regions++;
+    var attached = true;
+    return () {
+      if (!attached) return;
+      attached = false;
+      _regions--;
+    };
+  }
+
   List<ToastEntry> _entries = const [];
   List<ToastEntry> get entries => _entries;
   final _pending = <String, Object>{}, _errors = <String, Object>{};
@@ -88,6 +109,7 @@ class Toaster with ControllerNotifications {
     ToastAction? cancel,
     void Function(ValueChange<String, ToastDismissReason>)? onDismiss,
   }) {
+    if (_regions == 0) needsRegion?.call();
     final key = id ?? _nextId(),
         old = entry(key),
         kind = type ?? old?.type ?? ToastType.normal;
@@ -346,8 +368,10 @@ class ToastRegionController with ControllerNotifications {
       .toList(growable: false);
   bool get paused => _pauses.isNotEmpty;
   bool get expanded => _pauses.contains('focus') || _pauses.contains('hover');
+  void Function()? _detachRegion;
   void attach() {
     _attached = true;
+    _detachRegion ??= toaster.attachRegion();
     _sync();
   }
 
@@ -440,6 +464,8 @@ class ToastRegionController with ControllerNotifications {
     for (final t in _timers.values) t.timer?.cancel();
     _timers.clear();
     _attached = false;
+    _detachRegion?.call();
+    _detachRegion = null;
   }
 }
 

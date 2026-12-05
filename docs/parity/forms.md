@@ -4,7 +4,7 @@ Upstream: packages/core/test/*.test.ts (pinned checkout). Dart: packages/ui_sdk_
 
 ## Counts
 
-Total 659 upstream cases: PORTED 491, COVERED 94, N/A 19, GAP 2, GAP-RENDERER 53.
+Total 659 upstream cases: PORTED 493, COVERED 94, N/A 19, GAP 0, GAP-RENDERER 53.
 
 | file | PORTED | COVERED | N/A | GAP | GAP-RENDERER | total |
 |---|---|---|---|---|---|---|
@@ -52,8 +52,8 @@ Total 659 upstream cases: PORTED 491, COVERED 94, N/A 19, GAP 2, GAP-RENDERER 53
 | is-composing | 0 | 0 | 1 | 0 | 2 | 3 |
 | caret-composition | 0 | 0 | 0 | 0 | 1 | 1 |
 | input-history | 13 | 0 | 0 | 0 | 0 | 13 |
-| history | 5 | 0 | 1 | 1 | 0 | 7 |
-| history-live | 0 | 0 | 0 | 1 | 0 | 1 |
+| history | 6 | 0 | 1 | 0 | 0 | 7 |
+| history-live | 1 | 0 | 0 | 0 | 0 | 1 |
 | value-label-locale | 0 | 0 | 0 | 0 | 3 | 3 |
 | value-wrappers | 0 | 0 | 0 | 0 | 3 | 3 |
 | locale | 1 | 2 | 0 | 0 | 4 | 7 |
@@ -82,9 +82,6 @@ Verification: `dart test` in ui_sdk_core passes (1932 passed, 21 skipped; the sk
 ## GAP list
 
 GAP: needs a change outside the owned files, a missing feature, or a case not ported. GAP-RENDERER: renderer or DOM behavior with no Jaspr or Flutter test.
-
-- **history** (1): Dart SdkHistory.undoSource/seek restore synchronously without the agent's allow() permission step (observation.dart), so the pending window and its refusal of a same-control human edit do not exist; undoSource after a human edit succeeds and keeps the human value rather than reporting a failure — "undo/seek preserves a human edit to {same control, another control, no edit} while permission is pending (6 cases)"
-- **history-live** (1): same as history's pending-permission cases: no async permission step in Dart history (observation.dart) — "undo/seek preserves an unfinished human edit with default coalescing: false/true (4 cases)"
 
 ## Per-file tables
 
@@ -955,14 +952,14 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a seek a change callback refuses is reported, and the position stays | PORTED | test/upstream/history_test.dart (Dart seek returns false instead of the refused entries) |
 | an undo a controlled owner doesn't take is reported, and its entry stays applied | PORTED | test/upstream/history_test.dart |
 | a replaced act method is rejected before restoring can bypass its guard | N/A | Dart SdkHistory takes an ObservationRegistry, not an agent object whose act method can be spread and replaced |
-| undo/seek preserves a human edit to {same control, another control, no edit} while permission is pending (6 cases) | GAP | Dart SdkHistory.undoSource/seek restore synchronously without the agent's allow() permission step (observation.dart), so the pending window and its refusal of a same-control human edit do not exist; undoSource after a human edit succeeds and keeps the human value rather than reporting a failure |
+| undo/seek preserves a human edit to {same control, another control, no edit} while permission is pending (6 cases) | PORTED | test/upstream/history_pending_test.dart :: history (SdkHistory(allow:) with `undoSourceAsync`/`seekAsync`, which return the entries they couldn't restore; a human edit to the same control while allow decides wins and fails that restore) |
 | undo/seek acknowledges decimal restoration with refusal false/true (4 cases) | PORTED | test/upstream/history_test.dart |
 
 ### history-live
 
 | case | class | citation / reason |
 |---|---|---|
-| undo/seek preserves an unfinished human edit with default coalescing: false/true (4 cases) | GAP | same as history's pending-permission cases: no async permission step in Dart history (observation.dart) |
+| undo/seek preserves an unfinished human edit with default coalescing: false/true (4 cases) | PORTED | test/upstream/history_pending_test.dart :: history-live (Dart's number input settles every change, so the unfinished edit is a staged `change(step: true)` on an attached control, as a renderer stages one) |
 
 ### value-label-locale
 

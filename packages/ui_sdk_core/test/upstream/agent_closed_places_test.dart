@@ -448,8 +448,6 @@ void main() {
       },
     );
 
-    // Dart's message leaves out upstream's "Send it again with ..." prose
-    // (agent 5217 is N/A).
     test(
       'a wrong guess says what the closed tabs and sections hold, so the steps after it can be fixed with it',
       () async {
@@ -467,7 +465,8 @@ void main() {
               r'^No item "Billing" in Settings \(c\d+\)\. Its items: General, '
               r'Members, Notifications\. Behind what is closed: Members: '
               r'Invite only\. Notifications > Email: Deploy failures, Weekly '
-              r'digest\. Notifications > Slack: Deploy failures\.$',
+              r'digest\. Notifications > Slack: Deploy failures\. Send it '
+              r'again with the step after it, 2 steps in one call\.$',
             ),
           ),
         );
@@ -483,8 +482,6 @@ void main() {
       },
     );
 
-    // Upstream's last assertions read a component an earlier look left
-    // off the page; Dart keeps no off-page memory (GAP).
     test(
       'a closed query reads what the other tabs and closed sections hold, and goes back',
       () async {
@@ -511,8 +508,14 @@ void main() {
           'Notifications > Slack > Deploy failures: false',
         ]);
         // Without it, a query opens nothing.
-        expect(agent.query(text: 'Invite only'), isEmpty);
+        expect(read(AgentQueryResult(agent.query(text: 'Invite only'))), [
+          'Members > Invite only: false',
+        ]);
         expect(settings.tabs.api.value, 'general');
+        final listed = agent.query(text: 'Weekly digest');
+        expect(listed, hasLength(1));
+        expect(listed.single.offPage, isTrue);
+        expect(listed.single.actions, isEmpty);
       },
     );
 
@@ -1043,6 +1046,46 @@ void main() {
         ]);
         expect(listed.components.last.ref, 'more');
         expect(listed.components.last.more, 2);
+      },
+    );
+
+    test(
+      'a failed step says the steps before it stay done and what to send again',
+      () async {
+        final agent = ObservationRegistry();
+        final settings = await mountSettings(agent);
+        final outcome = await agent.act([
+          check('Public project'),
+          check('Nothing by this name'),
+          check('Invite only'),
+          check('Weekly digest'),
+        ]);
+        expect(outcome.completed, 1);
+        expect(
+          outcome.message,
+          matches(
+            RegExp(
+              r' The steps before this one stay done\. Send it again with the '
+              r'2 steps after it, 3 steps in one call\.$',
+            ),
+          ),
+        );
+        expect(outcome.message, contains('Behind what is closed: Members'));
+        expect(outcome.message, isNot(contains('which a step can open first')));
+        expect(settings.saved, {'public': true});
+      },
+    );
+
+    test(
+      'a long list of what left the page stops at ten and counts the rest',
+      () async {
+        final agent = ObservationRegistry();
+        await mountSettings(agent, members: 12);
+        await agent.act([AgentStep('Members', 'press')]);
+        final outcome = await agent.act([AgentStep('General', 'press')]);
+        expect(outcome.ok, isTrue, reason: outcome.message);
+        expect(outcome.steps.first.gone, hasLength(11));
+        expect(outcome.steps.first.gone.last, 'and 3 more');
       },
     );
   });

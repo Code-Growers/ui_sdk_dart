@@ -205,17 +205,36 @@ class CheckboxGroupApi {
     CheckReason reason = CheckReason.imperative,
   }) {
     if (!_context.mounted ||
-        reason != CheckReason.reset &&
-            reason != CheckReason.restore &&
-            (disabled || readOnly)) {
+        reason != CheckReason.reset && (disabled || readOnly)) {
       return false;
     }
+    return _write(next, reason);
+  }
+
+  bool _write(Iterable<String> next, CheckReason reason) {
     final ids = next.toSet();
     return controller.setValue({
       ...allValues.where(ids.contains),
       ...ids,
     }, reason: reason);
   }
+
+  /// Takes the values the browser restored from the form state it saved, one
+  /// per line, as on going back to the page. It lands on a disabled or
+  /// read-only group too, as on a native one, with the reason
+  /// [CheckReason.restore]. Returns whether the value changed.
+  bool restoreFormState(String saved) =>
+      _context.mounted &&
+      _write(saved.isEmpty ? const [] : saved.split('\n'), CheckReason.restore);
+
+  bool _restoreMember(String value, bool checked) =>
+      _context.mounted &&
+      value.isNotEmpty &&
+      isChecked(value) != checked &&
+      _write(
+        checked ? [...this.value, value] : this.value.where((v) => v != value),
+        CheckReason.restore,
+      );
 
   /// Checks or clears one value, as a grouped checkbox does.
   bool setChecked(

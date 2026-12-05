@@ -199,6 +199,8 @@ final toastRegionPrimitive =
       ],
       api: ToastRegionApi._,
       observedKey: 'items',
+      // A region is on the page for an agent only while it holds a toast.
+      agentShown: (items) => items.isNotEmpty,
       agentActions: (_, api) => api.region.visible.isEmpty
           ? const {}
           : {

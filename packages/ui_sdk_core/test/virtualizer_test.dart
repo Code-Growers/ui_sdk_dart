@@ -12,7 +12,8 @@ void main() {
     c.measure({'row-5': 22, 'row-1': 40, 'row-6': 32, 'row-3': 14.5});
     expect(c.offset, 124.5);
     expect(c.scrollRequest, 1);
-    expect(c.offsetFor(5, align: VirtualAlign.start), c.offset);
+    // Row 5 stays where it was, 10 past the start under the margin.
+    expect(c.offsetFor(5, align: VirtualAlign.start), c.offset - 10);
     c.measure({'row-1': 40, 'row-8': 30});
     expect(c.scrollRequest, 1);
   });

@@ -484,6 +484,10 @@ final sliderPrimitive =
       observedKey: 'value',
       restore: (api, value) => api._restore(value),
       agentActions: (_, api) => api._actions(),
+      // An agent's step commits where it moved the thumbs, as a drag does.
+      agentCommit: (api) => api.controller.onCommit?.call(
+        SliderChange(api.controller.values, SliderReason.imperative, null),
+      ),
       parts: (context, api) {
         final c = () => api.controller;
         return (

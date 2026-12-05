@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'agent_string_list.dart';
 import 'change_request.dart';
 import 'async_options.dart';
@@ -257,7 +258,35 @@ String joinConjunction(List<String> items, {String? locale}) {
   return '${head.join(separator)}${serial ? ',' : ''} $and $last';
 }
 
-enum SelectReason { itemPress, typeahead, clear, reset, imperative, input }
+enum SelectReason {
+  itemPress,
+  typeahead,
+  clear,
+  reset,
+  imperative,
+  input,
+
+  /// The browser restored the form state it saved, as on going back to the page.
+  restore,
+}
+
+/// The keys a list saved as its form state, as a JSON list of strings. A
+/// browser's autofill restores a plain value, like "5", which selects nothing.
+/// A single value keeps only the first key.
+List<String> savedFormKeys(String saved, {required bool multiple}) {
+  Object? parsed;
+  try {
+    parsed = jsonDecode(saved);
+  } on FormatException {
+    return const [];
+  }
+  if (parsed is! List) return const [];
+  final keys = [
+    for (final key in parsed)
+      if (key is String && key.isNotEmpty) key,
+  ];
+  return List.unmodifiable(multiple ? keys.toSet() : keys.take(1));
+}
 
 /// Single or multiple selection in an ordered collection. Open-list navigation is
 /// provisional until choose() commits an enabled option.
@@ -788,6 +817,32 @@ class SelectController with ControllerNotifications {
       !disabled && !readOnly && _setValues(values, SelectReason.imperative);
   bool clear() => !disabled && !readOnly && _setValues([], SelectReason.clear);
   bool reset() => _setValues(_initial, SelectReason.reset, close: true);
+
+  /// Selects [keys] the browser restored into the form, as a native select
+  /// takes them: a disabled or read-only select too. A key whose item hasn't
+  /// arrived holds its place under its key, or [valueToLabel]'s label, until
+  /// it does. A write a change callback makes meanwhile wins over the restore.
+  /// Returns whether the value changed.
+  bool restore(Iterable<String> keys) {
+    final next = List<String>.unmodifiable(
+      multiple ? keys.toSet() : keys.take(1),
+    );
+    if (next.any((v) => v.isEmpty || _resolve(v)?.disabled == true) ||
+        next.length == _values.length &&
+            next.indexed.every((item) => item.$2 == _values[item.$1]))
+      return false;
+    final before = _values;
+    final event = ValueChange(next, SelectReason.restore);
+    onChange?.call(event);
+    if (event.cancelled || !identical(before, _values)) return false;
+    for (final key in next) {
+      _byValue.putIfAbsent(key, () => SelectOption(key, key));
+    }
+    if (!controlled) _values = next;
+    notifyListeners();
+    return true;
+  }
+
   bool _setValues(
     Iterable<String> values,
     SelectReason reason, {

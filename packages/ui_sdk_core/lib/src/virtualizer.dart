@@ -143,13 +143,15 @@ class Virtualizer with ControllerNotifications {
     RangeError.checkValidIndex(index, _keys);
     final start = _starts[index] + scrollMargin,
         end = _starts[index + 1] + scrollMargin;
+    // Rows show below [scrollMargin], like under a sticky header, so a row
+    // aligns within what shows past it.
     final target = switch (align) {
-      VirtualAlign.start => start,
+      VirtualAlign.start => start - scrollMargin,
       VirtualAlign.end => end - _viewport,
-      VirtualAlign.center => (start + end - _viewport) / 2,
+      VirtualAlign.center => (start + end - _viewport - scrollMargin) / 2,
       VirtualAlign.auto =>
-        start < _offset
-            ? start
+        start < _offset + scrollMargin
+            ? start - scrollMargin
             : end > _offset + _viewport
             ? end - _viewport
             : _offset,

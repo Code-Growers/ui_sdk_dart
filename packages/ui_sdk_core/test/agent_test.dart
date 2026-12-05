@@ -777,7 +777,8 @@ void main() {
       expect(picker.value, isEmpty);
       drawerBinding.dispose();
       dateBinding.dispose();
-      expect(registry.snapshot(), isEmpty);
+      // What left the page stays listed as off the page, like upstream.
+      expect(registry.snapshot().where((c) => !c.offPage), isEmpty);
     },
   );
   test(

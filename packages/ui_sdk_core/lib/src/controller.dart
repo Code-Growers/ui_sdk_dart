@@ -30,15 +30,23 @@ mixin MountedFieldsets {
 }
 
 class ValueChange<T, R> {
-  ValueChange(this.value, this.reason) : event = currentChangeEvent;
+  ValueChange(this.value, this.reason)
+    : event = currentChangeEvent,
+      _watch = currentChangeWatch {
+    _watch?.made++;
+  }
   final T value;
   final R reason;
 
   /// The renderer event behind the change, when one was handed to it.
   final Object? event;
+  final ChangeWatch? _watch;
   bool _cancelled = false;
   bool get cancelled => _cancelled;
-  void cancel() => _cancelled = true;
+  void cancel() {
+    _cancelled = true;
+    _watch?.cancelled = true;
+  }
 }
 
 /// The renderer event and modifier keys captured when an item was chosen.

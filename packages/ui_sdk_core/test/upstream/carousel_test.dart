@@ -291,4 +291,17 @@ void main() {
       expect(c.playing, isTrue);
     });
   });
+
+  test("before measuring, there's always a next page, no previous one on the "
+      'first, and no progress', () {
+    final controller = CarouselController(
+      slideCount: 4,
+      perPage: null,
+      loop: true,
+    );
+    expect(controller.measuring, isTrue);
+    expect(controller.canNext, isTrue);
+    expect(controller.canPrevious, isFalse);
+    expect(controller.progress, 0);
+  });
 }

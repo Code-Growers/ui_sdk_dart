@@ -360,12 +360,27 @@ class CheckApi<T> {
     if (_context.mounted && !disabled) _focus?.call();
   }
 
+  /// Sets the state, as a person would. A disabled or read-only control
+  /// refuses, whatever the [reason]; only a form reset reaches it here.
   bool setChecked(T next, {CheckReason reason = CheckReason.imperative}) =>
       _context.mounted &&
-      (reason == CheckReason.reset ||
-          reason == CheckReason.restore ||
-          !disabled && !readOnly) &&
+      (reason == CheckReason.reset || !disabled && !readOnly) &&
       controller.setChecked(next, reason: reason);
+
+  /// Takes the state the browser restored from the form state it saved,
+  /// `true`, `false` or `indeterminate`, as on going back to the page. It
+  /// lands on a disabled or read-only control too, as on a native one, with
+  /// the reason [CheckReason.restore]. A grouped checkbox restores through
+  /// its group. Returns whether the state changed.
+  bool restoreFormState(String saved) {
+    if (!_context.mounted || _parent) return false;
+    final next = _parse(saved == 'indeterminate' ? saved : saved == 'true');
+    if (next == null) return false;
+    if (_group case final group?) {
+      return group._restoreMember(_groupValue, next == CheckState.checked);
+    }
+    return controller.setChecked(next, reason: CheckReason.restore);
+  }
 
   bool press([Object? event]) {
     if (!_context.mounted || disabled || readOnly) return false;
@@ -456,6 +471,10 @@ final checkboxPrimitive =
       observedKey: 'checked',
       restore: (api, value) => api._restore(value),
       agentActions: (_, api) => api._actions(),
+      // A checkbox submits "on" unless the page names a value, which says
+      // nothing beside `checked`.
+      agentState: (options, _) =>
+          options.value == 'on' ? const {} : {'value': options.value},
       parts: (context, api) => (
         root: PrimitiveSlot<void, CheckRootState<CheckState>>(
           (_) => api._root(),
@@ -482,6 +501,10 @@ final switchPrimitive =
       observedKey: 'checked',
       restore: (api, value) => api._restore(value),
       agentActions: (_, api) => api._actions(),
+      // A checkbox submits "on" unless the page names a value, which says
+      // nothing beside `checked`.
+      agentState: (options, _) =>
+          options.value == 'on' ? const {} : {'value': options.value},
       parts: (context, api) => (
         root: PrimitiveSlot<void, CheckRootState<bool>>((_) => api._root()),
         input: PrimitiveSlot<void, CheckInputState>((_) => api._input()),

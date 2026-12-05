@@ -814,10 +814,19 @@ class CarouselController with ControllerNotifications {
   bool get canPrevious => canStep(-1);
   bool get canNext => canStep(1);
 
+  /// Whether the pages wait for [measure]: sized slides group into pages only
+  /// once they're measured.
+  bool get measuring =>
+      variableSize && _layout == null && visibleSlideCount > 0;
+
+  // Before measuring, as upstream's, there's always a next page and no
+  // previous one on the first, even when it loops.
   bool canStep(int delta) =>
       !disabled &&
-      pageCount > 1 &&
-      (loop || page + delta >= 0 && page + delta < pageCount);
+      (measuring
+          ? delta > 0 || page + delta >= 0
+          : pageCount > 1 &&
+                (loop || page + delta >= 0 && page + delta < pageCount));
   void pause(CarouselPause cause, bool value) {
     if (value == _pauses.contains(cause)) return;
     if (value) {

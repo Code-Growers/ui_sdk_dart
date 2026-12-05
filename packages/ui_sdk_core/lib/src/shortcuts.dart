@@ -1,5 +1,6 @@
 import 'change_source.dart';
 import 'controller.dart';
+import 'primitive.dart' show PrimitivePartBinder;
 
 const _names = {
   'cmd': 'Meta',
@@ -258,3 +259,44 @@ class SdkShortcutRegistry {
     return true;
   }
 }
+
+/// Binds a part's own shortcut, like a dialog trigger's `shortcut` prop: it
+/// registers with [registry] only while [shortcutOf] reads one from the
+/// part's props, registers again when a render changes it, and unregisters
+/// when a render drops it or the part unbinds. A part without one registers
+/// nothing, so presses never ask it.
+PrimitivePartBinder partShortcutBinder(
+  SdkShortcutRegistry registry, {
+  required String? Function(Map<String, Object?> props) shortcutOf,
+  required void Function() handler,
+  String? scope,
+  String? description,
+}) => (props) {
+  String? current;
+  void Function()? off;
+  var bound = true;
+  void sync(Map<String, Object?> props) {
+    if (!bound) return;
+    final next = shortcutOf(props);
+    if (next == current) return;
+    off?.call();
+    off = null;
+    current = next;
+    if (next != null && next.isNotEmpty) {
+      off = registry.register(
+        ShortcutBinding(next, handler, scope: scope, description: description),
+      );
+    }
+  }
+
+  sync(props);
+  return (
+    update: sync,
+    dispose: () {
+      bound = false;
+      off?.call();
+      off = null;
+      current = null;
+    },
+  );
+};

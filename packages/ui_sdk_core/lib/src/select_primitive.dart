@@ -255,6 +255,15 @@ class SelectApi {
   /// Restores the default selection when the owning form resets.
   bool reset() => _context.mounted && _controller.reset();
 
+  /// Takes the value the browser restored from the form state it saved, a
+  /// JSON list of keys, as on going back to the page. It lands on a disabled
+  /// or read-only select too, as on a native one, with the reason
+  /// [SelectReason.restore]. Keys whose items haven't arrived are kept, and
+  /// submitted, until they do. Returns whether the value changed.
+  bool restoreFormState(String saved) =>
+      _context.mounted &&
+      _controller.restore(savedFormKeys(saved, multiple: _controller.multiple));
+
   void _use(SelectController next, {bool owned = false}) {
     if (_detach != null && identical(next, _controller)) return;
     _detach?.call();
@@ -414,6 +423,8 @@ final selectPrimitive =
       },
       agentItems: (_, api) =>
           api.controller.formOptions.map((option) => option.agentItem),
+      // Whether its list is open, which an agent opens to read its options.
+      agentState: (_, api) => {'open': api.controller.isOpen},
       parts: (_, api) => (
         root: PrimitiveSlot<void, ({bool open, bool disabled, bool multiple})>(
           (_) => (

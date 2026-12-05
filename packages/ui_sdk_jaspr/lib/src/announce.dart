@@ -38,6 +38,17 @@ void prepareAnnouncements(web.Document doc) {
   }
 }
 
+final _hearers = <void Function(String text)>{};
+
+/// Hears each message as it's announced, until the returned function runs.
+/// For tests, like the testing kit's mounts, that read what a screen reader
+/// would be told.
+void Function() listenToAnnouncements(void Function(String text) hear) {
+  void listener(String text) => hear(text);
+  _hearers.add(listener);
+  return () => _hearers.remove(listener);
+}
+
 // Only regions with a scheduled update are held here.
 final _pending = <web.HTMLElement, Timer>{};
 
@@ -49,6 +60,9 @@ void announce(
   web.Document? document,
 }) {
   if (!kIsWeb || text.isEmpty) return;
+  for (final hear in _hearers.toList()) {
+    hear(text);
+  }
   final doc = document ?? web.document;
   if (doc.body == null) return;
   final region = _region(doc, priority);

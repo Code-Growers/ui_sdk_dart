@@ -4,31 +4,31 @@ Upstream: packages/core/test/*.test.ts (pinned checkout). Dart: packages/ui_sdk_
 
 ## Counts
 
-Total 659 upstream cases: PORTED 493, COVERED 94, N/A 19, GAP 0, GAP-RENDERER 53.
+Total 659 upstream cases: PORTED 546, COVERED 94, N/A 19, GAP 0, GAP-RENDERER 0.
 
 | file | PORTED | COVERED | N/A | GAP | GAP-RENDERER | total |
 |---|---|---|---|---|---|---|
 | input | 2 | 2 | 1 | 0 | 0 | 5 |
-| text-field-default | 0 | 0 | 0 | 0 | 1 | 1 |
-| text-field-stopped-input | 0 | 0 | 0 | 0 | 1 | 1 |
+| text-field-default | 1 | 0 | 0 | 0 | 0 | 1 |
+| text-field-stopped-input | 1 | 0 | 0 | 0 | 0 | 1 |
 | text-fields | 5 | 0 | 0 | 0 | 0 | 5 |
-| textarea | 8 | 4 | 0 | 0 | 2 | 14 |
+| textarea | 10 | 4 | 0 | 0 | 0 | 14 |
 | password-input | 9 | 0 | 1 | 0 | 0 | 10 |
 | number | 37 | 0 | 0 | 0 | 0 | 37 |
 | number-input | 19 | 0 | 0 | 0 | 0 | 19 |
 | number-input-wheel | 0 | 1 | 0 | 0 | 0 | 1 |
-| otp-input | 27 | 0 | 0 | 0 | 2 | 29 |
+| otp-input | 29 | 0 | 0 | 0 | 0 | 29 |
 | token-input | 4 | 1 | 1 | 0 | 0 | 6 |
 | token-input-model | 22 | 1 | 1 | 0 | 0 | 24 |
-| field | 10 | 0 | 0 | 0 | 1 | 11 |
-| field-control-name | 1 | 0 | 0 | 0 | 2 | 3 |
+| field | 11 | 0 | 0 | 0 | 0 | 11 |
+| field-control-name | 3 | 0 | 0 | 0 | 0 | 3 |
 | fieldset | 1 | 0 | 0 | 0 | 0 | 1 |
-| fieldset-live | 1 | 2 | 0 | 0 | 1 | 4 |
+| fieldset-live | 2 | 2 | 0 | 0 | 0 | 4 |
 | form-read-only | 2 | 0 | 0 | 0 | 0 | 2 |
 | forms | 26 | 0 | 1 | 0 | 0 | 27 |
-| label | 1 | 1 | 0 | 0 | 2 | 4 |
+| label | 3 | 1 | 0 | 0 | 0 | 4 |
 | labels-locale | 1 | 0 | 0 | 0 | 0 | 1 |
-| checkbox | 3 | 0 | 1 | 0 | 1 | 5 |
+| checkbox | 4 | 0 | 1 | 0 | 0 | 5 |
 | check-pattern | 62 | 0 | 0 | 0 | 0 | 62 |
 | radio | 1 | 0 | 0 | 0 | 0 | 1 |
 | switch | 4 | 0 | 0 | 0 | 0 | 4 |
@@ -38,25 +38,25 @@ Total 659 upstream cases: PORTED 493, COVERED 94, N/A 19, GAP 0, GAP-RENDERER 53
 | slider-selects | 0 | 0 | 1 | 0 | 0 | 1 |
 | rating | 5 | 1 | 0 | 0 | 0 | 6 |
 | color | 30 | 0 | 0 | 0 | 0 | 30 |
-| color-picker | 16 | 2 | 1 | 0 | 3 | 22 |
+| color-picker | 19 | 2 | 1 | 0 | 0 | 22 |
 | file-input | 16 | 1 | 1 | 0 | 0 | 18 |
-| files | 16 | 0 | 0 | 0 | 4 | 20 |
+| files | 20 | 0 | 0 | 0 | 0 | 20 |
 | date | 24 | 20 | 3 | 0 | 0 | 47 |
-| date-input | 20 | 10 | 0 | 0 | 7 | 37 |
-| date-picker | 19 | 7 | 0 | 0 | 1 | 27 |
-| calendar | 33 | 12 | 1 | 0 | 6 | 52 |
+| date-input | 27 | 10 | 0 | 0 | 0 | 37 |
+| date-picker | 20 | 7 | 0 | 0 | 0 | 27 |
+| calendar | 39 | 12 | 1 | 0 | 0 | 52 |
 | scroll-picker | 16 | 0 | 0 | 0 | 0 | 16 |
 | reset-disabled | 3 | 0 | 0 | 0 | 0 | 3 |
 | controlled-reset | 12 | 0 | 0 | 0 | 0 | 12 |
-| component-validity | 0 | 0 | 0 | 0 | 6 | 6 |
-| is-composing | 0 | 0 | 1 | 0 | 2 | 3 |
-| caret-composition | 0 | 0 | 0 | 0 | 1 | 1 |
+| component-validity | 6 | 0 | 0 | 0 | 0 | 6 |
+| is-composing | 2 | 0 | 1 | 0 | 0 | 3 |
+| caret-composition | 1 | 0 | 0 | 0 | 0 | 1 |
 | input-history | 13 | 0 | 0 | 0 | 0 | 13 |
 | history | 6 | 0 | 1 | 0 | 0 | 7 |
 | history-live | 1 | 0 | 0 | 0 | 0 | 1 |
-| value-label-locale | 0 | 0 | 0 | 0 | 3 | 3 |
-| value-wrappers | 0 | 0 | 0 | 0 | 3 | 3 |
-| locale | 1 | 2 | 0 | 0 | 4 | 7 |
+| value-label-locale | 3 | 0 | 0 | 0 | 0 | 3 |
+| value-wrappers | 3 | 0 | 0 | 0 | 0 | 3 |
+| locale | 5 | 2 | 0 | 0 | 0 | 7 |
 
 Verification: `dart test` in ui_sdk_core passes (1932 passed, 21 skipped; the skips are the recorded GAPs). `dart analyze` in ui_sdk_core reports one warning, in image_cropper.dart, which is not a forms file. `dart analyze` in ui_sdk_jaspr reports no issues. `flutter test` in ui_sdk_flutter: 499 passed, 1 failed. The failure is button_test.dart 'a scoped agent awaits button actions and cannot press a pending button', which passes on 3 reruns of the file or the test alone. It is a full-run flake in a button/agent test, not a forms file.
 
@@ -99,13 +99,13 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| the default of a number/text input reads back as the browser keeps it (2 cases) | GAP-RENDERER | The browser's sanitizing of a default (number 'abc' -> '', newline stripped) is not read back into the controller; no Jaspr test |
+| the default of a number/text input reads back as the browser keeps it (2 cases) | PORTED | ui_sdk_jaspr/test/text_gaps_browser_test.dart :: 'the default of a number input reads back as the browser keeps it', 'the default of a text input reads back as the browser keeps it' (Jaspr `readBackDefault` on bind, for the input primitive and SdkInput) |
 
 ### text-field-stopped-input
 
 | case | class | citation / reason |
 |---|---|---|
-| an edit whose input event a listener stops is read later, still as a program's | GAP-RENDERER | Upstream textFieldAdapter's user/program edit attribution; no Jaspr counterpart test |
+| an edit whose input event a listener stops is read later, still as a program's | PORTED | ui_sdk_jaspr/test/text_gaps_browser_test.dart (new Jaspr `TextFieldAdapter`, a port of textFieldAdapter; `trusted:` stands in for trustSent) |
 
 ### text-fields
 
@@ -129,11 +129,11 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | submitShortcut: without it, Enter starts a new line and nothing submits | PORTED | test/upstream/textarea_test.dart |
 | submitShortcut: with enter, Enter submits the form and Shift+Enter starts a new line | PORTED | test/upstream/textarea_test.dart; Jaspr 'textarea ignores IME and Shift+Enter and submits its owner form' |
 | submitShortcut: with mod+enter, Ctrl+Enter submits and Enter starts a new line | PORTED | test/upstream/textarea_test.dart |
-| submitShortcut: with mod+enter on Apple platforms, Command+Enter submits | GAP-RENDERER | Jaspr text_input.dart maps metaKey on Apple platforms, but no browser test checks it |
+| submitShortcut: with mod+enter on Apple platforms, Command+Enter submits | PORTED | ui_sdk_jaspr/test/text_gaps_browser_test.dart (navigator.platform stubbed to MacIntel) |
 | submitShortcut: onSubmit gets the value and the key press instead of the form submitting | PORTED | test/upstream/textarea_test.dart (Dart onSubmit gets the value only, no event) |
-| submitShortcut: outside a form and without onSubmit, the shortcut leaves Enter to add a line | GAP-RENDERER | Jaspr text_input.dart returns early without a form owner; no browser test |
+| submitShortcut: outside a form and without onSubmit, the shortcut leaves Enter to add a line | PORTED | ui_sdk_jaspr/test/text_gaps_browser_test.dart |
 | submitShortcut: outside a form, onSubmit still runs on the shortcut | PORTED | test/upstream/textarea_test.dart |
-| submitShortcut: nothing submits while an input method composes | PORTED | test/upstream/textarea_test.dart (isComposing). Safari's keyCode 229 is GAP-RENDERER: Jaspr reads only isComposing |
+| submitShortcut: nothing submits while an input method composes | PORTED | test/upstream/textarea_test.dart (isComposing). Safari's keyCode 229 Enter: Jaspr isComposingKey, ui_sdk_jaspr/test/text_gaps_browser_test.dart |
 | submitShortcut: setting it after binding takes effect on the next key press | PORTED | test/upstream/textarea_test.dart |
 
 ### password-input
@@ -227,10 +227,10 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| a caret inside the code selects the character after it | GAP-RENDERER | upstream slotSelection maps a native collapsed caret to a slot; Dart OtpController.select keeps a collapsed caret and no Jaspr browser test checks the mapping |
+| a caret inside the code selects the character after it | PORTED | test/upstream/otp_input_test.dart (`otpSlotSelection`, `OtpController.selectNative`); ui_sdk_jaspr/test/otp_gaps_browser_test.dart (Jaspr maps the native caret on selectionchange) |
 | ArrowLeft from a selected slot selects the one before it | PORTED | test/upstream/otp_input_test.dart (through OtpController.key) |
 | ArrowLeft from the empty slot at the end selects the last character | PORTED | test/upstream/otp_input_test.dart (through OtpController.key) |
-| a caret at the end of a full code selects its last character | GAP-RENDERER | same native-caret mapping as above (focus onto the last character is covered by 'focus goes after the code...') |
+| a caret at the end of a full code selects its last character | PORTED | test/upstream/otp_input_test.dart; ui_sdk_jaspr/test/otp_gaps_browser_test.dart |
 | a controller hands its event to onValueChange | PORTED | up/otp_input_test: `ValueChange.event` carries the event a caller hands to `setValue(..., event:)` (`withChangeEvent`) |
 | accepts characters by preset | PORTED | test/upstream/otp_input_test.dart |
 | tests each character against a custom expression, whatever its flags | PORTED | test/upstream/otp_input_test.dart |
@@ -301,7 +301,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| an error that appears or changes later is announced, one from the first render or a submit isn't | GAP-RENDERER | no announcer for field errors in Jaspr field.dart (or Flutter); upstream announces later error text through setAnnouncer |
+| an error that appears or changes later is announced, one from the first render or a submit isn't | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart (SdkField announces an error element's later text through the shared announcer; quiet during the first render and after an invalid event) |
 | the browser's validation shows once a submit finds the control invalid | PORTED | test/upstream/field_test.dart |
 | edits refresh what shows, and a reset hides it again | PORTED | test/upstream/field_test.dart |
 | an error in the page replaces the browser's message, and the control takes focus | PORTED | test/upstream/field_test.dart |
@@ -318,8 +318,8 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | case | class | citation / reason |
 |---|---|---|
 | the control the field named follows the field's new name | PORTED | test/upstream/field_control_name_test.dart (control slot's name follows updateOptions) |
-| a new control that names itself what the field named the old one keeps its own name | GAP-RENDERER | replacing the native control element under a field: Jaspr field.dart writes name from the field; no browser test |
-| a new control without a name takes the field's | GAP-RENDERER | same |
+| a new control that names itself what the field named the old one keeps its own name | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: field control name (the primitive field without a control part names the control it finds, tracking the name it gave) |
+| a new control without a name takes the field's | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: field control name |
 
 ### fieldset
 
@@ -332,7 +332,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | case | class | citation / reason |
 |---|---|---|
 | a button rendered as a span runs no action while its fieldset is disabled, and runs it once enabled | COVERED | ui_sdk_jaspr/test/avatar_button_primitive_browser_test.dart 'an authored button holds its action and follows its field set'; button_browser_test 'fieldset inherits except its first legend...' |
-| a button moved out of a disabled fieldset is enabled without binding again | GAP-RENDERER | moving between fieldsets is tested for Toggle Group (toolbar_browser_test 'moving a mounted Toggle Group between fieldsets releases the old ancestry') but not for a button |
+| a button moved out of a disabled fieldset is enabled without binding again | PORTED | ui_sdk_jaspr/test/fieldset_gaps_browser_test.dart (SdkButton rendered as a span) |
 | an agent can't change a toggle group inside a disabled fieldset | COVERED | ui_sdk_flutter/test/toggle_group_test.dart 'fieldset blocks Toggle Group controller and observed presses until release' (registry snapshot has no actions) |
 | an agent can't change a toggle group inside a disabled toolbar | PORTED | test/upstream/fieldset_test.dart (`ToolbarController.disables`: a disabled toolbar disables the toggle groups it lays out) |
 
@@ -380,9 +380,9 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | case | class | citation / reason |
 |---|---|---|
 | a label renders an id, which a control it names points at | PORTED | test/upstream/label_test.dart |
-| a native label around a group names it, and leaves a native control to the browser | GAP-RENDERER | Jaspr SdkLabel names a control by controlId; a wrapping native label naming a role=radiogroup child is not implemented/tested |
+| a native label around a group names it, and leaves a native control to the browser | PORTED | ui_sdk_jaspr/test/label_gaps_browser_test.dart |
 | a label stops naming a control its author names, or that stops being the one it's for | COVERED | ui_sdk_jaspr/test/label_browser_test.dart 'external labels follow a replaced control, respect explicit names and activate once' |
-| a label names its control again once the control's id or role comes back | GAP-RENDERER | the replaced-control half is in the same Jaspr test; dropping and restoring role is untested |
+| a label names its control again once the control's id or role comes back | PORTED | ui_sdk_jaspr/test/label_gaps_browser_test.dart |
 
 ### labels-locale
 
@@ -394,7 +394,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| focus goes to the first enabled checkbox in the document, not the first to join | GAP-RENDERER | test/upstream/checkbox_test.dart ports the skip-a-disabled-one half; core uses join order and leaves document order to the renderer's focus handler, which no browser test checks |
+| focus goes to the first enabled checkbox in the document, not the first to join | PORTED | ui_sdk_jaspr/test/checkbox_gaps_browser_test.dart (core `CheckboxGroupApi.bindMemberOrder`; Jaspr orders the bound checkboxes by document position) |
 | logs under its own name, not a checkbox's | N/A | console debug logging |
 | a child's press reaches its own callback after the group's | PORTED | test/upstream/checkbox_test.dart |
 | a required group counts only the checked checkboxes that submit, not disabled or missing ones | PORTED | test/upstream/checkbox_test.dart |
@@ -610,18 +610,18 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a controlled key step fits the gamut and commits its color before the owner renders | PORTED | up/color_picker_test: `commit` fits a color outside the gamut and commits the fitted color |
 | a controlled picker commits a key, a swatch and typed text before its owner renders | PORTED | up/color_picker_test |
 | sliders step by one, by ten with Shift, and jump to their ends | PORTED | test/upstream/color_picker_test.dart |
-| a slider's track draws its channel, and alpha keeps its transparency | GAP-RENDERER | track gradients are drawn by the renderers; no test |
+| a slider's track draws its channel, and alpha keeps its transparency | PORTED | test/upstream/color_picker_test.dart (`ColorPickerController.channelGradient`); ui_sdk_jaspr/test/color_picker_gaps_browser_test.dart (`--color-slider-background` on each channel slider) |
 | in OKLCH, the value stays inside the gamut and the color moves there once a key commits | PORTED | up/color_picker_test |
 | in OKLCH, the hue slider edits the hue | PORTED | test/upstream/color_picker_test.dart: `gamut: null`; the swatch slot's `label` is `describeColor` of the shown color, as its aria-label |
 | with no gamut, the value is any color | PORTED | test/upstream/color_picker_test.dart: `gamut: null` maps nothing, so the area's End reaches chroma 0.4 |
 | the input reads a color on commit, and text that isn't one goes back | PORTED | test/upstream/color_picker_test.dart |
 | a channel input edits one channel in its own units | COVERED | ui_sdk_core/test/color_picker_primitive_test.dart 'a color picker drags, steps, types and picks swatches' |
 | a swatch is selected by the color it shows, whatever it's written in | PORTED | test/upstream/color_picker_test.dart |
-| a swatch writes its color variable only when the value is a color | GAP-RENDERER | CSS variable style is Jaspr renderer output; untested |
+| a swatch writes its color variable only when the value is a color | PORTED | ui_sdk_jaspr/test/color_picker_gaps_browser_test.dart |
 | a swatch outside the gamut is selected once chosen | PORTED | up/color_picker_test: swatches compare in the gamut, as upstream |
 | a canceled change leaves the value and the parts as they were | PORTED | test/upstream/color_picker_test.dart |
 | disabled and read-only pickers don't change | PORTED | test/upstream/color_picker_test.dart |
-| a drag on the area or a slider stops once the picker turns read-only | GAP-RENDERER | pointer drag is renderer work; core drag() honors _locked but no test |
+| a drag on the area or a slider stops once the picker turns read-only | PORTED | ui_sdk_jaspr/test/color_picker_gaps_browser_test.dart (a Dart controller's readOnly is fixed, so the picker turns read-only by taking a read-only controller; the drag ends and commits once with the old one) |
 
 ### file-input
 
@@ -664,10 +664,10 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | maxFiles of 0 rejects every file, for a list that's full | PORTED | test/upstream/files_test.dart |
 | maxFiles of 0 rejects every file without multiple too | PORTED | test/upstream/files_test.dart |
 | drag status: rejects a type accept rules out, or too many items | PORTED | test/upstream/files_test.dart |
-| reads every batch of a folder, not just the first | GAP-RENDERER | Jaspr file_input.dart reads directory entries in batches; no browser test |
-| walks nested folders and remembers each file's path | GAP-RENDERER | same (Flutter's directory walking is covered by file_input_directory_test on Android/browser, not this DOM entry API) |
-| stops at the limit and skips system files | GAP-RENDERER | Jaspr file_input.dart skips .DS_Store/Thumbs.db; untested |
-| a folder that fails to read keeps what was read | GAP-RENDERER | untested in Jaspr |
+| reads every batch of a folder, not just the first | PORTED | ui_sdk_jaspr/test/files_gaps_browser_test.dart (`readDroppedEntries`) |
+| walks nested folders and remembers each file's path | PORTED | ui_sdk_jaspr/test/files_gaps_browser_test.dart |
+| stops at the limit and skips system files | PORTED | ui_sdk_jaspr/test/files_gaps_browser_test.dart |
+| a folder that fails to read keeps what was read | PORTED | ui_sdk_jaspr/test/files_gaps_browser_test.dart (each entry's failure is caught, as upstream; `onError` hears it) |
 | formats file sizes in the locale | PORTED | test/upstream/files_test.dart |
 | a size that rounds up to 1000 of a unit reads as the next unit | PORTED | test/upstream/files_test.dart |
 
@@ -741,29 +741,29 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | typing fills a segment and moves on once it's done | COVERED | ui_sdk_core/test/date_input_primitive_test.dart 'a date input edits, steps and moves between segments' |
 | a separator moves on from a segment with a digit in it | PORTED | test/upstream/date_input_test.dart (`DateInputController.separatorTyped` through the primitive); ui_sdk_flutter/test/date_input_test.dart; the Jaspr segment input uses it too |
 | arrow keys step the segment, and left and right move between segments | COVERED | ui_sdk_core/test/date_input_primitive_test.dart 'a date input edits, steps and moves between segments' |
-| left and right follow the page's direction | GAP-RENDERER | RTL direction is resolved by the renderer |
+| left and right follow the page's direction | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart (Jaspr SdkDateInput reads the segment's computed direction) |
 | Backspace empties a segment, then moves back, and the value goes | COVERED | ui_sdk_core/test/date_input_test.dart 'month edits clamp leap days and empty segments clear the ISO value' |
-| Backspace works from the key alone, as WebKit sends no beforeinput on an empty segment | GAP-RENDERER | WebKit beforeinput quirk is Jaspr DOM work |
+| Backspace works from the key alone, as WebKit sends no beforeinput on an empty segment | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart (SdkDateInput handles Backspace/Delete on keydown: empties the segment, then moves back) |
 | a partly filled date is a bad input until it's whole | PORTED | test/upstream/date_input_test.dart |
 | a value outside the bounds or on an unavailable date is invalid | PORTED | test/upstream/date_input_test.dart |
 | a controlled value that's turned down puts the segments back | COVERED | ui_sdk_core/test/date_input_test.dart 'edits can be vetoed without changing the segment buffer' |
 | a canceled change keeps the value | COVERED | ui_sdk_core/test/date_input_test.dart 'edits can be vetoed without changing the segment buffer' |
 | a date and time adds hour, minute and AM/PM | PORTED | test/upstream/date_input_test.dart |
-| the page's language orders the segments | GAP-RENDERER | page language is read by the renderer; Flutter covered by date_picker_test 'inherited language updates the editor and keeps unfinished typing' |
+| the page's language orders the segments | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart (new `DateInputApi.inheritLocale`, called by the Jaspr primitive binding with the page language); Flutter covered by date_picker_test 'inherited language updates the editor and keeps unfinished typing' |
 | pasting a whole date sets it | PORTED | test/upstream/date_input_test.dart |
 | pasting a date in the locale's order sets it | PORTED | test/upstream/date_input_test.dart |
 | February 29 stays while its leap year is typed | PORTED | test/upstream/date_input_test.dart |
-| an input outside its form still stops that form submitting | GAP-RENDERER | native form association (Jaspr) |
+| an input outside its form still stops that form submitting | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart |
 | a form reset goes back to the default value | COVERED | ui_sdk_core/test/upstream/controlled_reset_test.dart / reset_disabled_test.dart (date input reset) |
 | shows hours and minutes on the locale's clock | PORTED | test/upstream/date_input_test.dart |
 | P chooses PM and A chooses AM where both local names start with P | PORTED | test/upstream/date_input_test.dart |
 | typing a time on a 24 hour clock | COVERED | ui_sdk_core/test/date_input_primitive_test.dart 'a time input edits hours and minutes; agents set and clear' |
-| Enter keeps a digit still waiting for the next, before the form submits | GAP-RENDERER | Enter/submit ordering is renderer key handling |
+| Enter keeps a digit still waiting for the next, before the form submits | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart (Dart applies a typed digit at once, so the value is 09:04 before Enter; the test checks Enter then submits 09:04 through the new segment submit) |
 | arrow keys wrap minutes without moving the hour | COVERED | ui_sdk_core/test/date_input_test.dart 'time and date-time support independent stepping and date-only bounds' |
 | an empty segment starts at its first value on ArrowUp and its last on ArrowDown | PORTED | test/upstream/date_input_test.dart |
 | a time after max is invalid | PORTED | test/upstream/date_input_test.dart |
-| submits a form inside a shadow root | GAP-RENDERER | shadow DOM form submission (Jaspr) |
-| leaves a form with an image button to the browser | GAP-RENDERER | native implicit submission (Jaspr) |
+| submits a form inside a shadow root | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart (new ui_sdk_jaspr lib/src/segment_submit.dart `bindSegmentSubmit`, bound to SdkDateInput's segments) |
+| leaves a form with an image button to the browser | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart |
 
 ### date-picker
 
@@ -795,7 +795,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a controller can't change a disabled or read-only picker, but the browser's restore can | PORTED | test/upstream/date-picker_test.dart |
 | a form reset puts the default value back | PORTED | test/upstream/date-picker_test.dart |
 | a disabled fieldset disables it | PORTED | test/upstream/date-picker_test.dart |
-| a field a framework rendered before its root read the page's language keeps its date | GAP-RENDERER | SSR/hydration language ordering (Jaspr) |
+| a field a framework rendered before its root read the page's language keeps its date | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart |
 
 ### calendar
 
@@ -811,10 +811,10 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | the heading's state has the first month shown, to format it yourself | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | the page's language sets the names and the first day of the week | COVERED | ui_sdk_flutter/test/calendar_test.dart 'standalone calendar adopts the locale of its widget tree' |
 | the tab stop starts on the selection, else today, else the first date that can be picked | COVERED | ui_sdk_core/test/date_picker_test.dart 'reopening returns to the selection, today or the first available default-month day' |
-| server markup has one tab stop and no today, which waits for the client | GAP-RENDERER | SSR markup (Jaspr) |
+| server markup has one tab stop and no today, which waits for the client | PORTED | ui_sdk_jaspr/test/calendar_gaps_server_test.dart (new `CalendarController.todayFromClock` / `serverTabStop`; SdkCalendar server markup leaves a clock today to the client) |
 | arrow keys move by day and week, into the next month as it renders | COVERED | ui_sdk_flutter/test/calendar_test.dart 'keyboard focus follows a day across month boundaries' |
 | Page Up and Down turn months, with Shift years, and Home and End go to the week's ends | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
-| Left and Right swap in a right-to-left page | GAP-RENDERER | RTL direction is resolved by the renderer |
+| Left and Right swap in a right-to-left page | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart |
 | keys stop at min and max, and so do Previous and Next | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | Previous and Next turn the month and keep the tab stop in the grid | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | a press or Enter selects one date | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
@@ -830,10 +830,10 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | pressing another month's day before a min in the middle of that month keeps the month | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | pressing another month's unavailable day within min and max still shows its month, picking nothing | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | a press whose focus change is canceled asks once, as a press | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
-| a Safari press focuses the day it clicks | GAP-RENDERER | Safari focus quirk (Jaspr) |
-| a Safari press on a day a refused press left focuses it once focus is allowed | GAP-RENDERER | Safari focus quirk (Jaspr) |
-| a refused press released off its day doesn't keep a later click from focusing it | GAP-RENDERER | DOM pointer/click sequencing (Jaspr) |
-| a refused press that never clicks, like a right-button one, doesn't keep a later click from focusing its day | GAP-RENDERER | DOM pointer/click sequencing (Jaspr) |
+| a Safari press focuses the day it clicks | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart |
+| a Safari press on a day a refused press left focuses it once focus is allowed | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart |
+| a refused press released off its day doesn't keep a later click from focusing it | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart |
+| a refused press that never clicks, like a right-button one, doesn't keep a later click from focusing its day | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart |
 | a %s press on a day before min or after max leaves focus where it was | COVERED | ui_sdk_flutter/test/calendar_test.dart 'a tap on an out-of-bounds date leaves arrow navigation on the active day' |
 | an unavailable day still takes focus from a press | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | canceling an anchor change keeps a range's start as it was | COVERED | ui_sdk_core/test/calendar_test.dart 'vetoing echoed month and range changes preserves focus and anchor' |
@@ -904,26 +904,26 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| a component's message blocks the input until it clears it | GAP-RENDERER | Jaspr date_input/date_picker/combobox call setCustomValidity directly; no browser test, no shared setComponentValidity helper |
-| clearing puts back the message the app had set | GAP-RENDERER | Jaspr overwrites the app's custom validity message and clears it to '' instead of restoring it |
-| a message the app sets while the component holds one stays when the component clears | GAP-RENDERER | same: Jaspr clears to '' and drops the app's message |
-| fields hear each change, and nothing when the message stays the same | GAP-RENDERER | no onValidityChange broadcast in Jaspr |
-| clearing while the input is disabled leaves it valid once enabled | GAP-RENDERER | untested in Jaspr |
-| a message the app had set comes back when the component clears while disabled | GAP-RENDERER | same as 'clearing puts back the message' |
+| a component's message blocks the input until it clears it | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: component validity (new lib/src/component_validity.dart setComponentValidity, used by date_input and date_picker) |
+| clearing puts back the message the app had set | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: component validity |
+| a message the app sets while the component holds one stays when the component clears | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: component validity |
+| fields hear each change, and nothing when the message stays the same | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: component validity (onValidityChange; SdkField re-reads its control on it) |
+| clearing while the input is disabled leaves it valid once enabled | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: component validity |
+| a message the app had set comes back when the component clears while disabled | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: component validity |
 
 ### is-composing
 
 | case | class | citation / reason |
 |---|---|---|
-| an Enter during composition, and Safari's last one, belong to the input method | GAP-RENDERER | isComposing is honored by Jaspr; Safari's keyCode 229 Enter is not treated as composing anywhere |
+| an Enter during composition, and Safari's last one, belong to the input method | PORTED | ui_sdk_jaspr/test/text_gaps_browser_test.dart (`isComposingKey`; the textarea submit shortcut now uses it, so Safari's keyCode 229 Enter submits nothing) |
 | reads React's events through nativeEvent | N/A | React synthetic events |
-| reads an input event for a half-typed word, from the DOM or React's onChange | GAP-RENDERER | Jaspr combobox has isComposingInput, but no browser test; React part N/A |
+| reads an input event for a half-typed word, from the DOM or React's onChange | PORTED | ui_sdk_jaspr/test/text_gaps_browser_test.dart (`isComposingInput`; the React onChange half has no Dart counterpart) |
 
 ### caret-composition
 
 | case | class | citation / reason |
 |---|---|---|
-| a committed composition reports the whole commit, as Chrome fires no input after it | GAP-RENDERER | Upstream textFieldAdapter change ranges; Jaspr handles compositionend (input_group_browser_test 'composition retains a vetoed draft...') but no test of the reported commit range |
+| a committed composition reports the whole commit, as Chrome fires no input after it | PORTED | ui_sdk_jaspr/test/text_gaps_browser_test.dart (`TextFieldAdapter`) |
 
 ### input-history
 
@@ -965,26 +965,26 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| a Select's value joins its labels like the server's until the trigger binds, then in Spanish | GAP-RENDERER | Jaspr tests assert only the English join ('Beta and 1 more'); joining in the page language after binding is untested |
-| a Combobox's value joins its labels like the server's until the input binds, then in Spanish | GAP-RENDERER | same (combobox_browser_test 'custom value content follows committed chips...' is English only) |
-| a Combobox whose input is in its popup joins them in Spanish once its trigger binds | GAP-RENDERER | same |
+| a Select's value joins its labels like the server's until the trigger binds, then in Spanish | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: on a Spanish page (SdkSelect joins in the page language after its first frame); server half in ui_sdk_jaspr/test/forms_gaps_server_test.dart |
+| a Combobox's value joins its labels like the server's until the input binds, then in Spanish | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: on a Spanish page (ComboboxController.setValueLocale, set by Jaspr once the input binds) |
+| a Combobox whose input is in its popup joins them in Spanish once its trigger binds | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: on a Spanish page |
 
 ### value-wrappers
 
 | case | class | citation / reason |
 |---|---|---|
-| a value wrapper added after binding stays through unbinding and binding again | GAP-RENDERER | Jaspr text_value_writes.dart wraps the value property; no browser test of layered wrappers |
-| binding again wraps anew once a later layer took its wrapper off with ours | GAP-RENDERER | same |
-| unbinding with nothing wrapped after puts the element's own value back | GAP-RENDERER | same |
+| a value wrapper added after binding stays through unbinding and binding again | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: value wrappers (watchTextWrites) |
+| binding again wraps anew once a later layer took its wrapper off with ours | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: value wrappers |
+| unbinding with nothing wrapped after puts the element's own value back | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: value wrappers |
 
 ### locale
 
 | case | class | citation / reason |
 |---|---|---|
-| keeps a tag Intl accepts, canonicalized | GAP-RENDERER | Jaspr dom_tree.dart pageLocale canonicalizes through Intl.getCanonicalLocales; no browser test for 'EN-us' |
+| keeps a tag Intl accepts, canonicalized | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: locale tags (toLocale extracted in dom_tree.dart) |
 | reads POSIX tags, with their encoding and modifier dropped | COVERED | ui_sdk_jaspr/test/number_stepper_browser_test.dart 'the nearest page language controls display and parsing...' (lang de_DE.UTF-8); also calendar/date_picker/gauge browser tests |
-| gives undefined for a tag Intl rejects, or none | GAP-RENDERER | pageLocale returns null on a rejected tag; untested |
+| gives undefined for a tag Intl rejects, or none | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: locale tags |
 | a page with a POSIX lang formats numbers without throwing | COVERED | ui_sdk_jaspr/test/number_stepper_browser_test.dart (same test) |
-| falls back to the user's language when the page's is unusable | GAP-RENDERER | pageLocale falls back to navigator.languages; untested |
-| is undefined on the server | GAP-RENDERER | server render path has no page locale; no Jaspr server test asserts it |
+| falls back to the user's language when the page's is unusable | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart :: locale tags (pageLocale and userLocale) |
+| is undefined on the server | PORTED | ui_sdk_jaspr/test/forms_gaps_server_test.dart (userLocale and toLocale are null off the web) |
 | Slider and Number Input render the same on a German server as on an American one | PORTED | test/upstream/locale_test.dart (two tests: number input, slider) after the slider 'en' fallback fix |

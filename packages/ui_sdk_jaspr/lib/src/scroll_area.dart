@@ -1,4 +1,6 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -43,13 +45,33 @@ class _Area extends State<SdkScrollArea> {
 
   bool get rtl => web.window.getComputedStyle(view!).direction == 'rtl';
   int? pointer;
+  String? pointerKind;
   double origin = 0, start = 0;
   bool thumbDrag = false;
-  void Function()? stopRepeat;
+  void Function()? stopRepeat, stopEscape;
   void stopPress() {
     stopRepeat?.call();
     stopRepeat = null;
+    stopEscape?.call();
+    stopEscape = null;
     pointer = null;
+  }
+
+  // Escape mid thumb drag puts the content back where the drag began.
+  void cancelOnEscape(ScrollAreaAxis axis, double from) {
+    stopEscape?.call();
+    final listener = ((web.KeyboardEvent k) {
+      if (!isKeyEvent(k)) return;
+      if (k.key != 'Escape' || pointer == null) return;
+      k.preventDefault();
+      k.stopPropagation();
+      stopPress();
+      c.drag(null);
+      c.scrollTo(axis, from);
+    }).toJS;
+    web.document.addEventListener('keydown', listener, true.toJS);
+    stopEscape = () =>
+        web.document.removeEventListener('keydown', listener, true.toJS);
   }
 
   void move(ScrollAreaAxis axis, double offset) {
@@ -223,13 +245,26 @@ class _Area extends State<SdkScrollArea> {
         if (visible) 'data-visible': '',
         if (c.dragging == a) 'data-dragging': '',
         'style':
-            '--scroll-area-thumb-${y ? 'height' : 'width'}:${t.size}px;--scroll-area-thumb-offset:${!y && kIsWeb && view != null && rtl ? -t.offset : t.offset}px;position:absolute;touch-action:none;user-select:none;${y ? 'top:0;bottom:${cut}px;inset-inline-end:0;width:${size}px' : 'bottom:0;inset-inline-start:0;inset-inline-end:${cut}px;height:${size}px'};${visible ? '' : 'opacity:0;pointer-events:none'}',
+            '--scroll-area-thumb-${y ? 'height' : 'width'}:${t.size}px;--scroll-area-thumb-offset:${!y && kIsWeb && view != null && rtl ? -t.offset : t.offset}px;position:absolute;touch-action:none;user-select:none;${y ? 'top:0;bottom:var(--scroll-area-corner-height,0px);inset-inline-end:0;width:${size}px' : 'bottom:0;inset-inline-start:0;inset-inline-end:var(--scroll-area-corner-width,0px);height:${size}px'};${!m.overflows && c.type != ScrollAreaType.always
+                ? 'display:none'
+                : visible
+                ? ''
+                : 'opacity:0;pointer-events:none'}',
       },
       events: {
         'pointerdown': (event) {
           final e = event as web.PointerEvent;
-          if (pointer != null || e.button != 0 || !m.overflows) return;
+          if (e.button != 0 || !m.overflows) return;
+          if (pointer != null) {
+            // A new press of the same kind ends a drag that missed its
+            // release, leaving the content where it went. Another kind, or a
+            // second finger, leaves the drag alone.
+            if (e.pointerType != pointerKind || !e.isPrimary) return;
+            stopPress();
+            c.drag(null);
+          }
           pointer = e.pointerId;
+          pointerKind = e.pointerType;
           origin = at(e);
           start = m.before;
           thumbDrag =
@@ -238,17 +273,20 @@ class _Area extends State<SdkScrollArea> {
               ) !=
               null;
           try {
-            (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
+            capturePointer((e.currentTarget as web.Element), e.pointerId);
           } catch (_) {
             // Synthetic events do not have a native pointer to capture.
           }
           e.preventDefault();
           c.drag(a);
+          if (thumbDrag) cancelOnEscape(a, start);
           if (!thumbDrag) {
             if (e.shiftKey) {
+              final before = m.before;
               c.scrollTo(a, m.atPoint(origin, length));
               thumbDrag = true;
               start = m.atPoint(origin, length);
+              cancelOnEscape(a, before);
             } else {
               final direction = m.pageDirection(origin, length);
               if (y && direction < 0) c.releaseEnd();
@@ -278,13 +316,7 @@ class _Area extends State<SdkScrollArea> {
           final e = event as web.WheelEvent;
           if (e.ctrlKey) return;
           final delta = y ? e.deltaY : (e.deltaX != 0 ? e.deltaX : e.deltaY);
-          final amount =
-              delta *
-              (e.deltaMode == 1
-                  ? 16
-                  : e.deltaMode == 2
-                  ? m.viewport
-                  : 1);
+          final amount = wheelPixels(delta, e.deltaMode, 16, m.viewport);
           if (amount != 0 &&
               ((amount < 0 && m.before > 0) || (amount > 0 && m.after > 0))) {
             e.preventDefault();
@@ -354,13 +386,15 @@ class _Area extends State<SdkScrollArea> {
                 c.releaseEnd();
             },
             'keydown': (event) {
+              // A keydown with no key, like the one autofill sends, isn't a key.
+              if (!isKeyEvent(event)) return;
               final e = event as web.KeyboardEvent;
-              if ((e.target as web.Element).closest(
-                        'input,textarea,[contenteditable="true"]',
-                      ) ==
-                      null &&
-                  (['ArrowUp', 'PageUp', 'Home'].contains(e.key) ||
-                      e.key == ' ' && e.shiftKey))
+              final editing =
+                  (e.target as web.Element).closest(
+                    'input,textarea,[contenteditable="true"]',
+                  ) !=
+                  null;
+              if (scrollsTowardStart(e.key, e.shiftKey, editing))
                 c.releaseEnd();
             },
           },

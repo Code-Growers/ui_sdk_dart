@@ -1,6 +1,9 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'client_render.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'virtual_list.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -45,9 +48,9 @@ class _WaterfallState extends State<SdkWaterfall> {
     if (kIsWeb)
       context.binding.addPostFrameCallback(() {
         if (mounted && c.active != null)
-          (web.document.getElementById(id(c.active!, c.column))
-                  as web.HTMLElement?)
-              ?.focus();
+          (web.document.getElementById(
+            id(c.active!, c.column),
+          ) as web.HTMLElement?)?.focus();
       });
   }
 
@@ -115,6 +118,8 @@ class _WaterfallState extends State<SdkWaterfall> {
           c.setValue(v, reason: TreeReason.itemPress);
         },
         'keydown': (event) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(event)) return;
           final e = event as web.KeyboardEvent,
               target = e.target as web.Element;
           if (e.defaultPrevented ||

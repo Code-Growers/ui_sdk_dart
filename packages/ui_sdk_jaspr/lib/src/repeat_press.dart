@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
@@ -9,7 +11,8 @@ import 'input_source.dart';
 /// Owns the document listeners for a button's active pointer press, even if a
 /// release occurs outside the button or the button reaches a disabled bound.
 class RepeatButtonPointer {
-  void Function()? _unbind;
+  void Function()? _unbind, _stale;
+  web.PointerEvent? _down;
   final _click = DragClickGuard();
 
   void start(
@@ -19,6 +22,18 @@ class RepeatButtonPointer {
     required void Function() end,
     void Function()? mouseFocus,
   }) {
+    // A new primary press of the same kind ends a press that missed its
+    // release, and commits it, before the new one starts.
+    final previous = _down;
+    if (_unbind != null &&
+        previous != null &&
+        !down.defaultPrevented &&
+        down.button == 0 &&
+        down.isPrimary &&
+        down.pointerType == previous.pointerType &&
+        down.pointerId != previous.pointerId) {
+      _stale?.call();
+    }
     if (_unbind != null ||
         down.defaultPrevented ||
         down.button != 0 ||
@@ -42,6 +57,8 @@ class RepeatButtonPointer {
     late final JSFunction move, release, key, blur, menu;
     void detach() {
       _unbind = null;
+      _stale = null;
+      _down = null;
       doc.removeEventListener('pointermove', move);
       doc.removeEventListener('pointerup', release);
       doc.removeEventListener('pointercancel', release);
@@ -89,6 +106,7 @@ class RepeatButtonPointer {
         finish(event, event.type == 'pointercancel');
     }).toJS;
     key = ((web.KeyboardEvent event) {
+      if (!isKeyEvent(event)) return;
       if (event.key != 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
@@ -100,6 +118,14 @@ class RepeatButtonPointer {
       detach();
       press.end(cancelled: true);
     };
+    _stale = () {
+      detach();
+      InputSource.run(down, () {
+        press.end(cancelled: true);
+        end();
+      });
+    };
+    _down = down;
     doc.addEventListener('pointermove', move);
     doc.addEventListener('pointerup', release);
     doc.addEventListener('pointercancel', release);

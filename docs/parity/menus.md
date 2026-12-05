@@ -45,19 +45,19 @@ Key: COVERED = an existing Dart test checks it. PORTED = new Dart VM test. N/A =
 | keeps the highlight on its trigger | PORTED | upstream/menu_lifecycle_test.dart: `SdkMenuController.onSubmenuClose` (and `SdkMenuOptions.declarative(onSubmenuClose:)`) can cancel a submenu closing for a sibling (`submenuSwitch`) or its parent (`parentClose`) |
 | keeps the pointer resting on another item from moving the highlight | PORTED | upstream/menu_lifecycle_test.dart: `SdkMenuController.onSubmenuClose` (and `SdkMenuOptions.declarative(onSubmenuClose:)`) can cancel a submenu closing for a sibling (`submenuSwitch`) or its parent (`parentClose`) |
 | keeps its parent open | PORTED | upstream/menu_lifecycle_test.dart: `SdkMenuController.onSubmenuClose` (and `SdkMenuOptions.declarative(onSubmenuClose:)`) can cancel a submenu closing for a sibling (`submenuSwitch`) or its parent (`parentClose`) |
-| returns focus to its trigger when the submenu renders elsewhere | GAP-RENDERER | No browser or widget test closes the root while focus is in a submenu and checks that focus returns to the trigger. |
+| returns focus to its trigger when the submenu renders elsewhere | PORTED | jaspr menu_gaps_browser_test (same name): the submenu panel is portalled out of the menu root, focus sits on its item, `setOpen(false)` returns focus to the trigger |
 | keeps another menu from opening | COVERED | core menu_test 'menubar does not open a second menu when the first vetoes or awaits its owner' |
 | keeps focus off a disabled trigger an arrow key moves to | PORTED | menu_lifecycle_test.dart |
-| returns focus to its trigger | GAP-RENDERER | Same as the case above (portalled submenu, root closed). |
+| returns focus to its trigger | PORTED | jaspr menu_gaps_browser_test (same name): trigger focused, menu and submenu opened by press, root closed with focus in the submenu |
 | returns focus to its trigger after an item runs | COVERED | jaspr menu_browser_test 'a detached menu anchor takes over payload and receives focus after selection' (an item in a submenu runs, and focus returns to the trigger) |
 | leaves its parent, so a menu reopened many times keeps no old submenus | N/A | Dart has no separately created or destroyed submenu instances that register with a parent. |
 
 ### menu-long-press.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
-| a long press on a context area opens the menu by touch | GAP-RENDERER | Jaspr context triggers listen only to `contextmenu` (iOS Safari never fires it for a long press). Flutter uses only `onSecondaryTapDown`. Neither has a 500 ms touch long-press. |
-| a finger that moves off to scroll doesn't open the menu | GAP-RENDERER | Same: no long-press handling to cancel. |
-| a mouse press held on a context area leaves it to right-click | GAP-RENDERER | Same, and untested. |
+| a long press on a context area opens the menu by touch | PORTED | jaspr menu_gaps_browser_test (same name). lib: Jaspr `SdkMenu` context triggers bind `bindHold` (500 ms, touch only) and open at the press point |
+| a finger that moves off to scroll doesn't open the menu | PORTED | jaspr menu_gaps_browser_test (same name): a move past the hold tolerance cancels it |
+| a mouse press held on a context area leaves it to right-click | PORTED | jaspr menu_gaps_browser_test (same name) |
 
 ### menu-pending.test.ts
 All 6 cases PORTED in menu_pending_test.dart: stays pending, and the menu open, until it resolves · a rejection keeps the menu open and puts the reason in the item's error · resolving after the menu closed and reopened leaves it open · a prevented onSelect keeps the menu open after it resolves · closes the menu at once, since the popup's open() isn't a wait · waits for both, and a late rejection keeps the menu open.
@@ -71,9 +71,9 @@ All 6 cases PORTED in menu_pending_test.dart: stays pending, and the menu open, 
 ### menu-trigger-element.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
-| a trigger rendered as a span is a button people can tab to | GAP-RENDERER | Jaspr menu triggers are always a native `<button>`. There is no way to render one as another element (role=button, tabindex=0, no type). |
-| a disabled trigger rendered as a span leaves the tab order | GAP-RENDERER | Same |
-| a native button and a link keep their own role and tab stop | GAP-RENDERER | There are no link triggers. The Jaspr root trigger always writes `tabindex` (`triggerTabIndex`), where upstream leaves a native button without one. |
+| a trigger rendered as a span is a button people can tab to | PORTED | jaspr menu_gaps_browser_test (same name). lib: `SdkMenuTrigger(tag:, href:)`: a non-button element gets role=button, tabindex 0, no type, and Enter/Space press it |
+| a disabled trigger rendered as a span leaves the tab order | PORTED | jaspr menu_gaps_browser_test (same name): aria-disabled, tabindex -1, no `disabled` |
+| a native button and a link keep their own role and tab stop | PORTED | jaspr menu_gaps_browser_test (same name). lib: the `SdkMenu` root trigger no longer writes `tabindex` when it is 0; `SdkMenuTrigger(tag: 'a', href:)` renders a link |
 
 ### menu-trigger-unmount.test.ts
 All 4 cases PORTED in menu_trigger_unmount_test.dart (closes when the trigger that opened it leaves · stays open when the trigger binds again, like under StrictMode · stays open when the trigger binds again a microtask later · stays open when another trigger leaves), after a menu.dart fix. **Caveat:** the behavior needs the new `key:` argument to `registerAgentTrigger`, and neither renderer passes it yet (see GAP list).
@@ -99,10 +99,10 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 ### menubar.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
-| the root is a horizontal menubar by default | GAP-RENDERER | Core root state (vertical/disabled/open) ported in upstream/menubar_test.dart. The Jaspr root renders role and aria-orientation but not data-orientation, data-disabled or data-open. Jaspr disabled triggers also lack data-disabled. No browser test covers the root attributes. |
+| the root is a horizontal menubar by default | PORTED | jaspr menu_gaps_browser_test (same name). lib: Jaspr menubar root renders data-orientation, data-disabled and data-open; disabled triggers render data-disabled |
 | a disabled menubar still renders one tab stop, on its first trigger | PORTED | upstream/menubar_test.dart. Fixed in menubar.dart: `active` was null when no trigger was enabled, so every trigger got tabindex -1. |
 | it tracks the open menu, and a stale close leaves another menu open | PORTED | upstream/menubar_test.dart (MenubarController.open). |
-| in a vertical menubar, the arrow back toward it closes the menu and the other does nothing | GAP-RENDERER | Jaspr `_MenuState.key`: ArrowLeft/Right on a non-submenu item returns when `c.back()` is false. The vertical bar root handles only Up/Down, so the arrow back toward the bar does not close the menu. Upstream closes it with reason escape. Flutter has the same routing. |
+| in a vertical menubar, the arrow back toward it closes the menu and the other does nothing | PORTED | jaspr menu_gaps_browser_test (same name) and flutter menubar_gaps_test.dart (same name). lib: Jaspr and Flutter `SdkMenu` key handling closes with `MenuReason.escape` on the back arrow at the root of a `verticalBar` menu |
 
 ### navigation-menu.test.ts
 | Case | Class | Citation / reason |
@@ -111,15 +111,15 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 | a vertical menu moves with up and down, and enters toward the inline end | PORTED | same file |
 | Home and End go to the ends of the list and of a panel | PORTED | same file |
 | in a panel, down and the inline end go forward, mirrored right to left | PORTED | same file |
-| keys with a modifier are left to the browser, like Alt+Left for Back | GAP-RENDERER | Jaspr `events()` returns early on shift/meta/ctrl/alt, but no browser test checks it. |
+| keys with a modifier are left to the browser, like Alt+Left for Back | PORTED | jaspr navigation_menu_gaps_browser_test (same name) |
 | steps stop at the ends instead of wrapping | PORTED | same file. Also partly covered by test/navigation_menu_test.dart 'keyboard steps clamp and Escape focuses the original disclosure'. |
 | moving to a later item enters from the end and leaves toward the start | PORTED | same file. from-end/to-start were already partly covered by test/navigation_menu_test.dart 'modified navigation and cancelled changes keep the panel open'. |
 | moving to an earlier item enters from the start and leaves toward the end | PORTED | same file |
 | opening from closed has no motion | PORTED | same file |
-| a press with a modifier key or the middle button opens elsewhere | GAP-RENDERER | The core `selectLink(modified: true)` path is covered by test/navigation_menu_test.dart. The DOM predicate (ctrl/meta/shift/alt/button==1) is inline in the Jaspr link click handler with no browser test. |
-| with a viewport, the last open content stays shown while the viewport animates out | GAP-RENDERER | Exit presence comes from Jaspr DisclosurePanel inside the shared viewport. No navigation browser test checks that a panel stays shown during the viewport exit. |
-| with a viewport, a content that gave way stays shown while it animates out | GAP-RENDERER | Same: no browser test for the switched-away panel staying present during its exit. |
-| without a viewport, a content is shown while open or in the page | GAP-RENDERER | Same: no browser test for presence without a viewport. |
+| a press with a modifier key or the middle button opens elsewhere | PORTED | jaspr navigation_menu_gaps_browser_test (same name): meta, ctrl and button 1 clicks keep the menu open, a plain click closes it |
+| with a viewport, the last open content stays shown while the viewport animates out | PORTED | jaspr navigation_menu_gaps_browser_test (same name): the closed content keeps `data-ending-style` and stays unhidden until its exit animation ends |
+| with a viewport, a content that gave way stays shown while it animates out | PORTED | jaspr navigation_menu_gaps_browser_test (same name) |
+| without a viewport, a content is shown while open or in the page | PORTED | jaspr navigation_menu_gaps_browser_test (same name): open content shown, a `keepPanelMounted` one in the page, others absent |
 | a menu open from the start renders its item open, with its trigger expanded | PORTED | upstream/navigation_menu_test.dart (trigger/content open from defaultValue). hiddenUntilFound rendering is covered by jaspr navigation_menu_browser_test 'find reveals content in a measured shared viewport…'. |
 | the controller opens, switches and closes items, with reasons | PORTED | same file (primitive api.setValue, reason imperative) |
 | a canceled change leaves the menu as it was | PORTED | same file |
@@ -138,13 +138,13 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 ### navigation-menu-hidden-items.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
-| arrow keys skip a top-level item the bar hides | GAP-RENDERER | `NavigationMenuController.key` steps over model items (enabled only). A trigger hidden in the DOM (e.g. a `hidden` li) is still a focus target, so focus lands on a hidden element and does not move. Only agent queries skip hidden triggers (jaspr 'agent navigation panels follow live trigger order…'). |
+| arrow keys skip a top-level item the bar hides | PORTED | jaspr navigation_menu_gaps_browser_test (same name). lib: `NavigationMenuController.key(hidden:)`; Jaspr passes items whose element has no client rects |
 
 ### navigation-menu-links.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
-| a pressed link closes the menu once the click has reached every handler | GAP-RENDERER | Behavior differs. The Jaspr link click listener calls `selectLink` synchronously at the target, so a document-delegated router handler sees the menu already closed. Upstream defers the close until the click has propagated. |
-| a pressed link still closes the menu when a handler stops the click | GAP-RENDERER | Jaspr closes in the target's own listener, which runs before an ancestor's stopPropagation, so it likely matches. No browser test checks it. |
+| a pressed link closes the menu once the click has reached every handler | PORTED | jaspr navigation_menu_gaps_browser_test (same name). lib: the Jaspr link click closes the menu from a one-shot window listener for that click, or a 0 ms timer if a handler stops it (upstream `afterDispatch`); unmounting cancels it |
+| a pressed link still closes the menu when a handler stops the click | PORTED | jaspr navigation_menu_gaps_browser_test (same name) |
 | a pressed link closes a menu outside the page right away | N/A | Mounting detached from the document is a Vue Test Utils scenario. Jaspr renders into the document. |
 | a link whose own handler unmounts the menu doesn't close it afterward | PORTED | upstream/navigation_menu_links_test.dart: the link `select()` of a disposed primitive reports no change. |
 
@@ -165,7 +165,7 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 | Case | Class | Citation / reason |
 |---|---|---|
 | a region whose only controls are inert is a tab stop until they stop being inert | COVERED | jaspr scroll_area_browser_test 'viewport tab order follows overflow and live focusable content' (toggles `inert` on the content and checks the viewport tabindex) |
-| a region inside inert content keeps counting its controls | GAP-RENDERER | FocusableDescendants.takesFocus ignores an inert ancestor outside the root, so it probably matches, but no browser test checks it. |
+| a region inside inert content keeps counting its controls | PORTED | jaspr menu_gaps_browser_test (same name): a scroll area inside an inert ancestor with a button keeps no viewport tabindex |
 
 
 ## Trigger menu and shortcuts
@@ -222,7 +222,7 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 | a page shortcut runs until a modal opens, and a modal's own shortcut keeps running | COVERED | jaspr shortcuts_browser_test 'a native modal pauses page shortcuts while its mounted bindings stay active' |
 | a shortcut of a closed popup never runs | COVERED | jaspr shortcuts_browser_test 'mounted palettes own and release their command shortcuts' (an unmounted palette's keys stop running) |
 | a shortcut takes the order of the layer its element is in, or the page's | COVERED | jaspr 'a native modal pauses page shortcuts…' (the modal host's binding wins over the page's) and menu_browser_test 'menu item shortcuts resolve mounted triggers in the active layer' |
-| a shortcut that belongs to a closed popup still in the page doesn't run | GAP-RENDERER | Jaspr's anchor check rejects `dialog:not([open]),[inert],[hidden]` ancestors (lib/src/shortcuts.dart), but no test checks a kept-mounted closed popup. |
+| a shortcut that belongs to a closed popup still in the page doesn't run | PORTED | jaspr menu_gaps_browser_test (same name): a shortcut host inside a closed `<dialog>` that stays in the page doesn't run; once open it does |
 | shortcuts with Command, Control or Option run in text fields, plain keys don't | PORTED | shortcuts_test.dart |
 | text fields take letters, other controls don't | COVERED | jaspr shortcuts_browser_test 'shortcut alternatives respect editor policy for each key' (text input and shadow input take `/`, a checkbox does not). textarea, contenteditable and button are not asserted. |
 | list() describes what would run now, formatted for the platform | PORTED | shortcuts_test.dart |
@@ -230,7 +230,7 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 | the same keys registered with a condition don't warn, since the condition picks one | PORTED | shortcuts_test.dart |
 
 ### shortcut-escape-layer.test.ts
-| Escape goes to an open layer before a page shortcut that listened first | GAP-RENDERER | No Jaspr or Flutter test registers an `escape` page shortcut and checks that an open popup's Escape wins. |
+| Escape goes to an open layer before a page shortcut that listened first | PORTED | jaspr menu_gaps_browser_test (same name): a page `escape` shortcut mounted before an open popover; Escape closes the popover only, then runs the shortcut |
 
 ### shortcut-repeat.test.ts
 Both cases PORTED in shortcut-repeat_test.dart (a held key runs only a shortcut that opts into repeat · a held key doesn't fall through to an older shortcut that the newer one replaced).
@@ -238,16 +238,16 @@ Both cases PORTED in shortcut-repeat_test.dart (a held key runs only a shortcut 
 ### shortcut-slot.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
-| shows the keys with neutral names until the client binds, hidden from screen readers | GAP-RENDERER | The Jaspr menu shortcut renders `aria-hidden=true`, and `appleShortcuts` is false on the server. No server/hydration test checks either. |
+| shows the keys with neutral names until the client binds, hidden from screen readers | PORTED | jaspr shortcut_slot_server_test.dart (same name): server render shows `Ctrl+K` with aria-hidden for `SdkShortcutKeys` and the popover shortcut. lib: new exported `SdkShortcutKeys` Shortcut part |
 | a part's own shortcut wins over the one it inherits | N/A | Dart shortcut slots are keyed by item id and take no inherited or overriding `shortcut` prop. |
 | shows nothing without keys | COVERED | upstream/shortcuts_test.dart 'a shortcut with no keys formats as nothing' (`formatShortcut('')`) |
-| switches to the client's platform a microtask after it binds | GAP-RENDERER | Server-to-client platform switch is untested in Jaspr. |
-| an empty element shows the keys itself, follows the platform, and clears them when it unbinds | GAP-RENDERER | Same |
+| switches to the client's platform a microtask after it binds | PORTED | jaspr menu_gaps_browser_test (same name): with an Apple `navigator.platform` the client renders the Apple glyphs. Jaspr renders the platform on the client's first build, not a microtask later |
+| an empty element shows the keys itself, follows the platform, and clears them when it unbinds | PORTED | jaspr menu_gaps_browser_test (same name): `SdkShortcutKeys` renders the keys, follows the platform and leaves nothing when removed |
 | an element with content of its own keeps it | N/A | Dart renderers never write text into an authored element. They render keys or the author's content. |
-| a dialog's Shortcut part switches to the client's platform | GAP-RENDERER | untested (hydration platform switch) |
-| a drawer's Shortcut part switches to the client's platform | GAP-RENDERER | untested |
-| a popover's Shortcut part switches to the client's platform | GAP-RENDERER | untested |
-| a tooltip's Shortcut part switches to the client's platform | GAP-RENDERER | untested |
+| a dialog's Shortcut part switches to the client's platform | PORTED | jaspr menu_gaps_browser_test (same name): `SdkShortcutKeys` in a controller-opened `SdkDialog` |
+| a drawer's Shortcut part switches to the client's platform | PORTED | jaspr menu_gaps_browser_test (same name): `SdkShortcutKeys` in an `SdkDrawer` |
+| a popover's Shortcut part switches to the client's platform | PORTED | jaspr menu_gaps_browser_test (same name): `SdkShortcutKeys` in an `SdkPopover` |
+| a tooltip's Shortcut part switches to the client's platform | PORTED | jaspr menu_gaps_browser_test (same name): the tooltip's own `tooltip-shortcut` part |
 
 ## Toolbar, roving focus, tabs and shared keys
 
@@ -272,8 +272,8 @@ All 10 cases PORTED in roving_test.dart. Upstream tests a shared `rovingStop` he
 ### roving-rebind.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
-| a move waiting for its item ignores the element it left rebinding under another key | GAP-RENDERER | DOM element reuse under a new key. No Jaspr browser test covers it. |
-| a focused item removed and rebound under a new key in the same task takes focus back | GAP-RENDERER | Same |
+| a move waiting for its item ignores the element it left rebinding under another key | GAP-RENDERER | Not implemented. Jaspr primitives focus roving items synchronously through `bindFocusHandler` on elements already rendered, so a move can't wait for an item that hasn't bound yet. Porting this needs upstream's pending-move state (`roving-focus.ts` `pending`/`focusPending`) in the shared primitive element binding (primitive_elements.dart). |
+| a focused item removed and rebound under a new key in the same task takes focus back | GAP-RENDERER | Same: there is no pending move, so an element rebound under a new key in the same task doesn't take focus back. |
 
 ### tabs.test.ts
 | Case | Class | Citation / reason |
@@ -282,7 +282,7 @@ All 10 cases PORTED in roving_test.dart. Upstream tests a shared `rovingStop` he
 | vertical lists use up and down, whatever the direction | PORTED | tabs_test.dart |
 | Home and End go to the ends | PORTED | tabs_test.dart |
 | moves wrap or stop at the ends | PORTED | tabs_test.dart |
-| follows the screen along the list's axis | GAP-RENDERER | Upstream `directionBetween` drives the indicator's activation direction. Dart `TabIndicatorState` has no direction, and the Jaspr renderer draws no indicator geometry (see tabs-indicator). |
+| follows the screen along the list's axis | PORTED | jaspr tabs_gaps_browser_test (same name, horizontal and vertical): `SdkTabs`' `SelectionIndicator` writes data-activation-direction none/right/left/down/up |
 | values with spaces still make valid id references | PORTED | tabs_test.dart |
 | starts on the default value and renders it | PORTED | tabs_test.dart |
 | pairs tabs and panels by value | COVERED | core tabs_primitive_test 'registered tabs select, rove in rendered order and link panels' (`controls` / `labelledBy`) |
@@ -306,14 +306,14 @@ Both cases PORTED in tabs_agent_kept_test.dart (a bound panel an agent's change 
 ### tabs-indicator.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
-| the indicator stops watching tabs that left the page | GAP-RENDERER | The Jaspr tabs binding (primitive_elements.dart `_bindTabs`) has no ResizeObserver indicator measurement. The indicator slot only exposes value and orientation. |
-| the indicator keeps its box while an ancestor hides the list | GAP-RENDERER | Same |
+| the indicator stops watching tabs that left the page | PORTED | jaspr tabs_gaps_browser_test (same name, with a stubbed ResizeObserver): a removed tab is unobserved, a returning one observed again |
+| the indicator keeps its box while an ancestor hides the list | PORTED | jaspr tabs_gaps_browser_test (same name): the `--active-tab-*` variables stay while an ancestor is display:none |
 
 ### tabs-indicator-direction.test.ts
-| the indicator has its direction before its variables move | GAP-RENDERER | There is no `data-activation-direction` or indicator CSS variables in Jaspr. |
+| the indicator has its direction before its variables move | PORTED | jaspr tabs_gaps_browser_test (same name): a MutationObserver sees data-activation-direction change before the style writes |
 
 ### tabs-links.test.ts
-| a tab rendered as a link drops the button type once it binds, and a button keeps it | GAP-RENDERER | No Jaspr test checks a link-rendered tab's `type`. |
+| a tab rendered as a link drops the button type once it binds, and a button keeps it | PORTED | jaspr tabs_gaps_browser_test (same name). lib: `SdkTabs(tabHref:)` renders a link tab with no `type`; a modified click leaves the selection |
 
 ### tabs-streamed-default.test.ts
 | Case | Class | Citation / reason |
@@ -325,7 +325,7 @@ Both cases PORTED in tabs_agent_kept_test.dart (a bound panel an agent's change 
 All 5 cases N/A (parts that bind together write the store once, a microtask later · a flag set now is set as its part binds and cleared as it unbinds · a flag is false once its part unbinds · a settled flag is false when no part set it, whichever bound first · settling leaves a flag a part already set). They test the JS kernel's `flagWhileBound`/`keyWhileBound`/`settleFlag` store batching, which has no Dart counterpart: Dart has no part-binding store flags.
 
 ### keyless-keydown-everywhere.test.ts
-| $name, $state: a keydown with no key throws nothing (every primitive, closed and open) | GAP-RENDERER | Core matching of a keyless press is PORTED (shortcuts 'a keydown with no key…'), and `ShortcutPress` returns early on an empty key. No Jaspr browser test sends keyless keydown/keyup to every rendered part. |
+| $name, $state: a keydown with no key throws nothing (every primitive, closed and open) | PORTED | ui_sdk_jaspr/test/keyless_keydown_gaps_browser_test.dart ('<component>, <state>: a keydown with no key throws nothing'): plain keydown/keyup Events reach every element of 23 components, closed and open, and nothing throws. Every Jaspr key handler now skips an event that isn't a KeyboardEvent |
 
 ### page-keys.test.ts
 | Case | Class | Citation / reason |
@@ -341,11 +341,11 @@ All 5 cases N/A (parts that bind together write the store once, a microtask late
 
 | Section | PORTED | COVERED | N/A | GAP | GAP-RENDERER | Total |
 |---|---|---|---|---|---|---|
-| Menu family + typeahead | 37 | 5 | 12 | 0 | 8 | 62 |
-| Menubar, navigation menu, link triggers, tab stop | 17 | 4 | 7 | 0 | 11 | 39 |
-| Trigger menu, shortcuts | 38 | 5 | 4 | 0 | 9 | 56 |
-| Toolbar, roving, tabs, shared keys | 40 | 3 | 9 | 0 | 8 | 60 |
-| **Total** | **132** | **17** | **32** | **0** | **36** | **217** |
+| Menu family + typeahead | 45 | 5 | 12 | 0 | 0 | 62 |
+| Menubar, navigation menu, link triggers, tab stop | 28 | 4 | 7 | 0 | 0 | 39 |
+| Trigger menu, shortcuts | 47 | 5 | 4 | 0 | 0 | 56 |
+| Toolbar, roving, tabs, shared keys | 46 | 3 | 9 | 0 | 2 | 60 |
+| **Total** | **166** | **17** | **32** | **0** | **2** | **217** |
 
 ## Lib changes (all in owned files)
 
@@ -354,6 +354,8 @@ All 5 cases N/A (parts that bind together write the store once, a microtask late
 - `lib/src/navigation_menu.dart`: a pending entry. An ArrowDown/inline-end entry into a controlled menu moves focus into the panel once `sync` delivers that value. A later `setValue` or `focus` cancels it (navigation-menu-pending-focus).
 - `lib/src/trigger_menu.dart`: new `TriggerMenuReason.caretMove`. A caret move out of the match closes with that reason, not `input`.
 - `lib/src/tabs_primitive.dart`: agent-kept panels. A panel an agent's change leaves (select, a controller change or a controlled value) stays `present` until a person leaves its tab. A refused change keeps nothing. New `TabsApi.kept` getter (tabs, tabs-agent-kept).
+- `lib/src/navigation_menu.dart` (core): `NavigationMenuController.key(hidden:)` steps arrows over top-level items the page hides.
+- Renderer changes for the GAP-RENDERER rows (Jaspr unless noted): `menu.dart` (touch long-press on context triggers via `bindHold`; root trigger omits `tabindex` 0; `SdkMenuTrigger(tag:, href:)`; back arrow at the root of a vertical-bar menu closes it, also in Flutter `menu.dart`), `menubar.dart` (root data-orientation/data-disabled/data-open, data-disabled on disabled triggers), `navigation_menu.dart` (hidden items skipped; a link press closes the menu after the click has reached every handler), `shortcuts.dart` (page shortcuts hear Escape at the window, after open layers; new exported `SdkShortcutKeys` Shortcut part), `ui_sdk_jaspr.dart` (`SdkTabs(tabHref:)` link tabs).
 
 ## Verification
 
@@ -369,24 +371,4 @@ All 5 cases N/A (parts that bind together write the store once, a microtask late
 
 ### GAP-RENDERER
 4. Menu trigger unmount: core support was added (`registerAgentTrigger(key:)`), but Jaspr (`menu.dart` lines 1317 and 1340) and Flutter (`menu.dart` lines 1187 and 1198) don't pass `key`. A menu therefore does not yet close when its opening trigger unmounts.
-5. Root close with focus in a (portalled) submenu returning focus to the trigger has no test in either renderer (menu-lifecycle ×2).
-6. Touch long-press on context triggers is not implemented in Jaspr (only `contextmenu`, which iOS Safari never fires) or Flutter (only secondary tap) (menu-long-press ×3).
-7. Menu triggers cannot be rendered as a non-button element or link. The Jaspr root trigger always writes `tabindex` (menu-trigger-element ×3).
-8. Fork B's gaps (menubar, navigation menu, tab stop; 11 cases):
-   - Jaspr menubar root has no `data-orientation`/`data-disabled`/`data-open`, and disabled triggers have no `data-disabled`.
-   - In a vertical menubar, the arrow back toward the bar does not close the open menu (Jaspr and Flutter).
-   - Navigation modifier keys being left to the browser is untested.
-   - Detecting a navigation link that opens elsewhere (modifier keys, middle button) is untested.
-   - Panel presence during the viewport or panel exit animation is untested (3 cases).
-   - Arrow keys don't skip top-level items hidden in the DOM.
-   - A link click closes the menu before document-delegated handlers run (behavior differs).
-   - The stopped-propagation link case is untested.
-   - A region inside inert content counting its controls is untested.
-   - Minor: Tab-moving focus inside the nav before a controlled value arrives is not reported to the controller.
-9. A closed popup that is still in the page with shortcuts: Jaspr implements a check but has no test (shortcuts ×1).
-10. Escape going to an open layer before an `escape` page shortcut is untested (shortcut-escape-layer ×1).
-11. The shortcut slot's server/hydration platform switch and `aria-hidden` are untested (shortcut-slot ×7, including dialog, drawer, popover and tooltip).
-12. DOM element reuse under a new roving key is untested (roving-rebind ×2).
-13. Tabs indicator: no ResizeObserver measurement, activation direction (`directionBetween`) or CSS variables in the Jaspr tabs binding (tabs ×1, tabs-indicator ×2, tabs-indicator-direction ×1).
-14. Dropping the button `type` on a link-rendered tab is untested (tabs-links ×1).
-15. No browser sweep sends a keyless keydown/keyup to every rendered part (keyless-keydown-everywhere ×1).
+5. Roving focus has no pending move in the Jaspr primitive binding, so a move can't wait for an item that hasn't bound yet, and an element rebound under a new key doesn't take focus back (roving-rebind ×2).

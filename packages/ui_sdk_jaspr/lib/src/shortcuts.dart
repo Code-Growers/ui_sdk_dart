@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -26,7 +28,17 @@ class SdkShortcutHost extends StatefulComponent {
 class _ShortcutHost extends State<SdkShortcutHost> {
   final owner = GlobalNodeKey<web.HTMLElement>();
   static final _hosts = <_ShortcutHost>[];
+  // Escape goes to an open layer first, even one that listened after a page
+  // shortcut: page shortcuts hear it only once it reaches the window.
   static final keydown = ((web.KeyboardEvent event) {
+    if (!isKeyEvent(event)) return;
+    if (event.key != 'Escape') dispatch(event);
+  }).toJS;
+  static final escape = ((web.KeyboardEvent event) {
+    if (!isKeyEvent(event)) return;
+    if (event.key == 'Escape') dispatch(event);
+  }).toJS;
+  static void dispatch(web.KeyboardEvent event) {
     if (event.defaultPrevented || event.isComposing) return;
     final press = shortcutPress(event);
     for (final host in _hosts.toList().reversed) {
@@ -40,7 +52,7 @@ class _ShortcutHost extends State<SdkShortcutHost> {
         return;
       }
     }
-  }).toJS;
+  }
 
   bool available() {
     final anchors =
@@ -52,7 +64,10 @@ class _ShortcutHost extends State<SdkShortcutHost> {
   void initState() {
     super.initState();
     if (!kIsWeb) return;
-    if (_hosts.isEmpty) web.document.addEventListener('keydown', keydown);
+    if (_hosts.isEmpty) {
+      web.document.addEventListener('keydown', keydown);
+      web.window.addEventListener('keydown', escape);
+    }
     _hosts.add(this);
   }
 
@@ -60,6 +75,7 @@ class _ShortcutHost extends State<SdkShortcutHost> {
   void dispose() {
     if (kIsWeb && _hosts.remove(this) && _hosts.isEmpty) {
       web.document.removeEventListener('keydown', keydown);
+      web.window.removeEventListener('keydown', escape);
     }
     super.dispose();
   }
@@ -69,6 +85,23 @@ class _ShortcutHost extends State<SdkShortcutHost> {
     span(key: owner, attributes: {'hidden': ''}, []),
     ?component.child,
   ]);
+}
+
+/// A Shortcut part: the keys of [keys] as people read them, like `⌘K` on
+/// Apple platforms and `Ctrl+K` elsewhere. Place it anywhere, such as in a
+/// dialog or drawer opened only through its controller. A server renders the
+/// neutral names, and the client shows its own platform's once it renders.
+/// Screen readers skip it; give the control `aria-keyshortcuts` instead.
+class SdkShortcutKeys extends StatelessComponent {
+  const SdkShortcutKeys(this.keys, {super.key, this.slot = 'shortcut'});
+  final String keys;
+  final String slot;
+
+  @override
+  Component build(BuildContext context) => span(
+    attributes: {'data-slot': slot, 'aria-hidden': 'true'},
+    [if (keys.isNotEmpty) .text(formatShortcut(keys, apple: appleShortcuts))],
+  );
 }
 
 /// Whether a mounted host can claim this key when it reaches the document.

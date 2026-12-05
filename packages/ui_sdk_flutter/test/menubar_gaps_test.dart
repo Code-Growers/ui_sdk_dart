@@ -1,0 +1,47 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
+
+void main() {
+  // menubar.test.ts
+  testWidgets(
+    'in a vertical menubar, the arrow back toward it closes the menu and the other does nothing',
+    (tester) async {
+      final file = SdkMenuController(const [MenuEntry('new', 'New')]);
+      final edit = SdkMenuController(const [MenuEntry('copy', 'Copy')]);
+      final bar = MenubarController([
+        MenubarEntry('file', 'File', file),
+        MenubarEntry('edit', 'Edit', edit),
+      ], vertical: true);
+      addTearDown(() {
+        file.dispose();
+        edit.dispose();
+      });
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Align(
+              alignment: Alignment.topLeft,
+              child: SdkMenubar(label: 'Main', controller: bar),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('File'));
+      await tester.pumpAndSettle();
+      expect(file.open, isTrue);
+      expect(find.text('New'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(file.open, isTrue);
+      expect(edit.open, isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(file.open, isFalse);
+      expect(edit.open, isFalse);
+      expect(file.closeReason, MenuReason.escape);
+    },
+  );
+}

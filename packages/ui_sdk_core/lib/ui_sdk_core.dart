@@ -53,6 +53,7 @@ export 'src/avatar.dart';
 export 'src/primitive.dart';
 export 'src/input_history.dart';
 export 'src/list_data.dart';
+export 'src/list_input_step.dart';
 export 'src/listbox_behavior.dart';
 export 'src/pointer_kind.dart';
 export 'src/storage.dart';

@@ -5,13 +5,17 @@ import 'select_scroll_arrow.dart';
 import 'part_styles.dart';
 import 'dom_observation.dart' show nativeObservationSections;
 import 'dialog_layer.dart';
-import 'dom_tree.dart' show canUsePopupTrigger, elementInTree, typeaheadLabel;
+import 'dom_tree.dart'
+    show canUsePopupTrigger, elementInTree, pageLocale, typeaheadLabel;
 import 'input_event.dart';
 import 'list_results_status.dart';
 import 'option_groups.dart';
 import 'choice_popup.dart';
 import 'primitive.dart';
+import 'shortcuts.dart' show appleShortcuts;
+
 import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -58,9 +62,15 @@ class SdkSelect extends StatefulComponent {
     this.loadingLabel = 'Loading',
     this.errorLabel = 'Unable to load results',
     this.announcement,
+    this.triggerLabel,
     super.key,
   });
   final String loadingLabel, errorLabel;
+
+  /// An `aria-label` for the trigger. With an empty [label], no label element
+  /// renders and the trigger's own name, from this or a `<label for>` that
+  /// points at `<id>-trigger`, names the open list.
+  final String? triggerLabel;
   final String? Function(ListResultsAnnouncement)? announcement;
   final String? container;
   final void Function(bool)? onOpenChangeComplete;
@@ -99,6 +109,7 @@ class _SelectState extends State<SdkSelect> {
   final observation = ValueObservationBinding<List<String>>();
 
   final returnPath = PopupReturnPath();
+  String? valueLocale;
   int? closeOrder;
   void restoreTrigger() {
     final order = closeOrder, owner = component.controller;
@@ -132,6 +143,49 @@ class _SelectState extends State<SdkSelect> {
   bool sheet = false;
   bool openedByTouch = false;
   bool listHasFocus = false;
+
+  /// How the user works in the open list, `keyboard` or `pointer`, written as
+  /// `data-modality` on the popup so a highlight can be styled by it.
+  String inputModality = 'keyboard';
+  (double, double)? modalityPointer;
+  void setModality(String next) {
+    if (next == inputModality) return;
+    if (component.controller.isOpen) {
+      setState(() => inputModality = next);
+    } else {
+      inputModality = next;
+    }
+  }
+
+  void pointerModality(web.Event event) {
+    if (event.type == 'pointerdown') return setModality('pointer');
+    final pointer = event as web.PointerEvent;
+    final point = (pointer.clientX.toDouble(), pointer.clientY.toDouble());
+    final last = modalityPointer;
+    modalityPointer = point;
+    if (last == null) return;
+    final dx = point.$1 - last.$1, dy = point.$2 - last.$2;
+    if (dx * dx + dy * dy > 4) setModality('pointer');
+  }
+
+  /// The trigger's accessible name when no select label names it: its
+  /// `aria-label`, or the labels that point at it.
+  String? triggerName() {
+    final el = kIsWeb ? trigger : null;
+    if (el == null) return component.triggerLabel;
+    final own = el.getAttribute('aria-label')?.trim();
+    if (own != null && own.isNotEmpty) return own;
+    if (el.tagName == 'BUTTON') {
+      final labels = (el as web.HTMLButtonElement).labels;
+      final text = [
+        for (var i = 0; i < labels.length; i++)
+          labels.item(i)?.textContent?.trim() ?? '',
+      ].where((t) => t.isNotEmpty).join(' ');
+      if (text.isNotEmpty) return text;
+    }
+    return null;
+  }
+
   bool get modal =>
       component.modality == PopupModality.modal ||
       (component.modality == null && sheet);
@@ -303,6 +357,7 @@ class _SelectState extends State<SdkSelect> {
         !c.hasChoices ||
         c.readOnly)
       return;
+    setModality('pointer');
     stopPointer();
     _clickExpiry?.cancel();
     _consumeTriggerClick = true;
@@ -337,9 +392,9 @@ class _SelectState extends State<SdkSelect> {
   }
 
   late final reset = ((web.Event event) {
-    final el =
-        web.document.getElementById('${component.id}-form')
-            as web.HTMLSelectElement?;
+    final el = web.document.getElementById(
+      '${component.id}-form',
+    ) as web.HTMLSelectElement?;
     if (el == null || event.target != el.form) return;
     scheduleMicrotask(() {
       if (mounted && !event.defaultPrevented) {
@@ -350,9 +405,9 @@ class _SelectState extends State<SdkSelect> {
   }).toJS;
   void syncNative() {
     if (!kIsWeb || !mounted) return;
-    final el =
-        web.document.getElementById('${component.id}-form')
-            as web.HTMLSelectElement?;
+    final el = web.document.getElementById(
+      '${component.id}-form',
+    ) as web.HTMLSelectElement?;
     if (el == null) return;
     for (var i = 0; i < el.options.length; i++) {
       final option = el.options.item(i) as web.HTMLOptionElement;
@@ -376,6 +431,11 @@ class _SelectState extends State<SdkSelect> {
       context.binding.addPostFrameCallback(() {
         if (!mounted) return;
         ensureHiddenPartsStyle(observationRoot.currentNode);
+        // The value's labels join in English on the server and in the first
+        // client render, then in the page's language once the trigger binds.
+        final bound = trigger ?? observationRoot.currentNode;
+        final locale = bound == null ? null : pageLocale(bound);
+        if (locale != valueLocale) setState(() => valueLocale = locale);
         if (component.controller.isOpen) returnPath.remember(trigger);
       });
       web.document.addEventListener('reset', reset, true.toJS);
@@ -406,8 +466,31 @@ class _SelectState extends State<SdkSelect> {
   }
 
   void keyboard(web.KeyboardEvent event) {
-    if (event.isComposing || event.ctrlKey || event.metaKey) return;
+    if (!isKeyEvent(event)) return;
+    if (event.isComposing) return;
     final c = component.controller;
+    if (!event.ctrlKey &&
+        !event.metaKey &&
+        !const {'Meta', 'Control', 'Alt', 'Shift'}.contains(event.key))
+      setModality('keyboard');
+    if (event.ctrlKey || event.metaKey) {
+      // Cmd with an arrow goes to an end; Ctrl+N and Ctrl+P step on Apple.
+      final step = c.isOpen && !event.altKey
+          ? listInputStep(
+              event.key,
+              apple: appleShortcuts,
+              control: event.ctrlKey,
+              meta: event.metaKey,
+              shift: event.shiftKey,
+            )
+          : null;
+      if (step == null || step.delta.abs() != 1) return;
+      event.preventDefault();
+      update(
+        () => step.edge ? c.boundary(last: step.delta > 0) : c.step(step.delta),
+      );
+      return;
+    }
     if (!c.isOpen) openedByTouch = false;
     final key = event.key;
     if (event.altKey) {
@@ -517,8 +600,18 @@ class _SelectState extends State<SdkSelect> {
       maxLabels: component.maxLabels,
       getMoreLabel: component.getMoreLabel,
       formatList: component.formatList,
+      locale: valueLocale,
     );
     final hasValue = c.selectedValues.isNotEmpty;
+    final labeled = component.label.isNotEmpty;
+    // A list that points at its trigger would be named after the value the
+    // trigger shows, so an open one copies the trigger's name instead.
+    final triggerNamed = !labeled && c.isOpen ? triggerName() : null;
+    final listName = labeled
+        ? {'aria-labelledby': '$id-label'}
+        : triggerNamed != null
+        ? {'aria-label': triggerNamed}
+        : {'aria-labelledby': '$id-trigger'};
     return div(
       key: observationRoot,
       id: id,
@@ -537,8 +630,7 @@ class _SelectState extends State<SdkSelect> {
             attributes: {
               'aria-hidden': 'true',
               'tabindex': '-1',
-              'style':
-                  'position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden',
+              'style': 'position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden',
               if (component.form case final form?) 'form': form,
               if (component.autocomplete case final hint?) 'autocomplete': hint,
             },
@@ -553,8 +645,9 @@ class _SelectState extends State<SdkSelect> {
                 c.setValues(
                   [
                     for (var i = 0; i < el.selectedOptions.length; i++)
-                      (el.selectedOptions.item(i) as web.HTMLOptionElement)
-                          .value,
+                      (el.selectedOptions.item(
+                        i,
+                      ) as web.HTMLOptionElement).value,
                   ].where((v) => v.isNotEmpty),
                 );
               },
@@ -576,7 +669,7 @@ class _SelectState extends State<SdkSelect> {
                 ),
             ],
           ),
-        span(id: '$id-label', [.text(component.label)]),
+        if (labeled) span(id: '$id-label', [.text(component.label)]),
         button(
           id: '$id-trigger',
           type: ButtonType.button,
@@ -588,12 +681,15 @@ class _SelectState extends State<SdkSelect> {
             'aria-haspopup': 'listbox',
             if (c.isOpen) 'aria-controls': '$id-list',
             'aria-expanded': '${c.isOpen}',
-            'aria-labelledby': '$id-label',
+            if (labeled) 'aria-labelledby': '$id-label',
+            if (component.triggerLabel case final name?) 'aria-label': name,
             if (c.isOpen && !realListFocus && c.active != null)
               'aria-activedescendant': optionId(c.active!),
           },
           events: {
-            'keydown': (e) => keyboard(e as web.KeyboardEvent),
+            'keydown': (e) {
+              if (isKeyEvent(e)) keyboard(e as web.KeyboardEvent);
+            },
             'pointerdown': (e) => pointerPress(e as web.PointerEvent),
             'click': (event) {
               if (_consumeTriggerClick) {
@@ -668,7 +764,9 @@ class _SelectState extends State<SdkSelect> {
           sheet: sheet,
           modality: component.modality,
           keepMounted: component.keepMounted,
-          label: component.label,
+          label: labeled ? component.label : triggerNamed,
+          inputModality: c.isOpen ? inputModality : null,
+          onPointerModality: pointerModality,
           initialFocus: realListFocus ? () => activeOption : null,
           onKey: realListFocus ? null : keyboard,
           onDismiss: (reason) => c.dismiss(reason: reason),
@@ -716,6 +814,8 @@ class _SelectState extends State<SdkSelect> {
                     (e.currentTarget as web.HTMLInputElement).value,
                   ),
                   'keydown': (e) {
+                    // A keydown with no key, like the one autofill sends, isn't a key.
+                    if (!isKeyEvent(e)) return;
                     final event = e as web.KeyboardEvent;
                     if (const {
                       'ArrowUp',
@@ -752,11 +852,15 @@ class _SelectState extends State<SdkSelect> {
                   'aria-activedescendant': optionId(c.active!),
                 if (c.status == AsyncOptionsStatus.loading) 'aria-busy': 'true',
                 if (c.multiple) 'aria-multiselectable': 'true',
-                'aria-labelledby': '$id-label',
+                ...listName,
                 if (!c.isOpen) 'hidden': '',
               },
               events: realListFocus
-                  ? {'keydown': (e) => keyboard(e as web.KeyboardEvent)}
+                  ? {
+                      'keydown': (e) {
+                        if (isKeyEvent(e)) keyboard(e as web.KeyboardEvent);
+                      },
+                    }
                   : null,
               renderOptionGroups(
                 '$id-list',
@@ -778,10 +882,7 @@ class _SelectState extends State<SdkSelect> {
                     'pointermove': (event) {
                       final pointer = event as web.PointerEvent;
                       if (pointer.pointerType == 'touch') return;
-                      final position = (
-                        pointer.viewportX,
-                        pointer.viewportY,
-                      );
+                      final position = (pointer.viewportX, pointer.viewportY);
                       final moved = position != lastHoverPosition;
                       lastHoverPosition = position;
                       if (moved || c.active == null) c.highlight(option.value);

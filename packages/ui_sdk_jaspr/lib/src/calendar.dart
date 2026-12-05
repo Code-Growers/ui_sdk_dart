@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'dart:async';
 
 import 'package:jaspr/jaspr.dart';
@@ -35,6 +37,7 @@ class SdkCalendar extends StatefulComponent {
     final outside = !CalendarController.sameMonth(date, month);
     if (!c.showsCell(date, month)) return td([]);
     final selected = c.isSelected(date), range = c.shownRange;
+    final serverClock = !kIsWeb && c.todayFromClock;
     var pointerFocus = false;
     void restoreFrom(web.Event event) {
       final root = (event.currentTarget as web.Element).closest(
@@ -61,9 +64,13 @@ class SdkCalendar extends StatefulComponent {
           disabled: c.disabled,
           attributes: {
             'aria-label': labels.day(date),
-            'tabindex': date == c.focused ? '0' : '-1',
+            // The server's clock may be on another day than the page's, so
+            // its markup leaves today, and a tab stop on it, to the client.
+            'tabindex': date == (serverClock ? c.serverTabStop : c.focused)
+                ? '0'
+                : '-1',
             if (!c.isPickable(date)) 'aria-disabled': 'true',
-            if (date == c.today) 'aria-current': 'date',
+            if (date == c.today && !serverClock) 'aria-current': 'date',
             if (outside) 'data-outside': '',
             if (date == c.anchor) 'data-anchor': '',
             if (selected) 'data-selected': '',
@@ -100,6 +107,8 @@ class SdkCalendar extends StatefulComponent {
             if (c.mode == CalendarMode.range)
               'pointerenter': (_) => c.previewRangeTo(date),
             'keydown': (e) {
+              // A keydown with no key, like the one autofill sends, isn't a key.
+              if (!isKeyEvent(e)) return;
               final event = e as web.KeyboardEvent;
               if (event.defaultPrevented) return;
               if ((event.key == 'Enter' || event.key == ' ') &&
@@ -180,72 +189,70 @@ class SdkCalendar extends StatefulComponent {
   @override
   State<SdkCalendar> createState() => _CalendarState();
 
-  Component _view(
-    BuildContext context,
-    GlobalNodeKey<web.HTMLElement> root,
-  ) => ControllerView<List<String>>(
-    controller: controller,
-    bindObservation: observe
-        ? (binding, registry) =>
-              controller.bindObservation(binding, registry, label: label)
-        : null,
-    builder: () {
-      final c = controller;
-      return div(key: root, id: id, [
-        button(
-          type: ButtonType.button,
-          disabled: !c.canPage(-1),
-          onClick: () => c.page(-1),
-          [.text(labels.previous)],
-        ),
-        span(
-          id: '$id-heading',
-          attributes: {'aria-live': 'polite'},
-          [.text(labels.heading(c.month, c.monthAt(c.months - 1)))],
-        ),
-        button(
-          type: ButtonType.button,
-          disabled: !c.canPage(1),
-          onClick: () => c.page(1),
-          [.text(labels.next)],
-        ),
-        for (final kind in CalendarChoice.values)
-          if ((kind == CalendarChoice.month
-                  ? monthSelectLabel
-                  : yearSelectLabel)
-              case final name?)
-            select(
-              disabled: c.disabled,
-              value: '${c.choiceValue(kind)}',
-              attributes: {
-                'aria-label': name,
-                'data-slot': '${kind.name}-select',
-              },
-              events: {
-                'change': (e) {
-                  final field = e.currentTarget as web.HTMLSelectElement;
-                  final picked = int.tryParse(field.value);
-                  if (picked != null) c.choosePeriod(kind, picked);
-                  field.value = '${c.choiceValue(kind)}';
-                },
-              },
-              [
-                for (final o in c.choices(kind, labels: labels))
-                  option(
-                    value: o.value,
-                    selected: o.value == '${c.choiceValue(kind)}',
-                    disabled: o.disabled,
-                    [.text(o.label)],
-                  ),
-              ],
+  Component _view(BuildContext context, GlobalNodeKey<web.HTMLElement> root) =>
+      ControllerView<List<String>>(
+        controller: controller,
+        bindObservation: observe
+            ? (binding, registry) =>
+                  controller.bindObservation(binding, registry, label: label)
+            : null,
+        builder: () {
+          final c = controller;
+          return div(key: root, id: id, [
+            button(
+              type: ButtonType.button,
+              disabled: !c.canPage(-1),
+              onClick: () => c.page(-1),
+              [.text(labels.previous)],
             ),
-        div(
-          attributes: {'data-calendar-grids': ''},
-          [for (var i = 0; i < c.months; i++) grid(context, i)],
-        ),
-      ]);
-    },
-  );
+            span(
+              id: '$id-heading',
+              attributes: {'aria-live': 'polite'},
+              [.text(labels.heading(c.month, c.monthAt(c.months - 1)))],
+            ),
+            button(
+              type: ButtonType.button,
+              disabled: !c.canPage(1),
+              onClick: () => c.page(1),
+              [.text(labels.next)],
+            ),
+            for (final kind in CalendarChoice.values)
+              if ((kind == CalendarChoice.month
+                      ? monthSelectLabel
+                      : yearSelectLabel)
+                  case final name?)
+                select(
+                  disabled: c.disabled,
+                  value: '${c.choiceValue(kind)}',
+                  attributes: {
+                    'aria-label': name,
+                    'data-slot': '${kind.name}-select',
+                  },
+                  events: {
+                    'change': (e) {
+                      final field = e.currentTarget as web.HTMLSelectElement;
+                      final picked = int.tryParse(field.value);
+                      if (picked != null) c.choosePeriod(kind, picked);
+                      field.value = '${c.choiceValue(kind)}';
+                    },
+                  },
+                  [
+                    for (final o in c.choices(kind, labels: labels))
+                      option(
+                        value: o.value,
+                        selected: o.value == '${c.choiceValue(kind)}',
+                        disabled: o.disabled,
+                        [.text(o.label)],
+                      ),
+                  ],
+                ),
+            div(
+              attributes: {'data-calendar-grids': ''},
+              [for (var i = 0; i < c.months; i++) grid(context, i)],
+            ),
+          ]);
+        },
+      );
 }
 
 class _CalendarState extends State<SdkCalendar> {

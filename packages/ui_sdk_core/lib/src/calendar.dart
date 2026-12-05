@@ -115,8 +115,7 @@ final class DateMatcher {
   }
 
   /// The dates [test] accepts.
-  factory DateMatcher.where(bool Function(DateTime date) test) =
-      DateMatcher._;
+  factory DateMatcher.where(bool Function(DateTime date) test) = DateMatcher._;
 
   final bool Function(DateTime) _matches;
   bool matches(DateTime date) => _matches(civilDate(date));
@@ -163,6 +162,7 @@ class CalendarController with ControllerNotifications {
     this.onAnchorChange,
     this.onChange,
   }) : months = months < 1 ? 1 : months,
+       todayFromClock = today == null,
        today = today == null
            ? calendarToday(timeZone: timeZone)
            : civilDate(today),
@@ -198,6 +198,11 @@ class CalendarController with ControllerNotifications {
   final CalendarWeekdayFormat weekdayFormat;
   final CalendarPageBy pageBy;
   final DateTime today;
+
+  /// Whether [today] came from this machine's clock rather than the caller.
+  /// A server's clock may be on another day than the page's, so server
+  /// markup leaves such a today for the client to mark.
+  final bool todayFromClock;
   final DateTime? min, max;
   late final int? _configuredWeekStart;
   String? _inheritedLocale;
@@ -254,8 +259,16 @@ class CalendarController with ControllerNotifications {
       !date.isBefore(month) && date.isBefore(monthAt(months));
 
   /// The day that receives initial focus in the displayed months.
-  DateTime get preferredDay {
-    for (final day in [...value, today]) {
+  DateTime get preferredDay => _preferredDay(withToday: true);
+
+  /// The tab stop server markup gives: the selection, else the first date
+  /// that can be picked, leaving a [todayFromClock] today to the client.
+  DateTime get serverTabStop => todayFromClock && value.isEmpty
+      ? _preferredDay(withToday: false)
+      : focused;
+
+  DateTime _preferredDay({required bool withToday}) {
+    for (final day in [...value, if (withToday) today]) {
       if (showsMonth(day) && isPickable(day)) return day;
     }
     final first = _bound(month), end = monthAt(months);

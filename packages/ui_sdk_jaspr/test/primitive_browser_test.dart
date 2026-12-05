@@ -68,7 +68,8 @@ void main() {
       expect(c.isPressed, false);
       el.removeAttribute('aria-disabled');
       wrapper.setAttribute('inert', '');
-      expect(await press(), AgentStatus.unavailable);
+      // Inert content is behind what is open, as upstream reports it.
+      expect(await press(), AgentStatus.covered);
       wrapper.removeAttribute('inert');
       expect(await press(), AgentStatus.completed);
       expect(c.isPressed, true);

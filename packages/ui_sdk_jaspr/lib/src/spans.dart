@@ -1,4 +1,7 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'client_render.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -246,7 +249,11 @@ class _Board<T> extends State<SdkSpanBoard<T>> {
             '${v ? "height" : "width"}:${pct(size)};${v ? "inset-inline-start" : "top"}:${pct(lane.lane / lane.lanes)};'
             '${v ? "width" : "height"}:${pct(1 / lane.lanes)};--span-start:$start;--span-size:$size',
       },
-      events: {'keydown': (e) => key(span, e as web.KeyboardEvent)},
+      events: {
+        'keydown': (e) {
+          if (isKeyEvent(e)) key(span, e as web.KeyboardEvent);
+        },
+      },
       [component.spanBuilder(span)],
     );
   }

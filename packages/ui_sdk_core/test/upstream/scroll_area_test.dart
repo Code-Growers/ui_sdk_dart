@@ -108,6 +108,15 @@ void main() {
       expect((c.atStart, c.atEnd), (true, true));
       expect(list.overflows, isTrue);
     });
+
+    test(
+      'a Firefox wheel in lines or pages scrolls as far as one in pixels',
+      () {
+        expect(wheelPixels(3, 1, 16, 200), 48);
+        expect(wheelPixels(1, 2, 16, 200), 200);
+        expect(wheelPixels(53, 0, 16, 200), 53);
+      },
+    );
   });
 
   group('scrollbar visibility', () {
@@ -214,6 +223,14 @@ void main() {
         expect(c.sticking, isFalse);
       },
     );
+
+    test('keys that scroll toward the start let go, but not while typing', () {
+      expect(scrollsTowardStart('PageUp', false, false), isTrue);
+      expect(scrollsTowardStart('ArrowUp', false, false), isTrue);
+      expect(scrollsTowardStart(' ', true, false), isTrue);
+      expect(scrollsTowardStart(' ', false, false), isFalse);
+      expect(scrollsTowardStart('ArrowUp', false, true), isFalse);
+    });
   });
 
   group('scroll area parts', () {

@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'popup_return_focus.dart';
 import 'popup_focus_target.dart';
@@ -6,6 +7,7 @@ import 'choice_indicator.dart';
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
 import 'popup_geometry.dart';
+import 'hold.dart' show bindHold;
 import 'dialog_layer.dart';
 import 'portal.dart';
 import 'shortcuts.dart'
@@ -484,11 +486,7 @@ class _Menu extends State<SdkMenu> {
     if (element != null) return element;
     final selector = component.anchorSelector;
     if (selector == null) return web.document.getElementById(activeId);
-    final tree = panel.getRootNode();
-    final own = tree.isA<web.DocumentFragment>()
-        ? (tree as web.DocumentFragment).querySelector(selector)
-        : null;
-    return own ?? panel.ownerDocument?.querySelector(selector);
+    return popupContentAnchor(panel, selector);
   }
 
   void position() {
@@ -558,6 +556,33 @@ class _Menu extends State<SdkMenu> {
       context.binding.addPostFrameCallback(position);
     }
   }).toJS;
+  // iOS fires no contextmenu event, so a long touch press opens a context
+  // trigger's menu too. A mouse press is left to right-click.
+  web.HTMLElement? holdElement;
+  void Function()? unbindHold;
+  void bindContextHold() {
+    if (!mounted) return;
+    final el = component.contextTrigger
+        ? web.document.getElementById(triggerId) as web.HTMLElement?
+        : null;
+    if (identical(el, holdElement)) return;
+    unbindHold?.call();
+    unbindHold = null;
+    holdElement = el;
+    if (el == null) return;
+    unbindHold = bindHold(
+      el,
+      keys: const [],
+      disabled: () => component.disabled || !component.contextTrigger,
+      onPress: (details) => details.input == HoldInput.touch,
+      onHold: (details, _) {
+        final event = details.event as web.PointerEvent;
+        InputSource.run(event, () => openContext(event));
+        return false;
+      },
+    );
+  }
+
   void openContext([web.MouseEvent? event]) {
     final at = event == null ? null : popupPointerPosition(event);
     point = at == null ? null : (x: at.x, y: at.y, width: 0, height: 0);
@@ -701,6 +726,7 @@ class _Menu extends State<SdkMenu> {
     detachView();
     triggerPress.dispose();
     pointer.dispose();
+    unbindHold?.call();
     unregisterShortcuts?.call();
     unregisterTriggerKey?.call();
     _clearAnchors();
@@ -721,6 +747,8 @@ class _Menu extends State<SdkMenu> {
   }
 
   void key(web.Event event) {
+    // A keydown with no key, like the one autofill sends, isn't a key.
+    if (!isKeyEvent(event)) return;
     final e = event as web.KeyboardEvent;
     if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
     if ((e.key == 'Enter' || e.key == ' ') && isPopupFormSubmitter(e)) return;
@@ -741,7 +769,9 @@ class _Menu extends State<SdkMenu> {
         if ((e.key == 'ArrowLeft') == rtl) {
           if (!c.enter(c.active ?? '')) return;
         } else if (!c.back()) {
-          return;
+          // In a vertical menubar, the arrow back toward the bar closes the menu.
+          if (!component.verticalBar) return;
+          c.setOpen(false, reason: MenuReason.escape);
         }
       case 'Enter':
       case ' ':
@@ -759,8 +789,10 @@ class _Menu extends State<SdkMenu> {
 
   @override
   Component build(BuildContext context) {
-    if (kIsWeb)
+    if (kIsWeb) {
       keyboard.update(sheet && (c.open || exiting || component.keepMounted));
+      context.binding.addPostFrameCallback(bindContextHold);
+    }
     c.bindObservation(
       observation,
       component.observe
@@ -826,7 +858,9 @@ class _Menu extends State<SdkMenu> {
               ),
             'aria-expanded': (c.open && activeId == triggerId).toString(),
             if (c.open) 'aria-controls': popupId(sheet ? c.path.length : 0),
-            'tabindex': '${component.triggerTabIndex}',
+            // A native button is a tab stop of its own.
+            if (component.triggerTabIndex != 0)
+              'tabindex': '${component.triggerTabIndex}',
             ...component.triggerAttributes,
             if (component.disabled) ...{
               'aria-disabled': 'true',
@@ -852,6 +886,8 @@ class _Menu extends State<SdkMenu> {
               },
             'keydown': (event) {
               if (component.disabled) return;
+              // A keydown with no key, like the one autofill sends, isn't a key.
+              if (!isKeyEvent(event)) return;
               final e = event as web.KeyboardEvent;
               if (component.contextTrigger &&
                   (e.key == 'ContextMenu' ||
@@ -1130,7 +1166,8 @@ class _Menu extends State<SdkMenu> {
       events: {
         'pointermove': (event) {
           final e = event as web.PointerEvent;
-          if (e.pointerType == 'touch') return;
+          // An app that canceled the move keeps the highlight where it was.
+          if (e.pointerType == 'touch' || e.defaultPrevented) return;
           final child = pointer.crossing
               ? web.document
                     .getElementById(popupId(depth + 1))
@@ -1279,6 +1316,8 @@ class SdkMenuTrigger extends StatefulComponent {
     this.shortcut,
     this.disabled = false,
     this.focusableWhenDisabled = false,
+    this.tag = 'button',
+    this.href,
   });
   final String id, menuId;
   final Object? payload;
@@ -1286,6 +1325,13 @@ class SdkMenuTrigger extends StatefulComponent {
   final bool disabled, focusableWhenDisabled;
   final SdkMenuController controller;
   final Component child;
+
+  /// The element the trigger renders as. A native `button` or a link (`a`
+  /// with [href]) keeps its own role and tab stop. Any other element, like a
+  /// `span`, becomes a button people can tab to and press with Enter or
+  /// Space, and leaves the tab order while [disabled].
+  final String tag;
+  final String? href;
   @override
   State<SdkMenuTrigger> createState() => _MenuTriggerState();
 }
@@ -1361,12 +1407,21 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
     builder: () {
       final w = component;
       final expanded = w.controller.open && w.controller.activeTrigger == w.id;
-      return button(
+      final native = w.tag == 'button',
+          link = w.tag == 'a' && w.href != null,
+          custom = !native && !link;
+      return Component.element(
+        tag: w.tag,
         key: node,
         id: w.id,
-        type: ButtonType.button,
-        disabled: w.disabled && !w.focusableWhenDisabled,
         attributes: {
+          if (native) 'type': 'button',
+          if (native && w.disabled && !w.focusableWhenDisabled) 'disabled': '',
+          if (link) 'href': w.href!,
+          if (custom) ...{
+            'role': 'button',
+            'tabindex': w.disabled && !w.focusableWhenDisabled ? '-1' : '0',
+          },
           'data-menu-owner': w.menuId,
           if (w.disabled) ...{'aria-disabled': 'true', 'data-disabled': ''},
           'aria-haspopup': 'menu',
@@ -1385,7 +1440,18 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
             ),
           'keydown': (e) {
             if (w.disabled) return;
+            // A keydown with no key, like the one autofill sends, isn't a key.
+            if (!isKeyEvent(e)) return;
             final key = e as web.KeyboardEvent;
+            // Enter and Space press an element that isn't a native button.
+            if (custom &&
+                e.target == e.currentTarget &&
+                (key.key == 'Enter' || key.key == ' ')) {
+              key.preventDefault();
+              if (key.key == 'Enter' && !key.repeat)
+                (e.currentTarget as web.HTMLElement).click();
+              return;
+            }
             if (key.key != 'ArrowDown' && key.key != 'ArrowUp') return;
             key.preventDefault();
             InputSource.run(
@@ -1398,8 +1464,18 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
               ),
             );
           },
+          if (custom)
+            'keyup': (e) {
+              // A keydown with no key, like the one autofill sends, isn't a key.
+              if (!isKeyEvent(e)) return;
+              final key = e as web.KeyboardEvent;
+              if (w.disabled || key.key != ' ' || e.target != e.currentTarget)
+                return;
+              key.preventDefault();
+              (e.currentTarget as web.HTMLElement).click();
+            },
         },
-        [w.child],
+        children: [w.child],
       );
     },
   );

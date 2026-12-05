@@ -23,6 +23,16 @@ AnchorBox popupViewport() {
   );
 }
 
+/// The anchor a popup's [selector] names: the first match in the content's
+/// own shadow root, then in its document.
+web.Element? popupContentAnchor(web.Element content, String selector) {
+  final tree = content.getRootNode();
+  final own = tree.isA<web.DocumentFragment>()
+      ? (tree as web.DocumentFragment).querySelector(selector)
+      : null;
+  return own ?? content.ownerDocument?.querySelector(selector);
+}
+
 /// Reads rendered anchor bounds and reports each hiding once, even if a close
 /// request is vetoed. A detached anchor leaves the popup at its last position.
 class PopupAnchorWatch {

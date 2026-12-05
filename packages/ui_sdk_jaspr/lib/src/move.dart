@@ -1,4 +1,7 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'client_render.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -127,13 +130,12 @@ class _MoveItemState extends State<SdkMoveItem> {
           final e = event as web.PointerEvent;
           drag.start(
             e,
-            () => c.beginDrag(item, (
-              x: e.viewportX,
-              y: e.viewportY,
-            )),
+            () => c.beginDrag(item, (x: e.viewportX, y: e.viewportY)),
           );
         },
         'keydown': (event) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(event)) return;
           final e = event as web.KeyboardEvent;
           if (!e.defaultPrevented &&
               c.handleKey(item, e.key, alt: e.altKey, shift: e.shiftKey)) {

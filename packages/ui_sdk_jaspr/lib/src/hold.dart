@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
@@ -82,6 +84,7 @@ void Function() bindHold(
       doc,
       'keydown',
       ((web.KeyboardEvent event) {
+        if (!isKeyEvent(event)) return;
         if (event.key != 'Escape') return;
         event.preventDefault();
         event.stopPropagation();
@@ -157,6 +160,7 @@ void Function() bindHold(
     element,
     'keydown',
     ((web.KeyboardEvent event) {
+      if (!isKeyEvent(event)) return;
       if (event.target != element || !keys.contains(event.key)) return;
       if (blockedKey == event.key || gesture.input == HoldInput.keyboard) {
         event.preventDefault();
@@ -179,6 +183,7 @@ void Function() bindHold(
     element,
     'keyup',
     ((web.KeyboardEvent event) {
+      if (!isKeyEvent(event)) return;
       if (event.key == blockedKey) {
         blockedKey = null;
         event.preventDefault();

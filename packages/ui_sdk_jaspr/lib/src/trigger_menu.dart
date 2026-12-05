@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'dom_observation.dart' show nativeObservationSections;
 import 'popup_geometry.dart';
@@ -128,6 +129,8 @@ class SdkTriggerMenu extends StatefulComponent {
         },
         events: {
           'keydown': (event) {
+            // A keydown with no key, like the one autofill sends, isn't a key.
+            if (!isKeyEvent(event)) return;
             final e = event as web.KeyboardEvent;
             if (shortcut case final binding?
                 when !e.defaultPrevented &&

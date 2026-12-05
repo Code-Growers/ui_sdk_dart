@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+import 'scrollbar_press.dart';
 import 'client_render.dart';
 
 import 'dart:async' show scheduleMicrotask;
@@ -568,6 +570,12 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   late final outside = ((web.Event event) {
     tabbing = false;
     final target = event.target;
+    // Dragging a scrollbar beside the popup isn't a press on the page.
+    if (event.isA<web.PointerEvent>() &&
+        (event as web.PointerEvent).pointerType != 'touch' &&
+        pressedScrollbar(event)) {
+      return;
+    }
     if (top &&
         !inside(target) &&
         !(target != null &&
@@ -592,6 +600,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     }
   }).toJS;
   late final key = ((web.KeyboardEvent e) {
+    if (!isKeyEvent(e)) return;
     tabbing = false;
     if (e.defaultPrevented || e.isComposing) return;
     final binding = component.triggerShortcut;
@@ -706,7 +715,22 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       if (c case final TooltipController<P> tip when kIsWeb) tip.joinGroup();
       if (rendersOnClient(context)) c.addListener(update);
     }
+    final wasModal = old.modalOverride ?? sheet;
+    String? focused;
+    if (kIsWeb && c.isOpen && shown && wasModal != modal) {
+      // The panel changes element, so it shows again, and focus inside it
+      // follows to the new one.
+      focused = focusedIdInside(panel);
+      if (wasModal) modalLayer.release();
+      shown = false;
+      resize?.disconnect();
+      resize = null;
+      _openPopovers.remove(this);
+    }
     if (kIsWeb) context.binding.addPostFrameCallback(apply);
+    if (focused != null) {
+      context.binding.addPostFrameCallback(() => refocusById(focused));
+    }
   }
 
   @override
@@ -830,7 +854,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
               // Only while its panel is in the page, as upstream's.
               if (c.isOpen || w.keepMounted) 'aria-controls': w.id,
             },
-            if (w._isTooltip && w._namesTrigger) 'aria-label': w.label,
+            if (w._isTooltip && w._namesTrigger) 'aria-labelledby': w.id,
             if (w._isTooltip && !w._namesTrigger) 'aria-describedby': w.id,
             if (w._shortcut != null)
               'aria-keyshortcuts': ariaKeyshortcuts(
@@ -865,6 +889,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                 InputSource.run(event, hover.blur);
             },
             'pointerenter': (e) {
+              // An app that canceled the hover keeps the popup closed.
+              if (e.defaultPrevented) return;
               stopBridge();
               if (!w.disabled && (e as web.PointerEvent).pointerType != 'touch')
                 InputSource.run(
@@ -878,6 +904,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
             ),
             if (w._href != null)
               'keydown': (event) {
+                // A keydown with no key, like the one autofill sends, isn't a key.
+                if (!isKeyEvent(event)) return;
                 final e = event as web.KeyboardEvent;
                 if (c.isOpen && e.key == 'Tab' && !e.shiftKey) {
                   final target = firstStop;
@@ -1004,7 +1032,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
                     if (!p.isPrimary || p.button != 0) return;
                     dragStart = p.viewportY;
                     dragOffset = 0;
-                    (p.currentTarget as web.Element).setPointerCapture(
+                    capturePointer(
+                      (p.currentTarget as web.Element),
                       p.pointerId,
                     );
                   },
@@ -1168,7 +1197,9 @@ class SdkPopoverTrigger<P, R> extends StatelessComponent {
           });
         },
         'pointerenter': (event) {
-          if (!disabled && (event as web.PointerEvent).pointerType != 'touch')
+          if (!disabled &&
+              !event.defaultPrevented &&
+              (event as web.PointerEvent).pointerType != 'touch')
             InputSource.run(
               event,
               () => controller.enterFrom(id, payload: payload),

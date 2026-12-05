@@ -46,13 +46,98 @@ String _agentText(web.Element? source, {bool rendered = false}) {
   return text.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
 }
 
+// Names, close to how browsers compute them
+// (https://www.w3.org/TR/accname-1.2/#computation-steps), as the testing
+// kit's `accessibleName` reads them, leaving out what the page marks private.
+
+bool _nameHidden(web.Element el) {
+  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') == 'true')
+    return true;
+  final style = web.window.getComputedStyle(el);
+  return style.display == 'none' || style.visibility == 'hidden';
+}
+
+// What an image or an icon is called by its own markup: an `<img>`'s alt or
+// an `<svg>`'s `<title>`.
+String _embeddedName(web.Element el) {
+  if (el.localName == 'img') return el.getAttribute('alt') ?? '';
+  if (el.localName != 'svg') return '';
+  for (
+    var child = el.firstElementChild;
+    child != null;
+    child = child.nextElementSibling
+  ) {
+    if (child.localName == 'title') return child.textContent ?? '';
+  }
+  return '';
+}
+
+// The text of the elements aria-labelledby names, each by its aria-label or
+// its content. A hidden element still names another this way.
+String _labelledByText(web.Element el) => [
+  for (final id in (el.getAttribute('aria-labelledby') ?? '').split(
+    RegExp(r'\s+'),
+  ))
+    if (id.isNotEmpty)
+      if (elementInTree(el, id) case final label?
+          when composedClosest(label, _privateNameSource) == null)
+        label.getAttribute('aria-label') ?? _contentRaw(label, labelling: true),
+].join(' ');
+
+// What an element inside another's content adds to its name: its own
+// labelledby, aria-label, image alt, content, then title. A field inside a
+// label adds nothing, so a label doesn't repeat its field's name.
+String _nameWithin(web.Element el, bool labelling, bool hidden) {
+  if (el.matches('input, select, textarea')) return '';
+  var own = labelling ? '' : _labelledByText(el);
+  if (own.isEmpty) own = el.getAttribute('aria-label')?.trim() ?? '';
+  if (own.isEmpty) own = _embeddedName(el);
+  if (own.isNotEmpty) return ' $own ';
+  if (el.localName == 'svg') return '';
+  final content = _contentRaw(el, labelling: labelling, hidden: hidden);
+  final title = el.getAttribute('title');
+  return content.isNotEmpty
+      ? content
+      : (title != null && title.isNotEmpty ? ' $title ' : '');
+}
+
+// Anything but plain inline content stands apart from its neighbors, as
+// Chromium names it. An empty inline-block doesn't.
+bool _apart(web.Element el, String name) {
+  final display = web.window.getComputedStyle(el).display;
+  return display.isNotEmpty &&
+      display != 'inline' &&
+      (!display.startsWith('inline') || name.trim().isNotEmpty);
+}
+
+// The text an element's content names it with, without its hidden or private
+// descendants. A hidden element gives all its text, as browsers do when it
+// names another.
+String _contentName(web.Element el) => _collapse(_contentRaw(el));
+
+String _contentRaw(web.Element el, {bool labelling = false, bool? hidden}) {
+  if (composedClosest(el, _privateNameSource) != null) return '';
+  final hide = hidden ?? _nameHidden(el);
+  final text = StringBuffer();
+  for (var node = el.firstChild; node != null; node = node.nextSibling) {
+    if (node.nodeType == 3) {
+      text.write(node.nodeValue ?? '');
+    } else if (node.nodeType == 1) {
+      final child = node as web.Element;
+      if (child.matches('$_privateNameSource, script, style, template') ||
+          !hide && _nameHidden(child))
+        continue;
+      final name = _nameWithin(child, labelling, hide);
+      text.write(_apart(child, name) ? ' $name ' : name);
+    }
+  }
+  return text.toString();
+}
+
+String _collapse(String text) => text.replaceAll(RegExp(r'\s+'), ' ').trim();
+
 String _explicitAccessibleName(web.Element node) {
-  final ids =
-      node.getAttribute('aria-labelledby')?.split(RegExp(r'\s+')) ?? const [];
-  final text = ids
-      .map((id) => _agentText(elementInTree(node, id)))
-      .where((label) => label.isNotEmpty)
-      .join(' ');
+  final text = _collapse(_labelledByText(node));
   if (text.isNotEmpty) return text;
   if (node.getAttribute('aria-label')?.trim() case final label?
       when label.isNotEmpty)
@@ -293,11 +378,7 @@ String nativeAccessibleName(web.HTMLElement node) {
   final names = <String>[];
   if (labels != null) {
     for (var i = 0; i < labels.length; i++) {
-      final label = labels.item(i) as web.HTMLElement;
-      final text = _agentText(
-        label,
-        rendered: label.getClientRects().length > 0,
-      );
+      final text = _contentName(labels.item(i) as web.Element);
       if (text.isNotEmpty) names.add(text);
     }
   }
@@ -309,8 +390,10 @@ String nativeAccessibleName(web.HTMLElement node) {
         const {'button', 'submit', 'reset'}.contains(input.type))
       return input.value.trim();
   } else if (!const {'TEXTAREA', 'SELECT'}.contains(node.tagName)) {
-    final content = _agentText(node, rendered: true);
+    final embedded = _collapse(_embeddedName(node));
+    if (embedded.isNotEmpty) return embedded;
+    final content = _contentName(node);
     if (content.isNotEmpty) return content;
   }
-  return node.getAttribute('title')?.trim() ?? '';
+  return _collapse(node.getAttribute('title') ?? '');
 }

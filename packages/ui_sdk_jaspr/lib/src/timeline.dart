@@ -1,4 +1,7 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'client_render.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -39,9 +42,9 @@ class _TimelineState extends State<SdkTimeline> {
     if (kIsWeb)
       context.binding.addPostFrameCallback(() {
         if (mounted && c.active != null)
-          (web.document.getElementById(id('item', c.active!))
-                  as web.HTMLElement?)
-              ?.focus();
+          (web.document.getElementById(
+            id('item', c.active!),
+          ) as web.HTMLElement?)?.focus();
       });
   }
 
@@ -104,6 +107,8 @@ class _TimelineState extends State<SdkTimeline> {
       events: {
         'focus': (_) => c.didFocus(key),
         'keydown': (e) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(e)) return;
           final k = e as web.KeyboardEvent;
           if (k.defaultPrevented || k.isComposing) return;
           if (c.key(

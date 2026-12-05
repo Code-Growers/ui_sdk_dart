@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'package:ui_sdk_core/ui_sdk_core.dart' show isDrag;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
@@ -85,7 +87,7 @@ class _PointerDrag {
 
   void capture() {
     try {
-      element.setPointerCapture(down.pointerId);
+      capturePointer(element, down.pointerId);
     } catch (_) {
       // Document listeners also handle synthetic and uncaptured pointers.
     }
@@ -162,6 +164,7 @@ class _PointerDrag {
   }).toJS;
 
   late final escape = ((web.KeyboardEvent event) {
+    if (!isKeyEvent(event)) return;
     if (event.key != 'Escape') return;
     event.preventDefault();
     event.stopPropagation();

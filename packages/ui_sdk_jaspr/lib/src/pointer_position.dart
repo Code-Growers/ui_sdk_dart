@@ -23,3 +23,12 @@ extension PointerHistory on web.PointerEvent {
       ? getCoalescedEvents().toDart
       : const [];
 }
+
+/// Captures [pointerId] on [element]. A pointer the page made up, like a
+/// synthetic or already released one, has nothing to capture, which Firefox
+/// reports by throwing.
+void capturePointer(web.Element element, int pointerId) {
+  try {
+    element.setPointerCapture(pointerId);
+  } catch (_) {}
+}

@@ -1,4 +1,6 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -214,13 +216,12 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
     if (key == null) return false;
     pointer = (x: e.viewportX, y: e.viewportY);
     if (!started) {
-      if (!isDrag(pointer.x - origin.x, pointer.y - origin.y))
-        return false;
+      if (!isDrag(pointer.x - origin.x, pointer.y - origin.y)) return false;
       final node = row(key);
       if (node == null || !c.grab(key, pointer: true)) return false;
       started = true;
       try {
-        node.setPointerCapture(e.pointerId);
+        capturePointer(node, e.pointerId);
       } catch (_) {
         /* Synthetic pointer. */
       }
@@ -382,7 +383,9 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
             'focusin': (_) {
               if (focused != key) setState(() => focused = key);
             },
-            'keydown': (e) => keyDown(key, e as web.KeyboardEvent),
+            'keydown': (e) {
+              if (isKeyEvent(e)) keyDown(key, e as web.KeyboardEvent);
+            },
             'pointerdown': (e) => press(key, e as web.PointerEvent),
           },
           [component.itemBuilder(key)],

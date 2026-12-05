@@ -57,6 +57,33 @@ class SdkInput extends StatefulComponent {
   State<SdkInput> createState() => _InputState();
 }
 
+/// The server markup and a browser restoring the form may disagree with the
+/// default, and the browser may change a default on its way in, like a
+/// number's letters or a single-line field's newlines. An uncontrolled
+/// [controller] takes what the bound [field] holds. A field with no text,
+/// even in its markup, never had the default, so it's written first.
+void readBackDefault(web.HTMLElement field, InputController controller) {
+  if (controller.controlled) return;
+  final String value;
+  if (field.isA<web.HTMLInputElement>()) {
+    final input = field as web.HTMLInputElement;
+    if (input.type == 'file') return;
+    if (input.value.isEmpty && input.defaultValue.isEmpty) {
+      input.value = controller.value;
+    }
+    value = input.value;
+  } else if (field.isA<web.HTMLTextAreaElement>()) {
+    final area = field as web.HTMLTextAreaElement;
+    if (area.value.isEmpty && area.defaultValue.isEmpty) {
+      area.value = controller.value;
+    }
+    value = area.value;
+  } else {
+    return;
+  }
+  if (value != controller.value) controller.syncValue(value);
+}
+
 // A composed input group can clear a nested SDK editor through its controller,
 // preserving the clear reason, controlled values and change vetoes.
 final _editors = Expando<_InputState>();
@@ -174,6 +201,12 @@ class _InputState extends State<SdkInput> {
     if (kIsWeb) {
       source.attach();
       context.binding.addPostFrameCallback(registerEditor);
+      context.binding.addPostFrameCallback(() {
+        final field = node;
+        if (mounted && field != null) {
+          readBackDefault(field, component.controller);
+        }
+      });
       if (component.multiline && component.autoResize) {
         context.binding.addPostFrameCallback(updateSizing);
       }
@@ -269,6 +302,8 @@ class _InputState extends State<SdkInput> {
     final events = <String, EventCallback>{
       if (w.multiline && w.submitShortcut != null)
         'keydown': (event) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(event)) return;
           final key = event as web.KeyboardEvent;
           if (key.key != 'Enter' ||
               key.defaultPrevented ||
@@ -281,7 +316,8 @@ class _InputState extends State<SdkInput> {
             shift: key.shiftKey,
             modifier: apple ? key.metaKey : key.ctrlKey,
             alt: key.altKey,
-            composing: key.isComposing,
+            // Safari ends a composition with isComposing false and key code 229.
+            composing: isComposingKey(key),
           ))
             return;
           key.preventDefault();
@@ -545,6 +581,8 @@ class _InputGroupState extends State<_InputGroup>
           if (event.target == editor) read();
         },
         'keydown': (event) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(event)) return;
           final key = event as web.KeyboardEvent;
           if (key.key != 'Escape' ||
               key.isComposing ||
@@ -556,11 +594,17 @@ class _InputGroupState extends State<_InputGroup>
           key.stopPropagation();
           clear();
         },
+        // A press on the field's surroundings, like the group's text and
+        // icons, focuses the field the way a label would. Presses on anything
+        // interactive keep their own behavior, even one that removed what
+        // was pressed, like a file's remove button.
         'click': (event) {
           final target = event.target as web.Element?;
           if (target != null &&
+              target.isConnected &&
               target.closest(
-                    'button,input,textarea,a,select,[contenteditable]',
+                    'button,input,textarea,a,select,label,[tabindex],'
+                    '[contenteditable]',
                   ) ==
                   null)
             editor?.focus();

@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'pointer_position.dart';
 import 'part_styles.dart';
@@ -542,6 +543,7 @@ class _Carousel extends State<SdkCarousel> {
   }
 
   void viewportKey(web.KeyboardEvent event) {
+    if (!isKeyEvent(event)) return;
     if (event.defaultPrevented ||
         event.altKey ||
         event.ctrlKey ||
@@ -736,6 +738,7 @@ class _Carousel extends State<SdkCarousel> {
         'min-width',
         'min-height',
         'scroll-snap-align',
+        'scroll-snap-stop',
       };
       final style = <String, String>{};
       if (css != null) {
@@ -769,6 +772,8 @@ class _Carousel extends State<SdkCarousel> {
             visible && (snapStarts?.contains(i) ?? true)
             ? c.align.name
             : 'none';
+        if (!c.skipSnaps && style['scroll-snap-align'] != 'none')
+          style['scroll-snap-stop'] = 'always';
         if (visible)
           style['order'] =
               '${c.slideTrackIndex(i, origin: loopMotion?.originPage)}';
@@ -783,6 +788,7 @@ class _Carousel extends State<SdkCarousel> {
           style['min-height'] = '0';
           style['flex'] = '0 0 ${100 / count}%';
           style['scroll-snap-align'] = inPage == 0 ? 'start' : 'none';
+          if (!c.skipSnaps && inPage == 0) style['scroll-snap-stop'] = 'always';
           style['order'] =
               '${c.trackIndex(page, origin: loopMotion?.originPage) * c.perPage + inPage}';
         } else {
@@ -903,7 +909,10 @@ class _Carousel extends State<SdkCarousel> {
                   'touchstart': (_) => touchStart(),
                   'touchend': (e) => touchEnd(e as web.TouchEvent),
                   'touchcancel': (e) => touchEnd(e as web.TouchEvent),
-                  'keydown': (event) => viewportKey(event as web.KeyboardEvent),
+                  'keydown': (event) {
+                    if (isKeyEvent(event))
+                      viewportKey(event as web.KeyboardEvent);
+                  },
                 },
           [
             div(
@@ -928,7 +937,7 @@ class _Carousel extends State<SdkCarousel> {
                         'data-slot': 'carousel-page',
                         'style': filtered || !enabled
                             ? 'display:contents'
-                            : 'order:${kIsWeb ? c.trackIndex(p, origin: loopMotion?.originPage) : p};scroll-snap-align:start;flex:0 0 100%;min-width:0;display:flex;flex-direction:${c.vertical ? 'column' : 'row'}',
+                            : 'order:${kIsWeb ? c.trackIndex(p, origin: loopMotion?.originPage) : p};scroll-snap-align:start;${c.skipSnaps ? '' : 'scroll-snap-stop:always;'}flex:0 0 100%;min-width:0;display:flex;flex-direction:${c.vertical ? 'column' : 'row'}',
                       },
                       [
                         for (
@@ -963,10 +972,7 @@ class _Carousel extends State<SdkCarousel> {
             'data-slot': 'carousel-next',
             if (!enabled) 'hidden': '',
             'aria-controls': contentId,
-            if (!c.canNext) ...{
-              'aria-disabled': 'true',
-              'data-disabled': '',
-            },
+            if (!c.canNext) ...{'aria-disabled': 'true', 'data-disabled': ''},
           },
           onClick: c.canNext ? () => c.step(1) : null,
           [.text(w.nextLabel)],
@@ -997,6 +1003,8 @@ class _Carousel extends State<SdkCarousel> {
                 },
                 events: {
                   'keydown': (event) {
+                    // A keydown with no key, like the one autofill sends, isn't a key.
+                    if (!isKeyEvent(event)) return;
                     final e = event as web.KeyboardEvent,
                         to = c.indicatorTarget(i, e.key, rtl: rtl);
                     if (to == null) return;

@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -19,6 +21,7 @@ class DialogBack {
   bool get android => web.window.navigator.userAgent.contains('Android');
 
   late final _key = ((web.KeyboardEvent event) {
+    if (!isKeyEvent(event)) return;
     if (event.key == 'Escape') _escape = event;
   }).toJS;
 

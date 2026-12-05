@@ -71,7 +71,7 @@ class ResizableController with ControllerNotifications {
     this.onChange,
     this.onCommit,
   }) : _panels = List.unmodifiable(panels),
-       disabledHandles = Set.unmodifiable(disabledHandles),
+       _disabledHandles = disabledHandles.toSet(),
        _defaults = initial == null ? null : List.unmodifiable(initial) {
     _validate(_panels);
     _rules = _resolve();
@@ -206,7 +206,22 @@ class ResizableController with ControllerNotifications {
     notifyListeners();
   }
 
-  final Set<int> disabledHandles;
+  final Set<int> _disabledHandles;
+
+  /// The handles fixed in place.
+  Set<int> get disabledHandles => Set.unmodifiable(_disabledHandles);
+
+  /// Fixes handle [i] in place, or frees it. Disabling the handle a drag or
+  /// key run is moving ends that run where it is, committing it once, as a
+  /// disabled group does.
+  void setHandleDisabled(int i, bool value) {
+    if (!(value ? _disabledHandles.add(i) : _disabledHandles.remove(i))) {
+      return;
+    }
+    if (value && _handle == i) end();
+    notifyListeners();
+  }
+
   final List<double>? _defaults;
   final bool vertical, disabled, controlled;
   final double step, largeStep;
@@ -229,7 +244,7 @@ class ResizableController with ControllerNotifications {
       disabled ||
       i < 0 ||
       i >= panels.length - 1 ||
-      disabledHandles.contains(i);
+      _disabledHandles.contains(i);
   List<_Rule> _resolve() => panels.map((p) {
     double? read(PanelSize? s) => s?.resolve(_space, _rem);
     final min = (read(p.min) ?? 0.0).clamp(0.0, 100.0);
@@ -335,7 +350,7 @@ class ResizableController with ControllerNotifications {
     for (var j = forward ? h + 1 : h; j >= 0 && j < base.length; j += sign) {
       if (indices.isNotEmpty &&
           barriers &&
-          disabledHandles.contains(forward ? j - 1 : j))
+          _disabledHandles.contains(forward ? j - 1 : j))
         break;
       indices.add(j);
     }
@@ -564,7 +579,7 @@ class ResizableController with ControllerNotifications {
 
   bool drag(double offsetPixels, {bool rtl = false}) {
     final h = dragging;
-    if (h == null || _space <= 0) return false;
+    if (h == null || _space <= 0 || locked(h)) return false;
     return _write(
       _move(
         _start!,

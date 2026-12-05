@@ -307,6 +307,8 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
               el.value = c.valueAt(i).toString();
             },
             'keydown': (e) {
+              // A keydown with no key, like the one autofill sends, isn't a key.
+              if (!isKeyEvent(e)) return;
               final event = e as web.KeyboardEvent;
               if (isComposingKey(event)) return;
               if (event.key == 'Escape' && interactive && drag != null) {
@@ -408,6 +410,9 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
             ...slotState(),
             'style': 'position:relative;height:100%',
           },
+          // WebKit gives a tap's click to a nearby clickable node unless the
+          // surface under the finger listens for clicks.
+          events: {'click': (_) {}},
           [
             div(
               attributes: {

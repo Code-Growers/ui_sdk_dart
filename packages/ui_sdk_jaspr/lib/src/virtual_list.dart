@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'client_render.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -155,11 +158,99 @@ class _VirtualListState extends State<SdkVirtualList> {
     super.dispose();
   }
 
+  /// Every index in row order, with its rendered item when it has one.
+  Iterable<(int, VirtualItem?)> rowOrder() sync* {
+    // A row kept for focus can sit outside the rendered range, or keep an
+    // index another row now has, so every rendered row is placed by index
+    // and none is left out.
+    final rendered = <int, List<VirtualItem>>{};
+    for (final item in c.items) {
+      (rendered[item.index] ??= []).add(item);
+    }
+    for (var i = 0; i < c.keys.length; i++) {
+      final rows = rendered.remove(i);
+      if (rows == null) {
+        yield (i, null);
+      } else {
+        for (final item in rows) yield (i, item);
+      }
+    }
+    for (final rows in rendered.values) {
+      for (final item in rows) yield (item.index, item);
+    }
+  }
+
+  Component row(VirtualItem item) {
+    final w = component;
+    return div(
+      key: ValueKey(item.key),
+      attributes: {
+        'role': w.itemRole,
+        if (w.itemRole != 'presentation') 'aria-posinset': '${item.index + 1}',
+        if (w.itemRole != 'presentation') 'aria-setsize': '${c.keys.length}',
+        'data-virtual-key': item.key,
+        if (item.found) 'data-found': '',
+        'style': w.horizontal
+            ? 'position:absolute;inset-inline-start:${item.start + c.scrollMargin}px;top:0;width:max-content'
+            : 'position:absolute;top:${item.start + c.scrollMargin}px;left:0;right:0',
+      },
+      [w.itemBuilder(item)],
+    );
+  }
+
+  /// The hidden text of row [i] for find in page. [found] places it, shown
+  /// but clear, over its rendered row.
+  Component standIn(int i, String Function(int) text, VirtualItem? found) {
+    final w = component;
+    return div(
+      key: ValueKey(('find', c.keys[i])),
+      attributes: {
+        if (found == null) 'hidden': 'until-found',
+        'aria-hidden': 'true',
+        if (found == null) 'data-findable': '' else 'data-findable-found': '',
+        'style': found == null
+            ? 'position:absolute'
+            : w.horizontal
+            ? 'position:absolute;opacity:0;pointer-events:none;inset-inline-start:${found.start + c.scrollMargin}px;top:0;width:${found.size}px'
+            : 'position:absolute;opacity:0;pointer-events:none;top:${found.start + c.scrollMargin}px;height:${found.size}px;left:0;right:0',
+      },
+      events: {
+        'beforematch': (_) {
+          retainFocus();
+          final offset = c.reveal(i), el = node.currentNode;
+          if (el == null) return;
+          if (w.horizontal) {
+            el.scrollLeft = rtl ? -offset : offset;
+          } else {
+            el.scrollTop = offset;
+          }
+        },
+      },
+      [.text(text(i))],
+    );
+  }
+
   @override
   Component build(BuildContext context) {
     final w = component, axis = w.horizontal ? 'width' : 'height';
-    final shown = c.items.map((i) => i.index).toSet();
-    if (kIsWeb) context.binding.addPostFrameCallback(observe);
+    if (kIsWeb) {
+      // Rows move between their stand-ins as the list reorders, and a moved
+      // element loses focus. The row that had it takes it back.
+      final el = node.currentNode, active = web.document.activeElement;
+      final focused = el != null && active != null && el.contains(active)
+          ? active as web.HTMLElement
+          : null;
+      context.binding.addPostFrameCallback(() {
+        final now = web.document.activeElement;
+        // Only focus the move lost, not focus that went somewhere on purpose.
+        if (focused != null &&
+            focused.isConnected &&
+            (now == null || now == web.document.body)) {
+          focused.focus(web.FocusOptions(preventScroll: true));
+        }
+        observe();
+      });
+    }
     return div(
       key: node,
       id: w.id,
@@ -177,10 +268,19 @@ class _VirtualListState extends State<SdkVirtualList> {
         ),
         'focusout': (e) {
           final target = (e as web.FocusEvent).relatedTarget;
-          if (target == null ||
-              !target.isA<web.Node>() ||
-              node.currentNode?.contains(target as web.Node) != true)
+          if (target == null) {
+            // Focus going nowhere may be a row moving, which takes it back
+            // once the list renders; see where it is afterwards.
+            scheduleMicrotask(() {
+              final active = web.document.activeElement, el = node.currentNode;
+              if (active == null || el == null || !el.contains(active)) {
+                c.focusKey(null);
+              }
+            });
+          } else if (!target.isA<web.Node>() ||
+              node.currentNode?.contains(target as web.Node) != true) {
             c.focusKey(null);
+          }
         },
         'scroll': (_) => viewport(),
         'keydown': (_) => c.clearFound(),
@@ -193,47 +293,18 @@ class _VirtualListState extends State<SdkVirtualList> {
             'style': 'position:relative;$axis:${c.size + c.scrollMargin}px',
           },
           [
-            for (final item in c.items)
-              div(
-                key: ValueKey(item.key),
-                attributes: {
-                  'role': w.itemRole,
-                  if (w.itemRole != 'presentation')
-                    'aria-posinset': '${item.index + 1}',
-                  if (w.itemRole != 'presentation')
-                    'aria-setsize': '${c.keys.length}',
-                  'data-virtual-key': item.key,
-                  if (item.found) 'data-found': '',
-                  'style': w.horizontal
-                      ? 'position:absolute;inset-inline-start:${item.start + c.scrollMargin}px;top:0;width:max-content'
-                      : 'position:absolute;top:${item.start + c.scrollMargin}px;left:0;right:0',
-                },
-                [w.itemBuilder(item)],
-              ),
             if (w.findable case final text?)
-              for (var i = 0; i < c.keys.length; i++)
-                if (!shown.contains(i))
-                  div(
-                    key: ValueKey(('find', c.keys[i])),
-                    attributes: {
-                      'hidden': 'until-found',
-                      'aria-hidden': 'true',
-                      'style': 'position:absolute',
-                    },
-                    events: {
-                      'beforematch': (_) {
-                        retainFocus();
-                        final offset = c.reveal(i), el = node.currentNode;
-                        if (el == null) return;
-                        if (w.horizontal) {
-                          el.scrollLeft = rtl ? -offset : offset;
-                        } else {
-                          el.scrollTop = offset;
-                        }
-                      },
-                    },
-                    [.text(text(i))],
-                  ),
+              // Stand-ins sit between the rows in row order, so find in page
+              // steps through them in order. A found row keeps its stand-in,
+              // clear and over the row, where the browser highlights the match.
+              for (final (i, item) in rowOrder())
+                if (item != null) ...[
+                  row(item),
+                  if (item.found && i < c.keys.length) standIn(i, text, item),
+                ] else
+                  standIn(i, text, null)
+            else
+              for (final item in c.items) row(item),
           ],
         ),
       ],

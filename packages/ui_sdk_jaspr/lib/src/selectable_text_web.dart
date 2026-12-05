@@ -1,4 +1,5 @@
-import 'dart:js_interop';
+import 'package:universal_web/js_interop.dart';
+
 import 'dart:js_interop_unsafe';
 
 import 'package:universal_web/web.dart' as web;

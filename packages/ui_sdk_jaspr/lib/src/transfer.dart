@@ -1,4 +1,7 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'client_render.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -159,8 +162,7 @@ class _TransferState extends State<SdkTransferBoard> {
     if (key == null) return false;
     pointer = (x: e.viewportX, y: e.viewportY);
     if (preview == null) {
-      if (!isDrag(pointer.x - origin.x, pointer.y - origin.y))
-        return false;
+      if (!isDrag(pointer.x - origin.x, pointer.y - origin.y)) return false;
       final el = row(key);
       if (el == null || !c.grab(key, pointer: true)) return false;
       preview = bindDragPreview(el, origin);
@@ -256,7 +258,9 @@ class _TransferState extends State<SdkTransferBoard> {
       if (component.handleSelector == null) 'style': 'touch-action:none',
     },
     events: {
-      'keydown': (e) => keyDown(key, e as web.KeyboardEvent),
+      'keydown': (e) {
+        if (isKeyEvent(e)) keyDown(key, e as web.KeyboardEvent);
+      },
       'pointerdown': (e) => press(key, e as web.PointerEvent),
     },
     [component.itemBuilder(key)],

@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'dart:async';
 
 import 'drag_press.dart';
@@ -114,6 +116,7 @@ class DomDragSession {
     _finish(e.type == 'pointercancel', e);
   }).toJS;
   late final _key = ((web.KeyboardEvent e) {
+    if (!isKeyEvent(e)) return;
     if (e.key != 'Escape' || thresholded && !_dragged) return;
     e.preventDefault();
     e.stopPropagation();

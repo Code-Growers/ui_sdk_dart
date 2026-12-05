@@ -503,6 +503,15 @@ class DrawerApi extends DialogApi {
           _context.options.onDismissAttempt?.call(reason),
     );
     _created = created;
+    // An open drawer whose snap point left its list reports where it rests.
+    if (wasOpen &&
+        o.snapPoint == null &&
+        before != null &&
+        before.snap != created.snap) {
+      o.onSnapPointChange?.call(
+        ValueChange(created.snap, DrawerSnapReason.resize),
+      );
+    }
     return created;
   }
 

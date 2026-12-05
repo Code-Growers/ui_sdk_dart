@@ -354,4 +354,33 @@ void main() {
       expect(writes, 1);
     },
   );
+
+  test(
+    'a handle disabled mid-drag stops following the pointer, like a disabled group',
+    () {
+      final commits = <List<double>>[];
+      final c = ResizableController(
+        const [ResizablePanel('a'), ResizablePanel('b')],
+        initial: [50, 50],
+        onCommit: (e) => commits.add(e.value),
+      );
+      c.measure(100);
+      expect(c.beginDrag(0), isTrue);
+      c.drag(10);
+      expect(c.layout, [60, 40]);
+      c.setHandleDisabled(0, true);
+      expect(c.drag(30), isFalse);
+      expect(c.layout, [60, 40]);
+      expect(c.dragging, isNull);
+      expect(commits, [
+        [60, 40],
+      ]);
+      c.end();
+      expect(commits, hasLength(1));
+      expect(c.locked(0), isTrue);
+      expect(c.beginDrag(0), isFalse);
+      c.setHandleDisabled(0, false);
+      expect(c.beginDrag(0), isTrue);
+    },
+  );
 }

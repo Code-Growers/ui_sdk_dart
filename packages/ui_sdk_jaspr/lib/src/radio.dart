@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'primitive.dart';
 import 'choice_indicator.dart';
@@ -222,8 +223,11 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
               }
             },
             'keydown': (e) {
+              // A keydown with no key, like the one autofill sends, isn't a key.
+              if (!isKeyEvent(e)) return;
               final event = e as web.KeyboardEvent;
-              if (event.altKey || event.defaultPrevented || event.isComposing) return;
+              if (event.altKey || event.defaultPrevented || event.isComposing)
+                return;
               final rtl =
                   web.window
                       .getComputedStyle(event.currentTarget as web.Element)

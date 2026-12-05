@@ -136,7 +136,22 @@ class DrawerController<P, R> extends DialogController<P, R> {
       : point.resolve(viewport, content, rem);
   void measureContent(double size) {
     if (size.isFinite && size > 0 && size != _natural) {
+      final resting = isOpen && !dragging && _natural != null;
+      final before = extent;
       _natural = size;
+      // A resting sheet whose content grows slides to its new size. One
+      // whose content shrinks stays on the edge it's attached to.
+      final after = extent;
+      if (resting && after > before + .5) {
+        _motion = SpringMotion(
+          from: before,
+          to: after,
+          response: physics.response,
+          dampingRatio: physics.dampingRatio,
+        );
+      } else if (resting && after < before - .5) {
+        _motion = null;
+      }
       notifyListeners();
     }
   }

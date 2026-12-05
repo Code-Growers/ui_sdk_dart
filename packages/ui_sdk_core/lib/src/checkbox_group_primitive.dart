@@ -111,6 +111,7 @@ class CheckboxGroupApi {
       detach?.call();
       _members.clear();
       _focus = null;
+      _order = null;
     });
   }
 
@@ -122,6 +123,7 @@ class CheckboxGroupApi {
   List<String>? _initial;
   final _members = <CheckApi<Object?>>{};
   void Function()? _focus;
+  int Function(CheckApi<Object?> a, CheckApi<Object?> b)? _order;
 
   List<String> get value => controller.value;
   bool get disabled =>
@@ -188,13 +190,23 @@ class CheckboxGroupApi {
     if (_context.mounted) _focus = focus;
   }
 
+  /// The renderer orders the grouped checkboxes as they sit on the page, so
+  /// [focus] goes to the first enabled one there, not the first to join.
+  void bindMemberOrder(
+    int Function(CheckApi<Object?> a, CheckApi<Object?> b) compare,
+  ) {
+    if (_context.mounted) _order = compare;
+  }
+
   /// Updates the inherited state of the rendered group when its fieldset changes.
   void setFormDisabled(bool disabled) => _context.setFormDisabled(disabled);
 
   void focus() {
     if (!_context.mounted || disabled) return;
     if (_focus case final focus?) return focus();
-    for (final member in _members) {
+    final ordered = _members.toList();
+    if (_order case final compare?) ordered.sort(compare);
+    for (final member in ordered) {
       if (!member._parent && !member._ownDisabled) return member.focus();
     }
   }

@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'dart:async';
 
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -19,6 +21,8 @@ class InputSource {
   static const _events = ['keydown', 'keyup', 'pointerdown', 'touchstart'];
   static final _remember = ((web.Event event) {
     if (event.type.startsWith('key')) {
+      // A keydown with no key, like the one autofill sends, isn't a key.
+      if (!isKeyEvent(event)) return;
       final key = event as web.KeyboardEvent;
       if (event.isTrusted && (key.key == 'Enter' || key.key == ' ')) {
         _keyTarget = key.target as web.Node?;
@@ -71,43 +75,101 @@ class InputSource {
     _lastPointer = ChangeSource.mouse;
   }
 
-  static ChangeSource _pointerSource(web.PointerEvent event) {
-    if (event.type != 'pointermove' &&
-        event.pressure == 0 &&
-        (event.width == 0 && event.height == 0 ||
-            event.pointerType == 'mouse' &&
-                event.width == 1 &&
-                event.height == 1 &&
-                event.detail == 0)) {
+  static ChangeSource _pointerSource(web.PointerEvent event) => _pointerKind(
+    type: event.type,
+    pointerType: event.pointerType,
+    width: event.width,
+    height: event.height,
+    pressure: event.pressure,
+    detail: event.detail,
+  );
+
+  static ChangeSource _sourceOf(web.Event event) {
+    final pointer = event.isA<web.PointerEvent>()
+        ? event as web.PointerEvent
+        : null;
+    final mouse = event.isA<web.MouseEvent>() ? event as web.MouseEvent : null;
+    final target = event.target;
+    return classify(
+      type: event.type,
+      isTrusted: event.isTrusted,
+      mouse: mouse != null,
+      pointerType: pointer?.pointerType,
+      width: pointer?.width ?? 0,
+      height: pointer?.height ?? 0,
+      pressure: pointer?.pressure,
+      detail: mouse?.detail ?? 0,
+      fromKeyTarget:
+          target != null &&
+          target.isA<web.Node>() &&
+          _keyTarget?.contains(target as web.Node) == true,
+    );
+  }
+
+  /// Says where an event with these facts came from, the way [ofEvent] does
+  /// before it falls back to the ambient source for programmatic events.
+  ///
+  /// Pure so that tests can describe trusted events, which a page can't
+  /// dispatch. [mouse] says the event is a mouse event (pointer events are);
+  /// [pointerType] is set for pointer events only; [fromKeyTarget] says the
+  /// target sits inside the element a trusted Enter or Space just pressed.
+  static ChangeSource classify({
+    required String type,
+    bool isTrusted = true,
+    bool mouse = false,
+    String? pointerType,
+    num width = 0,
+    num height = 0,
+    num? pressure,
+    int detail = 0,
+    bool fromKeyTarget = false,
+  }) {
+    if (!isTrusted) return ChangeSource.programmatic;
+    if (type.startsWith('key')) return ChangeSource.keyboard;
+    if (type.startsWith('touch')) return ChangeSource.touch;
+    if (type == 'click' && (mouse || pointerType != null)) {
+      if (detail > 0) return _lastPointer;
+      return fromKeyTarget ? ChangeSource.keyboard : ChangeSource.virtual;
+    }
+    if (pointerType != null && pointerType.isNotEmpty) {
+      return _pointerKind(
+        type: type,
+        pointerType: pointerType,
+        width: width,
+        height: height,
+        pressure: pressure,
+        detail: detail,
+      );
+    }
+    if (mouse || pointerType != null) return _lastPointer;
+    return _usingKeyboard ? ChangeSource.keyboard : _lastPointer;
+  }
+
+  // A pointer with no size and no pressure, or a 1x1 mouse with neither
+  // pressure nor clicks, is one a screen reader made up.
+  static ChangeSource _pointerKind({
+    required String type,
+    required String pointerType,
+    required num width,
+    required num height,
+    required num? pressure,
+    required int detail,
+  }) {
+    if (type != 'pointermove' &&
+        pressure == 0 &&
+        (width == 0 && height == 0 ||
+            pointerType == 'mouse' &&
+                width == 1 &&
+                height == 1 &&
+                detail == 0)) {
       return ChangeSource.virtual;
     }
-    return switch (event.pointerType) {
+    return switch (pointerType) {
       'mouse' => ChangeSource.mouse,
       'touch' => ChangeSource.touch,
       'pen' => ChangeSource.pen,
       _ => ChangeSource.virtual,
     };
-  }
-
-  static ChangeSource _sourceOf(web.Event event) {
-    if (!event.isTrusted) return ChangeSource.programmatic;
-    if (event.type.startsWith('key')) return ChangeSource.keyboard;
-    if (event.type.startsWith('touch')) return ChangeSource.touch;
-    if (event.type == 'click' && event.isA<web.MouseEvent>()) {
-      if ((event as web.MouseEvent).detail > 0) return _lastPointer;
-      final target = event.target;
-      return target != null &&
-              target.isA<web.Node>() &&
-              _keyTarget?.contains(target as web.Node) == true
-          ? ChangeSource.keyboard
-          : ChangeSource.virtual;
-    }
-    if (event.isA<web.PointerEvent>() &&
-        (event as web.PointerEvent).pointerType.isNotEmpty) {
-      return _pointerSource(event);
-    }
-    if (event.isA<web.MouseEvent>()) return _lastPointer;
-    return _usingKeyboard ? ChangeSource.keyboard : _lastPointer;
   }
 
   static ChangeSource ofEvent(web.Event event) {
@@ -118,7 +180,7 @@ class InputSource {
   }
 
   static ActionInput actionInput(web.Event event) {
-    if (event.isA<web.KeyboardEvent>()) {
+    if (isKeyEvent(event)) {
       final key = event as web.KeyboardEvent;
       return ActionInput(
         event: event,

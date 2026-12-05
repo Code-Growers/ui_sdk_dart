@@ -8,8 +8,8 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## dialog
 | Case | Class | Citation / reason |
 |---|---|---|
-| ::backdrop presses: a press outside the box landed on the backdrop | GAP-RENDERER | Jaspr `dialog.dart` `outside(e)` implements it; no browser test checks the box edges |
-| ::backdrop presses: a press inside the box or on its edge landed on the dialog | GAP-RENDERER | same |
+| ::backdrop presses: a press outside the box landed on the backdrop | PORTED | jaspr/dialog_gaps_browser_test 'a press outside the box landed on the backdrop' |
+| ::backdrop presses: a press inside the box or on its edge landed on the dialog | PORTED | jaspr/dialog_gaps_browser_test 'a press inside the box or on its edge landed on the dialog' |
 | labelling: an open dialog is named by its title until its parts bind | PORTED | up/dialog |
 | labelling: an alert dialog has its own role | PORTED | up/dialog (content `alert`); also jaspr/dialog_primitive_browser_test 'an authored alert dialog focuses its close part' (role=alertdialog) |
 | modality: a dialog is modal by default, and marked modal | COVERED | jaspr/dialog_primitive_browser_test first test (`:modal`), up/dialog modality group |
@@ -26,10 +26,10 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | dismissal policy: dismissals close unless dismissible is false | PORTED | up/dialog |
 | dismissal policy: Close parts, triggers and the controller close a non-dismissible dialog | PORTED | up/dialog |
 | dismissal policy: an outside press is an attempt when outside presses don't close | PORTED | up/dialog |
-| dismissal policy: a refused press beside a non-modal dialog is the page's, not an attempt | GAP-RENDERER | Jaspr `outsideNonmodal` returns before `close()` (silent), but no browser test checks it |
+| dismissal policy: a refused press beside a non-modal dialog is the page's, not an attempt | PORTED | jaspr/dialog_gaps_browser_test 'a refused press beside a non-modal dialog is the page's, not an attempt' |
 | dismissal policy: a running action blocks everything but the controller | PORTED | up/dialog (passes after the dialog.dart fix: Close press refused silently) |
 | dismissal policy: Escape on a non-dismissible dialog reports the attempt | PORTED | up/dialog |
-| dismissal policy: a press beside a non-modal dialog isn't an attempt | GAP-RENDERER | same as 'refused press beside' |
+| dismissal policy: a press beside a non-modal dialog isn't an attempt | PORTED | jaspr/dialog_gaps_browser_test 'a press beside a non-modal dialog isn't an attempt' |
 | actions: a Close part's async action keeps it open and pending | PORTED | up/dialog |
 | actions: a rejected action keeps it open and shows the error until the next press | PORTED | up/dialog |
 | actions: an action that settles after close+reopen leaves the new one alone | PORTED | up/dialog |
@@ -44,21 +44,21 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## dialog-custom-slot
 | Case | Class | Citation / reason |
 |---|---|---|
-| a %s whose content has its own data-slot handles Escape before the page (dialog, drawer) | GAP-RENDERER | Jaspr finds the panel by `dialog` element, not data-slot; untested |
+| a %s whose content has its own data-slot handles Escape before the page (dialog, drawer) | PORTED | jaspr/dialog_gaps_browser_test 'a $kind whose content has its own data-slot handles Escape before the page' (dialog, drawer); Jaspr `dialog.dart` now claims Escape from its own content on the dialog element |
 
 ## dialog-escape-outside
 | Case | Class | Citation / reason |
 |---|---|---|
-| Escape with focus outside a non-modal dialog stays the page's | GAP-RENDERER | Jaspr `takesEscape` implements it; only the trap-focus variant is tested (jaspr/dialog_browser_test 'a focus-only dialog can keep outside clicks and takes Escape from the page') |
-| a page Escape shortcut runs while focus is outside a non-modal dialog | GAP-RENDERER | untested |
-| Escape inside a non-modal dialog closes it and is handled | GAP-RENDERER | untested for plain non-modal |
-| Escape outside a modal dialog still closes it | GAP-RENDERER | untested |
+| Escape with focus outside a non-modal dialog stays the page's | PORTED | jaspr/dialog_gaps_browser_test 'Escape with focus outside a non-modal dialog stays the page's' |
+| a page Escape shortcut runs while focus is outside a non-modal dialog | PORTED | jaspr/dialog_gaps_browser_test 'a page Escape shortcut runs while focus is outside a non-modal dialog' |
+| Escape inside a non-modal dialog closes it and is handled | PORTED | jaspr/dialog_gaps_browser_test 'Escape inside a non-modal dialog closes it and is handled' |
+| Escape outside a modal dialog still closes it | PORTED | jaspr/dialog_gaps_browser_test 'Escape outside a modal dialog still closes it' (Jaspr fix: a modal dialog takes Escape with focus on the body) |
 
 ## dialog-select-initial-text
 | Case | Class | Citation / reason |
 |---|---|---|
-| opening on a filled text field selects its text | GAP-RENDERER | missing: no Dart renderer selects a field's text on initial focus |
-| a filled field whose popup is open keeps what was typed | GAP-RENDERER | trivially true without selection, untested |
+| opening on a filled text field selects its text | PORTED | jaspr/dialog_gaps_browser_test 'opening on a filled text field selects its text' (Jaspr `dialog.dart` now selects a focused filled field's text on open) |
+| a filled field whose popup is open keeps what was typed | PORTED | jaspr/dialog_gaps_browser_test 'a filled field whose popup is open keeps what was typed' |
 
 ## alert-dialog
 | Case | Class | Citation / reason |
@@ -95,9 +95,9 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## sheet-pointer-shrink
 | Case | Class | Citation / reason |
 |---|---|---|
-| a resting sheet whose content shrinks stays on the edge it's attached to | GAP-RENDERER | Jaspr pointer-driver relayout untested |
-| a resting sheet whose content grows still slides to its new size | GAP-RENDERER | untested |
-| a resting sheet whose snap point goes as its content shrinks settles on the one left | GAP-RENDERER | untested (Dart snap lists are fixed per controller; content snaps clamp) |
+| a resting sheet whose content shrinks stays on the edge it's attached to | PORTED | jaspr/sheet_gaps_browser_test 'a resting sheet whose content shrinks stays on the edge it's attached to' |
+| a resting sheet whose content grows still slides to its new size | PORTED | jaspr/sheet_gaps_browser_test 'a resting sheet whose content grows still slides to its new size' (fix in core `drawer.dart` `measureContent`: an open resting sheet that grows springs to its new size) |
+| a resting sheet whose snap point goes as its content shrinks settles on the one left | PORTED | jaspr/sheet_gaps_browser_test 'a resting sheet whose snap point goes as its content shrinks settles on the one left' (snap list changed through the primitive's options; `dialog_primitive.dart` now reports the landing with `DrawerSnapReason.resize`) |
 
 ## sheet-presentation-pending
 | Case | Class | Citation / reason |
@@ -115,22 +115,22 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | a swipe the popup refuses snaps back: with the pointer driver | PORTED | up/sheet-refused-swipe |
 | a swipe the popup refuses snaps back: with the scroll-snap driver | PORTED | up/sheet-refused-swipe; also jaspr/dialog_browser_test 'native drawer settles from the browser offset and reports a refused bounce once' |
 | a press that a drag inside follows, like a slider's, doesn't drag the sheet | COVERED | flutter/drawer_test 'drawer body drags respect pointer slop, buttons and opt-out content' (slider) |
-| a press on a drag inside while the sheet settles open leaves it opening (after a move / no move) | GAP-RENDERER | untested |
+| a press on a drag inside while the sheet settles open leaves it opening (after a move / no move) | PORTED | jaspr/sheet_gaps_browser_test 'a press on a drag inside while the sheet settles open leaves it opening, after $name' (a move / no move) |
 
 ## sheet-relayout-moving
 | Case | Class | Citation / reason |
 |---|---|---|
-| a resize during the opening frames aims the open at the new size | GAP-RENDERER | Jaspr scroll-snap relayout untested |
-| a resize that keeps the snap point where it was leaves the open as it is | GAP-RENDERER | untested |
-| a resize that moves where scrolling starts aims the open again | GAP-RENDERER | untested |
-| a resize at rest still settles where the sheet rests now | GAP-RENDERER | untested |
+| a resize during the opening frames aims the open at the new size | PORTED | jaspr/sheet_gaps_browser_test 'a resize during the opening frames aims the open at the new size' (Dart scroll-snap has no opening motion; checks the final extent and scrollTop) |
+| a resize that keeps the snap point where it was leaves the open as it is | PORTED | jaspr/sheet_gaps_browser_test 'a resize that keeps the snap point where it was leaves the open as it is' |
+| a resize that moves where scrolling starts aims the open again | PORTED | jaspr/sheet_gaps_browser_test 'a resize that moves where scrolling starts aims the open again' |
+| a resize at rest still settles where the sheet rests now | PORTED | jaspr/sheet_gaps_browser_test 'a resize at rest still settles where the sheet rests now' |
 
 ## sheet-rest-short-of-closed
 | Case | Class | Citation / reason |
 |---|---|---|
 | a swipe that comes to rest just short of closed closes the sheet | PORTED | up/sheet-rest-short-of-closed (`settleScrollExtent(2)`) |
 | a swipe that comes to rest further up snaps back open | PORTED | up/sheet-rest-short-of-closed |
-| a sheet opened without dismissal and made dismissible stays open at its detent | GAP-RENDERER | scroll-snap layout change on a live drawer; Dart recreates the controller, untested in the browser |
+| a sheet opened without dismissal and made dismissible stays open at its detent | PORTED | jaspr/sheet_gaps_browser_test 'a sheet opened without dismissal and made dismissible stays open at its detent' (swipes not replayed: after the controller is recreated a swipe to 0 legitimately closes in Dart's layout) |
 
 ## sheet-scroll-area-style
 | Case | Class | Citation / reason |
@@ -155,7 +155,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | state: a controller's new payload on the open popover moves it to the anchor passed with it | PORTED | up/popover |
 | shortcut: the trigger's shortcut reaches it as aria-keyshortcuts | COVERED | jaspr/popover_browser_test 'trigger shortcut opens with its payload and closes with the shortcut reason' |
 | shortcut: the shortcut part shows the keys in neutral names | PORTED | up/popover (`formatShortcut(apple: false)`) |
-| shortcut: the shortcut part is hidden from screen readers | GAP-RENDERER | untested |
+| shortcut: the shortcut part is hidden from screen readers | PORTED | jaspr/popup_gaps_browser_test 'the shortcut part is hidden from screen readers, which hear aria-keyshortcuts' |
 | shortcut: a shortcut part without a shortcut is empty | PORTED | up/popover |
 
 ## popover-memory
@@ -169,26 +169,26 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | modal: true and false mean all or none of the three effects | N/A | internal `modalTriple`; Dart exposes `modal`/`trapFocus` options, effects tested in jaspr/dialog_browser_test |
 | modal: pointer only consumes the outside press | N/A | internal helper (`PopupModality.pointer` in Dart) |
 | modal: trap-focus only traps Tab, and leaves the page usable | COVERED | jaspr/dialog_browser_test 'focus-only dialog wraps Tab, updates live and delivers outside presses' |
-| openers (6 cases: imperative, Enter, screen reader click, pointerdown, touch, scripted click) | GAP-RENDERER | Jaspr `InputSource` classifies events; untested. Dart maps a detail-0 click to `ChangeSource.virtual`, not keyboard |
+| openers (6 cases: imperative, Enter, screen reader click, pointerdown, touch, scripted click) | PORTED | jaspr/popup_gaps_browser_test group 'openers' (6 tests). Dart still reports a detail-0 click as `ChangeSource.virtual`, not keyboard; the test shows it moves focus as a keyboard open does, and only a touch open focuses the panel |
 | initial focus: hover and an open from the start move no focus | PORTED | up/popup (`resolveInitialFocus`) |
 | initial focus: touch focuses the popup itself | PORTED | up/popup |
 | initial focus: everything else asks the component | PORTED | up/popup |
 | focus after an outside press: stays on a focusable element the press reached | COVERED | jaspr/dialog_browser_test 'an outside field keeps focus when a nonmodal popup closes'; flutter/dialog_test same name |
-| focus after an outside press: mouse press on empty space returns focus once the press is over | GAP-RENDERER | untested |
-| focus after an outside press: a tap returns focus at once | GAP-RENDERER | untested |
-| focus after an outside press: a consumed press never reached its target, so focus returns | GAP-RENDERER | untested |
+| focus after an outside press: mouse press on empty space returns focus once the press is over | PORTED | jaspr/popup_gaps_browser_test 'a mouse press on empty space returns focus once the press is over' |
+| focus after an outside press: a tap returns focus at once | PORTED | jaspr/popup_gaps_browser_test 'a tap returns focus at once, since it dismisses on click' |
+| focus after an outside press: a consumed press never reached its target, so focus returns | PORTED | jaspr/popup_gaps_browser_test 'a consumed press never reached its target, so focus returns' |
 | focus return chain: takes the first candidate that exists and is usable | N/A | internal `firstUsable`; fallback behavior covered by jaspr/popup_return_focus_browser_test 'closing a $kind with a disabled trigger focuses the next control' |
 | focus return chain: stops at the first usable candidate | N/A | internal helper |
-| scrollbar presses (4 cases) | GAP-RENDERER | missing: no Dart renderer ignores presses on a scrollbar when deciding outside presses |
-| scroll lock: a classic scrollbar keeps its gutter | GAP-RENDERER | Jaspr `document_scroll_lock.dart` sets `scrollbar-gutter: stable`; untested |
-| scroll lock: without scrollbar-gutter support, padding takes its place | GAP-RENDERER | implemented, untested |
+| scrollbar presses (4 cases) | PORTED | jaspr/popup_gaps_browser_test group 'scrollbar presses' (new Jaspr `scrollbar_press.dart`; dialog and popover outside presses ignore scrollbar presses) |
+| scroll lock: a classic scrollbar keeps its gutter | PORTED | jaspr/popup_gaps_browser_test 'a classic scrollbar keeps its gutter, so the page doesn't shift' |
+| scroll lock: without scrollbar-gutter support, padding takes its place | PORTED | jaspr/popup_gaps_browser_test 'without scrollbar-gutter support, padding takes the scrollbar's place' |
 | scroll lock: overlay scrollbars reserve nothing | COVERED | jaspr/sheet_viewport_browser_test 'opening a modal preserves the scrollbar gutter measured before the render' (reopen at 0 gutter leaves the variable unset) |
 | scroll lock: on iOS, a one-finger drag nothing can take is the page's | COVERED | jaspr/modal_touch_browser_test 'modal contains page drags but allows scrollable content, sliders, pinch and tap activation on iOS' (zoomed and text-selection branches untested) |
 | without a DOM: presence follows open, nothing touches a document | N/A | core is DOM-free; presence belongs to renderers |
 | without a DOM: an open from the start is an initial open | PORTED | up/popup |
 | without a DOM: trigger ARIA only points at the popup while it's mounted | PORTED | up/popup (`triggerState.controls`, including exit) |
 | presets: each kind starts from its preset | N/A | internal `resolveBehavior` table |
-| presets: a dialog and a popover trap Tab only when modal, a dialog blocks shortcuts only when it locks the page | GAP-RENDERER | Tab half covered by jaspr/dialog_browser_test trap tests; shortcut blocking untested |
+| presets: a dialog and a popover trap Tab only when modal, a dialog blocks shortcuts only when it locks the page | PORTED | jaspr/popup_gaps_browser_test 'presets: a dialog and a popover trap Tab only when modal, and a dialog blocks shortcuts only when it locks the page' |
 
 ## popup-asleep
 | Case | Class | Citation / reason |
@@ -196,18 +196,18 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | popover / hover-card / dialog / alert-dialog / drawer stay asleep (5 cases) | N/A | lazy listener wiring ("asleep") is a JS optimization |
 | a dialog or popover that may present as a sheet starts awake | N/A | same |
 | parts render through a wake that changes state | N/A | same |
-| a tooltip's shortcut that arrives after its trigger binds takes the platform's names | GAP-RENDERER | untested |
+| a tooltip's shortcut that arrives after its trigger binds takes the platform's names | PORTED | jaspr/popup_gaps_browser_test 'a tooltip's shortcut that arrives after its trigger binds takes the platform's names' |
 | a shortcut part inherits its trigger's shortcut while asleep | N/A | Dart keeps the shortcut on options; trigger props have none |
 | hovering or focusing a closed dialog ... keeps it asleep | N/A | lazy wiring |
 | popover with openOnHover enabled after mount wakes and attaches hover listeners | PORTED | up/popup-asleep |
 | closed collapsible stays asleep until pressed | N/A | lazy wiring (collapsible family) |
-| canceled hover events skip popover and submenu hover handlers | GAP-RENDERER | `defaultPrevented` pointerenter untested |
+| canceled hover events skip popover and submenu hover handlers | PORTED | jaspr/popup_gaps_browser_test 'canceled hover events skip popover and submenu hover handlers' (Jaspr popover/menu handlers now skip defaultPrevented events) |
 | a throwing afterBind write does not strand later writes | N/A | JS bind infrastructure |
 
 ## popup-close-by-options
 | Case | Class | Citation / reason |
 |---|---|---|
-| %s closed by options it follows leaves the page and reports it (autocomplete, combobox, menu, popover, select) | GAP-RENDERER | onOpenChangeComplete is renderer-driven; no test closes through the owner's `open: false` |
+| %s closed by options it follows leaves the page and reports it (autocomplete, combobox, menu, popover, select) | PORTED | jaspr/popup_options_gaps_browser_test '<kind> closed by options it follows leaves the page and reports it' (5 kinds; `SdkMenuPart` gains `onOpenChangeComplete`) |
 
 ## popup-controller
 | Case | Class | Citation / reason |
@@ -234,14 +234,14 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## popup-exit-together
 | Case | Class | Citation / reason |
 |---|---|---|
-| content whose exit ends first keeps its ending style until the backdrop's ends | GAP-RENDERER | untested |
-| content with no exit keeps its ending style while the backdrop's plays | GAP-RENDERER | untested |
+| content whose exit ends first keeps its ending style until the backdrop's ends | PORTED | jaspr/popup_motion_gaps_browser_test 'content whose exit ends first keeps its ending style until the backdrop's ends' (fix in Jaspr `dialog_layer.dart`: the backdrop's running exit transitions are replayed when the modal turns into a popover) |
+| content with no exit keeps its ending style while the backdrop's plays | PORTED | jaspr/popup_motion_gaps_browser_test 'content with no exit keeps its ending style while the backdrop's plays' (same `dialog_layer.dart` fix) |
 
 ## popup-glue
 | Case | Class | Citation / reason |
 |---|---|---|
 | contentAnchor: finds a selector in the content's shadow root before the document | COVERED | jaspr/popover_browser_test 'popover focuses shadow controls from an element or lookup' |
-| contentAnchor: falls back to the document when the content's root holds no match | GAP-RENDERER | untested |
+| contentAnchor: falls back to the document when the content's root holds no match | PORTED | jaspr/popup_motion_gaps_browser_test 'falls back to the document when the content's root holds no match' (new Jaspr `popupContentAnchor` in popup_geometry.dart, used by menu.dart) |
 | contentAnchor: takes an element as given, and the fallback without a setting | COVERED | same jaspr test (element vs lookup) |
 | placementOptions takes the props over the component's defaults | N/A | internal merge; Dart options have constructor defaults |
 | ownsEvent leaves a nested part's events to it | N/A | internal helper |
@@ -249,7 +249,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## popup-in-form
 | Case | Class | Citation / reason |
 |---|---|---|
-| Enter in a command search with nothing highlighted submits no form | GAP-RENDERER | command family; no Dart test with a surrounding form |
+| Enter in a command search with nothing highlighted submits no form | PORTED | jaspr/popup_gaps_browser_test 'Enter in a command search with nothing highlighted submits no form' |
 | a popover rendered inside a form (warns / stays quiet) | N/A | development console warning |
 
 ## popup-payload
@@ -294,18 +294,18 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## tooltip
 | Case | Class | Citation / reason |
 |---|---|---|
-| labelling: a tooltip describes its trigger, from the first render | GAP-RENDERER | Jaspr writes `aria-describedby`; untested |
-| labelling: type label names the trigger instead | GAP-RENDERER | untested |
-| labelling: the content is always present, hidden while closed | GAP-RENDERER | untested |
-| labelling: a shortcut hint reaches the trigger as aria-keyshortcuts | GAP-RENDERER | untested for tooltips |
-| labelling: the trigger never writes open attributes | GAP-RENDERER | untested |
+| labelling: a tooltip describes its trigger, from the first render | PORTED | jaspr/popup_options_gaps_browser_test 'a tooltip describes its trigger, from the first render' |
+| labelling: type label names the trigger instead | PORTED | jaspr/popup_options_gaps_browser_test 'type label names the trigger instead' (Jaspr `namesTrigger` now writes `aria-labelledby` to the content, as upstream, instead of `aria-label`) |
+| labelling: the content is always present, hidden while closed | PORTED | jaspr/popup_options_gaps_browser_test 'the content is always present, hidden while closed, so the reference resolves' |
+| labelling: a shortcut hint reaches the trigger as aria-keyshortcuts | PORTED | jaspr/popup_options_gaps_browser_test 'a shortcut hint reaches the trigger as aria-keyshortcuts' |
+| labelling: the trigger never writes open attributes | PORTED | jaspr/popup_options_gaps_browser_test 'the trigger never writes open attributes, which a menu or popover trigger it's composed with owns' |
 | groups: opening a tooltip closes the one that's open | PORTED | up/tooltip |
 | groups: a tooltip that opens while another is warm opens instantly | PORTED | up/tooltip |
 | groups: a disabled tooltip refuses hover and focus but obeys its controller | PORTED | up/tooltip (passes after the hover_popup.dart fix) |
 | hover intent: opens after the delay, and at once for 0 | PORTED | up/tooltip |
 | hover intent: leaving before the delay drops the open, touch never counts | PORTED | up/tooltip (touch half is renderer filtering) |
 | hover card: the trigger carries open attributes and no popup ARIA | COVERED | jaspr/popover_browser_test 'detached hover card link takes over without closing and keeps native link semantics' |
-| hover card: the content exists only while open, unless kept mounted | GAP-RENDERER | untested |
+| hover card: the content exists only while open, unless kept mounted | PORTED | jaspr/popup_options_gaps_browser_test 'the content exists only while open, unless kept mounted' |
 | hover card: an open waiting for its delay never fires once the card has left the page | PORTED | up/tooltip |
 | hover card: a canceled change keeps the card closed | PORTED | up/tooltip |
 | payload changes (5 cases) | PORTED | up/tooltip |
@@ -327,14 +327,14 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## focus-trap
 | Case | Class | Citation / reason |
 |---|---|---|
-| Tab steps onto a radio group in a dialog whose checked radio is behind it | GAP-RENDERER | untested |
-| Tab leaves a radio group in a dialog the way the browser does | GAP-RENDERER | untested |
+| Tab steps onto a radio group in a dialog whose checked radio is behind it | PORTED | jaspr/dialog_gaps_browser_test 'Tab steps onto a radio group in a dialog whose checked radio is behind it, in every engine' (Jaspr `popup_focus.dart` trap fix) |
+| Tab leaves a radio group in a dialog the way the browser does | PORTED | jaspr/dialog_gaps_browser_test 'Tab leaves a radio group in a dialog the way the browser does' |
 
 ## focus-return-disabled-trigger
 | Case | Class | Citation / reason |
 |---|---|---|
 | (menu, popover, dialog) closing with a controlled close after the trigger was disabled | COVERED | jaspr/popup_return_focus_browser_test 'closing a $kind with a disabled trigger focuses the next control' (dialog, popover, menu, select, date picker; closes through the controller) |
-| (menu, popover, dialog) closing with Escape after the trigger was disabled | GAP-RENDERER | Escape variant untested |
+| (menu, popover, dialog) closing with Escape after the trigger was disabled | PORTED | jaspr/focus_return_gaps_browser_test 'closed by Escape after its trigger was disabled, focus goes to what follows the trigger ($kind)' |
 | a select disabled while open gives focus to what follows its trigger | COVERED | same jaspr test (kind=select) |
 
 ## focus-return-everywhere
@@ -343,32 +343,32 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | Escape gives focus back to the trigger a key opened it from | COVERED | jaspr/dialog_primitive_browser_test first test; jaspr/popover_browser_test 'sheet is modal ... returns focus after Escape' (not every kind) |
 | Escape gives focus back to the trigger a press opened it from | COVERED | jaspr/dialog_browser_test 'dialog presses toggle the owning trigger and return focus to a new owner' |
 | closing after its trigger left the page gives focus to what came after it | COVERED | jaspr/popup_return_focus_browser_test 'removing the detached trigger row restores its neighbour' |
-| opened from code, closing gives focus back to what had it | GAP-RENDERER | untested per kind |
-| open from the start, closing gives focus back to what had it | GAP-RENDERER | untested |
+| opened from code, closing gives focus back to what had it | PORTED | jaspr/focus_return_gaps_browser_test 'opened from code, closing gives focus back to what had it ($kind)' (popover, dialog, alert dialog, drawer, menu, select, date picker) |
+| open from the start, closing gives focus back to what had it | PORTED | jaspr/focus_return_gaps_browser_test 'open from the start, closing gives focus back to what had it ($kind)' (popover, dialog, alert dialog, drawer, menu, select, date picker) |
 | closing from code while focus is outside it leaves focus alone | COVERED | jaspr/dialog_browser_test 'an outside field keeps focus when a nonmodal popup closes' |
 | opened without its trigger (from the start / from code): hands what had focus to the next dialog | COVERED | jaspr/popup_focus_handoff_browser_test 'two succeeding dialogs inherit the focus target of a $firstKind (initial=$initial)' |
 | a dialog opened from the start/from code hands focus on through two dialogs that outlive it | COVERED | same |
-| opened by a press that leaves focus elsewhere: gives focus to its trigger (after open from start: false/true) | GAP-RENDERER | untested |
-| a popup its trigger opened still gives focus back to the trigger after an earlier open from the start | GAP-RENDERER | untested |
-| a dialog opened from the start/from code and reopened from the dialog it opened still closes | GAP-RENDERER | untested |
-| the middle of three dialogs reopened from the last still closes | GAP-RENDERER | untested |
+| opened by a press that leaves focus elsewhere: gives focus to its trigger (after open from start: false/true) | PORTED | jaspr/focus_return_gaps_browser_test 'opened by a press that leaves focus elsewhere: gives focus to its trigger, after an open from the start: $first ($kind)' |
+| a popup its trigger opened still gives focus back to the trigger after an earlier open from the start | PORTED | jaspr/focus_return_gaps_browser_test 'a popup its trigger opened still gives focus back to the trigger after an earlier open from the start' |
+| a dialog opened from the start/from code and reopened from the dialog it opened still closes | PORTED | jaspr/focus_return_gaps_browser_test 'a dialog opened $how and reopened from the dialog it opened still closes' |
+| the middle of three dialogs reopened from the last still closes | PORTED | jaspr/focus_return_gaps_browser_test 'the middle of three dialogs reopened from the last still closes' |
 | handing focus on: its trigger takes focus when what had it is disabled / hidden | COVERED | jaspr/popup_focus_handoff_browser_test 'reopening a previous layer finishes the focus search when its original target is hidden' (hidden); disabled variant untested |
-| opened from code, its trigger takes focus when what had it loses its tabindex | GAP-RENDERER | untested |
+| opened from code, its trigger takes focus when what had it loses its tabindex | PORTED | jaspr/focus_return_gaps_browser_test 'opened from code, its trigger takes focus when what had it loses its tabindex ($kind)' |
 
 ## initial-focus-fallback
 | Case | Class | Citation / reason |
 |---|---|---|
-| (dialog, popover) an initialFocus that lands on a disabled button / unfocusable element focuses the content | GAP-RENDERER | untested |
+| (dialog, popover) an initialFocus that lands on a disabled button / unfocusable element focuses the content | PORTED | jaspr/focus_return_gaps_browser_test 'an initialFocus that lands on $name focuses the content ($kind)' (Jaspr `dialog.dart` fix: an unfocusable initial target focuses the dialog) |
 
 ## mounted-open-focus
 | Case | Class | Citation / reason |
 |---|---|---|
-| Escape returns focus to what had it when the dialog mounted open | GAP-RENDERER | untested |
-| focus on the page body when it mounted gives it nowhere to return to | GAP-RENDERER | untested |
+| Escape returns focus to what had it when the dialog mounted open | PORTED | jaspr/focus_return_gaps_browser_test 'Escape returns focus to what had it when the dialog mounted open' |
+| focus on the page body when it mounted gives it nowhere to return to | PORTED | jaspr/focus_return_gaps_browser_test 'focus on the page body when it mounted gives it nowhere to return to' |
 | a dialog a menu item mounts open returns focus to the menu's trigger | COVERED | jaspr/popup_focus_handoff_browser_test 'a dialog opened as a menu closes remembers the menu trigger' |
-| (with its focus inside / after a framework removed its element) | GAP-RENDERER | untested |
+| (with its focus inside / after a framework removed its element) | PORTED | jaspr/focus_return_gaps_browser_test 'a dialog removed from the page while open returns focus to what had it, $order' |
 | a dialog removed along with what opened it leaves focus alone on the new page | COVERED | jaspr/dialog_browser_test 'popup removal keeps focus in a replacement dialog' |
-| a dialog removed along with the menu that opened it leaves focus alone | GAP-RENDERER | untested |
+| a dialog removed along with the menu that opened it leaves focus alone | PORTED | jaspr/focus_return_gaps_browser_test 'a dialog removed along with the menu that opened it leaves focus alone on the new page' |
 | a dialog removed along with the row whose menu opened it moves focus to the next row | COVERED | jaspr/popup_return_focus_browser_test 'removing the detached trigger row restores its neighbour' |
 
 ## controlled-open
@@ -380,10 +380,10 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | Case | Class | Citation / reason |
 |---|---|---|
 | a link preview on the hoverCard preset (8 cases) | PORTED | up/create_popup_test: 7 cases on `popupPrimitive(hoverCardPreset)` (hover and focus delays, Escape, outside press, focus leaving, payloads and takeover); "renders on the server" is N/A (JS server rendering) |
-| a popup animating out: lets a press on its content through to the page (modal false/true) | GAP-RENDERER | untested |
-| a modal dialog a press on its backdrop closed swallows the next press there | GAP-RENDERER | untested |
-| a modal dialog closed with Escape lets a press on its backdrop through | GAP-RENDERER | untested |
-| a modal dialog closed by a backdrop press: lets the next click through when its own click never comes | GAP-RENDERER | untested |
+| a popup animating out: lets a press on its content through to the page (modal false/true) | PORTED | jaspr/create_popup_gaps_browser_test 'lets a press on its content through to the page, modal: $modal' |
+| a modal dialog a press on its backdrop closed swallows the next press there | PORTED | jaspr/create_popup_gaps_browser_test 'a modal dialog a press on its backdrop closed swallows the next press there' (new Jaspr `dialog.dart` backdrop-press guard while the dialog animates out) |
+| a modal dialog closed with Escape lets a press on its backdrop through | PORTED | jaspr/create_popup_gaps_browser_test 'a modal dialog closed with Escape lets a press on its backdrop through to the page' |
+| a modal dialog closed by a backdrop press: lets the next click through when its own click never comes | PORTED | jaspr/create_popup_gaps_browser_test "a modal dialog closed by a press on its backdrop lets the next click through when the press's own click never comes" (adapted: Jaspr closes on the backdrop's click, so the test checks a key click (detail 0) is not swallowed) |
 | a popover on the popover preset (8 cases) | PORTED | up/create_popup_test: 7 cases (modal marking, a modal option changing while open, open-change reasons, controlled, openOnHover with a press, hover openings closing others unless nested); the `rules` details hook has no Dart counterpart and server rendering is N/A |
 | tooltips on tooltipPreset (1) | PORTED | up/create_popup_test: the trigger is described by the content, and the next tooltip opens at once and closes the open one |
 | our popups: Popover passes the dialog pattern and its trigger's shortcut opens it | COVERED | jaspr/popover_browser_test 'trigger shortcut opens with its payload...' (pattern checker N/A) |
@@ -391,20 +391,20 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | our popups: Popover whose only trigger renders again while open returns focus to the new one | N/A | element rebinding; Jaspr keeps nodes |
 | our popups: Popover that mounts open and whose only trigger renders again | N/A | same |
 | our popups: Popover whose triggers all bind again while open keeps the opener | N/A | same |
-| our popups: Popover closing after opener gone and another binds moves focus past it | GAP-RENDERER | untested |
+| our popups: Popover closing after opener gone and another binds moves focus past it | PORTED | jaspr/create_popup_gaps_browser_test 'Popover closing after the trigger that opened it is gone and another binds moves focus past it' |
 | our popups: Popover whose content binds again after opener gone | N/A | rebinding |
-| our popups: Popover closing from its other trigger after opener gone leaves focus there | GAP-RENDERER | untested |
+| our popups: Popover closing from its other trigger after opener gone leaves focus there | PORTED | jaspr/create_popup_gaps_browser_test 'Popover closing from its other trigger after the one that opened it is gone leaves focus there' |
 | our popups: Dialog opened by its trigger's shortcut in a field returns focus to the field | COVERED | jaspr/dialog_browser_test 'a dialog shortcut returns to the editor selection' |
 | our popups: Dialog opened from its trigger with the keyboard returns focus to the trigger | COVERED | jaspr/dialog_primitive_browser_test first test |
-| our popups: Dialog opened from a popover whose trigger is then removed | GAP-RENDERER | untested in this exact form |
+| our popups: Dialog opened from a popover whose trigger is then removed | PORTED | jaspr/create_popup_gaps_browser_test 'Dialog opened from a popover whose trigger is then removed returns focus past that trigger' |
 | our popups: Popover opened from a contenteditable returns focus with the caret where it was | COVERED | jaspr/popover_browser_test 'closing a popover restores the invoking editor and its selection' |
-| our popups: Popover opened from a contenteditable keeps a caret the app placed while open | GAP-RENDERER | untested |
-| our popups: Popover opened from code / by its open option after opener gone returns focus to its other trigger (2) | GAP-RENDERER | untested |
-| our popups: Hover Card opens on keyboard focus and Escape closes it | GAP-RENDERER | focus half covered by core/popover_primitive_test 'a tooltip opens on visible focus and a hover card ignores presses'; Escape on a hover card untested |
+| our popups: Popover opened from a contenteditable keeps a caret the app placed while open | PORTED | jaspr/create_popup_gaps_browser_test 'Popover opened from a contenteditable keeps a caret the app placed in it while open' |
+| our popups: Popover opened from code / by its open option after opener gone returns focus to its other trigger (2) | PORTED | jaspr/create_popup_gaps_browser_test 'Popover opened from code after the trigger that opened it last is gone returns focus to its other trigger', 'Popover opened by its open option after the trigger that opened it last is gone returns focus to its other trigger' |
+| our popups: Hover Card opens on keyboard focus and Escape closes it | PORTED | jaspr/create_popup_gaps_browser_test 'Hover Card opens on keyboard focus and Escape closes it' |
 | our popups: Tooltip opens at once on keyboard focus, a press closes it, renders on the server | COVERED | core/popover_primitive_test same; jaspr/popover_primitive_browser_test 'an authored tooltip opens on hover and describes its trigger' (press closes) |
-| a shown popup's modal effects: $name follows modal from $from to $to while open | GAP-RENDERER | untested |
-| a child shown outside its parent stays usable when the parent turns modal | GAP-RENDERER | untested |
-| a modal makes a carousel's slides inert, and leaves a status region live | GAP-RENDERER | untested |
+| a shown popup's modal effects: $name follows modal from $from to $to while open | PORTED | jaspr/create_popup_gaps_browser_test '$name follows modal from $from to $to while open' (Dialog, Popover, Select; Jaspr `popover.dart`/`choice_popup.dart` fixes for the element swap. Deviations: native `showModal` moves focus from the body into the popup where upstream keeps it on the body; Combobox/Autocomplete not ported, since a modal Jaspr combobox renders its own input inside the dialog) |
+| a child shown outside its parent stays usable when the parent turns modal | GAP-RENDERER | child modal: true half ported: jaspr/create_popup_gaps_browser_test 'a child shown outside its parent stays usable when the parent turns modal, child modal: true' (`DialogLayer` `under:` fix). The child-modal-false half is skipped: a non-modal child shown with `show()` is not in the top layer, so the parent's `showModal` makes it inert; fixing it needs such children shown as top-layer popovers |
+| a modal makes a carousel's slides inert, and leaves a status region live | GAP-RENDERER | native `showModal` inerts the whole document, a page `role=status` region included; only `DialogLayer` persistent elements (managed popover mode) are exempted, so keeping a status region live needs that redesign |
 
 ## anchoring
 | Case | Class | Citation / reason |
@@ -427,11 +427,11 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | popup controllers: open() resolves once the popup closes | PORTED | up/alignment |
 | popup controllers: a canceled open resolves at once | PORTED | up/alignment |
 | popup controllers: setOpen and toggle pass their reason | PORTED | up/alignment |
-| popup controllers: report when opening and closing finish, without a DOM | GAP-RENDERER | onOpenChangeComplete is renderer-driven in Dart |
+| popup controllers: report when opening and closing finish, without a DOM | PORTED | jaspr/popup_options_gaps_browser_test 'report when opening and closing finish, without a DOM at once' (renderer-driven in Dart; a menu with no motion reports [true, false]) |
 | popup controllers: several triggers: only the opener is expanded | PORTED | up/alignment |
 | positioning: logical sides follow the reading direction | PORTED | up/alignment |
 | positioning: a point is a zero-size anchor | PORTED | up/alignment |
-| tab lists: scroll only as far as it takes to show the selected tab | GAP-RENDERER | tabs family; no core helper, untested |
+| tab lists: scroll only as far as it takes to show the selected tab | PORTED | up/alignment (new core `scrollToShow` in spatial.dart); Jaspr `SdkTabs` now reveals the selected tab with it: jaspr/popup_options_gaps_browser_test 'scroll only as far as it takes to show the selected tab' |
 
 ## position
 | Case | Class | Citation / reason |
@@ -439,8 +439,8 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | placement (12 cases) | PORTED | up/position (`placePopupDetails`) |
 | arrow offset (2 cases) | PORTED | up/position |
 | untransformed box: a box scaled by something around it reports that scale | COVERED | jaspr/portal_browser_test 'placement removes popup transforms inside a scaled containing block' |
-| untransformed box (9 other cases) | GAP-RENDERER | Jaspr `popup_geometry.dart` measures untransformed boxes; untested |
-| exact size (2 cases) | GAP-RENDERER | untested |
+| untransformed box (9 other cases) | PORTED | jaspr/popup_motion_gaps_browser_test 'position: untransformed box' (group; 8 tests covering the 9 upstream cases) |
+| exact size (2 cases) | PORTED | jaspr/popup_motion_gaps_browser_test 'position: exact size' ('is the border box before offsets round it', 'is the offsets when styles don't give it') |
 
 ## presentation
 | Case | Class | Citation / reason |
@@ -448,10 +448,10 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | is the default unless set, and the content says which | PORTED | up/presentation (option default; no data-presentation in core) |
 | "sheet" presents as a sheet from the start, in a viewport | PORTED | up/presentation |
 | "auto" stays the default without a small touch screen | PORTED | up/presentation (`presentsAsSheet`) |
-| is decided again at each open | GAP-RENDERER | Jaspr re-reads `resolvesToSheet` on open; untested |
-| an alert dialog has none | GAP-RENDERER | Jaspr dialog_part passes `options.presentation` to alert dialogs too; untested |
-| a submenu presents like its root, without a viewport of its own | GAP-RENDERER | menu family; untested |
-| a combobox's input header shows only while its sheet is open | GAP-RENDERER | combobox family; untested |
+| is decided again at each open | PORTED | jaspr/sheet_gaps_browser_test 'is decided again at each open' |
+| an alert dialog has none | PORTED | jaspr/sheet_gaps_browser_test 'an alert dialog has none' (fix in Jaspr `dialog.dart`: alert dialogs write no `data-presentation` and never present as a sheet) |
+| a submenu presents like its root, without a viewport of its own | PORTED | jaspr/sheet_gaps_browser_test 'a submenu presents like its root, without a viewport of its own' |
+| a combobox's input header shows only while its sheet is open | PORTED | jaspr/sheet_gaps_browser_test 'a combobox's input header shows only while its sheet is open' |
 
 ## presentation-no-matchmedia
 | Case | Class | Citation / reason |
@@ -469,9 +469,9 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 |---|---|---|
 | on iOS, a tap that wobbles on a modal's button still clicks once | COVERED | jaspr/modal_touch_browser_test |
 | on iOS, a drag on a modal's button is stopped and doesn't click | COVERED | jaspr/modal_touch_browser_test |
-| on iOS, a tap that doesn't move is left to the browser | GAP-RENDERER | untested |
-| on iOS, a wobbling tap clicks once with two modals open | GAP-RENDERER | untested (only the guard attribute is checked) |
-| on iOS, a wobbling tap on an icon in a modal's button still clicks | GAP-RENDERER | untested |
+| on iOS, a tap that doesn't move is left to the browser | PORTED | jaspr/sheet_gaps_browser_test 'on iOS, a tap that doesn't move is left to the browser' |
+| on iOS, a wobbling tap clicks once with two modals open | PORTED | jaspr/sheet_gaps_browser_test 'on iOS, a wobbling tap clicks once with two modals open' |
+| on iOS, a wobbling tap on an icon in a modal's button still clicks | PORTED | jaspr/sheet_gaps_browser_test 'on iOS, a wobbling tap on an icon in a modal's button still clicks' |
 
 ## safe-area
 | Case | Class | Citation / reason |
@@ -481,9 +481,9 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## animate-in
 | Case | Class | Citation / reason |
 |---|---|---|
-| an enter jumps the transitions its starting style starts, inside the element too | GAP-RENDERER | untested |
-| an enter leaves an element alone while a transition of its own runs | GAP-RENDERER | untested |
-| an enter lets a transition inside ease back from where its exit left it | GAP-RENDERER | untested |
+| an enter jumps the transitions its starting style starts, inside the element too | PORTED | jaspr/popup_motion_gaps_browser_test 'an enter jumps the transitions its starting style starts, inside the element too' |
+| an enter leaves an element alone while a transition of its own runs | PORTED | jaspr/popup_motion_gaps_browser_test 'an enter leaves an element alone while a transition of its own runs' |
+| an enter lets a transition inside ease back from where its exit left it | PORTED | jaspr/popup_motion_gaps_browser_test 'an enter lets a transition inside ease back from where its exit left it' |
 
 ## disabled-during-delay
 | Case | Class | Citation / reason |
@@ -500,10 +500,10 @@ Counts are table rows. Some rows group several upstream cases (test.each expansi
 
 | Classification | Rows |
 |---|---|
-| PORTED | 124 |
+| PORTED | 206 |
 | COVERED | 48 |
 | N/A | 33 |
-| GAP-RENDERER | 84 |
+| GAP-RENDERER | 2 |
 | GAP | 0 |
 | **Total** | **289** |
 
@@ -528,11 +528,10 @@ Port files for this group: alert-dialog, alignment, controlled-open, dialog, dis
 5. Fixed: combobox.dart: a combobox closed only by its owner's `open: false` reverts its text with `SuggestionReason.dismiss`. Upstream uses `imperative`. File not owned.
 6. Fixed: disabling a trigger mid-delay is not ported or tested for submenus (menu.dart) and navigation menus (navigation_menu.dart). The `NavigationMenuController` item list is immutable, so a core port is not possible.
 7. Fixed: `PopupPreset` constants and `popupPrimitive(name, preset)` stand in for `createPopup` (the `rules` hook is not ported). Was: no `createPopup` or preset authoring API in Dart: popup-presets (all 21) and create-popup's link-preview (8), popover-preset (8) and tooltipPreset (1) cases.
-8. Alert dialogs and `presentation`. By code reading, the Jaspr `dialog_part` passes `options.presentation` through for alert dialogs, so they can present as a sheet. Upstream alert dialogs have no presentation. Not verified in a browser.
+8. Fixed: alert dialogs no longer write `data-presentation` or present as a sheet (jaspr/sheet_gaps_browser_test 'an alert dialog has none'). Was: alert dialogs and `presentation`. By code reading, the Jaspr `dialog_part` passes `options.presentation` through for alert dialogs, so they can present as a sheet. Upstream alert dialogs have no presentation. Not verified in a browser.
 
-GAP-RENDERER items (84 rows) are listed in the tables. The larger missing behaviors (not just untested) are:
-- No renderer selects a filled field's text when a dialog opens.
-- Outside-press handling does not ignore presses on a scrollbar.
-- Jaspr maps a screen-reader click (detail 0) to `ChangeSource.virtual` rather than keyboard.
+GAP-RENDERER items: 2 rows remain, both in create-popup, both needing a top-layer redesign:
+- A non-modal child shown outside a parent that turns modal becomes inert (it is not in the top layer).
+- A modal dialog cannot leave a page `role=status` region live, since native `showModal` inerts the whole document.
 
-The rest are implemented in Jaspr but have no browser test: Escape ownership for non-modal dialogs, scroll-lock gutter styles, the sheet drivers' relayout, untransformed-box measurement, tooltip ARIA, the focus-return chains, and the exit/enter animation details.
+Fixed in the renderer pass (Jaspr): a filled field's text is selected when a dialog opens; dialog and popover outside presses ignore scrollbar presses (`scrollbar_press.dart`); a modal dialog takes Escape from anywhere and handles Escape from its own content first; a backdrop-closed modal swallows the next backdrop press while it animates out; the backdrop's exit transitions outlive the modal-to-popover swap; an unfocusable initial focus target focuses the dialog; popups that change modality while open keep focus and layering. Still true: Jaspr reports a screen-reader click (detail 0) as `ChangeSource.virtual`, though it moves focus as a keyboard open does. Menu, select and combobox outside presses do not yet ignore scrollbar presses.

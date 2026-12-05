@@ -1,15 +1,21 @@
+import 'input_event.dart' show isKeyEvent;
 import 'option_groups.dart';
 import 'observation_names.dart' show visibleObservationChoice;
 import 'list_option_reveal.dart';
 import 'scroll_picker.dart' show pagedElsewhere;
 import 'dom_tree.dart' show elementInTree, typeaheadLabel;
+
 import 'dart:async';
+
 import 'package:universal_web/js_interop.dart';
+
 import 'primitive.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:universal_web/web.dart' as web;
+
 import 'controller_view.dart';
 
 class SdkListbox extends StatefulComponent {
@@ -81,6 +87,28 @@ class _ListboxState extends State<SdkListbox> {
   }
 
   final clock = Stopwatch()..start();
+
+  /// With virtual focus, the highlight shows only while focus is in the list.
+  bool focusInside = false;
+
+  /// The highlight the page last showed. When code moves it while focus is
+  /// on an option, focus follows it.
+  String? shownActive;
+  void followHighlight() {
+    final root = list.currentNode, c = component.controller;
+    final previous = shownActive;
+    shownActive = c.active;
+    if (component.virtualFocus || root == null || c.active == previous) return;
+    final focused = web.document.activeElement;
+    if (focused == null ||
+        !root.contains(focused) ||
+        focused.getAttribute('role') != 'option')
+      return;
+    final row = elementInTree(root, optionId(c.active!)) as web.HTMLElement?;
+    if (row != null && row != focused)
+      row.focus(web.FocusOptions(preventScroll: true));
+  }
+
   String optionId(String value) =>
       '${component.id}-${Uri.encodeComponent(value)}';
 
@@ -132,7 +160,11 @@ class _ListboxState extends State<SdkListbox> {
             if (!mounted) return;
             proxy.currentNode?.checked = c.value.isNotEmpty;
             revealInitialRow();
+            followHighlight();
           });
+        final highlighted = component.virtualFocus && !focusInside
+            ? null
+            : c.active;
         return div([
           div(
             key: list,
@@ -147,14 +179,32 @@ class _ListboxState extends State<SdkListbox> {
               'aria-orientation': component.horizontal
                   ? 'horizontal'
                   : 'vertical',
+              'data-orientation': component.horizontal
+                  ? 'horizontal'
+                  : 'vertical',
               if (c.multiple) 'aria-multiselectable': 'true',
-              if (c.disabled) 'aria-disabled': 'true',
+              if (c.disabled) ...{'aria-disabled': 'true', 'data-disabled': ''},
               if (c.readOnly) 'aria-readonly': 'true',
-              if (c.active case final active? when component.virtualFocus)
+              if (highlighted case final active? when component.virtualFocus)
                 'aria-activedescendant': optionId(active),
             },
             events: {
+              if (component.virtualFocus) ...{
+                'focusin': (_) {
+                  if (!focusInside) setState(() => focusInside = true);
+                },
+                'focusout': (e) {
+                  final next = (e as web.FocusEvent).relatedTarget;
+                  if (next != null &&
+                      next.isA<web.Node>() &&
+                      list.currentNode?.contains(next as web.Node) == true)
+                    return;
+                  if (focusInside) setState(() => focusInside = false);
+                },
+              },
               'keydown': (e) {
+                // A keydown with no key, like the one autofill sends, isn't a key.
+                if (!isKeyEvent(e)) return;
                 final k = e as web.KeyboardEvent;
                 if (proxy.currentNode?.matches(':disabled') == true ||
                     k.isComposing ||
@@ -217,9 +267,20 @@ class _ListboxState extends State<SdkListbox> {
                     'tabindex': !c.disabled && c.active == o.value ? '0' : '-1',
                   'aria-selected': '${c.value.contains(o.value)}',
                   if (o.disabled) 'aria-disabled': 'true',
-                  if (c.active == o.value) 'data-active': '',
+                  if (highlighted == o.value) 'data-active': '',
                 },
                 events: {
+                  // The pointer moves the highlight, but not onto a disabled option.
+                  // Focus on an option moves the highlight with it.
+                  if (!component.virtualFocus)
+                    'focus': (_) => c.highlight(o.value),
+                  if (component.virtualFocus)
+                    'pointermove': (e) {
+                      if ((e as web.PointerEvent).pointerType == 'touch' ||
+                          c.disabled)
+                        return;
+                      c.highlight(o.value);
+                    },
                   'mousedown': (e) {
                     if ((e as web.MouseEvent).shiftKey) e.preventDefault();
                   },
@@ -230,12 +291,8 @@ class _ListboxState extends State<SdkListbox> {
                       return;
                     final k = e as web.MouseEvent;
                     (web.document.getElementById(
-                              component.virtualFocus
-                                  ? component.id
-                                  : optionId(o.value),
-                            )
-                            as web.HTMLElement?)
-                        ?.focus();
+                      component.virtualFocus ? component.id : optionId(o.value),
+                    ) as web.HTMLElement?)?.focus();
                     c.press(
                       o.value,
                       shift: k.shiftKey,
@@ -266,20 +323,17 @@ class _ListboxState extends State<SdkListbox> {
               'tabindex': '-1',
               'aria-hidden': 'true',
               if (c.required && !c.readOnly) 'required': '',
-              'style':
-                  'position:absolute;width:1px;height:1px;clip-path:inset(50%);pointer-events:none',
+              'style': 'position:absolute;width:1px;height:1px;clip-path:inset(50%);pointer-events:none',
               if (component.form case final form?) 'form': form,
             },
             events: {
               'invalid': (e) {
                 e.preventDefault();
                 (web.document.getElementById(
-                          !component.virtualFocus && c.active != null
-                              ? optionId(c.active!)
-                              : component.id,
-                        )
-                        as web.HTMLElement?)
-                    ?.focus();
+                  !component.virtualFocus && c.active != null
+                      ? optionId(c.active!)
+                      : component.id,
+                ) as web.HTMLElement?)?.focus();
               },
             },
           ),

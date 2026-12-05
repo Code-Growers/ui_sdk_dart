@@ -181,4 +181,12 @@ void main() {
       expect((placed.x, placed.y, placed.side), (100, 100, PopupSide.bottom));
     });
   });
+
+  group('tab lists', () {
+    test('scroll only as far as it takes to show the selected tab', () {
+      expect(scrollToShow(0, 300, 100, 80), 0);
+      expect(scrollToShow(0, 300, 280, 80), 60);
+      expect(scrollToShow(200, 300, 100, 80), 100);
+    });
+  });
 }

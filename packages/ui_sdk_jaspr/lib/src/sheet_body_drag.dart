@@ -157,7 +157,7 @@ class SheetBodyDrag {
       sheet.setAttribute('data-sheet-pointer-drag', '');
       if (e.isTrusted) {
         try {
-          sheet.setPointerCapture(e.pointerId);
+          capturePointer(sheet, e.pointerId);
         } catch (_) {
           // A document listener continues following the pointer without capture.
         }

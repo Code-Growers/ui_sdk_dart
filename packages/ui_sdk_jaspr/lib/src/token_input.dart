@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'press_keeps_focus.dart';
 import 'client_render.dart';
 import 'fieldset_state.dart';
@@ -340,6 +341,8 @@ class _TokenEditor extends State<SdkTokenInput>
               reconcile();
             },
             'keydown': (event) {
+              // A keydown with no key, like the one autofill sends, isn't a key.
+              if (!isKeyEvent(event)) return;
               final e = event as web.KeyboardEvent;
               if (editable &&
                   !composing &&

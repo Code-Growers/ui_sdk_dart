@@ -1,4 +1,7 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'client_render.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -78,7 +81,8 @@ class _ResizeState extends State<_ResizePart> {
   void bind() {
     final owner = c;
     heard = c.lastResize;
-    if (component is SdkResizeBox && rendersOnClient(context)) c.addListener(paint);
+    if (component is SdkResizeBox && rendersOnClient(context))
+      c.addListener(paint);
     drag = DomDragSession(
       move: (e) => owner.updateDrag(
         point(e),
@@ -93,8 +97,7 @@ class _ResizeState extends State<_ResizePart> {
     );
   }
 
-  CanvasPoint point(web.PointerEvent e) =>
-      (x: e.viewportX, y: e.viewportY);
+  CanvasPoint point(web.PointerEvent e) => (x: e.viewportX, y: e.viewportY);
 
   void paint() {
     final el = node.currentNode, w = component as SdkResizeBox;
@@ -156,6 +159,7 @@ class _ResizeState extends State<_ResizePart> {
   }
 
   void keyDown(web.KeyboardEvent e) {
+    if (!isKeyEvent(e)) return;
     final w = component;
     if (e.defaultPrevented ||
         w.handle == null ||
@@ -235,7 +239,10 @@ class _ResizeState extends State<_ResizePart> {
       },
       events: {
         'pointerdown': (e) => down(e as web.PointerEvent),
-        if (w.handle != null) 'keydown': (e) => keyDown(e as web.KeyboardEvent),
+        if (w.handle != null)
+          'keydown': (e) {
+            if (isKeyEvent(e)) keyDown(e as web.KeyboardEvent);
+          },
       },
       [
         w.child,

@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'announce.dart';
 import 'shortcuts.dart' show appleShortcuts, isTypingTarget;
@@ -258,6 +259,8 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
         },
         'blur': (_) => c.cancelPendingNavigation(),
         'keydown': (e) => InputSource.run(e, () {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(e)) return;
           final k = e as web.KeyboardEvent;
           if (k.defaultPrevented || k.isComposing) return;
           final root = k.currentTarget as web.HTMLElement;

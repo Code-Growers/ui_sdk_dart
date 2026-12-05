@@ -132,10 +132,19 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
     setState(() {});
   }
 
+  bool afterDelete = false;
   void read() {
     final input = el;
-    if (input != null && c.focused && !composing)
-      c.select(input.selectionStart ?? 0, input.selectionEnd ?? 0);
+    if (input != null && c.focused && !composing) {
+      c.selectNative(
+        input.selectionStart ?? 0,
+        input.selectionEnd ?? 0,
+        afterDelete: afterDelete,
+      );
+      // A caret mapped onto the selection the code already had changes no
+      // state, so the editor takes it here.
+      sync();
+    }
   }
 
   void edit(OtpReason reason, {bool deleting = false}) {
@@ -394,6 +403,7 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
               final type = event.isA<web.InputEvent>()
                   ? (event as web.InputEvent).inputType
                   : null;
+              afterDelete = type?.startsWith('delete') ?? false;
               edit(switch (type) {
                 'historyUndo' => OtpReason.undo,
                 'historyRedo' => OtpReason.redo,
@@ -440,6 +450,8 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
               if (pointerType != 'mouse') pressSlot(event as web.MouseEvent);
             },
             'keydown': (event) {
+              // A keydown with no key, like the one autofill sends, isn't a key.
+              if (!isKeyEvent(event)) return;
               final e = event as web.KeyboardEvent;
               if (disabled ||
                   composing ||

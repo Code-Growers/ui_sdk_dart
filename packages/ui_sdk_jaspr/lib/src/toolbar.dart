@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'primitive.dart' show PrimitiveScopeLookup, enclosingParts;
 import 'fieldset_state.dart';
@@ -242,6 +243,8 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
         c.didFocus(value, layout: composition);
       },
       'keydown': (event) {
+        // A keydown with no key, like the one autofill sends, isn't a key.
+        if (!isKeyEvent(event)) return;
         final e = event as web.KeyboardEvent,
             el = e.currentTarget as web.HTMLElement;
         if (e.defaultPrevented || e.isComposing) return;
@@ -275,6 +278,8 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
       },
       if (customButton)
         'keyup': (event) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(event)) return;
           final e = event as web.KeyboardEvent;
           if (!e.defaultPrevented && !e.isComposing) {
             activateCustomButtonKey(

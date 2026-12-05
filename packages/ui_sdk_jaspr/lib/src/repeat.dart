@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'dart:async';
 
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -30,6 +32,7 @@ void Function() bindRepeat(
     if (details.input != HoldInput.keyboard || !bound) return;
     refusedKey?.abort();
     final block = refusedKey = web.AbortController();
+    if (!isKeyEvent(details.event)) return;
     final key = (details.event as web.KeyboardEvent).key;
     void clear() {
       block.abort();
@@ -40,6 +43,7 @@ void Function() bindRepeat(
     doc.addEventListener(
       'keyup',
       ((web.KeyboardEvent e) {
+        if (!isKeyEvent(e)) return;
         if (e.key == key) Timer.run(clear);
       }).toJS,
       options,

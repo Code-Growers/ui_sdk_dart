@@ -6,6 +6,8 @@ import 'package:jaspr/jaspr.dart' show BuildContext;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+typedef _Carried = ({String property, String from, double remaining});
+
 /// A newer popup takes priority over a focus return queued by the previous one.
 class PopupFocusOrder {
   static int _opening = 0;
@@ -106,10 +108,23 @@ class DialogLayer {
         );
   }
 
-  void show(web.HTMLDialogElement element, Iterable<web.Element> persistent) {
+  /// Shows this layer above the others, or below the first of [under], the
+  /// layers of popups opened from inside it, which stay above it.
+  void show(
+    web.HTMLDialogElement element,
+    Iterable<web.Element> persistent, {
+    Iterable<DialogLayer> under = const [],
+  }) {
     _element = element;
     _persistent = persistent.where((el) => el.isConnected).toList();
-    if (!_stack.contains(this)) _stack.add(this);
+    if (!_stack.contains(this)) {
+      final index = _stack.indexWhere(under.contains);
+      if (index < 0) {
+        _stack.add(this);
+      } else {
+        _stack.insert(index, this);
+      }
+    }
     _sync();
   }
 
@@ -126,6 +141,9 @@ class DialogLayer {
   /// Keep the inert exit in the same stacking context as the open dialog.
   void close(web.HTMLDialogElement dialog, {required bool animate}) {
     final topLayer = managed || dialog.matches(':modal');
+    final backdrop = animate
+        ? _backdropTransitions(dialog)
+        : const <_Carried>[];
     if (dialog.matches(':modal') && !dialog.open) dialog.open = true;
     release();
     if (dialog.open) dialog.close();
@@ -136,6 +154,65 @@ class DialogLayer {
     if (topLayer) {
       dialog.setAttribute('popover', 'manual');
       dialog.showPopover();
+      _carryBackdrop(dialog, backdrop);
+    }
+  }
+
+  // Leaving the modal top layer replaces the ::backdrop, which drops the
+  // transitions of its exit. The exit's new backdrop plays them on from
+  // where they were, so the content keeps its ending style until they end.
+  static List<_Carried> _backdropTransitions(web.HTMLDialogElement dialog) {
+    final carried = <_Carried>[];
+    final style = web.window.getComputedStyle(dialog, '::backdrop');
+    for (final animation
+        in dialog
+            .getAnimations(web.GetAnimationsOptions(subtree: true))
+            .toDart) {
+      if (!animation.isA<web.CSSTransition>()) continue;
+      final effect = animation.effect;
+      if (effect == null ||
+          !effect.isA<web.KeyframeEffect>() ||
+          (effect as web.KeyframeEffect).pseudoElement != '::backdrop')
+        continue;
+      final timing = effect.getComputedTiming();
+      final end = timing.endTime, local = timing.localTime;
+      if (!end.isA<JSNumber>()) continue;
+      final elapsed = local != null && local.isA<JSNumber>()
+          ? (local as JSNumber).toDartDouble
+          : 0.0;
+      final remaining = (end as JSNumber).toDartDouble - elapsed;
+      if (!remaining.isFinite || remaining <= 0) continue;
+      final property = (animation as web.CSSTransition).transitionProperty;
+      carried.add((
+        property: property,
+        from: style.getPropertyValue(property),
+        remaining: remaining,
+      ));
+    }
+    return carried;
+  }
+
+  static void _carryBackdrop(
+    web.HTMLDialogElement dialog,
+    List<_Carried> carried,
+  ) {
+    if (carried.isEmpty) return;
+    final style = web.window.getComputedStyle(dialog, '::backdrop');
+    for (final item in carried) {
+      final to = style.getPropertyValue(item.property);
+      if (to == item.from) continue;
+      final key = item.property.replaceAllMapped(
+        RegExp(r'-([a-z])'),
+        (m) => m[1]!.toUpperCase(),
+      );
+      dialog.animate(
+        [
+              {key: item.from},
+              {key: to},
+            ].jsify()!
+            as JSArray<JSObject>,
+        {'duration': item.remaining, 'pseudoElement': '::backdrop'}.jsify()!,
+      );
     }
   }
 
@@ -166,14 +243,18 @@ class DialogLayer {
         layers.any((l) => l._persistent.isNotEmpty);
     // Restore background branches before a child or its opener requests focus.
     _isolate(custom && layers.isNotEmpty ? _allowed : const []);
+    // A layer shown again rises above those opened after it, so they rise too.
+    var raised = false;
     for (final layer in layers) {
       final el = layer._element!;
-      if (layer.managed == custom &&
+      if (!raised &&
+          layer.managed == custom &&
           el.open &&
           (custom ? el.matches(':popover-open') : el.matches(':modal')))
         continue;
       final active = web.document.activeElement as web.HTMLElement?;
       raisePersistent = true;
+      raised = true;
       if (layer.managed) layer._hidePopover();
       if (el.open) el.close();
       layer.managed = custom;
@@ -229,7 +310,9 @@ class DialogLayer {
       final children = parent.children;
       for (var i = 0; i < children.length; i++) {
         final child = children.item(i)!;
-        if (parent == web.document.body && child.hasAttribute('data-ui-sdk-announcer')) continue;
+        if (parent == web.document.body &&
+            child.hasAttribute('data-ui-sdk-announcer'))
+          continue;
         if (allowed.any((el) => child.contains(el))) {
           visit(child);
         } else {

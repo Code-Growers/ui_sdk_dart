@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'dom_observation.dart'
     show
         observationRootName,
@@ -234,6 +236,8 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
                   if (member != null) toolbar!.didFocus(member);
                 },
                 'keydown': (event) {
+                  // A keydown with no key, like the one autofill sends, isn't a key.
+                  if (!isKeyEvent(event)) return;
                   final e = event as web.KeyboardEvent;
                   if (member != null) {
                     if (toolbar!.key(member, e)) e.preventDefault();

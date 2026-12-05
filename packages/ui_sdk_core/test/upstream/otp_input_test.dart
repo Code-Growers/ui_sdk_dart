@@ -79,6 +79,49 @@ void main() {
   });
 
   group('input otp selection', () {
+    test('a caret inside the code selects the character after it', () {
+      expect(otpSlotSelection((start: 0, end: 0), null, 3, 6), (
+        start: 0,
+        end: 1,
+        backward: false,
+      ));
+      expect(otpSlotSelection((start: 2, end: 2), (start: 1, end: 2), 4, 6), (
+        start: 2,
+        end: 3,
+        backward: false,
+      ));
+      // A renderer mirrors a native caret through selectNative.
+      expect((focused('123')..selectNative(1, 1)).selection, (
+        start: 1,
+        end: 2,
+      ));
+      // Right after a deletion the caret stays to take the replacement.
+      expect(
+        (focused('123')..selectNative(1, 1, afterDelete: true)).selection,
+        (start: 1, end: 1),
+      );
+    });
+
+    test('a caret at the end of a full code selects its last character', () {
+      expect(otpSlotSelection((start: 6, end: 6), null, 6, 6), (
+        start: 5,
+        end: 6,
+        backward: true,
+      ));
+      expect((focused('123456')..selectNative(6, 6)).selection, (
+        start: 5,
+        end: 6,
+      ));
+    });
+
+    test(
+      'the native caret mapping keeps a caret after a partial code and a real range',
+      () {
+        expect(otpSlotSelection((start: 3, end: 3), null, 3, 6), isNull);
+        expect(otpSlotSelection((start: 0, end: 6), null, 6, 6), isNull);
+      },
+    );
+
     test(
       "a caret after the code, while it isn't full, stays to take the next character",
       () {

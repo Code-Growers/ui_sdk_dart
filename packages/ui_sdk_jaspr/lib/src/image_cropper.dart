@@ -1,8 +1,12 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'pointer_position.dart';
 import 'primitive.dart' show SdkObservationScope;
+
 import 'package:universal_web/js_interop.dart';
+
 import 'dart:math' as math;
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -34,6 +38,7 @@ class _Cropper extends State<SdkImageCropper> {
   final observation = ValueObservationBinding<Object?>();
   final wheel = CropWheelGesture();
   late final escape = ((web.KeyboardEvent e) {
+    if (!isKeyEvent(e)) return;
     if (e.key == 'Escape' && pointer != null) {
       e.preventDefault();
       cancelPointer();
@@ -68,9 +73,9 @@ class _Cropper extends State<SdkImageCropper> {
     if (request == c.focusRequest) return;
     request = c.focusRequest;
     if (kIsWeb)
-      (web.document.getElementById('${component.id}-selection')
-              as web.HTMLElement?)
-          ?.focus();
+      (web.document.getElementById(
+        '${component.id}-selection',
+      ) as web.HTMLElement?)?.focus();
   }
 
   @override
@@ -88,9 +93,9 @@ class _Cropper extends State<SdkImageCropper> {
     if (kIsWeb && c.inferDimensions)
       context.binding.addPostFrameCallback(() {
         if (!mounted || component.src != source) return;
-        final img =
-            web.document.getElementById('${component.id}-image')
-                as web.HTMLImageElement?;
+        final img = web.document.getElementById(
+          '${component.id}-image',
+        ) as web.HTMLImageElement?;
         if (img?.complete == true)
           c.loadImage(source, img!.naturalWidth, img.naturalHeight);
       });
@@ -128,7 +133,7 @@ class _Cropper extends State<SdkImageCropper> {
           return;
         fingers[e.pointerId] = (e.viewportX, e.viewportY);
         e.stopPropagation();
-        (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
+        capturePointer((e.currentTarget as web.Element), e.pointerId);
         c.rebase();
         final (distance, x, y) = pinchGeometry;
         initialDistance = distance;
@@ -136,8 +141,7 @@ class _Cropper extends State<SdkImageCropper> {
         initialY = y;
         return;
       }
-      if (c.frame)
-        fingers[e.pointerId] = (e.viewportX, e.viewportY);
+      if (c.frame) fingers[e.pointerId] = (e.viewportX, e.viewportY);
       e.stopPropagation();
       pointer = e.pointerId;
       sx = e.viewportX;
@@ -148,7 +152,7 @@ class _Cropper extends State<SdkImageCropper> {
               .getBoundingClientRect()
               .width /
           (c.frame ? c.value.width : c.shownWidth);
-      (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
+      capturePointer((e.currentTarget as web.Element), e.pointerId);
       c.begin();
     },
     'pointermove': (event) {
@@ -203,6 +207,8 @@ class _Cropper extends State<SdkImageCropper> {
         c.finish();
       },
     'keydown': (event) {
+      // A keydown with no key, like the one autofill sends, isn't a key.
+      if (!isKeyEvent(event)) return;
       final e = event as web.KeyboardEvent;
       if (!e.ctrlKey &&
           !e.metaKey &&

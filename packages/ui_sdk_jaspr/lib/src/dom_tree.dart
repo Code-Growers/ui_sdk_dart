@@ -1,5 +1,6 @@
 import 'package:ui_sdk_core/ui_sdk_core.dart'
     show ChangeSource, ObservationPosition, withChangeSource;
+import 'package:jaspr/jaspr.dart' show kIsWeb;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -129,22 +130,34 @@ external bool hasDomProperty(JSObject target, String property);
 @JS('Intl.getCanonicalLocales')
 external JSArray<JSString> _canonicalLocales(String tag);
 
-String? pageLocale(web.Element root) {
-  String? normalize(String? tag) {
-    if (tag == null || tag.isEmpty) return null;
-    try {
-      final clean = tag.split(RegExp('[.@]')).first.replaceAll('_', '-');
-      return _canonicalLocales(clean).toDart.firstOrNull?.toDart;
-    } catch (_) {
-      return null;
-    }
+/// A language tag as `Intl` canonicalizes it, with a POSIX tag's encoding and
+/// modifier dropped and its underscores read as hyphens. Null for a tag `Intl`
+/// rejects, or none.
+String? toLocale(String? tag) {
+  if (tag == null || tag.isEmpty || !kIsWeb) return null;
+  try {
+    final clean = tag.split(RegExp('[.@]')).first.replaceAll('_', '-');
+    return _canonicalLocales(clean).toDart.firstOrNull?.toDart;
+  } catch (_) {
+    return null;
   }
+}
 
+/// The user's preferred language, or null on the server.
+String? userLocale() {
+  if (!kIsWeb) return null;
   final navigator = web.window.navigator;
-  return normalize(composedClosest(root, '[lang]')?.getAttribute('lang')) ??
-      normalize(
-        navigator.languages.toDart.firstOrNull?.toDart ?? navigator.language,
-      );
+  return toLocale(
+    navigator.languages.toDart.firstOrNull?.toDart ?? navigator.language,
+  );
+}
+
+/// The language of the page around [root], falling back to the user's when
+/// the page's is unusable. Null on the server.
+String? pageLocale(web.Element root) {
+  if (!kIsWeb) return null;
+  return toLocale(composedClosest(root, '[lang]')?.getAttribute('lang')) ??
+      userLocale();
 }
 
 /// Watches the nearest HTML language, including ancestors across shadow roots.

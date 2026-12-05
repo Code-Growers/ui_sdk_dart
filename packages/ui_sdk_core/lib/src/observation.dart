@@ -2455,16 +2455,16 @@ class ObservationRegistry {
       // behind it inert, and the next step must find the page that way.
       if (took) await (settle ?? _turn)();
     }
-    // A write of what it already holds, like a second setValue of the same
-    // value or a clear of an empty field, passes: there was nothing to do.
+    // A field asked for a change it then canceled or formatted, and it holds
+    // the value up to case and surrounding spaces: the set took.
     if (!took &&
         setKey != null &&
-        !watch.cancelled &&
-        watch.made == 0 &&
+        watch.made > 0 &&
         control._mounted &&
         !control.secret) {
       final now = control._read?.call() ?? const <String, Object?>{};
-      if (now.containsKey(setKey) && _sameValue(now[setKey], goal!.value)) {
+      final held = now[setKey], asked = goal!.value;
+      if (held is String && asked is String && _sameValue(held, asked)) {
         took = true;
       }
     }
@@ -3731,11 +3731,19 @@ class ValueObservationBinding<T> with ObservationPlacement {
       }
       if (value is! T) return false;
       try {
-        return sameObservedValue(_read(), value) ||
-            _write(value) && sameObservedValue(_read(), value);
+        if (sameObservedValue(_read(), value) ||
+            _write(value) && sameObservedValue(_read(), value)) {
+          return true;
+        }
       } on ArgumentError {
         return false;
       }
+      // A field that already holds the text, up to case and surrounding
+      // spaces, took it, even when it canceled or formatted the write.
+      final held = _read();
+      return held is String &&
+          value is String &&
+          ObservationRegistry._sameValue(held, value);
     }
 
     _entry = registry.attach(

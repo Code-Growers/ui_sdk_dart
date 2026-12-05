@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'pointer_position.dart';
 import 'drag_session.dart';
@@ -38,6 +39,7 @@ class _CanvasState extends State<SdkCanvasViewport> {
   final surface = GlobalNodeKey<web.HTMLElement>();
   final world = GlobalNodeKey<web.HTMLElement>();
   final status = GlobalNodeKey<web.HTMLElement>();
+  final spacer = GlobalNodeKey<web.HTMLElement>();
   CanvasViewportController get c => component.controller;
   late CanvasViewportGesture gesture;
   void Function()? unbind;
@@ -54,6 +56,15 @@ class _CanvasState extends State<SdkCanvasViewport> {
   void settle() {
     final el = attached;
     if (el == null || !mounted || !component.findable) return;
+    // Put back a spacer something else took out, like a script replacing the
+    // surface's children, so there's room to rest in again.
+    if (spacer.currentNode case final gap? when !gap.isConnected) {
+      final before = status.currentNode;
+      el.insertBefore(
+        gap,
+        before != null && before.parentNode == el ? before : null,
+      );
+    }
     el.scrollLeft = el.matches(':dir(rtl)') ? -_rest : _rest;
     el.scrollTop = _rest;
     restX = el.scrollLeft;
@@ -89,7 +100,10 @@ class _CanvasState extends State<SdkCanvasViewport> {
   void nativeScroll() {
     final el = attached;
     if (el == null || !component.findable) return;
-    if (el.scrollLeft == 0 && el.scrollTop == 0) {
+    // Without the spacer, or back at the origin, like after the pane was
+    // hidden, the rest was lost: no pan, only a rest again.
+    if (spacer.currentNode?.isConnected == false ||
+        el.scrollLeft == 0 && el.scrollTop == 0) {
       settle();
       return;
     }
@@ -148,6 +162,7 @@ class _CanvasState extends State<SdkCanvasViewport> {
   }
 
   void keyDown(web.KeyboardEvent e) {
+    if (!isKeyEvent(e)) return;
     if (e.defaultPrevented ||
         e.altKey ||
         e.ctrlKey ||
@@ -176,6 +191,7 @@ class _CanvasState extends State<SdkCanvasViewport> {
   }
 
   late final keyUp = ((web.KeyboardEvent e) {
+    if (!isKeyEvent(e)) return;
     if (e.key == ' ') releaseSpace();
   }).toJS;
   void releaseSpace() {
@@ -206,8 +222,7 @@ class _CanvasState extends State<SdkCanvasViewport> {
     }
   }).toJS;
 
-  CanvasPoint point(web.PointerEvent e) =>
-      (x: e.viewportX, y: e.viewportY);
+  CanvasPoint point(web.PointerEvent e) => (x: e.viewportX, y: e.viewportY);
   late final down = ((web.PointerEvent e) {
     final panAnywhere = e.button == 1 || (spaceHeld && e.button == 0);
     if (!panAnywhere && e.target != attached && e.target != world.currentNode)
@@ -216,7 +231,7 @@ class _CanvasState extends State<SdkCanvasViewport> {
     if (panAnywhere) e.stopImmediatePropagation();
     e.preventDefault();
     try {
-      attached!.setPointerCapture(e.pointerId);
+      capturePointer(attached!, e.pointerId);
     } catch (_) {
       // Synthetic pointer events have no capture target.
     }
@@ -306,7 +321,9 @@ class _CanvasState extends State<SdkCanvasViewport> {
     events: {
       if (component.findable) 'focusin': (_) => nativeFocus(),
       if (component.findable) 'scroll': (_) => nativeScroll(),
-      'keydown': (e) => keyDown(e as web.KeyboardEvent),
+      'keydown': (e) {
+        if (isKeyEvent(e)) keyDown(e as web.KeyboardEvent);
+      },
       'pointermove': (event) {
         final e = event as web.PointerEvent;
         gesture.move(e.pointerId, point(e));
@@ -327,6 +344,7 @@ class _CanvasState extends State<SdkCanvasViewport> {
       ),
       if (component.findable)
         div(
+          key: spacer,
           attributes: {
             'aria-hidden': 'true',
             'style':

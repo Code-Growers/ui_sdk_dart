@@ -1,4 +1,6 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
+import 'component_validity.dart';
 import 'popup_return_focus.dart';
 import 'popup_focus_target.dart';
 import 'dom_observation.dart' show nativeObservationSections;
@@ -63,6 +65,7 @@ class SdkDatePicker extends StatefulComponent {
   final PopupSide side;
   final double gap, alignOffset, collisionPadding, arrowPadding;
   final Component? arrow;
+
   /// Whether the SDK restores focus after dismissal.
   final bool returnFocus;
 
@@ -99,8 +102,8 @@ class _PickerState extends State<SdkDatePicker> {
   void validity() {
     if (!mounted || !kIsWeb) return;
     for (var i = 0; i < c.fields; i++) {
-      editor(i)
-          ?.setCustomValidity(c.validDraft ? '' : component.invalidMessage);
+      if (editor(i) case final el?)
+        setComponentValidity(el, c.validDraft ? '' : component.invalidMessage);
       final hidden =
           web.document.getElementById('$id-value-$i') as web.HTMLInputElement?;
       if (hidden != null)
@@ -277,6 +280,8 @@ class _PickerState extends State<SdkDatePicker> {
           events: {
             'blur': (_) => c.commit(i),
             'keydown': (e) {
+              // A keydown with no key, like the one autofill sends, isn't a key.
+              if (!isKeyEvent(e)) return;
               final key = e as web.KeyboardEvent;
               if (key.key == 'Enter') {
                 key.preventDefault();
@@ -324,6 +329,8 @@ class _PickerState extends State<SdkDatePicker> {
       attributes: {'data-date-picker': ''},
       events: {
         'keydown': (e) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(e)) return;
           final key = e as web.KeyboardEvent;
           if (!sheet &&
               key.key == 'Escape' &&

@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+import 'scrollbar_press.dart';
 import 'client_render.dart';
 import 'pointer_position.dart';
 import 'input_source.dart';
@@ -173,6 +175,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     }
     void finish() {
       if (!mounted || transition != revision || c.isOpen) return;
+      disarmBackdropGuard();
       exiting = false;
       applyNative(returnFocus: returnFocus);
       setState(() {});
@@ -190,7 +193,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     }
   }
 
-  late bool sheet = component.presentation == PopupPresentation.sheet;
+  // An alert dialog has no presentation of its own.
+  late bool sheet =
+      !component.controller.alert &&
+      component.presentation == PopupPresentation.sheet;
   double? drag;
   static final _openDialogs = <_DialogState<dynamic, dynamic>>[];
   static final _back = DialogBack();
@@ -215,6 +221,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   // Nested popups can claim keyboard events before they reach the window.
   static final dialogKey = ((web.KeyboardEvent event) {
+    if (!isKeyEvent(event)) return;
     if (event.defaultPrevented || event.isComposing) return;
     if (event.key == 'Tab') {
       for (final dialog in _openDialogs.reversed) {
@@ -237,6 +244,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   }).toJS;
 
   void handleTab(web.KeyboardEvent event) {
+    if (!isKeyEvent(event)) return;
     if (!c.isOpen) return;
     final el = element;
     if (el == null || !el.open || !DialogLayer.allowsInteraction(el)) return;
@@ -275,12 +283,39 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         target != null &&
         target.isA<web.Element>() &&
         composedClosest(target as web.Element, 'dialog') == panel;
-    if (component.modal || c.alert) {
-      return layer.top &&
-          (inside || layer.managed && DialogLayer.isPersistent(target));
-    }
+    // A modal dialog takes Escape from anywhere on the page it covers.
+    if (component.modal || c.alert) return layer.top;
     return DialogLayer.allowsInteraction(panel) &&
         (component.trapFocus || inside);
+  }
+
+  /// Escape from inside the content is handled there, before the page's
+  /// own listeners hear it, whatever data-slot the content carries.
+  void escapeFromContent(web.KeyboardEvent event) {
+    if (!isKeyEvent(event)) return;
+    if (event.key != 'Escape' || event.defaultPrevented || event.isComposing) {
+      return;
+    }
+    final el = element, target = event.target;
+    if (el == null ||
+        target == null ||
+        !target.isA<web.Element>() ||
+        composedClosest(
+              target as web.Element,
+              'dialog,[popover],[data-slot=menu-content]',
+            ) !=
+            el ||
+        !takesEscape(target)) {
+      return;
+    }
+    // A popup shown above this one takes Escape first, from the document.
+    final shown = web.document.querySelectorAll(':popover-open');
+    for (var i = 0; i < shown.length; i++) {
+      final node = shown.item(i)! as web.Element;
+      if (node != el && !node.contains(el)) return;
+    }
+    event.preventDefault();
+    InputSource.run(event, () => c.close(reason: PopupReason.escapeKey));
   }
 
   void unregisterOpenDialog() {
@@ -293,6 +328,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   late final outsideNonmodal = ((web.PointerEvent e) {
     if (!c.isOpen) return;
+    // Dragging a scrollbar beside the dialog isn't a press on the page.
+    if (e.pointerType != 'touch' && pressedScrollbar(e)) return;
     final target = e.target as web.Element?;
     if (component.modal || c.alert) {
       if (layer.managed &&
@@ -319,7 +356,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       InputSource.run(e, () => c.close(reason: PopupReason.outsidePress));
   }).toJS;
   void presentation() {
-    sheet = component.presentation.resolvesToSheet;
+    sheet = !c.alert && component.presentation.resolvesToSheet;
   }
 
   bool get focusPanel =>
@@ -370,11 +407,19 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                 : null),
       );
       if (component.modal || c.alert) {
-        layer.show(el, [
-          for (final selector in component.persistentElements)
-            ..._matches(selector),
-          ...?component.resolvePersistentElements?.call(),
-        ]);
+        layer.show(
+          el,
+          [
+            for (final selector in component.persistentElements)
+              ..._matches(selector),
+            ...?component.resolvePersistentElements?.call(),
+          ],
+          // Dialogs opened from inside this one stay above it.
+          under: [
+            for (final open in _openDialogs)
+              if (open != this && open.opensFrom(c)) open.layer,
+          ],
+        );
       } else {
         layer.release();
         if (el.matches(':modal')) el.close();
@@ -395,6 +440,13 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               ? null
               : el.querySelector(selector) as web.HTMLElement?);
       initial?.focus();
+      // An initial focus on what can't take it, like a disabled button,
+      // focuses the content rather than leaving the browser's first pick.
+      if (initial != null &&
+          deepFocusedElement(web.document.activeElement) != initial) {
+        el.focus();
+      }
+      selectFilledField(el);
     } else if (!layer.showingExit) {
       unregisterOpenDialog();
       if (!el.open && !el.matches(':modal')) {
@@ -440,6 +492,19 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       });
       opener = null;
     }
+  }
+
+  /// Whether this dialog was opened from inside [ancestor]'s content.
+  bool opensFrom(DialogController<dynamic, dynamic> ancestor) {
+    final seen = <DialogController<dynamic, dynamic>>{};
+    for (var at = parent; at != null && seen.add(at);) {
+      if (identical(at, ancestor)) return true;
+      at = _openDialogs
+          .where((open) => identical(open.c, at))
+          .firstOrNull
+          ?.parent;
+    }
+    return false;
   }
 
   web.HTMLElement? get owningButton => switch (c.openingTrigger) {
@@ -564,6 +629,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     keyboard.dispose();
     if (kIsWeb) input.dispose();
     if (kIsWeb) layer.release();
+    if (kIsWeb) disarmBackdropGuard();
     scrollLock.release();
     observation.dispose();
     if (kIsWeb) unregisterOpenDialog();
@@ -576,6 +642,55 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     c.removeListener(changed);
     unmountPopupController(c);
     super.dispose();
+  }
+
+  web.EventListener? _guardDown, _guardClick;
+  bool _swallowClick = false;
+
+  /// While a modal dialog a backdrop press closed animates out, it's inert, so
+  /// presses fall through to the page. Those on its backdrop are swallowed, so
+  /// a double click that dismissed it can't land on the page beneath.
+  void armBackdropGuard() {
+    disarmBackdropGuard();
+    final down = ((web.PointerEvent e) {
+      _swallowClick = false;
+      final el = element;
+      if (!exiting || c.isOpen || el == null) {
+        disarmBackdropGuard();
+        return;
+      }
+      final b = el.getBoundingClientRect();
+      if (e.clientX < b.left ||
+          e.clientX > b.right ||
+          e.clientY < b.top ||
+          e.clientY > b.bottom) {
+        e.preventDefault();
+        _swallowClick = true;
+      }
+    }).toJS;
+    final click = ((web.MouseEvent e) {
+      // A key's click, like Space on a trigger, has no press to swallow.
+      if (_swallowClick && e.detail != 0) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      _swallowClick = false;
+    }).toJS;
+    _guardDown = down;
+    _guardClick = click;
+    web.window.addEventListener('pointerdown', down, true.toJS);
+    web.window.addEventListener('click', click, true.toJS);
+  }
+
+  void disarmBackdropGuard() {
+    _swallowClick = false;
+    if (_guardDown case final down?) {
+      web.window.removeEventListener('pointerdown', down, true.toJS);
+    }
+    if (_guardClick case final click?) {
+      web.window.removeEventListener('click', click, true.toJS);
+    }
+    _guardDown = _guardClick = null;
   }
 
   bool outside(web.MouseEvent e) {
@@ -677,7 +792,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               final event = e as web.PointerEvent;
               if (event.button != 0) return;
               drag = event.viewportY;
-              (event.currentTarget as web.Element).setPointerCapture(
+              capturePointer(
+                (event.currentTarget as web.Element),
                 event.pointerId,
               );
             },
@@ -750,7 +866,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             ...component.dialogAttributes,
             // Let the native opening focus the panel before it considers editors.
             if (c.isOpen && focusPanel) 'autofocus': '',
-            'data-presentation': sheet ? 'sheet' : 'dialog',
+            if (!c.alert) 'data-presentation': sheet ? 'sheet' : 'dialog',
             if (c.nested) 'data-nested': '',
             if (depth > 0) 'data-nested-open': '',
             if (keyboard.covered) 'data-keyboard': '',
@@ -803,13 +919,20 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                 );
               }
             },
+            'keydown': (e) {
+              if (isKeyEvent(e)) escapeFromContent(e as web.KeyboardEvent);
+            },
             'pointerdown': (e) => backdropDown = outside(e as web.MouseEvent),
             'click': (e) {
-              if (backdropDown && outside(e as web.MouseEvent))
+              if (backdropDown && outside(e as web.MouseEvent)) {
                 InputSource.run(
                   e,
                   () => c.close(reason: PopupReason.outsidePress),
                 );
+                if (exiting && !c.isOpen && (component.modal || c.alert)) {
+                  armBackdropGuard();
+                }
+              }
               backdropDown = false;
             },
             'close': (_) {
@@ -822,6 +945,26 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         ),
       ),
     ]);
+  }
+}
+
+const _selectableTypes = {'text', 'search', 'url', 'tel', 'email', 'password'};
+
+/// Like Tab, landing on a filled text field selects its text, so typing
+/// replaces it, as in a rename dialog. A field whose popup is open, like a
+/// combobox input, keeps what was typed.
+void selectFilledField(web.Element panel) {
+  final active = deepFocusedElement(web.document.activeElement);
+  if (active == null ||
+      !panel.contains(active) ||
+      !active.isA<web.HTMLInputElement>()) {
+    return;
+  }
+  final field = active as web.HTMLInputElement;
+  if (_selectableTypes.contains(field.type) &&
+      field.value.isNotEmpty &&
+      field.getAttribute('aria-expanded') != 'true') {
+    field.select();
   }
 }
 
@@ -850,6 +993,7 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
   late void Function() detachTrigger;
   final triggerKey = GlobalNodeKey<web.HTMLButtonElement>();
   late final key = ((web.KeyboardEvent event) {
+    if (!isKeyEvent(event)) return;
     final w = component, keys = w.shortcut, el = triggerKey.currentNode;
     if (keys == null ||
         el == null ||

@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 
 import 'dart:async';
@@ -75,6 +76,21 @@ class _Region extends State<SdkToastRegion> {
   drag;
   // The axis the running press became a swipe along, once it moved enough.
   SwipeAxis? dragAxis;
+  // The toast the running press swipes.
+  web.HTMLElement? dragElement;
+
+  // A swipe cut short, like by the region going away, lets go of its toast.
+  void releaseSwipe() {
+    final el = dragElement;
+    drag = null;
+    dragAxis = null;
+    dragElement = null;
+    if (el == null) return;
+    el.removeAttribute('data-swiping');
+    el.style.removeProperty('--toast-swipe-x');
+    el.style.removeProperty('--toast-swipe-y');
+  }
+
   web.Element? get root => web.document.getElementById(component.id);
   String itemId(String id) => '${component.id}-${Uri.encodeComponent(id)}';
   void focusFirst() {
@@ -135,6 +151,7 @@ class _Region extends State<SdkToastRegion> {
   }
 
   late final shortcut = ((web.KeyboardEvent e) {
+    if (!isKeyEvent(e)) return;
     final keys = component.shortcut;
     if (e.defaultPrevented ||
         keys == null ||
@@ -192,6 +209,7 @@ class _Region extends State<SdkToastRegion> {
     observation.dispose();
     region.dispose();
     if (kIsWeb) {
+      releaseSwipe();
       web.document.removeEventListener('keydown', shortcut);
       web.document.removeEventListener('visibilitychange', visibility);
       web.window.removeEventListener('blur', blur);
@@ -315,6 +333,8 @@ class _Region extends State<SdkToastRegion> {
       },
       events: {
         'keydown': (event) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(event)) return;
           final e = event as web.KeyboardEvent;
           if (e.key == 'Escape' && t.dismissible) {
             e.preventDefault();
@@ -333,6 +353,7 @@ class _Region extends State<SdkToastRegion> {
               e.pointerType == 'mouse' && pressedSelectableText(e))
             return;
           final el = e.currentTarget as web.Element;
+          dragElement = el as web.HTMLElement;
           drag = (
             pointer: e.pointerId,
             x: e.viewportX,
@@ -346,7 +367,7 @@ class _Region extends State<SdkToastRegion> {
           );
           dragAxis = null;
           try {
-            (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
+            capturePointer((e.currentTarget as web.Element), e.pointerId);
           } catch (_) {
             // A synthetic pointer has no active pointer to capture.
           }
@@ -373,6 +394,7 @@ class _Region extends State<SdkToastRegion> {
               dy = e.viewportY - d.y,
               ms = (e.timeStamp - d.time).clamp(1, 1e10);
           drag = null;
+          dragElement = null;
           final axis = dragAxis ?? swipeAxis(dx, dy, d.directions);
           dragAxis = null;
           region.resume('swipe');

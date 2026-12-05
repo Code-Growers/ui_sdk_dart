@@ -82,8 +82,11 @@ void main() {
     Future<AgentStatus> setScore(Object? value) async => (await registry.act([
       AgentStep('Score', 'setValue', [value]),
     ])).status;
-    expect(await setScore(2 / 3), AgentStatus.completed);
-    expect(await setScore(2 / 3), AgentStatus.completed);
+    // The score is kept to four places, as upstream's, so 2/3 is refused as
+    // a number the rating moved, and the score it holds is written as is.
+    expect(await setScore(2 / 3), AgentStatus.refused);
+    expect(await setScore(.6667), AgentStatus.completed);
+    expect(await setScore(.6667), AgentStatus.completed);
     // A value off the scale is refused; one that isn't a number at all is
     // not of the option's kind. Text with a number in it is read as the
     // number, as upstream does.

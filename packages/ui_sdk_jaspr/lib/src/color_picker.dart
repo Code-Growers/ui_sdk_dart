@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'pointer_position.dart';
 import 'primitive.dart' show SdkObservationScope;
@@ -84,6 +85,10 @@ class _Picker extends State<SdkColorPicker> {
     if (old.controller != c) {
       sampleGeneration++;
       sampling = false;
+      // A drag on the area or a slider ends with the controller it began on,
+      // committing what it moved, as a picker turning read-only cancels it.
+      pointer = null;
+      old.controller.commit(ColorReason.drag);
       old.controller.removeListener(update);
       if (rendersOnClient(context)) c.addListener(update);
     }
@@ -149,12 +154,15 @@ class _Picker extends State<SdkColorPicker> {
                 'position:relative;height:8rem;touch-action:none;background:$background',
           },
           events: {
+            // WebKit gives a tap's click to a nearby clickable node unless the
+            // surface under the finger listens for clicks.
+            'click': (_) {},
             'pointerdown': (event) {
               final e = event as web.PointerEvent;
               if (pointer != null || c.disabled || c.readOnly || e.button != 0)
                 return;
               pointer = e.pointerId;
-              (e.currentTarget as web.Element).setPointerCapture(e.pointerId);
+              capturePointer((e.currentTarget as web.Element), e.pointerId);
               c.begin();
               area(e);
             },
@@ -173,6 +181,8 @@ class _Picker extends State<SdkColorPicker> {
                 c.commit(ColorReason.drag);
               },
             'keydown': (event) {
+              // A keydown with no key, like the one autofill sends, isn't a key.
+              if (!isKeyEvent(event)) return;
               final e = event as web.KeyboardEvent;
               final axis = switch (e.key) {
                 'ArrowLeft' || 'ArrowRight' => c.xAxis,
@@ -214,6 +224,8 @@ class _Picker extends State<SdkColorPicker> {
                 'max': '${c.maximum(axis)}',
                 'step': '${c.step(axis)}',
                 'aria-readonly': c.readOnly.toString(),
+                'data-channel': axis.name,
+                'style': '--color-slider-background:${c.channelGradient(axis)}',
               },
               events: {
                 'input': (e) {
@@ -265,6 +277,8 @@ class _Picker extends State<SdkColorPicker> {
                 null => s,
               },
               'aria-pressed': (c.matches(s)).toString(),
+              // Only a color reaches the style, never other declarations.
+              if (SdkColor.parse(s) != null) 'style': '--color-picker-color:$s',
             },
             onClick: () => c.setText(s, reason: ColorReason.swatch),
             [.text(s)],

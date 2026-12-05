@@ -6,6 +6,24 @@ enum ScrollAreaType { auto, always, scroll, hover }
 
 enum ScrollAreaAxis { x, y }
 
+/// A wheel delta in pixels. Firefox reports mouse wheels in lines
+/// ([mode] 1), and some devices in pages ([mode] 2), so a wheel forwarded from
+/// a scrollbar scrolls as far as it would over the content.
+double wheelPixels(double delta, int mode, double lineHeight, double page) =>
+    switch (mode) {
+      1 => delta * lineHeight,
+      2 => delta * page,
+      _ => delta,
+    };
+
+/// Whether a key pressed in the viewport asks to scroll toward the start,
+/// which lets go of the end. Not while [editing] a text field, where the keys
+/// move the caret instead.
+bool scrollsTowardStart(String key, bool shiftKey, bool editing) =>
+    !editing &&
+    (const {'ArrowUp', 'PageUp', 'Home'}.contains(key) ||
+        key == ' ' && shiftKey);
+
 class ScrollAreaMetrics {
   const ScrollAreaMetrics({
     this.offset = 0,

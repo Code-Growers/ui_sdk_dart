@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'dom_observation.dart'
     show
         nativeObservationSections,
@@ -97,6 +98,7 @@ class _Navigation extends State<SdkNavigationMenu> {
   }).toJS;
 
   late final tab = ((web.KeyboardEvent event) {
+    if (!isKeyEvent(event)) return;
     if (event.key != 'Tab' ||
         event.defaultPrevented ||
         event.isComposing ||
@@ -183,8 +185,44 @@ class _Navigation extends State<SdkNavigationMenu> {
     }
   }
 
+  // Runs [run] once [event] has bubbled to the window, or after this task if
+  // a handler stopped it. A click on a detached element runs it right away.
+  final pendingPresses = <void Function()>{};
+  void afterDispatch(web.HTMLElement el, web.Event event, void Function() run) {
+    final view = el.ownerDocument?.defaultView;
+    if (view == null || !el.isConnected) {
+      run();
+      return;
+    }
+    late final JSFunction finish;
+    var timer = 0;
+    void cancel() {
+      view.removeEventListener(event.type, finish);
+      view.clearTimeout(timer);
+    }
+
+    void done() {
+      if (!pendingPresses.remove(cancel)) return;
+      cancel();
+      run();
+    }
+
+    finish = ((web.Event _) => done()).toJS;
+    timer = view.setTimeout((() => done()).toJS, 0.toJS);
+    view.addEventListener(
+      event.type,
+      finish,
+      web.AddEventListenerOptions(once: true),
+    );
+    pendingPresses.add(cancel);
+  }
+
   @override
   void dispose() {
+    for (final cancel in pendingPresses.toList()) {
+      cancel();
+    }
+    pendingPresses.clear();
     observation.dispose();
     resize?.disconnect();
     anchorWatch.clear();
@@ -202,6 +240,8 @@ class _Navigation extends State<SdkNavigationMenu> {
 
   Map<String, void Function(web.Event)> events(String key) => {
     'keydown': (event) {
+      // A keydown with no key, like the one autofill sends, isn't a key.
+      if (!isKeyEvent(event)) return;
       final e = event as web.KeyboardEvent;
       if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
       if (c.key(
@@ -212,6 +252,10 @@ class _Navigation extends State<SdkNavigationMenu> {
                 .getComputedStyle(e.currentTarget as web.Element)
                 .direction ==
             'rtl',
+        hidden: (item) {
+          final el = web.document.getElementById(id(item));
+          return el != null && el.getClientRects().length == 0;
+        },
       )) {
         e.preventDefault();
         e.stopPropagation();
@@ -232,14 +276,15 @@ class _Navigation extends State<SdkNavigationMenu> {
         ...events(l.id),
         'click': (event) {
           final e = event as web.MouseEvent;
-          c.selectLink(
-            l,
-            modified:
-                e.ctrlKey ||
-                e.shiftKey ||
-                e.altKey ||
-                e.metaKey ||
-                e.button == 1,
+          final modified =
+              e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || e.button == 1;
+          // A router's handler delegated to the document must find the link
+          // still in its open panel, so the menu closes once the click has
+          // reached every handler, or after this task if one stopped it.
+          afterDispatch(
+            e.currentTarget as web.HTMLElement,
+            e,
+            () => c.selectLink(l, modified: modified),
           );
         },
       },

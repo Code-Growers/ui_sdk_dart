@@ -1,6 +1,9 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'primitive.dart' show SdkObservationScope;
+
 import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -22,44 +25,74 @@ List<SdkFile<web.File>> _files(web.FileList? list) => [
     for (var i = 0; i < list.length; i++) _wrap(list.item(i)!),
 ];
 
-Future<List<SdkFile<web.File>>> _readEntry(
-  web.FileSystemEntry entry,
-  String prefix,
-  int remaining,
-) async {
-  if (remaining == 0 ||
-      {'.DS_Store', 'Thumbs.db', 'desktop.ini'}.contains(entry.name))
-    return [];
-  final path = '$prefix${entry.name}';
-  if (entry.isFile) {
-    final result = Completer<web.File>();
-    (entry as web.FileSystemFileEntry).file(
-      ((web.File file) => result.complete(file)).toJS,
-      ((web.DOMException e) => result.completeError(
-        StateError(e.message),
-      )).toJS,
-    );
-    return [_wrap(await result.future, path)];
-  }
-  final reader = (entry as web.FileSystemDirectoryEntry).createReader(),
-      files = <SdkFile<web.File>>[];
-  while (true) {
-    final result = Completer<List<web.FileSystemEntry>>();
-    reader.readEntries(
-      ((JSArray<web.FileSystemEntry> list) => result.complete(
-        list.toDart.toList(),
-      )).toJS,
-      ((web.DOMException e) => result.completeError(
-        StateError(e.message),
-      )).toJS,
-    );
-    final entries = await result.future;
-    if (entries.isEmpty) return files;
-    for (final child in entries) {
-      files.addAll(await _readEntry(child, '$path/', remaining - files.length));
-      if (files.length == remaining) return files;
+const _systemFiles = {'.DS_Store', 'Thumbs.db', 'desktop.ini'};
+
+/// The most files read from dropped folders, so a huge folder can't stall the page.
+const folderFileLimit = 1000;
+
+/// Reads files from dropped [entries], walking into folders, up to [limit]
+/// files. A folder's reader returns its entries in batches (100 at a time in
+/// Chromium), so it's read until it returns none. Each file keeps its path
+/// inside the folder as its relative path. System files like `.DS_Store` are
+/// skipped. An entry that fails to read keeps the files read before it, and
+/// the rest still read; [onError] hears the failure.
+Future<List<SdkFile<web.File>>> readDroppedEntries(
+  Iterable<web.FileSystemEntry> entries, {
+  int limit = folderFileLimit,
+  void Function(Object error)? onError,
+}) async {
+  final files = <SdkFile<web.File>>[];
+  Future<void> visit(web.FileSystemEntry entry) async {
+    if (files.length >= limit) return;
+    final path = entry.fullPath.replaceFirst(RegExp('^/'), '');
+    if (entry.isFile) {
+      if (_systemFiles.contains(path.split('/').last)) return;
+      final result = Completer<web.File>();
+      (entry as web.FileSystemFileEntry).file(
+        ((web.File file) => result.complete(file)).toJS,
+        ((JSAny? e) => result.completeError(
+          StateError(
+            e != null && e.isA<web.DOMException>()
+                ? (e as web.DOMException).message
+                : 'Could not read $path',
+          ),
+        )).toJS,
+      );
+      files.add(_wrap(await result.future, path));
+      return;
+    }
+    if (!entry.isDirectory) return;
+    final reader = (entry as web.FileSystemDirectoryEntry).createReader();
+    while (true) {
+      final result = Completer<List<web.FileSystemEntry>>();
+      reader.readEntries(
+        ((JSArray<web.FileSystemEntry> list) => result.complete(
+          list.toDart.toList(),
+        )).toJS,
+        ((JSAny? e) => result.completeError(
+          StateError(
+            e != null && e.isA<web.DOMException>()
+                ? (e as web.DOMException).message
+                : 'Could not read $path',
+          ),
+        )).toJS,
+      );
+      final batch = await result.future;
+      if (batch.isEmpty || files.length >= limit) return;
+      for (final child in batch) {
+        await visit(child);
+      }
     }
   }
+
+  for (final entry in entries) {
+    try {
+      await visit(entry);
+    } catch (error) {
+      onError?.call(error);
+    }
+  }
+  return files;
 }
 
 class SdkFileInput extends StatefulComponent {
@@ -258,32 +291,21 @@ class _FileState extends State<SdkFileInput> {
       return;
     }
     queued = queued.then((_) async {
-      try {
-        final files = <SdkFile<web.File>>[];
-        for (final entry in entries) {
-          files.addAll(await _readEntry(entry, '', 1000 - files.length));
-          if (files.length == 1000) break;
-        }
-        if (mounted && owner == c && !disabled)
-          c.receive(files, reason: FileInputReason.drop);
-      } catch (error) {
-        if (mounted) {
-          if (component.onReadError case final handle?) {
-            handle(error);
-          } else {
-            Zone.current.handleUncaughtError(error, StackTrace.current);
-          }
-        }
-      }
+      final files = await readDroppedEntries(
+        entries,
+        onError: (error) {
+          if (mounted) component.onReadError?.call(error);
+        },
+      );
+      if (mounted && owner == c && !disabled)
+        c.receive(files, reason: FileInputReason.drop);
     });
   }
 
   void focus(int i) {
     (web.document.getElementById(
-              i < 0 ? '${component.id}-trigger' : '${component.id}-item-$i',
-            )
-            as web.HTMLElement?)
-        ?.focus();
+      i < 0 ? '${component.id}-trigger' : '${component.id}-item-$i',
+    ) as web.HTMLElement?)?.focus();
   }
 
   void remove(int index) {
@@ -305,6 +327,8 @@ class _FileState extends State<SdkFileInput> {
       events: {
         'focus': (_) => c.focusItem(i),
         'keydown': (event) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(event)) return;
           final e = event as web.KeyboardEvent;
           if (e.target != e.currentTarget || e.metaKey || e.ctrlKey || e.altKey)
             return;

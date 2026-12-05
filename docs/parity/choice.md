@@ -21,12 +21,12 @@ Abbreviations: core = `packages/ui_sdk_core/test`, jaspr = `packages/ui_sdk_jasp
 ## select-list-name.test.ts (6)
 | Case | Class | Citation / reason |
 | --- | --- | --- |
-| a closed list points at its trigger, so the name is the trigger's alone | GAP-RENDERER | The list's name isn't derived from an authored trigger's naming. The built-in Jaspr list always uses `aria-labelledby=<id>-label`. |
-| a trigger named by aria-label names the list | GAP-RENDERER | Same as above |
-| a trigger named by a label element names the list | GAP-RENDERER | Same as above |
-| a list around a search field takes the trigger's name too | GAP-RENDERER | Same as above |
-| a select's own label names the list by reference | GAP-RENDERER | Jaspr select.dart implements it (list `aria-labelledby` = label id), but no browser test asserts it |
-| a trigger with no name keeps the list pointing at it | GAP-RENDERER | Same as the first case |
+| a closed list points at its trigger, so the name is the trigger's alone | PORTED | jaspr/select_gaps_browser_test.dart. After a Jaspr fix (select.dart): with an empty `label` no label element renders; the trigger takes `triggerLabel` as its aria-label, and the list copies the trigger's name (aria-label or a `<label for>`) while open, else points at `<id>-trigger` |
+| a trigger named by aria-label names the list | PORTED | jaspr/select_gaps_browser_test.dart, same fix |
+| a trigger named by a label element names the list | PORTED | jaspr/select_gaps_browser_test.dart, same fix |
+| a list around a search field takes the trigger's name too | PORTED | jaspr/select_gaps_browser_test.dart, same fix |
+| a select's own label names the list by reference | PORTED | jaspr/select_gaps_browser_test.dart |
+| a trigger with no name keeps the list pointing at it | PORTED | jaspr/select_gaps_browser_test.dart, same fix |
 
 ## select-virtual-focus.test.ts (6)
 | Case | Class | Citation / reason |
@@ -36,7 +36,7 @@ Abbreviations: core = `packages/ui_sdk_core/test`, jaspr = `packages/ui_sdk_jasp
 | Escape closes without choosing | PORTED | Same file |
 | Tab closes the list and focus moves on from the trigger | PORTED | Same file. The killed select fork added Tab handling to select_primitive.dart; I verified it. |
 | without it, focus moves onto the highlighted item | COVERED | jaspr/choice_popup_browser_test.dart 'Select reveals highlighted rows in its own viewport (virtual=false)', which checks activeElement == row |
-| keys on the trigger mark the list as used by keyboard after a pointer opened it | GAP-RENDERER | Jaspr has no `data-modality` input-modality marker |
+| keys on the trigger mark the list as used by keyboard after a pointer opened it | PORTED | jaspr/select_gaps_browser_test.dart, after a Jaspr fix: select.dart tracks the input modality (trigger pointerdown and popup pointer presses or moves over 2px: pointer; keys without Ctrl/Meta: keyboard) and ChoicePopup writes it as `data-modality` while open |
 
 ## selects.test.ts (25)
 All 25 cases are N/A. They test upstream's part `selects` fine-grained update subscriptions ("no part misses a change", heard-update counts per step). Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription filter to miss or over-notify.
@@ -49,7 +49,7 @@ All 13 are PORTED in upstream/combobox_test.dart. The fork wrote 8. I added 5: "
 ## combobox-chip-role.test.ts (1)
 | Case | Class | Citation / reason |
 | --- | --- | --- |
-| a chip is a group named by its label | GAP-RENDERER | Jaspr combobox.dart renders the chip with `role=group` and `aria-label` = label, but no browser test asserts it |
+| a chip is a group named by its label | PORTED | jaspr/combobox_gaps_browser_test.dart |
 
 ## combobox-chips-field-name.test.ts (3)
 | Case | Class | Citation / reason |
@@ -178,9 +178,9 @@ The command fork completed command. Its full table is in `choice-command.md`, in
 | Case | Class | Citation / reason |
 | --- | --- | --- |
 | listStep × 6 (arrows; Cmd+arrow; PageDown/PageUp; Ctrl+N/P on Apple only; Ctrl+N with another modifier and N alone; Home/End/other) | PORTED | upstream/listbox-keyboard_test.dart against `listInputStep` |
-| select: Ctrl+N and Ctrl+P move the highlight on Apple platforms | GAP-RENDERER | Jaspr select.dart returns early on ctrl/meta keys, and SelectController doesn't use `listInputStep` |
-| select: Ctrl+N moves nothing on other platforms | GAP-RENDERER | The early return makes it hold, but no browser test checks it |
-| select: Cmd with an arrow highlights the last or first item | GAP-RENDERER | Same as the first select case |
+| select: Ctrl+N and Ctrl+P move the highlight on Apple platforms | PORTED | jaspr/select_gaps_browser_test.dart, after a Jaspr fix: select.dart steps or jumps with `listInputStep` (now exported from core) on Ctrl/Meta keys while open. Opening highlights the first item in Dart, so the steps start from apple, not from none |
+| select: Ctrl+N moves nothing on other platforms | PORTED | jaspr/select_gaps_browser_test.dart (platform stubbed to Linux; no move, not prevented) |
+| select: Cmd with an arrow highlights the last or first item | PORTED | jaspr/select_gaps_browser_test.dart, same fix |
 | select: typing still searches by first letters | COVERED | core/select_test.dart typeahead (`single.type('n', …)`) |
 | combobox × 4 (Ctrl+N/P on Apple; nothing on other platforms; Ctrl+N opens closed; Cmd+arrow) | PORTED | upstream/listbox-keyboard_test.dart |
 
@@ -193,12 +193,12 @@ The command fork completed command. Its full table is in `choice-command.md`, in
 ## listbox-root.test.ts (18)
 | Case | Class | Citation / reason |
 | --- | --- | --- |
-| the root is a listbox that says how it selects | GAP-RENDERER | The core root state exposes `multiple`/`horizontal`, but no browser test asserts role, aria-multiselectable or aria-orientation |
+| the root is a listbox that says how it selects | PORTED | jaspr/listbox_gaps_browser_test.dart, after a Jaspr fix: listbox.dart adds `data-orientation` |
 | options say whether they're selected, as true or false | COVERED | core/listbox_primitive_test.dart 'a listbox registers items, selects by press and key, and types ahead'; jaspr/listbox_primitive_browser_test.dart 'an authored listbox roves focus, selects, submits and resets' |
 | before options bind, the selected one claims the only tab stop | COVERED | core/listbox_primitive_test.dart same test (root `active` 'b' from defaultValue) |
 | before options bind, with nothing selected, the first enabled one claims the tab stop | PORTED | upstream/listbox-root_test.dart |
 | data items know their tab stop at once | PORTED | |
-| a disabled listbox has no tab stop | GAP-RENDERER | Untested in Jaspr |
+| a disabled listbox has no tab stop | PORTED | jaspr/listbox_gaps_browser_test.dart, after a Jaspr fix: listbox.dart adds `data-disabled`. Disabled options keep tabindex -1 rather than none |
 | selection follows focus in a single list, and waits for a press with several | PORTED | |
 | a press chooses the option | PORTED | |
 | pressing the selected option keeps it, unless the listbox is deselectable | PORTED | |
@@ -227,10 +227,10 @@ The command fork completed command. Its full table is in `choice-command.md`, in
 ## listbox-virtual-focus.test.ts (5)
 | Case | Class | Citation / reason |
 | --- | --- | --- |
-| the list is the tab stop, and its options aren't | GAP-RENDERER | No browser test asserts the tab stops |
-| the pointer moves the highlight, but not onto a disabled option | GAP-RENDERER | The core refusal of disabled options is ported in highlight-from-code. The pointer path is untested. |
-| keys move the highlight while focus stays on the list | GAP-RENDERER | jaspr/listbox_browser_test.dart 'initial and keyboard reveal…' drives End/Home with virtualFocus, but doesn't assert activeElement == root or that Enter selects |
-| leaving the list drops the highlight | GAP-RENDERER | Untested |
+| the list is the tab stop, and its options aren't | PORTED | jaspr/listbox_gaps_browser_test.dart. Options with virtual focus have no tabindex attribute (tabIndex -1), not an explicit -1 |
+| the pointer moves the highlight, but not onto a disabled option | PORTED | jaspr/listbox_gaps_browser_test.dart, after a Jaspr fix: with virtualFocus an option's pointermove (not touch) highlights it, and the controller refuses disabled options |
+| keys move the highlight while focus stays on the list | PORTED | jaspr/listbox_gaps_browser_test.dart |
+| leaving the list drops the highlight | PORTED | jaspr/listbox_gaps_browser_test.dart, after a Jaspr fix: with virtualFocus, aria-activedescendant and data-active show only while focus is in the list |
 | without it, focus moves onto the options | COVERED | jaspr/listbox_primitive_browser_test.dart 'an authored listbox roves focus, selects, submits and resets' |
 
 ## async-options-* (7)
@@ -261,38 +261,46 @@ The command fork completed command. Its full table is in `choice-command.md`, in
 | a combobox highlights an item from code once its list is open | PORTED | upstream/highlight-from-code_test.dart |
 | a combobox highlights only the items its query shows, and no action | PORTED | Same file. The "create row is not reported as highlighted" half is not ported. |
 | an autocomplete highlights a suggestion from code once it's open | PORTED | Same file |
-| a listbox highlights an option from code, or gives it the tab stop while focus is outside | PORTED | Controller half only. The DOM tab-stop/focus half is GAP-RENDERER (untested). |
-| a listbox called from a control that just took focus gives the option the tab stop | GAP-RENDERER | Focus-timing behavior; no Jaspr test |
+| a listbox highlights an option from code, or gives it the tab stop while focus is outside | PORTED | Controller half: upstream/highlight-from-code_test.dart. DOM half: jaspr/listbox_gaps_browser_test.dart, after a Jaspr fix: option focus moves the highlight, and a highlight from code moves focus when focus is on an option |
+| a listbox called from a control that just took focus gives the option the tab stop | PORTED | jaspr/listbox_gaps_browser_test.dart |
 
 ## list-named-by-field.test.ts (6 = 3 views × 2)
 | Case | Class | Citation / reason |
 | --- | --- | --- |
-| combobox/autocomplete/command list takes its field's aria-label | GAP-RENDERER ×3 | The built-in Jaspr list copies the component `label` (same as the field), but doesn't follow an authored field `aria-label`. No browser test checks it. |
-| combobox/autocomplete/command list takes the ids that name its field | GAP-RENDERER ×3 | The Jaspr list never takes the field's `aria-labelledby` (combobox.dart sets only `aria-label`; command.dart the same) |
+| combobox/autocomplete/command list takes its field's aria-label | PORTED ×3 | jaspr/combobox_gaps_browser_test.dart |
+| combobox/autocomplete/command list takes the ids that name its field | PORTED ×3 | jaspr/combobox_gaps_browser_test.dart, after a Jaspr fix: combobox.dart's list takes `labelledBy`, and SdkCommand gains `labelledBy` for its field and list |
 
 ## list-reveal.test.ts (8)
 | Case | Class | Citation / reason |
 | --- | --- | --- |
-| scrollToShow: keeps the span its padding away from the edge it scrolls toward | GAP-RENDERER | jaspr list_option_reveal.dart implements the padding, but no test asserts padding offsets |
+| scrollToShow: keeps the span its padding away from the edge it scrolls toward | PORTED | jaspr/list_reveal_gaps_browser_test.dart, real layout; Dart has no separate `scrollToShow`, so it runs through `revealListOption` with the same numbers |
 | scrollToShow: leaves a span already inside the padding where it is | COVERED | jaspr/choice_popup_browser_test.dart 'Select reveals highlighted rows in its own viewport' (scrollTop unchanged for a visible row) |
 | scrollToShow: doesn't scroll past the start to clear the padding of the first span | COVERED | jaspr/listbox_browser_test.dart 'initial and keyboard reveal stay inside the list' (`scroll-padding:4px`; Home → offset 0) |
-| scrollToShow: is unchanged without padding | GAP-RENDERER | No exact-offset test |
-| revealInList: keeps an option clear of the scroll padding at both ends | GAP-RENDERER | Same as above |
+| scrollToShow: is unchanged without padding | PORTED | jaspr/list_reveal_gaps_browser_test.dart, real layout; Dart has no separate `scrollToShow`, so it runs through `revealListOption` with the same numbers |
+| revealInList: keeps an option clear of the scroll padding at both ends | PORTED | jaspr/list_reveal_gaps_browser_test.dart |
 | revealInList: stops at the end of the list for the last option | COVERED | jaspr/listbox_browser_test.dart same test (End → last row inside the list) |
-| revealInList: reads padding of auto as none | GAP-RENDERER | Implemented (`tryParse` → 0), untested |
-| reveals an option inside a scaled ancestor | GAP-RENDERER | Implemented (offsetHeight/rect scale), untested |
+| revealInList: reads padding of auto as none | PORTED | jaspr/list_reveal_gaps_browser_test.dart |
+| reveals an option inside a scaled ancestor | PORTED | jaspr/list_reveal_gaps_browser_test.dart (transform: scale(0.95) on a wrapper) |
 
 ## virtualizer-find.test.ts (16)
 | Case | Class | Citation / reason |
 | --- | --- | --- |
-| a match scrolls the list to the row, marks it found, then moves its stand-in into the row | PORTED (core) | upstream/virtualizer-find_test.dart, after a lib fix (centered reveal, 9960). Moving the stand-in into the row is GAP-RENDERER. |
-| pressing in the list ends the found row and puts its stand-in back | PORTED (core) | `clearFound`. Jaspr calls it on pointerdown/keydown, untested. |
-| stand-ins sit before and after the rows in row order, and rendered rows have none | GAP-RENDERER | Jaspr SdkVirtualList appends every stand-in after the rendered rows, so find-in-page order isn't row order |
-| the order holds through small scrolls both ways and a run of matches | GAP-RENDERER | Same as above |
-| without the option, connect adds no layers, and nothing loads | GAP-RENDERER | Implemented (no `findable` means no stand-ins), untested |
-| refresh keeps the stand-ins and changes only the text that changed… | GAP-RENDERER | No refresh/text-diff contract or test |
+| a match scrolls the list to the row, marks it found, then moves its stand-in into the row | PORTED | Core: upstream/virtualizer-find_test.dart, after a lib fix (centered reveal, 9960). Renderer: jaspr/virtual_find_gaps_browser_test.dart, after a Jaspr fix: the found row keeps its stand-in, shown but clear (opacity 0) over the row, so the match stays where the browser highlights it, rather than moving the node into the row |
+| pressing in the list ends the found row and puts its stand-in back | PORTED | Core: `clearFound`. Renderer: jaspr/virtual_find_gaps_browser_test.dart. Scrolling back renders a new stand-in node, not the same one |
+| stand-ins sit before and after the rows in row order, and rendered rows have none | PORTED | jaspr/virtual_find_gaps_browser_test.dart, after a Jaspr fix: virtual_list.dart interleaves stand-ins with rows in row order |
+| the order holds through small scrolls both ways and a run of matches | PORTED | jaspr/virtual_find_gaps_browser_test.dart, same fix. A match leaves its stand-in next to the row instead of inside it |
+| without the option, connect adds no layers, and nothing loads | PORTED | jaspr/virtual_find_gaps_browser_test.dart |
+| refresh keeps the stand-ins and changes only the text that changed… | PORTED | jaspr/virtual_find_gaps_browser_test.dart: keyed stand-ins keep their element and text node through a rebuild; `replaceKeys` with a new count rebuilds them |
 | disconnecting removes the layers | N/A | Imperative connect/disconnect. Jaspr stand-ins are component children and leave with the list. |
-| findableText slots × 9 (plain text until load; text once in page; match moves text into slots; ref re-run keeps text; refresh with/without layers; after disconnect; filtering past end; scroll-away gives text back; without layers plain text) | GAP-RENDERER | Dart has no `findableText` slot API to move matched text between stand-ins and row slots |
+| findableText: rendered rows show their text through their slots, and every row's text is in the page once | PORTED | jaspr/virtual_find_gaps_browser_test.dart. SdkVirtualList renders the row text itself, so there is no `findableText` slot API; rows render the text and have no stand-in |
+| findableText: a match moves the matched text into the row's slots on the next frame | PORTED | jaspr/virtual_find_gaps_browser_test.dart: the matched text node stays in its stand-in, over the row |
+| findableText: a ref that runs again with the same element keeps its text where it is | PORTED | jaspr/virtual_find_gaps_browser_test.dart: a rebuild makes no child mutation in a row's slot |
+| findableText: refresh shows the rows' new text in their slots, with or without the layers | PORTED | jaspr/virtual_find_gaps_browser_test.dart |
+| findableText: filtering bound rows out and refreshing doesn't read past the end | PORTED | jaspr/virtual_find_gaps_browser_test.dart |
+| findableText: rows that scroll away give their text back even when the framework never runs the cleanup | PORTED | jaspr/virtual_find_gaps_browser_test.dart |
+| findableText: without the layers, slots show plain text | PORTED | jaspr/virtual_find_gaps_browser_test.dart |
+| findableText: slots show plain text until the stand-ins load | N/A | Dart has no lazily loaded stand-in module; stand-ins render with the list |
+| findableText: after disconnecting, refresh shows the new text too | N/A | No imperative connect/disconnect; the stand-ins are component children and leave with the list |
 
 ## item-icon.test.ts (21 = 9 parts × 2 + 3)
 | Case | Class | Citation / reason |
@@ -341,11 +349,11 @@ The command fork completed command. Its full table is in `choice-command.md`, in
 
 | Classification | Count |
 | --- | --- |
-| PORTED | 270 |
+| PORTED | 310 |
 | COVERED | 38 |
-| N/A | 35 |
+| N/A | 37 |
 | GAP (core/model) | 0 |
-| GAP-RENDERER | 43 |
+| GAP-RENDERER | 1 |
 | **Total** | **386** (40 upstream files) |
 
 These were tallied per file from the tables above. Partially ported cases count as PORTED, with the remainder noted.
@@ -386,8 +394,8 @@ All changes are in owned files. The core `dart test` passes except `test/upstrea
 12. Fixed: `TriggerMenuController` maps its dismissed range through each edit with `mapDismissed`.
 
 ### GAP-RENDERER (Jaspr behavior missing or untested)
-13. Naming the list from an authored trigger or field: select-list-name ×6, list-named-by-field ×6.
-14. Jaspr Select ignores Ctrl/Meta keys: no Apple Ctrl+N/P and no Cmd+Arrow edges (3).
-15. No `data-modality` keyboard marker on Select content (1).
-16. Find-in-page: stand-ins aren't in row order, there's no findableText slot API, and stand-ins aren't moved into the matched row (13, plus the stand-in half of 2 ported cases).
-17. Untested renderer details: chip `role=group` name; list-reveal padding, exact offsets, auto padding and scaled ancestor (5); listbox root role and orientation, disabled tab stop, virtual-focus tab stop, pointer, focus retention and leaving (6); listbox focus-timing tab stop (1); command click preventDefault on disabled or pending items (1).
+13. Fixed: the select list takes its trigger's name (`triggerLabel`, `<label for>`), and combobox, autocomplete and command lists take their field's `aria-labelledby`.
+14. Fixed: Jaspr Select handles Apple Ctrl+N/P and Cmd+Arrow through `listInputStep`.
+15. Fixed: Select content carries `data-modality`.
+16. Fixed: stand-ins sit in row order and a found row keeps its stand-in over it. The `findableText` slot API isn't needed in Jaspr: rows render their own text (2 slot cases are N/A).
+17. Fixed and tested: chip group name, list-reveal padding and scale, listbox root attributes, tab stops, pointer highlight, leaving, and focus following a highlight from code. Still open: command click preventDefault on disabled or pending items (tracked in choice-command.md).

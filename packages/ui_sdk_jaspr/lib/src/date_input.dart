@@ -1,4 +1,7 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
+import 'component_validity.dart';
+import 'segment_submit.dart';
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -92,7 +95,11 @@ class SdkDateInput extends StatelessComponent {
             e.preventDefault();
         },
         'keydown': (e) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(e)) return;
           final k = e as web.KeyboardEvent;
+          if (k.isComposing || k.altKey || k.ctrlKey || k.metaKey) return;
+          final el = k.currentTarget as web.HTMLInputElement;
           switch (k.key) {
             case 'ArrowUp':
             case 'ArrowDown':
@@ -107,7 +114,20 @@ class SdkDateInput extends StatelessComponent {
             case 'ArrowLeft':
             case 'ArrowRight':
               k.preventDefault();
-              focus(index + (k.key == 'ArrowLeft' ? -1 : 1));
+              final rtl = web.window.getComputedStyle(el).direction == 'rtl';
+              focus(index + ((k.key == 'ArrowRight') != rtl ? 1 : -1));
+            case 'Backspace':
+            case 'Delete':
+              // WebKit sends no beforeinput when a segment has nothing left
+              // to delete, so the key alone empties it, then moves back.
+              k.preventDefault();
+              if (c.disabled || c.readOnly) return;
+              if (c.text(part).isNotEmpty) {
+                c.edit(part, '');
+                el.value = c.text(part);
+              } else if (k.key == 'Backspace') {
+                focus(index - 1);
+              }
           }
         },
       },
@@ -169,9 +189,36 @@ class _DateFormState extends State<_DateFormInput> {
     final el = node.currentNode;
     if (el == null) return;
     el.value = w.controller.value ?? '';
-    el.setCustomValidity(
+    setComponentValidity(
+      el,
       w.controller.invalid && !w.controller.readOnly ? w.invalidMessage : '',
     );
+  }
+
+  // Each segment, and the hidden input, counts as a segment for Enter.
+  final _segmentBindings = <(web.HTMLInputElement, void Function())>[];
+  void bindSegments() {
+    if (!mounted) return;
+    final found = web.document.getElementById(w.id)?.querySelectorAll('input');
+    final inputs = <web.HTMLInputElement>[
+      for (var i = 0; i < (found?.length ?? 0); i++)
+        if (found!.item(i) case final el? when el.isA<web.HTMLInputElement>())
+          el as web.HTMLInputElement,
+    ];
+    _segmentBindings.removeWhere((binding) {
+      if (inputs.contains(binding.$1)) return false;
+      binding.$2();
+      return true;
+    });
+    for (final el in inputs) {
+      if (_segmentBindings.every((binding) => binding.$1 != el))
+        _segmentBindings.add((el, bindSegmentSubmit(el)));
+    }
+  }
+
+  void unbindSegments() {
+    for (final binding in _segmentBindings) binding.$2();
+    _segmentBindings.clear();
   }
 
   late final reset = ((web.Event event) {
@@ -189,6 +236,7 @@ class _DateFormState extends State<_DateFormInput> {
       if (rendersOnClient(context)) w.controller.addListener(sync);
       web.document.addEventListener('reset', reset, true.toJS);
       context.binding.addPostFrameCallback(sync);
+      context.binding.addPostFrameCallback(bindSegments);
     }
   }
 
@@ -201,6 +249,7 @@ class _DateFormState extends State<_DateFormInput> {
       if (rendersOnClient(context)) w.controller.addListener(sync);
     }
     sync();
+    context.binding.addPostFrameCallback(bindSegments);
   }
 
   @override
@@ -208,6 +257,7 @@ class _DateFormState extends State<_DateFormInput> {
     if (kIsWeb) {
       w.controller.removeListener(sync);
       web.document.removeEventListener('reset', reset, true.toJS);
+      unbindSegments();
     }
     super.dispose();
   }

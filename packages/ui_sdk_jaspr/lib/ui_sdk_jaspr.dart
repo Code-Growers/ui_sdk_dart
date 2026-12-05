@@ -18,8 +18,11 @@ export 'src/scroll_picker.dart'
 export 'src/reorder.dart';
 export 'src/transfer.dart';
 export 'src/drag_preview.dart';
+export 'src/bind_layer.dart' show bindLayerElement;
+export 'src/stick_to_bottom.dart' show connectStickToBottom;
 export 'src/auto_scroll.dart';
 export 'src/announce.dart' hide listenToAnnouncements;
+export 'src/component_validity.dart';
 export 'src/resize.dart';
 export 'src/move.dart';
 export 'src/canvas_viewport.dart';
@@ -27,6 +30,9 @@ export 'src/viewport.dart' show bindAvoidKeyboard, bindViewport, ViewportState;
 export 'src/overlay_host.dart';
 export 'src/portal.dart';
 export 'src/popup_focus_target.dart';
+
+import 'src/input_event.dart' show isKeyEvent;
+
 import 'src/disclosure_panel.dart';
 import 'src/dom_observation.dart'
     show
@@ -37,7 +43,7 @@ import 'src/dom_observation.dart'
 import 'src/primitive.dart';
 export 'src/virtual_list.dart';
 export 'src/matched_text.dart';
-export 'src/shortcuts.dart' show SdkShortcutHost;
+export 'src/shortcuts.dart' show SdkShortcutHost, SdkShortcutKeys;
 export "src/toggle_group.dart";
 export "src/image_cropper.dart";
 export "src/color_picker.dart";
@@ -95,6 +101,7 @@ export "src/otp_input.dart";
 export "src/number_input.dart";
 export "src/field.dart";
 export "src/text_input.dart";
+export 'src/text_field_adapter.dart' show TextFieldAdapter, TextFieldChange;
 export "src/file_input.dart";
 export "src/dialog.dart";
 export "src/combobox.dart";
@@ -127,11 +134,17 @@ class SdkTabs extends StatefulComponent {
     this.tabIcon,
     this.mirrorTabIcon,
     this.tabBuilder,
+    this.tabHref,
     required this.tabLabel,
     required this.panel,
     super.key,
   });
   final Component? indicator;
+
+  /// A tab with an href renders as a link, which keeps no button `type`. A
+  /// press with a modifier key or another button opens it elsewhere and
+  /// leaves the selection as it was.
+  final String? Function(String value)? tabHref;
   final bool Function(String value)? revealPanelOnFind;
   final String id, label;
   final bool keepMounted, hiddenUntilFound, followHover;
@@ -149,7 +162,53 @@ class _TabsState extends State<SdkTabs> {
   final observation = ValueObservationBinding<String?>();
   final observationRoot = GlobalNodeKey<web.HTMLElement>();
   final tabList = GlobalNodeKey<web.HTMLElement>();
-  void refresh() => setState(() {});
+  String? revealed;
+  void refresh() {
+    setState(() {});
+    final selected = component.controller.selected;
+    if (kIsWeb && selected != revealed) {
+      revealed = selected;
+      context.binding.addPostFrameCallback(() => revealTab(selected));
+    }
+  }
+
+  // Brings the selected tab into view inside a scrolling tab list, scrolling
+  // only as far as it takes. The page itself never scrolls.
+  void revealTab(String? value) {
+    final list = tabList.currentNode;
+    final tab = value == null
+        ? null
+        : web.document.getElementById(id('tab', value));
+    if (!mounted || list == null || tab == null || !list.contains(tab)) return;
+    if (list.scrollWidth <= list.clientWidth &&
+        list.scrollHeight <= list.clientHeight)
+      return;
+    final box = list.getBoundingClientRect(),
+        rect = tab.getBoundingClientRect();
+    final left = box.left + list.clientLeft, top = box.top + list.clientTop;
+    if (web.window.getComputedStyle(list).direction == 'rtl') {
+      final scrolled = scrollToShow(
+        -list.scrollLeft,
+        list.clientWidth.toDouble(),
+        left + list.clientWidth - rect.right - list.scrollLeft,
+        rect.width,
+      );
+      list.scrollLeft = -scrolled;
+    } else {
+      list.scrollLeft = scrollToShow(
+        list.scrollLeft,
+        list.clientWidth.toDouble(),
+        rect.left - left + list.scrollLeft,
+        rect.width,
+      );
+    }
+    list.scrollTop = scrollToShow(
+      list.scrollTop,
+      list.clientHeight.toDouble(),
+      rect.top - top + list.scrollTop,
+      rect.height,
+    );
+  }
 
   String id(String part, String value) =>
       '${component.id}-$part-${Uri.encodeComponent(value)}';
@@ -257,11 +316,14 @@ class _TabsState extends State<SdkTabs> {
             child: component.indicator,
           ),
           for (final v in tabs.values)
-            button(
+            Component.element(
+              tag: component.tabHref?.call(v) == null ? 'button' : 'a',
               id: id('tab', v),
-              type: ButtonType.button,
-
               attributes: {
+                if (component.tabHref?.call(v) case final href?)
+                  'href': href
+                else
+                  'type': 'button',
                 'role': 'tab',
                 if (icons.containsKey(v)) 'data-has-icon': '',
                 if (tabs.disabled.contains(v)) 'aria-disabled': 'true',
@@ -272,10 +334,31 @@ class _TabsState extends State<SdkTabs> {
                 if (keepMounted(v) || revealOnFind(v) || v == tabs.selected)
                   'aria-controls': id('panel', v),
               },
-              onClick: () => tabs.activate(v),
               events: {
+                'click': (event) {
+                  final press = event as web.MouseEvent,
+                      el = event.currentTarget as web.HTMLElement;
+                  if (el.matches('a[href]')) {
+                    if (tabs.disabled.contains(v)) {
+                      // A disabled link must not navigate either.
+                      press.preventDefault();
+                      return;
+                    }
+                    if (press.metaKey ||
+                        press.ctrlKey ||
+                        press.shiftKey ||
+                        press.altKey ||
+                        press.button != 0 ||
+                        (el.getAttribute('target') ?? '_self') != '_self' ||
+                        el.hasAttribute('download'))
+                      return;
+                  }
+                  tabs.activate(v);
+                },
                 'focus': (_) => tabs.didFocus(v),
                 'keydown': (event) {
+                  // A keydown with no key, like the one autofill sends, isn't a key.
+                  if (!isKeyEvent(event)) return;
                   final key = event as web.KeyboardEvent;
                   if (key.altKey || key.defaultPrevented || key.isComposing)
                     return;
@@ -295,7 +378,7 @@ class _TabsState extends State<SdkTabs> {
                   }
                 },
               },
-              [
+              children: [
                 if (icons[v] case final icon?)
                   span(
                     attributes: {

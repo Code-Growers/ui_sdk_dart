@@ -26,8 +26,12 @@ class SdkCommand extends StatefulComponent {
     this.pendingAnnouncement = 'Loading',
     this.optionBuilder,
     this.announcement,
+    this.labelledBy,
   });
   final String moreLabel, loadingLabel, errorLabel;
+
+  /// Ids of elements that name the search field, and so its list too.
+  final String? labelledBy;
   final String unavailableLabel, pendingAnnouncement;
   final String? Function(ListResultsAnnouncement)? announcement;
   final Component Function(CommandItem item, bool highlighted, bool pending)?
@@ -122,6 +126,7 @@ class SdkCommand extends StatefulComponent {
             attributes: {
               'role': 'combobox',
               'aria-label': label,
+              if (labelledBy != null) 'aria-labelledby': labelledBy!,
               'aria-autocomplete': 'list',
               'aria-controls': list,
               'aria-expanded': 'true',
@@ -132,6 +137,8 @@ class SdkCommand extends StatefulComponent {
               'input': edit,
               'compositionend': edit,
               'keydown': (event) {
+                // A keydown with no key, like the one autofill sends, isn't a key.
+                if (!isKeyEvent(event)) return;
                 final e = event as web.KeyboardEvent;
                 if (e.defaultPrevented ||
                     e.key == 'Enter' &&
@@ -163,7 +170,9 @@ class SdkCommand extends StatefulComponent {
             id: list,
             attributes: {
               'role': 'listbox',
+              // The list takes the name its field has.
               'aria-label': label,
+              if (labelledBy != null) 'aria-labelledby': labelledBy!,
               if (c.status == AsyncOptionsStatus.loading) 'aria-busy': 'true',
             },
             events: {

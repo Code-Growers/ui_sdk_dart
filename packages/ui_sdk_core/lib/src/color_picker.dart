@@ -272,6 +272,35 @@ class ColorPickerController with ControllerNotifications {
           yAxis: (1 - y) * maximum(yAxis),
         });
 
+  /// A slider track for [channel]: a CSS gradient through its range with the
+  /// other channels held, opaque except on the alpha track, which keeps its
+  /// transparency. A renderer writes it as `--color-slider-background`.
+  String channelGradient(
+    PickerChannel channel, {
+    String direction = 'to right',
+  }) {
+    final count = channel == PickerChannel.hue
+        ? 13
+        : channel == PickerChannel.alpha
+        ? 2
+        : 5;
+    String stop(double value) {
+      var css = space == SdkColorSpace.hsv || channel == PickerChannel.alpha
+          ? color.change(channel, value).cssColor
+          : _withChannels({channel: value});
+      if (channel != PickerChannel.alpha) {
+        css = SdkColor(css.space, css.coords);
+      }
+      return css.format(space == SdkColorSpace.hsv ? SdkColorSpace.hsl : space);
+    }
+
+    final stops = [
+      for (var at = 0; at < count; at++)
+        stop(maximum(channel) * at / (count - 1)),
+    ];
+    return 'linear-gradient($direction, ${stops.join(', ')})';
+  }
+
   final void Function(ValueChange<PickerColor, ColorReason>)? onChange;
   final void Function(PickerColor, ColorReason)? onCommit;
   final PickerColor _initial;

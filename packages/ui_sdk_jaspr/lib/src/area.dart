@@ -1,4 +1,7 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'client_render.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -110,7 +113,12 @@ class _AreaState extends State<SdkArea> {
         'data-slot': 'area',
         'style': 'position:relative;touch-action:none',
       },
-      events: {'pointerdown': (e) => down(e as web.PointerEvent)},
+      events: {
+        'pointerdown': (e) => down(e as web.PointerEvent),
+        // WebKit gives a tap's click to a nearby clickable node unless the
+        // surface under the finger listens for clicks.
+        'click': (_) {},
+      },
       [
         component.child,
         div(
@@ -131,6 +139,8 @@ class _AreaState extends State<SdkArea> {
           },
           events: {
             'keydown': (event) {
+              // A keydown with no key, like the one autofill sends, isn't a key.
+              if (!isKeyEvent(event)) return;
               final e = event as web.KeyboardEvent;
               if (!e.defaultPrevented &&
                   c.key(

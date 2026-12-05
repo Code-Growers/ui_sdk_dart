@@ -10,7 +10,7 @@ import 'option_groups.dart';
 import 'input_event.dart';
 import 'shortcuts.dart' show appleShortcuts;
 import 'choice_popup.dart';
-import 'dom_tree.dart' show canUsePopupTrigger;
+import 'dom_tree.dart' show canUsePopupTrigger, pageLocale;
 import 'list_results_status.dart';
 
 import 'package:jaspr/dom.dart';
@@ -266,6 +266,8 @@ class SdkCombobox extends StatelessComponent {
           },
         'click': press,
         'keydown': (e) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(e)) return;
           final k = e as web.KeyboardEvent;
           if (k.isComposing) return;
           if (!mirror &&
@@ -338,6 +340,7 @@ class SdkCombobox extends StatelessComponent {
           'click': (_) => pressTrigger(editorKey.currentNode),
           if (c is ComboboxController)
             'keydown': (event) {
+              if (!isKeyEvent(event)) return;
               final key = (event as web.KeyboardEvent).key;
               if (c.isOpen || (key != 'ArrowUp' && key != 'ArrowDown')) return;
               event.preventDefault();
@@ -405,6 +408,8 @@ class SdkCombobox extends StatelessComponent {
                   },
                   events: {
                     'keydown': (event) {
+                      // A keydown with no key, like the one autofill sends, isn't a key.
+                      if (!isKeyEvent(event)) return;
                       final key = event as web.KeyboardEvent;
                       if (!key.isComposing &&
                           c.handleChipKey(
@@ -534,7 +539,9 @@ class SdkCombobox extends StatelessComponent {
                     'role': 'listbox',
                     if (c.status == AsyncOptionsStatus.loading)
                       'aria-busy': 'true',
+                    // The list takes the name its field has.
                     'aria-label': label,
+                    if (labelledBy != null) 'aria-labelledby': labelledBy!,
                     if (!c.isOpen) 'hidden': '',
                     if (c.multiple) 'aria-multiselectable': 'true',
                   },
@@ -1030,7 +1037,8 @@ class _SuggestionFormState extends State<_SuggestionForm> {
       if (component.controller case final ComboboxController c)
         c.addChipRemovalListener(announceRemoval);
       old.controller.removeListener(syncPresentation);
-      if (rendersOnClient(context)) component.controller.addListener(syncPresentation);
+      if (rendersOnClient(context))
+        component.controller.addListener(syncPresentation);
       wasOpen = false;
       syncPresentation();
     }
@@ -1076,6 +1084,13 @@ class _SuggestionFormState extends State<_SuggestionForm> {
     if (!mounted) return;
     final c = component.controller;
     bindLabelClicks(c is ComboboxController ? input?.ownerDocument : null);
+    // The value's labels join in English on the server and in the first
+    // client render, then in the page's language once a part binds.
+    if (c is ComboboxController) {
+      if ((trigger ?? input) case final bound?) {
+        c.setValueLocale(pageLocale(bound));
+      }
+    }
     if (c is AutocompleteController && c.inlineComplete) {
       final mirror = mirrorKey.currentNode;
       final next = (input, mirror, c.query, c.completionStart);
@@ -1121,7 +1136,8 @@ class _SuggestionFormState extends State<_SuggestionForm> {
     super.initState();
     if (component.controller case final ComboboxController c)
       c.addChipRemovalListener(announceRemoval);
-    if (rendersOnClient(context)) component.controller.addListener(syncPresentation);
+    if (rendersOnClient(context))
+      component.controller.addListener(syncPresentation);
     syncPresentation();
     if (kIsWeb) web.document.addEventListener('reset', reset, true.toJS);
   }

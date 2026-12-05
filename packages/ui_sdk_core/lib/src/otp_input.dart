@@ -11,6 +11,35 @@ enum OtpReason { input, paste, undo, redo, reset, restore, imperative }
 typedef OtpSelection = ({int start, int end});
 typedef OtpSlot = ({String? character, bool active, bool caret});
 
+/// Where a native [selection] lands in a code of [length] characters out of
+/// [maxLength] slots: a collapsed caret moves onto the character under it, so
+/// that slot is the one typing replaces. Null keeps the selection: a real
+/// range, an empty code, or the empty slot after a code that isn't full.
+/// [previous] is the selection before, which tells ArrowLeft from a click.
+({int start, int end, bool backward})? otpSlotSelection(
+  OtpSelection selection,
+  OtpSelection? previous,
+  int length,
+  int maxLength,
+) {
+  final caret = selection.start;
+  if (selection.start != selection.end || length == 0) return null;
+  if (caret == length && length < maxLength) return null;
+  if (caret >= maxLength) {
+    return (start: maxLength - 1, end: maxLength, backward: true);
+  }
+  if (caret == 0) return (start: 0, end: 1, backward: false);
+  final backward = previous != null && caret < previous.end;
+  // From a selected slot, ArrowLeft collapses to that slot's start, which is
+  // one slot back. From the empty slot at the end, it's the last character.
+  final wasInserting =
+      previous != null &&
+      previous.start == previous.end &&
+      previous.start < maxLength;
+  final index = backward && !wasInserting ? caret - 1 : caret;
+  return (start: index, end: index + 1, backward: backward);
+}
+
 class _OtpDraft {
   _OtpDraft(this.value, this.selection);
   final String value;
@@ -130,6 +159,26 @@ class OtpController with ControllerNotifications {
       _selection = next;
     }
     notifyListeners();
+  }
+
+  /// Mirrors the native editor's selection, first moving a collapsed caret
+  /// onto the character under it (see [otpSlotSelection]). Right after a
+  /// deletion the caret stays where the character was, so typing puts one
+  /// back there and the characters after it keep their slots.
+  void selectNative(int start, int end, {bool afterDelete = false}) {
+    final current = (
+      start: start < end ? start : end,
+      end: start < end ? end : start,
+    );
+    final next = afterDelete && current.start == current.end
+        ? null
+        : otpSlotSelection(
+            current,
+            editingSelection,
+            editingValue.length,
+            length,
+          );
+    select(next?.start ?? current.start, next?.end ?? current.end);
   }
 
   void pressSlot(int index) {

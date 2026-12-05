@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -396,7 +398,7 @@ class _ScrollPicker {
       override('user-select', 'none');
       doc.getSelection()?.removeAllRanges();
       try {
-        list.setPointerCapture(event.pointerId);
+        capturePointer(list, event.pointerId);
       } catch (_) {
         // Synthetic events have no active pointer to capture.
       }
@@ -443,6 +445,7 @@ class _ScrollPicker {
   }
 
   void onKeyDown(web.KeyboardEvent event) {
+    if (!isKeyEvent(event)) return;
     final direction = switch (event.key) {
       'PageDown' => 1,
       'PageUp' => -1,
@@ -578,7 +581,13 @@ class _ScrollPicker {
       _on(list, 'mousedown', ((web.MouseEvent e) => onMouseDown(e)).toJS),
       // On the document, so handlers delegated to the root run first and can
       // cancel it.
-      _on(doc, 'keydown', ((web.KeyboardEvent e) => onKeyDown(e)).toJS),
+      _on(
+        doc,
+        'keydown',
+        ((web.KeyboardEvent e) {
+          if (isKeyEvent(e)) onKeyDown(e);
+        }).toJS,
+      ),
     ];
 
     return () {

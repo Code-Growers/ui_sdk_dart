@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'pointer_position.dart';
 import 'primitive.dart' show SdkObservationScope;
@@ -145,7 +146,7 @@ class _ResizableState extends State<SdkResizable> {
           origin = c.vertical ? e.viewportY : e.viewportX;
           final el = e.currentTarget as web.HTMLElement;
           el.focus();
-          el.setPointerCapture(e.pointerId);
+          capturePointer(el, e.pointerId);
           e.preventDefault();
         },
         'pointermove': (event) {
@@ -161,6 +162,8 @@ class _ResizableState extends State<SdkResizable> {
         'lostpointercapture': release,
         'dblclick': (_) => c.toggle(i),
         'keydown': (event) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(event)) return;
           final e = event as web.KeyboardEvent;
           if (!e.metaKey &&
               !e.ctrlKey &&

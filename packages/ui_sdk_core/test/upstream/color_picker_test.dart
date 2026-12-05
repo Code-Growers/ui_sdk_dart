@@ -44,6 +44,22 @@ void main() {
       expect(picker.context.state, held);
     });
 
+    test(
+      "a slider's track draws its channel, and alpha keeps its transparency",
+      () {
+        // The renderer writes this as the track's --color-slider-background.
+        final c = ColorPickerController(initial: '#ff0000');
+        expect(
+          c.channelGradient(PickerChannel.hue),
+          startsWith('linear-gradient(to right, hsl(0 100% 50%)'),
+        );
+        expect(
+          c.channelGradient(PickerChannel.alpha),
+          endsWith('hsl(0 100% 50% / 0), hsl(0 100% 50%))'),
+        );
+      },
+    );
+
     test('sliders step by one, by ten with Shift, and jump to their ends', () {
       final picker = make(
         const SdkColorPickerOptions.declarative(

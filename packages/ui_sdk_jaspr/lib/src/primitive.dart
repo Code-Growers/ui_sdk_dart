@@ -11,10 +11,11 @@ import 'dom_part.dart';
 import 'shortcuts.dart' show appleShortcuts, shortcutPress;
 import 'resizable.dart' show browserResizableStorage;
 import 'textarea_size.dart' show MeasuredTextarea;
+import 'text_input.dart' show readBackDefault;
 import 'fieldset_state.dart' show ancestorFieldsets, disabledByFieldset;
 import 'dom_tree.dart'
     show DomObservationPosition, composedClosest, hasTreeFocus, pageLocale;
-import 'input_event.dart' show isComposingInput;
+import 'input_event.dart' show isComposingInput, isKeyEvent;
 import 'observation_names.dart'
     show
         disabledObservationChoice,
@@ -26,6 +27,35 @@ import 'observation_names.dart'
         primitiveObservationName;
 
 part 'primitive_elements.dart';
+
+// Whether an element shows, as far as the browser can tell, and isn't hidden
+// from screen readers, like a decorative avatar. A popup animating out is
+// already closed. An element with `display: contents` has no box of its own,
+// so its children say.
+bool _shownOnPage(web.HTMLElement node) {
+  if (!node.isConnected) return true;
+  if (composedClosest(node, '[aria-hidden=true], [data-ending-style]') != null)
+    return false;
+  if (web.window.getComputedStyle(node).display == 'contents') {
+    var children = false;
+    for (
+      var child = node.firstElementChild;
+      child != null;
+      child = child.nextElementSibling
+    ) {
+      if (!child.isA<web.HTMLElement>()) continue;
+      children = true;
+      if (_shownOnPage(child as web.HTMLElement)) return true;
+    }
+    return !children;
+  }
+  return node.checkVisibility(
+    web.CheckVisibilityOptions(
+      visibilityProperty: true,
+      checkVisibilityCSS: true,
+    ),
+  );
+}
 
 class SdkObservationScope extends InheritedComponent {
   const SdkObservationScope({
@@ -61,7 +91,16 @@ class SdkObservationScope extends InheritedComponent {
       placement.surroundingHidden = () {
         final node = root();
         return node != null &&
-            composedClosest(node, '[data-agent-hidden]') != null;
+            (composedClosest(node, '[data-agent-hidden]') != null ||
+                !_shownOnPage(node));
+      };
+      // Inert content takes nothing from a person, like the page behind a
+      // modal dialog, so it takes nothing from an agent.
+      placement.surroundingInert = () {
+        final node = root();
+        return node != null &&
+            node.isConnected &&
+            composedClosest(node, '[inert]') != null;
       };
     }
     return context
@@ -184,6 +223,16 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
             api.segmentId(part),
           ) as web.HTMLElement?)?.focus(),
         );
+        // A date input without a locale orders its segments in the page's.
+        final owner = instance.context;
+        void inheritLocale() => context.binding.addPostFrameCallback(() {
+          final root = web.document.getElementById(api.id);
+          if (mounted && owner.mounted && root != null) {
+            api.inheritLocale(pageLocale(root));
+          }
+        });
+        inheritLocale();
+        owner.onOptions((_) => inheritLocale());
       } else if (instance.api case WaterfallApi api) {
         api.bindFocusHandler(
           (_, _, id) =>

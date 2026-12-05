@@ -373,10 +373,10 @@ final fieldSetPrimitive =
           (_) => (
             id: api.id,
             disabled: api.disabled,
-            labelledBy: {
-              '${api.id}-legend',
-              for (final legend in api._legends) legend.id,
-            }.join(' '),
+            // A legend with an author's id names the set by that id alone.
+            labelledBy: api._legends.isEmpty
+                ? '${api.id}-legend'
+                : {for (final legend in api._legends) legend.id}.join(' '),
             describedBy: api._descriptions.isEmpty
                 ? null
                 : {for (final d in api._descriptions) d.id}.join(' '),

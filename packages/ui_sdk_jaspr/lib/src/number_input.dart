@@ -310,8 +310,21 @@ class _NumberState extends State<SdkNumberInput>
               composing = false;
               c.type(el!.value);
             },
-            'blur': (_) => c.commitText(),
+            'blur': (event) {
+              // Chrome blurs a focused field as it leaves the page, in the
+              // middle of a render. Commit once the render is done, and not
+              // at all if the field left. A script's blur commits at once.
+              if (!event.isTrusted) {
+                c.commitText();
+                return;
+              }
+              scheduleMicrotask(() {
+                if (mounted) c.commitText();
+              });
+            },
             'keydown': (event) {
+              // A keydown with no key, like the one autofill sends, isn't a key.
+              if (!isKeyEvent(event)) return;
               final e = event as web.KeyboardEvent;
               if (e.metaKey || e.ctrlKey || composing || isComposingKey(e))
                 return;
@@ -531,7 +544,7 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
           y = originY = e.viewportY;
           handle = e.currentTarget as web.HTMLElement;
           try {
-            handle!.setPointerCapture(e.pointerId);
+            capturePointer(handle!, e.pointerId);
           } catch (_) {
             // Document listeners also follow pointers without native capture.
           }

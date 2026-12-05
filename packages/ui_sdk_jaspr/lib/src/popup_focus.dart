@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'dart:async';
 
 import 'package:universal_web/js_interop.dart';
@@ -195,6 +197,7 @@ class PopupFocusTrap {
   }).toJS;
 
   void tab(web.KeyboardEvent event) {
+    if (!isKeyEvent(event)) return;
     final panel = _panel;
     if (panel == null || !_isTab(event)) return;
     _afterTab?.cancel();
@@ -217,7 +220,7 @@ class PopupFocusTrap {
         active != panel &&
         (active as web.HTMLElement).tabIndex <= 0 &&
         next.tabIndex <= 0 &&
-        !next.matches('input[type=radio]')) {
+        !_entersGroupCheckedElsewhere(active, next)) {
       // With limited keyboard navigation, WebKit can skip every remaining
       // button and move to the page body or an outside text field.
       final order = PopupFocusOrder.current;
@@ -240,6 +243,33 @@ class PopupFocusTrap {
     event.preventDefault();
     next.focus(web.FocusOptions(preventScroll: true));
   }
+}
+
+/// WebKit and Firefox skip a radio group whose checked radio is behind the
+/// popup, so the trap steps into such a group itself.
+bool _entersGroupCheckedElsewhere(web.Element active, web.HTMLElement next) {
+  if (!next.isA<web.HTMLInputElement>()) return false;
+  final radio = next as web.HTMLInputElement;
+  if (radio.type != 'radio' || radio.name.isEmpty || radio.checked) {
+    return false;
+  }
+  final form = radio.form;
+  const selector = 'input[type=radio]';
+  final scope = form != null
+      ? form.querySelectorAll(selector)
+      : (radio.getRootNode() as web.Document).querySelectorAll(selector);
+  var checked = false;
+  for (var i = 0; i < scope.length; i++) {
+    final other = scope.item(i)! as web.HTMLInputElement;
+    if (other.type != 'radio' ||
+        other.name != radio.name ||
+        other.form != form) {
+      continue;
+    }
+    if (other == active) return false;
+    if (other.checked) checked = true;
+  }
+  return checked;
 }
 
 bool _isTab(web.KeyboardEvent event) =>
@@ -288,4 +318,18 @@ bool flowPopupTab(
     outside[index + 1].focus();
   }
   return !event.defaultPrevented;
+}
+
+/// The id of what has focus inside [panel]. A panel whose element changes
+/// while open, as when its modality changes, gives focus back by it.
+String? focusedIdInside(web.Element? panel) {
+  final active = deepFocusedElement(web.document.activeElement);
+  if (panel == null || active == null || !panel.contains(active)) return null;
+  return active.id.isEmpty ? null : active.id;
+}
+
+/// Gives focus back to the element now carrying [id].
+void refocusById(String? id) {
+  if (id == null || web.document.activeElement?.id == id) return;
+  (web.document.getElementById(id) as web.HTMLElement?)?.focus();
 }

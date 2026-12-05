@@ -6,6 +6,16 @@ import 'package:universal_web/web.dart' as web;
 bool isComposingInput(web.Event event) =>
     event.isA<web.InputEvent>() && (event as web.InputEvent).isComposing;
 
+/// Whether [event] is a key event with a key. A keydown with no key, like
+/// the one Chrome's autofill sends, isn't one, and a key event from another
+/// frame, like an iframe's, still is.
+bool isKeyEvent(web.Event event) =>
+    _MaybeKey(event as JSObject).key.typeofEquals('string');
+
+extension type _MaybeKey(JSObject _) implements JSObject {
+  external JSAny? get key;
+}
+
 /// Some IMEs report the final candidate key only through keyCode 229.
 bool isComposingKey(web.KeyboardEvent event) =>
     event.isComposing || event.keyCode == 229;

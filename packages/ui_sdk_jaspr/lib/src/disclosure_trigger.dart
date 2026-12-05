@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'package:jaspr/jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -30,6 +32,7 @@ Component disclosureTrigger({
       if (!native)
         'keydown': (event) {
           final node = event.currentTarget as web.HTMLElement;
+          if (!isKeyEvent(event)) return;
           final key = (event as web.KeyboardEvent).key;
           if (event.target != node || (key != 'Enter' && key != ' ')) return;
           if (node.matches('a[href]') &&

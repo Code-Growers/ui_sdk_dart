@@ -13,15 +13,25 @@ typedef _Props = ({bool disabled, String? parent});
 /// A list with one tab stop, selection and focus recovery, built from the
 /// public blocks, like the upstream test's `list` primitive.
 class _List {
-  _List({bool multiple = false, int? columns, this.onValueChange}) {
+  _List({
+    bool multiple = false,
+    int? columns,
+    Map<String, String>? pages,
+    this.onValueChange,
+  }) {
     roving = RovingFocus<_Props, String>(
       focusElement: (el) {
         if (!bound.contains(el)) return false;
         focused = el;
         return true;
       },
+      activeElement: () => focused,
       disabled: (item) => item.props.disabled,
-      move: columns == null
+      focusable: (item) => !hidden.contains(item.key),
+      move: pages != null
+          ? (press, context) =>
+                press.key == 'PageDown' ? pages[context.from.key] : null
+          : columns == null
           ? null
           : (press, context) {
               final index = context.items.indexOf(context.from);
@@ -69,10 +79,17 @@ class _List {
   List<String> value = [];
   String? focused;
   final bound = <String>{};
+  final hidden = <String>{};
   final props = <String, _Props>{};
   final unbind = <String, void Function()>{};
 
-  void add(String key, {bool disabled = false, String? parent}) {
+  void add(
+    String key, {
+    bool disabled = false,
+    String? parent,
+    bool hidden = false,
+  }) {
+    if (hidden) this.hidden.add(key);
     final p = (disabled: disabled, parent: parent);
     props[key] = p;
     bound.add(key);
@@ -81,6 +98,18 @@ class _List {
       a();
       b();
     };
+  }
+
+  /// The keys of the bound items with the tab stop.
+  List<String> stops() => [
+    for (final key in bound)
+      if (roving.tabIndex(key) == 0) key,
+  ];
+
+  /// Renders a hidden item again, focusable, and lets the group re-read it.
+  void show(String key) {
+    hidden.remove(key);
+    roving.check();
   }
 
   void focus(String key) {
@@ -119,6 +148,117 @@ void main() {
       expect(list.focused, 'c');
       list.press('ArrowRight');
       expect(list.focused, 'd');
+    });
+
+    Future<void> tick() => Future<void>.delayed(Duration.zero);
+    _List abc({Map<String, String>? pages}) {
+      final list = _List(pages: pages);
+      for (final key in ['a', 'b', 'c']) {
+        list.add(key);
+      }
+      return list;
+    }
+
+    test(
+      "a move to an item that isn't rendered yet focuses it once it binds",
+      () async {
+        final list = abc(pages: {'b': 'd'});
+        list.focus('b');
+        list.press('PageDown');
+        // The page turns: the old items leave, which drops focus to the
+        // page, and the new ones bind.
+        for (final key in ['a', 'b', 'c']) {
+          list.unbind[key]!();
+          list.remove(key);
+        }
+        list.add('d');
+        list.add('e');
+        await tick();
+        expect(list.focused, 'd');
+        expect(list.stops(), ['d']);
+      },
+    );
+
+    test(
+      "an item that renders again doesn't take focus it didn't have",
+      () async {
+        final list = abc();
+        list.focus('a');
+        list.unbind['b']!();
+        list.remove('b');
+        list.add('b');
+        await tick();
+        expect(list.focused, 'a');
+        // Nor focus that went to the page in between.
+        list.focus('a');
+        list.focused = null;
+        list.unbind['a']!();
+        list.remove('a');
+        list.add('a');
+        await tick();
+        expect(list.focused, isNull);
+      },
+    );
+
+    test(
+      "a move to an item that can't take focus yet focuses it once it can",
+      () async {
+        final list = abc(pages: {'b': 'd'});
+        list.add('d', hidden: true);
+        list.focus('b');
+        list.press('PageDown');
+        expect(list.focused, 'b');
+        // The item renders again, focusable, like a calendar's next month.
+        list.show('d');
+        await tick();
+        expect(list.focused, 'd');
+      },
+    );
+
+    test(
+      "a pending move doesn't take focus that went elsewhere meanwhile",
+      () async {
+        final list = abc(pages: {'b': 'd'});
+        list.focus('b');
+        list.press('PageDown');
+        list.focused = 'outside';
+        list.add('d');
+        await tick();
+        expect(list.focused, 'outside');
+      },
+    );
+
+    test(
+      "a move to an item that never renders gives the stop back to the group's rules",
+      () async {
+        final list = abc(pages: {'b': 'z'});
+        list.focus('b');
+        list.press('PageDown');
+        expect(list.stops(), isEmpty);
+        await tick();
+        await tick();
+        expect(list.stops(), ['b']);
+        expect(list.focused, 'b');
+      },
+    );
+
+    test("focus on an item that isn't rendered yet waits for it", () async {
+      final list = abc();
+      list.roving.focus('d');
+      list.add('d');
+      await tick();
+      expect(list.focused, 'd');
+    });
+
+    test('remember moves the stop to an item whose focus went elsewhere', () {
+      final list = abc();
+      list.focus('a');
+      list.roving.remember('c');
+      expect(list.focused, 'a');
+      expect(list.stops(), ['c']);
+      // The group keeps it there, as it would for an item focused last.
+      list.roving.check();
+      expect(list.stops(), ['c']);
     });
 
     test('Shift is reported, so a list can extend its selection', () {

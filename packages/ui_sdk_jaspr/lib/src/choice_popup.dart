@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'pointer_position.dart';
 import 'popup_return_focus.dart';
 import 'part_styles.dart';
@@ -11,6 +12,8 @@ import 'viewport.dart'
     show PopupKeyboardViewport, focusSheetFieldOnTouch, isIOS;
 
 import 'dart:async';
+
+import 'popup_focus.dart' show focusedIdInside, refocusById;
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -51,8 +54,16 @@ class ChoicePopup extends StatefulComponent {
     this.returnFocus,
     this.initialFocus,
     this.align = PopupAlign.start,
+    this.inputModality,
+    this.onPointerModality,
   });
   final PopupReturnPath? returnPath;
+
+  /// Written as `data-modality`: how the user works in the popup now.
+  final String? inputModality;
+
+  /// Hears pointer presses and moves on the popup, for [inputModality].
+  final void Function(web.Event)? onPointerModality;
   final String anchorId, controlsId;
   final String? ownerId, triggerId, activeOptionId;
   final String? container;
@@ -233,6 +244,17 @@ class _ChoicePopup extends State<ChoicePopup> {
     super.didUpdateComponent(old);
     if (!kIsWeb) return;
     if (old.modal != component.modal) {
+      // The popup changes element, so focus inside it follows to the new one.
+      final focused = component.open && old.open
+          ? focusedIdInside((old.modal ? dialogNode : popoverNode).currentNode)
+          : null;
+      if (focused != null) {
+        context.binding.addPostFrameCallback(
+          () => Timer.run(() {
+            if (mounted && component.open) refocusById(focused);
+          }),
+        );
+      }
       modalLayer.release();
       if (dialogNode.currentNode case final dialog?
           when old.modal && dialog.open)
@@ -421,6 +443,8 @@ class _ChoicePopup extends State<ChoicePopup> {
             'aria-label': component.label!,
           if (component.modal) 'aria-modal': 'true',
           if (component.open) 'data-open': '' else 'data-closed': '',
+          if (component.inputModality case final modality?)
+            'data-modality': modality,
           if (exiting) 'inert': '',
           if (!component.open && !exiting) 'hidden': '',
           if (keyboard.covered) 'data-keyboard': '',
@@ -430,6 +454,10 @@ class _ChoicePopup extends State<ChoicePopup> {
         },
         events: {
           if (component.onFocusOut case final handle?) 'focusout': handle,
+          if (component.onPointerModality case final handle?) ...{
+            'pointerdown': handle,
+            'pointermove': handle,
+          },
           if (kIsWeb && component.open && component.sheet && isIOS)
             'touchend': (event) {
               if (swipeStart == null) focusSheetFieldOnTouch(event);
@@ -450,6 +478,8 @@ class _ChoicePopup extends State<ChoicePopup> {
                 component.onDismiss?.call(PopupReason.outsidePress);
             },
             'keydown': (e) {
+              // A keydown with no key, like the one autofill sends, isn't a key.
+              if (!isKeyEvent(e)) return;
               final key = e as web.KeyboardEvent;
               if (!key.defaultPrevented &&
                   (key.target as web.Element).getAttribute('role') == 'listbox')
@@ -475,7 +505,8 @@ class _ChoicePopup extends State<ChoicePopup> {
                 'pointerdown': (e) {
                   final event = e as web.PointerEvent;
                   swipeStart = event.viewportY;
-                  (event.currentTarget as web.Element).setPointerCapture(
+                  capturePointer(
+                    (event.currentTarget as web.Element),
                     event.pointerId,
                   );
                 },

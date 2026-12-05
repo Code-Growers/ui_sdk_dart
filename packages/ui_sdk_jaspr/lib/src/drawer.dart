@@ -1,3 +1,4 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'pointer_position.dart';
 import 'drag_session.dart';
@@ -416,6 +417,8 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
               },
               events: {
                 'keydown': (event) {
+                  // A keydown with no key, like the one autofill sends, isn't a key.
+                  if (!isKeyEvent(event)) return;
                   final e = event as web.KeyboardEvent;
                   if (c.key(e.key, rtl: rtl)) e.preventDefault();
                 },
@@ -442,7 +445,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
                     final element = e.currentTarget as web.HTMLElement;
                     if (e.isTrusted) {
                       try {
-                        element.setPointerCapture(e.pointerId);
+                        capturePointer(element, e.pointerId);
                         captured = element;
                         capturedPointer = e.pointerId;
                       } catch (_) {

@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'dart:async';
 
 import 'package:jaspr/dom.dart';
@@ -53,6 +55,7 @@ class ButtonElementBinding {
   bool keyboardClick = false;
 
   void key(web.KeyboardEvent event, bool down, bool custom) {
+    if (!isKeyEvent(event)) return;
     if (event.target != node.currentNode ||
         (event.key != 'Enter' && event.key != ' '))
       return;
@@ -104,6 +107,8 @@ class ButtonElementBinding {
         'blur': (_) => keyboardClick = false,
         if (onFocus != null) 'focus': (_) => onFocus(),
         'keydown': (event) {
+          // A keydown with no key, like the one autofill sends, isn't a key.
+          if (!isKeyEvent(event)) return;
           final e = event as web.KeyboardEvent;
           if (onKeyDown?.call(e) == true) {
             e.preventDefault();
@@ -111,7 +116,9 @@ class ButtonElementBinding {
             key(e, true, custom);
           }
         },
-        'keyup': (event) => key(event as web.KeyboardEvent, false, custom),
+        'keyup': (event) {
+          if (isKeyEvent(event)) key(event as web.KeyboardEvent, false, custom);
+        },
         'click': (event) {
           if (disabled || pending) {
             event.preventDefault();

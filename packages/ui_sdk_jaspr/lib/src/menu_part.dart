@@ -26,6 +26,7 @@ class SdkMenuPart extends StatelessComponent {
     this.alignOffset = 0,
     this.collisionPadding = 4,
     this.contentLabel,
+    this.onOpenChangeComplete,
   });
 
   final Component? trigger;
@@ -40,6 +41,9 @@ class SdkMenuPart extends StatelessComponent {
   final PopupAlign align;
   final double gap, alignOffset, collisionPadding;
   final String? Function(int depth)? contentLabel;
+
+  /// Called once the menu has finished opening or closing.
+  final void Function(bool open)? onOpenChangeComplete;
 
   @override
   Component build(BuildContext context) {
@@ -63,6 +67,7 @@ class SdkMenuPart extends StatelessComponent {
       itemBuilder: itemBuilder,
       indicatorBuilder: indicatorBuilder,
       triggerChild: trigger,
+      onOpenChangeComplete: onOpenChangeComplete,
       observe: false,
     );
   }

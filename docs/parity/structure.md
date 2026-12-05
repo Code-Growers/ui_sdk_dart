@@ -4,41 +4,41 @@ Upstream: `packages/core/test` at the pinned revision. Dart ports are in `packag
 
 ## Counts
 
-Total: 592 cases in 46 files. PORTED 406, COVERED 83, N/A 38, GAP 0, GAP-RENDERER 65.
+Total: 592 cases in 46 files. PORTED 470, COVERED 84, N/A 38, GAP 0, GAP-RENDERER 0.
 
 | File | PORTED | COVERED | N/A | GAP | GAP-RENDERER |
 |---|---|---|---|---|---|
-| accordion | 24 | 0 | 2 | 0 | 1 |
+| accordion | 25 | 0 | 2 | 0 | 0 |
 | collapsible | 11 | 0 | 0 | 0 | 0 |
-| details | 0 | 3 | 6 | 0 | 4 |
-| carousel | 20 | 6 | 2 | 0 | 3 |
-| carousel-snap | 0 | 0 | 0 | 0 | 1 |
-| tree | 22 | 9 | 2 | 0 | 1 |
+| details | 4 | 3 | 6 | 0 | 0 |
+| carousel | 23 | 6 | 2 | 0 | 0 |
+| carousel-snap | 1 | 0 | 0 | 0 | 0 |
+| tree | 23 | 9 | 2 | 0 | 0 |
 | tree-checked | 9 | 0 | 0 | 0 | 0 |
 | tree-collection | 8 | 0 | 2 | 0 | 0 |
-| tree-reorder | 13 | 1 | 1 | 0 | 1 |
+| tree-reorder | 14 | 1 | 1 | 0 | 0 |
 | waterfall | 11 | 0 | 1 | 0 | 0 |
-| timeline | 4 | 3 | 1 | 0 | 3 |
-| resizable | 39 | 0 | 1 | 0 | 1 |
-| resizable-props | 12 | 0 | 3 | 0 | 1 |
+| timeline | 7 | 3 | 1 | 0 | 0 |
+| resizable | 40 | 0 | 1 | 0 | 0 |
+| resizable-props | 13 | 0 | 3 | 0 | 0 |
 | resizable-selects | 0 | 1 | 2 | 0 | 0 |
-| scroll-area | 21 | 0 | 0 | 0 | 6 |
+| scroll-area | 27 | 0 | 0 | 0 | 0 |
 | image-cropper | 19 | 0 | 0 | 0 | 0 |
 | image-cropper-zoom-repeat | 1 | 0 | 0 | 0 | 0 |
 | avatar | 0 | 3 | 0 | 0 | 0 |
 | button | 8 | 0 | 6 | 0 | 0 |
-| busy-click | 0 | 0 | 0 | 0 | 2 |
-| meter | 8 | 0 | 0 | 0 | 1 |
-| gauge | 10 | 0 | 0 | 0 | 1 |
+| busy-click | 2 | 0 | 0 | 0 | 0 |
+| meter | 9 | 0 | 0 | 0 | 0 |
+| gauge | 11 | 0 | 0 | 0 | 0 |
 | gauge-value-hidden | 1 | 0 | 0 | 0 | 0 |
 | pagination | 31 | 0 | 1 | 0 | 0 |
 | toast | 28 | 2 | 3 | 0 | 0 |
 | toast-height | 0 | 0 | 1 | 0 | 0 |
-| toast-swipe | 4 | 0 | 0 | 0 | 1 |
-| drag-helpers | 6 | 2 | 0 | 0 | 3 |
-| drag-session | 0 | 9 | 0 | 0 | 18 |
-| reorder | 19 | 18 | 1 | 0 | 7 |
-| hold | 9 | 12 | 0 | 0 | 5 |
+| toast-swipe | 5 | 0 | 0 | 0 | 0 |
+| drag-helpers | 9 | 2 | 0 | 0 | 0 |
+| drag-session | 17 | 10 | 0 | 0 | 0 |
+| reorder | 26 | 18 | 1 | 0 | 0 |
+| hold | 14 | 12 | 0 | 0 | 0 |
 | gesture/curves | 3 | 0 | 0 | 0 | 0 |
 | gesture/golden | 3 | 0 | 0 | 0 | 0 |
 | gesture/machine | 11 | 7 | 0 | 0 | 0 |
@@ -52,9 +52,9 @@ Total: 592 cases in 46 files. PORTED 406, COVERED 83, N/A 38, GAP 0, GAP-RENDERE
 | svg-button-keys | 0 | 0 | 1 | 0 | 0 |
 | press-keeps-focus | 5 | 0 | 0 | 0 | 0 |
 | pointer-kind | 4 | 0 | 0 | 0 | 0 |
-| tap-target | 0 | 0 | 0 | 0 | 2 |
-| repeat | 11 | 7 | 0 | 0 | 3 |
-| **total** | **381** | **83** | **38** | **21** | **69** |
+| tap-target | 2 | 0 | 0 | 0 | 0 |
+| repeat | 14 | 7 | 0 | 0 | 0 |
+| **total** | **470** | **84** | **38** | **0** | **0** |
 
 ## Lib changes (ui_sdk_core, owned files)
 
@@ -80,71 +80,6 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 
 ### GAP-RENDERER (implemented in a renderer, but no browser test checks it)
 
-- accordion:51 "values with spaces still make valid id references": Jaspr `SdkAccordion` builds ids as `${id}-${Uri.encodeComponent(value)}-trigger` (ui_sdk_jaspr/lib/src/accordion.dart:107), so spaces are encoded, but no browser test checks a value with spaces.
-- details:23 "keys are the keyboard, and pointers say which kind they are": Implemented in ui_sdk_jaspr/lib/src/input_source.dart (`_sourceOf`, `_pointerSource`), but browser tests can dispatch only untrusted events, so no test reaches the trusted keyboard, mouse, touch or pen paths.
-- details:42 "a click with no pointer or key behind it is virtual": `_sourceOf` maps a click with detail 0 outside a key target to virtual; untested for the same reason.
-- details:46 "a pointer with no size and no pressure is made up, so virtual": `_pointerSource` maps a sizeless, pressureless pointer to virtual; untested for the same reason.
-- details:59 "an event a script dispatched is programmatic": `_sourceOf` treats untrusted events as programmatic, then `ofEvent` falls back to the ambient source. No test isolates it; Jaspr tests set sources with `withChangeSource`.
-- carousel:330 "renders the carousel pattern's roles before anything is measured": Jaspr sets region/carousel and group/slide roles (ui_sdk_jaspr/lib/src/carousel.dart:797,818), but no server or browser test asserts them on an unmeasured carousel. The browser test only asserts their absence on a static one.
-- carousel:346 "the viewport and slides snap natively, so they page before hydration": Jaspr writes scroll-snap-type and per-slide scroll-snap-align (ui_sdk_jaspr/lib/src/carousel.dart:768-785,871), but no server-render test checks them before hydration.
-- carousel:373 "indicators with a page select it, and the selected one holds the tab stop": Jaspr indicators use role tab (ui_sdk_jaspr/lib/src/carousel.dart:987). Browser tests check data-selected and focus but not aria-selected or tabindex roving.
-- carousel-snap:6 "slides grouped into pages snap one by one again once a page holds one slide": Jaspr sets scroll-snap-align none on non-leading slides of a page and start otherwise (ui_sdk_jaspr/lib/src/carousel.dart:785), but no browser test changes perPage from 2 to 1 and checks that every slide snaps again.
-- tree:442 "with `activation: "automatic"`, the child of a loading branch is selected inside a shadow root too": Jaspr checks focus through `stillFocused`, but no browser test runs the lazy step-in inside a shadow root.
-- tree-reorder:376 "Escape during a drag puts the rows back": The shared sortable pointer adapter cancels on Escape, and that is checked for flat lists in ui_sdk_jaspr/test/reorder_browser_test.dart "a pointer drag reorders real rows...". No browser test cancels an outline drag with Escape.
-- timeline:41 "a list ignores busy": Jaspr emits aria-busy only when `feed && busy` (ui_sdk_jaspr/lib/src/timeline.dart:168), but no browser test renders a busy non-feed list; the core root part reports the raw busy flag.
-- timeline:46 "items are list items in a list and articles in a feed": Jaspr sets item role article or listitem (ui_sdk_jaspr/lib/src/timeline.dart:93); no browser test asserts the item role.
-- timeline:78 "markers and connectors are hidden from assistive technology": Jaspr sets aria-hidden on marker and connector (ui_sdk_jaspr/lib/src/timeline.dart:125,132); no browser test asserts it.
-- resizable:492 "arrows move a handle, and leave Alt, Control and Meta to the browser": Jaspr (ui_sdk_jaspr/lib/src/resizable.dart keydown) and Flutter (HardwareKeyboard check) leave Alt, Control and Meta arrows unhandled, but no renderer test presses a modified arrow on a handle; core `ResizableController.key` takes no modifiers.
-- resizable-props:334 "a handle disabled mid-drag stops following the pointer, like a disabled group": Core `disabledHandles` is fixed at construction and `drag()` does not re-check `locked`; disabling a handle mid-drag is a renderer prop change and no Jaspr or Flutter test checks that the drag stops and commits once.
-- scroll-area:116 "a Firefox wheel in lines or pages scrolls as far as one in pixels": Jaspr scales a line-mode wheel by 16 px and a page-mode wheel by the viewport over a scrollbar (ui_sdk_jaspr/lib/src/scroll_area.dart:277-291), but no browser test sends a deltaMode 1 or 2 wheel. Core has no `wheelPixels` helper.
-- scroll-area:173 "keys that scroll toward the start let go, but not while typing": Jaspr releases the end on ArrowUp, PageUp, Home and Shift+Space outside editors (ui_sdk_jaspr/lib/src/scroll_area.dart:357-366), the same set as upstream, but no browser test presses these keys.
-- scroll-area:183 "the server assumes custom scrollbars, so native ones never flash": Jaspr writes `overflow:auto;scrollbar-width:none` on the viewport (ui_sdk_jaspr/lib/src/scroll_area.dart:347), but no server-render test asserts it.
-- scroll-area:189 "scrollbars are hidden from assistive technology and hidden without overflow": Jaspr marks scrollbars and the corner aria-hidden. A scrollbar without overflow is hidden with `opacity:0;pointer-events:none`, not upstream's `display:none`. No browser test asserts either.
-- scroll-area:196 "type always shows the scrollbar even without overflow": `type: always` showing without overflow is ported in core ("always shows even without overflow"), but no renderer test checks the scrollbar style.
-- scroll-area:201 "a horizontal scrollbar runs along the bottom, short of the corner": Jaspr places a horizontal scrollbar at `bottom:0` and ends it short of the corner with `inset-inline-end:${cut}px`, a pixel value instead of `var(--scroll-area-corner-width)`. No browser test asserts this placement.
-- busy-click:38 "a click on a busy page keeps the menu it opened": Jaspr Menu measures the press with the events' own `timeStamp` (ui_sdk_jaspr/lib/src/menu.dart:194,234), not the handler's run time, but no browser test delays the release handler. Menu is outside this group.
-- busy-click:51 "a click on a busy page doesn't choose the option that opened under it": Jaspr Select compares `up.timeStamp - down.time` (ui_sdk_jaspr/lib/src/select.dart:289), but no browser test covers a delayed release landing on an option. Select is outside this group.
-- meter:108 "the meter stays named while any of its labels is on the page": Core leaves label refcounting to the renderer (`GaugeView.attributes(hasLabel:)`). ui_sdk_jaspr/test/gauge_browser_test.dart "changes in page language reformat value text and multiple labels name the meter" names a meter from several labels but does not remove one label while another stays.
-- gauge:102 "the bar stays named while any of its labels is on the page": Core leaves label refcounting to the renderer (`GaugeView.attributes(hasLabel:)`). ui_sdk_jaspr/test/gauge_browser_test.dart "changes in page language reformat value text and multiple labels name the meter" names a meter from several labels but does not remove one label while another stays.
-- toast-swipe:65 "a swipe cut short by its region going away lets go of the toast": Jaspr clears data-swiping and the swipe variables on lostpointercapture (ui_sdk_jaspr/lib/src/toast.dart:338-347). No browser test unmounts the region mid-swipe.
-- drag-helpers:70 "listens from the press when there is no threshold": Jaspr bindDrag with threshold 0 listens for Escape from the press, but no browser test binds without a threshold and cancelOnEscape.
-- drag-helpers:117 "focuses the element again once a render moves it, or replaces it": Jaspr keepDragFocus (ui_sdk_jaspr/lib/src/drag_focus.dart) refocuses the moved or replaced item, but no browser test asserts document.activeElement after a reorder render.
-- drag-helpers:175 "leaves focus that went somewhere else": keepDragFocus leaves focus that went elsewhere (now != body), but no browser test checks it.
-- drag-session:64 "ends a drag as canceled when its component goes away": Jaspr components cancel their drag session on dispose, but no browser test unmounts a component mid-drag and checks the cancelled end.
-- drag-session:136 "a held stepper stops stepping once its number input leaves the page": Number input family: Jaspr stops the repeat on unmount, but no browser test removes a held stepper.
-- drag-session:169 "a slider that leaves the page mid-drag commits nothing": Slider family: no browser test unmounts a slider mid-drag and checks that nothing is committed.
-- drag-session:182 "a new press on a slider ends a drag that missed its release, and takes over": Slider family: no browser test presses a slider again after a missed release.
-- drag-session:203 "a held stepper commits nothing when its number input leaves the page": Number input family: no browser test checks the commit when a held stepper's input leaves the page.
-- drag-session:223 "an area that leaves the page mid-drag commits nothing": Area (2D slider) family: no browser test unmounts an area mid-drag.
-- drag-session:252 "a slider made read-only mid-drag stops following the pointer, and commits where it was": Slider family: no browser test makes a slider read-only mid-drag.
-- drag-session:271 "an area disabled mid-drag stops following the pointer, and commits where it was": Area family: no browser test disables an area mid-drag.
-- drag-session:310 "a second finger on a slider mid-drag leaves the value to the first": Slider family: no browser test puts a second finger on a slider mid-drag (the shared session rule is covered by ui_sdk_jaspr/test/drag_pointer_browser_test.dart "one session rejects secondary presses and cancels a stale primary drag once").
-- drag-session:336 "a held stepper that leaves the page stops for good, and its release commits nothing": Number input family: no browser test removes a held stepper and then releases.
-- drag-session:364 "a touch press while a mouse drags a slider leaves the drag to the mouse": Slider family: no browser test mixes a touch press with a mouse drag.
-- drag-session:409 "a scrollbar thumb that leaves the page mid-drag leaves the content where the drag took it": Scroll area: no browser test unmounts a scrollbar mid-thumb-drag.
-- drag-session:418 "Escape mid-drag still puts a scrollbar's content back where the drag began": Scroll area: Jaspr's thumb drag binds cancelOnEscape, but no browser test presses Escape mid-drag to check that the offset is restored.
-- drag-session:432 "a new press on a scrollbar's thumb after a missed release leaves the content where the drag took it": Scroll area: no browser test presses a thumb again after a missed release.
-- drag-session:443 "a scrollbar drag the browser cancels leaves the content where the drag took it": Scroll area: no browser test sends pointercancel during a thumb drag.
-- drag-session:452 "a slider drag the browser cancels still commits where it got to": Slider family: no browser test sends pointercancel during a slider drag.
-- drag-session:466 "a new press on a slider that the old drag's commit disabled, like through a fieldset, changes nothing": Slider family: no browser test disables a slider through a fieldset from a commit.
-- drag-session:482 "a new press on a stepper that the old hold's commit disabled steps nothing": Number input family: no browser test disables a stepper from a hold's commit.
-- reorder:487 "a press that doesn't move is a click, and changes nothing": No browser test presses and releases a reorder item without moving and asserts no change.
-- reorder:550 "pointercancel, like the browser taking over for a scroll, puts the item back": bindDrag reports pointercancel as canceled (ui_sdk_jaspr/test/drag_pointer_browser_test.dart "refusal and manual cleanup..."), but no browser test checks that a reorder list restores its order on pointercancel.
-- reorder:566 "destroying the list mid-drag stops following the pointer": No browser test unmounts SdkReorderList mid-drag and checks that document listeners are removed.
-- reorder:856 "another pointer's release doesn't disarm the click guard of a drag canceled with Escape": No browser test releases a second pointer between an Escape cancel and the dragged pointer's release.
-- reorder:888 "a release that sends no click after Escape, like a finger lifting, leaves the next click alone": No browser test checks that, after Escape and a release that sends no click, the next click passes without a new press.
-- reorder:918 "Escape ends the drag for good": "Escape waits for the threshold..." checks the cancel but not that later moves and the release report nothing more.
-- reorder:943 "Escape's click guard prevents the dragged pointer's click and lets another pointer's click through": The per-pointer click guard is checked only for a normal release ("thresholded drag ... guards its click"), not after an Escape cancel.
-- hold:170 "a pointer press is canceled when the element loses focus": Jaspr ends a pointer press on blur (ui_sdk_jaspr/lib/src/hold.dart:194), but the browser test only blurs during a key press.
-- hold:239 "a keydown another handler prevented doesn't start a press": Jaspr skips a keydown whose defaultPrevented is set (ui_sdk_jaspr/lib/src/hold.dart:166), but no browser test sends one.
-- hold:268 "a mouse released outside the window ends the press": Jaspr ends a mouse press whose pointermove reports buttons 0 (ui_sdk_jaspr/lib/src/hold.dart:123), but no browser test releases a mouse outside the window.
-- hold:303 "leaves keys alone when keys is empty": Jaspr takes a `keys` list (ui_sdk_jaspr/lib/src/hold.dart:16), but no test passes an empty one.
-- hold:338 "keeps a long press from opening the browser's context menu": Jaspr prevents contextmenu during a touch press (ui_sdk_jaspr/lib/src/hold.dart:148), but no browser test checks it.
-- tap-target:30 "a slider's control listens for clicks": WebKit tap retargeting: Jaspr's slider control has pointer listeners but no click listener, and no browser test checks it (slider family).
-- tap-target:41 "a color picker's area and channel slider listen for clicks": As 30, for the color picker's area and channel slider (color family).
-- repeat:135 "a click another listener prevented doesn't step": Jaspr's repeat adapter skips a click whose defaultPrevented is set, but no browser test sends one.
-- repeat:190 "a held key repeats like a pointer, and stops on keyup": Jaspr repeats a held key through the shared RepeatPress timer, but no browser test holds a key past the delay.
-- repeat:200 "with keys empty, the browser's click steps once per key press": Jaspr's repeat adapter takes a keys list, but no browser test passes an empty one.
 
 ### Fixes outside owned files
 
@@ -163,7 +98,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 21 | multiple mode adds and removes items in order | PORTED | test/upstream/accordion_test.dart |
 | 31 | arrays with the same items are the same value | N/A | Upstream `sameValue` JS helper for array identity; the Dart equivalent behavior (equal list is not a change) is ported as "a controlled value passed as a new array each time doesn't render again". |
 | 39 | a store doesn't render again for an equal array | N/A | Upstream framework-neutral `createStore` notification; Dart controllers notify through ChangeNotifier, and the equal-list case is ported in "a controlled value passed as a new array each time doesn't render again". |
-| 51 | values with spaces still make valid id references | GAP-RENDERER | Jaspr `SdkAccordion` builds ids as `${id}-${Uri.encodeComponent(value)}-trigger` (ui_sdk_jaspr/lib/src/accordion.dart:107), so spaces are encoded, but no browser test checks a value with spaces. |
+| 51 | values with spaces still make valid id references | PORTED | ui_sdk_jaspr/test/accordion_gaps_browser_test.dart |
 | 62 | open items render expanded, others collapsed and hidden | PORTED | test/upstream/accordion_test.dart |
 | 82 | closed panels kept mounted are hidden, or hidden until found | PORTED | test/upstream/accordion_test.dart |
 | 97 | a disabled item disables its trigger, header and panel | PORTED | test/upstream/accordion_test.dart |
@@ -207,10 +142,10 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
-| 23 | keys are the keyboard, and pointers say which kind they are | GAP-RENDERER | Implemented in ui_sdk_jaspr/lib/src/input_source.dart (`_sourceOf`, `_pointerSource`), but browser tests can dispatch only untrusted events, so no test reaches the trusted keyboard, mouse, touch or pen paths. |
-| 42 | a click with no pointer or key behind it is virtual | GAP-RENDERER | `_sourceOf` maps a click with detail 0 outside a key target to virtual; untested for the same reason. |
-| 46 | a pointer with no size and no pressure is made up, so virtual | GAP-RENDERER | `_pointerSource` maps a sizeless, pressureless pointer to virtual; untested for the same reason. |
-| 59 | an event a script dispatched is programmatic | GAP-RENDERER | `_sourceOf` treats untrusted events as programmatic, then `ofEvent` falls back to the ambient source. No test isolates it; Jaspr tests set sources with `withChangeSource`. |
+| 23 | keys are the keyboard, and pointers say which kind they are | PORTED | ui_sdk_jaspr/test/input_source_gaps_browser_test.dart (trusted events described to the pure `InputSource.classify`, which `_sourceOf` now delegates to; a page can dispatch only untrusted events) |
+| 42 | a click with no pointer or key behind it is virtual | PORTED | ui_sdk_jaspr/test/input_source_gaps_browser_test.dart (`InputSource.classify`) |
+| 46 | a pointer with no size and no pressure is made up, so virtual | PORTED | ui_sdk_jaspr/test/input_source_gaps_browser_test.dart (`InputSource.classify`) |
+| 59 | an event a script dispatched is programmatic | PORTED | ui_sdk_jaspr/test/input_source_gaps_browser_test.dart (`classify` of an untrusted event, plus a dispatched click through `InputSource.ofEvent` taking the ambient source) |
 | 65 | controllers, removed items and resets are programmatic, whatever the event | COVERED | ui_sdk_core/test/collapsible_test.dart "change details preserve controller events, cancellation, and source"; ui_sdk_core/test/dialog_upstream_test.dart "a pending open resolves with reason unmount when the dialog leaves" (unmount is programmatic); `ValueChange` sets programmatic for imperative reasons |
 | 77 | a change without an event takes the source of the change that caused it | COVERED | ui_sdk_core/test/dialog_test.dart "controlled close keeps the input source through acknowledgement and nested dismissal"; ui_sdk_core/test/menu_test.dart "an item and its menu action share the initiating source" |
 | 90 | closing a menu with a key closes its open submenu with the same source | N/A | Dart submenus are depth levels of one `SdkMenuController` with a single `onOpenChange`; there is no separate submenu instance to report its own source. |
@@ -246,10 +181,10 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 285 | a pause keeps the time left on the page | PORTED | test/upstream/carousel_test.dart |
 | 301 | pauses stack: it resumes once every cause has gone | PORTED | test/upstream/carousel_test.dart |
 | 316 | a page change gives the new page a full interval | PORTED | test/upstream/carousel_test.dart |
-| 330 | renders the carousel pattern's roles before anything is measured | GAP-RENDERER | Jaspr sets region/carousel and group/slide roles (ui_sdk_jaspr/lib/src/carousel.dart:797,818), but no server or browser test asserts them on an unmeasured carousel. The browser test only asserts their absence on a static one. |
-| 346 | the viewport and slides snap natively, so they page before hydration | GAP-RENDERER | Jaspr writes scroll-snap-type and per-slide scroll-snap-align (ui_sdk_jaspr/lib/src/carousel.dart:768-785,871), but no server-render test checks them before hydration. |
+| 330 | renders the carousel pattern's roles before anything is measured | PORTED | ui_sdk_jaspr/test/carousel_gaps_server_test.dart (server render) |
+| 346 | the viewport and slides snap natively, so they page before hydration | PORTED | ui_sdk_jaspr/test/carousel_gaps_server_test.dart (server render). Jaspr now also writes `scroll-snap-stop:always` on snapping slides and pages unless `skipSnaps`; slides grouped into pages snap through their page wrapper |
 | 363 | Previous starts disabled and Next enabled, both still focusable | COVERED | ui_sdk_jaspr/test/carousel_browser_test.dart "carousel content accepts grid styling and exposes its live region to its controls" (Previous aria-disabled on the first page); ui_sdk_jaspr/test/carousel_primitive_browser_test.dart "an authored carousel scrolls to pages and follows scrolling" |
-| 373 | indicators with a page select it, and the selected one holds the tab stop | GAP-RENDERER | Jaspr indicators use role tab (ui_sdk_jaspr/lib/src/carousel.dart:987). Browser tests check data-selected and focus but not aria-selected or tabindex roving. |
+| 373 | indicators with a page select it, and the selected one holds the tab stop | PORTED | ui_sdk_jaspr/test/carousel_gaps_server_test.dart (server render) |
 | 390 | rotation turns the live region off | COVERED | ui_sdk_jaspr/test/carousel_browser_test.dart "carousel content accepts grid styling and exposes its live region to its controls" (aria-live off and data-playing while playing) |
 | 398 | pages before measuring, and reports why | PORTED | test/upstream/carousel_test.dart |
 | 418 | before measuring, there's always a next page, no previous one on the first, and no progress | PORTED | test/upstream/carousel_test.dart: a carousel whose pages wait for `measure` (`CarouselController.measuring`: sized slides, no layout yet) can always go Next and can't go Previous from the first page, even looping; progress is 0. A fixed-page carousel knows its pages and is unchanged |
@@ -261,7 +196,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
-| 6 | slides grouped into pages snap one by one again once a page holds one slide | GAP-RENDERER | Jaspr sets scroll-snap-align none on non-leading slides of a page and start otherwise (ui_sdk_jaspr/lib/src/carousel.dart:785), but no browser test changes perPage from 2 to 1 and checks that every slide snaps again. |
+| 6 | slides grouped into pages snap one by one again once a page holds one slide | PORTED | ui_sdk_jaspr/test/carousel_gaps_browser_test.dart (`perPage` is fixed per `CarouselController`, so the test swaps a perPage 2 controller for a perPage 1 one; measured variable-size slides carry their own snap) |
 
 ### tree.test.ts
 
@@ -280,7 +215,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 325 | with `activation: "automatic"`, the child of a loading branch keeps the key press that stepped into it | PORTED | test/upstream/tree_test.dart: `TreeController.key(event:)` keeps the key for a step into a loading branch, and the selection change carries it (`ValueChange.event`); both renderers pass their key event |
 | 366 | with `activation: "automatic"`, the child of a loading branch selects nothing once focus moved on | COVERED | ui_sdk_jaspr/test/tree_browser_test.dart "a second forward arrow waits for lazy children and respects focus ($destination)" (destination other row) |
 | 403 | with `activation: "automatic"`, the child of a loading branch selects nothing once focus left the tree | COVERED | ui_sdk_jaspr/test/tree_browser_test.dart "a second forward arrow waits for lazy children and respects focus ($destination)" (destination outside) |
-| 442 | with `activation: "automatic"`, the child of a loading branch is selected inside a shadow root too | GAP-RENDERER | Jaspr checks focus through `stillFocused`, but no browser test runs the lazy step-in inside a shadow root. |
+| 442 | with `activation: "automatic"`, the child of a loading branch is selected inside a shadow root too | PORTED | ui_sdk_jaspr/test/tree_gaps_browser_test.dart (the rendered tree is moved into an open shadow root) |
 | 489 | with `activation: "automatic"`, collapsing a loading branch forgets the key press that stepped into it | PORTED | test/upstream/tree_test.dart |
 | 527 | `mode: "none"` writes no aria-selected and selects nothing | PORTED | test/upstream/tree_test.dart |
 | 536 | Right expands, then steps in; Left steps out, then collapses | PORTED | test/upstream/tree_test.dart |
@@ -347,7 +282,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 321 | maxDepth counts the rows under an item too | PORTED | test/upstream/tree-reorder_test.dart |
 | 336 | move() commits at once and reports the new parent | PORTED | test/upstream/tree-reorder_test.dart |
 | 350 | a drag moves by the rows' middles and goes in a level for every indent sideways | COVERED | ui_sdk_jaspr/test/reorder_browser_test.dart "outline supports nesting a branch below a collapsed row (pointer=$usePointer)" (one indent sideways nests under the row above); ui_sdk_flutter/test/reorder_test.dart "a branch nests under the previous parent with its descendants (pointer=$pointer)" |
-| 376 | Escape during a drag puts the rows back | GAP-RENDERER | The shared sortable pointer adapter cancels on Escape, and that is checked for flat lists in ui_sdk_jaspr/test/reorder_browser_test.dart "a pointer drag reorders real rows...". No browser test cancels an outline drag with Escape. |
+| 376 | Escape during a drag puts the rows back | PORTED | ui_sdk_jaspr/test/reorder_gaps_browser_test.dart (SdkReorderTree) |
 | 396 | a row dropped where it was keeps the owner's rows | PORTED | test/upstream/tree-reorder_test.dart |
 | 411 | a moved row lands where the user put it, among the owner's rows | PORTED | test/upstream/tree-reorder_test.dart |
 | 444 | a row the owner deletes ends the move | PORTED | test/upstream/tree-reorder_test.dart |
@@ -376,11 +311,11 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 12 | the root is a vertical list by default | PORTED | test/upstream/timeline_test.dart |
 | 20 | an unknown orientation is vertical | N/A | Dart orientation is the typed `horizontal` bool, so an unknown orientation string cannot be passed. |
 | 28 | a feed is busy only while busy is set | PORTED | test/upstream/timeline_test.dart |
-| 41 | a list ignores busy | GAP-RENDERER | Jaspr emits aria-busy only when `feed && busy` (ui_sdk_jaspr/lib/src/timeline.dart:168), but no browser test renders a busy non-feed list; the core root part reports the raw busy flag. |
-| 46 | items are list items in a list and articles in a feed | GAP-RENDERER | Jaspr sets item role article or listitem (ui_sdk_jaspr/lib/src/timeline.dart:93); no browser test asserts the item role. |
+| 41 | a list ignores busy | PORTED | ui_sdk_jaspr/test/timeline_gaps_browser_test.dart |
+| 46 | items are list items in a list and articles in a feed | PORTED | ui_sdk_jaspr/test/timeline_gaps_browser_test.dart |
 | 56 | the first item holds the tab stop before items bind | PORTED | test/upstream/timeline_test.dart |
 | 62 | the current item says it's the current step | PORTED | test/upstream/timeline_test.dart |
-| 78 | markers and connectors are hidden from assistive technology | GAP-RENDERER | Jaspr sets aria-hidden on marker and connector (ui_sdk_jaspr/lib/src/timeline.dart:125,132); no browser test asserts it. |
+| 78 | markers and connectors are hidden from assistive technology | PORTED | ui_sdk_jaspr/test/timeline_gaps_browser_test.dart |
 | 87 | the current item takes the tab stop once items bind | COVERED | ui_sdk_core/test/timeline_test.dart "current step is preferred and reorder preserves focus by value" |
 | 103 | an item is named by its title and described by its time and description | COVERED | ui_sdk_jaspr/test/timeline_browser_test.dart "feed traversal from nested controls, reorder and live orientation" (aria-describedby from time and description); aria-labelledby and data-first/data-last are not asserted |
 | 119 | a feed's articles say where they sit | COVERED | ui_sdk_jaspr/test/timeline_browser_test.dart "feed traversal from nested controls, reorder and live orientation" (aria-posinset in a feed, removed in a list); ui_sdk_jaspr/test/timeline_primitive_browser_test.dart "authored timeline items rove focus in document order" (posinset and setsize) |
@@ -425,7 +360,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 412 | a drag reports every move and completes once | PORTED | test/upstream/resizable_test.dart |
 | 433 | a controlled group whose owner passes back the last move after the drag ends saves that move | PORTED | test/upstream/resizable_test.dart |
 | 466 | a controlled group whose owner ignores the drag completes and saves nothing | PORTED | test/upstream/resizable_test.dart |
-| 492 | arrows move a handle, and leave Alt, Control and Meta to the browser | GAP-RENDERER | Jaspr (ui_sdk_jaspr/lib/src/resizable.dart keydown) and Flutter (HardwareKeyboard check) leave Alt, Control and Meta arrows unhandled, but no renderer test presses a modified arrow on a handle; core `ResizableController.key` takes no modifiers. |
+| 492 | arrows move a handle, and leave Alt, Control and Meta to the browser | PORTED | ui_sdk_jaspr/test/resizable_gaps_browser_test.dart |
 | 517 | a canceled change keeps the layout | PORTED | test/upstream/resizable_test.dart |
 | 526 | the controller collapses and expands back to the size before | PORTED | test/upstream/resizable_test.dart |
 | 540 | a controlled layout applies once it fits the panels | PORTED | test/upstream/resizable_test.dart |
@@ -447,7 +382,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 248 | a group that grows as a panel's pixel minimum changes fits the new minimum to the new size | PORTED | test/upstream/resizable-props_test.dart |
 | 281 | a render that keeps a panel's size props measures nothing | PORTED | test/upstream/resizable-props_test.dart |
 | 313 | disabling a group as its drag ends on new bounds commits and saves once | PORTED | test/upstream/resizable-props_test.dart |
-| 334 | a handle disabled mid-drag stops following the pointer, like a disabled group | GAP-RENDERER | Core `disabledHandles` is fixed at construction and `drag()` does not re-check `locked`; disabling a handle mid-drag is a renderer prop change and no Jaspr or Flutter test checks that the drag stops and commits once. |
+| 334 | a handle disabled mid-drag stops following the pointer, like a disabled group | PORTED | ui_sdk_core/test/upstream/resizable_props_test.dart; ui_sdk_jaspr/test/resizable_gaps_browser_test.dart. New `ResizableController.setHandleDisabled`; disabling the moving handle ends the run and commits once, and `drag()` re-checks `locked` |
 | 377 | a group disabled mid-drag gives the page back its cursor, text selection and iframes | N/A | Upstream writes a page-wide drag stylesheet (cursor, user-select, iframe pointer-events); the Jaspr handle uses pointer capture with handle-local `user-select:none` and cursor and writes no page-wide sheet. Ending the drag when the group is disabled is part of the 334 gap. |
 | 432 | a touch drag resizes without writing the page's cursor and selection styles | N/A | Same design difference as above: Jaspr writes no page-wide cursor or selection styles for any pointer type. |
 | 482 | a press outside every group measures no handle | N/A | Upstream listens for presses on the document; the Jaspr handle listens on its own element, so an outside press never reaches it. |
@@ -476,7 +411,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 87 | content within a pixel of an edge is at that edge | PORTED | test/upstream/scroll-area_test.dart |
 | 93 | edges report the distance to each end and the progress | PORTED | test/upstream/scroll-area_test.dart |
 | 103 | content that fits is at both ends and doesn't overflow | PORTED | test/upstream/scroll-area_test.dart |
-| 116 | a Firefox wheel in lines or pages scrolls as far as one in pixels | GAP-RENDERER | Jaspr scales a line-mode wheel by 16 px and a page-mode wheel by the viewport over a scrollbar (ui_sdk_jaspr/lib/src/scroll_area.dart:277-291), but no browser test sends a deltaMode 1 or 2 wheel. Core has no `wheelPixels` helper. |
+| 116 | a Firefox wheel in lines or pages scrolls as far as one in pixels | PORTED | ui_sdk_core/test/upstream/scroll_area_test.dart (new core `wheelPixels`, used by the Jaspr scrollbar wheel); ui_sdk_jaspr/test/scroll_area_gaps_browser_test.dart |
 | 131 | always shows even without overflow | PORTED | test/upstream/scroll-area_test.dart |
 | 135 | auto shows whenever there's overflow | PORTED | test/upstream/scroll-area_test.dart |
 | 140 | scroll shows while scrolling or dragging, not on hover | PORTED | test/upstream/scroll-area_test.dart |
@@ -484,11 +419,11 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 156 | moving away from the end lets go, whatever moved it | PORTED | test/upstream/scroll-area_test.dart |
 | 160 | content growing or the end being reached keeps following | PORTED | test/upstream/scroll-area_test.dart |
 | 167 | reaching the end while moving toward it follows again, and nothing else does | PORTED | test/upstream/scroll-area_test.dart |
-| 173 | keys that scroll toward the start let go, but not while typing | GAP-RENDERER | Jaspr releases the end on ArrowUp, PageUp, Home and Shift+Space outside editors (ui_sdk_jaspr/lib/src/scroll_area.dart:357-366), the same set as upstream, but no browser test presses these keys. |
-| 183 | the server assumes custom scrollbars, so native ones never flash | GAP-RENDERER | Jaspr writes `overflow:auto;scrollbar-width:none` on the viewport (ui_sdk_jaspr/lib/src/scroll_area.dart:347), but no server-render test asserts it. |
-| 189 | scrollbars are hidden from assistive technology and hidden without overflow | GAP-RENDERER | Jaspr marks scrollbars and the corner aria-hidden. A scrollbar without overflow is hidden with `opacity:0;pointer-events:none`, not upstream's `display:none`. No browser test asserts either. |
-| 196 | type always shows the scrollbar even without overflow | GAP-RENDERER | `type: always` showing without overflow is ported in core ("always shows even without overflow"), but no renderer test checks the scrollbar style. |
-| 201 | a horizontal scrollbar runs along the bottom, short of the corner | GAP-RENDERER | Jaspr places a horizontal scrollbar at `bottom:0` and ends it short of the corner with `inset-inline-end:${cut}px`, a pixel value instead of `var(--scroll-area-corner-width)`. No browser test asserts this placement. |
+| 173 | keys that scroll toward the start let go, but not while typing | PORTED | ui_sdk_core/test/upstream/scroll_area_test.dart (new core `scrollsTowardStart`, used by the Jaspr viewport keydown); ui_sdk_jaspr/test/scroll_area_gaps_browser_test.dart |
+| 183 | the server assumes custom scrollbars, so native ones never flash | PORTED | ui_sdk_jaspr/test/scroll_area_gaps_server_test.dart |
+| 189 | scrollbars are hidden from assistive technology and hidden without overflow | PORTED | ui_sdk_jaspr/test/scroll_area_gaps_server_test.dart; ui_sdk_jaspr/test/scroll_area_gaps_browser_test.dart (corner). Jaspr now hides a scrollbar without overflow with `display:none`, as upstream |
+| 196 | type always shows the scrollbar even without overflow | PORTED | ui_sdk_jaspr/test/scroll_area_gaps_server_test.dart |
+| 201 | a horizontal scrollbar runs along the bottom, short of the corner | PORTED | ui_sdk_jaspr/test/scroll_area_gaps_server_test.dart. Jaspr now ends the scrollbars at `var(--scroll-area-corner-width,0px)` / `var(--scroll-area-corner-height,0px)` |
 | 217 | sticking to the end, it follows from the start, and its button starts hidden | PORTED | test/upstream/scroll-area_test.dart |
 | 227 | a controller reads the area it's attached to | PORTED | test/upstream/scroll-area_test.dart |
 
@@ -553,8 +488,8 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
-| 38 | a click on a busy page keeps the menu it opened | GAP-RENDERER | Jaspr Menu measures the press with the events' own `timeStamp` (ui_sdk_jaspr/lib/src/menu.dart:194,234), not the handler's run time, but no browser test delays the release handler. Menu is outside this group. |
-| 51 | a click on a busy page doesn't choose the option that opened under it | GAP-RENDERER | Jaspr Select compares `up.timeStamp - down.time` (ui_sdk_jaspr/lib/src/select.dart:289), but no browser test covers a delayed release landing on an option. Select is outside this group. |
+| 38 | a click on a busy page keeps the menu it opened | PORTED | ui_sdk_jaspr/test/busy_click_gaps_browser_test.dart (the release is made with the press and dispatched 300ms later, so its timeStamp is the press time) |
+| 51 | a click on a busy page doesn't choose the option that opened under it | PORTED | ui_sdk_jaspr/test/busy_click_gaps_browser_test.dart |
 
 ### meter.test.ts
 
@@ -568,7 +503,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 67 | a unit format reads the value itself | PORTED | test/upstream/meter_test.dart |
 | 79 | a value label receives a value and a percent that are never null | PORTED | test/upstream/meter_test.dart |
 | 96 | a new value updates every part | PORTED | test/upstream/meter_test.dart |
-| 108 | the meter stays named while any of its labels is on the page | GAP-RENDERER | Core leaves label refcounting to the renderer (`GaugeView.attributes(hasLabel:)`). ui_sdk_jaspr/test/gauge_browser_test.dart "changes in page language reformat value text and multiple labels name the meter" names a meter from several labels but does not remove one label while another stays. |
+| 108 | the meter stays named while any of its labels is on the page | PORTED | ui_sdk_jaspr/test/gauges_gaps_browser_test.dart (Jaspr labels are declarative: the meter is named by whichever labels render) |
 
 ### gauge.test.ts
 
@@ -584,7 +519,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 72 | an indeterminate progress bar has no value | PORTED | test/upstream/gauge_test.dart |
 | 81 | a progress bar at its maximum is complete | PORTED | test/upstream/gauge_test.dart |
 | 87 | a value label replaces the formatted value for screen readers | PORTED | test/upstream/gauge_test.dart |
-| 102 | the bar stays named while any of its labels is on the page | GAP-RENDERER | Core leaves label refcounting to the renderer (`GaugeView.attributes(hasLabel:)`). ui_sdk_jaspr/test/gauge_browser_test.dart "changes in page language reformat value text and multiple labels name the meter" names a meter from several labels but does not remove one label while another stays. |
+| 102 | the bar stays named while any of its labels is on the page | PORTED | ui_sdk_jaspr/test/gauges_gaps_browser_test.dart (SdkProgress) |
 
 ### gauge-value-hidden.test.ts
 
@@ -678,7 +613,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
 | 50 | a second finger can't start another swipe of a toast while one swipes it | PORTED | ui_sdk_jaspr/test/toast_swipe_browser_test.dart |
-| 65 | a swipe cut short by its region going away lets go of the toast | GAP-RENDERER | Jaspr clears data-swiping and the swipe variables on lostpointercapture (ui_sdk_jaspr/lib/src/toast.dart:338-347). No browser test unmounts the region mid-swipe. |
+| 65 | a swipe cut short by its region going away lets go of the toast | PORTED | ui_sdk_jaspr/test/toast_swipe_gaps_browser_test.dart. The Jaspr region now releases a running swipe (data-swiping and the swipe variables) when it is disposed |
 | 92 | a mouse drag %s | PORTED | ui_sdk_jaspr/test/toast_swipe_browser_test.dart: a mouse press on selectable text is left to select (`pressedSelectableText`) |
 | 110 | a quick short swipe held still before release snaps back, and one released at once dismisses | PORTED | test/upstream/toast-swipe_test.dart |
 | 124 | a flick after a short rest dismisses, counting the move that starts the swipe | PORTED | test/upstream/toast-swipe_test.dart |
@@ -689,15 +624,15 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 |---|---|---|---|
 | 47 | ends a started gesture as canceled and keeps the key from anything else | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "Escape waits for the threshold, cancels and preserves the next independent click" (once past the threshold, Escape ends as cancelled and the event is consumed) |
 | 62 | leaves Escape alone until the pointer passes the threshold | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "Escape waits for the threshold, cancels and preserves the next independent click" (Escape before the threshold returns true and is not consumed) |
-| 70 | listens from the press when there is no threshold | GAP-RENDERER | Jaspr bindDrag with threshold 0 listens for Escape from the press, but no browser test binds without a threshold and cancelOnEscape. |
+| 70 | listens from the press when there is no threshold | PORTED | ui_sdk_jaspr/test/drag_pointer_gaps_browser_test.dart |
 | 88 | clears now when the value already changed, like an uncontrolled store | PORTED | test/upstream/drag-helpers_test.dart |
 | 95 | keeps the draft until a controlled value arrives | PORTED | test/upstream/drag-helpers_test.dart |
 | 104 | clears a task later when the parent keeps the old value, and only once | PORTED | test/upstream/drag-helpers_test.dart |
-| 117 | focuses the element again once a render moves it, or replaces it | GAP-RENDERER | Jaspr keepDragFocus (ui_sdk_jaspr/lib/src/drag_focus.dart) refocuses the moved or replaced item, but no browser test asserts document.activeElement after a reorder render. |
+| 117 | focuses the element again once a render moves it, or replaces it | PORTED | ui_sdk_jaspr/test/keep_focus_browser_test.dart (`keepFocus`) |
 | 138 | moves focus off a button disabled while it has focus | PORTED | ui_sdk_jaspr/test/keep_focus_browser_test.dart (`keepFocus`) |
 | 149 | moves focus off an element made inert while it has focus | PORTED | ui_sdk_jaspr/test/keep_focus_browser_test.dart (`keepFocus`) |
 | 163 | takes focus from an ancestor that a click focused instead | PORTED | ui_sdk_jaspr/test/keep_focus_browser_test.dart (`keepFocus`) |
-| 175 | leaves focus that went somewhere else | GAP-RENDERER | keepDragFocus leaves focus that went elsewhere (now != body), but no browser test checks it. |
+| 175 | leaves focus that went somewhere else | PORTED | ui_sdk_jaspr/test/keep_focus_browser_test.dart (`keepFocus`) |
 
 ### drag-session.test.ts
 
@@ -705,29 +640,29 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 |---|---|---|---|
 | 46 | ignores a second finger while one drags, and takes the next press once it lifts | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "one session rejects secondary presses and cancels a stale primary drag once" |
 | 57 | ignores a press with another button | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "one session rejects secondary presses and cancels a stale primary drag once" (a button-2 press is refused) |
-| 64 | ends a drag as canceled when its component goes away | GAP-RENDERER | Jaspr components cancel their drag session on dispose, but no browser test unmounts a component mid-drag and checks the cancelled end. |
+| 64 | ends a drag as canceled when its component goes away | PORTED | ui_sdk_jaspr/test/drag_session_gaps_browser_test.dart (`PointerDragSession.cancel`, what a component dispose calls) |
 | 74 | ends a drag as canceled through cancel | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "one session rejects secondary presses and cancels a stale primary drag once" (session.cancel() ends the drag as cancelled, once) |
 | 81 | a drag that refuses to start leaves the way clear for the next press | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "one session rejects secondary presses and cancels a stale primary drag once" (an onStart that returns false leaves the next press free) |
 | 92 | a new press of the same kind ends a drag that missed its release | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "one session rejects secondary presses and cancels a stale primary drag once" (a new primary press ends the stale drag as cancelled) |
 | 102 | a press that lifts before startOnMove picks is a tap, and nothing starts | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "a deferred drag can tap, yield to scrolling, or take ownership on movement" (a press that lifts before moving taps) |
 | 121 | a press startOnMove lets go of, like a scroll, leaves the way clear for the next | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "a deferred drag can tap, yield to scrolling, or take ownership on movement" (pointercancel from a scroll leaves the session free) |
-| 136 | a held stepper stops stepping once its number input leaves the page | GAP-RENDERER | Number input family: Jaspr stops the repeat on unmount, but no browser test removes a held stepper. |
-| 169 | a slider that leaves the page mid-drag commits nothing | GAP-RENDERER | Slider family: no browser test unmounts a slider mid-drag and checks that nothing is committed. |
-| 182 | a new press on a slider ends a drag that missed its release, and takes over | GAP-RENDERER | Slider family: no browser test presses a slider again after a missed release. |
-| 203 | a held stepper commits nothing when its number input leaves the page | GAP-RENDERER | Number input family: no browser test checks the commit when a held stepper's input leaves the page. |
-| 223 | an area that leaves the page mid-drag commits nothing | GAP-RENDERER | Area (2D slider) family: no browser test unmounts an area mid-drag. |
-| 252 | a slider made read-only mid-drag stops following the pointer, and commits where it was | GAP-RENDERER | Slider family: no browser test makes a slider read-only mid-drag. |
-| 271 | an area disabled mid-drag stops following the pointer, and commits where it was | GAP-RENDERER | Area family: no browser test disables an area mid-drag. |
-| 310 | a second finger on a slider mid-drag leaves the value to the first | GAP-RENDERER | Slider family: no browser test puts a second finger on a slider mid-drag (the shared session rule is covered by ui_sdk_jaspr/test/drag_pointer_browser_test.dart "one session rejects secondary presses and cancels a stale primary drag once"). |
-| 336 | a held stepper that leaves the page stops for good, and its release commits nothing | GAP-RENDERER | Number input family: no browser test removes a held stepper and then releases. |
-| 364 | a touch press while a mouse drags a slider leaves the drag to the mouse | GAP-RENDERER | Slider family: no browser test mixes a touch press with a mouse drag. |
-| 409 | a scrollbar thumb that leaves the page mid-drag leaves the content where the drag took it | GAP-RENDERER | Scroll area: no browser test unmounts a scrollbar mid-thumb-drag. |
-| 418 | Escape mid-drag still puts a scrollbar's content back where the drag began | GAP-RENDERER | Scroll area: Jaspr's thumb drag binds cancelOnEscape, but no browser test presses Escape mid-drag to check that the offset is restored. |
-| 432 | a new press on a scrollbar's thumb after a missed release leaves the content where the drag took it | GAP-RENDERER | Scroll area: no browser test presses a thumb again after a missed release. |
-| 443 | a scrollbar drag the browser cancels leaves the content where the drag took it | GAP-RENDERER | Scroll area: no browser test sends pointercancel during a thumb drag. |
-| 452 | a slider drag the browser cancels still commits where it got to | GAP-RENDERER | Slider family: no browser test sends pointercancel during a slider drag. |
-| 466 | a new press on a slider that the old drag's commit disabled, like through a fieldset, changes nothing | GAP-RENDERER | Slider family: no browser test disables a slider through a fieldset from a commit. |
-| 482 | a new press on a stepper that the old hold's commit disabled steps nothing | GAP-RENDERER | Number input family: no browser test disables a stepper from a hold's commit. |
+| 136 | a held stepper stops stepping once its number input leaves the page | PORTED | ui_sdk_jaspr/test/number_input_gaps_browser_test.dart |
+| 169 | a slider that leaves the page mid-drag commits nothing | PORTED | ui_sdk_jaspr/test/slider_gaps_browser_test.dart |
+| 182 | a new press on a slider ends a drag that missed its release, and takes over | PORTED | ui_sdk_jaspr/test/slider_gaps_browser_test.dart |
+| 203 | a held stepper commits nothing when its number input leaves the page | PORTED | ui_sdk_jaspr/test/number_input_gaps_browser_test.dart |
+| 223 | an area that leaves the page mid-drag commits nothing | PORTED | ui_sdk_jaspr/test/drag_session_gaps_browser_test.dart (SdkArea) |
+| 252 | a slider made read-only mid-drag stops following the pointer, and commits where it was | COVERED | ui_sdk_jaspr/test/slider_browser_test.dart "becoming $lock settles a drag before release" (read-only: commits 60 once, later moves and the release change nothing) |
+| 271 | an area disabled mid-drag stops following the pointer, and commits where it was | PORTED | ui_sdk_jaspr/test/drag_session_gaps_browser_test.dart (SdkArea) |
+| 310 | a second finger on a slider mid-drag leaves the value to the first | PORTED | ui_sdk_jaspr/test/slider_gaps_browser_test.dart |
+| 336 | a held stepper that leaves the page stops for good, and its release commits nothing | PORTED | ui_sdk_jaspr/test/number_input_gaps_browser_test.dart |
+| 364 | a touch press while a mouse drags a slider leaves the drag to the mouse | PORTED | ui_sdk_jaspr/test/slider_gaps_browser_test.dart |
+| 409 | a scrollbar thumb that leaves the page mid-drag leaves the content where the drag took it | PORTED | ui_sdk_jaspr/test/scroll_area_gaps_browser_test.dart |
+| 418 | Escape mid-drag still puts a scrollbar's content back where the drag began | PORTED | ui_sdk_jaspr/test/scroll_area_gaps_browser_test.dart. Jaspr thumb drags now restore the drag-start offset on Escape |
+| 432 | a new press on a scrollbar's thumb after a missed release leaves the content where the drag took it | PORTED | ui_sdk_jaspr/test/scroll_area_gaps_browser_test.dart. A new primary press of the same pointer kind now ends a Jaspr scrollbar drag that missed its release and takes over |
+| 443 | a scrollbar drag the browser cancels leaves the content where the drag took it | PORTED | ui_sdk_jaspr/test/scroll_area_gaps_browser_test.dart |
+| 452 | a slider drag the browser cancels still commits where it got to | PORTED | ui_sdk_jaspr/test/slider_gaps_browser_test.dart |
+| 466 | a new press on a slider that the old drag's commit disabled, like through a fieldset, changes nothing | PORTED | ui_sdk_jaspr/test/slider_gaps_browser_test.dart |
+| 482 | a new press on a stepper that the old hold's commit disabled steps nothing | PORTED | ui_sdk_jaspr/test/number_input_gaps_browser_test.dart. Jaspr `RepeatButtonPointer` now ends and commits a press that missed its release when a new primary press of the same kind arrives |
 | 510 | a swipe startOnMove picks swallows the click its release sends, like any drag | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "a deferred drag can tap, yield to scrolling, or take ownership on movement" (a click after a startOnMove drag is swallowed) |
 | 534 | a drag with a threshold captures the pointer once it starts, so a press that lifts first clicks what was pressed | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "thresholded drag batches samples, flushes on release and guards its click" (a thresholded drag guards its click; a press that lifts before the threshold clicks) |
 
@@ -750,11 +685,11 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 429 | move() commits at once, for a menu item like Move to top | COVERED | ui_sdk_core/test/reorder_test.dart "a grabbed group skips disabled members, moves together and commits once" (move() true with reason imperative, repeated move false) |
 | 445 | a drag past the threshold picks the item up, reorders by the items' middles, and drops in one change | COVERED | ui_sdk_jaspr/test/reorder_browser_test.dart "a pointer drag reorders real rows and clears its preview or translation (preview=$preview)" |
 | 471 | the dragged element gets --drag-x and --drag-y that keep it under the pointer, cleared on drop | COVERED | ui_sdk_jaspr/test/reorder_browser_test.dart "a pointer drag reorders real rows and clears its preview or translation" checks --drag-y is set during the drag and cleared on drop; the exact 10px/5px residual offsets are not asserted |
-| 487 | a press that doesn't move is a click, and changes nothing | GAP-RENDERER | No browser test presses and releases a reorder item without moving and asserts no change. |
+| 487 | a press that doesn't move is a click, and changes nothing | PORTED | ui_sdk_jaspr/test/reorder_gaps_browser_test.dart |
 | 501 | a press something else already handled, like a toggle inside the item, doesn't start a drag | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "one session rejects secondary presses and cancels a stale primary drag once" (a defaultPrevented pointerdown is refused) |
 | 525 | Escape during a drag puts the item back | COVERED | ui_sdk_jaspr/test/reorder_browser_test.dart "a pointer drag reorders real rows and clears its preview or translation" (Escape during a second drag clears the draft without a change) |
-| 550 | pointercancel, like the browser taking over for a scroll, puts the item back | GAP-RENDERER | bindDrag reports pointercancel as canceled (ui_sdk_jaspr/test/drag_pointer_browser_test.dart "refusal and manual cleanup..."), but no browser test checks that a reorder list restores its order on pointercancel. |
-| 566 | destroying the list mid-drag stops following the pointer | GAP-RENDERER | No browser test unmounts SdkReorderList mid-drag and checks that document listeners are removed. |
+| 550 | pointercancel, like the browser taking over for a scroll, puts the item back | PORTED | ui_sdk_jaspr/test/reorder_gaps_browser_test.dart |
+| 566 | destroying the list mid-drag stops following the pointer | PORTED | ui_sdk_jaspr/test/reorder_gaps_browser_test.dart (after the unmount, a document move, Escape and release are no longer handled) |
 | 589 | dropIndex counts the middles the pointer has passed, backwards right to left | PORTED | test/upstream/reorder_test.dart |
 | 595 | movedTo returns the same array when the item is already there | PORTED | test/upstream/reorder_test.dart |
 | 601 | movedTo moves several keys as one block in list order | PORTED | test/upstream/reorder_test.dart |
@@ -769,10 +704,10 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 781 | reports nothing before the threshold, then starts once and moves once per frame | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "thresholded drag batches samples, flushes on release and guards its click" |
 | 808 | a press canceled before the threshold ends once, as canceled | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "refusal and manual cleanup discard samples while a missed mouse release flushes them" (pointercancel ends once as canceled; a following pointerup is not sent) |
 | 820 | a drag canceled with Escape swallows the click its release sends | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "Escape waits for the threshold, cancels and preserves the next independent click" |
-| 856 | another pointer's release doesn't disarm the click guard of a drag canceled with Escape | GAP-RENDERER | No browser test releases a second pointer between an Escape cancel and the dragged pointer's release. |
-| 888 | a release that sends no click after Escape, like a finger lifting, leaves the next click alone | GAP-RENDERER | No browser test checks that, after Escape and a release that sends no click, the next click passes without a new press. |
-| 918 | Escape ends the drag for good | GAP-RENDERER | "Escape waits for the threshold..." checks the cancel but not that later moves and the release report nothing more. |
-| 943 | Escape's click guard prevents the dragged pointer's click and lets another pointer's click through | GAP-RENDERER | The per-pointer click guard is checked only for a normal release ("thresholded drag ... guards its click"), not after an Escape cancel. |
+| 856 | another pointer's release doesn't disarm the click guard of a drag canceled with Escape | PORTED | ui_sdk_jaspr/test/drag_pointer_gaps_browser_test.dart (`bindDrag`) |
+| 888 | a release that sends no click after Escape, like a finger lifting, leaves the next click alone | PORTED | ui_sdk_jaspr/test/drag_pointer_gaps_browser_test.dart (`bindDrag`) |
+| 918 | Escape ends the drag for good | PORTED | ui_sdk_jaspr/test/drag_pointer_gaps_browser_test.dart (`bindDrag`) |
+| 943 | Escape's click guard prevents the dragged pointer's click and lets another pointer's click through | PORTED | ui_sdk_jaspr/test/drag_pointer_gaps_browser_test.dart (`bindDrag`) |
 | 984 | onStart returning false stops following the pointer | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "refusal and manual cleanup discard samples while a missed mouse release flushes them" (onStart false: no moves, no end) |
 | 1000 | a new pen press ends the drag that missed its release, without committing it, and picks up the pressed item | COVERED | ui_sdk_jaspr/test/drag_pointer_browser_test.dart "one session rejects secondary presses and cancels a stale primary drag once" covers the session; the reorder list's pick-up of the newly pressed item is not asserted in a browser test |
 | 1040 | an item the owner removes mid-drag stays removed when the drag drops | PORTED | test/upstream/reorder_test.dart |
@@ -795,21 +730,21 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 123 | Escape cancels the press without reaching anything around it | COVERED | ui_sdk_jaspr/test/hold_browser_test.dart "keyboard hold owns repeats, cancellation, and short-key activation" (Escape returns false, so it doesn't reach anything around it) |
 | 136 | a press canceled with Escape doesn't click when it's released, held or not | COVERED | ui_sdk_jaspr/test/hold_browser_test.dart "pointer holds keep clicks for short taps and suppress them after a hold or cancellation"; ui_sdk_flutter/test/hold_test.dart "keyboard activation waits for release and Escape consumes the remaining press" |
 | 155 | a press that moved past the tolerance doesn't click when it's released | COVERED | ui_sdk_jaspr/test/hold_browser_test.dart "pointer holds keep clicks for short taps and suppress them after a hold or cancellation" (pen moved past the tolerance: cancelled, click suppressed) |
-| 170 | a pointer press is canceled when the element loses focus | GAP-RENDERER | Jaspr ends a pointer press on blur (ui_sdk_jaspr/lib/src/hold.dart:194), but the browser test only blurs during a key press. |
+| 170 | a pointer press is canceled when the element loses focus | PORTED | ui_sdk_jaspr/test/hold_gaps_browser_test.dart |
 | 182 | a key press is canceled when the window loses focus | COVERED | ui_sdk_jaspr/test/hold_browser_test.dart "keyboard hold owns repeats, cancellation, and short-key activation" (blur during a key hold ends it as cancelled) |
 | 194 | a Space press canceled with Escape keeps its keyup from clicking | COVERED | ui_sdk_jaspr/test/hold_browser_test.dart "keyboard hold owns repeats, cancellation, and short-key activation" (Escape, then Space repeat and keyup return false) |
 | 205 | an Enter press canceled with Escape keeps the key's repeats from clicking | COVERED | ui_sdk_jaspr/test/hold_browser_test.dart "keyboard hold owns repeats, cancellation, and short-key activation" |
 | 220 | an onHold that unbinds or moves focus mid-repeat stops the repeats | COVERED | core test/hold_test.dart "a hold can unbind or replace itself inside a callback" |
-| 239 | a keydown another handler prevented doesn't start a press | GAP-RENDERER | Jaspr skips a keydown whose defaultPrevented is set (ui_sdk_jaspr/lib/src/hold.dart:166), but no browser test sends one. |
+| 239 | a keydown another handler prevented doesn't start a press | PORTED | ui_sdk_jaspr/test/hold_gaps_browser_test.dart |
 | 250 | ignores a press onPress turns down | PORTED | test/upstream/hold_test.dart |
 | 258 | ignores another mouse button and a second finger | PORTED | test/upstream/hold_test.dart |
-| 268 | a mouse released outside the window ends the press | GAP-RENDERER | Jaspr ends a mouse press whose pointermove reports buttons 0 (ui_sdk_jaspr/lib/src/hold.dart:123), but no browser test releases a mouse outside the window. |
+| 268 | a mouse released outside the window ends the press | PORTED | ui_sdk_jaspr/test/hold_gaps_browser_test.dart |
 | 279 | Space held holds, and its release doesn't click | COVERED | ui_sdk_jaspr/test/hold_browser_test.dart "keyboard hold owns repeats, cancellation, and short-key activation" (a held key ends held, and its keyup returns false) |
 | 294 | a short press of Enter clicks once, however often the key repeats | COVERED | ui_sdk_jaspr/test/hold_browser_test.dart "keyboard hold owns repeats, cancellation, and short-key activation" (repeats return true; one press) |
-| 303 | leaves keys alone when keys is empty | GAP-RENDERER | Jaspr takes a `keys` list (ui_sdk_jaspr/lib/src/hold.dart:16), but no test passes an empty one. |
+| 303 | leaves keys alone when keys is empty | PORTED | ui_sdk_jaspr/test/hold_gaps_browser_test.dart |
 | 312 | a disabled element can't be pressed, and stops repeating once disabled | PORTED | test/upstream/hold_test.dart |
 | 325 | marks the press and the hold for CSS, with the delay as a variable | COVERED | ui_sdk_jaspr/test/hold_browser_test.dart "pointer holds keep clicks for short taps and suppress them after a hold or cancellation" (data-holding, data-held and --hold-delay set and removed) |
-| 338 | keeps a long press from opening the browser's context menu | GAP-RENDERER | Jaspr prevents contextmenu during a touch press (ui_sdk_jaspr/lib/src/hold.dart:148), but no browser test checks it. |
+| 338 | keeps a long press from opening the browser's context menu | PORTED | ui_sdk_jaspr/test/hold_gaps_browser_test.dart |
 | 349 | cleanup stops a press under way without calling onEnd | PORTED | test/upstream/hold_test.dart |
 
 ### gesture/curves.test.ts
@@ -948,8 +883,8 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
-| 30 | a slider's control listens for clicks | GAP-RENDERER | WebKit tap retargeting: Jaspr's slider control has pointer listeners but no click listener, and no browser test checks it (slider family). |
-| 41 | a color picker's area and channel slider listen for clicks | GAP-RENDERER | As 30, for the color picker's area and channel slider (color family). |
+| 30 | a slider's control listens for clicks | PORTED | ui_sdk_jaspr/test/tap_target_gaps_browser_test.dart. The SdkSlider control now listens for clicks |
+| 41 | a color picker's area and channel slider listen for clicks | PORTED | ui_sdk_jaspr/test/tap_target_gaps_browser_test.dart. The SdkColorPicker area and SdkArea now listen for clicks; the picker's channel sliders are native range inputs, which WebKit already treats as clickable |
 
 ### repeat.test.ts
 
@@ -962,13 +897,13 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 101 | repeats wait while the pointer is off the element, and go on when it's back | PORTED | test/upstream/repeat_test.dart |
 | 114 | the click after a pointer press doesn't step again | COVERED | ui_sdk_jaspr/test/repeat_browser_test.dart "mouse steps immediately, pauses outside, and reports a single release count" (the click after pointerup doesn't step) |
 | 122 | a click with no press behind it steps once and ends | COVERED | ui_sdk_jaspr/test/repeat_browser_test.dart "mouse steps immediately, pauses outside, and reports a single release count" (el.click() with no press steps once and ends with input click) |
-| 135 | a click another listener prevented doesn't step | GAP-RENDERER | Jaspr's repeat adapter skips a click whose defaultPrevented is set, but no browser test sends one. |
+| 135 | a click another listener prevented doesn't step | PORTED | ui_sdk_jaspr/test/repeat_gaps_browser_test.dart |
 | 144 | a tap steps once on release, and a finger that scrolls never steps | PORTED | test/upstream/repeat_test.dart |
 | 158 | a held finger steps once held, then repeats, and its release doesn't step again | PORTED | test/upstream/repeat_test.dart |
 | 166 | a tap released off the element doesn't step | PORTED | test/upstream/repeat_test.dart |
 | 178 | a key press steps once on keydown, however often the key repeats | COVERED | ui_sdk_jaspr/test/repeat_browser_test.dart "a refused keyboard press suppresses its native click, accepted keys step once" (Enter steps once; repeats and keyup don't step) |
-| 190 | a held key repeats like a pointer, and stops on keyup | GAP-RENDERER | Jaspr repeats a held key through the shared RepeatPress timer, but no browser test holds a key past the delay. |
-| 200 | with keys empty, the browser's click steps once per key press | GAP-RENDERER | Jaspr's repeat adapter takes a keys list, but no browser test passes an empty one. |
+| 190 | a held key repeats like a pointer, and stops on keyup | PORTED | ui_sdk_jaspr/test/repeat_gaps_browser_test.dart |
+| 200 | with keys empty, the browser's click steps once per key press | PORTED | ui_sdk_jaspr/test/repeat_gaps_browser_test.dart |
 | 210 | stops repeating when onStep returns false | PORTED | test/upstream/repeat_test.dart |
 | 221 | a press onPress turns down doesn't step, and neither does its click | COVERED | ui_sdk_jaspr/test/repeat_browser_test.dart "a refused keyboard press suppresses its native click, accepted keys step once" (a refused keyboard press doesn't step, and its clicks don't either) |
 | 230 | a first step that moves focus ends the press, for a pointer and a key | COVERED | ui_sdk_jaspr/test/repeat_browser_test.dart "a refused keyboard press suppresses its native click, accepted keys step once" (a first step that blurs ends the press with a blur event) |

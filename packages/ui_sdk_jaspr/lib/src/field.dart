@@ -1,9 +1,16 @@
+import 'dart:async';
+
+import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:jaspr/dom.dart' as dom;
 import 'package:jaspr/jaspr.dart';
+
 import 'text_input.dart';
+
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+import 'announce.dart';
+import 'component_validity.dart';
 import 'label.dart';
 export 'label.dart';
 
@@ -110,11 +117,99 @@ class _FieldState extends State<SdkField> {
       });
   }
 
-  void reveal(String text) => setState(() {
-    flags = validity();
-    revealed = true;
-    message = text;
-  });
+  void reveal(String text) {
+    hush();
+    setState(() {
+      flags = validity();
+      revealed = true;
+      message = text;
+    });
+  }
+
+  final root = GlobalNodeKey<web.HTMLElement>();
+
+  // Errors in the first render, or revealed by a submit, aren't announced:
+  // the page loading or focus moving to the invalid control reads them.
+  bool quiet = true;
+  Timer? quietTimer;
+  void hush() {
+    quiet = true;
+    quietTimer?.cancel();
+    quietTimer = Timer(Duration.zero, () => quiet = false);
+  }
+
+  // Each shown error element and the text last read from it.
+  final watched = <String, _ErrorWatch>{};
+  void Function()? stopValidity;
+
+  // Screen readers don't read an error that appears or changes while the
+  // person stays where they are, so its text goes to the shared announcer.
+  void watchErrors(Iterable<String> ids) {
+    if (!mounted) return;
+    final shown = ids.toSet();
+    watched.removeWhere((id, watch) {
+      if (shown.contains(id)) return false;
+      watch.timer?.cancel();
+      return true;
+    });
+    for (final id in shown) {
+      final el = web.document.getElementById(id);
+      if (el == null) continue;
+      final watch = watched[id] ??= _ErrorWatch(silent: quiet);
+      String textOf() =>
+          (el.textContent ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+      void say() {
+        final text = textOf();
+        if (text.isEmpty || text == watch.said) return;
+        watch.said = text;
+        if (!watch.silent && el.isConnected) {
+          announce(text, document: el.ownerDocument);
+        }
+      }
+
+      if (watch.timer == null) {
+        // A framework may fill the text after the error renders.
+        watch.timer = Timer(Duration.zero, () {
+          if (watch.silent) watch.said = textOf();
+          watch.silent = false;
+          say();
+        });
+      } else {
+        say();
+      }
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) {
+      hush();
+      // A component's own check, like a date picker's text that isn't a
+      // date, changes its control's validity without an event.
+      stopValidity = onValidityChange((control) {
+        final field = root.currentNode;
+        if (!mounted ||
+            !(control.id == component.id ||
+                field != null && field.contains(control)))
+          return;
+        update(
+          control.isA<web.HTMLInputElement>()
+              ? (control as web.HTMLInputElement).validationMessage
+              : message,
+        );
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    stopValidity?.call();
+    quietTimer?.cancel();
+    for (final watch in watched.values) watch.timer?.cancel();
+    super.dispose();
+  }
+
   @override
   Component build(BuildContext context) {
     final f = component,
@@ -141,7 +236,15 @@ class _FieldState extends State<SdkField> {
       if (showDefault) '$id-error',
       ...errors.map((e) => e.id),
     }.join(' ');
+    if (kIsWeb) {
+      final errorIds = [
+        if (showDefault) '$id-error',
+        ...errors.map((e) => e.id),
+      ];
+      context.binding.addPostFrameCallback(() => watchErrors(errorIds));
+    }
     return dom.div(
+      key: root,
       attributes: {
         'data-field': '',
         if (focused) 'data-focused': '',
@@ -236,4 +339,11 @@ class SdkFieldSet extends StatelessComponent {
       ...children,
     ],
   );
+}
+
+class _ErrorWatch {
+  _ErrorWatch({required this.silent});
+  bool silent;
+  String said = '';
+  Timer? timer;
 }

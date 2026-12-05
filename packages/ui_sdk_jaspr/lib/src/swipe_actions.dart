@@ -1,4 +1,6 @@
+import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -94,12 +96,7 @@ class _SwipeRowState<K extends Object> extends State<SdkSwipeRow<K>> {
   late final drag = DomDragSession(
     thresholded: true,
     move: (e) =>
-        active?.move(
-          e.viewportX,
-          e.viewportY,
-          e.timeStamp.toDouble(),
-        ) ??
-        false,
+        active?.move(e.viewportX, e.viewportY, e.timeStamp.toDouble()) ?? false,
     end: end,
   );
   void end(bool cancelled) {
@@ -243,6 +240,8 @@ class _SwipeRowState<K extends Object> extends State<SdkSwipeRow<K>> {
         });
       },
       'keydown': (event) {
+        // A keydown with no key, like the one autofill sends, isn't a key.
+        if (!isKeyEvent(event)) return;
         final e = event as web.KeyboardEvent;
         if (e.defaultPrevented ||
             e.ctrlKey ||

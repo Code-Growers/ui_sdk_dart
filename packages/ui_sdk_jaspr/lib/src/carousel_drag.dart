@@ -75,7 +75,7 @@ class _CarouselDrag {
       _begin();
       web.document.getSelection()?.removeAllRanges();
       try {
-        v.setPointerCapture(e.pointerId);
+        capturePointer(v, e.pointerId);
       } catch (_) {
         // Synthetic events do not own an active pointer.
       }

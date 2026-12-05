@@ -61,3 +61,23 @@ spatialMove<P, E extends Object>({
         (key: item.key, rect: rect(item.element, item.key)),
   ], direction);
 };
+
+/// The scroll offset along one axis that brings a span starting at [start]
+/// with length [size] into a [viewport] scrolled to [scroll], or [scroll]
+/// itself when the span already shows. The span stays [before] and [after]
+/// clear of the edges, like scroll-padding, and the offset never goes below 0.
+double scrollToShow(
+  double scroll,
+  double viewport,
+  double start,
+  double size, {
+  double before = 0,
+  double after = 0,
+}) {
+  if (start - before < scroll)
+    return (start - before).clamp(0, double.infinity);
+  if (start + size + after > scroll + viewport) {
+    return (start + size + after - viewport).clamp(0, double.infinity);
+  }
+  return scroll;
+}

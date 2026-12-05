@@ -7,6 +7,9 @@ typedef BoundDomPart = ({
 });
 final _elementReaders = Expando<List<BoundDomPart> Function(String)>();
 
+/// Each bound checkbox's root, so its group can order them as on the page.
+final _checkRoots = Expando<web.Element? Function()>();
+
 /// Returns the connected elements of one slot in document order. The returned
 /// keys and props belong to this primitive, including parts rendered in portals.
 List<BoundDomPart> elements<O, S>(
@@ -134,6 +137,8 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     }
 
     api.bindFocusHandler(() => elements(owner, 'root').firstOrNull?.el.focus());
+    _checkRoots[api] = () =>
+        owner.mounted ? elements(owner, 'root').firstOrNull?.el : null;
     api.bindPressHandler(() {
       native();
       final el = input();
@@ -353,6 +358,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
 
     // The shortcut moves focus into the region and back out.
     final shortcut = ((web.KeyboardEvent e) {
+      if (!isKeyEvent(e)) return;
       final keys = api.options.shortcut, root = region();
       if (e.defaultPrevented ||
           keys == null ||
@@ -750,6 +756,8 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
         }
       },
       'keydown': (event) {
+        // A keydown with no key, like the one autofill sends, isn't a key.
+        if (!isKeyEvent(event)) return;
         final e = event as web.KeyboardEvent;
         final input = control();
         if (input == null ||
@@ -1018,7 +1026,55 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     for (final type in types) {
       web.document.addEventListener(type, listener, true.toJS);
     }
+    // Without a control part, like a plain input, the field finds its control
+    // and gives it the field's name. The element the field named and the name
+    // it gave follow the field's own; another element with that name chose it
+    // itself.
+    ({web.Element el, String? name})? gave;
+    web.Element? watchedRoot;
+    void name() {
+      if (!owner.mounted || elements(owner, 'control').isNotEmpty) return;
+      final root = elements(owner, 'root').firstOrNull?.el;
+      final named = root?.querySelector('input, select, textarea');
+      if (named == null) return;
+      final own = named.getAttribute('name');
+      if (own != null && (gave?.el != named || own != gave!.name)) return;
+      final next = api.options.name;
+      if (next != null && next.isNotEmpty) {
+        if (own != next) named.setAttribute('name', next);
+      } else if (own != null) {
+        named.removeAttribute('name');
+      }
+      gave = (el: named, name: next);
+    }
+
+    final controls = web.MutationObserver(
+      ((JSArray<web.MutationRecord> _, web.MutationObserver _) => name()).toJS,
+    );
+    void watchControl() {
+      if (!owner.mounted) return;
+      final root = elements(owner, 'root').firstOrNull?.el;
+      if (root != watchedRoot) {
+        controls.disconnect();
+        watchedRoot = root;
+        if (root != null) {
+          controls.observe(
+            root,
+            web.MutationObserverInit(childList: true, subtree: true),
+          );
+        }
+      }
+      name();
+    }
+
+    void controlChanged() => context.binding.addPostFrameCallback(watchControl);
+    owner.addListener(controlChanged);
+    final stopOptions = owner.onOptions((_) => controlChanged());
+    controlChanged();
     owner.onDispose(() {
+      owner.removeListener(controlChanged);
+      stopOptions();
+      controls.disconnect();
       for (final type in types) {
         web.document.removeEventListener(type, listener, true.toJS);
       }
@@ -1039,11 +1095,16 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       _ => null,
     };
     MeasuredTextarea? sizing;
+    web.HTMLElement? bound;
 
     // A textarea keeps its edited value when its text content changes.
     void native() {
       if (!owner.mounted) return;
       final el = control();
+      if (el != null && el != bound) {
+        bound = el;
+        readBackDefault(el, api.controller);
+      }
       if (el != null && el.isA<web.HTMLTextAreaElement>()) {
         final area = el as web.HTMLTextAreaElement;
         if (area.value != api.value) area.value = api.value;
@@ -1320,6 +1381,13 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     void changed() => context.binding.addPostFrameCallback(native);
     owner.addListener(changed);
     changed();
+    // Focus goes to the first enabled checkbox on the page, whatever order
+    // the checkboxes joined in.
+    api.bindMemberOrder((a, b) {
+      final first = _checkRoots[a]?.call(), second = _checkRoots[b]?.call();
+      if (first == null || second == null || first == second) return 0;
+      return (first.compareDocumentPosition(second) & 4) != 0 ? -1 : 1;
+    });
 
     final reset = ((web.Event e) {
       final group = elements(owner, 'group').firstOrNull?.el;

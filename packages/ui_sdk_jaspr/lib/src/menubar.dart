@@ -1,3 +1,5 @@
+import 'input_event.dart' show isKeyEvent;
+
 import 'package:universal_web/js_interop.dart';
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -122,6 +124,9 @@ class _MenubarState extends State<SdkMenubar> {
           'role': 'menubar',
           'aria-label': component.label,
           'aria-orientation': c.vertical ? 'vertical' : 'horizontal',
+          'data-orientation': c.vertical ? 'vertical' : 'horizontal',
+          if (c.disabled) 'data-disabled': '',
+          if (c.open != null) 'data-open': '',
           'data-slot': 'menubar-root',
         },
         events: {
@@ -129,6 +134,8 @@ class _MenubarState extends State<SdkMenubar> {
           'pointerout': (event) => track(event, leaving: true),
           'pointermove': (event) => track(event, moving: true),
           'keydown': (event) {
+            // A keydown with no key, like the one autofill sends, isn't a key.
+            if (!isKeyEvent(event)) return;
             final e = event as web.KeyboardEvent,
                 rtl =
                     web.window
@@ -168,7 +175,8 @@ class _MenubarState extends State<SdkMenubar> {
                 events: {
                   'focusout': (_) => c.releasePointer(e.id),
                   'keydown': (event) {
-                    if ((event as web.KeyboardEvent).key == 'Escape')
+                    if (isKeyEvent(event) &&
+                        (event as web.KeyboardEvent).key == 'Escape')
                       c.releasePointer(e.id);
                   },
                 },
@@ -176,6 +184,7 @@ class _MenubarState extends State<SdkMenubar> {
                   'role': 'menuitem',
                   'aria-haspopup': 'menu',
                   'aria-disabled': 'true',
+                  'data-disabled': '',
                   if (e.shortcut case final keys? when keys.isNotEmpty)
                     'aria-keyshortcuts': ariaKeyshortcuts(
                       keys,

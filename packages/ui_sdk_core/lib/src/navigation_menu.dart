@@ -220,7 +220,14 @@ class NavigationMenuController with ControllerNotifications {
       );
   }
 
-  bool key(String id, String key, {bool rtl = false}) {
+  /// Handles [key] pressed on the item or link [id]. Arrows step over
+  /// top-level items for which [hidden] is true, like ones the page hides.
+  bool key(
+    String id,
+    String key, {
+    bool rtl = false,
+    bool Function(String id)? hidden,
+  }) {
     final end = rtl ? 'ArrowLeft' : 'ArrowRight',
         start = rtl ? 'ArrowRight' : 'ArrowLeft',
         top = item(id) != null;
@@ -247,7 +254,14 @@ class NavigationMenuController with ControllerNotifications {
       return true;
     }
     final ids = top
-        ? items.where((i) => !i.disabled).map((i) => i.id).toList()
+        ? items
+              .where(
+                (i) =>
+                    !i.disabled &&
+                    (i.id == id || !(hidden?.call(i.id) ?? false)),
+              )
+              .map((i) => i.id)
+              .toList()
         : item(value)?.links.map((l) => l.id).toList() ?? [];
     final at = ids.indexOf(id);
     if (at < 0) return false;

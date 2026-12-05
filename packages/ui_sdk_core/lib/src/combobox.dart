@@ -869,6 +869,17 @@ class ComboboxController extends SuggestionsController {
     return [for (final key in selected) lookup[key]!];
   }
 
+  String? _valueLocale;
+
+  /// The page language a renderer read once a part bound. The value's labels
+  /// join in English, like the server's, until then, and in it after.
+  String? get valueLocale => _valueLocale;
+  void setValueLocale(String? locale) {
+    if (_valueLocale == locale) return;
+    _valueLocale = locale;
+    notifyListeners();
+  }
+
   ComboboxValue describeValue({
     int? maxLabels,
     String Function(int remaining)? getMoreLabel,
@@ -886,7 +897,7 @@ class ComboboxController extends SuggestionsController {
         maxLabels: maxLabels,
         getMoreLabel: getMoreLabel,
         formatList: formatList,
-        locale: locale,
+        locale: locale ?? _valueLocale,
       ),
     );
   }

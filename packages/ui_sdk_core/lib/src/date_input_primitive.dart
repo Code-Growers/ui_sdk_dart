@@ -179,6 +179,19 @@ class DateInputApi {
   /// Lets a renderer move focus between segments.
   void bindFocusHandler(void Function(DatePart part) focus) => _focus = focus;
 
+  String? _pageLocale;
+
+  /// The page's language, which orders and names the segments of an input
+  /// without its own [SdkDateInputOptions.locale]. A renderer passes it once
+  /// the input is in the page.
+  void inheritLocale(String? locale) {
+    if (!_context.mounted || locale == null || locale == _pageLocale) return;
+    _pageLocale = locale;
+    if (options.controller != null || options.locale != null) return;
+    _use(_build(keep: true), owned: true);
+    _context.notifyListeners();
+  }
+
   bool setValue(String? value) =>
       _context.mounted && !disabled && _controller.setValue(value);
 
@@ -196,7 +209,7 @@ class DateInputApi {
         ? TimeInputController(
             initial: initial,
             controlled: o.value != null,
-            locale: o.locale,
+            locale: o.locale ?? _pageLocale,
             hourCycle: o.hourCycle,
             precision: o.precision,
             min: o.min,
@@ -209,7 +222,7 @@ class DateInputApi {
         : DateInputController(
             initial: initial,
             controlled: o.value != null,
-            locale: o.locale,
+            locale: o.locale ?? _pageLocale,
             hourCycle: o.hourCycle,
             precision: o.precision,
             min: o.min,

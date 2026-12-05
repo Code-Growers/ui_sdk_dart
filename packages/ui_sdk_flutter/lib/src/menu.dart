@@ -531,7 +531,11 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
       if (!c.enter(c.active ?? '')) return KeyEventResult.ignored;
     } else if (k ==
         (rtl ? LogicalKeyboardKey.arrowRight : LogicalKeyboardKey.arrowLeft)) {
-      if (!c.back()) return KeyEventResult.ignored;
+      if (!c.back()) {
+        // In a vertical menubar, the arrow back toward the bar closes the menu.
+        if (!widget.verticalBar) return KeyEventResult.ignored;
+        c.setOpen(false, reason: MenuReason.escape);
+      }
     } else if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space) {
       if (k != LogicalKeyboardKey.space || !c.type(' '))
         c.choose(null, activationInput(event));

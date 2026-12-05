@@ -44,6 +44,7 @@ import 'src/primitive.dart';
 export 'src/virtual_list.dart';
 export 'src/matched_text.dart';
 export 'src/shortcuts.dart' show SdkShortcutHost, SdkShortcutKeys;
+export 'src/env.dart';
 export "src/toggle_group.dart";
 export "src/image_cropper.dart";
 export "src/crop_image.dart";

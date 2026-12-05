@@ -1,10 +1,25 @@
 import 'package:jaspr/jaspr.dart';
+import 'package:ui_sdk_core/ui_sdk_core.dart'
+    show FieldOutsideSlot, fieldOutsideAttrs;
 import 'package:universal_web/web.dart' as web;
 
 import 'part_styles.dart';
 
 /// Renders a primitive part during SSR and binds its element after mounting.
 /// [bind] may return a cleanup for observers, event listeners or measurements.
+/// Marks a field part rendered outside any field, so the [SdkDomPart] of
+/// that slot writes upstream's plain `data-slot="field-<slot>"`.
+class FieldOutsideScope extends InheritedComponent {
+  const FieldOutsideScope({required this.slot, required super.child});
+  final FieldOutsideSlot slot;
+
+  static FieldOutsideSlot? of(BuildContext context) =>
+      context.dependOnInheritedComponentOfExactType<FieldOutsideScope>()?.slot;
+
+  @override
+  bool updateShouldNotify(FieldOutsideScope old) => old.slot != slot;
+}
+
 class SdkDomPart extends StatefulComponent {
   const SdkDomPart({
     super.key,
@@ -81,6 +96,9 @@ class _DomPartState extends State<SdkDomPart> {
       attributes: {
         ...component.attributes,
         'data-slot': component.dataSlot ?? component.slot,
+        if (FieldOutsideScope.of(context) case final outside?
+            when outside.name == component.slot)
+          ...fieldOutsideAttrs(outside),
       },
       events: component.events,
       children: component.children,

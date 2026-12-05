@@ -97,6 +97,38 @@ bool? _visible(Object? visible, Object? match) => switch ((visible, match)) {
   _ => null,
 };
 
+/// What a field part rendered outside a field shows: no field disables,
+/// requires or invalidates it.
+const FieldOutsideState fieldOutsideState = (
+  disabled: false,
+  required: false,
+  focused: false,
+  invalid: false,
+  valid: false,
+  message: '',
+);
+typedef FieldOutsideState = ({
+  bool disabled,
+  bool required,
+  bool focused,
+  bool invalid,
+  bool valid,
+  String message,
+});
+
+/// The slots a field part outside a field renders as.
+enum FieldOutsideSlot { label, description, error, control }
+
+/// A field part outside a field writes only its slot, so styles that select
+/// a part still match it.
+Map<String, String> fieldOutsideAttrs(FieldOutsideSlot slot) => {
+  'data-slot': 'field-${slot.name}',
+};
+
+/// No validation decides an error outside a field, so only forcing it
+/// visible shows it.
+bool fieldOutsideErrorShown(FieldPartProps props) => props.visible == true;
+
 class FieldApi {
   FieldApi._(this._context) : _external = _context.options.invalid != null {
     // Passing `invalid`, or no longer passing it, starts the control's own

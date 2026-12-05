@@ -480,6 +480,38 @@ class SdkPrimitivePart extends StatefulComponent {
 }
 
 class _PrimitivePartState extends State<SdkPrimitivePart> {
+  // A field part outside any field is plain: no field disables, requires or
+  // invalidates it, and an error shows only when its `match` is true (or
+  // `visible` forces it), as upstream's adapters render it.
+  Component _fieldOutside(FieldOutsideSlot slot) {
+    final given = {...component.attributes, ...component.properties};
+    final match = given['match'];
+    final visible = given['visible'];
+    final shown = fieldOutsideErrorShown(
+      FieldPartProps(
+        visible: visible is bool
+            ? visible
+            : match == true || match == '' || match == 'true',
+      ),
+    );
+    if (slot == FieldOutsideSlot.error && !shown)
+      return const Component.empty();
+    final state = fieldOutsideState;
+    return FieldOutsideScope(
+      slot: slot,
+      child: component.builder({
+        'disabled': state.disabled,
+        'required': state.required,
+        'focused': state.focused,
+        'invalid': state.invalid,
+        'valid': state.valid,
+        'message': state.message,
+        if (slot == FieldOutsideSlot.error) 'visible': shown,
+        'outside': true,
+      }),
+    );
+  }
+
   PrimitivePartProps? renderedProps;
   MountedPrimitivePart? mountedPart;
   MountedPrimitivePart Function(String)? owner;
@@ -492,8 +524,13 @@ class _PrimitivePartState extends State<SdkPrimitivePart> {
   @override
   Component build(BuildContext context) {
     final scope = context.dependOnInheritedComponentOfExactType<_SchemaScope>();
-    if (scope == null)
+    if (scope == null) {
+      final outside = FieldOutsideSlot.values
+          .where((s) => s.name == component.slot)
+          .firstOrNull;
+      if (outside != null) return _fieldOutside(outside);
       throw StateError('A primitive part requires an SdkPrimitive host.');
+    }
     if (owner != scope.mountPart || mountedPart?.slot != component.slot) {
       mountedPart?.dispose();
       owner = scope.mountPart;

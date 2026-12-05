@@ -336,6 +336,20 @@ typedef PopupParts = ({
   PrimitiveSlot<void, ({String id})> title,
   PrimitiveSlot<void, ({String id})> description,
   PrimitiveSlot<void, ({void Function() press})> close,
+
+  /// Points at the trigger; hidden from assistive technology.
+  PrimitiveSlot<void, PopupArrowState> arrow,
+
+  /// Beneath the popup and shown and hidden with it. A press on it is an
+  /// outside press.
+  PrimitiveSlot<void, PopupBackdropState> backdrop,
+});
+typedef PopupArrowState = ({bool open, bool ariaHidden});
+typedef PopupBackdropState = ({
+  bool open,
+  bool hidden,
+  String role,
+  void Function() press,
 });
 
 /// A popup's behavior from its [preset]: opening, closing, modality,
@@ -669,6 +683,15 @@ popupPrimitive(String name, PopupPreset preset) => PrimitiveDefinition(
     description: PrimitiveSlot((_) => (id: '${api.id}-description')),
     close: PrimitiveSlot(
       (_) => (press: () => api.close(reason: PopupReason.closePress)),
+    ),
+    arrow: PrimitiveSlot((_) => (open: api.isOpen, ariaHidden: true)),
+    backdrop: PrimitiveSlot(
+      (_) => (
+        open: api.isOpen,
+        hidden: !api.isOpen,
+        role: 'presentation',
+        press: api._content().outsidePress,
+      ),
     ),
   ),
 );

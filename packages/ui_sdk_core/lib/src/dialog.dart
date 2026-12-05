@@ -707,3 +707,16 @@ class _ConfirmDialogController<P> extends DialogController<P, String> {
     super.unmount();
   }
 }
+
+/// Whether a reason dismissed a layer: Escape, an outside press, focus or the
+/// window leaving, Android's back or a swipe. For "Discard changes?":
+/// `if (!change.value && isDismissal(change.reason) && dirty) change.cancel()`.
+bool isDismissal(PopupReason reason) => switch (reason) {
+  PopupReason.escapeKey ||
+  PopupReason.outsidePress ||
+  PopupReason.focusOut ||
+  PopupReason.windowBlur ||
+  PopupReason.back ||
+  PopupReason.swipe => true,
+  _ => false,
+};

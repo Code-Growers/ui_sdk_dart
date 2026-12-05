@@ -1,5 +1,4 @@
 import 'package:test/test.dart';
-import 'package:ui_sdk_core/src/typeahead.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 /// Ports of the pinned upstream typeahead.test.ts cases.

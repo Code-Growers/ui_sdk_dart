@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'attrs.dart' show idPart;
 import 'list_data.dart';
 import 'list_input_step.dart';
 import 'primitive.dart';
@@ -104,16 +105,10 @@ typedef ListboxOptionState = ({
   int? tabIndex,
 });
 
-/// A value made safe inside an id: whitespace and `%` are percent-encoded.
-String _idPart(String value) => value.replaceAllMapped(
-  RegExp(r'[\s%]'),
-  (match) => Uri.encodeComponent(match[0]!),
-);
-
 /// The id of an option's element: an item's from its key, or a built-in
 /// option's, like a select-all option, from its name.
 String listboxOptionId(String id, String key) {
-  if (!key.startsWith('\u0000')) return '$id-option-${_idPart(key)}';
+  if (!key.startsWith('\u0000')) return '$id-option-${idPart(key)}';
   return '$id-${key.substring(1).replaceAll(RegExp(r'[^\w-]'), '-')}';
 }
 

@@ -7,6 +7,7 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 import 'dom_tree.dart';
+import 'env.dart' show isApple;
 import 'input_source.dart';
 
 class SdkShortcutHost extends StatefulComponent {
@@ -128,9 +129,7 @@ bool shortcutAnchorActive(web.Element anchor) {
       (modal == null || composedClosest(anchor, ':modal') == modal);
 }
 
-bool get appleShortcuts =>
-    kIsWeb &&
-    RegExp("Mac|iPod|iPad|iPhone").hasMatch(web.window.navigator.platform);
+bool get appleShortcuts => isApple();
 ShortcutPress shortcutPress(web.KeyboardEvent event) {
   final target = event.composedPath().toDart.firstOrNull ?? event.target;
   final editor =

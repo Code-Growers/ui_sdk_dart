@@ -142,6 +142,8 @@ export "src/slider.dart";
 export "src/slider_primitive.dart";
 export "src/gauge.dart";
 export "src/toggle.dart";
+export "src/attrs.dart";
+export "src/typeahead.dart" show Typeahead, isTypeaheadKey;
 export "src/select.dart" hide buildSelectRows;
 
 enum TabMove { previous, next, first, last }

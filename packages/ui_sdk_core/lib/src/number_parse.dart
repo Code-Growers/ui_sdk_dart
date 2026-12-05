@@ -224,3 +224,14 @@ bool isPartialNumber(
       (allowNegative || !digits.startsWith('-')) &&
       _partial.hasMatch(digits);
 }
+
+/// The numbers in a `"start/end"` string, or null when any part isn't one.
+List<double>? parseRange(String value) {
+  final parts = [
+    for (final part in value.split('/'))
+      part.trim().isEmpty ? null : double.tryParse(part.trim()),
+  ];
+  return parts.every((n) => n != null && n.isFinite)
+      ? parts.cast<double>()
+      : null;
+}

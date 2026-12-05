@@ -334,3 +334,12 @@ class FileInputController<T> with ControllerNotifications {
   bool reset() => replace(_initial, reason: FileInputReason.reset);
   bool clear() => replace([]);
 }
+
+// Files have no natural key, so each gets one the first time it's seen, kept
+// for as long as the file lives.
+final _fileKeys = Expando<String>('file keys');
+var _fileCount = 0;
+
+/// A key for a file that stays the same while the file lives, for lists keyed
+/// by file.
+String fileKey(Object file) => _fileKeys[file] ??= 'file-${++_fileCount}';

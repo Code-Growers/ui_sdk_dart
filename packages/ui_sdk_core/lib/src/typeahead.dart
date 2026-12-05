@@ -56,3 +56,12 @@ class Typeahead {
     return null;
   }
 }
+
+/// Whether a key press types a character a typeahead should search for: one
+/// printable character, without a shortcut modifier.
+bool isTypeaheadKey(
+  String key, {
+  bool ctrl = false,
+  bool meta = false,
+  bool alt = false,
+}) => key.length == 1 && !ctrl && !meta && !alt;

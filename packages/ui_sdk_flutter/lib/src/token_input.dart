@@ -11,6 +11,7 @@ class SdkTokenInput extends StatefulWidget {
     super.key,
     required this.label,
     required this.controller,
+    this.observe = true,
     this.placeholder,
     this.disabled = false,
     this.readOnly = false,
@@ -34,6 +35,10 @@ class SdkTokenInput extends StatefulWidget {
   final FormFieldValidator<List<TokenInputSegment>>? validator;
   final VoidCallback? onSubmit;
   final bool disabled, readOnly, plainText;
+
+  /// Registers the field for agent observation. A typed primitive that hosts
+  /// the field observes it instead.
+  final bool observe;
   final TokenInputController controller;
   final Widget Function(InputToken token)? tokenBuilder;
   final Widget? removeIcon;
@@ -237,7 +242,9 @@ class _Editor extends State<SdkTokenInput> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      widget.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: widget.label,
       locked: () => disabled || widget.readOnly,
     );

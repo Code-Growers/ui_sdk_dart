@@ -12,10 +12,15 @@ class SdkImageCropper extends StatefulWidget {
     required this.label,
     required this.image,
     required this.controller,
+    this.observe = true,
     this.showGrid = true,
   });
   final String label;
   final ImageProvider image;
+
+  /// Registers the cropper for agent observation. A typed primitive that
+  /// hosts the cropper observes it instead.
+  final bool observe;
   final ImageCropperController controller;
   final bool showGrid;
   @override
@@ -264,8 +269,10 @@ class _Cropper extends State<SdkImageCropper> {
   @override
   Widget build(BuildContext context) => ControllerView<Object?>(
     controller: c,
-    bindObservation: (binding, registry) =>
-        c.bindObservation(binding, registry, label: widget.label),
+    bindObservation: widget.observe
+        ? (binding, registry) =>
+              c.bindObservation(binding, registry, label: widget.label)
+        : null,
     builder: () {
       final v = c.value, b = c.imageBox, s = c.selectionBox;
       return Semantics(

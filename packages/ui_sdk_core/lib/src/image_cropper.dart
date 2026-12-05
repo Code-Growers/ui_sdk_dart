@@ -132,12 +132,15 @@ class ImageCropperController with ControllerNotifications {
 
   void startImage(Object source) {
     if (!inferDimensions || source == _source) return;
+    // The first image starts while the cropper already shows loading, so a
+    // renderer may call this while it builds.
+    final visible = _status != CropLoadStatus.loading || dragging;
     _source = source;
     _status = CropLoadStatus.loading;
     _hasCrop = false;
     _original = _start = _accepted = null;
     abandonZoom();
-    notifyListeners();
+    if (visible) notifyListeners();
   }
 
   void failImage(Object source) {
@@ -600,32 +603,6 @@ class ImageCropperController with ControllerNotifications {
     ObservationRegistry? registry, {
     required String label,
   }) {
-    bool write(Object? json) {
-      if (json is! Map) return false;
-      for (final field in ['x', 'y', 'width', 'height']) {
-        final n = json[field];
-        if (n is! num || !n.isFinite) return false;
-      }
-      final angle = json['rotation'] ?? 0,
-          flipX = json['flipX'] ?? false,
-          flipY = json['flipY'] ?? false;
-      if (!const [0, 90, 180, 270].contains(angle) ||
-          flipX is! bool ||
-          flipY is! bool)
-        return false;
-      int pixel(String name) => (json[name] as num).round();
-      final next = _bounded((
-        x: pixel('x'),
-        y: pixel('y'),
-        width: pixel('width'),
-        height: pixel('height'),
-        rotation: (angle as num).toInt(),
-        flipX: flipX,
-        flipY: flipY,
-      ));
-      return crop == next || setCrop(next) && crop == next;
-    }
-
     binding.bind(
       registry,
       this,
@@ -645,36 +622,66 @@ class ImageCropperController with ControllerNotifications {
               'flipX': value.flipX,
               'flipY': value.flipY,
             },
-      write: write,
-      extraActions: () => {
-        'setCrop': (args) => args.length == 1 && write(args.single),
-        'rotate': (args) {
-          if (args.length > 1 ||
-              args.isNotEmpty && !const [1, -1].contains(args.single))
-            return false;
-          final before = crop;
-          return rotate(clockwise: args.isEmpty || args.single == 1) &&
-              before != crop;
-        },
-        'flip': (args) {
-          if (args.length > 1 ||
-              args.isNotEmpty &&
-                  !const ['vertical', 'horizontal'].contains(args.single))
-            return false;
-          final before = crop;
-          return flip(
-                horizontal: args.isEmpty || args.single == 'horizontal',
-              ) &&
-              before != crop;
-        },
-        'setZoom': (args) {
-          if (args.length != 1 || args.single is! num) return false;
-          final before = crop;
-          return setZoom((args.single as num).toDouble()) && before != crop;
-        },
-      },
+      write: writeAgentCrop,
+      extraActions: agentActions,
     );
   }
+
+  /// Applies an agent's crop object: pixel x, y, width and height, with
+  /// optional rotation, flipX and flipY.
+  bool writeAgentCrop(Object? json) {
+    if (json is! Map) return false;
+    for (final field in ['x', 'y', 'width', 'height']) {
+      final n = json[field];
+      if (n is! num || !n.isFinite) return false;
+    }
+    final angle = json['rotation'] ?? 0,
+        flipX = json['flipX'] ?? false,
+        flipY = json['flipY'] ?? false;
+    if (!const [0, 90, 180, 270].contains(angle) ||
+        flipX is! bool ||
+        flipY is! bool)
+      return false;
+    int pixel(String name) => (json[name] as num).round();
+    final next = _bounded((
+      x: pixel('x'),
+      y: pixel('y'),
+      width: pixel('width'),
+      height: pixel('height'),
+      rotation: (angle as num).toInt(),
+      flipX: flipX,
+      flipY: flipY,
+    ));
+    return crop == next || setCrop(next) && crop == next;
+  }
+
+  /// The agent actions of the observed cropper: setCrop, rotate, flip and
+  /// setZoom.
+  Map<String, AgentMethod> agentActions() => {
+    'setCrop': (args) => args.length == 1 && writeAgentCrop(args.single),
+    'rotate': (args) {
+      if (args.length > 1 ||
+          args.isNotEmpty && !const [1, -1].contains(args.single))
+        return false;
+      final before = crop;
+      return rotate(clockwise: args.isEmpty || args.single == 1) &&
+          before != crop;
+    },
+    'flip': (args) {
+      if (args.length > 1 ||
+          args.isNotEmpty &&
+              !const ['vertical', 'horizontal'].contains(args.single))
+        return false;
+      final before = crop;
+      return flip(horizontal: args.isEmpty || args.single == 'horizontal') &&
+          before != crop;
+    },
+    'setZoom': (args) {
+      if (args.length != 1 || args.single is! num) return false;
+      final before = crop;
+      return setZoom((args.single as num).toDouble()) && before != crop;
+    },
+  };
 
   bool reset() => _write(_initial, CropReason.reset);
   void sync(CropValue next) {

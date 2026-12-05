@@ -19,6 +19,7 @@ class SdkFileInput extends StatefulWidget {
   const SdkFileInput({
     super.key,
     required this.controller,
+    this.observe = true,
     required this.label,
     this.pickLabel = 'Choose files',
     this.removeLabel = 'Remove',
@@ -28,6 +29,10 @@ class SdkFileInput extends StatefulWidget {
     this.validator,
     this.requiredMessage = "Choose a file.",
   });
+
+  /// Registers the field for agent observation. A typed primitive that hosts
+  /// the field observes it instead.
+  final bool observe;
   final FileInputController<XFile> controller;
   final String label, pickLabel, removeLabel, requiredMessage;
   final FormFieldSetter<List<SdkFile<XFile>>>? onSaved;
@@ -214,7 +219,9 @@ class _FileState extends State<SdkFileInput> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      widget.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: widget.label,
       locked: () => picking || SdkFieldSet.disabledOf(context),
     );

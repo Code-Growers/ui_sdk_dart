@@ -66,6 +66,7 @@ class SdkFileInput extends StatefulComponent {
   const SdkFileInput({
     super.key,
     required this.controller,
+    this.observe = true,
     required this.id,
     required this.label,
     this.name,
@@ -78,6 +79,10 @@ class SdkFileInput extends StatefulComponent {
     this.removeLabel = 'Remove',
     this.onReadError,
   });
+
+  /// Registers the field for agent observation. A typed primitive that hosts
+  /// the field observes it instead.
+  final bool observe;
   final FileInputController<web.File> controller;
   final String id, label, pickLabel, removeLabel;
   final String? name, form, capture;
@@ -345,7 +350,9 @@ class _FileState extends State<SdkFileInput> {
   Component build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      component.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: component.label,
       locked: () => disabled,
     );

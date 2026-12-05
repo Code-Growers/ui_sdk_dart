@@ -271,6 +271,22 @@ class FileInputController<T> with ControllerNotifications {
     required String label,
     required bool Function() locked,
   }) {
+    binding.bind(
+      registry,
+      this,
+      component: 'file-input',
+      key: 'value',
+      label: label,
+      read: () => value.map((f) => f.relativePath).toList(),
+      write: (_) => false,
+      locked: () => disabled || locked(),
+      extraActions: agentActions,
+    );
+  }
+
+  /// The agent actions of the observed field: open, clear, setValue,
+  /// addFiles and removeFile.
+  Map<String, AgentMethod> agentActions() {
     List<SdkFile<T>>? files(List<Object?> args) {
       if (args.length != 1 || args.single is! List) return null;
       final list = args.single as List;
@@ -283,47 +299,36 @@ class FileInputController<T> with ControllerNotifications {
       return run() && !identical(before, value);
     }
 
-    binding.bind(
-      registry,
-      this,
-      component: 'file-input',
-      key: 'value',
-      label: label,
-      read: () => value.map((f) => f.relativePath).toList(),
-      write: (_) => false,
-      locked: () => disabled || locked(),
-      extraActions: () => {
-        'open': (args) {
-          if (args.isNotEmpty) return false;
-          openPicker();
-          return true;
-        },
-        'clear': (args) => args.isEmpty && applied(clear),
-        'setValue': (args) {
-          final next = files(args);
-          return next != null && applied(() => replace(next));
-        },
-        'addFiles': (args) {
-          final next = files(args);
-          return next != null &&
-              applied(() => receive(next, reason: FileInputReason.imperative));
-        },
-        'removeFile': (args) {
-          if (args.length != 1) return false;
-          final item = args.first;
-          final matches = value.where(
-            (f) => item is SdkFile<T>
-                ? f.handle == item.handle
-                : f.relativePath == item,
-          );
-          return matches.length == 1 &&
-              applied(
-                () =>
-                    remove(matches.single, reason: FileInputReason.imperative),
-              );
-        },
+    return {
+      'open': (args) {
+        if (args.isNotEmpty) return false;
+        openPicker();
+        return true;
       },
-    );
+      'clear': (args) => args.isEmpty && applied(clear),
+      'setValue': (args) {
+        final next = files(args);
+        return next != null && applied(() => replace(next));
+      },
+      'addFiles': (args) {
+        final next = files(args);
+        return next != null &&
+            applied(() => receive(next, reason: FileInputReason.imperative));
+      },
+      'removeFile': (args) {
+        if (args.length != 1) return false;
+        final item = args.first;
+        final matches = value.where(
+          (f) => item is SdkFile<T>
+              ? f.handle == item.handle
+              : f.relativePath == item,
+        );
+        return matches.length == 1 &&
+            applied(
+              () => remove(matches.single, reason: FileInputReason.imperative),
+            );
+      },
+    };
   }
 
   bool reset() => replace(_initial, reason: FileInputReason.reset);

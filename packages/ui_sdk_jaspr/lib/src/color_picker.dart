@@ -15,6 +15,7 @@ class SdkColorPicker extends StatefulComponent {
     required this.id,
     required this.label,
     required this.controller,
+    this.observe = true,
     this.swatches = const [],
     this.sampleColor,
     this.eyeDropperLabel = 'Pick a screen color',
@@ -23,6 +24,10 @@ class SdkColorPicker extends StatefulComponent {
   });
   final String id, label;
   final String? name, form;
+
+  /// Registers the picker for agent observation. A typed primitive that hosts
+  /// the picker observes it instead.
+  final bool observe;
   final ColorPickerController controller;
   final List<String> swatches;
   final String eyeDropperLabel;
@@ -102,7 +107,9 @@ class _Picker extends State<SdkColorPicker> {
   Component build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      component.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: component.label,
     );
     final w = component, color = c.color;

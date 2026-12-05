@@ -15,9 +15,14 @@ class SdkImageCropper extends StatefulComponent {
     required this.label,
     required this.src,
     required this.controller,
+    this.observe = true,
     this.showGrid = true,
   });
   final String id, label, src;
+
+  /// Registers the cropper for agent observation. A typed primitive that
+  /// hosts the cropper observes it instead.
+  final bool observe;
   final ImageCropperController controller;
   final bool showGrid;
   @override
@@ -217,7 +222,9 @@ class _Cropper extends State<SdkImageCropper> {
   Component build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      component.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: component.label,
     );
     final w = component,

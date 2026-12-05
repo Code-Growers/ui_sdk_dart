@@ -504,6 +504,8 @@ class TokenInputController with ControllerNotifications {
     return insert(codec.parse(text), reason: reason);
   }
 
+  /// The value as agents read it: strings and token maps.
+  List<Object?> get agentValue => _agentValue;
   List<Object?> get _agentValue => [
     for (final part in value)
       if (part is InputToken)
@@ -587,32 +589,39 @@ class TokenInputController with ControllerNotifications {
     required String label,
     required bool Function() locked,
   }) {
-    bool write(List parts) {
-      final next = _segments(parts);
-      return next != null && replace(0, length, next);
-    }
-
     binding.bind(
       registry,
       this,
       component: 'token-input',
       key: 'value',
       read: () => _agentValue,
-      write: write,
+      write: writeAgentValue,
       locked: locked,
       label: label,
-      extraActions: () => {
-        'setValue': (args) =>
-            args.length == 1 && args.first is List && write(args.first as List),
-        'insert': _agentInsert,
-        'clear': (args) => args.isEmpty && replace(0, length, []),
-        'removeToken': (args) =>
-            args.length == 1 &&
-            args.first is String &&
-            removeToken(args.first as String),
-      },
+      extraActions: agentActions,
     );
   }
+
+  /// Replaces the value with an agent's parts: strings and token maps.
+  bool writeAgentValue(List parts) {
+    final next = _segments(parts);
+    return next != null && replace(0, length, next);
+  }
+
+  /// The agent actions of the observed field: setValue, insert, clear and
+  /// removeToken.
+  Map<String, AgentMethod> agentActions() => {
+    'setValue': (args) =>
+        args.length == 1 &&
+        args.first is List &&
+        writeAgentValue(args.first as List),
+    'insert': _agentInsert,
+    'clear': (args) => args.isEmpty && replace(0, length, []),
+    'removeToken': (args) =>
+        args.length == 1 &&
+        args.first is String &&
+        removeToken(args.first as String),
+  };
 
   bool paste(String text) =>
       insert(codec.parse(text), reason: TokenChangeReason.paste);

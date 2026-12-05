@@ -15,6 +15,7 @@ class SdkTokenInput extends StatefulComponent {
     required this.id,
     required this.label,
     required this.controller,
+    this.observe = true,
     this.placeholder,
     this.name,
     this.form,
@@ -34,6 +35,10 @@ class SdkTokenInput extends StatefulComponent {
   final bool required;
   final void Function()? onSubmit;
   final String submitShortcut;
+
+  /// Registers the field for agent observation. A typed primitive that hosts
+  /// the field observes it instead.
+  final bool observe;
   final TokenInputController controller;
   final bool readOnly, disabled;
   final Component Function(InputToken)? tokenBuilder;
@@ -287,7 +292,9 @@ class _TokenEditor extends State<SdkTokenInput>
   Component build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      component.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: component.label,
       locked: () => disabled || component.readOnly,
     );

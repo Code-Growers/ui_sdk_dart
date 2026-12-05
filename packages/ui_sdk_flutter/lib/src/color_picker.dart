@@ -9,11 +9,16 @@ class SdkColorPicker extends StatefulWidget {
     super.key,
     required this.label,
     required this.controller,
+    this.observe = true,
     this.swatches = const [],
     this.sampleColor,
     this.eyeDropperLabel = 'Pick a screen color',
   });
   final String label;
+
+  /// Registers the picker for agent observation. A typed primitive that hosts
+  /// the picker observes it instead.
+  final bool observe;
   final ColorPickerController controller;
   final List<String> swatches;
   final String eyeDropperLabel;
@@ -126,7 +131,9 @@ class _Picker extends State<SdkColorPicker> {
   Widget build(BuildContext context) {
     c.bindObservation(
       observation,
-      SdkObservationScope.of(context, placement: observation),
+      widget.observe
+          ? SdkObservationScope.of(context, placement: observation)
+          : null,
       label: widget.label,
     );
     return Semantics(

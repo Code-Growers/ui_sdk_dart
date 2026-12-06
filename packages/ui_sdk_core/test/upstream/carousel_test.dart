@@ -270,6 +270,31 @@ void main() {
       expect(c.page, 0);
     });
 
+    // Dart's controller takes an int page, so 2.5 and NaN can't reach it from
+    // code; the untyped way in is the observed setPage, which refuses them.
+    test('a page between two pages goes nowhere', () {
+      fakeAsync((async) {
+        var heard = 0;
+        final instance = carouselPrimitive.create(
+          SdkCarouselOptions.declarative(id: 'c', onPageChange: (_) => heard++),
+        );
+        addTearDown(instance.dispose);
+        for (var i = 0; i < 3; i++) {
+          instance.mountPart('item').update(const {}, const {}, const {});
+        }
+        async.flushMicrotasks();
+        final agent = carouselPrimitive.agentActions!(
+          instance.context.options,
+          instance.api,
+        );
+        expect(agent['setPage']!([2.5]), isFalse);
+        expect(agent['setPage']!([double.nan]), isFalse);
+        expect(instance.api.controller.page, 0);
+        expect(heard, 0);
+        expect(agent['setPage']!([1]), isTrue);
+      });
+    });
+
     test('paging by the user stops rotation, with the same reason', () {
       final changes = <ValueChange<bool, CarouselReason>>[];
       final c = CarouselController(

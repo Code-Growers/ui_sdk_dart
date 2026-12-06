@@ -349,6 +349,28 @@ void main() {
       }
     });
 
+    // Dart's setCrop takes a typed CropValue, so these shapes can't reach it
+    // from code; the untyped way in is the observed setCrop, which refuses
+    // them (returns false rather than throwing a TypeError).
+    test('setCrop throws for %j and keeps the crop', () {
+      for (final value in <Object?>[
+        {'x': 10, 'y': 10},
+        <String, Object?>{},
+        '10,10,100,100',
+        [10, 10, 100, 100],
+        5,
+        {'x': 10, 'y': 10, 'width': double.nan, 'height': 100},
+      ]) {
+        var changes = 0;
+        final c = load(make(onChange: (_) => changes++), 640, 420);
+        final crop = c.crop;
+        changes = 0;
+        expect(c.writeAgentCrop(value), isFalse, reason: '$value');
+        expect(identical(c.crop, crop), isTrue);
+        expect(changes, 0);
+      }
+    });
+
     test(
       'Escape during a drag or a pan puts the crop back, and reports the last pointer event',
       () {

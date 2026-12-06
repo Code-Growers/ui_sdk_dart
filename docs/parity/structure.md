@@ -4,14 +4,14 @@ Upstream: `packages/core/test` at the pinned revision. Dart ports are in `packag
 
 ## Counts
 
-Total: 619 cases in 50 files. PORTED 505, COVERED 90, N/A 24, GAP 0, GAP-RENDERER 0.
+Total: 648 cases in 55 files. PORTED 525, COVERED 99, N/A 24, GAP 0, GAP-RENDERER 0.
 
 | File | PORTED | COVERED | N/A | GAP | GAP-RENDERER |
 |---|---|---|---|---|---|
 | accordion | 27 | 0 | 0 | 0 | 0 |
 | collapsible | 11 | 0 | 0 | 0 | 0 |
 | details | 6 | 3 | 4 | 0 | 0 |
-| carousel | 23 | 6 | 2 | 0 | 0 |
+| carousel | 25 | 6 | 2 | 0 | 0 |
 | carousel-snap | 1 | 0 | 0 | 0 | 0 |
 | tree | 25 | 9 | 1 | 0 | 0 |
 | tree-checked | 9 | 0 | 0 | 0 | 0 |
@@ -23,7 +23,8 @@ Total: 619 cases in 50 files. PORTED 505, COVERED 90, N/A 24, GAP 0, GAP-RENDERE
 | resizable-props | 15 | 0 | 1 | 0 | 0 |
 | resizable-selects | 0 | 1 | 2 | 0 | 0 |
 | scroll-area | 27 | 0 | 0 | 0 | 0 |
-| image-cropper | 19 | 0 | 0 | 0 | 0 |
+| scroll-area-tab-stop | 0 | 1 | 0 | 0 | 0 |
+| image-cropper | 20 | 0 | 0 | 0 | 0 |
 | image-cropper-zoom-repeat | 1 | 0 | 0 | 0 | 0 |
 | image | 7 | 0 | 0 | 0 | 0 |
 | avatar | 0 | 3 | 0 | 0 | 0 |
@@ -58,7 +59,11 @@ Total: 619 cases in 50 files. PORTED 505, COVERED 90, N/A 24, GAP 0, GAP-RENDERE
 | pointer-kind | 4 | 0 | 0 | 0 | 0 |
 | tap-target | 2 | 0 | 0 | 0 | 0 |
 | repeat | 14 | 7 | 0 | 0 | 0 |
-| **total** | **505** | **90** | **24** | **0** | **0** |
+| viewport-pan | 4 | 8 | 0 | 0 | 0 |
+| move-snap | 4 | 0 | 0 | 0 | 0 |
+| resize-draw | 8 | 0 | 0 | 0 | 0 |
+| virtualizer-measure-cost | 2 | 0 | 0 | 0 | 0 |
+| **total** | **525** | **99** | **24** | **0** | **0** |
 
 ## Lib changes (ui_sdk_core, owned files)
 
@@ -71,6 +76,7 @@ Total: 619 cases in 50 files. PORTED 505, COVERED 90, N/A 24, GAP 0, GAP-RENDERE
 | lib/src/image_cropper.dart | `_bounded` applies upstream `limitCrop`: an off-ratio crop takes the shorter side at the ratio, and one within a pixel of the ratio keeps its size. `_rect` clamps x and y against the rounded size, so a rounded crop stays inside. | image-cropper "setCrop keeps the crop inside the image, at the ratio and above the minimum" and "setCrop of the crop it has changes nothing, and a rounded crop stays inside the image". |
 | lib/src/image_cropper_primitive.dart | A `defaultCrop` changed before the first image loads rebuilds the controller. | image-cropper "a default crop given after the instance is made still starts the first image's crop". |
 | lib/src/pagination_primitive.dart | A step holds its target until navigation only when it is a link (`getHref` set). Before this, a button step pressed twice in one task went back to the held page. | pagination "presses without an event page it". |
+| lib/src/carousel_primitive.dart | The root part state (`CarouselRootState`) carries `canPrevious` and `canNext` from the controller. | carousel "the root's state says whether there's a previous and a next page". |
 | lib/src/grid_focus.dart (new) | `GridFocus<E>` gives roving grid focus by row and column: arrows, Home/End, Ctrl+Home/End over partly disabled rows, PageUp/PageDown, bind() with the newest binding winning, and pending focus for unrendered cells. **Not exported**: ui_sdk_core.dart is not owned, so tests import `package:ui_sdk_core/src/grid_focus.dart`. | grid-focus-ctrl-ends, grid-cell-moved. |
 
 Not ours: lib/src/virtualizer.dart has a `reveal()` center-alignment hunk. A fork of this audit had written the same change and I reverted it, but it is present again, presumably from the virtualizer-find group (test/upstream/virtualizer-find_test.dart). It is left as is.
@@ -194,6 +200,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 398 | pages before measuring, and reports why | PORTED | test/upstream/carousel_test.dart |
 | 418 | before measuring, there's always a next page, no previous one on the first, and no progress | PORTED | test/upstream/carousel_test.dart: a carousel whose pages wait for `measure` (`CarouselController.measuring`: sized slides, no layout yet) can always go Next and can't go Previous from the first page, even looping; progress is 0. A fixed-page carousel knows its pages and is unchanged |
 | 427 | a canceled change stays on the page | PORTED | test/upstream/carousel_test.dart |
+| 451 | a page between two pages goes nowhere | PORTED | ui_sdk_core/test/upstream/carousel_test.dart :: controller a page between two pages goes nowhere. `CarouselController.go` takes an `int`, so 2.5 and NaN can't reach it from code; the untyped way in is the observed `setPage`, which refuses both without a page change and then takes page 2 (Dart index 1) |
 | 439 | paging by the user stops rotation, with the same reason | PORTED | test/upstream/carousel_test.dart |
 | 454 | a controller's paging leaves rotation running | PORTED | test/upstream/carousel_test.dart |
 
@@ -438,11 +445,18 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 217 | sticking to the end, it follows from the start, and its button starts hidden | PORTED | test/upstream/scroll-area_test.dart |
 | 227 | a controller reads the area it's attached to | PORTED | test/upstream/scroll-area_test.dart |
 
+### scroll-area-tab-stop.test.ts
+
+| Line | Case | Class | Citation / reason |
+|---|---|---|---|
+| 14 | a viewport that doesn't scroll leaves the tab order, so a browser can't make it a stop | COVERED | ui_sdk_jaspr/test/scroll_area_browser_test.dart "viewport tab order follows overflow and live focusable content" (a viewport without overflow has tabindex -1) |
+
 ### image-cropper.test.ts
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
 | 25 | setCrop keeps the crop inside the image, at the ratio and above the minimum | PORTED | test/upstream/image-cropper_test.dart |
+| 57 | setCrop throws for %j and keeps the crop | PORTED | ui_sdk_core/test/upstream/image_cropper_test.dart :: image cropper setCrop throws for %j and keeps the crop. `ImageCropperController.setCrop` takes a typed `CropValue`, so the six shapes can't reach it from code; the untyped way in is the observed setCrop (`writeAgentCrop`), which refuses each (returns false rather than throwing a TypeError), keeps the same crop and reports no change |
 | 57 | setCrop of the crop it has changes nothing, and a rounded crop stays inside the image | PORTED | test/upstream/image-cropper_test.dart |
 | 77 | shows no crop until the image loads, then crops four fifths of the largest box at the ratio | PORTED | test/upstream/image-cropper_test.dart |
 | 107 | a default crop given after the instance is made still starts the first image's crop | PORTED | test/upstream/image-cropper_test.dart |
@@ -965,3 +979,49 @@ New in this pass: `cropImage` did not exist. Core `lib/src/image_crop.dart` adds
 | 276 | the click that follows a key press onPress turns down doesn't step, from Enter or Space | COVERED | ui_sdk_jaspr/test/repeat_browser_test.dart "a refused keyboard press suppresses its native click, accepted keys step once" (clicks after a refused Enter press don't step); Space refusal is not separately checked |
 | 293 | a disabled element doesn't step from a press, a tap or a click | PORTED | test/upstream/repeat_test.dart |
 | 303 | cleanup stops a press under way and removes its listeners | PORTED | test/upstream/repeat_test.dart |
+
+### viewport-pan.test.ts
+
+| Line | Case | Class | Citation / reason |
+|---|---|---|---|
+| 72 | fit centers a box in the room a padding per side leaves | COVERED | ui_sdk_core/test/canvas_viewport_test.dart "fit and reveal honor uniform and asymmetric screen-space padding" (`ViewportPadding(bottom: 100)`, maxZoom 4 gives x 0, y 0, zoom 2) |
+| 81 | fit with one padding number keeps that much clear on every side | COVERED | ui_sdk_core/test/canvas_viewport_test.dart "fit and reveal honor uniform and asymmetric screen-space padding" (`ViewportPadding.all(50)` gives x 50, y 50, zoom 1) |
+| 90 | reveal keeps a box clear of a padded side | COVERED | ui_sdk_core/test/canvas_viewport_test.dart "fit and reveal honor uniform and asymmetric screen-space padding" (reveal with `ViewportPadding(bottom: 60)` gives y -50) |
+| 99 | a press on an item pans while Space is held, and the item doesn't hear it | COVERED | ui_sdk_jaspr/test/canvas_viewport_browser_test.dart "Space and middle-button panning preserve control activation and consume drag clicks" (Space sets data-panning, the item hears no pointerdown, the pan moves x by 30, keyup clears data-panning) |
+| 114 | the middle button pans from an item | COVERED | ui_sdk_jaspr/test/canvas_viewport_browser_test.dart "Space and middle-button panning preserve control activation and consume drag clicks" (button 1 from the item pans x to 40) |
+| 123 | Space on a button inside the canvas stays the button's | COVERED | ui_sdk_jaspr/test/canvas_viewport_browser_test.dart "Space and middle-button panning preserve control activation and consume drag clicks" (Space keydown on the inner button isn't prevented and sets no data-panning) |
+| 131 | Space in a field inside a shadow root stays the field's | PORTED | ui_sdk_jaspr/test/viewport_pan_gaps_browser_test.dart :: Space in a field inside a shadow root stays the field's |
+| 146 | a middle button pan doesn't press what it ends on | COVERED | ui_sdk_jaspr/test/canvas_viewport_browser_test.dart "Space and middle-button panning preserve control activation and consume drag clicks" (the auxclick after a middle-button pan is cancelled) |
+| 157 | the surface has data-panning while a drag pans it | PORTED | ui_sdk_jaspr/test/viewport_pan_gaps_browser_test.dart :: the surface has data-panning while a drag pans it |
+| 167 | Space on a role button inside the canvas stays the button's | PORTED | ui_sdk_jaspr/test/viewport_pan_gaps_browser_test.dart :: Space on a role button inside the canvas stays the button's |
+| 176 | a padding side left undefined counts as none | COVERED | ui_sdk_core/test/canvas_viewport_test.dart "fit and reveal honor uniform and asymmetric screen-space padding" (`ViewportPadding` sides are non-nullable and default to 0, so a side left out of `ViewportPadding(bottom: 100)` counts as none) |
+| 185 | a press that pans doesn't click the surface, and one that stays put does | PORTED | ui_sdk_jaspr/test/viewport_pan_gaps_browser_test.dart :: a press that pans doesn't click the surface, and one that stays put does |
+
+### move-snap.test.ts
+
+| Line | Case | Class | Citation / reason |
+|---|---|---|---|
+| 74 | a drag moves by the offset snap returns, and its draft carries the guides | PORTED | ui_sdk_core/test/upstream/move_snap_test.dart :: a drag moves by the offset snap returns, and its draft carries the guides |
+| 93 | snap gets the pointer move, so a held key can turn it off | PORTED | ui_sdk_core/test/upstream/move_snap_test.dart :: snap gets the pointer move, so a held key can turn it off |
+| 106 | onDraftChange hears a drag start, every step, then null before the drop commits | PORTED | ui_sdk_core/test/upstream/move_snap_test.dart :: onDraftChange hears a drag start, every step, then null before the drop commits |
+| 123 | onDraftChange hears null when Escape puts the items back | PORTED | ui_sdk_core/test/upstream/move_snap_test.dart :: onDraftChange hears null when Escape puts the items back |
+
+### resize-draw.test.ts
+
+| Line | Case | Class | Citation / reason |
+|---|---|---|---|
+| 89 | a drag on empty space draws a new box from the press to the pointer | PORTED | ui_sdk_core/test/upstream/resize_draw_test.dart :: a drag on empty space draws a new box from the press to the pointer |
+| 102 | a box drawn up and to the left grows from the press that way | PORTED | ui_sdk_core/test/upstream/resize_draw_test.dart :: a box drawn up and to the left grows from the press that way |
+| 115 | Shift keeps a drawn box square, and bounds keep it inside | PORTED | ui_sdk_core/test/upstream/resize_draw_test.dart :: Shift keeps a drawn box square, and bounds keep it inside |
+| 130 | Shift follows the longer side of a drawn box | PORTED | ui_sdk_core/test/upstream/resize_draw_test.dart :: Shift follows the longer side of a drawn box |
+| 152 | a disabled key draws nothing | PORTED | ui_sdk_core/test/upstream/resize_draw_test.dart :: a disabled key draws nothing |
+| 160 | a press that doesn't move draws nothing | PORTED | ui_sdk_core/test/upstream/resize_draw_test.dart :: a press that doesn't move draws nothing |
+| 167 | a resize uses the box snap returns | PORTED | ui_sdk_core/test/upstream/resize_draw_test.dart :: a resize uses the box snap returns |
+| 183 | onDraftChange hears a resize start, each step, then null before the drop commits | PORTED | ui_sdk_core/test/upstream/resize_draw_test.dart :: onDraftChange hears a resize start, each step, then null before the drop commits |
+
+### virtualizer-measure-cost.test.ts
+
+| Line | Case | Class | Citation / reason |
+|---|---|---|---|
+| 34 | measuring a row doesn't read every row's key again | PORTED | ui_sdk_core/test/upstream/virtualizer_measure_cost_test.dart :: measuring a row doesn't read every row's key again (Dart's `Virtualizer` takes its keys as a list, with no per-index key callback; the per-row cost counted is the estimate callback, which measuring each shown row of 100,000 never runs again) |
+| 44 | rows after a measured one move by its new size | PORTED | ui_sdk_core/test/upstream/virtualizer_measure_cost_test.dart :: rows after a measured one move by its new size |

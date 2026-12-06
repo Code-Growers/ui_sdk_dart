@@ -893,22 +893,13 @@ class ObservationRegistry {
       matchItems: false,
     );
     if (query.isNotEmpty || component != null) return found;
-    // A closed tooltip on a listed Button says what the Button's label
-    // already says, so the snapshot leaves it out.
-    final owned = {
-      for (final listed in found) ?_entries[listed.ref]?._ownButtonKey,
-    };
-    bool echoesTrigger(AgentComponent listed) {
-      final control = _entries[listed.ref];
-      if (control == null ||
-          control.component != 'tooltip' ||
-          control._read?.call()['open'] == true) {
-        return false;
-      }
-      final trigger = control._trigger?.call();
-      return trigger != null &&
-          trigger != control._ownButtonKey &&
-          owned.contains(trigger);
+    // Closed, a tooltip on a listed component's trigger is left out.
+    final listed = [for (final component in found) ?_entries[component.ref]];
+    bool echoesTrigger(AgentComponent component) {
+      final control = _entries[component.ref];
+      return control != null &&
+          control._read?.call()['open'] != true &&
+          _tooltipOnTrigger(control, listed);
     }
 
     final closed = [
@@ -1920,6 +1911,23 @@ class ObservationRegistry {
   /// over the components beside it on its row, or the one whose button a
   /// press's text names. Labels are page text, so an exact one alone never
   /// beats another component whose label or row holds the same words.
+  /// Whether [control] is a tooltip on the trigger of another of [found],
+  /// like a Button or a popover's trigger, which says what that one's label
+  /// or description already says.
+  static bool _tooltipOnTrigger(
+    ObservedControl control,
+    Iterable<ObservedControl> found,
+  ) {
+    if (control.component != 'tooltip') return false;
+    final trigger = control._trigger?.call();
+    if (trigger == null || trigger == control._ownButtonKey) return false;
+    return found.any(
+      (other) =>
+          !identical(other, control) &&
+          (other._ownButtonKey == trigger || other._trigger?.call() == trigger),
+    );
+  }
+
   List<ObservedControl> _candidates(
     String ref, [
     String? action,
@@ -1946,8 +1954,14 @@ class ObservationRegistry {
             control,
       ],
     ];
-    for (final near in tiers) {
-      if (near.isEmpty) continue;
+    for (final matched in tiers) {
+      if (matched.isEmpty) continue;
+      // A tooltip, open or closed, doesn't make its trigger's label ambiguous.
+      final kept = [
+        for (final control in matched)
+          if (!_tooltipOnTrigger(control, matched)) control,
+      ];
+      final near = kept.isEmpty ? matched : kept;
       if (near.length < 2 || action == null || action == 'expect') return near;
       // Of the ones that share a field, like a textarea and its trigger
       // menu, the one that takes the action.

@@ -245,7 +245,7 @@ All 28 are PORTED.
 | a value and items that change together show the label from the new items | PORTED | After the same lib fix |
 | a multiple combobox empties its text after each choice and respects maxSelected | PORTED | |
 | allowCustomValue keeps typed text as the value when the list closes | PORTED | |
-| the create option hides on an exact match and respects minLength | PORTED | |
+| the create option hides on an exact match and respects minLength | PORTED | upstream/listbox_test.dart, and through the `create` part in upstream/feature_parts_test.dart |
 | a select's open() resolves with how the list closed | PORTED | up/listbox_test "open results": `SelectController.open` and `SuggestionsController.open` return the session result and take a `PopupOpenSignal` |
 | a pending open() resolves with reason unmount when the select leaves the page | PORTED | up/listbox_test "open results": `SelectController.open` and `SuggestionsController.open` return the session result and take a `PopupOpenSignal` |
 | an aborted signal closes a combobox with reason imperative | PORTED | up/listbox_test "open results": `SelectController.open` and `SuggestionsController.open` return the session result and take a `PopupOpenSignal` |
@@ -301,7 +301,7 @@ All 28 are PORTED.
 | show instead of the items while the query is empty, and the items once it isn't | COVERED | core/combobox_test.dart 'select and suggestions search option keywords without replacing their labels' (emptyItems vs search) |
 | labels come from both, whatever shows | N/A | Same registry (`labelOf` across the shown and empty-state lists). Dart labels are read from the option data of either list |
 | a combobox shows them while its input is empty, not while it shows the chosen label | PORTED | upstream/listbox_rows_test.dart |
-| select all × 3 (selects matching then clears; covers only matches and keeps other selections; indeterminate and maxSelected-disabled) | PORTED | upstream/listbox-rows_test.dart |
+| select all × 3 (selects matching then clears; covers only matches and keeps other selections; indeterminate and maxSelected-disabled) | PORTED | upstream/listbox_rows_test.dart, and through the `selectAll` parts in upstream/feature_parts_test.dart |
 | joins with commas without maxLabels, and counts the rest… | PORTED | `selectValueLabel` |
 | chips that fit × 3 | PORTED | `comboboxChipsThatFit` |
 | asks once per page, never while loading, and again after a failure | PORTED | `SelectController.syncStatus`/`loadMore` |

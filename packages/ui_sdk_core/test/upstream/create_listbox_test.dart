@@ -79,6 +79,7 @@ typedef OptionView = ({
   Map<String, String> attrs,
   KeyHandler keydown,
   void Function() focused,
+  void Function() pointermove,
 });
 typedef PickerParts = ({
   PrimitiveSlot<void, InputView> input,
@@ -121,6 +122,7 @@ final picker =
             keydown: (key, {meta = false}) =>
                 api.listbox.keydown(key, meta: meta),
             focused: () => api.listbox.focused(option.key),
+            pointermove: () => api.listbox.highlight(option.key, pointer: true),
           );
         }),
       ),
@@ -153,6 +155,22 @@ class Rendered {
   /// What has focus: [input], [list], an [Element], or null for the page.
   Object? activeElement;
   Map<String, String> inputAttrs = const {};
+
+  /// The list's scroll, with 30px options in a 100px list.
+  double scrollTop = 0;
+  void reveal(String key) {
+    final index = options
+        .where((el) => el.connected)
+        .toList()
+        .indexWhere((el) => el.props['value'] == key);
+    if (index < 0) return;
+    final top = index * 30.0, bottom = top + 30;
+    if (top < scrollTop) {
+      scrollTop = top;
+    } else if (bottom > scrollTop + 100) {
+      scrollTop = bottom - 100;
+    }
+  }
 
   void focus(Object? target) {
     activeElement = target;
@@ -223,6 +241,7 @@ Rendered render(
     // Focus that fell to the page returns to the list.
     list: () => rendered.activeElement ??= list,
   );
+  listbox.bindReveal(rendered.reveal);
   for (final el in rendered.options) {
     void sync() {
       if (!instance.context.mounted) return;
@@ -519,6 +538,36 @@ void main() {
         r.type('an');
         await tick();
         expect(r.activeElement, list);
+      },
+    );
+
+    // Ported from upstream (#1946).
+    final trees = [
+      for (final value in ['ash', 'birch', 'cedar', 'elm', 'fir'])
+        <String, Object?>{'value': value},
+    ];
+
+    test("a pointer highlight leaves the list where it's scrolled", () async {
+      final r = render(const PickerOptions(focus: ListboxFocus.virtual), trees);
+      await tick();
+      r.instance.parts.option.resolve(r.options[3].props).pointermove();
+      expect(r.highlighted(), 'elm');
+      expect(r.scrollTop, 0);
+    });
+
+    test(
+      'the keys and typing scroll the highlighted option into view',
+      () async {
+        final r = render(const PickerOptions(), trees);
+        await tick();
+        r.focus(r.options[0]);
+        r.press('End');
+        expect(r.scrollTop, 50);
+        r.press('Home');
+        expect(r.scrollTop, 0);
+        r.press('e');
+        expect(r.activeElement, r.options[3]);
+        expect(r.scrollTop, 20);
       },
     );
   });

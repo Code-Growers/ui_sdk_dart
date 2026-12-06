@@ -276,11 +276,19 @@ class ListboxBehavior<S, T> {
   /// Moves focus for [ListboxFocus.real]: [option] to the element of an
   /// option the highlight reached, and [list] back to the list when the
   /// focused option left it. [list] runs only when the highlighted option
-  /// left for good, and should check that focus fell to the page.
+  /// left for good, and should check that focus fell to the page. Focus the
+  /// option without scrolling; [bindReveal] scrolls.
   void bindFocus({void Function(String key)? option, void Function()? list}) {
     _focusOption = option;
     _focusList = list;
   }
+
+  /// Scrolls the element of an option the highlight reached into the list's
+  /// view. A highlight from the pointer leaves the list's scroll where it is:
+  /// the pointer is already on the option, and scrolling would fight a wheel
+  /// that moves options under it.
+  void bindReveal(void Function(String key)? reveal) => _reveal = reveal;
+  void Function(String key)? _reveal;
 
   void _set(String? key) {
     if (!_context.mounted) return;
@@ -373,7 +381,12 @@ class ListboxBehavior<S, T> {
     );
   }
 
-  void _highlight(String? key, {bool moveFocus = true, Object? event}) {
+  void _highlight(
+    String? key, {
+    bool moveFocus = true,
+    Object? event,
+    bool pointer = false,
+  }) {
     if (!_context.mounted) return;
     _set(key);
     if (_onHighlight != null || _onEnd != null) {
@@ -391,8 +404,9 @@ class ListboxBehavior<S, T> {
         if (index == last) onEnd();
       }
     }
-    if (key != null && _real && moveFocus && _registry.containsKey(key)) {
-      _focusOption?.call(key);
+    if (key != null && moveFocus && _registry.containsKey(key)) {
+      if (_real) _focusOption?.call(key);
+      if (!pointer) _reveal?.call(key);
     }
   }
 
@@ -565,10 +579,12 @@ class ListboxBehavior<S, T> {
     return true;
   }
 
-  /// Highlights an option, or none with null.
-  void highlight(String? key, {Object? event}) {
+  /// Highlights an option, or none with null. Pass [pointer] for a
+  /// highlight from the pointer, like on `pointermove`: the list keeps its
+  /// scroll position, while the keys and typing scroll the option into view.
+  void highlight(String? key, {Object? event, bool pointer = false}) {
     _placed = null;
-    _highlight(key, event: event);
+    _highlight(key, event: event, pointer: pointer);
   }
 
   /// Moves the highlight by [step], and to none when no option matches.

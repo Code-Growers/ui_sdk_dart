@@ -21,14 +21,14 @@ Totals: 103 mapped, 12 implemented, 22 N/A.
 | `checkServer` | N/A | JS testing helper that mounts a primitive with no DOM, clock or randomness; Dart core primitives cannot reach a DOM at all (pure Dart package), and server rendering is tested by Jaspr `*_server_test.dart` files |
 | `checkedAttrs` | IMPLEMENTED | `checkedAttrs(CheckState)` (packages/ui_sdk_core/lib/src/attrs.dart) |
 | `comboboxArrow` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.arrow` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
-| `comboboxChips` | MAPPED | the feature split is a JS bundle-size device; chips are built in: `SdkCombobox` chips (packages/ui_sdk_jaspr/lib/src/combobox_part.dart), `ComboboxController` chip navigation (packages/ui_sdk_core/lib/src/combobox.dart) |
+| `comboboxChips` | MAPPED | the feature split is a JS bundle-size device; the parts are built in: `ComboboxParts.chips` / `chip` / `chipRemove` / `chipsOverflow` (packages/ui_sdk_core/lib/src/combobox_primitive.dart), over `ComboboxController` chip removal and navigation (packages/ui_sdk_core/lib/src/combobox.dart) |
 | `comboboxClear` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.clear` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
-| `comboboxCreate` | MAPPED | `ComboboxController(onCreate:, createLabel:)` (packages/ui_sdk_core/lib/src/combobox.dart) |
+| `comboboxCreate` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.create` (packages/ui_sdk_core/lib/src/combobox_primitive.dart), offered by `onCreate` / `createLabel` (packages/ui_sdk_core/lib/src/combobox.dart) |
 | `comboboxEmpty` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.empty` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
 | `comboboxItemIcons` | MAPPED | `ComboboxParts.itemIcon` / `valueIcon` (packages/ui_sdk_core/lib/src/combobox_primitive.dart), `ItemIcons` (packages/ui_sdk_core/lib/src/item_icons.dart) |
 | `comboboxItemIndicator` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.itemIndicator` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
 | `comboboxItemText` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.itemText` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
-| `comboboxSelectAll` | MAPPED | `ComboboxController(selectAllLabel:)` (packages/ui_sdk_core/lib/src/combobox.dart) |
+| `comboboxSelectAll` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.selectAll` (packages/ui_sdk_core/lib/src/combobox_primitive.dart), with rows from `selectAllLabel` / `groupSelectAllLabel` (packages/ui_sdk_core/lib/src/combobox.dart) |
 | `comboboxStatus` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.status` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
 | `comboboxTrigger` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.trigger` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
 | `comboboxValue` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.value` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
@@ -84,8 +84,8 @@ Totals: 103 mapped, 12 implemented, 22 N/A.
 | `labelOf` | MAPPED | `typeaheadLabel` (packages/ui_sdk_jaspr/lib/src/dom_tree.dart) |
 | `madeLabel` | N/A | JS adapters merging an author `aria-labelledby` with ids ui-sdk made; Dart parts resolve labels from typed state (`labelledBy` fields) with no author attribute merge |
 | `markAuthored` | N/A | part of the JS live attribute channel (see `applyAttrs`) |
-| `menuCheckable` | MAPPED | `MenuEntryKind.checkbox` / `radio` (packages/ui_sdk_core/lib/src/menu.dart) |
-| `menuContextTrigger` | MAPPED | `SdkMenu(contextTrigger: true)` (packages/ui_sdk_jaspr/lib/src/menu.dart), `MenuReason.contextTrigger` (packages/ui_sdk_core/lib/src/menu.dart) |
+| `menuCheckable` | MAPPED | the feature split is a JS bundle-size device; the parts are built in: `MenuParts.checkboxItem` / `radioGroup` / `radioItem` / `itemIndicator` (packages/ui_sdk_core/lib/src/menu_primitive.dart), over `MenuEntryKind.checkbox` / `radio` entries (packages/ui_sdk_core/lib/src/menu.dart) |
+| `menuContextTrigger` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `MenuParts.contextTrigger` (packages/ui_sdk_core/lib/src/menu_primitive.dart), and `SdkMenu(contextTrigger: true)` (packages/ui_sdk_jaspr/lib/src/menu.dart), opening with `MenuReason.contextTrigger` (packages/ui_sdk_core/lib/src/menu.dart) |
 | `menuItemIcons` | MAPPED | `MenuParts.itemIcon` (packages/ui_sdk_core/lib/src/menu_primitive.dart) |
 | `noteEarlyText` | N/A | records text typed before a JS framework hydrates; Jaspr's client takes over its own server markup without that window |
 | `openAttrs` | IMPLEMENTED | `openAttrs(bool)` (packages/ui_sdk_core/lib/src/attrs.dart) |
@@ -121,7 +121,7 @@ Totals: 103 mapped, 12 implemented, 22 N/A.
 | `selectItemIndicator` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `SelectParts.itemIndicator` (packages/ui_sdk_core/lib/src/select_primitive.dart) |
 | `selectItemText` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `SelectParts.itemText` (packages/ui_sdk_core/lib/src/select_primitive.dart) |
 | `selectSearch` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `SelectParts.list` / `input` (packages/ui_sdk_core/lib/src/select_primitive.dart), searching through the `SelectController` query (packages/ui_sdk_core/lib/src/select.dart) |
-| `selectSelectAll` | MAPPED | `selectAllLabel` / `groupSelectAllLabel` (packages/ui_sdk_core/lib/src/select.dart) |
+| `selectSelectAll` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `SelectParts.selectAll` (packages/ui_sdk_core/lib/src/select_primitive.dart), with rows from `selectAllLabel` / `groupSelectAllLabel` (packages/ui_sdk_core/lib/src/select.dart) |
 | `selectStatus` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `SelectParts.status` (packages/ui_sdk_core/lib/src/select_primitive.dart) |
 | `selectedKeys` | N/A | the keys a JS part `selects` on for render narrowing (see `byCell`) |
 | `setPlatform` | IMPLEMENTED | `setPlatform(ShortcutPlatform?)` (packages/ui_sdk_jaspr/lib/src/env.dart) |

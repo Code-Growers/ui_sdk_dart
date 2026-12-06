@@ -387,6 +387,9 @@ class SdkMenuController with ControllerNotifications {
   bool close({Object? value, MenuReason reason = MenuReason.imperative}) =>
       setOpen(false, reason: reason, returnValue: value);
 
+  /// Opens from [trigger] with its [payload]. An [anchor], in popup viewport
+  /// coordinates, places the menu there instead of at the trigger, like a
+  /// context menu at the pointer.
   bool triggerFrom(
     Object trigger, {
     Object? payload,
@@ -395,6 +398,7 @@ class SdkMenuController with ControllerNotifications {
     bool keepHovered = false,
     bool focusPopup = false,
     MenuReason reason = MenuReason.trigger,
+    AnchorBox? anchor,
   }) {
     if (_disposed || _disclosureRequest.isRequesting) return false;
     _triggerRevision++;
@@ -407,11 +411,12 @@ class SdkMenuController with ControllerNotifications {
         reason: reason,
         payloadReason: reason,
         focus: _menuFocus(null, last, focusPopup),
+        anchor: anchor,
         trigger: trigger,
         payload: payload,
       );
     _activeTrigger = trigger;
-    _anchor = null;
+    _anchor = anchor;
     _changePayload(payload, reason);
     if (keepHovered && _hoverOpened) {
       _hoverOpened = false;
@@ -562,13 +567,20 @@ class SdkMenuController with ControllerNotifications {
     if (item.kind == MenuEntryKind.checkbox)
       return item.checked ?? _checks.contains(item.id);
     if (item.kind != MenuEntryKind.radio) return false;
-    final group = _radioGroups[item.id]!;
+    return radioValue(_radioGroups[item.id]!) == (item.radioValue ?? item.id);
+  }
+
+  /// The radio group of the radio item [id]: its `group`, or the
+  /// [MenuRadioGroup] around it. Null for an entry that isn't a radio item.
+  String? radioGroupOf(String id) => _radioGroups[id];
+
+  /// The value of the radio item checked in [group], or null while none is.
+  String? radioValue(String group) {
     final config = _byId[group];
-    final value = config is MenuRadioGroup && config._controlled
+    return config is MenuRadioGroup && config._controlled
         ? config.value
         : _radio[group] ??
               (config is MenuRadioGroup ? config.initialValue : null);
-    return value == (item.radioValue ?? item.id);
   }
 
   bool pending(String id) => _actions[id]?.pending ?? false;

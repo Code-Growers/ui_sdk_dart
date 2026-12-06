@@ -31,8 +31,8 @@ Key: COVERED = an existing Dart test checks it. PORTED = new Dart VM test. N/A =
 | destructive items say so in their attributes | PORTED | menu_headless_test.dart |
 | onSelect gets a real select Event it can cancel, which keeps the menu open | PORTED | menu_headless_test.dart |
 | a disabled submenu trigger never opens its submenu | PORTED | menu_headless_test.dart |
-| choosing the selected radio item still closes a menu that closes on select | PORTED | menu_headless_test.dart |
-| choosing the selected radio item keeps a menu open by default | PORTED | menu_headless_test.dart |
+| choosing the selected radio item still closes a menu that closes on select | PORTED | menu_headless_test.dart, and through the `radioItem` part in feature_parts_test.dart |
+| choosing the selected radio item keeps a menu open by default | PORTED | menu_headless_test.dart, and through the `radioItem` part in feature_parts_test.dart |
 | a disabled root trigger is a disabled button that never opens the menu | COVERED | jaspr menu_browser_test 'disabled triggers may receive focus without opening a menu': `:disabled` by default, click and ArrowDown don't open. Not asserted there: `data-disabled` without `aria-disabled` in the non-focusable mode. |
 
 ### menu-item-key-click.test.ts

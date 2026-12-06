@@ -333,4 +333,137 @@ void main() {
       expect(submitted, ['Hi @a']);
     },
   );
+
+  group('Escape over an application editor', () {
+    web.HTMLTextAreaElement? mounted() =>
+        web.document.getElementById('composer') as web.HTMLTextAreaElement?;
+    web.HTMLTextAreaElement field() => mounted()!;
+
+    // A textarea the app owns, optionally one that prevents every Escape,
+    // as an editor like ProseMirror does.
+    ({TriggerMenuController menu, Component view}) composer({
+      bool preventsEscape = false,
+    }) {
+      void Function(EditorChange)? notify;
+      final menu = TriggerMenuController.withEditor(
+        TextEditorAdapter(
+          text: () => mounted()?.value ?? '',
+          selection: () => switch (mounted()) {
+            final el? => (start: el.selectionStart, end: el.selectionEnd),
+            null => null,
+          },
+          replace: (start, end, content, _) {
+            field().setRangeText(content.label, start, end, 'end');
+            return true;
+          },
+          subscribe: (listener) {
+            notify = listener;
+            return () => notify = null;
+          },
+        ),
+        const [
+          TriggerDefinition(
+            '/',
+            items: [
+              SelectOption('heading', 'Heading'),
+              SelectOption('quote', 'Quote'),
+            ],
+          ),
+        ],
+      );
+      addTearDown(menu.dispose);
+      return (
+        menu: menu,
+        view: SdkTriggerMenu(
+          id: 'composer',
+          label: 'Message',
+          controller: menu,
+          editorBuilder: (attributes) => textarea(
+            attributes: attributes,
+            events: {
+              'input': (_) => notify?.call(EditorChange.userInput),
+              'keydown': (event) {
+                if (preventsEscape &&
+                    (event as web.KeyboardEvent).key == 'Escape')
+                  event.preventDefault();
+              },
+            },
+            [],
+          ),
+        ),
+      );
+    }
+
+    Future<void> type(String text) async {
+      final el = field()..focus();
+      el.value = text;
+      el.setSelectionRange(text.length, text.length);
+      el.dispatchEvent(web.Event('input'));
+      await pumpEventQueue();
+    }
+
+    Future<bool> escape() async {
+      final event = web.KeyboardEvent(
+        'keydown',
+        web.KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true),
+      );
+      field().dispatchEvent(event);
+      await pumpEventQueue();
+      return event.defaultPrevented;
+    }
+
+    for (final prevents in [true, false]) {
+      testClient(
+        prevents
+            ? 'Escape closes a trigger menu whose editor prevents the key, and not the dialog around it'
+            : 'Escape closes a trigger menu in a dialog, and a second press closes the dialog',
+        (tester) async {
+          final (:menu, :view) = composer(preventsEscape: prevents);
+          final dialog = DialogController<void, void>(initialOpen: true);
+          tester.pumpComponent(
+            SdkDialog(
+              id: 'compose',
+              title: 'Compose',
+              trigger: 'Compose',
+              controller: dialog,
+              content: (_) => view,
+            ),
+          );
+          await pumpEventQueue();
+          await type('/');
+          expect(menu.open, isTrue);
+          expect(dialog.isOpen, isTrue);
+          await escape();
+          expect(menu.open, isFalse);
+          expect(dialog.isOpen, isTrue);
+          if (prevents) return;
+          await escape();
+          expect(dialog.isOpen, isFalse);
+        },
+      );
+    }
+
+    testClient(
+      'an Escape that closes the menu of an editor reaches the page as handled, and one with no menu open unhandled',
+      (tester) async {
+        final (:menu, :view) = composer();
+        final handled = <bool>[];
+        final listener = ((web.KeyboardEvent e) {
+          if (e.key == 'Escape') handled.add(e.defaultPrevented);
+        }).toJS;
+        web.document.addEventListener('keydown', listener);
+        addTearDown(
+          () => web.document.removeEventListener('keydown', listener),
+        );
+        tester.pumpComponent(view);
+        await pumpEventQueue();
+        await type('/');
+        expect(menu.open, isTrue);
+        await escape();
+        expect(menu.open, isFalse);
+        await escape();
+        expect(handled, [true, false]);
+      },
+    );
+  });
 }

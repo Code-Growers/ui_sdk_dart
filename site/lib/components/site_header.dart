@@ -31,11 +31,6 @@ class SiteHeader extends StatelessComponent {
       header(classes: 'site-header', [
         const SidebarToggleButton(),
         a(classes: 'site-title', href: href('/'), [
-          span(
-            classes: 'site-mark',
-            attributes: {'aria-hidden': 'true'},
-            [Component.text('▲')],
-          ),
           span([Component.text('UI SDK Dart')]),
           span(classes: 'site-badge', [Component.text('Preview')]),
         ]),

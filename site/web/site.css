@@ -47,7 +47,6 @@ body {
   letter-spacing: -.01em;
   text-decoration: none;
 }
-.site-mark { font-size: .95rem; }
 .site-badge {
   padding: .05rem .5rem;
   border: 1px solid var(--site-border);

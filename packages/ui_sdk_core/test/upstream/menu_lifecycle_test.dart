@@ -55,6 +55,41 @@ void main() {
       }, (error, _) => unhandled.add(error));
       expect(unhandled, isEmpty);
     });
+
+    ({void Function(ChangeSource) press, List<ActionDetails> heard})
+    withDetails() {
+      final heard = <ActionDetails>[];
+      final menu = SdkMenuController(const [
+        MenuEntry('save', 'Save', shortcut: 'mod+s'),
+      ], onActionWithDetails: (_, details) => heard.add(details));
+      addTearDown(menu.dispose);
+      final registry = SdkShortcutRegistry();
+      menu.registerShortcuts(registry);
+      return (
+        heard: heard,
+        press: (source) => registry.dispatch(
+          const ShortcutPress('s', control: true),
+          apple: false,
+          source: source,
+        ),
+      );
+    }
+
+    test("tells onAction a person's key press ran it", () async {
+      final m = withDetails();
+      m.press(ChangeSource.keyboard);
+      await settle();
+      expect(m.heard.single.input.event, isNull);
+      expect(m.heard.single.source, ChangeSource.keyboard);
+    });
+
+    test('passes no event, as a closed menu has none', () async {
+      final m = withDetails();
+      m.press(ChangeSource.programmatic);
+      await settle();
+      expect(m.heard.single.input.event, isNull);
+      expect(m.heard.single.source, ChangeSource.programmatic);
+    });
   });
 
   group('a menubar menu that refuses to close', () {

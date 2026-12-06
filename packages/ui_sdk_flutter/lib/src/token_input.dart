@@ -2,6 +2,7 @@ import 'controller_form_field.dart';
 import 'field.dart' show SdkFieldSet;
 import 'shortcuts.dart' show appleShortcuts, shortcutPress;
 import 'primitive.dart' show SdkObservationScope;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -255,6 +256,8 @@ class _Editor extends State<SdkTokenInput> {
             widget.readOnly ||
             widget.onSubmit == null ||
             event is! KeyDownEvent ||
+            // An open suggestion menu on this editor takes the key.
+            c.submitHeld ||
             editor.value.composing.isValid &&
                 !editor.value.composing.isCollapsed ||
             !matchesShortcut(

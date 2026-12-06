@@ -145,8 +145,16 @@ class SdkTriggerMenu extends StatefulComponent {
                 e.preventDefault();
               return;
             }
-            if (!c.open || e.isComposing || e.metaKey || e.ctrlKey || e.altKey)
+            if (!c.open || e.isComposing) return;
+            // An editor's Ctrl or Cmd+Enter submit waits until the menu closes.
+            if (e.key == 'Enter' &&
+                (e.ctrlKey || e.metaKey) &&
+                !e.shiftKey &&
+                !e.altKey) {
+              e.preventDefault();
               return;
+            }
+            if (e.metaKey || e.ctrlKey || e.altKey) return;
             switch (e.key) {
               case 'ArrowDown':
               case 'ArrowUp':

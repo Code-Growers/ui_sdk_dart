@@ -35,12 +35,23 @@ Key: COVERED = an existing Dart test checks it. PORTED = new Dart VM test. N/A =
 | choosing the selected radio item keeps a menu open by default | PORTED | menu_headless_test.dart |
 | a disabled root trigger is a disabled button that never opens the menu | COVERED | jaspr menu_browser_test 'disabled triggers may receive focus without opening a menu': `:disabled` by default, click and ArrowDown don't open. Not asserted there: `data-disabled` without `aria-disabled` in the non-focusable mode. |
 
+### menu-item-key-click.test.ts
+| Case | Class | Citation / reason |
+|---|---|---|
+| Enter clicks the item, which runs its click handler and onSelect once each | PORTED | jaspr menu_gaps_browser_test 'menu-item-key-click' (same name): Enter clicks the highlighted item, its `onSelect` hears the click, the action hears `keyboard` |
+| Space clicks the item, which runs its click handler and onSelect once each | PORTED | jaspr menu_gaps_browser_test (same name) |
+| a click handler that prevents the default skips the item's action, as for a pointer | PORTED | jaspr menu_gaps_browser_test (same name): the item's click handler now skips a prevented click |
+| onSelect that prevents the default keeps the menu open after Enter | PORTED | jaspr menu_gaps_browser_test (same name) |
+| Enter on a disabled item clicks nothing | PORTED | jaspr menu_gaps_browser_test (same name) |
+| Space that continues a typeahead search clicks nothing | PORTED | jaspr menu_gaps_browser_test (same name) |
+
 ### menu-lifecycle.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
 | waits for a pending action before running it again | PORTED | menu_lifecycle_test.dart |
 | keeps a rejected action from going unhandled | PORTED | menu_lifecycle_test.dart |
-| passes no event, as a closed menu has none | N/A | Dart `onAction(String id)` takes no event argument. |
+| tells onAction a person's key press ran it | PORTED | menu_lifecycle_test.dart (`onActionWithDetails` details `source` is keyboard) |
+| passes no event, as a closed menu has none | PORTED | menu_lifecycle_test.dart (`onActionWithDetails` details carry no event, and a programmatic press reports `programmatic`) |
 | keeps a sibling from opening beside it | PORTED | upstream/menu_lifecycle_test.dart: `SdkMenuController.onSubmenuClose` (and `SdkMenuOptions.declarative(onSubmenuClose:)`) can cancel a submenu closing for a sibling (`submenuSwitch`) or its parent (`parentClose`) |
 | keeps the highlight on its trigger | PORTED | upstream/menu_lifecycle_test.dart: `SdkMenuController.onSubmenuClose` (and `SdkMenuOptions.declarative(onSubmenuClose:)`) can cancel a submenu closing for a sibling (`submenuSwitch`) or its parent (`parentClose`) |
 | keeps the pointer resting on another item from moving the highlight | PORTED | upstream/menu_lifecycle_test.dart: `SdkMenuController.onSubmenuClose` (and `SdkMenuOptions.declarative(onSubmenuClose:)`) can cancel a submenu closing for a sibling (`submenuSwitch`) or its parent (`parentClose`) |
@@ -148,6 +159,12 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 | a pressed link closes a menu outside the page right away | N/A | Mounting detached from the document is a Vue Test Utils scenario. Jaspr renders into the document. |
 | a link whose own handler unmounts the menu doesn't close it afterward | PORTED | upstream/navigation_menu_links_test.dart: the link `select()` of a disposed primitive reports no change. |
 
+### navigation-menu-viewport.test.ts
+| Case | Class | Citation / reason |
+|---|---|---|
+| the viewport opens at its content's size once the parts inside it have bound | PORTED | jaspr navigation_menu_gaps_browser_test (same name): a link icon makes the content taller, and every `--viewport-height` written is that size. Jaspr builds a content and its parts in one build and measures after it, so there is no later bind to wait for |
+| the viewport opens at the size of the content opened last in the same task | PORTED | jaspr navigation_menu_gaps_browser_test (same name): Jaspr measures after the build, so only the last content opened in a task is measured |
+
 ### navigation-menu-pending-focus.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
@@ -190,6 +207,21 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 ### trigger-menu-controlled-status.test.ts
 | a menu with open controlled says nothing about suggestions as it closes | PORTED | trigger-menu-controlled-status_test.dart |
 
+### trigger-menu-highlight.test.ts
+| Case | Class | Citation / reason |
+|---|---|---|
+| onHighlight reports the first match once the menu opens, with its index | PORTED | trigger_menu_highlight_test.dart (`TriggerMenuController.onHighlight(value, index)`) |
+| onHighlight reports each arrow key with the item's index among the visible items and the key's event | PORTED | trigger_menu_highlight_test.dart. Dart's `onHighlight` takes no event, like Combobox's and Listbox's |
+| ArrowUp from the first item wraps to the last, and onHighlight reports its index in the whole list | PORTED | trigger_menu_highlight_test.dart |
+| an item placed by index says its place in the whole list, and the list's size follows the query | PORTED | trigger_menu_highlight_test.dart: the primitive's item state gives `index` and `count` among the matching items, for a virtualized list's `aria-posinset`/`aria-setsize` |
+| an item without an index leaves its position to the list | PORTED | trigger_menu_highlight_test.dart (an item that doesn't match has index -1) |
+
+### trigger-menu-status-option.test.ts
+| Case | Class | Citation / reason |
+|---|---|---|
+| a menu loading with nothing matching closes once the status option is idle | PORTED | trigger_menu_status_option_test.dart: Dart has no `status` option, so the owner reports its request's status through `syncOptions`, which the menu follows at once |
+| a menu with nothing matching opens once the status option is loading | PORTED | trigger_menu_status_option_test.dart |
+
 ### trigger-menu-editor-release.test.ts
 | a trigger menu that lets go of its editor takes its ARIA off the element | N/A | The Jaspr renderer writes the editor's ARIA as declarative attributes on an element it renders. It never sets attributes on a foreign element, so it has nothing to remove on release. |
 
@@ -209,6 +241,7 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 | letters match the typed key, case-insensitively | PORTED | shortcuts_test.dart |
 | the same keys parsed for one platform still match the other's | PORTED | shortcuts_test.dart |
 | Option shortcuts on a Mac match by physical key | PORTED | shortcuts_test.dart |
+| punctuation with Option or Shift matches by physical key | PORTED | shortcuts_test.dart; Flutter shortcut_test 'punctuation held with Option matches by physical key…' (Flutter now reports punctuation `code`s) |
 | other alphabets match by physical key | PORTED | shortcuts_test.dart |
 | a Latin letter matches by what it types, so other layouts keep their letters | PORTED | shortcuts_test.dart |
 | shifted digits match by physical key | PORTED | shortcuts_test.dart |
@@ -337,15 +370,15 @@ All 5 cases N/A (parts that bind together write the store once, a microtask late
 ### move-key-step.test.ts
 | Alt with an arrow nudges by a step below 1 and lands on that grid | PORTED | move_key_step_test.dart (MoveController step 0.5) |
 
-## Counts (217 cases)
+## Counts (234 cases)
 
 | Section | PORTED | COVERED | N/A | GAP | GAP-RENDERER | Total |
 |---|---|---|---|---|---|---|
-| Menu family + typeahead | 45 | 5 | 12 | 0 | 0 | 62 |
-| Menubar, navigation menu, link triggers, tab stop | 34 | 4 | 1 | 0 | 0 | 39 |
-| Trigger menu, shortcuts | 49 | 5 | 2 | 0 | 0 | 56 |
+| Menu family + typeahead | 53 | 5 | 11 | 0 | 0 | 69 |
+| Menubar, navigation menu, link triggers, tab stop | 36 | 4 | 1 | 0 | 0 | 41 |
+| Trigger menu, shortcuts | 57 | 5 | 2 | 0 | 0 | 64 |
 | Toolbar, roving, tabs, shared keys | 49 | 3 | 8 | 0 | 0 | 60 |
-| **Total** | **177** | **17** | **23** | **0** | **0** | **217** |
+| **Total** | **195** | **17** | **22** | **0** | **0** | **234** |
 
 ## Lib changes (all in owned files)
 

@@ -30,4 +30,42 @@ void main() {
       expect(hits, 1);
     },
   );
+
+  testWidgets(
+    'punctuation held with Option matches by physical key when the layout types another character',
+    (tester) async {
+      final heard = <String>[];
+      final registry = SdkShortcutRegistry()
+        ..register(ShortcutBinding('alt+,', () => heard.add('settings')));
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SdkShortcutHost(
+            registry: registry,
+            child: const Focus(autofocus: true, child: SizedBox()),
+          ),
+        ),
+      );
+      await tester.pump();
+      Future<void> press(String character, PhysicalKeyboardKey physical) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+        await tester.sendKeyDownEvent(
+          LogicalKeyboardKey.comma,
+          physicalKey: physical,
+          character: character,
+        );
+        await tester.sendKeyUpEvent(
+          LogicalKeyboardKey.comma,
+          physicalKey: physical,
+        );
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      }
+
+      await press('≤', PhysicalKeyboardKey.comma);
+      expect(heard, ['settings']);
+      // Another ASCII character on that key means the layout moved it.
+      await press('w', PhysicalKeyboardKey.comma);
+      expect(heard, ['settings']);
+    },
+  );
 }

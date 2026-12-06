@@ -4,6 +4,40 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test("an open menu holds its token editor's submit shortcut", () {
+    final editor = TokenInputController();
+    final c = TriggerMenuController(editor, const [
+      TriggerDefinition('@', items: [SelectOption('ada', 'Ada')]),
+    ]);
+    expect(editor.submitHeld, isFalse);
+    editor.insert([const TokenText('Hi @a')]);
+    expect(c.open, isTrue);
+    expect(editor.submitHeld, isTrue);
+    c.dismiss();
+    expect(editor.submitHeld, isFalse);
+    c.reopen();
+    expect(editor.submitHeld, isTrue);
+    c.dispose();
+    expect(editor.submitHeld, isFalse);
+  });
+
+  test(
+    "a trigger whose rows the owner supplies closes once the owner reports idle with nothing matching",
+    () {
+      final editor = TokenInputController();
+      final c = TriggerMenuController(editor, const [TriggerDefinition('@')]);
+      editor.insert([const TokenText('@zed')]);
+      expect(c.open, isTrue);
+      c.syncOptions(c.match!, const [], status: AsyncOptionsStatus.loading);
+      expect(c.open, isTrue);
+      c.syncOptions(c.match!, const [], status: AsyncOptionsStatus.idle);
+      expect(c.open, isFalse);
+      c.syncOptions(c.match!, const [SelectOption('zed', 'Zed')]);
+      expect(c.open, isTrue);
+      c.dispose();
+    },
+  );
+
   test(
     'remote results stay visible while a query in the same level loads',
     () async {

@@ -208,6 +208,19 @@ void main() {
       expect(actions, ['index.ts', 'index.ts']);
     });
 
+    test('onAction hears how its item was chosen', () {
+      final sources = <ChangeSource>[];
+      final c = TreeController(
+        files(),
+        expanded: ['src'],
+        onActionWithDetails: (_, details) => sources.add(details.source),
+      );
+      c.focus('index.ts');
+      c.key('Enter');
+      withChangeSource(ChangeSource.agent, () => c.press('index.ts'));
+      expect(sources, [ChangeSource.programmatic, ChangeSource.agent]);
+    });
+
     test(
       'Up and Down skip items in collapsed branches; Home and End reach the ends',
       () {

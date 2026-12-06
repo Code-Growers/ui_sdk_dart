@@ -118,6 +118,10 @@ class ShortcutPress extends ActionInput {
       !inInput || (allow ?? (control || meta || alt));
 }
 
+/// Whether [press] matches [shortcut], like `mod+k`. Letters and digits match
+/// by physical key when the layout types another character, like Option+N on
+/// a Mac, as does punctuation held with Option or Shift, like Option+, on a
+/// Mac. A symbol matches whether or not the layout needs Shift to type it.
 bool matchesShortcut(
   ShortcutPress press,
   String shortcut, {
@@ -141,16 +145,42 @@ bool _matchesKeys(ShortcutPress press, String keys, bool apple) {
   final same = key == 'Space'
       ? press.key == ' '
       : key.toUpperCase() == typed || physical;
+  final shift = parts.contains('Shift'), alt = parts.contains('Alt');
   final symbol =
       key.length == 1 &&
       !digit.hasMatch(key) &&
       key.toLowerCase() == key.toUpperCase() &&
-      !parts.contains('Shift');
-  return same &&
+      !shift;
+  return (same || (shift || alt) && _matchesPunctuation(press, key)) &&
       press.meta == parts.contains('Meta') &&
       press.control == parts.contains('Control') &&
-      press.alt == parts.contains('Alt') &&
-      (symbol || press.shift == parts.contains('Shift'));
+      press.alt == alt &&
+      (same && symbol || press.shift == shift);
+}
+
+// Each punctuation key's physical code, and what Shift types on it in US.
+const _punctuation = {
+  ',': ('Comma', '<'),
+  '.': ('Period', '>'),
+  '/': ('Slash', '?'),
+  ';': ('Semicolon', ':'),
+  "'": ('Quote', '"'),
+  '[': ('BracketLeft', '{'),
+  ']': ('BracketRight', '}'),
+  '-': ('Minus', '_'),
+  '=': ('Equal', '+'),
+  '`': ('Backquote', '~'),
+  '\\': ('Backslash', '|'),
+};
+final _printableAscii = RegExp(r'^[!-~]$');
+
+// Option+, on a Mac types "≤" and Shift+, types "<", so punctuation held with
+// Option or Shift matches by physical key. Any other ASCII character there
+// means the layout puts another key in that place.
+bool _matchesPunctuation(ShortcutPress press, String key) {
+  final physical = _punctuation[key];
+  if (physical == null || press.code != physical.$1) return false;
+  return press.key == physical.$2 || !_printableAscii.hasMatch(press.key);
 }
 
 class ShortcutBinding {

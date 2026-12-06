@@ -85,8 +85,9 @@ Future<void> main(List<String> arguments) async {
       await errors;
     }
     final status = await oracle.exitCode;
-    if (status != 0)
+    if (status != 0) {
       throw StateError('Reference formatter exited with $status.');
+    }
     stdout.writeln(
       '$comparisons calendar headings compared, $differences differences.',
     );

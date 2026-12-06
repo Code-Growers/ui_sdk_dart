@@ -14,8 +14,9 @@ void activateCustomButtonKey(
   web.HTMLElement node,
   bool down,
 ) {
-  if (event.target != node || (event.key != 'Enter' && event.key != ' '))
+  if (event.target != node || (event.key != 'Enter' && event.key != ' ')) {
     return;
+  }
   event.preventDefault();
   if ((event.key == 'Enter' && down && !event.repeat) ||
       (event.key == ' ' && !down)) {
@@ -42,8 +43,9 @@ ChangeSource buttonActivationSource(
   web.Event event, {
   bool keyboardClick = false,
 }) {
-  if (currentChangeSource != ChangeSource.programmatic)
+  if (currentChangeSource != ChangeSource.programmatic) {
     return currentChangeSource;
+  }
   if (!event.isTrusted) return ChangeSource.programmatic;
   if (event.isA<web.PointerEvent>()) {
     final pointer = event as web.PointerEvent;
@@ -56,8 +58,9 @@ ChangeSource buttonActivationSource(
         return ChangeSource.pen;
     }
   }
-  if (event.isA<web.MouseEvent>() && (event as web.MouseEvent).detail > 0)
+  if (event.isA<web.MouseEvent>() && (event as web.MouseEvent).detail > 0) {
     return ChangeSource.mouse;
+  }
   return keyboardClick ? ChangeSource.keyboard : ChangeSource.virtual;
 }
 
@@ -69,8 +72,9 @@ class ButtonElementBinding {
   void key(web.KeyboardEvent event, bool down, bool custom) {
     if (!isKeyEvent(event)) return;
     if (event.target != node.currentNode ||
-        (event.key != 'Enter' && event.key != ' '))
+        (event.key != 'Enter' && event.key != ' ')) {
       return;
+    }
     keyboardClick = event.isTrusted;
     if (node.currentNode case final element? when custom) {
       activateCustomButtonKey(event, element, down);

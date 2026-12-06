@@ -99,8 +99,9 @@ _OptionSymbols? _readOptions(NumberInputFormat? options, String? locale) {
   final cached = _optionSymbols[key];
   if (cached != null) return cached;
   final symbols = _OptionSymbols(key.$1, options);
-  if (_optionSymbols.length >= 64)
+  if (_optionSymbols.length >= 64) {
     _optionSymbols.remove(_optionSymbols.keys.first);
+  }
   return _optionSymbols[key] = symbols;
 }
 
@@ -156,17 +157,21 @@ String? _normalize(
   }
   final group = options?.group ?? symbols.GROUP_SEP,
       decimal = options?.decimal ?? symbols.DECIMAL_SEP;
-  if (group == "'" || group == '’')
+  if (group == "'" || group == '’') {
     text = text.replaceAll(RegExp("['’]"), group);
+  }
   final decimalAt = text.indexOf(decimal);
   if (group.isNotEmpty && group.trim().isNotEmpty) {
-    if (decimalAt >= 0 && text.indexOf(group, decimalAt + decimal.length) >= 0)
+    if (decimalAt >= 0 &&
+        text.indexOf(group, decimalAt + decimal.length) >= 0) {
       return null;
+    }
     text = text.replaceAll(group, '');
   }
   text = text.replaceAll(_spaces, '').replaceAll(decimal, '.');
-  if (RegExp(r'^\d.*-$').hasMatch(text))
+  if (RegExp(r'^\d.*-$').hasMatch(text)) {
     text = '-${text.substring(0, text.length - 1)}';
+  }
   return accounting ? '-$text' : text;
 }
 

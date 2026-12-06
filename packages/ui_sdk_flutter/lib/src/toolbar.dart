@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// A row of controls with one tab stop and arrow-key movement between them.
 class SdkToolbar extends StatefulWidget {
   const SdkToolbar({
     super.key,
@@ -134,10 +135,11 @@ class _ToolbarState extends State<SdkToolbar> {
         }
       }
       final editor = editors[c.active];
-      if (editor != null && c.caretAtEnd != null)
+      if (editor != null && c.caretAtEnd != null) {
         editor.selection = TextSelection.collapsed(
           offset: c.caretAtEnd! ? editor.text.length : 0,
         );
+      }
     }
     setState(() {});
   }
@@ -163,14 +165,19 @@ class _ToolbarState extends State<SdkToolbar> {
   void dispose() {
     c.removeListener(refresh);
     composition?.dispose();
-    for (final n in nodes.values) n.dispose();
-    for (final e in editors.values) e.dispose();
+    for (final n in nodes.values) {
+      n.dispose();
+    }
+    for (final e in editors.values) {
+      e.dispose();
+    }
     super.dispose();
   }
 
   void activateItem(ToolbarItem item) {
-    if (c.activate(item.value) && item.kind == ToolbarKind.link)
+    if (c.activate(item.value) && item.kind == ToolbarKind.link) {
       widget.onNavigate?.call(item.href!);
+    }
   }
 
   KeyEventResult key(
@@ -226,13 +233,14 @@ class _ToolbarState extends State<SdkToolbar> {
     bool groupDisabled = false,
   }) {
     if (p is ToolbarSeparator) return const SdkToolbarSeparator();
-    if (p is ToolbarGroup)
+    if (p is ToolbarGroup) {
       return Semantics(
         container: true,
         label: p.label,
         explicitChildNodes: true,
         child: layout(p.children.map(part).toList()),
       );
+    }
     final item = p as ToolbarItem,
         id = item.value,
         node = nodes.putIfAbsent(id, () => FocusNode(debugLabel: item.label)),
@@ -249,7 +257,7 @@ class _ToolbarState extends State<SdkToolbar> {
         () => TextEditingController(text: c.fieldText(id) ?? item.initial),
       );
     }
-    if (item.kind == ToolbarKind.input)
+    if (item.kind == ToolbarKind.input) {
       return Focus(
         canRequestFocus: false,
         onFocusChange: (focused) {
@@ -274,6 +282,7 @@ class _ToolbarState extends State<SdkToolbar> {
           ),
         ),
       );
+    }
     void press() {
       if (c.focusable(id)) node.requestFocus();
       activateItem(item);
@@ -392,8 +401,9 @@ class _ComposedJoint extends JoinedToolbar {
 
   @override
   void leave(String value) {
-    if (_host.joined.remove(value) != null && _host.mounted)
+    if (_host.joined.remove(value) != null && _host.mounted) {
       _host.scheduleScan();
+    }
   }
 
   @override
@@ -498,8 +508,9 @@ class SdkToolbarMember extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_ToolbarScope>();
-    if (scope == null)
+    if (scope == null) {
       throw StateError('SdkToolbarMember requires a composed SdkToolbar.');
+    }
     scope.host.scheduleScan();
     return scope.host.part(
       item,
@@ -524,8 +535,9 @@ class SdkToolbarGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_ToolbarScope>();
-    if (scope == null)
+    if (scope == null) {
       throw StateError('SdkToolbarGroup requires a composed SdkToolbar.');
+    }
     scope.host.scheduleScan();
     final inherited = disabled || toolbarGroupDisabled(context);
     return Semantics(
@@ -551,8 +563,9 @@ bool toolbarGroupDisabled(BuildContext context) {
   if (context
           .dependOnInheritedWidgetOfExactType<_ToolbarGroupScope>()
           ?.disabled ==
-      true)
+      true) {
     return true;
+  }
   final typed = toolbarPrimitive.maybeOf(context);
   if (typed == null) return false;
   final group = enclosingParts(context, typed)['group'];
@@ -571,8 +584,9 @@ class SdkToolbarSeparator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_ToolbarScope>();
-    if (scope == null)
+    if (scope == null) {
       throw StateError('SdkToolbarSeparator requires a toolbar ancestor.');
+    }
     final vertical = !scope.host.c.vertical;
     return SdkSeparator(
       vertical: vertical,

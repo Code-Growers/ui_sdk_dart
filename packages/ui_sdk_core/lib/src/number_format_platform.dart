@@ -25,8 +25,9 @@ Iterable<NumberFormatPart> numberAffixParts(String text, String type) sync* {
   final at = text.indexOf(name);
   if (at > 0) yield (type: 'literal', value: text.substring(0, at));
   yield (type: type, value: name);
-  if (at + name.length < text.length)
+  if (at + name.length < text.length) {
     yield (type: 'literal', value: text.substring(at + name.length));
+  }
 }
 
 /// Canonicalizes the data locale independently of Unicode formatting options.
@@ -66,8 +67,9 @@ String numberLanguageTag(String locale) {
 
 T? numberLocaleData<T>(Map<String, T> data, String locale) {
   var tag = numberLanguageTag(locale);
-  if (tag == 'zh-TW' || tag == 'zh-HK' || tag == 'zh-MO')
+  if (tag == 'zh-TW' || tag == 'zh-HK' || tag == 'zh-MO') {
     tag = 'zh-Hant-${tag.substring(3)}';
+  }
   while (!data.containsKey(tag)) {
     final dash = tag.lastIndexOf('-');
     if (dash < 0) return null;

@@ -24,13 +24,17 @@ class PopupFocusOrder {
   }) {
     final doc = panel?.ownerDocument ?? web.document;
     final active = doc.activeElement;
-    if (active != null && active != doc.body && panel?.contains(active) != true)
+    if (active != null &&
+        active != doc.body &&
+        panel?.contains(active) != true) {
       return;
+    }
     final order = current;
     scheduleMicrotask(() {
       if (current != order ||
-          (doc.activeElement != null && doc.activeElement != doc.body))
+          (doc.activeElement != null && doc.activeElement != doc.body)) {
         return;
+      }
       final chosen = selector == null
           ? null
           : doc.querySelector(selector) as web.HTMLElement?;
@@ -114,8 +118,9 @@ class DialogLayer {
             target == null ||
             !target.isA<web.HTMLElement>() ||
             _onTop.contains(target) ||
-            !_globalPersistent.contains(target))
+            !_globalPersistent.contains(target)) {
           return;
+        }
         _showAgain(_onTop);
       }).toJS;
       web.document.addEventListener('toggle', _onToggle, true.toJS);
@@ -253,8 +258,9 @@ class DialogLayer {
       final effect = animation.effect;
       if (effect == null ||
           !effect.isA<web.KeyframeEffect>() ||
-          (effect as web.KeyframeEffect).pseudoElement != '::backdrop')
+          (effect as web.KeyframeEffect).pseudoElement != '::backdrop') {
         continue;
+      }
       final timing = effect.getComputedTiming();
       final end = timing.endTime, local = timing.localTime;
       if (!end.isA<JSNumber>()) continue;
@@ -332,8 +338,9 @@ class DialogLayer {
       if (!raised &&
           layer.managed == custom &&
           el.open &&
-          (custom ? el.matches(':popover-open') : el.matches(':modal')))
+          (custom ? el.matches(':popover-open') : el.matches(':modal'))) {
         continue;
+      }
       final active = web.document.activeElement as web.HTMLElement?;
       raisePersistent = true;
       raised = true;
@@ -417,8 +424,9 @@ class DialogLayer {
       for (var i = 0; i < children.length; i++) {
         final child = children.item(i)!;
         if (parent == web.document.body &&
-            child.hasAttribute('data-ui-sdk-announcer'))
+            child.hasAttribute('data-ui-sdk-announcer')) {
           continue;
+        }
         if (allowed.any((el) => child.contains(el))) {
           visit(child);
         } else {
@@ -427,8 +435,9 @@ class DialogLayer {
       }
     }
 
-    if (allowed.isNotEmpty && web.document.body != null)
+    if (allowed.isNotEmpty && web.document.body != null) {
       visit(web.document.body!);
+    }
     for (final el
         in _inert.keys.where((el) => !blocked.contains(el)).toList()) {
       _inert.remove(el)!.release();

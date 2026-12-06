@@ -32,8 +32,9 @@ class FocusableDescendants {
       final node = nodes.item(i);
       if (node != null &&
           node.isA<web.HTMLElement>() &&
-          takesFocus(node as web.HTMLElement, root))
+          takesFocus(node as web.HTMLElement, root)) {
         return node;
+      }
     }
     return null;
   }
@@ -74,8 +75,9 @@ class FocusableDescendants {
                 final node = record.addedNodes.item(i);
                 if (node == null ||
                     !node.isA<web.Element>() ||
-                    !root.contains(node))
+                    !root.contains(node)) {
                   continue;
+                }
                 final next = findFocusable(node as web.Element, root);
                 if (next != null) {
                   updateFocusable(next);

@@ -45,10 +45,11 @@ Future<void> main() async {
         outside++;
         return;
       }
-      if (++failures <= 8)
+      if (++failures <= 8) {
         stderr.writeln(
           '${setup["width"]}x${setup["height"]} $limits frame=${setup["frame"]} $operation: got $actual',
         );
+      }
     }
 
     check(create().value, setup['initial'], {'initial': setup['initial']});

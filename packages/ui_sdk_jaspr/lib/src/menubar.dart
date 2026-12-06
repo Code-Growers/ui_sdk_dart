@@ -75,8 +75,9 @@ class _MenubarState extends State<SdkMenubar> {
         );
         if (el == null) {
           if (!leaving &&
-              (event.target as web.Element).closest('[role=menu]') != null)
+              (event.target as web.Element).closest('[role=menu]') != null) {
             pointer.stop();
+          }
           return;
         }
         if (el.closest('[role=menubar]') != event.currentTarget) return;
@@ -84,8 +85,9 @@ class _MenubarState extends State<SdkMenubar> {
         if (!moving &&
             related != null &&
             related.isA<web.Node>() &&
-            el.contains(related as web.Node))
+            el.contains(related as web.Node)) {
           return;
+        }
         final id = el.getAttribute('data-menubar-trigger')!;
         final position = popupPointerPosition(event);
         if (leaving) {
@@ -111,8 +113,9 @@ class _MenubarState extends State<SdkMenubar> {
           () {
             final held = c.held;
             if (held != null &&
-                web.document.activeElement?.id != '${prefix(held)}-trigger')
+                web.document.activeElement?.id != '${prefix(held)}-trigger') {
               c.releasePointer(held);
+            }
             if (c.pointAt(id)) (el as web.HTMLElement).focus();
           },
         );
@@ -152,18 +155,19 @@ class _MenubarState extends State<SdkMenubar> {
                     : rtl
                     ? 'ArrowLeft'
                     : 'ArrowRight';
-            if (e.key == first || e.key == last)
+            if (e.key == first || e.key == last) {
               c.move(e.key == first ? -1 : 1);
-            else if (e.key == 'Home' || e.key == 'End')
+            } else if (e.key == 'Home' || e.key == 'End') {
               c.edge(e.key == 'End');
-            else {
+            } else {
               return;
             }
             e.preventDefault();
-            if (c.open == null && c.active != null)
+            if (c.open == null && c.active != null) {
               (web.document.getElementById(
                 '${prefix(c.active!)}-trigger',
               ) as web.HTMLElement?)?.focus();
+            }
           },
         },
         [
@@ -176,8 +180,9 @@ class _MenubarState extends State<SdkMenubar> {
                   'focusout': (_) => c.releasePointer(e.id),
                   'keydown': (event) {
                     if (isKeyEvent(event) &&
-                        (event as web.KeyboardEvent).key == 'Escape')
+                        (event as web.KeyboardEvent).key == 'Escape') {
                       c.releasePointer(e.id);
+                    }
                   },
                 },
                 attributes: {

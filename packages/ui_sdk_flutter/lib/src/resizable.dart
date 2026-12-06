@@ -1,8 +1,10 @@
 import 'primitive.dart' show SdkObservationScope;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// Panels separated by handles that resize them by drag or keyboard.
 class SdkResizable extends StatefulWidget {
   const SdkResizable({
     super.key,
@@ -58,8 +60,9 @@ class _ResizableState extends State<SdkResizable> {
     final enabled = !c.locked(i),
         rtl = Directionality.of(context) == TextDirection.rtl;
     void start(DragStartDetails d) {
-      if (c.beginDrag(i))
+      if (c.beginDrag(i)) {
         origin = c.vertical ? d.globalPosition.dy : d.globalPosition.dx;
+      }
     }
 
     void move(DragUpdateDetails d) => c.drag(

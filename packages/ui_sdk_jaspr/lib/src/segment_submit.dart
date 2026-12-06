@@ -1,5 +1,5 @@
-
 import 'input_event.dart' show isKeyEvent;
+
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -33,8 +33,9 @@ List<web.HTMLInputElement> _blocking(web.HTMLFormElement form) {
     final el = elements.item(i);
     if (el != null &&
         el.isA<web.HTMLInputElement>() &&
-        _blocksImplicitSubmission.contains((el as web.HTMLInputElement).type))
+        _blocksImplicitSubmission.contains((el as web.HTMLInputElement).type)) {
       result.add(el);
+    }
   }
   return result;
 }
@@ -58,8 +59,9 @@ bool _hasDefaultButton(web.HTMLFormElement form) {
     } else if (el.isA<web.HTMLInputElement>()) {
       final input = el as web.HTMLInputElement;
       if (input.form == form &&
-          (input.type == 'submit' || input.type == 'image'))
+          (input.type == 'submit' || input.type == 'image')) {
         return true;
+      }
     }
   }
   return false;
@@ -85,14 +87,16 @@ void Function() bindSegmentSubmit(web.HTMLInputElement input) {
         target == null ||
         !target.isA<web.HTMLInputElement>() ||
         (target as web.HTMLInputElement).form != form ||
-        !_blocksImplicitSubmission.contains(target.type))
+        !_blocksImplicitSubmission.contains(target.type)) {
       return;
+    }
     _nudged[event] = true;
     final fields = _blocking(form);
     if (!_hasDefaultButton(form) &&
         fields.length > 1 &&
-        fields.where((el) => !_isSegment(el)).length <= 1)
+        fields.where((el) => !_isSegment(el)).length <= 1) {
       form.requestSubmit();
+    }
   }).toJS;
   doc.addEventListener('keydown', listener);
   return () {

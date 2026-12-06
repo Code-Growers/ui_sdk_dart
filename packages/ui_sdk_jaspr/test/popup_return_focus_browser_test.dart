@@ -171,9 +171,10 @@ void main() {
             if (panel.open || !visible) return;
             returned = web.document.activeElement == trigger;
             remove();
-            if (moveFocus)
+            if (moveFocus) {
               (web.document.getElementById('external') as web.HTMLElement)
                   .focus();
+            }
           }).toJS,
         );
         observer.observe(panel, web.MutationObserverInit(attributes: true));

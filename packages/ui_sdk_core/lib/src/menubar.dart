@@ -226,8 +226,9 @@ class MenubarPointer {
           panel,
           horizontal: controller.vertical,
           onRest: _rest,
-        ))
+        )) {
       return;
+    }
     _rest();
   }
 

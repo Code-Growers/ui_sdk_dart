@@ -397,8 +397,9 @@ class PopupApi {
   /// asks for it.
   String get presentation {
     if (preset.sheet &&
-        _context.options.presentation == PopupPresentation.sheet)
+        _context.options.presentation == PopupPresentation.sheet) {
       return 'sheet';
+    }
     return preset.sheet && preset.behavior == PopupBehavior.dialog
         ? 'dialog'
         : 'popover';
@@ -445,8 +446,9 @@ class PopupApi {
     _openedBy = null;
     _hoverOpen.remove(this);
     for (final child in _live.toList()) {
-      if (child.parent == this && child.isOpen)
+      if (child.parent == this && child.isOpen) {
         child.close(reason: PopupReason.parentClose);
+      }
     }
   }
 
@@ -482,14 +484,16 @@ class PopupApi {
     }
     if (reason == PopupReason.triggerHover) {
       for (final other in _hoverOpen.toList()) {
-        if (!identical(other, this) && !_inside(other))
+        if (!identical(other, this) && !_inside(other)) {
           other.close(reason: PopupReason.triggerHover);
+        }
       }
     }
     if (preset.group) {
       for (final other in _live.toList()) {
-        if (!identical(other, this) && other.preset.group && other.isOpen)
+        if (!identical(other, this) && other.preset.group && other.isOpen) {
           other.close(reason: reason);
+        }
       }
     }
     final previous = _trigger;
@@ -590,8 +594,9 @@ class PopupApi {
     },
     blur: () {
       _openTimer?.cancel();
-      if (preset.behavior == PopupBehavior.tooltip && isOpen)
+      if (preset.behavior == PopupBehavior.tooltip && isOpen) {
         close(reason: PopupReason.focusOut);
+      }
     },
   );
 
@@ -618,8 +623,9 @@ class PopupApi {
         if (preset.behavior.tabCloses) close(reason: PopupReason.focusOut);
       },
       focusLeave: () {
-        if (hovers || preset.behavior.tabCloses)
+        if (hovers || preset.behavior.tabCloses) {
           close(reason: PopupReason.focusOut);
+        }
       },
       escape: () {
         if (preset.dismissal || hovers) close(reason: PopupReason.escapeKey);

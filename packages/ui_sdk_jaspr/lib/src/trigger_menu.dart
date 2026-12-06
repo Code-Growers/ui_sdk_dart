@@ -90,8 +90,9 @@ class SdkTriggerMenu extends StatefulComponent {
     builder: () {
       final c = controller, listId = '$id-suggestions';
       final editor = editorBuilder;
-      if (c.editorAdapter != null && editor == null)
+      if (c.editorAdapter != null && editor == null) {
         throw StateError('An external text editor needs an editorBuilder.');
+      }
       final singleLine = editor == null ? c.plainText : !editorMultiline;
       String optionId(String key) => '$listId-${Uri.encodeComponent(key)}';
       Component option(SelectOption item) {
@@ -141,8 +142,9 @@ class SdkTriggerMenu extends StatefulComponent {
                       binding,
                       apple: appleShortcuts,
                     )) {
-              if (c.openTrigger(reason: TriggerMenuReason.shortcut) != null)
+              if (c.openTrigger(reason: TriggerMenuReason.shortcut) != null) {
                 e.preventDefault();
+              }
               return;
             }
             if (!c.open || e.isComposing) return;
@@ -165,8 +167,9 @@ class SdkTriggerMenu extends StatefulComponent {
                 c.dismiss();
               case 'Enter':
               case 'Tab':
-                if (!e.shiftKey && c.accept(tab: e.key == 'Tab'))
+                if (!e.shiftKey && c.accept(tab: e.key == 'Tab')) {
                   e.preventDefault();
+                }
             }
           },
           'focusout': (event) {
@@ -174,8 +177,9 @@ class SdkTriggerMenu extends StatefulComponent {
             if (related == null ||
                 !(event.currentTarget as web.Element).contains(
                   related as web.Node,
-                ))
+                )) {
               c.dismiss(reason: TriggerMenuReason.focusOut);
+            }
           },
         },
         [
@@ -323,8 +327,9 @@ class _TriggerMenuState extends State<SdkTriggerMenu> {
   void didUpdateComponent(SdkTriggerMenu old) {
     super.didUpdateComponent(old);
     if (old.controller != component.controller ||
-        (old.emptyLabel == null) != (component.emptyLabel == null))
+        (old.emptyLabel == null) != (component.emptyLabel == null)) {
       bindEmpty();
+    }
   }
 
   @override
@@ -371,8 +376,9 @@ class _TextInputState extends State<_TriggerTextInput> {
     if (el.value != c.editor.label) el.value = c.editor.label;
     if (hasTreeFocus(el) &&
         (el.selectionStart != c.editor.start ||
-            el.selectionEnd != c.editor.end))
+            el.selectionEnd != c.editor.end)) {
       el.setSelectionRange(c.editor.start, c.editor.end);
+    }
   }
 
   void edit() {
@@ -488,8 +494,9 @@ class _CaretPopupState extends State<_CaretPopup> {
       final selection = web.window.getSelection();
       if (selection == null ||
           selection.rangeCount == 0 ||
-          !editor.contains(selection.focusNode))
+          !editor.contains(selection.focusNode)) {
         return null;
+      }
       final range = selection.getRangeAt(0).cloneRange()..collapse(false);
       final rect = range.getBoundingClientRect();
       return rect.height > 0 ? rect : null;
@@ -625,8 +632,9 @@ class _CaretPopupState extends State<_CaretPopup> {
 
   @override
   Component build(BuildContext context) {
-    if (kIsWeb && component.open)
+    if (kIsWeb && component.open) {
       context.binding.addPostFrameCallback(position);
+    }
     return SdkPortal(
       container: component.container,
       onMount: position,

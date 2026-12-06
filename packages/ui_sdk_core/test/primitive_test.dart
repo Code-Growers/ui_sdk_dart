@@ -24,8 +24,9 @@ void main() {
               observedKey: key,
               initial: (_) => const [],
               api: (ctx) => (args) {
-                if (args.length != 1 || args.single is! List<Object?>)
+                if (args.length != 1 || args.single is! List<Object?>) {
                   return false;
+                }
                 final value = args.single as List<Object?>;
                 calls.add(value);
                 return ctx.setState(value);
@@ -57,8 +58,9 @@ void main() {
         }
         expect(calls.length, count);
         expect(instance.context.state, expected);
-        if (label == 'Columns')
+        if (label == 'Columns') {
           expect(schema.readAttributes({key: '60,40'})[key], expected);
+        }
         expect(await set([20, 80]), AgentStatus.completed);
         expect(instance.context.state, [20, 80]);
       }

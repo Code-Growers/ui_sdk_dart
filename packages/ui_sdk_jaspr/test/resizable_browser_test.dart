@@ -1,6 +1,10 @@
 @TestOn('browser')
 library;
 
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
@@ -64,9 +68,9 @@ void main() {
         ),
       );
       await pumpEventQueue();
-      final handle =
-          web.document.querySelector('#nested > [role=separator]')
-              as web.HTMLElement;
+      final handle = web.document.querySelector(
+        '#nested > [role=separator]',
+      ) as web.HTMLElement;
       handle.dispatchEvent(
         web.KeyboardEvent(
           'keydown',
@@ -90,8 +94,9 @@ void main() {
           key,
           '{"left,right":[65,35]}',
         );
-        for (var i = 0; i < 20 && outer.layout.first != 65; i++)
+        for (var i = 0; i < 20 && outer.layout.first != 65; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
         expect(outer.layout, [65, 35]);
         expect(inner.layout, [51, 49]);
       } finally {

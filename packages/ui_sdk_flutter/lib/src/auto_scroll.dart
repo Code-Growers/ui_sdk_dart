@@ -76,13 +76,15 @@ class SdkDragAutoScroller extends DragAutoScroller<ScrollPosition> {
     ScrollableState? nearest;
     void visit(Element element) {
       if (element is RenderObjectElement &&
-          !path.contains(element.renderObject))
+          !path.contains(element.renderObject)) {
         return;
+      }
       if (element case StatefulElement(state: final ScrollableState state)) {
         if (state.position.hasContentDimensions &&
             state.position.maxScrollExtent > state.position.minScrollExtent &&
-            path.contains(_boxOf(state)))
+            path.contains(_boxOf(state))) {
           nearest = state;
+        }
       }
       element.visitChildElements(visit);
     }
@@ -111,16 +113,18 @@ class SdkDragAutoScroller extends DragAutoScroller<ScrollPosition> {
     if (inner != null) {
       final chain = [inner];
       inner.context.visitAncestorElements((element) {
-        if (element case StatefulElement(state: final ScrollableState state))
+        if (element case StatefulElement(state: final ScrollableState state)) {
           chain.add(state);
+        }
         return true;
       });
       for (final state in chain) {
         final box = _boxOf(state), pos = state.position;
         if (box == null ||
             !pos.hasContentDimensions ||
-            pos.maxScrollExtent <= pos.minScrollExtent)
+            pos.maxScrollExtent <= pos.minScrollExtent) {
           continue;
+        }
         final rect = MatrixUtils.transformRect(
           box.getTransformTo(null),
           Offset.zero & box.size,
@@ -162,8 +166,9 @@ class SdkDragAutoScroller extends DragAutoScroller<ScrollPosition> {
     if (state is! ScrollableState ||
         !state.mounted ||
         state.position != scroller ||
-        !scroller.hasPixels)
+        !scroller.hasPixels) {
       return null;
+    }
     final pixels = axisDirectionIsReversed(scroller.axisDirection)
         ? -scroller.pixels
         : scroller.pixels;

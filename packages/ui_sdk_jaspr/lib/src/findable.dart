@@ -50,8 +50,9 @@ FindableBinding bindFindable(
     if (shown()) return;
     final hidden = element.getAttribute('hidden');
     if (findable()) {
-      if (hidden != 'until-found')
+      if (hidden != 'until-found') {
         element.setAttribute('hidden', 'until-found');
+      }
     } else if (hidden == 'until-found') {
       element.setAttribute('hidden', '');
     }

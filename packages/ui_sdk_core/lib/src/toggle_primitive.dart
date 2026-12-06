@@ -66,8 +66,9 @@ class ToggleApi {
     void groupChanged() {
       final owner = _group;
       if (owner == null || !_context.mounted) return;
-      if (!_context.setState(owner.isPressed(_key!)))
+      if (!_context.setState(owner.isPressed(_key!))) {
         _context.notifyListeners();
+      }
     }
 
     void bind(ToggleOptions options) {
@@ -138,8 +139,9 @@ class ToggleApi {
   bool get _canAct =>
       _context.mounted && !disabled && renderedActionDisabled?.call() != true;
   void focus() {
-    if (_context.mounted)
+    if (_context.mounted) {
       (_context.options.onFocus ?? focusRenderedRoot)?.call();
+    }
   }
 
   final PrimitiveContext<ToggleOptions, bool> _context;
@@ -149,8 +151,9 @@ class ToggleApi {
     Object? event,
   }) {
     if (!_context.mounted || disabled) return false;
-    if (_membership case final member?)
+    if (_membership case final member?) {
       return member.setPressed(next, reason: reason, event: event);
+    }
     final options = _context.options;
     final change = ToggleChange(next, reason, event: event);
     return withChangeSource(

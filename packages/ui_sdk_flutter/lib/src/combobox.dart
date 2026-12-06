@@ -19,6 +19,7 @@ import 'list_results_status.dart';
 import 'list_composition.dart';
 import 'list_option_reveal.dart';
 
+/// A text field that filters a list of options and selects one or more of them.
 class SdkCombobox extends StatefulWidget {
   const SdkCombobox({
     super.key,
@@ -175,8 +176,9 @@ class _ComboboxState extends State<SdkCombobox> {
   @override
   void initState() {
     super.initState();
-    if (c case final ComboboxController model)
+    if (c case final ComboboxController model) {
       model.addChipRemovalListener(announceRemoval);
+    }
     c.addListener(refresh);
     field.addListener(fieldChanged);
   }
@@ -191,10 +193,12 @@ class _ComboboxState extends State<SdkCombobox> {
   void didUpdateWidget(SdkCombobox old) {
     super.didUpdateWidget(old);
     if (old.controller != c) {
-      if (old.controller case final ComboboxController model)
+      if (old.controller case final ComboboxController model) {
         model.removeChipRemovalListener(announceRemoval);
-      if (c case final ComboboxController model)
+      }
+      if (c case final ComboboxController model) {
         model.addChipRemovalListener(announceRemoval);
+      }
       removalTimer?.cancel();
       removalMessage = '';
       old.controller.removeListener(refresh);
@@ -209,15 +213,17 @@ class _ComboboxState extends State<SdkCombobox> {
     }
     if (old.controller != c ||
         old.keepMounted != widget.keepMounted ||
-        old.inputInPopup != widget.inputInPopup)
+        old.inputInPopup != widget.inputInPopup) {
       sync();
+    }
   }
 
   @override
   void dispose() {
     observation.dispose();
-    if (c case final ComboboxController model)
+    if (c case final ComboboxController model) {
       model.removeChipRemovalListener(announceRemoval);
+    }
     removalTimer?.cancel();
     c.removeListener(refresh);
     focus.removeListener(focusChanged);
@@ -290,10 +296,11 @@ class _ComboboxState extends State<SdkCombobox> {
         sheet = popupPresentsAsSheet(context, widget.presentation);
         PopupFocusOrder.opened();
         completeDisclosure(true);
-        if (modal || popupEditor)
+        if (modal || popupEditor) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && c.isOpen) sheetFocus.requestFocus();
           });
+        }
       } else {
         if (modal || popupEditor && sheetFocus.hasFocus) {
           restoringFocus = true;
@@ -308,8 +315,9 @@ class _ComboboxState extends State<SdkCombobox> {
   }
 
   void refresh() {
-    if (!resetting && c.formValue != formField.currentState?.value)
+    if (!resetting && c.formValue != formField.currentState?.value) {
       formField.currentState?.didChange(c.formValue);
+    }
     sync();
     setState(() {});
   }
@@ -317,8 +325,9 @@ class _ComboboxState extends State<SdkCombobox> {
   KeyEventResult key(FocusNode _, KeyEvent e) {
     final keyboard = HardwareKeyboard.instance;
     if (e is KeyUpEvent ||
-        field.value.composing.isValid && !field.value.composing.isCollapsed)
+        field.value.composing.isValid && !field.value.composing.isCollapsed) {
       return KeyEventResult.ignored;
+    }
     final k = {
       LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
       LogicalKeyboardKey.arrowRight: 'ArrowRight',
@@ -570,8 +579,9 @@ class _ComboboxState extends State<SdkCombobox> {
               }
               final key = event.logicalKey;
               if (key != LogicalKeyboardKey.arrowDown &&
-                  key != LogicalKeyboardKey.arrowUp)
+                  key != LogicalKeyboardKey.arrowUp) {
                 return KeyEventResult.ignored;
+              }
               pressTrigger(highlightLast: key == LogicalKeyboardKey.arrowUp);
               return KeyEventResult.handled;
             },
@@ -648,8 +658,9 @@ class _ComboboxState extends State<SdkCombobox> {
                             event.depth == 0 &&
                             event.metrics.extentAfter <= 1 &&
                             c.hasMore &&
-                            c.status == AsyncOptionsStatus.idle)
+                            c.status == AsyncOptionsStatus.idle) {
                           c.loadMore();
+                        }
                         return false;
                       },
                       child: SingleChildScrollView(
@@ -668,8 +679,9 @@ class _ComboboxState extends State<SdkCombobox> {
                                     sheetDrag,
                                     sheetScope.context?.size?.height ?? 200,
                                     velocity: d.primaryVelocity ?? 0,
-                                  ))
+                                  )) {
                                     c.dismiss(reason: SuggestionReason.swipe);
+                                  }
                                 },
                                 child: const SizedBox(
                                   height: 24,
@@ -763,8 +775,9 @@ class _ComboboxState extends State<SdkCombobox> {
               focusNode: fieldGroup,
               canRequestFocus: false,
               onFocusChange: (inside) {
-                if (!inside && !restoringFocus && !modal)
+                if (!inside && !restoringFocus && !modal) {
                   c.dismiss(reason: SuggestionReason.focusOut);
+                }
               },
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -825,6 +838,8 @@ class _ComboboxState extends State<SdkCombobox> {
   }
 }
 
+/// A text field that suggests completions while the user types, without
+/// restricting the value.
 class SdkAutocomplete extends SdkCombobox {
   const SdkAutocomplete({
     super.key,

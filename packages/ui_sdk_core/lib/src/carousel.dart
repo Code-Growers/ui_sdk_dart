@@ -255,8 +255,9 @@ class CarouselController with ControllerNotifications {
        _disabled = disabled,
        _playing = playing,
        _count = slideCount {
-    if (interval <= Duration.zero)
+    if (interval <= Duration.zero) {
       throw ArgumentError.value(interval, 'interval');
+    }
     _page = initial.clamp(0, math.max(0, pageCount - 1));
     _remaining = interval;
   }
@@ -337,8 +338,9 @@ class CarouselController with ControllerNotifications {
               e.$2.slides.indexed.every(
                 (slide) => old[e.$1].slides[slide.$1] == slide.$2,
               ),
-        ))
+        )) {
       return;
+    }
     _loopTrack = track;
     final previousSlide =
         _pendingSlide ??
@@ -405,16 +407,19 @@ class CarouselController with ControllerNotifications {
       for (var i = 0; i < pageCount; i++) {
         if (!allowSkip &&
             i != (page + 1) % pageCount &&
-            i != (page - 1) % pageCount)
+            i != (page - 1) % pageCount) {
           continue;
+        }
         if ((track.position(i, first) - offset).abs() <
-            (track.position(best, first) - offset).abs())
+            (track.position(best, first) - offset).abs()) {
           best = i;
+        }
       }
       return best;
     }
-    if (!rotatesTrack)
+    if (!rotatesTrack) {
       return nearestPage(offset, extent, interrupted: allowSkip);
+    }
     final physical = extent > 0
         ? (offset / extent).round().clamp(0, pageCount - 1)
         : 1;
@@ -443,11 +448,13 @@ class CarouselController with ControllerNotifications {
     double maxScroll, {
     int? origin,
   }) {
-    if (disabled || variableSize && _layout == null)
+    if (disabled || variableSize && _layout == null) {
       return (value: 0.0, pages: const <double>[]);
+    }
     final snaps = _visualSnaps(extent, origin);
-    if (extent <= 0 || snaps.isEmpty)
+    if (extent <= 0 || snaps.isEmpty) {
       return (value: 0.0, pages: const <double>[]);
+    }
     var value = maxScroll > 0 ? (offset / maxScroll).clamp(0.0, 1.0) : 0.0;
     final distances = List.filled(snaps.length, 0.0);
     for (var i = 0; i < snaps.length; i++) {
@@ -497,10 +504,12 @@ class CarouselController with ControllerNotifications {
     if (pages == null) {
       target = extent > 0 ? (offset / extent).round() : 0;
     } else {
-      for (var i = 1; i < pages.length; i++)
+      for (var i = 1; i < pages.length; i++) {
         if ((pages[i].position - offset).abs() <
-            (pages[target].position - offset).abs())
+            (pages[target].position - offset).abs()) {
           target = i;
+        }
+      }
     }
     return skipSnaps || interrupted ? target : target.clamp(page - 1, page + 1);
   }
@@ -559,8 +568,9 @@ class CarouselController with ControllerNotifications {
       for (var i = 0; i < slideCount; i++)
         if (!shown.contains(i)) i,
     };
-    if (omitted.length == _omitted.length && _omitted.containsAll(omitted))
+    if (omitted.length == _omitted.length && _omitted.containsAll(omitted)) {
       return;
+    }
     _omitted = omitted;
     _updateVisibility();
   }
@@ -568,8 +578,9 @@ class CarouselController with ControllerNotifications {
   /// Renderer measurement for slides with no layout box in a visible track.
   void setSlidesWithoutLayout(Set<int> hidden) {
     if (hidden.length == _withoutLayout.length &&
-        _withoutLayout.containsAll(hidden))
+        _withoutLayout.containsAll(hidden)) {
       return;
+    }
     _withoutLayout = Set.of(hidden);
     _updateVisibility();
   }
@@ -766,8 +777,9 @@ class CarouselController with ControllerNotifications {
   bool go(int next, {CarouselReason reason = CarouselReason.imperative}) {
     if (disabled || pageCount == 0) return false;
     if (reason != CarouselReason.autoplay &&
-        reason != CarouselReason.imperative)
+        reason != CarouselReason.imperative) {
       setPlaying(false, reason: reason);
+    }
     next = next.clamp(0, pageCount - 1);
     if (next == page) return false;
     final change = ValueChange(next, reason);

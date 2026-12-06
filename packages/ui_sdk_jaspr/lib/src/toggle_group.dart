@@ -253,8 +253,9 @@ class _Group extends State<SdkToggleGroup> with FieldsetState<SdkToggleGroup> {
                             .direction ==
                         'rtl',
                     modified: e.shiftKey || e.ctrlKey || e.metaKey || e.altKey,
-                  ))
+                  )) {
                     e.preventDefault();
+                  }
                 },
               },
               [

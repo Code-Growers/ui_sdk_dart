@@ -199,7 +199,9 @@ void main() {
         submits: () => submits,
         enter: () => _key(form.querySelector('.note')!, 'Enter'),
         dispose: () {
-          for (final unbind in unbinds) unbind();
+          for (final unbind in unbinds) {
+            unbind();
+          }
           form.remove();
         },
       );

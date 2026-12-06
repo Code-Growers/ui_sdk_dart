@@ -121,8 +121,9 @@ void Function() bindPanel(web.HTMLElement element, PanelBinding panel) {
     scheduleMicrotask(() {
       if (revision != current ||
           completed ||
-          content == (element.scrollHeight, element.scrollWidth))
+          content == (element.scrollHeight, element.scrollWidth)) {
         return;
+      }
       stop?.call();
       size('auto');
       leave();

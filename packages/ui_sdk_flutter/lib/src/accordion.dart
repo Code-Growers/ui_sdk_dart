@@ -7,6 +7,8 @@ import 'field.dart';
 import 'disclosure_panel.dart';
 import 'controller_view.dart';
 
+/// Stacked sections that expand and collapse, driven by an
+/// [AccordionController] and observable by agents.
 class SdkAccordion extends StatefulWidget {
   const SdkAccordion({
     super.key,

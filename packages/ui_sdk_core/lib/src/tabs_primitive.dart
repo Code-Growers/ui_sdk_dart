@@ -263,8 +263,9 @@ class TabsApi {
 
   /// The tab that takes focus when the list is entered.
   String? get tabStop {
-    if (_synced && items.contains(controller.focused))
+    if (_synced && items.contains(controller.focused)) {
       return controller.focused;
+    }
     return value ?? items.where(isEnabled).firstOrNull;
   }
 

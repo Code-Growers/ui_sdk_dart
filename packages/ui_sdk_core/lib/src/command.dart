@@ -113,10 +113,11 @@ class CommandController with ControllerNotifications {
   final _shortcutCleanup = <void Function()>{};
   final _shortcutUpdates = <void Function()>{};
   void _sourceChanged() {
-    if (source!.status == AsyncOptionsStatus.idle)
+    if (source!.status == AsyncOptionsStatus.idle) {
       replaceItems(source!.items);
-    else
+    } else {
       notifyListeners();
+    }
   }
 
   void dispose() {
@@ -134,9 +135,12 @@ class CommandController with ControllerNotifications {
     _warnDuplicateValues(_items);
     _setPages(path);
     if (!controlledValue &&
-        !results.any((i) => i.value == active && !i.disabled))
+        !results.any((i) => i.value == active && !i.disabled)) {
       _settle();
-    for (final update in _shortcutUpdates.toList()) update();
+    }
+    for (final update in _shortcutUpdates.toList()) {
+      update();
+    }
     notifyListeners();
   }
 
@@ -186,8 +190,9 @@ class CommandController with ControllerNotifications {
       _query = text;
       if (!hold) {
         if (!controlledValue) _settle();
-        if (_stack.isEmpty && source != null && source!.query != text)
+        if (_stack.isEmpty && source != null && source!.query != text) {
           source!.setQuery(text);
+        }
         if (request != null && request.text != text) {
           // Owners may apply the proposed value and normalized text together.
           scheduleMicrotask(() {
@@ -219,8 +224,9 @@ class CommandController with ControllerNotifications {
     Object? error,
     FutureOr<void> Function()? onLoadMore,
   }) {
-    if (source == null && _external.sync(status, error, onLoadMore))
+    if (source == null && _external.sync(status, error, onLoadMore)) {
       notifyListeners();
+    }
   }
 
   void loadMore() {
@@ -328,7 +334,9 @@ class CommandController with ControllerNotifications {
 
   Map<String?, List<CommandItem>> get groups {
     final groups = <String?, List<CommandItem>>{};
-    for (final item in results) (groups[item.group] ??= []).add(item);
+    for (final item in results) {
+      (groups[item.group] ??= []).add(item);
+    }
     return groups;
   }
 
@@ -354,8 +362,9 @@ class CommandController with ControllerNotifications {
         return !change.cancelled || commit && text == query;
       },
       () {
-        if (!controlledQuery || commit && text == query)
+        if (!controlledQuery || commit && text == query) {
           syncQuery(text, composing: composing);
+        }
       },
     );
     // An uncontrolled highlight that follows the new results is reported.
@@ -394,8 +403,9 @@ class CommandController with ControllerNotifications {
     String? value, {
     CommandReason reason = CommandReason.navigation,
   }) {
-    if (value != null && !results.any((i) => i.value == value && !i.disabled))
+    if (value != null && !results.any((i) => i.value == value && !i.disabled)) {
       return false;
+    }
     return _requestHighlight(value, reason);
   }
 
@@ -549,7 +559,9 @@ class CommandController with ControllerNotifications {
   }) {
     final removers = <void Function()>[];
     void register() {
-      for (final remove in removers) remove();
+      for (final remove in removers) {
+        remove();
+      }
       removers.clear();
       for (final item in _walk(items)) {
         if (item.shortcut case final keys? when keys.isNotEmpty) {

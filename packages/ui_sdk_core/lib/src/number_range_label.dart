@@ -58,8 +58,9 @@ List<NumberRangeFormatPart> numberRangeParts(
   var between = separator;
   if (!collapse && affixLength != 0) {
     if (!_patternWhitespace.hasMatch(between[0])) between = ' $between';
-    if (!_patternWhitespace.hasMatch(between[between.length - 1]))
+    if (!_patternWhitespace.hasMatch(between[between.length - 1])) {
       between = '$between ';
+    }
   }
   // An untyped affix touching the range separator forms one shared literal.
   final left = a.isNotEmpty && a.last.type == 'literal';

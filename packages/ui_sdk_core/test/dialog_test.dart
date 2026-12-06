@@ -119,8 +119,10 @@ void main() {
         controlledOpen: false,
         onPayloadChange: (change) {
           payloads.add(change.value);
-          if (change.value == 'refused' || vetoOpen && change.value == 'first')
+          if (change.value == 'refused' ||
+              vetoOpen && change.value == 'first') {
             change.cancel();
+          }
         },
         onOpenChange: (change) {
           if (change.value) {

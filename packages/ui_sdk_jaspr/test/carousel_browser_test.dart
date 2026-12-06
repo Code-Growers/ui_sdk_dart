@@ -1,6 +1,10 @@
 @TestOn('browser')
 library;
 
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
+
 import 'dart:async';
 import 'dart:js_interop_unsafe';
 
@@ -925,8 +929,9 @@ void main() {
       view.style.scrollBehavior = 'smooth';
       final moving = Completer<double>();
       final listener = ((web.Event _) {
-        if (!moving.isCompleted && view.scrollLeft > 0)
+        if (!moving.isCompleted && view.scrollLeft > 0) {
           moving.complete(view.scrollLeft);
+        }
       }).toJS;
       view.addEventListener('scroll', listener);
       addTearDown(() => view.removeEventListener('scroll', listener));
@@ -1049,8 +1054,9 @@ void main() {
             'has'.toJS,
             ((JSObject object, JSAny key) {
               if (key.isA<JSString>() &&
-                  (key as JSString).toDart == 'onscrollend')
+                  (key as JSString).toDart == 'onscrollend') {
                 return false.toJS;
+              }
               return has.callAsFunction(reflect, object, key) as JSBoolean;
             }).toJS,
           );
@@ -1248,7 +1254,7 @@ void main() {
     );
   }
 
-  for (final free in [false, true])
+  for (final free in [false, true]) {
     testClient(
       'variable slide widths can wrap without duplicating any slide (free drag $free)',
       (tester) async {
@@ -1289,6 +1295,7 @@ void main() {
         );
       },
     );
+  }
   testClient(
     'looping a native track keeps the original slide nodes during a backwards swipe from the beginning',
     (tester) async {

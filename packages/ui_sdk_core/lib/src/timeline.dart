@@ -36,8 +36,9 @@ class TimelineController with ControllerNotifications {
     if ((horizontal ?? _horizontal) == _horizontal &&
         (loop ?? _loop) == _loop &&
         (feed ?? _feed) == _feed &&
-        (busy ?? _busy) == _busy)
+        (busy ?? _busy) == _busy) {
       return;
+    }
     _horizontal = horizontal ?? _horizontal;
     _loop = loop ?? _loop;
     _feed = feed ?? _feed;
@@ -63,16 +64,18 @@ class TimelineController with ControllerNotifications {
   void replaceItems(Iterable<TimelineItem> values) {
     final next = List<TimelineItem>.unmodifiable(values);
     final keys = next.map((item) => item.value).toSet();
-    if (keys.contains('') || keys.length != next.length)
+    if (keys.contains('') || keys.length != next.length) {
       throw ArgumentError('Timeline values must be unique and nonempty.');
+    }
     _items = next;
-    if (!keys.contains(_active))
+    if (!keys.contains(_active)) {
       _active =
           next
               .where((item) => item.status == TimelineStatus.current)
               .firstOrNull
               ?.value ??
           next.firstOrNull?.value;
+    }
     notifyListeners();
   }
 
@@ -84,8 +87,9 @@ class TimelineController with ControllerNotifications {
 
   bool focus([String? value]) {
     final target = value ?? active;
-    if (target == null || !items.any((item) => item.value == target))
+    if (target == null || !items.any((item) => item.value == target)) {
       return false;
+    }
     _active = target;
     _focusRequest++;
     notifyListeners();
@@ -104,8 +108,9 @@ class TimelineController with ControllerNotifications {
     if (index < 0) return false;
     final page = key == 'PageUp' || key == 'PageDown';
     if (page && !feed || insideControl && !page) return false;
-    if (!page && (key == 'Home' || key == 'End'))
+    if (!page && (key == 'Home' || key == 'End')) {
       return focus((key == 'Home' ? items.first : items.last).value);
+    }
     final step = switch (key) {
       'PageDown' => 1,
       'PageUp' => -1,

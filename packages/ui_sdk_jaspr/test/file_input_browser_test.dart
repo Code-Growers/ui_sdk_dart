@@ -87,8 +87,9 @@ void main() {
           ),
         );
         // Firefox creates a fresh transfer for a synthetic clipboard event.
-        if (event.clipboardData?.items.length == 0)
+        if (event.clipboardData?.items.length == 0) {
           event.clipboardData!.items.add(web.File(['text'.toJS].toJS, name));
+        }
         expect(event.clipboardData?.files.length, 1);
         return event;
       }

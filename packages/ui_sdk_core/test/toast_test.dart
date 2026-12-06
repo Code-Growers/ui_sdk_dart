@@ -29,7 +29,9 @@ void main() {
       expect(r.items.firstWhere((e) => e.toast.id == a).leaving, false);
       done.complete();
       time.flushMicrotasks();
-      for (final row in r.items.toList()) r.finishExit(row.toast);
+      for (final row in r.items.toList()) {
+        r.finishExit(row.toast);
+      }
       expect(r.items, isEmpty);
       r.dispose();
     }),

@@ -114,13 +114,14 @@ void main() {
     last.focus();
     expect(tab(last), isTrue);
     expect(after.activeElement, field);
-    if (!web.document.hasFocus())
+    if (!web.document.hasFocus()) {
       field.dispatchEvent(
         web.FocusEvent(
           'focusin',
           web.FocusEventInit(bubbles: true, composed: true),
         ),
       );
+    }
     expect(c.isOpen, isFalse);
   });
   for (final detached in [false, true]) {
@@ -243,8 +244,9 @@ void main() {
               ?.id,
           'child',
         );
-        if (parentPortal)
+        if (parentPortal) {
           expect(web.document.querySelector('#popups #parent'), isNotNull);
+        }
         if (childContainer != null) {
           expect(
             panel.closest('[data-portal-host]')?.parentElement,

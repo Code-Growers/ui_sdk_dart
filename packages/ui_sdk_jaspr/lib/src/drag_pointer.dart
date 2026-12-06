@@ -81,8 +81,9 @@ class _PointerDrag {
     doc.addEventListener('pointermove', move);
     doc.addEventListener('pointerup', release);
     doc.addEventListener('pointercancel', release);
-    if (started && cancelOnEscape)
+    if (started && cancelOnEscape) {
       doc.addEventListener('keydown', escape, true.toJS);
+    }
   }
 
   void capture() {
@@ -194,8 +195,9 @@ class _PointerDrag {
     doc.removeEventListener('pointerup', release);
     doc.removeEventListener('pointercancel', release);
     doc.removeEventListener('keydown', escape, true.toJS);
-    if (element.hasPointerCapture(down.pointerId))
+    if (element.hasPointerCapture(down.pointerId)) {
       element.releasePointerCapture(down.pointerId);
+    }
     if (lock && doc.pointerLockElement == element) doc.exitPointerLock();
   }
 }

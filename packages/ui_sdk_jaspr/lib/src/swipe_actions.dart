@@ -110,8 +110,9 @@ class _SwipeRowState<K extends Object> extends State<SdkSwipeRow<K>> {
   }
 
   late final outside = ((web.PointerEvent e) {
-    if (e.isPrimary && !e.composedPath().toDart.contains(root.currentNode))
+    if (e.isPrimary && !e.composedPath().toDart.contains(root.currentNode)) {
       c.close();
+    }
   }).toJS;
 
   void sync() {
@@ -227,8 +228,9 @@ class _SwipeRowState<K extends Object> extends State<SdkSwipeRow<K>> {
       'pointerdown': (event) {
         final e = event as web.PointerEvent, side = shown;
         if (side != null &&
-            e.composedPath().toDart.contains(trays[side]!.currentNode))
+            e.composedPath().toDart.contains(trays[side]!.currentNode)) {
           return;
+        }
         drag.start(e, () {
           active = c.begin(
             row,
@@ -247,8 +249,9 @@ class _SwipeRowState<K extends Object> extends State<SdkSwipeRow<K>> {
             e.ctrlKey ||
             e.metaKey ||
             e.altKey ||
-            e.shiftKey)
+            e.shiftKey) {
           return;
+        }
         final side = shown,
             items = side == null ? <web.HTMLElement>[] : actions(side);
         if (c.keydown(

@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'component_validity.dart';
@@ -93,8 +96,9 @@ class SdkDateInput extends StatelessComponent {
           if (text != null &&
               !c.disabled &&
               !c.readOnly &&
-              c.setValue(text.trim(), reason: DateInputReason.paste))
+              c.setValue(text.trim(), reason: DateInputReason.paste)) {
             e.preventDefault();
+          }
         },
         'keydown': (e) {
           // A keydown with no key, like the one autofill sends, isn't a key.
@@ -217,13 +221,16 @@ class _DateFormState extends State<_DateFormInput> {
       return true;
     });
     for (final el in inputs) {
-      if (_segmentBindings.every((binding) => binding.$1 != el))
+      if (_segmentBindings.every((binding) => binding.$1 != el)) {
         _segmentBindings.add((el, bindSegmentSubmit(el)));
+      }
     }
   }
 
   void unbindSegments() {
-    for (final binding in _segmentBindings) binding.$2();
+    for (final binding in _segmentBindings) {
+      binding.$2();
+    }
     _segmentBindings.clear();
   }
 

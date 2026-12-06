@@ -31,8 +31,9 @@ class _CarouselDrag {
         target.closest(
               'input,textarea,select,[contenteditable]:not([contenteditable="false"]),[data-carousel-no-drag]',
             ) !=
-            null)
+            null) {
       return;
+    }
     session.start(e, () {
       final v = viewport = view.viewport!;
       start = _axis(e);
@@ -66,8 +67,9 @@ class _CarouselDrag {
     velocity.add(e.timeStamp, -at);
     if (!dragging) {
       final across = (_cross(e) - cross).abs();
-      if (math.max(delta.abs(), across) < (e.pointerType == 'pen' ? 8 : 4))
+      if (math.max(delta.abs(), across) < (e.pointerType == 'pen' ? 8 : 4)) {
         return false;
+      }
       if (across > delta.abs()) {
         session.cancel();
         return false;

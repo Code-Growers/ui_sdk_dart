@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+/// Shows placeholder text over an empty text editor.
 class EditorPlaceholder extends StatelessWidget {
   const EditorPlaceholder({
     super.key,

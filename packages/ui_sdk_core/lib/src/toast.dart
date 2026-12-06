@@ -179,8 +179,9 @@ class Toaster with ControllerNotifications {
     if (!old.dismissible &&
         (reason == ToastDismissReason.swipe ||
             reason == ToastDismissReason.escapeKey ||
-            reason == ToastDismissReason.closePress))
+            reason == ToastDismissReason.closePress)) {
       return false;
+    }
     final event = ValueChange(id, reason);
     old.onDismiss?.call(event);
     if (event.cancelled || entry(id) != old) return false;
@@ -192,7 +193,9 @@ class Toaster with ControllerNotifications {
   }
 
   void dismissAll() {
-    for (final t in entries) dismiss(t.id);
+    for (final t in entries) {
+      dismiss(t.id);
+    }
   }
 
   Future<bool> activate(String id, {bool cancel = false}) async {
@@ -200,8 +203,9 @@ class Toaster with ControllerNotifications {
     if (old == null ||
         action == null ||
         pending(id) ||
-        cancel && !old.dismissible)
+        cancel && !old.dismissible) {
       return false;
+    }
     final token = Object();
     _pending[id] = token;
     _errors.remove(id);
@@ -209,13 +213,14 @@ class Toaster with ControllerNotifications {
     try {
       await action.run?.call();
       if (_pending[id] != token) return false;
-      if (action.dismiss)
+      if (action.dismiss) {
         dismiss(
           id,
           reason: cancel
               ? ToastDismissReason.closePress
               : ToastDismissReason.action,
         );
+      }
       return true;
     } catch (error) {
       if (_pending[id] == token) _errors[id] = error;
@@ -429,8 +434,9 @@ class ToastRegionController with ControllerNotifications {
       return false;
     });
     for (final e in _timers.entries) {
-      if (!ids.contains(e.key) || paused || toaster.pending(e.key))
+      if (!ids.contains(e.key) || paused || toaster.pending(e.key)) {
         e.value.stop(now);
+      }
     }
     for (final t in visible) {
       final duration = t.duration;
@@ -442,8 +448,9 @@ class ToastRegionController with ControllerNotifications {
       if (!_attached ||
           paused ||
           toaster.pending(t.id) ||
-          timer.started != null)
+          timer.started != null) {
         continue;
+      }
       timer.started = now;
       timer.timer = Timer(timer.remaining, () {
         timer.started = null;
@@ -461,7 +468,9 @@ class ToastRegionController with ControllerNotifications {
   void dispose() {
     toaster.removeListener(_sync);
     _announcementTimer?.cancel();
-    for (final t in _timers.values) t.timer?.cancel();
+    for (final t in _timers.values) {
+      t.timer?.cancel();
+    }
     _timers.clear();
     _attached = false;
     _detachRegion?.call();

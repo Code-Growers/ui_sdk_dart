@@ -42,8 +42,9 @@ class _IndicatorState extends State<SelectionIndicator> {
     if (target == null ||
         root?.contains(target) != true ||
         target.matches(':disabled, [aria-disabled=true]') ||
-        target.querySelector('input:disabled') != null)
+        target.querySelector('input:disabled') != null) {
       return;
+    }
     hover = target;
     measure();
   }).toJS;

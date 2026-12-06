@@ -131,8 +131,9 @@ class CollapsibleApi {
   /// Focuses the mounted trigger when the author did not supply a focus callback.
   void Function()? focusRenderedTrigger;
   void focus() {
-    if (_context.mounted)
+    if (_context.mounted) {
       (_context.options.onFocus ?? focusRenderedTrigger)?.call();
+    }
   }
 
   final PrimitiveContext<CollapsibleOptions, bool> _context;

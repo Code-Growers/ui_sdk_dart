@@ -100,15 +100,18 @@ List<MatchSegment> matchSegments(String text, Iterable<MatchRange> ranges) {
   for (final range in ranges) {
     if (range.start < position ||
         range.end <= range.start ||
-        range.end > text.length)
+        range.end > text.length) {
       throw ArgumentError.value(range, 'ranges');
-    if (range.start > position)
+    }
+    if (range.start > position) {
       parts.add((text: text.substring(position, range.start), match: false));
+    }
     parts.add((text: text.substring(range.start, range.end), match: true));
     position = range.end;
   }
-  if (parts.isEmpty || position < text.length)
+  if (parts.isEmpty || position < text.length) {
     parts.add((text: text.substring(position), match: false));
+  }
   return parts;
 }
 

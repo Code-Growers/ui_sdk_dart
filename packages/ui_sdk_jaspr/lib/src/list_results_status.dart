@@ -24,12 +24,13 @@ class _ListResultsStatusState extends State<ListResultsStatus> {
   String message = '';
 
   void sync() {
-    if (kIsWeb)
+    if (kIsWeb) {
       announcer.update(
         component.snapshot,
         describe: component.describe,
         hasEmptyPart: component.hasEmptyPart,
       );
+    }
   }
 
   @override

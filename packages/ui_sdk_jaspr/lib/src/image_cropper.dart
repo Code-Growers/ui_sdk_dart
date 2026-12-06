@@ -72,10 +72,11 @@ class _Cropper extends State<SdkImageCropper> {
     setState(() {});
     if (request == c.focusRequest) return;
     request = c.focusRequest;
-    if (kIsWeb)
+    if (kIsWeb) {
       (web.document.getElementById(
         '${component.id}-selection',
       ) as web.HTMLElement?)?.focus();
+    }
   }
 
   @override
@@ -90,15 +91,17 @@ class _Cropper extends State<SdkImageCropper> {
   void bindSource() {
     final source = component.src;
     c.startImage(source);
-    if (kIsWeb && c.inferDimensions)
+    if (kIsWeb && c.inferDimensions) {
       context.binding.addPostFrameCallback(() {
         if (!mounted || component.src != source) return;
         final img = web.document.getElementById(
           '${component.id}-image',
         ) as web.HTMLImageElement?;
-        if (img?.complete == true)
+        if (img?.complete == true) {
           c.loadImage(source, img!.naturalWidth, img.naturalHeight);
+        }
       });
+    }
   }
 
   @override
@@ -129,8 +132,11 @@ class _Cropper extends State<SdkImageCropper> {
       final e = event as web.PointerEvent;
       if (c.disabled || e.button != 0) return;
       if (pointer != null) {
-        if (!c.frame || fingers.length != 1 || fingers.containsKey(e.pointerId))
+        if (!c.frame ||
+            fingers.length != 1 ||
+            fingers.containsKey(e.pointerId)) {
           return;
+        }
         fingers[e.pointerId] = (e.viewportX, e.viewportY);
         e.stopPropagation();
         capturePointer((e.currentTarget as web.Element), e.pointerId);
@@ -162,7 +168,7 @@ class _Cropper extends State<SdkImageCropper> {
         if (fingers.length == 2) {
           e.stopPropagation();
           final (d, x, y) = pinchGeometry;
-          if (initialDistance > 0)
+          if (initialDistance > 0) {
             c.pinch(
               d / initialDistance,
               startX: initialX,
@@ -170,6 +176,7 @@ class _Cropper extends State<SdkImageCropper> {
               focalX: x,
               focalY: y,
             );
+          }
           return;
         }
       }
@@ -288,8 +295,9 @@ class _Cropper extends State<SdkImageCropper> {
                 e.deltaY * unit,
                 (e.viewportX - bounds.x) / bounds.width,
                 (e.viewportY - bounds.y) / bounds.height,
-              ))
+              )) {
                 e.preventDefault();
+              }
             },
           },
           attributes: {

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// Rows of timed spans on a shared time axis, as in a request waterfall.
 class SdkWaterfall extends StatefulWidget {
   const SdkWaterfall({
     super.key,

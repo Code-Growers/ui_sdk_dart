@@ -71,8 +71,9 @@ void Function() bindHold(
           event.type == 'pointermove' && !cancelled;
       clicks.arm(pointer: released ? null : id, untilRelease: !released);
     }
-    if (pressedKey != null && cancelled && doc.activeElement == element)
+    if (pressedKey != null && cancelled && doc.activeElement == element) {
       blockedKey = pressedKey;
+    }
     onEnd?.call(end);
     if (pressedKey != null && !end.held && !cancelled) element.click();
   }
@@ -108,8 +109,9 @@ void Function() bindHold(
     ((web.PointerEvent event) {
       if (event.defaultPrevented ||
           event.button != 0 ||
-          !event.isPrimary && event.pointerType != 'mouse')
+          !event.isPrimary && event.pointerType != 'mouse') {
         return;
+      }
       final input = switch (event.pointerType) {
         'touch' => HoldInput.touch,
         'pen' => HoldInput.pen,
@@ -139,8 +141,9 @@ void Function() bindHold(
           doc,
           type,
           ((web.PointerEvent up) {
-            if (up.pointerId == pointer)
+            if (up.pointerId == pointer) {
               finish(up, cancelled: type == 'pointercancel');
+            }
           }).toJS,
           group,
         );
@@ -170,8 +173,9 @@ void Function() bindHold(
           event.defaultPrevented ||
           event.altKey ||
           event.ctrlKey ||
-          event.metaKey)
+          event.metaKey) {
         return;
+      }
       if (!gesture.start(event, HoldInput.keyboard)) return;
       key = event.key;
       attach();

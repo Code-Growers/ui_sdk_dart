@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'primitive.dart' show SdkObservationScope;
@@ -149,10 +152,13 @@ class _FileState extends State<SdkFileInput> {
     final current = input.files;
     if (current != null &&
         current.length == c.value.length &&
-        c.value.indexed.every((p) => current.item(p.$1) == p.$2.handle))
+        c.value.indexed.every((p) => current.item(p.$1) == p.$2.handle)) {
       return;
+    }
     final transfer = web.DataTransfer();
-    for (final file in c.value) transfer.items.add(file.handle);
+    for (final file in c.value) {
+      transfer.items.add(file.handle);
+    }
     input.files = transfer.files;
   }
 
@@ -221,13 +227,14 @@ class _FileState extends State<SdkFileInput> {
     if (acceptsExternalDrop(event)) drop(event);
   }).toJS;
   late final reset = ((web.Event e) {
-    if (e.target == el?.form)
+    if (e.target == el?.form) {
       scheduleMicrotask(() {
         if (mounted && !e.defaultPrevented) {
           c.reset();
           writeFiles();
         }
       });
+    }
   }).toJS;
   @override
   void initState() {
@@ -253,10 +260,11 @@ class _FileState extends State<SdkFileInput> {
       request = c.pickerRequest;
       if (rendersOnClient(context)) c.addListener(update);
     }
-    if (kIsWeb)
+    if (kIsWeb) {
       context.binding.addPostFrameCallback(() {
         if (mounted) writeFiles();
       });
+    }
   }
 
   @override
@@ -297,8 +305,9 @@ class _FileState extends State<SdkFileInput> {
           if (mounted) component.onReadError?.call(error);
         },
       );
-      if (mounted && owner == c && !disabled)
+      if (mounted && owner == c && !disabled) {
         c.receive(files, reason: FileInputReason.drop);
+      }
     });
   }
 
@@ -310,11 +319,13 @@ class _FileState extends State<SdkFileInput> {
 
   void remove(int index) {
     final file = c.value[index];
-    if (c.remove(file))
+    if (c.remove(file)) {
       context.binding.addPostFrameCallback(() {
-        if (mounted && !c.value.contains(file))
+        if (mounted && !c.value.contains(file)) {
           focus(c.value.isEmpty ? -1 : index.clamp(0, c.value.length - 1));
+        }
       });
+    }
   }
 
   Component item(int i, SdkFile<web.File> file) {
@@ -330,8 +341,12 @@ class _FileState extends State<SdkFileInput> {
           // A keydown with no key, like the one autofill sends, isn't a key.
           if (!isKeyEvent(event)) return;
           final e = event as web.KeyboardEvent;
-          if (e.target != e.currentTarget || e.metaKey || e.ctrlKey || e.altKey)
+          if (e.target != e.currentTarget ||
+              e.metaKey ||
+              e.ctrlKey ||
+              e.altKey) {
             return;
+          }
           if (e.key == 'Delete' || e.key == 'Backspace') {
             e.preventDefault();
             remove(i);

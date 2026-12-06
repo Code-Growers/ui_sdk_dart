@@ -65,8 +65,9 @@ class SheetBodyDrag {
               1) {
         final css = web.window.getComputedStyle(el);
         final overflow = vertical ? css.overflowY : css.overflowX;
-        if (overflow == 'scroll' || overflow == 'auto')
+        if (overflow == 'scroll' || overflow == 'auto') {
           return el as web.HTMLElement;
+        }
       }
       if (el == sheet) break;
     }
@@ -81,10 +82,11 @@ class SheetBodyDrag {
       : (area!.scrollWidth - area!.clientWidth).toDouble();
   double get position {
     final el = area!;
-    if (vertical)
+    if (vertical) {
       return side == DrawerSide.bottom
           ? el.scrollTop
           : maxScroll - el.scrollTop;
+    }
     final left = el.scrollLeft.abs();
     final fromLeft = web.window.getComputedStyle(el).direction == 'rtl'
         ? maxScroll - left
@@ -118,8 +120,9 @@ class SheetBodyDrag {
     final el = target as web.Element;
     if (composedClosest(el, 'dialog,[popover]') != sheet ||
         composedClosest(el, controls ? '$_ignored,$_controls' : _ignored) !=
-            null)
+            null) {
       return null;
+    }
     return el;
   }
 
@@ -132,8 +135,9 @@ class SheetBodyDrag {
         pointer != null ||
         isDragPress(e) ||
         !controller.isOpen ||
-        controller.dragging)
+        controller.dragging) {
       return;
+    }
     final el = dragTarget(e, controls: true);
     if (el == null) return;
     pointerSession.start(e, () {
@@ -178,8 +182,9 @@ class SheetBodyDrag {
   void _pointerEnd(bool cancelled) {
     final id = pointer;
     pointer = null;
-    if (id != null && sheet.hasPointerCapture(id))
+    if (id != null && sheet.hasPointerCapture(id)) {
       sheet.releasePointerCapture(id);
+    }
     if (selectionLocked) {
       selectionLocked = false;
       sheet.removeAttribute('data-sheet-pointer-drag');
@@ -195,8 +200,9 @@ class SheetBodyDrag {
         press != null && isDragPress(press) ||
         e.touches.length != 1 ||
         !controller.isOpen ||
-        controller.dragging)
+        controller.dragging) {
       return;
+    }
     final el = dragTarget(e);
     final t = e.changedTouches.item(0);
     if (el == null || t == null) return;
@@ -317,8 +323,9 @@ class SheetBodyDrag {
   void release(bool cancelled, double time) {
     final speed = cancelled ? 0.0 : velocity.velocity(time);
     finish(cancelled, speed);
-    if (forwarding && !cancelled && controller.isOpen && area != null)
+    if (forwarding && !cancelled && controller.isOpen && area != null) {
       coast(-direction * speed);
+    }
   }
 
   void finish(bool cancelled, double speed) {

@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'input_event.dart' show isKeyEvent;
 
 import 'client_render.dart';
@@ -86,10 +89,11 @@ class _Board<T> extends State<SdkSpanBoard<T>> {
           items[id]?.currentNode,
           () => items[id]?.currentNode,
         );
-        if (restore != null)
+        if (restore != null) {
           context.binding.addPostFrameCallback(() {
             if (mounted) restore();
           });
+        }
       }
       if (message != null && message != heard) {
         heard = message;
@@ -141,8 +145,9 @@ class _Board<T> extends State<SdkSpanBoard<T>> {
     final el = tracks[track]?.currentNode, target = e.target as web.Element?;
     if (el == null ||
         target == null ||
-        target.closest('[data-span-track]') != el)
+        target.closest('[data-span-track]') != el) {
       return;
+    }
     final id = target.closest('[data-span-id]')?.getAttribute('data-span-id');
     final edge = target
         .closest('[data-span-edge]')
@@ -163,8 +168,9 @@ class _Board<T> extends State<SdkSpanBoard<T>> {
           );
           return active != null;
         }) &&
-        id == null)
+        id == null) {
       e.preventDefault();
+    }
   }
 
   bool place(web.PointerEvent e) =>
@@ -211,8 +217,9 @@ class _Board<T> extends State<SdkSpanBoard<T>> {
         target == null ||
         target.isContentEditable ||
         target.matches('input,textarea,select') ||
-        target.closest('[data-span-id]') != items[span.id]?.currentNode)
+        target.closest('[data-span-id]') != items[span.id]?.currentNode) {
       return;
+    }
     if (c.handleKey(
       span.id,
       e.key,

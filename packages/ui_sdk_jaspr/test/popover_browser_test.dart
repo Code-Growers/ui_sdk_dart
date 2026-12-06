@@ -1,6 +1,10 @@
 @TestOn('browser')
 library;
 
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
+
 import 'dart:js_interop_unsafe';
 
 import 'package:jaspr/dom.dart';
@@ -196,10 +200,11 @@ void main() {
           expect(e.defaultPrevented, isFalse);
         }
         last.blur();
-        if (!web.document.hasFocus())
+        if (!web.document.hasFocus()) {
           last.dispatchEvent(
             web.FocusEvent('focusout', web.FocusEventInit(bubbles: true)),
           );
+        }
       }
 
       leave();
@@ -709,8 +714,9 @@ void main() {
       final opened = <String>[];
       final heard = ((web.ToggleEvent event) {
         final target = event.target as web.HTMLElement;
-        if (event.newState == 'open' && target.id.startsWith('level-'))
+        if (event.newState == 'open' && target.id.startsWith('level-')) {
           opened.add(target.id);
+        }
       }).toJS;
       web.document.addEventListener('beforetoggle', heard, true.toJS);
       addTearDown(

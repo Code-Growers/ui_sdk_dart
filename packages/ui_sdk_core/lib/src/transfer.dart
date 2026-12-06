@@ -138,8 +138,9 @@ class TransferController with ControllerNotifications {
     for (final entry in lists.entries) {
       final keys = List<String>.unmodifiable(entry.value);
       for (final key in keys) {
-        if (!seen.add(key))
+        if (!seen.add(key)) {
           throw ArgumentError('Duplicate transfer item "$key".');
+        }
       }
       result[entry.key] = keys;
     }
@@ -156,8 +157,9 @@ class TransferController with ControllerNotifications {
       final other = b[entry.key], keys = entry.value;
       if (other == null || keys.length != other.length) return false;
       if (!identical(other, keys) &&
-          !keys.indexed.every((e) => other[e.$1] == e.$2))
+          !keys.indexed.every((e) => other[e.$1] == e.$2)) {
         return false;
+      }
     }
     return true;
   }
@@ -209,8 +211,9 @@ class TransferController with ControllerNotifications {
       // The order of the list keys also sets keyboard traversal order.
       final names = value.keys.toList();
       if (_same(value, next) &&
-          next.keys.indexed.every((e) => names[e.$1] == e.$2))
+          next.keys.indexed.every((e) => names[e.$1] == e.$2)) {
         return;
+      }
       _value = next;
       _rebase();
       notifyListeners();
@@ -266,8 +269,9 @@ class TransferController with ControllerNotifications {
   bool grab(String key, {bool pointer = false}) {
     final current = value;
     final from = _listWith(current, key);
-    if (draft != null || from == null || disabled?.call(key) == true)
+    if (draft != null || from == null || disabled?.call(key) == true) {
       return false;
+    }
     final together = group?.call(key).toSet() ?? const <String>{};
     final keys = List<String>.unmodifiable(
       current.values
@@ -288,8 +292,9 @@ class TransferController with ControllerNotifications {
 
   bool moveTo(String list, int index) {
     final held = draft;
-    if (held == null || _state.settling || !_takes(lists, list, held.keys))
+    if (held == null || _state.settling || !_takes(lists, list, held.keys)) {
       return false;
+    }
     final next = _transfer(lists, held.keys, list, index);
     if (identical(lists, next)) return false;
     _state.current = TransferDraft._(
@@ -377,8 +382,9 @@ class TransferController with ControllerNotifications {
             index,
             const ActionInput(),
           ),
-        ))
+        )) {
       return false;
+    }
     _say(ReorderEvent.drop, key, next, 1);
     return true;
   }

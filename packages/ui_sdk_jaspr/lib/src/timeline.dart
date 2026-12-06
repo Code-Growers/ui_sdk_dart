@@ -39,13 +39,15 @@ class _TimelineState extends State<SdkTimeline> {
     setState(() {});
     if (c.focusRequest == request) return;
     request = c.focusRequest;
-    if (kIsWeb)
+    if (kIsWeb) {
       context.binding.addPostFrameCallback(() {
-        if (mounted && c.active != null)
+        if (mounted && c.active != null) {
           (web.document.getElementById(
             id('item', c.active!),
           ) as web.HTMLElement?)?.focus();
+        }
       });
+    }
   }
 
   void listen() {
@@ -121,8 +123,9 @@ class _TimelineState extends State<SdkTimeline> {
                     .getComputedStyle(k.currentTarget as web.Element)
                     .direction ==
                 'rtl',
-          ))
+          )) {
             k.preventDefault();
+          }
         },
       },
       [

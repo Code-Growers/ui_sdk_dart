@@ -281,8 +281,9 @@ _Channels _fromRgb(SdkColorSpace space, _Channels v) {
                 : (r - g) / d + 4) %
             360;
   if (space == SdkColorSpace.hwb) return [h, 100 * lo, 100 * (1 - hi)];
-  if (space == SdkColorSpace.hsv)
+  if (space == SdkColorSpace.hsv) {
     return [h, h.isNaN || hi == 0 ? 0 : 100 * d / hi, 100 * hi];
+  }
   final l = (hi + lo) / 2,
       s = h.isNaN || l == 0 || l == 1 ? 0.0 : (hi - l) / math.min(l, 1 - l);
   return [s < 0 ? (h + 180) % 360 : h, 100 * s.abs(), 100 * l];
@@ -478,8 +479,9 @@ class SdkColor {
       alpha = opacity.clamp(0, 1) {
     if (this.coords.length != 3 ||
         !opacity.isFinite ||
-        this.coords.any((v) => v != null && !v.isFinite))
+        this.coords.any((v) => v != null && !v.isFinite)) {
       throw ArgumentError('Expected three finite or missing color channels.');
+    }
   }
   final SdkColorSpace space;
   final List<double?> coords;
@@ -496,8 +498,9 @@ class SdkColor {
   }
 
   bool inGamut([SdkColorSpace gamut = SdkColorSpace.srgb]) {
-    if (gamut != SdkColorSpace.srgb && gamut != SdkColorSpace.p3)
+    if (gamut != SdkColorSpace.srgb && gamut != SdkColorSpace.p3) {
       throw ArgumentError.value(gamut);
+    }
     return convert(gamut)._numbers.every((x) => x >= -.000075 && x <= 1.000075);
   }
 
@@ -512,12 +515,13 @@ class SdkColor {
   SdkColor toGamut([SdkColorSpace gamut = SdkColorSpace.srgb]) {
     if (inGamut(gamut)) return this;
     final polar = convert(SdkColorSpace.oklch), l = polar.coords[0]!;
-    if (l >= 1 || l <= 0)
+    if (l >= 1 || l <= 0) {
       return SdkColor(
         gamut,
         List.filled(3, l >= 1 ? 1.0 : 0.0),
         alpha,
       ).convert(space);
+    }
     SdkColor clip(SdkColor c) => SdkColor(
       gamut,
       c.convert(gamut)._numbers.map((x) => x.clamp(0, 1)),
@@ -577,12 +581,14 @@ class SdkColor {
         final d = to - from;
         if (hue == HueInterpolation.shorter && d > 180 ||
             hue == HueInterpolation.longer && d > 0 && d < 180 ||
-            hue == HueInterpolation.decreasing && d > 0)
+            hue == HueInterpolation.decreasing && d > 0) {
           from += 360;
+        }
         if (hue == HueInterpolation.shorter && d < -180 ||
             hue == HueInterpolation.longer && d > -180 && d <= 0 ||
-            hue == HueInterpolation.increasing && d < 0)
+            hue == HueInterpolation.increasing && d < 0) {
           to += 360;
+        }
         return (from + (to - from) * w) % 360;
       }
       return alpha == 0
@@ -669,8 +675,9 @@ class SdkColor {
     ).firstMatch(s);
     if (hex != null) {
       var digits = hex[1]!;
-      if (digits.length <= 4)
+      if (digits.length <= 4) {
         digits = digits.split('').map((c) => c + c).join();
+      }
       double byte(int i) =>
           int.parse(digits.substring(i, i + 2), radix: 16) / 255;
       return SdkColor(SdkColorSpace.srgb, [
@@ -686,8 +693,9 @@ class SdkColor {
     if (slash.length > 2 ||
         comma &&
             (slash.length != 1 ||
-                !const {'rgb', 'rgba', 'hsl', 'hsla'}.contains(name)))
+                !const {'rgb', 'rgba', 'hsl', 'hsla'}.contains(name))) {
       return null;
+    }
     final parts = slash.first.trim().split(
       comma ? RegExp(r'\s*,\s*') : RegExp(r'\s+'),
     );
@@ -723,8 +731,9 @@ class SdkColor {
               'oklab',
               'oklch',
             }.contains(name) ||
-        parts.length != 3)
+        parts.length != 3) {
       return null;
+    }
     final space = SdkColorSpace.values.firstWhere(
       (e) => e.css == (css == 'xyz' ? 'xyz-d65' : css),
     );
@@ -749,8 +758,9 @@ class SdkColor {
       }
       if (unit != '' && unit != '%') throw const FormatException();
       if (i == 3) return (unit == '%' ? n / 100 : n).clamp(0, 1);
-      if (!predefined && space == SdkColorSpace.srgb)
+      if (!predefined && space == SdkColorSpace.srgb) {
         return (unit == '%' ? n / 100 : n / 255).clamp(0, 1);
+      }
       final max = switch (space) {
         SdkColorSpace.lab => i == 0 ? 100.0 : 125.0,
         SdkColorSpace.lch => i == 0 ? 100.0 : 150.0,
@@ -765,15 +775,17 @@ class SdkColor {
             SdkColorSpace.lch,
             SdkColorSpace.oklab,
             SdkColorSpace.oklch,
-          }.contains(space))
+          }.contains(space)) {
         return v.clamp(0, max);
+      }
       if (i == 1 &&
           const {
             SdkColorSpace.lch,
             SdkColorSpace.oklch,
             SdkColorSpace.hsl,
-          }.contains(space))
+          }.contains(space)) {
         return math.max(0, v);
+      }
       return v;
     }
 

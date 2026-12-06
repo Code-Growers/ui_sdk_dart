@@ -76,8 +76,9 @@ class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
         control.matches(':disabled') ||
         control.closest('[inert], [hidden]') != null ||
         control.getClientRects().length == 0 ||
-        web.window.getComputedStyle(control).visibility != 'visible')
+        web.window.getComputedStyle(control).visibility != 'visible') {
       return false;
+    }
     return component.action != null ||
         component.tag == 'button' && component.type != ButtonType.button ||
         component.tag == 'a' && control.hasAttribute('href');

@@ -173,8 +173,9 @@ final class PointerKind {
       stopped = true;
       _listeners.remove(entry);
       if (_listeners.isNotEmpty || shared == null) return;
-      if (!shared.listeners.remove(_notify) || shared.listeners.isNotEmpty)
+      if (!shared.listeners.remove(_notify) || shared.listeners.isNotEmpty) {
         return;
+      }
       for (final stop in shared.stops) {
         stop();
       }

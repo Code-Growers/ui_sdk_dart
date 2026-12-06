@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'client_render.dart';
 import 'choice_indicator.dart';
 import 'dom_observation.dart'
@@ -147,8 +150,9 @@ class _CheckState<T> extends State<_Check<T>> {
     scheduleMicrotask(() {
       if (!mounted) return;
       if (!e.defaultPrevented &&
-          !(component.supplied != null && component.initial == null))
+          !(component.supplied != null && component.initial == null)) {
         model.reset();
+      }
       native();
     });
   }).toJS;
@@ -180,7 +184,7 @@ class _CheckState<T> extends State<_Check<T>> {
       parent != null;
       parent = parent.parentElement
     ) {
-      if (parent.tagName == 'FIELDSET')
+      if (parent.tagName == 'FIELDSET') {
         fields!.observe(
           parent,
           web.MutationObserverInit(
@@ -188,6 +192,7 @@ class _CheckState<T> extends State<_Check<T>> {
             attributeFilter: ['disabled'.toJS].toJS,
           ),
         );
+      }
     }
     check();
     native();
@@ -258,8 +263,11 @@ class _CheckState<T> extends State<_Check<T>> {
   }
 
   void toggle() {
-    if (disabled || readOnly || root.currentNode?.matches(':disabled') == true)
+    if (disabled ||
+        readOnly ||
+        root.currentNode?.matches(':disabled') == true) {
       return;
+    }
     if (model.toggle()) {
       native();
       final el = proxy.currentNode;
@@ -388,12 +396,13 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
   final proxy = GlobalNodeKey<web.HTMLInputElement>();
   bool get hasValue => c.items.any((i) => !i.disabled && c.checked(i.value));
   late final reset = ((web.Event e) {
-    if (e.target == proxy.currentNode?.form)
+    if (e.target == proxy.currentNode?.form) {
       scheduleMicrotask(() {
         if (!mounted) return;
         if (!e.defaultPrevented) c.reset();
         native();
       });
+    }
   }).toJS;
   void native() {
     if (mounted && kIsWeb) proxy.currentNode?.checked = hasValue;
@@ -435,8 +444,9 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
   String id(String value) => '${component.id}-${Uri.encodeComponent(value)}';
   void focus() {
     final i = c.items.where((i) => !i.disabled).firstOrNull;
-    if (i != null)
+    if (i != null) {
       (web.document.getElementById(id(i.value)) as web.HTMLElement?)?.focus();
+    }
   }
 
   @override

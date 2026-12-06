@@ -128,8 +128,9 @@ void Function() bindRepeat(
         e.defaultPrevented ||
         afterKey ||
         refusedKey != null ||
-        disabled?.call() == true)
+        disabled?.call() == true) {
       return;
+    }
     final details = (event: e as web.Event, input: RepeatInput.click, count: 1);
     onStep?.call(details);
     onEnd?.call(details);

@@ -18,11 +18,13 @@ class DragPressOwner {
         event.defaultPrevented ||
         !event.isPrimary &&
             event.pointerType != 'mouse' &&
-            event.pointerType.isNotEmpty)
+            event.pointerType.isNotEmpty) {
       return false;
+    }
     final old = _down;
-    if (old != null && old != event && old.pointerType == event.pointerType)
+    if (old != null && old != event && old.pointerType == event.pointerType) {
       cancel();
+    }
     return _down == null;
   }
 

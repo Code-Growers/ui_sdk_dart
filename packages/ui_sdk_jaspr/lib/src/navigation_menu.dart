@@ -93,14 +93,16 @@ class _Navigation extends State<SdkNavigationMenu> {
 
   void focusOut(web.Event event) {
     final target = (event as web.FocusEvent).relatedTarget;
-    if (target != null && !owns(target as web.Node))
+    if (target != null && !owns(target as web.Node)) {
       c.setValue(null, reason: NavigationReason.focusOut);
+    }
   }
 
   late final outside = ((web.Event event) {
     final target = event.target;
-    if (c.value != null && target != null && !owns(target as web.Node))
+    if (c.value != null && target != null && !owns(target as web.Node)) {
       c.setValue(null, reason: NavigationReason.outside);
+    }
   }).toJS;
 
   late final tab = ((web.KeyboardEvent event) {
@@ -113,8 +115,9 @@ class _Navigation extends State<SdkNavigationMenu> {
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
-        component.container == null && !component.sharedViewport)
+        component.container == null && !component.sharedViewport) {
       return;
+    }
     final value = c.value, shown = panel;
     if (value == null || shown == null || shown.hasAttribute('hidden')) return;
     final trigger = web.document.getElementById(id(value)) as web.HTMLElement?;
@@ -157,11 +160,13 @@ class _Navigation extends State<SdkNavigationMenu> {
     if (request != c.focusRequest) {
       request = c.focusRequest;
       final key = c.focusTarget;
-      if (kIsWeb && key != null)
+      if (kIsWeb && key != null) {
         context.binding.addPostFrameCallback(() {
-          if (mounted)
+          if (mounted) {
             (web.document.getElementById(id(key)) as web.HTMLElement?)?.focus();
+          }
         });
+      }
     }
   }
 
@@ -405,8 +410,9 @@ class _Navigation extends State<SdkNavigationMenu> {
       final anchor = anchorWatch.read(trigger);
       if (anchor == null) return;
       final direction = web.window.getComputedStyle(trigger!).direction;
-      if (floating.getAttribute('dir') != direction)
+      if (floating.getAttribute('dir') != direction) {
         floating.setAttribute('dir', direction);
+      }
       positionPopup(
         floating,
         anchor,
@@ -480,8 +486,9 @@ class _Navigation extends State<SdkNavigationMenu> {
     for (var i = 0; i < nodes.length; i++) {
       final trigger = nodes.item(i) as web.HTMLElement;
       if (trigger.closest('[data-slot=navigation-menu-root]') != root ||
-          !visibleObservationChoice(trigger))
+          !visibleObservationChoice(trigger)) {
         continue;
+      }
       final item = byId.remove(trigger.id);
       if (item == null) continue;
       final label = nativeAccessibleName(trigger);
@@ -561,8 +568,9 @@ class _Navigation extends State<SdkNavigationMenu> {
                         ...events(i.id),
                         'pointerenter': (event) {
                           if ((event as web.PointerEvent).pointerType !=
-                              'touch')
+                              'touch') {
                             c.hover(i.id);
+                          }
                         },
                         'pointerleave': (_) => c.leave(),
                       },

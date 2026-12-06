@@ -260,8 +260,9 @@ class SdkShortcutRegistry {
       if (!press.allowedInInput(binding.allowInInput)) continue;
       if (matchesShortcut(press, binding.keys, apple: apple) &&
           (binding.when?.call() ?? true)) {
-        if (press.repeat && !binding.repeat || available?.call() == false)
+        if (press.repeat && !binding.repeat || available?.call() == false) {
           return null;
+        }
         return binding;
       }
     }

@@ -50,10 +50,11 @@ class DateInputController with ControllerNotifications {
               _ => DatePart.month,
             },
         ];
-        for (var i = 0; i < 2; i++)
+        for (var i = 0; i < 2; i++) {
           _dateSeparators[dateOrder[i]] = date.pattern!
               .substring(tokens[i].end, tokens[i + 1].start)
               .replaceAll("'", '');
+        }
       }
       final clockPattern = time.pattern!;
       hourCycle ??= clockPattern.contains('h') ? HourCycle.h12 : HourCycle.h24;
@@ -79,8 +80,9 @@ class DateInputController with ControllerNotifications {
           DatePart.year,
           DatePart.month,
           DatePart.day,
-        ]))
+        ])) {
       throw ArgumentError.value(dateOrder);
+    }
     parts = List.unmodifiable([
       if (!timeOnly) ...dateOrder,
       if (period && periodFirst) DatePart.dayPeriod,
@@ -153,8 +155,9 @@ class DateInputController with ControllerNotifications {
         (values[DatePart.year]! < 1 ||
             values[DatePart.month]! < 1 ||
             values[DatePart.day]! < 1 ||
-            values[DatePart.day]! > _daysIn(fields)))
+            values[DatePart.day]! > _daysIn(fields))) {
       return null;
+    }
     String pad(DatePart p, int width) =>
         (values[p] ?? 0).toString().padLeft(width, '0');
     final date = timeOnly
@@ -327,27 +330,32 @@ class DateInputController with ControllerNotifications {
         readOnly ||
         !parts.contains(part) ||
         !RegExp(r'^\d*$').hasMatch(digits) ||
-        digits.length > (part == DatePart.year ? 4 : 2))
+        digits.length > (part == DatePart.year ? 4 : 2)) {
       return false;
+    }
     final (lo, hi) = bounds(part);
     final current = _fields[part] ?? '';
     // A digit typed after the segment's text that doesn't fit starts it over.
     if (digits.length > 1 &&
         current.isNotEmpty &&
         digits.startsWith(current) &&
-        (int.tryParse(digits) ?? 0) > hi)
+        (int.tryParse(digits) ?? 0) > hi) {
       digits = digits.substring(current.length);
+    }
     final n = int.tryParse(digits);
     if (n != null &&
-        (n > hi || n < lo && digits.length == (part == DatePart.year ? 4 : 2)))
+        (n > hi ||
+            n < lo && digits.length == (part == DatePart.year ? 4 : 2))) {
       return false;
+    }
     final next = {..._fields, part: digits};
     if ((part == DatePart.month ||
             part == DatePart.year && digits.length == 4) &&
         digits.isNotEmpty) {
       final last = _daysIn(next);
-      if ((int.tryParse(next[DatePart.day] ?? '') ?? 0) > last)
+      if ((int.tryParse(next[DatePart.day] ?? '') ?? 0) > last) {
         next[DatePart.day] = '$last';
+      }
     }
     // A digit another could follow, like 1 in a month, waits for it.
     final waits =
@@ -396,12 +404,14 @@ class DateInputController with ControllerNotifications {
   String separatorAfter(int index) {
     if (index + 1 == parts.length) return '';
     const date = {DatePart.year, DatePart.month, DatePart.day};
-    if (date.contains(parts[index]) && !date.contains(parts[index + 1]))
+    if (date.contains(parts[index]) && !date.contains(parts[index + 1])) {
       return _dateTimeSeparator;
+    }
     if (parts[index] == DatePart.dayPeriod ||
         parts[index + 1] == DatePart.hour ||
-        parts[index + 1] == DatePart.dayPeriod)
+        parts[index + 1] == DatePart.dayPeriod) {
       return ' ';
+    }
     return parts[index].index >= DatePart.hour.index
         ? ':'
         : _dateSeparators[parts[index]] ?? '/';
@@ -457,8 +467,9 @@ final _isoTime = RegExp(r'^(\d{2}):(\d{2})(?::(\d{2}))?$');
     if (m == null ||
         int.parse(m[1]!) > 23 ||
         int.parse(m[2]!) > 59 ||
-        int.parse(m[3] ?? '0') > 59)
+        int.parse(m[3] ?? '0') > 59) {
       return null;
+    }
     time = (m[1]!, m[2]!, m[3] ?? '00');
   }
   if (date == null && time == null) return null;

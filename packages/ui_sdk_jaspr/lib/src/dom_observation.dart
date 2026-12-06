@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'dart:async';
 
 import 'package:jaspr/dom.dart';
@@ -95,8 +98,9 @@ class _DomObservationState extends State<SdkDomObservation> {
       clear();
       registry = inherited;
     }
-    if (kIsWeb && inherited != null)
+    if (kIsWeb && inherited != null) {
       context.binding.addPostFrameCallback(start);
+    }
     return div(key: root, id: component.id, [component.child]);
   }
 }
@@ -182,8 +186,9 @@ class _NativeControl {
       },
       _ => null,
     };
-    if (kind == null || node.tagName == 'A' && !node.hasAttribute('href'))
+    if (kind == null || node.tagName == 'A' && !node.hasAttribute('href')) {
       return null;
+    }
     final name = nativeAccessibleName(node);
     if (name.isEmpty) return null;
     return (
@@ -260,9 +265,10 @@ class _NativeControl {
 
   bool matches(Object? expected) {
     final current = read();
-    if (current is List && expected is List)
+    if (current is List && expected is List) {
       return current.length == expected.length &&
           current.every(expected.contains);
+    }
     return current == expected;
   }
 
@@ -281,8 +287,9 @@ class _NativeControl {
       switch (metadata.kind) {
         case _NativeKind.checkbox:
         case _NativeKind.radio:
-          if (value is! bool || metadata.kind == _NativeKind.radio && !value)
+          if (value is! bool || metadata.kind == _NativeKind.radio && !value) {
             return false;
+          }
           node.click();
           return true;
         case _NativeKind.text:
@@ -308,8 +315,9 @@ class _NativeControl {
           if (select.multiple) {
             if (value is! List ||
                 !value.every(active.contains) ||
-                value.toSet().length != value.length)
+                value.toSet().length != value.length) {
               return false;
+            }
             for (final option in selectOptions) {
               option.selected = value.contains(option.value);
             }

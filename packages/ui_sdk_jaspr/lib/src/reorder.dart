@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 
@@ -189,8 +192,9 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
     if (target != el &&
         c.draft == null &&
         (component.handleSelector == null ||
-            target?.closest(component.handleSelector!) == null))
+            target?.closest(component.handleSelector!) == null)) {
       return;
+    }
     final rtl = web.window.getComputedStyle(el).direction == 'rtl';
     final columns = c.orientation == ReorderOrientation.grid
         ? reorderGridColumns(boxes())
@@ -259,14 +263,16 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
         final copy = preview!.element;
         copy.removeAttribute('data-moving');
         copy.removeAttribute('data-dragging');
-        if (c.draft!.keys.length > 1)
+        if (c.draft!.keys.length > 1) {
           copy.setAttribute('data-drag-count', '${c.draft!.keys.length}');
-        if (component.autoScroll)
+        }
+        if (component.autoScroll) {
           scroll = SdkDragAutoScroller(
             ignore: () => row(key),
             inset: component.scrollInset,
             onScroll: (_) => place(),
           );
+        }
       }
     }
     e.preventDefault();
@@ -341,8 +347,9 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
     final el = key == null ? null : row(key);
     el?.style.removeProperty('--drag-x');
     el?.style.removeProperty('--drag-y');
-    if (event != null && el?.hasPointerCapture(event.pointerId) == true)
+    if (event != null && el?.hasPointerCapture(event.pointerId) == true) {
       el!.releasePointerCapture(event.pointerId);
+    }
     if (!wasStarted || owner == null || owner.draft?.key != key) return;
     if (cancelled || event == null) {
       owner.cancel();

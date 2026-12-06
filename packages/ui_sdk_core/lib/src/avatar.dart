@@ -35,11 +35,12 @@ class AvatarController with ControllerNotifications {
   }
 
   void _startTimer() {
-    if (!_elapsed)
+    if (!_elapsed) {
       _timer = Timer(_delay, () {
         _elapsed = true;
         notifyListeners();
       });
+    }
   }
 
   int sourceChanged({required bool hasImage, bool? loaded}) {
@@ -58,8 +59,9 @@ class AvatarController with ControllerNotifications {
   }
 
   void settle(int generation, {required bool loaded}) {
-    if (_disposed || generation != _generation || status == AvatarStatus.idle)
+    if (_disposed || generation != _generation || status == AvatarStatus.idle) {
       return;
+    }
     _report(
       loaded ? AvatarStatus.loaded : AvatarStatus.error,
       loaded ? AvatarReason.imageLoaded : AvatarReason.imageFailed,

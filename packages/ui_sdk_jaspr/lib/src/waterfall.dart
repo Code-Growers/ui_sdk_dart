@@ -45,13 +45,15 @@ class _WaterfallState extends State<SdkWaterfall> {
     setState(() {});
     if (request == c.focusRequest) return;
     request = c.focusRequest;
-    if (kIsWeb)
+    if (kIsWeb) {
       context.binding.addPostFrameCallback(() {
-        if (mounted && c.active != null)
+        if (mounted && c.active != null) {
           (web.document.getElementById(
             id(c.active!, c.column),
           ) as web.HTMLElement?)?.focus();
+        }
       });
+    }
   }
 
   @override
@@ -125,12 +127,14 @@ class _WaterfallState extends State<SdkWaterfall> {
           if (e.defaultPrevented ||
               e.altKey ||
               e.isComposing ||
-              target.getAttribute('data-column') == null)
+              target.getAttribute('data-column') == null) {
             return;
+          }
           final el = e.currentTarget as web.HTMLElement;
           var scroll = el.parentElement;
-          while (scroll != null && scroll.scrollHeight <= scroll.clientHeight)
+          while (scroll != null && scroll.scrollHeight <= scroll.clientHeight) {
             scroll = scroll.parentElement;
+          }
           final h = el.offsetHeight,
               size = h > 0 && scroll != null && scroll.clientHeight > h
                   ? (scroll.clientHeight / h).floor() - 1

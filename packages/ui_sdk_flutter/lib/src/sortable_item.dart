@@ -13,6 +13,7 @@ Rect? sortableBounds(GlobalKey? key) {
   );
 }
 
+/// A list item that can be dragged or moved with the keyboard to reorder it.
 class SortableItem {
   final boundary = GlobalKey(), label = GlobalKey(), hit = GlobalKey();
   final focus = GlobalKey();
@@ -106,8 +107,9 @@ class SortableFocusWatch {
       final primary = FocusManager.instance.primaryFocus;
       final focused = primary?.context;
       // Focus that went nowhere, like a press on empty space, keeps the move.
-      if (primary == null || focused == null || primary is FocusScopeNode)
+      if (primary == null || focused == null || primary is FocusScopeNode) {
         return;
+      }
       final boundary = item.currentContext;
       var inside = boundary == focused;
       if (boundary != null && !inside) {
@@ -126,8 +128,9 @@ class SortableFocusWatch {
   }
 
   void stop() {
-    if (_listener case final listener?)
+    if (_listener case final listener?) {
       FocusManager.instance.removeListener(listener);
+    }
     _listener = null;
     key = null;
   }

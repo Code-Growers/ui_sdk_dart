@@ -7,6 +7,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'control.dart';
 import 'controller_view.dart';
 
+/// A month grid for choosing a date or range with the keyboard or pointer.
 class SdkCalendar extends StatefulWidget {
   const SdkCalendar({
     super.key,
@@ -58,8 +59,9 @@ class _CalendarState extends State<SdkCalendar> {
   void didUpdateWidget(SdkCalendar old) {
     super.didUpdateWidget(old);
     if (!old.autofocus && widget.autofocus) restoreDayFocus();
-    if (old.controller != c || old.inheritLocale != widget.inheritLocale)
+    if (old.controller != c || old.inheritLocale != widget.inheritLocale) {
       readLocale();
+    }
   }
 
   @override
@@ -115,8 +117,9 @@ class _CalendarState extends State<SdkCalendar> {
             restoreDayFocus();
             return KeyEventResult.handled;
           }
-          if (k == LogicalKeyboardKey.escape && c.cancelRange())
+          if (k == LogicalKeyboardKey.escape && c.cancelRange()) {
             return KeyEventResult.handled;
+          }
           final move = {
             LogicalKeyboardKey.arrowLeft: CalendarKey.left,
             LogicalKeyboardKey.arrowRight: CalendarKey.right,
@@ -200,7 +203,7 @@ class _CalendarState extends State<SdkCalendar> {
       };
       final shown = visible();
       final stale = nodes.keys.where((day) => !shown.contains(day)).toList();
-      if (stale.isNotEmpty)
+      if (stale.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           final current = visible();
@@ -208,6 +211,7 @@ class _CalendarState extends State<SdkCalendar> {
             if (!current.contains(day)) nodes.remove(day)?.dispose();
           }
         });
+      }
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [

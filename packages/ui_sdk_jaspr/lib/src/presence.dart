@@ -8,12 +8,14 @@ final _pendingReset = Expando<void Function()>();
 
 bool startedBeforeThisFrame(web.Animation animation) {
   final start = animation.startTime;
-  if (animation.pending || start == null || !start.isA<JSNumber>())
+  if (animation.pending || start == null || !start.isA<JSNumber>()) {
     return false;
+  }
   final clock = animation.timeline?.currentTime;
   if (clock == null || !clock.isA<JSNumber>()) return true;
-  if ((start as JSNumber).toDartDouble >= (clock as JSNumber).toDartDouble)
+  if ((start as JSNumber).toDartDouble >= (clock as JSNumber).toDartDouble) {
     return false;
+  }
   // Firefox rounds startTime and the timeline separately. Its first sample
   // can still be at zero even when those two readings differ slightly.
   final local = animation.effect?.getComputedTiming().localTime;
@@ -154,11 +156,13 @@ void Function() paintStartingStyle(
 double _cssMilliseconds(web.CSSStyleDeclaration style) {
   List<double> times(String list) => list.split(',').map((token) {
     final value = token.trim();
-    if (value.endsWith('ms'))
+    if (value.endsWith('ms')) {
       return double.tryParse(value.substring(0, value.length - 2)) ?? 0.0;
-    if (value.endsWith('s'))
+    }
+    if (value.endsWith('s')) {
       return (double.tryParse(value.substring(0, value.length - 1)) ?? 0) *
           1000.0;
+    }
     return 0.0;
   }).toList();
   double longest(String duration, String delay, String iterations) {

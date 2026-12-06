@@ -102,12 +102,14 @@ class _PickerState extends State<SdkDatePicker> {
   void validity() {
     if (!mounted || !kIsWeb) return;
     for (var i = 0; i < c.fields; i++) {
-      if (editor(i) case final el?)
+      if (editor(i) case final el?) {
         setComponentValidity(el, c.validDraft ? '' : component.invalidMessage);
+      }
       final hidden =
           web.document.getElementById('$id-value-$i') as web.HTMLInputElement?;
-      if (hidden != null)
+      if (hidden != null) {
         hidden.value = i < c.value.length ? isoDay(c.value[i]) : '';
+      }
     }
   }
 
@@ -149,8 +151,9 @@ class _PickerState extends State<SdkDatePicker> {
             panel?.contains(active) == true;
         closeOrder = hadFocus ? PopupFocusOrder.current : null;
         returnPath.close();
-        if (hadFocus && !sheet)
+        if (hadFocus && !sheet) {
           context.binding.addPostFrameCallback(restoreFocus);
+        }
       }
     }
   }
@@ -160,16 +163,18 @@ class _PickerState extends State<SdkDatePicker> {
     final order = closeOrder, owner = c;
     if (order == null ||
         (!sheet && c.lastOpenReason == DatePopupReason.outsidePress) ||
-        c.lastOpenReason == DatePopupReason.focusOut)
+        c.lastOpenReason == DatePopupReason.focusOut) {
       return;
+    }
     scheduleMicrotask(() {
       if (!mounted ||
           !component.returnFocus ||
           c != owner ||
           c.isOpen ||
           closeOrder != order ||
-          PopupFocusOrder.current != order)
+          PopupFocusOrder.current != order) {
         return;
+      }
       final selector = component.finalFocusSelector;
       PopupFocusOrigin.restore(
         resolveChosen: component.finalFocusTarget?.call,
@@ -254,8 +259,9 @@ class _PickerState extends State<SdkDatePicker> {
   }
 
   void focus(String suffix) => context.binding.addPostFrameCallback(() {
-    if (mounted)
+    if (mounted) {
       (web.document.getElementById('$id-$suffix') as web.HTMLElement?)?.focus();
+    }
   });
   void toggle() => c.setOpen(!c.isOpen, reason: DatePopupReason.triggerPress);
   Component field(int i) {

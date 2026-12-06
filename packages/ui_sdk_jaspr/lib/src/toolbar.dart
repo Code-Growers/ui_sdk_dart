@@ -142,8 +142,9 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
       if (node.closest('[role=toolbar]') != element ||
           node.closest('[hidden],[inert],[aria-hidden=true]') != null ||
           node.getClientRects().length == 0 ||
-          web.window.getComputedStyle(node).visibility != 'visible')
+          web.window.getComputedStyle(node).visibility != 'visible') {
         continue;
+      }
       final joinedValue = node.getAttribute('data-toolbar-member');
       final item = joinedValue == null || joinedValue.isEmpty
           ? declared[node.id]
@@ -164,8 +165,11 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
           ? elementInTree(toolbar, id(c.active!)) as web.HTMLElement?
           : null;
       target?.focus();
-      if (target == null && toolbar != null && c.ownsFocusRequest(composition))
+      if (target == null &&
+          toolbar != null &&
+          c.ownsFocusRequest(composition)) {
         joined[c.active]?.focus();
+      }
       if (target != null &&
           target.tagName == 'TEXTAREA' &&
           c.caretAtEnd != null) {
@@ -240,7 +244,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
   );
   Component part(ToolbarPart part, bool inherited, {SdkToolbarMember? member}) {
     if (part is ToolbarSeparator) return const SdkToolbarSeparator();
-    if (part is ToolbarGroup)
+    if (part is ToolbarGroup) {
       return div(
         attributes: {
           'role': 'group',
@@ -253,6 +257,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
             this.part(child, inherited || part.disabled),
         ],
       );
+    }
     final item = part as ToolbarItem,
         value = item.value,
         disabled =
@@ -345,7 +350,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
           }
         },
     };
-    if (item.multiline)
+    if (item.multiline) {
       return textarea(
         key: ValueKey(value),
         id: id(value),
@@ -360,7 +365,8 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
         },
         [.text(fieldText())],
       );
-    if (item.kind == ToolbarKind.input)
+    }
+    if (item.kind == ToolbarKind.input) {
       return input(
         key: ValueKey(value),
         id: id(value),
@@ -374,6 +380,7 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
               c.input(value, (e.currentTarget as web.HTMLInputElement).value),
         },
       );
+    }
     final content =
         member?.child ??
         component.itemBuilder?.call(item) ??
@@ -468,8 +475,9 @@ class _ComposedJoint extends JoinedToolbar {
 
   @override
   void leave(String value) {
-    if (_host.joined.remove(value) != null && _host.mounted)
+    if (_host.joined.remove(value) != null && _host.mounted) {
       _host.scheduleScan();
+    }
   }
 
   @override
@@ -550,8 +558,9 @@ bool toolbarGroupDisabled(BuildContext context) {
   if (context
           .dependOnInheritedComponentOfExactType<_ToolbarGroupScope>()
           ?.disabled ==
-      true)
+      true) {
     return true;
+  }
   final typed = toolbarPrimitive.maybeOf(context);
   if (typed == null) return false;
   final group = enclosingParts(context, typed)['group'];
@@ -587,8 +596,9 @@ class SdkToolbarMember extends StatelessComponent {
   Component build(BuildContext context) {
     final scope = context
         .dependOnInheritedComponentOfExactType<_ToolbarScope>();
-    if (scope == null)
+    if (scope == null) {
       throw StateError('SdkToolbarMember requires a composed SdkToolbar.');
+    }
     scope.host.scheduleScan();
     return scope.host.part(
       item,
@@ -617,8 +627,9 @@ class SdkToolbarGroup extends StatelessComponent {
   Component build(BuildContext context) {
     final scope = context
         .dependOnInheritedComponentOfExactType<_ToolbarScope>();
-    if (scope == null)
+    if (scope == null) {
       throw StateError('SdkToolbarGroup requires a composed SdkToolbar.');
+    }
     scope.host.scheduleScan();
     final inactive =
         disabled || scope.host.c.disabled || toolbarGroupDisabled(context);
@@ -661,8 +672,9 @@ class SdkToolbarSeparator extends StatelessComponent {
   Component build(BuildContext context) {
     final scope = context
         .dependOnInheritedComponentOfExactType<_ToolbarScope>();
-    if (scope == null)
+    if (scope == null) {
       throw StateError('SdkToolbarSeparator requires a toolbar ancestor.');
+    }
     return SdkSeparator(
       vertical: !scope.host.c.vertical,
       builder: (attrs, _) => Component.element(

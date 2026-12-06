@@ -9,6 +9,8 @@ import 'popup_layout.dart';
 import 'controller_view.dart';
 import 'token_input.dart';
 
+/// Suggestions that open when a trigger character such as @ is typed in an
+/// editor.
 class SdkTriggerMenu extends StatelessWidget {
   const SdkTriggerMenu({
     super.key,
@@ -81,8 +83,9 @@ class SdkTriggerMenu extends StatelessWidget {
                 shortcutPress(event),
                 binding,
                 apple: appleShortcuts,
-              ))
+              )) {
             return KeyEventResult.ignored;
+          }
           final result = c.openTrigger(reason: TriggerMenuReason.shortcut);
           return result == null
               ? KeyEventResult.ignored
@@ -218,16 +221,18 @@ class _EditorPopupState extends State<_EditorPopup> {
     if (!mounted) return;
     final visible = widget.open || widget.menu.keepMounted;
     if (Overlay.maybeOf(context) != null && visible != portal.isShowing) {
-      if (visible)
+      if (visible) {
         portal.show();
-      else
+      } else {
         portal.hide();
+      }
     }
     if (reportedOpen == widget.open) return;
     final open = reportedOpen = widget.open;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.open == open)
+      if (mounted && widget.open == open) {
         widget.menu.onOpenChangeComplete?.call(open);
+      }
     });
   }
 
@@ -241,11 +246,13 @@ class _EditorPopupState extends State<_EditorPopup> {
   void didUpdateWidget(_EditorPopup old) {
     super.didUpdateWidget(old);
     if (old.menu.controller != widget.menu.controller ||
-        (old.menu.emptyLabel == null) != (widget.menu.emptyLabel == null))
+        (old.menu.emptyLabel == null) != (widget.menu.emptyLabel == null)) {
       bindEmpty();
+    }
     if (old.open != widget.open ||
-        old.menu.keepMounted != widget.menu.keepMounted)
+        old.menu.keepMounted != widget.menu.keepMounted) {
       WidgetsBinding.instance.addPostFrameCallback((_) => sync());
+    }
   }
 
   @override
@@ -253,8 +260,9 @@ class _EditorPopupState extends State<_EditorPopup> {
     final menu = widget.menu;
     final c = menu.controller;
     final builder = menu.editorBuilder;
-    if (c.editorAdapter != null && builder == null)
+    if (c.editorAdapter != null && builder == null) {
       throw StateError('An external text editor needs an editorBuilder.');
+    }
     final editor =
         builder?.call(context) ??
         SdkTokenInput(
@@ -264,7 +272,7 @@ class _EditorPopupState extends State<_EditorPopup> {
           plainText: c.plainText,
         );
     final overlay = Overlay.maybeOf(context);
-    if (overlay == null)
+    if (overlay == null) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -274,6 +282,7 @@ class _EditorPopupState extends State<_EditorPopup> {
             Offstage(offstage: !widget.open, child: widget.popup),
         ],
       );
+    }
     return OverlayPortal.overlayChildLayoutBuilder(
       controller: portal,
       child: editor,

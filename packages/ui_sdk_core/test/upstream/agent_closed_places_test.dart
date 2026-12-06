@@ -597,8 +597,9 @@ void main() {
         );
         final settings = await mountSettings(agent);
         FutureOr<bool> allow(AgentComponent control, AgentStep step) {
-          if (step.arguments.first == 'members')
+          if (step.arguments.first == 'members') {
             return Completer<bool>().future;
+          }
           return true;
         }
 

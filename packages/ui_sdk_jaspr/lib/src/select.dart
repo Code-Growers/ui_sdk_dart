@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'client_render.dart';
 import 'pointer_position.dart';
 import 'popup_return_focus.dart';
@@ -119,15 +122,17 @@ class _SelectState extends State<SdkSelect> {
           owner.isOpen ||
           order == null ||
           closeOrder != order ||
-          order != PopupFocusOrder.current)
+          order != PopupFocusOrder.current) {
         return;
+      }
       final active = web.document.activeElement;
       if (active != null &&
           active != web.document.body &&
           active != trigger &&
           !insidePanel(active) &&
-          active.isConnected)
+          active.isConnected) {
         return;
+      }
       PopupFocusOrigin.restore(
         trigger: trigger,
         path: returnPath,
@@ -281,8 +286,9 @@ class _SelectState extends State<SdkSelect> {
 
   late final focusChanged = ((web.Event event) {
     final target = event.target;
-    if (!realListFocus || !component.controller.isOpen || target == null)
+    if (!realListFocus || !component.controller.isOpen || target == null) {
       return;
+    }
     if (insidePanel(target)) {
       listHasFocus = true;
     } else if (listHasFocus &&
@@ -355,8 +361,9 @@ class _SelectState extends State<SdkSelect> {
         event.pointerType == 'touch' ||
         (event.currentTarget as web.Element).matches(':disabled') ||
         !c.hasChoices ||
-        c.readOnly)
+        c.readOnly) {
       return;
+    }
     setModality('pointer');
     stopPointer();
     _clickExpiry?.cancel();
@@ -461,8 +468,9 @@ class _SelectState extends State<SdkSelect> {
     final c = component.controller;
     final old = c.selected;
     action();
-    if (c.selected != old && c.selected != null)
+    if (c.selected != old && c.selected != null) {
       component.onChanged?.call(c.selected!);
+    }
   }
 
   void keyboard(web.KeyboardEvent event) {
@@ -471,8 +479,9 @@ class _SelectState extends State<SdkSelect> {
     final c = component.controller;
     if (!event.ctrlKey &&
         !event.metaKey &&
-        !const {'Meta', 'Control', 'Alt', 'Shift'}.contains(event.key))
+        !const {'Meta', 'Control', 'Alt', 'Shift'}.contains(event.key)) {
       setModality('keyboard');
+    }
     if (event.ctrlKey || event.metaKey) {
       // Cmd with an arrow goes to an end; Ctrl+N and Ctrl+P step on Apple.
       final step = c.isOpen && !event.altKey
@@ -543,8 +552,9 @@ class _SelectState extends State<SdkSelect> {
               c.continueWithSpace(
                 clock.elapsed,
                 labelForSearch: labelForSearch,
-              ))
+              )) {
             return;
+          }
           if (c.isOpen) {
             c.choose(c.active);
           } else {
@@ -717,10 +727,12 @@ class _SelectState extends State<SdkSelect> {
                               web.document
                                       .getElementById(id)
                                       ?.contains(target) ==
-                                  true)))
+                                  true))) {
                 return;
-              if (c.isOpen)
+              }
+              if (c.isOpen) {
                 update(() => c.dismiss(reason: PopupReason.focusOut));
+              }
             },
           },
           [
@@ -824,8 +836,9 @@ class _SelectState extends State<SdkSelect> {
                       'PageDown',
                       'Enter',
                       'Escape',
-                    }.contains(event.key))
+                    }.contains(event.key)) {
                       keyboard(event);
+                    }
                   },
                   'blur': (e) {
                     final next = (e as web.FocusEvent).relatedTarget;
@@ -836,10 +849,12 @@ class _SelectState extends State<SdkSelect> {
                             web.document
                                     .getElementById(id)
                                     ?.contains(next as web.Node) ==
-                                true))
+                                true)) {
                       return;
-                    if (c.isOpen)
+                    }
+                    if (c.isOpen) {
                       update(() => c.dismiss(reason: PopupReason.focusOut));
+                    }
                   },
                 },
               ),

@@ -21,8 +21,9 @@ int chooseSnapTarget(
   var best = 0;
   for (var i = 1; i < candidates.length; i++) {
     if ((candidates[i] - projected).abs() <
-        (candidates[best] - projected).abs())
+        (candidates[best] - projected).abs()) {
       best = i;
+    }
   }
   if (!flinging) return best;
   final beyond = velocity > 0
@@ -32,8 +33,9 @@ int chooseSnapTarget(
   if (!skipSnapPoints ||
       (velocity > 0
           ? candidates[best] <= extent + .5
-          : candidates[best] >= extent - .5))
+          : candidates[best] >= extent - .5)) {
     return beyond;
+  }
   return best;
 }
 

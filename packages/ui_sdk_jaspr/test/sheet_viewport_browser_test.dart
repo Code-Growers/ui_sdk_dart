@@ -473,8 +473,9 @@ void main() {
           panel.getBoundingClientRect().bottom,
           closeTo(original - 105, 1),
         );
-        if (family.endsWith('drawer'))
+        if (family.endsWith('drawer')) {
           expect(drawer.extent, closeTo((height - 105) / 2, 1));
+        }
         measure(120, 55);
         await pumpEventQueue();
         expect(available('height'), height - 65);

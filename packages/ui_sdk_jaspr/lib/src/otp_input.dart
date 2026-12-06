@@ -86,11 +86,12 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
         }).toJS,
       );
       final body = web.document.body;
-      if (body != null)
+      if (body != null) {
         observer.observe(
           body,
           web.MutationObserverInit(childList: true, subtree: true),
         );
+      }
       web.window.addEventListener('resize', resize);
       checkBadge();
     } else if (pushBadge) {
@@ -117,8 +118,9 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
     }
     if (c.focused &&
         (input.selectionStart != c.editingSelection.start ||
-            input.selectionEnd != c.editingSelection.end))
+            input.selectionEnd != c.editingSelection.end)) {
       input.setSelectionRange(c.editingSelection.start, c.editingSelection.end);
+    }
   }
 
   void refresh() {
@@ -211,8 +213,9 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
           event.viewportX < rect.left ||
           event.viewportX >= rect.right ||
           event.viewportY < rect.top ||
-          event.viewportY >= rect.bottom)
+          event.viewportY >= rect.bottom) {
         continue;
+      }
       if (mouseDown) event.preventDefault();
       c.pressSlot(i);
       return;
@@ -258,10 +261,11 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
       old.controller.removeListener(refresh);
       request = c.focusRequest;
       if (rendersOnClient(context)) c.addListener(refresh);
-      if (kIsWeb)
+      if (kIsWeb) {
         context.binding.addPostFrameCallback(() {
           if (mounted) sync();
         });
+      }
     }
   }
 
@@ -414,8 +418,9 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
               final text = (event as web.ClipboardEvent).clipboardData?.getData(
                 'text/plain',
               );
-              if (text == null || text.isEmpty || disabled || c.readOnly)
+              if (text == null || text.isEmpty || disabled || c.readOnly) {
                 return;
+              }
               event.preventDefault();
               insert(text, OtpReason.paste);
             },
@@ -425,8 +430,9 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
                   e.isComposing ||
                   composing ||
                   !e.cancelable ||
-                  e.inputType == 'insertFromPaste')
+                  e.inputType == 'insertFromPaste') {
                 return;
+              }
               final text = e.data;
               if (text == null || !e.inputType.startsWith('insert')) return;
               final clean = c.normalizeInsertion(text);
@@ -443,8 +449,9 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
                 pointerType = (event as web.PointerEvent).pointerType,
             'mousedown': (event) {
               final e = event as web.MouseEvent;
-              if (pointerType == 'mouse' && e.button == 0)
+              if (pointerType == 'mouse' && e.button == 0) {
                 pressSlot(e, mouseDown: true);
+              }
             },
             'click': (event) {
               if (pointerType != 'mouse') pressSlot(event as web.MouseEvent);
@@ -459,8 +466,9 @@ class _OtpState extends State<SdkOtpInput> with FieldsetState<SdkOtpInput> {
                   e.shiftKey ||
                   e.ctrlKey ||
                   e.metaKey ||
-                  e.isComposing)
+                  e.isComposing) {
                 return;
+              }
               if (c.key(
                 e.key,
                 rtl: web.window.getComputedStyle(el!).direction == 'rtl',

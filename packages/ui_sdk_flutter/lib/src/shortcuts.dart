@@ -26,6 +26,8 @@ bool shortcutLayerActive(
       allowLayer?.call(active) == true;
 }
 
+/// Runs the keyboard shortcuts registered in an [SdkShortcutRegistry] for the
+/// widgets below it.
 class SdkShortcutHost extends StatelessWidget {
   const SdkShortcutHost({
     super.key,
@@ -38,8 +40,9 @@ class SdkShortcutHost extends StatelessWidget {
   Widget build(BuildContext context) => Focus(
     canRequestFocus: false,
     onKeyEvent: (_, event) {
-      if (!shortcutLayerActive(context) || event is KeyUpEvent)
+      if (!shortcutLayerActive(context) || event is KeyUpEvent) {
         return KeyEventResult.ignored;
+      }
       return dispatchShortcut(registry, event)
           ? KeyEventResult.handled
           : KeyEventResult.ignored;
@@ -61,8 +64,9 @@ bool dispatchShortcut(
     shortcutPress(event),
     apple: appleShortcuts,
     available: available,
-  ))
+  )) {
     return false;
+  }
   _handledShortcuts[event] = true;
   return true;
 }
@@ -141,8 +145,9 @@ bool _dispatchGlobal(KeyEvent event) {
 
 /// Returns an unregister callback. The most recently bound eligible trigger wins.
 void Function() registerTriggerShortcut(bool Function(KeyEvent) handler) {
-  if (_globalHandlers.isEmpty)
+  if (_globalHandlers.isEmpty) {
     HardwareKeyboard.instance.addHandler(_dispatchGlobal);
+  }
   _globalHandlers.add(handler);
   return () {
     if (_globalHandlers.remove(handler) && _globalHandlers.isEmpty) {

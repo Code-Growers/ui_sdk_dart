@@ -90,8 +90,9 @@ abstract class SuggestionsController with ControllerNotifications {
     Object? error,
     FutureOr<void> Function()? loadMore,
   }) {
-    if (_external.sync(status, error, loadMore) && _source == null)
+    if (_external.sync(status, error, loadMore) && _source == null) {
       notifyListeners();
+    }
   }
 
   Future<void> loadMore() =>
@@ -120,8 +121,9 @@ abstract class SuggestionsController with ControllerNotifications {
   void _settleSession(SuggestionReason reason) {
     final session = _session;
     _session = null;
-    if (session != null && !session.isCompleted)
+    if (session != null && !session.isCompleted) {
       session.complete((reason: reason, source: currentChangeSource));
+    }
   }
 
   /// Opens the list. The result settles with how it closed: at once with
@@ -131,15 +133,17 @@ abstract class SuggestionsController with ControllerNotifications {
     SuggestionReason reason = SuggestionReason.imperative,
     PopupOpenSignal? signal,
   }) {
-    if (signal?.cancelled == true)
+    if (signal?.cancelled == true) {
       return Future.value((
         reason: SuggestionReason.imperative,
         source: resolveChangeSource(programmatic: true),
       ));
+    }
     _show(reason);
     final session = _session;
-    if (session == null)
+    if (session == null) {
       return Future.value((reason: reason, source: currentChangeSource));
+    }
     return popupSessionResult(
       session,
       signal: signal,
@@ -227,10 +231,11 @@ abstract class SuggestionsController with ControllerNotifications {
         _applyOpeningHighlight();
       } else {
         // Closed by the owner's prop alone, the text reverts as imperative.
-        if (_closeReason != SuggestionReason.choose || _restoreOnChoose)
+        if (_closeReason != SuggestionReason.choose || _restoreOnChoose) {
           _settleDismiss(SuggestionReason.imperative);
-        else
+        } else {
           _highlight(null);
+        }
       }
       _closeReason = null;
       notifyListeners();
@@ -387,8 +392,9 @@ abstract class SuggestionsController with ControllerNotifications {
   bool edit(String text, {bool composing = false}) {
     if (disabled ||
         readOnly ||
-        !_acceptText(text, SuggestionReason.input, composing: composing))
+        !_acceptText(text, SuggestionReason.input, composing: composing)) {
       return false;
+    }
     if (!_controlsQuery) _query = text;
     _finishEdit(query, composing);
     return true;
@@ -412,8 +418,9 @@ abstract class SuggestionsController with ControllerNotifications {
   /// Press the adjacent trigger, or open at an edge with a combobox arrow key.
   void pressTrigger({bool? highlightLast}) {
     if (disabled || readOnly) return;
-    if (highlightLast != null && (isOpen || this is! ComboboxController))
+    if (highlightLast != null && (isOpen || this is! ComboboxController)) {
       return;
+    }
     if (isOpen) {
       dismiss(reason: SuggestionReason.triggerPress);
     } else {
@@ -480,12 +487,14 @@ abstract class SuggestionsController with ControllerNotifications {
           SuggestionReason.back,
         }.contains(closeReason)) {
       // Focus leaving is refused silently: it isn't an attempt to dismiss.
-      if (closeReason != SuggestionReason.focusOut)
+      if (closeReason != SuggestionReason.focusOut) {
         onDismissAttempt?.call(closeReason);
+      }
       return;
     }
-    if (!_requestOpen(false, closeReason, restoreOnChoose: true) || isOpen)
+    if (!_requestOpen(false, closeReason, restoreOnChoose: true) || isOpen) {
       return;
+    }
     if (!_controlledOpen) {
       _settleDismiss();
       notifyListeners();
@@ -577,10 +586,11 @@ abstract class SuggestionsController with ControllerNotifications {
         'setValue': (args) => args.length == 1 && _applyAgentValue(args.single),
         'setOpen': (args) {
           if (args.length != 1 || args.single is! bool) return false;
-          if (args.single == true)
+          if (args.single == true) {
             show();
-          else
+          } else {
             dismiss(imperative: true);
+          }
           return isOpen == args.single;
         },
         'clear': (args) => args.isEmpty && clear(),
@@ -600,8 +610,9 @@ abstract class SuggestionsController with ControllerNotifications {
   bool highlight(String? value) {
     if (!isOpen || value == active) return false;
     if (value != null &&
-        !listRows.any((o) => o.value == value && !unreachable(o)))
+        !listRows.any((o) => o.value == value && !unreachable(o))) {
       return false;
+    }
     _highlight(value);
     notifyListeners();
     return true;
@@ -637,8 +648,9 @@ abstract class SuggestionsController with ControllerNotifications {
     if (delta > 0 &&
         identical(next, enabled.last) &&
         hasMore &&
-        status == AsyncOptionsStatus.idle)
+        status == AsyncOptionsStatus.idle) {
       loadMore();
+    }
     notifyListeners();
   }
 
@@ -783,8 +795,9 @@ class ComboboxController extends SuggestionsController {
       onChange: onChange,
     );
     if (maxSelected != null &&
-        (maxSelected! < 1 || initial.length > maxSelected!))
+        (maxSelected! < 1 || initial.length > maxSelected!)) {
       throw ArgumentError.value(maxSelected);
+    }
     _initial = List.unmodifiable(resetValues ?? _selection.value);
     _initialOptions = List.unmodifiable(selectedOptions);
     if (!_controlsQuery) _query = initialQuery ?? textOnDismiss;
@@ -811,9 +824,10 @@ class ComboboxController extends SuggestionsController {
   String? get _typingHighlight {
     if (!autoHighlight) return null;
     final enabled = visible.where((option) => !blocked(option));
-    if (filterQuery.isNotEmpty)
+    if (filterQuery.isNotEmpty) {
       return enabled.firstOrNull?.value ??
           (!createPending ? createOption?.value : null);
+    }
     if (_mode == ComboboxAutoHighlight.whileTyping) return null;
     final selectedValues = selected.toSet();
     final chosen = enabled
@@ -1045,8 +1059,9 @@ class ComboboxController extends SuggestionsController {
     for (final initial in _initialOptions) {
       known.putIfAbsent(initial.value, () => initial);
     }
-    if (known.length != _selection.options.length)
+    if (known.length != _selection.options.length) {
       _selection.replaceOptions(known.values);
+    }
     _writeValue(_initial, guarded: false);
     if (!_controlsQuery) _query = multiple ? '' : textOnDismiss;
     _syncPopupFilter();
@@ -1094,8 +1109,9 @@ class ComboboxController extends SuggestionsController {
         disabled ||
         readOnly ||
         _composingFrom != null ||
-        (!multiple && !_dirty))
+        (!multiple && !_dirty)) {
       return null;
+    }
     final text = query.trim();
     if (text.isEmpty || text.length < createMinLength) return null;
     final term = foldText(text);
@@ -1185,8 +1201,9 @@ class ComboboxController extends SuggestionsController {
         known[key] = SelectOption(key, key);
       }
     }
-    if (known.length != _selection.options.length)
+    if (known.length != _selection.options.length) {
       _selection.replaceOptions(known.values);
+    }
     return true;
   }
 
@@ -1203,13 +1220,15 @@ class ComboboxController extends SuggestionsController {
     final values = raw.toList();
     if (guarded && (disabled || readOnly) ||
         !_validSize(values) ||
-        !_remember(values))
+        !_remember(values)) {
       return false;
+    }
     if (!_selection.setValue(
       values,
       reason: guarded ? ListboxReason.imperative : ListboxReason.reset,
-    ))
+    )) {
       return false;
+    }
     _deletedSelection = null;
     if (!_controlsQuery && !multiple) _query = textOnDismiss;
     notifyListeners();
@@ -1218,8 +1237,9 @@ class ComboboxController extends SuggestionsController {
 
   void syncValue(Iterable<String> raw) {
     final values = raw.toList();
-    if (!_validSize(values) || !_remember(values, owner: true))
+    if (!_validSize(values) || !_remember(values, owner: true)) {
       throw ArgumentError.value(values);
+    }
     _selection.syncValue(values);
     if (values.isNotEmpty) _deletedSelection = null;
     if (!_controlsQuery && !multiple && !_dirty) _showValueLabel();
@@ -1258,8 +1278,9 @@ class ComboboxController extends SuggestionsController {
 
   bool _custom() {
     final text = query.trim();
-    if (!allowCustomValue || !_dirty || text.isEmpty || disabled || readOnly)
+    if (!allowCustomValue || !_dirty || text.isEmpty || disabled || readOnly) {
       return false;
+    }
     final next = multiple
         ? [...selected, if (!selected.contains(text)) text]
         : [text];
@@ -1267,8 +1288,9 @@ class ComboboxController extends SuggestionsController {
     if (!selected.contains(text) && !_selection.setValue(next)) return false;
     _dirty = false;
     final visibleText = multiple && keepQuery ? query : textOnDismiss;
-    if (_acceptText(visibleText, SuggestionReason.choose) && !_controlsQuery)
+    if (_acceptText(visibleText, SuggestionReason.choose) && !_controlsQuery) {
       _query = visibleText;
+    }
     _syncPopupFilter();
     _highlight(null);
     return true;
@@ -1314,12 +1336,14 @@ class ComboboxController extends SuggestionsController {
     final text = multiple ? (keepQuery ? query : '') : option.label;
     if (!_acceptText(text, SuggestionReason.choose)) return false;
     if ((multiple || !selected.contains(value)) &&
-        !_selection.setValue(next, reason: ListboxReason.itemPress))
+        !_selection.setValue(next, reason: ListboxReason.itemPress)) {
       return false;
+    }
     _deletedSelection = null;
     _dirty = false;
-    if (!_controlsQuery)
+    if (!_controlsQuery) {
       _query = controlled && !multiple ? textOnDismiss : text;
+    }
     _syncPopupFilter();
     if (multiple) {
       _settleHighlight(fresh: false);
@@ -1354,8 +1378,9 @@ class ComboboxController extends SuggestionsController {
         !_selection.setValue(
           selected.where((v) => v != value),
           reason: ListboxReason.removePress,
-        ))
+        )) {
       return false;
+    }
     notifyListeners();
     for (final listener in _removalListeners.toList()) {
       if (_removalListeners.contains(listener)) listener(option.label);
@@ -1373,8 +1398,9 @@ class ComboboxController extends SuggestionsController {
     if (disabled ||
         !multiple ||
         !atStart ||
-        key != (rtl ? 'ArrowRight' : 'ArrowLeft'))
+        key != (rtl ? 'ArrowRight' : 'ArrowLeft')) {
       return null;
+    }
     final chips = selected;
     final count = (visibleCount ?? chips.length).clamp(0, chips.length);
     return count == 0 ? null : chips[count - 1];
@@ -1449,8 +1475,12 @@ class ComboboxController extends SuggestionsController {
       }
       return true;
     }
-    if (key == 'Backspace' && multiple && query.isEmpty && selected.isNotEmpty)
+    if (key == 'Backspace' &&
+        multiple &&
+        query.isEmpty &&
+        selected.isNotEmpty) {
       return remove(selected.last);
+    }
     return super._handleEditorAction(key, alt: alt, shift: shift);
   }
 }
@@ -1618,16 +1648,18 @@ class AutocompleteController extends SuggestionsController {
       text,
       SuggestionReason.input,
       composing: composing,
-    ))
+    )) {
       return false;
+    }
     _finishEdit(_typed, composing);
     return true;
   }
 
   @override
   void navigated(SelectOption option) {
-    if (inlineComplete)
+    if (inlineComplete) {
       _setEditorValue(option.label, _typed, SuggestionReason.navigate);
+    }
   }
 
   @override
@@ -1636,8 +1668,13 @@ class AutocompleteController extends SuggestionsController {
     if (option == null || blocked(option) || readOnly) return false;
     _choosing = option;
     try {
-      if (!_setEditorValue(option.label, option.label, SuggestionReason.choose))
+      if (!_setEditorValue(
+        option.label,
+        option.label,
+        SuggestionReason.choose,
+      )) {
         return false;
+      }
     } finally {
       _choosing = null;
     }

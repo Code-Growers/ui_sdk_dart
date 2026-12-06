@@ -286,11 +286,13 @@ class AccordionController with ControllerNotifications, MountedFieldsets {
       for (final key in value)
         if (!visibleKeys.contains(key)) AgentItem(key, '', disabled: true),
     ], names);
-    if (matches == null)
+    if (matches == null) {
       throw const FormatException('Unknown accordion section.');
+    }
     final next = matches.map((row) => row.value).toSet();
-    if (next.length != names.length)
+    if (next.length != names.length) {
       throw const FormatException('Repeated accordion section.');
+    }
     final available = {
       for (final item in rows)
         if (!item.disabled) item.value,
@@ -330,8 +332,9 @@ class AccordionController with ControllerNotifications, MountedFieldsets {
               value.any(
                 (key) =>
                     !available.any((row) => row.value == key && !row.disabled),
-              ))
+              )) {
             return false;
+          }
           return apply(item.value) && isOpen(item.value) != before;
         },
       'openAll': agentCommand(

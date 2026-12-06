@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+/// Animates a panel open and closed, keeping it mounted when asked.
 class DisclosurePanel extends StatefulWidget {
   const DisclosurePanel({
     super.key,

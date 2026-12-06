@@ -122,8 +122,9 @@ int reorderDropIndex(
   bool rtl = false,
 }) {
   return boxes.where((box) {
-    if (orientation == ReorderOrientation.vertical)
+    if (orientation == ReorderOrientation.vertical) {
       return point.y > (box.top + box.bottom) / 2;
+    }
     final middle = (box.left + box.right) / 2;
     final passed = rtl ? point.x < middle : point.x > middle;
     if (orientation == ReorderOrientation.horizontal) return passed;
@@ -177,8 +178,9 @@ class ReorderController extends SortableController<ReorderMessage> {
 
   static List<String> _order(Iterable<String> order) {
     final copy = List<String>.unmodifiable(order);
-    if (copy.length != copy.toSet().length)
+    if (copy.length != copy.toSet().length) {
       throw ArgumentError('Reorder item keys must be unique.');
+    }
     return copy;
   }
 
@@ -222,8 +224,9 @@ class ReorderController extends SortableController<ReorderMessage> {
   bool grab(String key, {bool pointer = false}) {
     if (_moveState.current != null ||
         !_value.contains(key) ||
-        disabled?.call(key) == true)
+        disabled?.call(key) == true) {
       return false;
+    }
     final groupKeys = group?.call(key).toSet() ?? {};
     final keys = List<String>.unmodifiable(
       _value.where(
@@ -320,8 +323,9 @@ class ReorderController extends SortableController<ReorderMessage> {
   bool move(String key, int index) {
     if (!_value.contains(key)) return false;
     final next = _move(_value, [key], index);
-    if (identical(next, _value) || !_commit(next, ReorderReason.imperative))
+    if (identical(next, _value) || !_commit(next, ReorderReason.imperative)) {
       return false;
+    }
     _say(ReorderEvent.drop, key, 1, next);
     return true;
   }

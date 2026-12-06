@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'client_render.dart';
 import 'announce.dart';
 import 'dom_observation.dart' show nativeObservationSections, observationSecret;
@@ -193,12 +196,14 @@ class SdkCombobox extends StatelessComponent {
               anchorId;
       if (next != null &&
           next.isA<web.Element>() &&
-          inside(next as web.Element))
+          inside(next as web.Element)) {
         return;
+      }
       void leave() {
         final active = web.document.activeElement;
-        if (c.isOpen && (active == null || !inside(active)))
+        if (c.isOpen && (active == null || !inside(active))) {
           c.dismiss(reason: SuggestionReason.focusOut);
+        }
       }
 
       // A touch browser may blur the field before a tap's click on an item.
@@ -768,8 +773,9 @@ class _ChipToolbarState extends State<_ChipToolbar> {
         if (!mounted ||
             el == null ||
             available == null ||
-            component.inlineEditor == null)
+            component.inlineEditor == null) {
           return;
+        }
         final rows = el.querySelectorAll(':scope > [data-value]');
         final gap =
             double.tryParse(
@@ -1043,17 +1049,21 @@ class _SuggestionFormState extends State<_SuggestionForm> {
         old.popupEditor != component.popupEditor &&
         component.controller.isOpen) {
       final active = web.document.activeElement;
-      if (active == input || active == mirrorKey.currentNode)
+      if (active == input || active == mirrorKey.currentNode) {
         focusOnOpen = true;
+      }
     }
     if (old.controller != component.controller) {
-      if (old.controller case final ComboboxController c)
+      if (old.controller case final ComboboxController c) {
         c.removeChipRemovalListener(announceRemoval);
-      if (component.controller case final ComboboxController c)
+      }
+      if (component.controller case final ComboboxController c) {
         c.addChipRemovalListener(announceRemoval);
+      }
       old.controller.removeListener(syncPresentation);
-      if (rendersOnClient(context))
+      if (rendersOnClient(context)) {
         component.controller.addListener(syncPresentation);
+      }
       wasOpen = false;
       syncPresentation();
     }
@@ -1073,8 +1083,9 @@ class _SuggestionFormState extends State<_SuggestionForm> {
     final control = (label as web.HTMLLabelElement).control;
     if (control == null ||
         control == target ||
-        (control != input && control != mirrorKey.currentNode))
+        (control != input && control != mirrorKey.currentNode)) {
       return;
+    }
     labelTarget = control;
     labelTimer?.cancel();
     labelTimer = Timer(Duration.zero, () => labelTarget = null);
@@ -1149,10 +1160,12 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   @override
   void initState() {
     super.initState();
-    if (component.controller case final ComboboxController c)
+    if (component.controller case final ComboboxController c) {
       c.addChipRemovalListener(announceRemoval);
-    if (rendersOnClient(context))
+    }
+    if (rendersOnClient(context)) {
       component.controller.addListener(syncPresentation);
+    }
     syncPresentation();
     if (kIsWeb) web.document.addEventListener('reset', reset, true.toJS);
   }
@@ -1162,8 +1175,9 @@ class _SuggestionFormState extends State<_SuggestionForm> {
     observation.dispose();
     labelTimer?.cancel();
     if (kIsWeb) bindLabelClicks(null);
-    if (component.controller case final ComboboxController c)
+    if (component.controller case final ComboboxController c) {
       c.removeChipRemovalListener(announceRemoval);
+    }
     component.controller.removeListener(syncPresentation);
     if (kIsWeb) web.document.removeEventListener('reset', reset, true.toJS);
     super.dispose();

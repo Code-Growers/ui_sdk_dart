@@ -22,8 +22,9 @@ class ItemIcons {
     _icons[key] = icon;
     _change();
     return () {
-      if (identical(_icons[key], icon) && keep != null)
+      if (identical(_icons[key], icon) && keep != null) {
         _icons[key] = keep(icon);
+      }
     };
   }
 

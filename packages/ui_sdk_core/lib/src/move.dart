@@ -213,8 +213,9 @@ class MoveController with ControllerNotifications {
     final snapped = snap?.call(offset, current.keys, modifiers) ?? offset;
     if (!identical(_draft, current) ||
         !snapped.dx.isFinite ||
-        !snapped.dy.isFinite)
+        !snapped.dy.isFinite) {
       return false;
+    }
     _publish(MoveDraft(current.keys, snapped));
     return true;
   }

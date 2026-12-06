@@ -135,8 +135,9 @@ class SdkMenuController with ControllerNotifications {
     final groups = <String, String>{};
     void index(List<MenuEntry> level, [String? enclosingGroup]) {
       for (final item in level) {
-        if (indexed.containsKey(item.id))
+        if (indexed.containsKey(item.id)) {
           throw ArgumentError('Duplicate menu id ${item.id}');
+        }
         if (item.kind == MenuEntryKind.radio) {
           final group = item.group ?? enclosingGroup;
           if (group == null) throw ArgumentError('Radio items require a group');
@@ -405,7 +406,7 @@ class SdkMenuController with ControllerNotifications {
     final same = _activeTrigger == trigger;
     if (open && same && toggle) return setOpen(false, reason: reason);
     if (open && same && reason != MenuReason.contextTrigger) return false;
-    if (!open)
+    if (!open) {
       return _requestOpenChange(
         true,
         reason: reason,
@@ -415,6 +416,7 @@ class SdkMenuController with ControllerNotifications {
         trigger: trigger,
         payload: payload,
       );
+    }
     _activeTrigger = trigger;
     _anchor = anchor;
     _changePayload(payload, reason);
@@ -549,8 +551,9 @@ class SdkMenuController with ControllerNotifications {
     final item = itemsAt(depth).where((entry) => entry.id == id).firstOrNull;
     if (item == null ||
         item.disabled && !focusOnly ||
-        item.kind == MenuEntryKind.separator)
+        item.kind == MenuEntryKind.separator) {
       return false;
+    }
     if (depth == _path.length) return true;
     if (!_submenusClose(depth, SubmenuCloseReason.submenuSwitch)) return false;
     _timer?.cancel();
@@ -564,8 +567,9 @@ class SdkMenuController with ControllerNotifications {
   bool checked(MenuEntry entry) {
     final item = _byId[entry.id];
     if (item == null) return false;
-    if (item.kind == MenuEntryKind.checkbox)
+    if (item.kind == MenuEntryKind.checkbox) {
       return item.checked ?? _checks.contains(item.id);
+    }
     if (item.kind != MenuEntryKind.radio) return false;
     return radioValue(_radioGroups[item.id]!) == (item.radioValue ?? item.id);
   }
@@ -633,12 +637,14 @@ class SdkMenuController with ControllerNotifications {
     Object? payload,
     Object? returnValue,
   }) {
-    if (_disposed || _disclosureRequest.isRequesting || _open == value)
+    if (_disposed || _disclosureRequest.isRequesting || _open == value) {
       return false;
+    }
     if (!value &&
         _path.isNotEmpty &&
-        !_submenusClose(0, SubmenuCloseReason.parentClose))
+        !_submenusClose(0, SubmenuCloseReason.parentClose)) {
       return false;
+    }
     if (!value &&
         !dismissible &&
         const {
@@ -712,7 +718,7 @@ class SdkMenuController with ControllerNotifications {
   /// Applies the owner's open state, preserving the trigger's requested focus
   /// unless the owner explicitly chooses an edge with [last].
   void syncOpen(bool value, {bool? last}) {
-    if (_controlled)
+    if (_controlled) {
       _disclosureRequest.sync(() {
         if (_open != value) {
           var focus = _requestedFocus?.target ?? MenuFocus.first;
@@ -727,6 +733,7 @@ class SdkMenuController with ControllerNotifications {
           _cancelOpening(MenuReason.imperative);
         }
       });
+    }
   }
 
   void _requestFocus(MenuFocus focus) {
@@ -781,8 +788,9 @@ class SdkMenuController with ControllerNotifications {
     _timer?.cancel();
     if (_active == id &&
         _byId[id]?.kind == MenuEntryKind.submenu &&
-        !_byId[id]!.disabled)
+        !_byId[id]!.disabled) {
       _timer = Timer(hoverDelay, () => enter(id));
+    }
   }
 
   void cancelHover() => _timer?.cancel();
@@ -944,7 +952,9 @@ class SdkMenuController with ControllerNotifications {
   }
 
   void _refreshShortcuts() {
-    for (final update in _shortcutUpdates.toList()) update();
+    for (final update in _shortcutUpdates.toList()) {
+      update();
+    }
   }
 
   void Function() registerShortcuts(
@@ -977,7 +987,9 @@ class SdkMenuController with ControllerNotifications {
     }
 
     void refresh() {
-      for (final remove in removers) remove();
+      for (final remove in removers) {
+        remove();
+      }
       removers.clear();
       visit(entries);
       for (final trigger in _shortcutTriggers.where(
@@ -1058,8 +1070,9 @@ class SdkMenuController with ControllerNotifications {
           if (change.cancelled) return false;
           onRadioChange?.call(group, change);
           if (change.cancelled || _radioGroups[e.id] != group) return false;
-          if (config is! MenuRadioGroup || !config._controlled)
+          if (config is! MenuRadioGroup || !config._controlled) {
             _radio[group] = value;
+          }
         }
       case MenuEntryKind.action:
         if (onAction != null ||
@@ -1091,8 +1104,9 @@ class SdkMenuController with ControllerNotifications {
           if (!identical(_actions[e.id], action) ||
               cancelled ||
               action.error != null ||
-              session != _session)
+              session != _session) {
             return false;
+          }
         }
     }
     notifyListeners();
@@ -1107,7 +1121,9 @@ class SdkMenuController with ControllerNotifications {
     _settle(MenuReason.unmount);
     _agentTriggers.clear();
     _shortcutTriggers.clear();
-    for (final remove in _shortcutCleanup.toList()) remove();
+    for (final remove in _shortcutCleanup.toList()) {
+      remove();
+    }
     _clearAnnouncements();
     _timer?.cancel();
     _session++;
@@ -1146,8 +1162,9 @@ class MenuTriggerPress {
     if (!_menu.open ||
         _menu.activeTrigger != _trigger ||
         _menu._triggerRevision != _revision ||
-        time - _startTime < const Duration(milliseconds: 200))
+        time - _startTime < const Duration(milliseconds: 200)) {
       return;
+    }
     final dx = point.x - _start.x, dy = point.y - _start.y;
     if (overTrigger && dx * dx + dy * dy <= 16) return;
     if (item != null) {
@@ -1155,8 +1172,9 @@ class MenuTriggerPress {
       if (entry == null ||
           entry.kind == MenuEntryKind.submenu ||
           entry.kind == MenuEntryKind.group ||
-          !_menu.address(item.depth, item.id))
+          !_menu.address(item.depth, item.id)) {
         return;
+      }
       withChangeSource(_source, () => unawaited(_menu.choose(item.id, input)));
     } else if (!overTrigger && !insideMenu) {
       withChangeSource(
@@ -1244,8 +1262,9 @@ class MenuPointer {
     if (!sheet &&
         _from?.$1 == depth &&
         childPanel != null &&
-        _bridge.move(point, childPanel, horizontal: true, onRest: apply))
+        _bridge.move(point, childPanel, horizontal: true, onRest: apply)) {
       return;
+    }
     apply();
   }
 

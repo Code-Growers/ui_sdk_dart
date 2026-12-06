@@ -246,14 +246,16 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
     if (!multiple &&
         !deselectable &&
         keys.isEmpty &&
-        (secret || value.isNotEmpty))
+        (secret || value.isNotEmpty)) {
       return '$name keeps one toggle pressed. Choose another instead.';
+    }
     if (secret || !multiple && keys.length == 1) return null;
     for (final item in items) {
       if (pressed(item.value) &&
           !keys.contains(item.value) &&
-          (item.disabled || itemDisabled?.call(item.value) == true))
+          (item.disabled || itemDisabled?.call(item.value) == true)) {
         return '"${item.label}" in $name is disabled now.';
+      }
     }
     return null;
   }
@@ -336,8 +338,9 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
     ToggleItem? pressedItem,
   }) {
     if ((disabled || disabledByForm) &&
-        currentChangeSource == ChangeSource.agent)
+        currentChangeSource == ChangeSource.agent) {
       return false;
+    }
     final ordered = _ordered(next);
     if (_sameValue(ordered)) return false;
     final change = ToggleGroupChange(ordered, reason, event: event);
@@ -392,8 +395,9 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
         item?.disabled == true ||
         next && item == null && items.isNotEmpty ||
         pressed(key) == next ||
-        !next && !multiple && !deselectable)
+        !next && !multiple && !deselectable) {
       return false;
+    }
     return _setValue(
       [if (multiple) ...value.where((v) => v != key), if (next) key],
       reason: reason,

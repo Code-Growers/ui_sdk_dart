@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'input_event.dart' show isKeyEvent;
 
 import 'client_render.dart';
@@ -81,8 +84,9 @@ class _ResizeState extends State<_ResizePart> {
   void bind() {
     final owner = c;
     heard = c.lastResize;
-    if (component is SdkResizeBox && rendersOnClient(context))
+    if (component is SdkResizeBox && rendersOnClient(context)) {
       c.addListener(paint);
+    }
     drag = DomDragSession(
       move: (e) => owner.updateDrag(
         point(e),
@@ -163,8 +167,9 @@ class _ResizeState extends State<_ResizePart> {
     final w = component;
     if (e.defaultPrevented ||
         w.handle == null ||
-        w is SdkResizeBox && fromHandle(e))
+        w is SdkResizeBox && fromHandle(e)) {
       return;
+    }
     if (c.handleKey(
       w.boxKey!,
       w.handle!,

@@ -30,8 +30,9 @@ class SelectOption {
   static List<SelectOption> validatedList(Iterable<SelectOption> items) {
     final list = List<SelectOption>.unmodifiable(items);
     final keys = list.map((o) => o.value).toSet();
-    if (keys.length != list.length || keys.contains(''))
+    if (keys.length != list.length || keys.contains('')) {
       throw ArgumentError('Expected unique, nonempty option values.');
+    }
     return list;
   }
 
@@ -52,12 +53,13 @@ class SelectCollection<T> {
     final values = <String, T>{}, options = <SelectOption>[];
     for (final item in items) {
       final key = itemToValue(item);
-      if (key.isEmpty || values.containsKey(key))
+      if (key.isEmpty || values.containsKey(key)) {
         throw ArgumentError.value(
           key,
           'itemToValue',
           'Expected a unique nonempty value',
         );
+      }
       values[key] = item;
       options.add(
         SelectOption(
@@ -347,8 +349,9 @@ class SelectController with ControllerNotifications {
        _query = controlledQuery ?? initialQuery {
     final start = {...initialValues, ?initial};
     if ((!multiple && start.length > 1) ||
-        !start.every((v) => _resolve(v)?.disabled == false))
+        !start.every((v) => _resolve(v)?.disabled == false)) {
       throw ArgumentError.value(start, 'initialValues');
+    }
     _values = List.unmodifiable(start);
     _initial = resetValues == null
         ? _values
@@ -387,8 +390,9 @@ class SelectController with ControllerNotifications {
     Object? error,
     FutureOr<void> Function()? loadMore,
   }) {
-    if (_external.sync(status, error, loadMore) && _source == null)
+    if (_external.sync(status, error, loadMore) && _source == null) {
       notifyListeners();
+    }
   }
 
   Future<void> loadMore() =>
@@ -426,8 +430,9 @@ class SelectController with ControllerNotifications {
     final text = filterQuery;
     if (text.trim().isEmpty) return isOpen ? _emptyItems ?? options : options;
     if (_source != null) return options;
-    if (score case final custom?)
+    if (score case final custom?) {
       return rankOptions(options, (o) => custom(o, text));
+    }
     final needle = foldText(text.trim());
     return options
         .where(
@@ -512,8 +517,9 @@ class SelectController with ControllerNotifications {
   void _repairActive() {
     if (!isOpen) return;
     final enabled = _enabled;
-    if (!_searchPlacedHighlight && enabled.any((o) => o.value == active))
+    if (!_searchPlacedHighlight && enabled.any((o) => o.value == active)) {
       return;
+    }
     _searchPlacedHighlight |= query.isNotEmpty;
     _highlight(enabled.firstOrNull?.value);
   }
@@ -608,12 +614,13 @@ class SelectController with ControllerNotifications {
     if (signal?.cancelled == true) return PopupResult.cancelledOpening<void>();
     if (!isOpen && hasChoices && !readOnly) _requestOpen(true, reason);
     final session = _session;
-    if (session == null)
+    if (session == null) {
       return popupResultFuture(
         Future.value(
           PopupResult<void>(reason, null, source: currentChangeSource),
         ),
       );
+    }
     return popupSessionResult(
       session,
       signal: signal,
@@ -627,10 +634,11 @@ class SelectController with ControllerNotifications {
   void _settle(PopupReason reason) {
     final session = _session;
     _session = null;
-    if (session != null && !session.isCompleted)
+    if (session != null && !session.isCompleted) {
       session.complete(
         PopupResult<void>(reason, null, source: currentChangeSource),
       );
+    }
   }
 
   void dismiss({PopupReason reason = PopupReason.imperative}) {
@@ -671,11 +679,12 @@ class SelectController with ControllerNotifications {
   }
 
   void syncOpen(bool open) {
-    if (_controlsOpen)
+    if (_controlsOpen) {
       _disclosureRequest.sync(() {
         if (!open) _requestedOpener = null;
         if (isOpen != open) _applyOpen(open);
       });
+    }
   }
 
   void _applyOpen(bool next) {
@@ -693,8 +702,9 @@ class SelectController with ControllerNotifications {
       _settle(reason);
     }
     if (next) {
-      if (_source case final source? when source.query != _query)
+      if (_source case final source? when source.query != _query) {
         source.setQuery(_query);
+      }
       final items = _enabled.where((option) => option is! SelectAllOption);
       final chosen = _searchPlacedHighlight
           ? null
@@ -789,8 +799,9 @@ class SelectController with ControllerNotifications {
   void syncValues(Iterable<String> values) {
     final next = List<String>.unmodifiable(values.toSet());
     if ((!multiple && next.length > 1) ||
-        !next.every((v) => _resolve(v) != null))
+        !next.every((v) => _resolve(v) != null)) {
       throw ArgumentError.value(values, 'values');
+    }
     _valueRequest.sync(() {
       _values = next;
       notifyListeners();
@@ -800,10 +811,11 @@ class SelectController with ControllerNotifications {
   Map<String, AgentMethod> observationActions() => {
     'setOpen': (args) {
       if (args.length != 1 || args.single is! bool) return false;
-      if (args.single == true)
+      if (args.single == true) {
         open();
-      else
+      } else {
         dismiss();
+      }
       return isOpen == args.single;
     },
     'setQuery': (args) {
@@ -849,8 +861,9 @@ class SelectController with ControllerNotifications {
     );
     if (next.any((v) => v.isEmpty || _resolve(v)?.disabled == true) ||
         next.length == _values.length &&
-            next.indexed.every((item) => item.$2 == _values[item.$1]))
+            next.indexed.every((item) => item.$2 == _values[item.$1])) {
       return false;
+    }
     final before = _values;
     final event = ValueChange(next, SelectReason.restore);
     onChange?.call(event);
@@ -874,8 +887,9 @@ class SelectController with ControllerNotifications {
           (v) =>
               _resolve(v)?.disabled == false ||
               reason == SelectReason.itemPress && _values.contains(v),
-        ))
+        )) {
       return false;
+    }
     final changed =
         next.length != _values.length ||
         next.indexed.any((item) => item.$2 != _values[item.$1]);
@@ -889,16 +903,18 @@ class SelectController with ControllerNotifications {
         () {
           if (!controlled) _values = next;
         },
-      ))
+      )) {
         return false;
+      }
     }
     final closed = close && isOpen;
-    if (closed)
+    if (closed) {
       dismiss(
         reason: reason == SelectReason.itemPress
             ? PopupReason.itemPress
             : PopupReason.imperative,
       );
+    }
     if (changed && (!closed || isOpen)) notifyListeners();
     return changed || (closed && !isOpen);
   }
@@ -925,8 +941,9 @@ class SelectController with ControllerNotifications {
     if (!hasChoices ||
         readOnly ||
         (!isOpen && multiple) ||
-        character.runes.length != 1)
+        character.runes.length != 1) {
       return false;
+    }
     final enabled = _enabled;
     final current = enabled.indexWhere(
       (o) => o.value == (isOpen ? active : selected),

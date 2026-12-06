@@ -24,8 +24,9 @@ void Function()? keepDragFocus(
     if (node == null) return;
     final doc = node.ownerDocument!, now = doc.activeElement;
     if (now == active ||
-        now != null && now != doc.body && now != doc.documentElement)
+        now != null && now != doc.body && now != doc.documentElement) {
       return;
+    }
     final child = index < 0
         ? null
         : node.querySelectorAll(selector).item(index) as web.HTMLElement?;

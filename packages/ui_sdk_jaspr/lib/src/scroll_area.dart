@@ -295,8 +295,9 @@ class _Area extends State<SdkScrollArea> {
                 if (pointer != e.pointerId ||
                     direction == 0 ||
                     m.pageDirection(origin, length, atOffset: target) !=
-                        direction)
+                        direction) {
                   return false;
+                }
                 target = (target + direction * m.page).clamp(0, m.maxOffset);
                 c.scrollTo(a, target);
                 return target > 0 && target < m.maxOffset;
@@ -306,8 +307,9 @@ class _Area extends State<SdkScrollArea> {
         },
         'pointermove': (event) {
           final e = event as web.PointerEvent;
-          if (pointer == e.pointerId && thumbDrag)
+          if (pointer == e.pointerId && thumbDrag) {
             c.scrollTo(a, c.metrics(a).dragged(start, at(e) - origin, length));
+          }
         },
         'pointerup': end,
         'pointercancel': end,
@@ -382,8 +384,9 @@ class _Area extends State<SdkScrollArea> {
             'scroll': (_) => measure(scrolled: true),
             'wheel': (event) {
               final e = event as web.WheelEvent;
-              if ((c.mainAxis == ScrollAreaAxis.y ? e.deltaY : e.deltaX) < 0)
+              if ((c.mainAxis == ScrollAreaAxis.y ? e.deltaY : e.deltaX) < 0) {
                 c.releaseEnd();
+              }
             },
             'keydown': (event) {
               // A keydown with no key, like the one autofill sends, isn't a key.
@@ -394,8 +397,9 @@ class _Area extends State<SdkScrollArea> {
                     'input,textarea,[contenteditable="true"]',
                   ) !=
                   null;
-              if (scrollsTowardStart(e.key, e.shiftKey, editing))
+              if (scrollsTowardStart(e.key, e.shiftKey, editing)) {
                 c.releaseEnd();
+              }
             },
           },
           [

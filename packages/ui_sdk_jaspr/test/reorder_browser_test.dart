@@ -232,8 +232,9 @@ void main() {
           web.document.querySelector('[data-drag-preview]') != null,
           preview,
         );
-        if (!preview)
+        if (!preview) {
           expect(row('a').style.getPropertyValue('--drag-y'), isNotEmpty);
+        }
         pointer(
           web.document,
           preview ? 'pointerup' : 'pointermove',

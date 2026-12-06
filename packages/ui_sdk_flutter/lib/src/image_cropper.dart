@@ -1,11 +1,15 @@
 import 'package:flutter/gestures.dart' show PointerScrollEvent, GestureBinding;
+
 import 'slider.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'controller_view.dart';
 import 'control.dart';
 
+/// Crops, zooms, rotates and flips an image with handles, keys and gestures.
 class SdkImageCropper extends StatefulWidget {
   const SdkImageCropper({
     super.key,
@@ -48,8 +52,9 @@ class _Cropper extends State<SdkImageCropper> {
           SliderReason.accessibilityAdjust => true,
           _ => false,
         };
-        if (!c.setZoom(event.value.single, continuous: continuous))
+        if (!c.setZoom(event.value.single, continuous: continuous)) {
           event.cancel();
+        }
       },
       onCommit: (_) => c.finishZoom(),
     );
@@ -182,8 +187,9 @@ class _Cropper extends State<SdkImageCropper> {
           final keyboard = HardwareKeyboard.instance;
           if (keyboard.isAltPressed ||
               keyboard.isMetaPressed ||
-              keyboard.isControlPressed)
+              keyboard.isControlPressed) {
             return KeyEventResult.ignored;
+          }
           final key =
               {
                 LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
@@ -198,8 +204,9 @@ class _Cropper extends State<SdkImageCropper> {
             key,
             scale: currentScale,
             shift: keyboard.isShiftPressed,
-          ))
+          )) {
             return KeyEventResult.ignored;
+          }
           return KeyEventResult.handled;
         },
         child: Listener(
@@ -293,8 +300,9 @@ class _Cropper extends State<SdkImageCropper> {
                       if (event is! PointerScrollEvent ||
                           !c.frame ||
                           c.disabled ||
-                          c.crop == null)
+                          c.crop == null) {
                         return;
+                      }
                       GestureBinding.instance.pointerSignalResolver.register(
                         event,
                         (_) {

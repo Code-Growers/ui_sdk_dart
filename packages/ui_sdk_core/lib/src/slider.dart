@@ -88,8 +88,9 @@ class SliderController with ControllerNotifications {
       throw ArgumentError('Invalid slider range or step.');
     }
     final span = (max - min) / step;
-    if (!span.isFinite || span > 9007199254740991)
+    if (!span.isFinite || span > 9007199254740991) {
       throw ArgumentError('Too many steps.');
+    }
     final nearest = span.round();
     _end = (span - nearest).abs() < 1e-10 ? nearest : span.floor();
     final start = initial ?? defaultValues ?? [min];
@@ -205,8 +206,9 @@ class SliderController with ControllerNotifications {
         if (!controlled) syncValues(next);
       },
     );
-    if (accepted && changedThumb && identical(before, _values))
+    if (accepted && changedThumb && identical(before, _values)) {
       notifyListeners();
+    }
     return accepted;
   }
 
@@ -304,8 +306,9 @@ class SliderDrag {
     var nearest = thumb ?? 0;
     if (thumb == null) {
       for (var i = 1; i < _start.length; i++) {
-        if ((_start[i] - target).abs() < (_start[nearest] - target).abs())
+        if ((_start[i] - target).abs() < (_start[nearest] - target).abs()) {
           nearest = i;
+        }
       }
     }
     _origin = _start[nearest];

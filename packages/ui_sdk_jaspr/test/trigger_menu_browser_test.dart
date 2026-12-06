@@ -384,8 +384,9 @@ void main() {
               'input': (_) => notify?.call(EditorChange.userInput),
               'keydown': (event) {
                 if (preventsEscape &&
-                    (event as web.KeyboardEvent).key == 'Escape')
+                    (event as web.KeyboardEvent).key == 'Escape') {
                   event.preventDefault();
+                }
               },
             },
             [],
@@ -467,7 +468,7 @@ void main() {
     );
   });
 
-  for (final empty in [true, false])
+  for (final empty in [true, false]) {
     testClient(
       empty
           ? 'the empty row shows once the owner reports idle with nothing matching'
@@ -497,8 +498,10 @@ void main() {
         await pumpEventQueue();
         expect(c.open, empty);
         expect(row('trigger-menu-status'), isNull);
-        if (empty)
+        if (empty) {
           expect(row('trigger-menu-empty')?.textContent, 'No one found');
+        }
       },
     );
+  }
 }

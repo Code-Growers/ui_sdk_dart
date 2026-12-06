@@ -45,8 +45,9 @@ class ToggleGroupItemBinding {
   void update(ToggleItem item) {
     final owner = _owner;
     if (owner == null) return;
-    if (item.value != _item.value)
+    if (item.value != _item.value) {
       throw ArgumentError('A mounted toggle keeps its value.');
+    }
     final changed =
         item.label != _item.label || item.disabled != _item.disabled;
     _item = item;
@@ -137,8 +138,9 @@ class ToggleGroupApi {
         request = controller.roving.focusRequest;
         controller._members.addAll(_members);
         if (_members.isNotEmpty) controller._refreshMembers();
-        if (_itemOrder case final read?)
+        if (_itemOrder case final read?) {
           _releaseOrder = controller.bindItemOrder(read);
+        }
         detachForm = controller.bindFormDisabled(() => disabled);
         controller.addListener(sync);
       } else if (options.controller == null) {
@@ -247,8 +249,9 @@ class ToggleGroupApi {
     for (final item in declared.values) {
       // A renderer can supply an ordinary controller without composing Toggle children.
       if (renderedItems != null &&
-          _members.any((member) => member._item.value == item.value))
+          _members.any((member) => member._item.value == item.value)) {
         continue;
+      }
       yield AgentItem(
         item.value,
         item.label,

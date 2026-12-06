@@ -14,6 +14,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'control.dart';
 import 'controller_view.dart';
 
+/// A single-line text field.
 class SdkInput extends StatefulWidget {
   const SdkInput({
     super.key,
@@ -86,13 +87,15 @@ class _InputState extends State<SdkInput> {
   bool get disabled => widget.disabled || inheritedDisabled;
   void sync() {
     final value = widget.controller.value;
-    if (!resetting && field.currentState?.value != value)
+    if (!resetting && field.currentState?.value != value) {
       field.currentState?.didChange(value);
-    if (!applyingEdit && editor.text != value)
+    }
+    if (!applyingEdit && editor.text != value) {
       editor.value = TextEditingValue(
         text: value,
         selection: TextSelection.collapsed(offset: value.length),
       );
+    }
   }
 
   // EditableText calls formatters when composition commits even if the text
@@ -184,15 +187,17 @@ class _InputState extends State<SdkInput> {
         shortcut == null ||
         submit == null ||
         disabled ||
-        widget.readOnly)
+        widget.readOnly) {
       return input;
+    }
     return Focus(
       canRequestFocus: false,
       onKeyEvent: (_, event) {
         if (event is! KeyDownEvent ||
             (event.logicalKey != LogicalKeyboardKey.enter &&
-                event.logicalKey != LogicalKeyboardKey.numpadEnter))
+                event.logicalKey != LogicalKeyboardKey.numpadEnter)) {
           return KeyEventResult.ignored;
+        }
         final keys = HardwareKeyboard.instance;
         final apple =
             defaultTargetPlatform == TargetPlatform.macOS ||
@@ -203,8 +208,9 @@ class _InputState extends State<SdkInput> {
           modifier: apple ? keys.isMetaPressed : keys.isControlPressed,
           alt: keys.isAltPressed,
           composing: range.isValid && !range.isCollapsed,
-        ))
+        )) {
           return KeyEventResult.ignored;
+        }
         submit(widget.controller.value);
         return KeyEventResult.handled;
       },
@@ -215,8 +221,11 @@ class _InputState extends State<SdkInput> {
   @override
   Widget build(BuildContext context) {
     final input = editorWidget(context);
-    if (!widget.required && widget.validator == null && widget.onSaved == null)
+    if (!widget.required &&
+        widget.validator == null &&
+        widget.onSaved == null) {
       return input;
+    }
     return ControllerFormField<String>(
       key: field,
       readValue: () => widget.controller.value,
@@ -225,8 +234,9 @@ class _InputState extends State<SdkInput> {
       validator: (_) {
         if (disabled) return null;
         final value = widget.controller.value;
-        if (widget.required && !widget.readOnly && value.isEmpty)
+        if (widget.required && !widget.readOnly && value.isEmpty) {
           return widget.requiredMessage;
+        }
         return widget.validator?.call(value);
       },
       resetController: () {
@@ -249,6 +259,7 @@ class _InputState extends State<SdkInput> {
   }
 }
 
+/// A password field with a button that shows or hides the password.
 class SdkPasswordInput extends StatefulWidget {
   const SdkPasswordInput({
     super.key,
@@ -289,8 +300,9 @@ class _PasswordState extends State<SdkPasswordInput>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed)
+    if (state != AppLifecycleState.resumed) {
       widget.controller.setVisible(false, reason: PasswordReason.pageHidden);
+    }
   }
 
   @override
@@ -338,6 +350,7 @@ class _PasswordState extends State<SdkPasswordInput>
   }
 }
 
+/// A text field with content such as icons or buttons attached to it.
 class SdkInputGroup extends StatefulWidget {
   const SdkInputGroup({
     super.key,
@@ -378,8 +391,9 @@ class SdkInputGroup extends StatefulWidget {
             ?.findAncestorStateOfType<EditableTextState>();
         if (state == null ||
             state.widget.controller != controller ||
-            state.widget.readOnly)
+            state.widget.readOnly) {
           return;
+        }
         // Submit the edit through the editor so its formatters and onChanged run.
         state.userUpdateTextEditingValue(
           const TextEditingValue(selection: TextSelection.collapsed(offset: 0)),
@@ -472,8 +486,9 @@ Widget _inputGroup({
       if (event is! KeyDownEvent ||
           event.logicalKey != LogicalKeyboardKey.escape ||
           !canClear ||
-          !node.hasPrimaryFocus)
+          !node.hasPrimaryFocus) {
         return KeyEventResult.ignored;
+      }
       final range = composing();
       if (range.isValid && !range.isCollapsed) return KeyEventResult.ignored;
       activate();

@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// Site navigation with links and panels that open on hover or press.
 class SdkNavigationMenu extends StatefulWidget {
   const SdkNavigationMenu({
     super.key,
@@ -143,8 +144,9 @@ class _Navigation extends State<SdkNavigationMenu> {
                   LogicalKeyboardKey.metaLeft,
                   LogicalKeyboardKey.metaRight,
                 ].contains(k),
-              ))
+              )) {
             return KeyEventResult.ignored;
+          }
           final k = event.logicalKey;
           if (k == LogicalKeyboardKey.enter ||
               href == null && k == LogicalKeyboardKey.space) {

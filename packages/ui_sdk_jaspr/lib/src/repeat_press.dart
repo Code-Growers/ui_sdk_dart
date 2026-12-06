@@ -40,8 +40,9 @@ class RepeatButtonPointer {
         (!down.isPrimary &&
             down.pointerType != 'mouse' &&
             down.pointerType.isNotEmpty) ||
-        disabled())
+        disabled()) {
       return;
+    }
     final el = down.currentTarget as web.HTMLElement;
     final doc = el.ownerDocument!, view = doc.defaultView ?? web.window;
     final touch = down.pointerType == 'touch' || down.pointerType == 'pen';
@@ -102,8 +103,9 @@ class RepeatButtonPointer {
           event.viewportY <= rect.bottom;
     }).toJS;
     release = ((web.PointerEvent event) {
-      if (event.pointerId == down.pointerId)
+      if (event.pointerId == down.pointerId) {
         finish(event, event.type == 'pointercancel');
+      }
     }).toJS;
     key = ((web.KeyboardEvent event) {
       if (!isKeyEvent(event)) return;

@@ -14,6 +14,8 @@ import 'control.dart';
 import 'direct_drag.dart';
 import 'field.dart';
 
+/// A number field with step buttons, keyboard steps and locale-aware
+/// formatting.
 class SdkNumberInput extends StatefulWidget {
   const SdkNumberInput({
     super.key,
@@ -115,8 +117,9 @@ class _NumberState extends State<SdkNumberInput>
 
   void sync() {
     saveFormState();
-    if (!resetting && field.currentState?.value != c.value)
+    if (!resetting && field.currentState?.value != c.value) {
       field.currentState?.didChange(c.value);
+    }
     if (request != c.focusRequest) {
       request = c.focusRequest;
       node.requestFocus();
@@ -125,11 +128,12 @@ class _NumberState extends State<SdkNumberInput>
         extentOffset: editor.text.length,
       );
     }
-    if (!applyingEdit && editor.text != c.text)
+    if (!applyingEdit && editor.text != c.text) {
       editor.value = TextEditingValue(
         text: c.text,
         selection: TextSelection.collapsed(offset: c.text.length),
       );
+    }
     if (mounted) setState(() {});
   }
 
@@ -227,8 +231,9 @@ class _NumberState extends State<SdkNumberInput>
           builder: (context) => DirectDragSurface(
             claimRelease: true,
             start: (event) {
-              if (press != null || !enabled || !owner.canStep(direction))
+              if (press != null || !enabled || !owner.canStep(direction)) {
                 return false;
+              }
               final source = activationSource(event.kind),
                   large = HardwareKeyboard.instance.isShiftPressed;
               final box = context.findRenderObject() as RenderBox;
@@ -340,8 +345,9 @@ class _NumberState extends State<SdkNumberInput>
                           c.locked ||
                           HardwareKeyboard.instance.isControlPressed ||
                           e.scrollDelta.dy == 0 ||
-                          e.scrollDelta.dx.abs() > e.scrollDelta.dy.abs())
+                          e.scrollDelta.dx.abs() > e.scrollDelta.dy.abs()) {
                         return;
+                      }
                       GestureBinding.instance.pointerSignalResolver.register(
                         e,
                         (_) {
@@ -423,6 +429,7 @@ class _NumberState extends State<SdkNumberInput>
   }
 }
 
+/// Changes a number by dragging across this area.
 class SdkNumberScrubArea extends StatefulWidget {
   const SdkNumberScrubArea({
     super.key,
@@ -472,8 +479,9 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
       onPointerDown: (e) {
         if (e.buttons != 1 ||
             pointer != null ||
-            SdkFieldSet.disabledOf(context))
+            SdkFieldSet.disabledOf(context)) {
           return;
+        }
         session = widget.controller.beginScrub(
           pixelsPerStep: widget.pixelsPerStep,
         );

@@ -11,6 +11,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'calendar.dart';
 import 'control.dart';
 
+/// A date field that opens a calendar in a popup.
 class SdkDatePicker extends StatefulWidget {
   const SdkDatePicker({
     super.key,
@@ -163,8 +164,9 @@ class _PickerState extends State<SdkDatePicker> {
               owner == c &&
               revision == disclosureRevision &&
               !c.isOpen &&
-              order == PopupFocusOrder.current)
+              order == PopupFocusOrder.current) {
             restore();
+          }
         });
       } else {
         restore();
@@ -175,11 +177,12 @@ class _PickerState extends State<SdkDatePicker> {
   void refresh() {
     for (var i = 0; i < c.fields; i++) {
       final e = editors[i], text = c.text(i);
-      if (e.text != text)
+      if (e.text != text) {
         e.value = TextEditingValue(
           text: text,
           selection: TextSelection.collapsed(offset: text.length),
         );
+      }
     }
     syncOverlay();
     if (!resetting) formKey.currentState?.didChange(c.value);
@@ -346,8 +349,9 @@ class _PickerState extends State<SdkDatePicker> {
                                 c.setOpen(
                                   false,
                                   reason: DatePopupReason.escapeKey,
-                                ))
+                                )) {
                               return KeyEventResult.handled;
+                            }
                             return KeyEventResult.ignored;
                           },
                           child: SingleChildScrollView(
@@ -365,11 +369,12 @@ class _PickerState extends State<SdkDatePicker> {
                                         drag,
                                         popup.context?.size?.height ?? height,
                                         velocity: e.primaryVelocity ?? 0,
-                                      ))
+                                      )) {
                                         c.setOpen(
                                           false,
                                           reason: DatePopupReason.swipe,
                                         );
+                                      }
                                     },
                                     child: const SizedBox(
                                       height: 18,

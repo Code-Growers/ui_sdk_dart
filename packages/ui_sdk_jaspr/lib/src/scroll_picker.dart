@@ -126,8 +126,9 @@ class _ScrollPicker {
 
   void restore(String name) {
     final previous = overridden.remove(name);
-    if (previous != null)
+    if (previous != null) {
       list.style.setProperty(name, previous.$1, previous.$2);
+    }
   }
 
   double scroll() {

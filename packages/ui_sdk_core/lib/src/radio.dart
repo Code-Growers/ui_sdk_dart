@@ -26,8 +26,9 @@ class RadioController<T extends Object> with ControllerNotifications {
     final known = this.items.toSet();
     if (defaultValue != null &&
         !known.contains(defaultValue) &&
-        acceptsUnlistedValue?.call(defaultValue) != true)
+        acceptsUnlistedValue?.call(defaultValue) != true) {
       throw ArgumentError.value(defaultValue);
+    }
     if (known.length != this.items.length ||
         !known.containsAll(disabledItems) ||
         initial != null &&
@@ -113,8 +114,9 @@ class RadioController<T extends Object> with ControllerNotifications {
   void setDefault(T? next) {
     if (next != null &&
         !items.contains(next) &&
-        acceptsUnlistedValue?.call(next) != true)
+        acceptsUnlistedValue?.call(next) != true) {
       throw ArgumentError.value(next);
+    }
     _initial = next;
     _explicitDefault = true;
   }
@@ -134,13 +136,15 @@ class RadioController<T extends Object> with ControllerNotifications {
       next = parseRequestedValue!(next);
       if (next == null) return false;
     }
-    if (!restoring && (disabled || readOnly || disabledItems.contains(next)))
+    if (!restoring && (disabled || readOnly || disabledItems.contains(next))) {
       return false;
+    }
     if (next != null &&
             !items.contains(next) &&
             acceptsUnlistedValue?.call(next) != true ||
-        next == _value)
+        next == _value) {
       return false;
+    }
     final change = ValueChange<T?, RadioReason>(next, reason);
     return _changeRequest.run(
       () {
@@ -157,8 +161,9 @@ class RadioController<T extends Object> with ControllerNotifications {
   void syncValue(T? next) {
     if (next != null &&
         !items.contains(next) &&
-        acceptsUnlistedValue?.call(next) != true)
+        acceptsUnlistedValue?.call(next) != true) {
       throw ArgumentError.value(next);
+    }
     _changeRequest.sync(() {
       if (next == _value) return;
       _value = next;

@@ -8,8 +8,9 @@ import 'dom_tree.dart';
 const _privateNameSource = '[data-agent-secret], [data-agent-hidden]';
 
 String _agentText(web.Element? source, {bool rendered = false}) {
-  if (source == null || composedClosest(source, _privateNameSource) != null)
+  if (source == null || composedClosest(source, _privateNameSource) != null) {
     return '';
+  }
   final excluded = rendered
       ? '$_privateNameSource, [aria-hidden=true]'
       : _privateNameSource;
@@ -26,8 +27,9 @@ String _agentText(web.Element? source, {bool rendered = false}) {
       if (element.matches(excluded)) return;
       if (rendered &&
           (element.matches('[hidden], script, style, template') ||
-              web.window.getComputedStyle(element).display == 'none'))
+              web.window.getComputedStyle(element).display == 'none')) {
         return;
+      }
     }
     if (node.nodeType == 3) {
       text.write(node.textContent ?? '');
@@ -51,8 +53,9 @@ String _agentText(web.Element? source, {bool rendered = false}) {
 // kit's `accessibleName` reads them, leaving out what the page marks private.
 
 bool _nameHidden(web.Element el) {
-  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') == 'true')
+  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') == 'true') {
     return true;
+  }
   final style = web.window.getComputedStyle(el);
   return style.display == 'none' || style.visibility == 'hidden';
 }
@@ -130,8 +133,9 @@ String _contentRaw(web.Element el, {bool labelling = false, bool? hidden}) {
         continue;
       }
       final hide = hiddenSelf ??= _nameHidden(el);
-      if (!hide && _nameHidden(child))
+      if (!hide && _nameHidden(child)) {
         continue;
+      }
       final name = _nameWithin(child, labelling, hide);
       text.write(_apart(child, name) ? ' $name ' : name);
     }
@@ -145,16 +149,18 @@ String _explicitAccessibleName(web.Element node) {
   final text = _collapse(_labelledByText(node));
   if (text.isNotEmpty) return text;
   if (node.getAttribute('aria-label')?.trim() case final label?
-      when label.isNotEmpty)
+      when label.isNotEmpty) {
     return label;
+  }
   return '';
 }
 
 /// A composite's name comes from its root. Its options and panel content may
 /// have their own names, even when there is only one item.
 String? observationRootName(web.HTMLElement? root, String? fallback) {
-  if (root != null && composedClosest(root, _privateNameSource) != null)
+  if (root != null && composedClosest(root, _privateNameSource) != null) {
     return null;
+  }
   final name = root == null ? fallback ?? '' : _explicitAccessibleName(root);
   return name.isEmpty ? null : name;
 }
@@ -165,8 +171,9 @@ String? primitiveObservationName(Map<String, Set<web.HTMLElement>> parts) {
   final panels = parts['content'] ?? const <web.HTMLElement>{};
   final items = parts['item'] ?? const <web.HTMLElement>{};
   String? nameOf(web.HTMLElement? node, {bool allowText = false}) {
-    if (node == null || composedClosest(node, _privateNameSource) != null)
+    if (node == null || composedClosest(node, _privateNameSource) != null) {
       return null;
+    }
     final value = allowText
         ? nativeAccessibleName(node)
         : _explicitAccessibleName(node);
@@ -265,16 +272,18 @@ void checkAgentMarks(web.Element? node, [void Function(String)? warn]) {
     _markChecked[el] = true;
     final names = el.getAttributeNames().toDart.map((n) => n.toDart);
     for (final name in names) {
-      if (!name.startsWith('data-agent-') || _agentMarks.contains(name))
+      if (!name.startsWith('data-agent-') || _agentMarks.contains(name)) {
         continue;
+      }
       final near = _agentMarks
           .where((mark) => _editDistance(name, mark) <= 2)
           .firstOrNull;
-      if (near != null)
+      if (near != null) {
         (warn ?? print)(
           "ui-sdk: $name isn't an agent mark, so it does nothing. "
           'Did you mean $near?',
         );
+      }
     }
   }
 }
@@ -303,8 +312,9 @@ bool observationItemDisabled(web.HTMLElement? group, String id) {
 }
 
 List<String> nativeObservationSections(web.Element? node) {
-  if (node == null || composedClosest(node, _privateNameSource) != null)
+  if (node == null || composedClosest(node, _privateNameSource) != null) {
     return const [];
+  }
   final sections = <String>[];
   const landmarks =
       'section, fieldset, [role=region], [role=group], [role=tabpanel]';
@@ -314,8 +324,9 @@ List<String> nativeObservationSections(web.Element? node) {
     parent = composedParent(parent)
   ) {
     if (!parent.matches(landmarks) ||
-        parent.matches('[hidden], [aria-hidden=true]'))
+        parent.matches('[hidden], [aria-hidden=true]')) {
       continue;
+    }
     var name = _explicitAccessibleName(parent);
     if (name.isEmpty && parent.tagName == 'FIELDSET') {
       final legend = parent.querySelector(':scope > legend');
@@ -358,16 +369,20 @@ String? popupObservationRow(
       : parts.isEmpty
       ? [root]
       : parts;
-  if (anchors.any((node) => composedClosest(node, _privateNameSource) != null))
+  if (anchors.any(
+    (node) => composedClosest(node, _privateNameSource) != null,
+  )) {
     return null;
+  }
   const records = 'li, tr, [role=row], [role=listitem]';
   final rows = {for (final node in anchors) composedClosest(node, records)};
   final row = rows.singleOrNull;
   if (row == null ||
       composedClosest(row, 'thead, $_privateNameSource, [hidden]') != null ||
       row.querySelector(':scope > :not(th):not([role=columnheader])') == null &&
-          row.childElementCount > 0)
+          row.childElementCount > 0) {
     return null;
+  }
   final own = <web.Element>{root, ...parts, ...contents};
   if (own.any((part) => part.contains(row))) return null;
   for (final part in parts) {
@@ -389,8 +404,9 @@ String? popupObservationRow(
       if (own.contains(el) ||
           el.matches(
             '$_privateNameSource, [hidden], [aria-hidden=true], input, select, textarea, script, style, template',
-          ))
+          )) {
         return;
+      }
     }
     for (
       var child = node.firstChild;
@@ -452,8 +468,9 @@ String nativeAccessibleName(web.HTMLElement node) {
   if (node.tagName == 'INPUT') {
     final input = node as web.HTMLInputElement;
     if (composedClosest(node, _privateNameSource) == null &&
-        const {'button', 'submit', 'reset'}.contains(input.type))
+        const {'button', 'submit', 'reset'}.contains(input.type)) {
       return input.value.trim();
+    }
   } else if (!const {'TEXTAREA', 'SELECT'}.contains(node.tagName)) {
     final embedded = _collapse(_embeddedName(node));
     if (embedded.isNotEmpty) return embedded;

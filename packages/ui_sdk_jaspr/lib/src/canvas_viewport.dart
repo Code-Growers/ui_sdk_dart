@@ -167,8 +167,9 @@ class _CanvasState extends State<SdkCanvasViewport> {
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||
-        takesKeys(e))
+        takesKeys(e)) {
       return;
+    }
     if (e.key == ' ' && !e.shiftKey) {
       e.preventDefault();
       spaceHeld = true;
@@ -225,8 +226,9 @@ class _CanvasState extends State<SdkCanvasViewport> {
   CanvasPoint point(web.PointerEvent e) => (x: e.viewportX, y: e.viewportY);
   late final down = ((web.PointerEvent e) {
     final panAnywhere = e.button == 1 || (spaceHeld && e.button == 0);
-    if (!panAnywhere && e.target != attached && e.target != world.currentNode)
+    if (!panAnywhere && e.target != attached && e.target != world.currentNode) {
       return;
+    }
     if (e.pointerType == 'mouse' && e.button != 0 && e.button != 1) return;
     if (panAnywhere) e.stopImmediatePropagation();
     e.preventDefault();

@@ -45,7 +45,9 @@ void main() {
       maxSpeed: 2,
       capacity: 3,
     );
-    for (var i = 0; i < 10; i++) capped.add(i * 10.0, i * 50.0);
+    for (var i = 0; i < 10; i++) {
+      capped.add(i * 10.0, i * 50.0);
+    }
     expect(capped.velocity(95), 2);
     expect(capped.velocity(95.1), 0);
     capped.add(102, 480);

@@ -17,6 +17,8 @@ class SdkDrawerNoDrag extends StatelessWidget {
   Widget build(BuildContext context) => child;
 }
 
+/// The draggable body of a drawer: it hands drags between the drawer and its
+/// scrolling content.
 class DrawerBodySurface extends StatefulWidget {
   const DrawerBodySurface({
     super.key,
@@ -217,8 +219,9 @@ class _BodyDrag {
       final expanding = along * direction < 0;
       if (expanding
           ? !c.expandOnScroll || c.extent >= c.resolve(c.ordered.last) - .5
-          : distance(pos, fromStart: true) > .5)
+          : distance(pos, fromStart: true) > .5) {
         return false;
+      }
     }
     last = origin + along.sign * slop;
     return true;
@@ -266,8 +269,9 @@ class _BodyDrag {
               (at - origin).abs(),
               (cross(e.position) - cross(press.position)).abs(),
             ) >=
-            slop)
+            slop) {
       resume = false;
+    }
     var amount = (last - at) * direction;
     last = at;
     final pos = position;
@@ -321,11 +325,12 @@ class _BodyDrag {
     }
     if (resizing && c.dragging && resume && !cancelled) {
       c.resumeDrag();
-    } else if (resizing && c.dragging)
+    } else if (resizing && c.dragging) {
       c.endDrag(
         cancel: cancelled,
         velocity: activeScroll == null ? speed : 0,
         rtl: rtl,
       );
+    }
   }
 }

@@ -70,8 +70,9 @@ class _BoxState extends State<SdkResizeBox> {
   @override
   Widget build(BuildContext context) {
     final box = widget.controller.box(widget.boxKey);
-    if (box == null)
+    if (box == null) {
       return const Positioned(left: 0, top: 0, child: SizedBox.shrink());
+    }
     return Positioned(
       left: box.x,
       top: box.y,
@@ -137,8 +138,9 @@ class SdkResizeHandle extends StatelessWidget {
       child: Focus(
         focusNode: focusNode,
         onKeyEvent: (node, event) {
-          if (event is KeyUpEvent || !node.hasPrimaryFocus)
+          if (event is KeyUpEvent || !node.hasPrimaryFocus) {
             return KeyEventResult.ignored;
+          }
           final key = switch (event.logicalKey) {
             LogicalKeyboardKey.home => 'Home',
             LogicalKeyboardKey.end => 'End',

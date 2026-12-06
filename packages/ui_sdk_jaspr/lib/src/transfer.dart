@@ -99,14 +99,16 @@ class _TransferState extends State<SdkTransferBoard> {
                 event.type == ReorderEvent.drop ||
                 event.type == ReorderEvent.cancel)) {
           final restore = focus ?? grabbedFocus;
-          if (restore != null)
+          if (restore != null) {
             context.binding.addPostFrameCallback(() {
               if (mounted) restore();
             });
+          }
         }
         if (event.type == ReorderEvent.drop ||
-            event.type == ReorderEvent.cancel)
+            event.type == ReorderEvent.cancel) {
           grabbedFocus = null;
+        }
       }
       if (preview != null && c.draft?.key != pressed) drag.cancel();
     }
@@ -136,8 +138,9 @@ class _TransferState extends State<SdkTransferBoard> {
 
   bool isHandle(String key, web.Element? target) {
     final node = row(key);
-    if (node == null || target?.closest('[data-transfer-item]') != node)
+    if (node == null || target?.closest('[data-transfer-item]') != node) {
       return false;
+    }
     final selector = component.handleSelector;
     return selector == null || node.contains(target?.closest(selector));
   }
@@ -148,8 +151,9 @@ class _TransferState extends State<SdkTransferBoard> {
     final target = e.target as web.Element?;
     if (c.draft == null &&
         target != el &&
-        (component.handleSelector == null || !isHandle(key, target)))
+        (component.handleSelector == null || !isHandle(key, target))) {
       return;
+    }
     tabbing = e.key == 'Tab';
     final held = c.draft != null;
     try {
@@ -210,12 +214,13 @@ class _TransferState extends State<SdkTransferBoard> {
         copy.setAttribute('data-drag-count', '$count');
         copy.style.setProperty('--drag-count', '$count');
       }
-      if (component.autoScroll)
+      if (component.autoScroll) {
         scroll = SdkDragAutoScroller(
           ignore: () => row(key),
           inset: component.scrollInset,
           onScroll: (_) => place(),
         );
+      }
     }
     e.preventDefault();
     lastMove = e;

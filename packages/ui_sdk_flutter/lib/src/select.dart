@@ -143,8 +143,9 @@ class _SelectState extends State<SdkSelect> {
       final visible = c.listRows.map((option) => option.value).toSet();
       optionKeys.removeWhere((value, _) => !visible.contains(value));
     }
-    if (c.isOpen && realListFocus && focusedOption != c.active)
+    if (c.isOpen && realListFocus && focusedOption != c.active) {
       scheduleOptionFocus();
+    }
     setState(() {});
   }
 
@@ -160,8 +161,9 @@ class _SelectState extends State<SdkSelect> {
   late final searchFocus = FocusNode(
     onKeyEvent: (node, event) {
       if (filterText.value.composing.isValid &&
-          !filterText.value.composing.isCollapsed)
+          !filterText.value.composing.isCollapsed) {
         return KeyEventResult.ignored;
+      }
       return const [
             LogicalKeyboardKey.escape,
             LogicalKeyboardKey.arrowDown,
@@ -183,8 +185,9 @@ class _SelectState extends State<SdkSelect> {
           !trigger.hasFocus &&
           !sheetFocus.hasFocus &&
           !searchFocus.hasFocus &&
-          !optionScope.hasFocus)
+          !optionScope.hasFocus) {
         c.dismiss(reason: PopupReason.focusOut);
+      }
     });
   }
 
@@ -217,14 +220,16 @@ class _SelectState extends State<SdkSelect> {
         sheet = popupPresentsAsSheet(context, widget.presentation);
         PopupFocusOrder.opened();
         completeDisclosure(true);
-        if (realListFocus)
+        if (realListFocus) {
           scheduleOptionFocus();
-        else if (widget.searchLabel != null || modal)
+        } else if (widget.searchLabel != null || modal) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && c.isOpen)
+            if (mounted && c.isOpen) {
               (widget.searchLabel != null ? searchFocus : sheetFocus)
                   .requestFocus();
+            }
           });
+        }
       } else {
         alignedCenter = null;
         openedByTouch = false;
@@ -262,10 +267,11 @@ class _SelectState extends State<SdkSelect> {
     previousValues = c.selectedValues;
     filterText.addListener(_compositionChanged);
     widget.controller.addListener(refresh);
-    if (c.isOpen || widget.keepMounted)
+    if (c.isOpen || widget.keepMounted) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) syncOverlay();
       });
+    }
   }
 
   @override
@@ -282,8 +288,9 @@ class _SelectState extends State<SdkSelect> {
   void update(VoidCallback change) {
     final old = c.selected;
     change();
-    if (old != c.selected && c.selected != null)
+    if (old != c.selected && c.selected != null) {
       widget.onChanged?.call(c.selected!);
+    }
   }
 
   String labelForSearch(SelectOption option) =>
@@ -311,8 +318,9 @@ class _SelectState extends State<SdkSelect> {
       return KeyEventResult.ignored;
     }
     if (HardwareKeyboard.instance.isControlPressed ||
-        HardwareKeyboard.instance.isMetaPressed)
+        HardwareKeyboard.instance.isMetaPressed) {
       return KeyEventResult.ignored;
+    }
     if (HardwareKeyboard.instance.isAltPressed) {
       if (k == LogicalKeyboardKey.arrowUp && c.isOpen) {
         update(c.chooseAndClose);
@@ -328,8 +336,12 @@ class _SelectState extends State<SdkSelect> {
     } else if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space) {
       update(() {
         if (k == LogicalKeyboardKey.space &&
-            c.continueWithSpace(clock.elapsed, labelForSearch: labelForSearch))
+            c.continueWithSpace(
+              clock.elapsed,
+              labelForSearch: labelForSearch,
+            )) {
           return;
+        }
         if (c.isOpen) {
           c.choose(c.active);
         } else {
@@ -471,10 +483,11 @@ class _SelectState extends State<SdkSelect> {
               widget.alignItemWithTrigger &&
               !sheet &&
               !openedByTouch;
-          if (alignSelected && alignedCenter == null)
+          if (alignSelected && alignedCenter == null) {
             WidgetsBinding.instance.addPostFrameCallback(
               (_) => measureAlignedOption(),
             );
+          }
           final panel = PopupSurfaceLayout(
             key: overlay.panelKey,
             arrow: sheet ? null : widget.arrow,
@@ -509,8 +522,9 @@ class _SelectState extends State<SdkSelect> {
                           event.depth == 0 &&
                           event.metrics.extentAfter <= 1 &&
                           c.hasMore &&
-                          c.status == AsyncOptionsStatus.idle)
+                          c.status == AsyncOptionsStatus.idle) {
                         c.loadMore();
+                      }
                       return false;
                     },
                     child: viewport(
@@ -529,8 +543,9 @@ class _SelectState extends State<SdkSelect> {
                                   sheetDrag,
                                   sheetFocus.context?.size?.height ?? 200,
                                   velocity: e.primaryVelocity ?? 0,
-                                ))
+                                )) {
                                   c.dismiss(reason: PopupReason.swipe);
+                                }
                               },
                               child: const SizedBox(
                                 height: 18,
@@ -644,8 +659,9 @@ class _SelectState extends State<SdkSelect> {
             consumeOutsideTaps:
                 c.isOpen && widget.modality == PopupModality.pointer,
             onTapOutside: (_) {
-              if (c.isOpen && !modal)
+              if (c.isOpen && !modal) {
                 update(() => c.dismiss(reason: PopupReason.outsidePress));
+              }
             },
             child: Focus(
               focusNode: trigger,

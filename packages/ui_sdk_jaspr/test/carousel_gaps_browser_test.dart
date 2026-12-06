@@ -1,6 +1,10 @@
 @TestOn('browser')
 library;
 
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/src/controller_view.dart';

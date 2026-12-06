@@ -197,8 +197,9 @@ class _Board<T> extends State<SdkSpanBoard<T>> {
   KeyEventResult key(TrackSpan<T> span, FocusNode node, KeyEvent e) {
     if (e is KeyUpEvent) return KeyEventResult.ignored;
     final target = FocusManager.instance.primaryFocus?.context;
-    if (target?.findAncestorWidgetOfExactType<EditableText>() != null)
+    if (target?.findAncestorWidgetOfExactType<EditableText>() != null) {
       return KeyEventResult.ignored;
+    }
     final name =
         dragArrow(e.logicalKey) ??
         switch (e.logicalKey) {
@@ -216,8 +217,9 @@ class _Board<T> extends State<SdkSpanBoard<T>> {
           shift: mods.shift,
           modified: mods.alt || mods.meta || mods.control,
           event: e,
-        ))
+        )) {
       return KeyEventResult.handled;
+    }
     return KeyEventResult.ignored;
   }
 

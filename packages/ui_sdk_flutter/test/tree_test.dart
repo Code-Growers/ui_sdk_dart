@@ -177,8 +177,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 110));
       final apple = defaultTargetPlatform == TargetPlatform.macOS;
       expect(messages, apple ? ['Expanded'] : isEmpty);
-      if (apple)
+      if (apple) {
         expect(find.bySemanticsLabel('folder: Expanded'), findsOneWidget);
+      }
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
       expect(messages, apple ? ['Expanded', 'Collapsed'] : isEmpty);

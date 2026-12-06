@@ -97,8 +97,9 @@ class ScrollAreaController with ControllerNotifications {
   }) {
     if ((type == null || type == _type) &&
         (hideDelay == null || hideDelay == _hideDelay) &&
-        (stickToEnd == null || stickToEnd == _stickToEnd))
+        (stickToEnd == null || stickToEnd == _stickToEnd)) {
       return;
+    }
     final follow = stickToEnd != null && stickToEnd != _stickToEnd;
     _type = type ?? _type;
     _hideDelay = hideDelay ?? _hideDelay;
@@ -147,7 +148,9 @@ class ScrollAreaController with ControllerNotifications {
     if (_move != move) return;
     _move = null;
     _animate = null;
-    for (final t in [..._hideTimers.values, ..._idleTimers.values]) t.cancel();
+    for (final t in [..._hideTimers.values, ..._idleTimers.values]) {
+      t.cancel();
+    }
     _hideTimers.clear();
     _idleTimers.clear();
     _visible.clear();
@@ -212,13 +215,15 @@ class ScrollAreaController with ControllerNotifications {
         old = mainAxis == ScrollAreaAxis.x ? oldX : oldY,
         delta = main.before - old.before;
     if (scrolled) {
-      if (stickToEnd && delta != 0)
+      if (stickToEnd && delta != 0) {
         _following = _following
             ? (main.after < 1 || delta >= 0)
             : main.after < 1 && delta > 0;
+      }
       for (final a in ScrollAreaAxis.values) {
-        if (metrics(a).offset == (a == ScrollAreaAxis.x ? oldX : oldY).offset)
+        if (metrics(a).offset == (a == ScrollAreaAxis.x ? oldX : oldY).offset) {
           continue;
+        }
         _scrolling.add(a);
         _idleTimers.remove(a)?.cancel();
         _idleTimers[a] = Timer(const Duration(milliseconds: 100), () {
@@ -233,8 +238,9 @@ class ScrollAreaController with ControllerNotifications {
     notifyListeners();
     if (sticking &&
         main.after >= 1 &&
-        (main.content != old.content || main.viewport != old.viewport))
+        (main.content != old.content || main.viewport != old.viewport)) {
       scrollToEnd();
+    }
   }
 
   void scrollTo(ScrollAreaAxis axis, double offset, {bool smooth = false}) =>

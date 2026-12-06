@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// Content in a popup anchored to a trigger.
 class SdkPopover<P, R> extends StatefulWidget {
   const SdkPopover({
     super.key,
@@ -85,6 +86,7 @@ class SdkPopover<P, R> extends StatefulWidget {
   State<SdkPopover<P, R>> createState() => _PopoverState<P, R>();
 }
 
+/// A short description shown when its trigger is hovered or focused.
 class SdkTooltip<P> extends SdkPopover<P, String> {
   SdkTooltip({
     super.key,
@@ -132,6 +134,7 @@ class SdkTooltip<P> extends SdkPopover<P, String> {
   void Function()? get _activation => onActivate;
 }
 
+/// A preview card shown when a link is hovered or focused.
 class SdkHoverCard<P> extends SdkPopover<P, String> {
   const SdkHoverCard({
     super.key,
@@ -258,8 +261,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
           if (!mounted ||
               !shown ||
               c != controller ||
-              c.sessionNumber != session)
+              c.sessionNumber != session) {
             return;
+          }
           final target = widget.initialFocusNode;
           final focus = c.resolveInitialFocus(
             widget.initialFocus,
@@ -295,8 +299,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                 owner == c &&
                 revision == version &&
                 !c.isOpen &&
-                order == PopupFocusOrder.current)
+                order == PopupFocusOrder.current) {
               restore();
+            }
           });
         } else {
           restore();
@@ -319,12 +324,14 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     if (keys == null ||
         widget.disabled ||
         e is! KeyDownEvent ||
-        !shortcutLayerActive(context))
+        !shortcutLayerActive(context)) {
       return false;
+    }
     final press = shortcutPress(e);
     if (press.inInput && !press.meta && !press.control && !press.alt ||
-        !matchesShortcut(press, keys, apple: appleShortcuts))
+        !matchesShortcut(press, keys, apple: appleShortcuts)) {
       return false;
+    }
     withActivationSource(
       ChangeSource.keyboard,
       () => c.pressFrom(anchorKey, payload: widget.payload, shortcut: true),
@@ -336,12 +343,14 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     if (c case final HoverPopupController<P> preview) {
       if (button.hasFocus != triggerFocused) {
         triggerFocused = button.hasFocus;
-        if (triggerFocused && !pointerFocus)
+        if (triggerFocused && !pointerFocus) {
           preview.focusFrom(anchorKey, payload: widget.payload);
+        }
         if (!triggerFocused &&
             !content.hasFocus &&
-            c.activeTrigger == anchorKey)
+            c.activeTrigger == anchorKey) {
           preview.blur();
+        }
       }
       if (content.hasFocus) preview.focusContent();
     }
@@ -367,10 +376,11 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     c.addListener(update);
     bindShortcut();
     FocusManager.instance.addListener(focusChanged);
-    if (c.isOpen)
+    if (c.isOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) update();
       });
+    }
   }
 
   @override
@@ -419,14 +429,16 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
       horizontal:
           widget.side == PopupSide.left || widget.side == PopupSide.right,
       onRest: leaveBridge,
-    ))
+    )) {
       leaveBridge();
+    }
   }
 
   void stopBridge() {
     bridge.stop();
-    if (bridgeTarget != null)
+    if (bridgeTarget != null) {
       GestureBinding.instance.pointerRouter.removeGlobalRoute(crossing);
+    }
     bridgeTarget = null;
   }
 
@@ -527,8 +539,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     final w = widget;
     Widget panelContent() {
       final child = w.content(c.payload);
-      if (w.title == null && w.description == null && !w.showClose)
+      if (w.title == null && w.description == null && !w.showClose) {
         return child;
+      }
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -641,8 +654,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                                 anchor is PopupTriggerAnchor
                                     ? anchor.focus() ?? button
                                     : button,
-                              ))
+                              )) {
                             return KeyEventResult.handled;
+                          }
                           return escape(node, event);
                         },
                         child: Semantics(
@@ -694,10 +708,11 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                                               dragOffset,
                                               h,
                                               velocity: e.primaryVelocity ?? 0,
-                                            ))
+                                            )) {
                                               c.close(
                                                 reason: PopupReason.swipe,
                                               );
+                                            }
                                             setState(() => dragOffset = 0);
                                           },
                                           child: Padding(
@@ -788,8 +803,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
                       focusNode: button,
                       canRequestFocus: !w.disabled || w.focusableWhenDisabled,
                       onKeyEvent: (n, e) {
-                        if (c.isOpen && PopupTabFlow.enter(c, e))
+                        if (c.isOpen && PopupTabFlow.enter(c, e)) {
                           return KeyEventResult.handled;
+                        }
                         if (e is KeyDownEvent &&
                             (w._href == null &&
                                     e.logicalKey == LogicalKeyboardKey.space ||
@@ -856,6 +872,7 @@ class _ExternalAnchor extends PopupTriggerAnchor {
   final FocusNode focusNode;
 }
 
+/// The widget that opens an [SdkPopover], [SdkTooltip] or [SdkHoverCard].
 class SdkPopoverTrigger<P, R> extends StatefulWidget {
   const SdkPopoverTrigger({
     super.key,
@@ -920,12 +937,14 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
     key: anchor.key,
     child: MouseRegion(
       onEnter: (_) {
-        if (!widget.disabled)
+        if (!widget.disabled) {
           widget.controller.enterFrom(anchor, payload: widget.payload);
+        }
       },
       onExit: (_) {
-        if (widget.controller.activeTrigger == anchor)
+        if (widget.controller.activeTrigger == anchor) {
           widget.controller.leave();
+        }
       },
       child: Semantics(
         button: widget.href == null,
@@ -954,8 +973,9 @@ class _ExternalTrigger<P, R> extends State<SdkPopoverTrigger<P, R>> {
           },
           onKeyEvent: (_, e) {
             if (widget.controller.isOpen &&
-                PopupTabFlow.enter(widget.controller, e))
+                PopupTabFlow.enter(widget.controller, e)) {
               return KeyEventResult.handled;
+            }
             if (e is KeyDownEvent &&
                 e.logicalKey == LogicalKeyboardKey.escape &&
                 widget.controller.isOpen) {

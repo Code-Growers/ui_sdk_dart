@@ -20,6 +20,8 @@ import 'file_input_directory_stub.dart'
 /// A file input whose files are the [SdkNativeFile]s the platform picker returns.
 typedef NativeFileInputController = FileInputController<SdkNativeFile>;
 
+/// Picks files or a directory and lists them, with remove buttons and form
+/// validation.
 class SdkFileInput extends StatefulWidget {
   const SdkFileInput({
     super.key,
@@ -82,8 +84,9 @@ class _FileState extends State<SdkFileInput> {
     final result = <SdkFile<SdkNativeFile>>[];
     for (final f in files) {
       final file = _PickedFile(f), size = await f.length();
-      if (size == null)
+      if (size == null) {
         throw StateError('Unable to determine the size of ${f.name}.');
+      }
       result.add(
         SdkFile(
           handle: file,
@@ -117,8 +120,9 @@ class _FileState extends State<SdkFileInput> {
   }
 
   void update() {
-    if (!resetting && !identical(field.currentState?.value, c.value))
+    if (!resetting && !identical(field.currentState?.value, c.value)) {
       field.currentState?.didChange(c.value);
+    }
     if (request != c.pickerRequest) {
       request = c.pickerRequest;
       unawaited(pick());
@@ -149,7 +153,9 @@ class _FileState extends State<SdkFileInput> {
     observation.dispose();
     c.removeListener(update);
     trigger.dispose();
-    for (final n in nodes.values) n.dispose();
+    for (final n in nodes.values) {
+      n.dispose();
+    }
     super.dispose();
   }
 
@@ -178,11 +184,13 @@ class _FileState extends State<SdkFileInput> {
         if (focused && mounted) c.focusItem(i);
       },
       onKeyEvent: (_, e) {
-        if (!node.hasPrimaryFocus || e is KeyUpEvent)
+        if (!node.hasPrimaryFocus || e is KeyUpEvent) {
           return KeyEventResult.ignored;
+        }
         final kb = HardwareKeyboard.instance;
-        if (kb.isAltPressed || kb.isControlPressed || kb.isMetaPressed)
+        if (kb.isAltPressed || kb.isControlPressed || kb.isMetaPressed) {
           return KeyEventResult.ignored;
+        }
         final k = e.logicalKey,
             rtl = Directionality.of(context) == TextDirection.rtl;
         if (k == LogicalKeyboardKey.delete ||

@@ -566,8 +566,9 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
             label == _label &&
             secret == _secret &&
             offLimits == _offLimits &&
-            confirm == _confirmation)
+            confirm == _confirmation) {
       return;
+    }
     context._control?.detach();
     _registry = registry;
     _label = label;
@@ -617,8 +618,9 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
       restore: (key, expected, value) {
         if (key != definition.observedKey ||
             value is! S ||
-            !sameObservedValue(context.state, expected))
+            !sameObservedValue(context.state, expected)) {
           return false;
+        }
         return sameObservedValue(context.state, value) ||
             definition.restore?.call(api, value) == true &&
                 sameObservedValue(context.state, value);

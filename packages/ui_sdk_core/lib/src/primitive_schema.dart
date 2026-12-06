@@ -71,8 +71,9 @@ class SchemaField {
     if (input is num && kind == 'range') return [input];
     if (input is! String) return null;
     if (_listParser == null &&
-        !const {'numberList', 'snapList', 'tokens'}.contains(kind))
+        !const {'numberList', 'snapList', 'tokens'}.contains(kind)) {
       return [input];
+    }
     final result = _parse('', input);
     return result is List<Object?> ? result : null;
   }
@@ -107,8 +108,9 @@ class SchemaField {
             .toList();
       case 'modal':
       case 'pointerModal':
-        if (text == 'pointer' || kind == 'modal' && text == 'trap-focus')
+        if (text == 'pointer' || kind == 'modal' && text == 'trap-focus') {
           return text;
+        }
         return text != 'false';
       case 'snap':
         return snap(text);
@@ -134,8 +136,9 @@ class SchemaField {
         if (text == 'contains' ||
             text == 'startsWith' ||
             text == 'fuzzy' &&
-                (kind == 'commandFilter' || kind == 'autocompleteFilter'))
+                (kind == 'commandFilter' || kind == 'autocompleteFilter')) {
           return text;
+        }
         return kind == 'commandFilter' ? 'fuzzy' : 'contains';
       case 'range':
         final values = text.split('/').map(number).toList();
@@ -149,8 +152,9 @@ class SchemaField {
       case 'tokens':
         return const TokenCodec().parse(text);
       case 'pattern':
-        if (const {'digits', 'letters', 'alphanumeric'}.contains(text))
+        if (const {'digits', 'letters', 'alphanumeric'}.contains(text)) {
           return text;
+        }
         try {
           return RegExp(text);
         } on FormatException {

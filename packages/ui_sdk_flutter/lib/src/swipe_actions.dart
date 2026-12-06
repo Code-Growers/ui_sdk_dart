@@ -64,8 +64,9 @@ class _SwipeRowState<K extends Object> extends State<SdkSwipeRow<K>> {
     if (e is! PointerDownEvent ||
         drag != null ||
         shown == null ||
-        e.viewId != View.of(context).viewId)
+        e.viewId != View.of(context).viewId) {
       return;
+    }
     final result = HitTestResult();
     WidgetsBinding.instance.hitTestInView(result, e.position, e.viewId);
     final box = root.currentContext?.findRenderObject();
@@ -96,8 +97,9 @@ class _SwipeRowState<K extends Object> extends State<SdkSwipeRow<K>> {
     }
     // A newly opened tray excludes focus until its next render.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && shown == side)
+      if (mounted && shown == side) {
         actions(side).elementAtOrNull(index)?.requestFocus();
+      }
     });
   }
 
@@ -170,8 +172,9 @@ class _SwipeRowState<K extends Object> extends State<SdkSwipeRow<K>> {
         kb.isAltPressed ||
         kb.isControlPressed ||
         kb.isMetaPressed ||
-        kb.isShiftPressed)
+        kb.isShiftPressed) {
       return KeyEventResult.ignored;
+    }
     final key = event.logicalKey;
     final name = key == LogicalKeyboardKey.arrowRight
         ? 'ArrowRight'

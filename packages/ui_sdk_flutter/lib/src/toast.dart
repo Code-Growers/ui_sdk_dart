@@ -9,6 +9,8 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'control.dart';
 
+/// Where toasts appear; it stacks them, pauses them on hover and lets them be
+/// swiped away.
 class SdkToastRegion extends StatefulWidget {
   const SdkToastRegion({
     super.key,
@@ -124,7 +126,7 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
       delta = Offset.zero;
       region.resume('swipe');
     }
-    if (nodes.entries.any((e) => !ids.contains(e.key) && e.value.hasFocus))
+    if (nodes.entries.any((e) => !ids.contains(e.key) && e.value.hasFocus)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           if (region.visible.isEmpty) {
@@ -134,6 +136,7 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
           }
         }
       });
+    }
     setState(() {});
   }
 
@@ -143,8 +146,9 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
     if (e is! KeyDownEvent ||
         keys == null ||
         region.visible.isEmpty ||
-        !matchesToastShortcut(shortcutPress(e), keys, apple: appleShortcuts))
+        !matchesToastShortcut(shortcutPress(e), keys, apple: appleShortcuts)) {
       return false;
+    }
     if (scope.hasFocus) {
       restore();
     } else {
@@ -192,7 +196,9 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     region.dispose();
     scope.dispose();
-    for (final n in nodes.values) n.dispose();
+    for (final n in nodes.values) {
+      n.dispose();
+    }
     super.dispose();
   }
 
@@ -250,8 +256,9 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
                   side: w.side,
                   align: w.align,
                   rtl: Directionality.of(context) == TextDirection.rtl,
-                ))
+                )) {
                   c.dismiss(t.id, reason: ToastDismissReason.swipe);
+                }
               }
             : null,
         child: Transform.translate(
@@ -312,10 +319,15 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
         .where((r) => r.leaving && !previouslyRendered.contains(r.toast.id))
         .toList();
     previouslyRendered = ids;
-    if (unseen.isNotEmpty)
+    if (unseen.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) for (final row in unseen) region.finishExit(row.toast);
+        if (mounted) {
+          for (final row in unseen) {
+            region.finishExit(row.toast);
+          }
+        }
       });
+    }
     nodes.removeWhere((id, node) {
       if (ids.contains(id)) return false;
       node.dispose();

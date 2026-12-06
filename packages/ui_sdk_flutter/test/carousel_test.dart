@@ -192,7 +192,9 @@ void main() {
     (tester) async {
       final nodes = List.generate(4, (_) => FocusNode());
       addTearDown(() {
-        for (final node in nodes) node.dispose();
+        for (final node in nodes) {
+          node.dispose();
+        }
       });
       final actions = <int>[], changes = <CarouselReason?>[];
       final c = CarouselController(
@@ -688,7 +690,7 @@ void main() {
     );
   }
 
-  for (final free in [false, true])
+  for (final free in [false, true]) {
     testWidgets(
       'measured track scroll wraps from variable first to last slide (free drag $free)',
       (tester) async {
@@ -725,6 +727,7 @@ void main() {
         expect(pos.pixels, closeTo(c.offsetFor(120) + (free ? 20 : 0), 1));
       },
     );
+  }
   testWidgets('page drag wraps through both ends of a looping track', (
     tester,
   ) async {

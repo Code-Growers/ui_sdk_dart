@@ -53,8 +53,9 @@ abstract class DragAutoScroller<T extends Object> {
   double _velocity(double at, double start, double end) {
     final band = math.min(edge, (end - start) / 3);
     if (band < 0) return 0;
-    if (at < start + band)
+    if (at < start + band) {
       return -speed * math.min(1, (start + band - at) / band);
+    }
     if (at > end - band) return speed * math.min(1, (at - end + band) / band);
     return 0;
   }

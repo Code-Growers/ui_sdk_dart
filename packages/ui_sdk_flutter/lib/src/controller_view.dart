@@ -3,6 +3,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// Rebuilds when its controller changes and can register the controller for
+/// agent observation.
 class ControllerView<T> extends StatefulWidget {
   const ControllerView({
     super.key,

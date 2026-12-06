@@ -102,8 +102,9 @@ void main() {
                                 builder: (_) {
                                   final chip = parts.chip.resolve(v);
                                   final remove = parts.chipRemove.resolve(v);
-                                  if (chip.hidden)
+                                  if (chip.hidden) {
                                     return const SizedBox.shrink();
+                                  }
                                   return Focus(
                                     focusNode: chipFocus.putIfAbsent(
                                       v,

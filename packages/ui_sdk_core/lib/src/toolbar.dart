@@ -121,8 +121,9 @@ class ToolbarController with ControllerNotifications {
       Set<String> groupDisabled = const {},
     ]) {
       for (final part in children) {
-        if (part is ToolbarGroup)
+        if (part is ToolbarGroup) {
           index(part.children, inherited || part.disabled, groupDisabled);
+        }
         if (part is! ToolbarItem) continue;
         final id = part.value;
         if (id.isEmpty || items.containsKey(id)) {
@@ -130,10 +131,12 @@ class ToolbarController with ControllerNotifications {
         }
         items[id] = part;
         if (part.changes case final source?) sources.add(source);
-        if (inherited || part.disabled || groupDisabled.contains(id))
+        if (inherited || part.disabled || groupDisabled.contains(id)) {
           unavailable.add(id);
-        if (part.kind == ToolbarKind.input)
+        }
+        if (part.kind == ToolbarKind.input) {
           text[id] = _text[id] ?? part.initial;
+        }
       }
     }
 
@@ -227,8 +230,9 @@ class ToolbarController with ControllerNotifications {
   String text(String id) => _text[id]!;
   String? fieldText(String id) => _text[id];
   bool input(String id, String next) {
-    if (!_text.containsKey(id) || isDisabled(id) || text(id) == next)
+    if (!_text.containsKey(id) || isDisabled(id) || text(id) == next) {
       return false;
+    }
     _text[id] = next;
     _items[id]!.onInput?.call(next);
     notifyListeners();
@@ -237,8 +241,9 @@ class ToolbarController with ControllerNotifications {
 
   bool activate(String id) {
     final item = _items[id];
-    if (item == null || item.kind == ToolbarKind.input || isDisabled(id))
+    if (item == null || item.kind == ToolbarKind.input || isDisabled(id)) {
       return false;
+    }
     item.onActivate?.call();
     return true;
   }
@@ -300,8 +305,11 @@ class ToolbarController with ControllerNotifications {
       if (key == 'ArrowLeft' || key == 'ArrowRight') {
         final backward = key == (rtl ? 'ArrowRight' : 'ArrowLeft');
         if (selection.start != selection.end ||
-            (backward ? selection.start > 0 : selection.end < selection.length))
+            (backward
+                ? selection.start > 0
+                : selection.end < selection.length)) {
           return false;
+        }
       }
     }
     final delta = switch (key) {
@@ -359,8 +367,9 @@ class ToolbarComposition {
         current.length == members.length &&
         members.indexed.every(
           (entry) => identical(current[entry.$1], entry.$2),
-        ))
+        )) {
       return;
+    }
     final ids = members.map((item) => item.value).toSet();
     if (ids.contains('') || ids.length != members.length) {
       throw ArgumentError(

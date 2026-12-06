@@ -90,12 +90,13 @@ class NumberInputFormat {
   /// Creates a formatter that the control can adjust to its step precision.
   NumberFormat createFormatter(String locale) {
     if (numberingSystem case final system?) {
-      if (!_unicodeType.hasMatch(system))
+      if (!_unicodeType.hasMatch(system)) {
         throw ArgumentError.value(
           system,
           'numberingSystem',
           'Expected a Unicode locale type.',
         );
+      }
     }
     RangeError.checkValueInInterval(
       minimumIntegerDigits,
@@ -284,8 +285,9 @@ final class LocaleNumberFormatter {
     if (_options.runtimeType != NumberInputFormat ||
         value.isFinite &&
             _usesDigitGrouping &&
-            _options.trailingZeroDisplay == NumberTrailingZeroDisplay.auto)
+            _options.trailingZeroDisplay == NumberTrailingZeroDisplay.auto) {
       return _digits.format(value);
+    }
     return formatToParts(value).map((part) => part.value).join();
   }
 
@@ -294,8 +296,9 @@ final class LocaleNumberFormatter {
       _standardParts(value, _locale, _options, _digits);
 
   String formatRange(num start, num end) {
-    if (start.isNaN || end.isNaN)
+    if (start.isNaN || end.isNaN) {
       throw ArgumentError('A number range cannot contain NaN.');
+    }
     final native = _rangeDisplay?.range(start, end);
     if (native != null) return native;
     return _rangeParts(start, end).map((part) => part.value).join();
@@ -303,8 +306,9 @@ final class LocaleNumberFormatter {
 
   /// Attributes each part of the range to an endpoint or to both endpoints.
   List<NumberRangeFormatPart> formatRangeToParts(num start, num end) {
-    if (start.isNaN || end.isNaN)
+    if (start.isNaN || end.isNaN) {
       throw ArgumentError('A number range cannot contain NaN.');
+    }
     return _rangeDisplay?.rangeParts(start, end) ?? _rangeParts(start, end);
   }
 
@@ -313,12 +317,13 @@ final class LocaleNumberFormatter {
     final a = display?.parts(start) ?? formatToParts(start),
         b = display?.parts(end) ?? formatToParts(end);
     if (!const bool.fromEnvironment('dart.library.js_interop') &&
-        _options.runtimeType == NumberInputFormat)
+        _options.runtimeType == NumberInputFormat) {
       return numberRangeParts(
         a,
         b,
         NativeNumberSymbols.of(_locale, _options.numberingSystem),
       );
+    }
     return [
       for (final part in a) numberRangePart(part, 'startRange'),
       (type: 'literal', value: '–', source: 'shared'),
@@ -372,8 +377,9 @@ String formatNumberRange(
     options: options,
     step: step,
   );
-  if (start < 0 && end < 0)
+  if (start < 0 && end < 0) {
     return '${formatter.format(start)} – ${formatter.format(end)}';
+  }
   return formatter.formatRange(start, end);
 }
 
@@ -518,8 +524,9 @@ PlatformNumberFormat? _displayFormatter(
         symbols.template(negative: false, percent: percent),
         symbols.template(negative: true, percent: percent),
       );
-  if (options.style != NumberInputStyle.unit && !(percent && compact != null))
+  if (options.style != NumberInputStyle.unit && !(percent && compact != null)) {
     return signed;
+  }
   if (compact == null &&
       options.unit == 'percent' &&
       options.unitDisplay != NumberUnitDisplay.long) {
@@ -559,8 +566,9 @@ _AffixedFormat _compactFormatter(
   final digits = newCompact();
   digits.minimumSignificantDigits = 2;
   digits.minimumSignificantDigitsStrict = false;
-  if (options.minimumFractionDigits case final min?)
+  if (options.minimumFractionDigits case final min?) {
     digits.minimumFractionDigits = min;
+  }
   if (max != null) digits.maximumFractionDigits = max;
   final layout = _digitLayout(locale ?? formatter.locale, options);
   return _AffixedFormat(
@@ -772,16 +780,19 @@ List<NumberFormatPart> _standardParts(
         index++;
         continue;
       }
-      if (index > literal)
+      if (index > literal) {
         parts.add((type: 'literal', value: pattern.substring(literal, index)));
+      }
       final label = token == currencyMark ? formatter.currencySymbol : token;
-      if (label.isNotEmpty)
+      if (label.isNotEmpty) {
         parts.add((type: affixTokens[token]!, value: label));
+      }
       index += token.length;
       literal = index;
     }
-    if (literal < pattern.length)
+    if (literal < pattern.length) {
       parts.add((type: 'literal', value: pattern.substring(literal)));
+    }
   }
 
   final negative = value.isNegative;
@@ -884,11 +895,13 @@ Iterable<NumberFormatPart> _digitParts(
   }
   if (decimal >= 0) {
     final fraction = body.substring(decimal + sourceDecimal.length);
-    if (grouping.stripIfInteger && fraction.codeUnits.every((c) => c == zero))
+    if (grouping.stripIfInteger && fraction.codeUnits.every((c) => c == zero)) {
       return;
+    }
     yield (type: 'decimal', value: grouping.decimal ?? sourceDecimal);
-    if (fraction.isNotEmpty)
+    if (fraction.isNotEmpty) {
       yield (type: 'fraction', value: localize(fraction));
+    }
   }
 }
 

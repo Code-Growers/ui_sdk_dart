@@ -77,8 +77,9 @@ class _DomPartState extends State<SdkDomPart> {
     if (node != null) {
       ensureHiddenPartsStyle(node);
       final slot = component.slot;
-      if (slot == 'backdrop' || slot.endsWith('-backdrop'))
+      if (slot == 'backdrop' || slot.endsWith('-backdrop')) {
         ensureBackdropStyle(node);
+      }
       cleanup = component.bind?.call(node);
       if (SdkDevtools.enabled) {
         final name = component.component ?? 'part';

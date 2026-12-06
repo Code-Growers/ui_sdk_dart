@@ -61,8 +61,9 @@ class NavigationMenuController with ControllerNotifications {
     if (initial != null && !_panel(initial)) throw ArgumentError.value(initial);
     for (final item in items) {
       if (item.submenu case final child?) {
-        if (child._parent != null || item.href != null)
+        if (child._parent != null || item.href != null) {
           throw ArgumentError('A submenu requires its own disclosure item');
+        }
       }
     }
     for (final item in items) {
@@ -77,8 +78,9 @@ class NavigationMenuController with ControllerNotifications {
     final ids = <String>{};
     for (final i in items) {
       for (final id in [i.id, ...i.links.map((l) => l.id)]) {
-        if (id.isEmpty || !ids.add(id))
+        if (id.isEmpty || !ids.add(id)) {
           throw ArgumentError('Expected unique navigation ids');
+        }
       }
     }
   }
@@ -91,8 +93,10 @@ class NavigationMenuController with ControllerNotifications {
     _checkIds(list);
     for (final item in list) {
       if (item.submenu case final child?) {
-        if (child._parent != null && child._parent != this || item.href != null)
+        if (child._parent != null && child._parent != this ||
+            item.href != null) {
           throw ArgumentError('A submenu requires its own disclosure item');
+        }
       }
     }
     _items = list;
@@ -195,8 +199,9 @@ class NavigationMenuController with ControllerNotifications {
       menu = menu._parent
     ) {
       if (menu.value != null &&
-          !menu.setValue(null, reason: NavigationReason.link))
+          !menu.setValue(null, reason: NavigationReason.link)) {
         break;
+      }
     }
   }
 
@@ -213,11 +218,12 @@ class NavigationMenuController with ControllerNotifications {
 
   void leave() {
     cancelHover();
-    if (openOnHover && value != null)
+    if (openOnHover && value != null) {
       _timer = Timer(
         closeDelay,
         () => setValue(null, reason: NavigationReason.hover),
       );
+    }
   }
 
   /// Handles [key] pressed on the item or link [id]. Arrows step over
@@ -233,14 +239,16 @@ class NavigationMenuController with ControllerNotifications {
         top = item(id) != null;
     if (key == 'Escape') {
       final old = value;
-      if (old == null || !setValue(null, reason: NavigationReason.escape))
+      if (old == null || !setValue(null, reason: NavigationReason.escape)) {
         return false;
+      }
       focus(old);
       return true;
     }
     if (top && key == (vertical ? end : 'ArrowDown') && _panel(id)) {
-      if (value != id && !setValue(id, reason: NavigationReason.press))
+      if (value != id && !setValue(id, reason: NavigationReason.press)) {
         return false;
+      }
       if (value == id) {
         final opened = item(id)!;
         if (opened.links.isNotEmpty) {
@@ -314,10 +322,11 @@ class NavigationMenuController with ControllerNotifications {
             : null;
         if (panel == null ||
             panel.disabled ||
-            (input is String && panel.value != input && item(input) != null))
+            (input is String && panel.value != input && item(input) != null)) {
           throw const FormatException(
             'Expected an available navigation panel.',
           );
+        }
         return panel.value;
       },
       write: setValue,

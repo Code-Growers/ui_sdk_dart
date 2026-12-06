@@ -90,11 +90,13 @@ class ImageCropperController with ControllerNotifications {
         minHeight < 1 ||
         !maxZoom.isFinite ||
         maxZoom < 1 ||
-        aspect != null && (!aspect.isFinite || aspect <= 0))
+        aspect != null && (!aspect.isFinite || aspect <= 0)) {
       throw ArgumentError('Invalid crop dimensions or constraints');
+    }
     _value = _initial = _defaultCrop();
-    if (!inferDimensions && initialCrop != null)
+    if (!inferDimensions && initialCrop != null) {
       _value = _initial = _bounded(initialCrop!);
+    }
   }
 
   CropValue _defaultCrop() {
@@ -150,8 +152,9 @@ class ImageCropperController with ControllerNotifications {
   void failImage(Object source) {
     if (!inferDimensions ||
         source != _source ||
-        _status == CropLoadStatus.error)
+        _status == CropLoadStatus.error) {
       return;
+    }
     _status = CropLoadStatus.error;
     _hasCrop = false;
     notifyListeners();
@@ -160,8 +163,9 @@ class ImageCropperController with ControllerNotifications {
   void loadImage(Object source, int width, int height) {
     if (!inferDimensions ||
         source != _source ||
-        status == CropLoadStatus.loaded)
+        status == CropLoadStatus.loaded) {
       return;
+    }
     if (width <= 0 || height <= 0) {
       failImage(source);
       return;
@@ -203,8 +207,9 @@ class ImageCropperController with ControllerNotifications {
   /// reported as [CropReason.aspectRatioChange]. Clearing the ratio keeps the
   /// crop. Returns whether the crop changed.
   bool setAspect(double? next) {
-    if (next != null && (!next.isFinite || next <= 0))
+    if (next != null && (!next.isFinite || next <= 0)) {
       throw ArgumentError.value(next, 'aspect');
+    }
     if (next == _aspect) return false;
     _aspect = next;
     final v = value;
@@ -463,7 +468,7 @@ class ImageCropperController with ControllerNotifications {
     CropValue? from,
   }) {
     final v = from ?? value, sw = shownWidth, sh = shownHeight;
-    if (handle == CropHandle.move)
+    if (handle == CropHandle.move) {
       return _rect(
         v.x + dx,
         v.y + dy,
@@ -473,6 +478,7 @@ class ImageCropperController with ControllerNotifications {
         v.flipX,
         v.flipY,
       );
+    }
     final left = handle.name.contains('w'),
         right = handle.name.contains('e'),
         top = handle.name.contains('n'),
@@ -495,8 +501,9 @@ class ImageCropperController with ControllerNotifications {
     if (ratio != null &&
         (!left && !right ||
             (top || bottom) &&
-                (w / v.width - 1).abs() < (h / v.height - 1).abs()))
+                (w / v.width - 1).abs() < (h / v.height - 1).abs())) {
       w = h * ratio;
+    }
     final availableW = left
         ? v.x + v.width
         : right
@@ -687,8 +694,9 @@ class ImageCropperController with ControllerNotifications {
         flipY = json['flipY'] ?? false;
     if (!const [0, 90, 180, 270].contains(angle) ||
         flipX is! bool ||
-        flipY is! bool)
+        flipY is! bool) {
       return false;
+    }
     int pixel(String name) => (json[name] as num).round();
     final next = _bounded((
       x: pixel('x'),
@@ -708,8 +716,9 @@ class ImageCropperController with ControllerNotifications {
     'setCrop': (args) => args.length == 1 && writeAgentCrop(args.single),
     'rotate': (args) {
       if (args.length > 1 ||
-          args.isNotEmpty && !const [1, -1].contains(args.single))
+          args.isNotEmpty && !const [1, -1].contains(args.single)) {
         return false;
+      }
       final before = crop;
       return rotate(clockwise: args.isEmpty || args.single == 1) &&
           before != crop;
@@ -717,8 +726,9 @@ class ImageCropperController with ControllerNotifications {
     'flip': (args) {
       if (args.length > 1 ||
           args.isNotEmpty &&
-              !const ['vertical', 'horizontal'].contains(args.single))
+              !const ['vertical', 'horizontal'].contains(args.single)) {
         return false;
+      }
       final before = crop;
       return flip(horizontal: args.isEmpty || args.single == 'horizontal') &&
           before != crop;
@@ -742,8 +752,9 @@ class ImageCropperController with ControllerNotifications {
   }
 
   CropValue _bounded(CropValue next) {
-    if (next.rotation % 90 != 0 || next.rotation < 0 || next.rotation > 270)
+    if (next.rotation % 90 != 0 || next.rotation < 0 || next.rotation > 270) {
       throw ArgumentError.value(next.rotation);
+    }
     final sw = next.rotation % 180 == 0 ? width : height,
         sh = next.rotation % 180 == 0 ? height : width;
     // An off-ratio crop takes the shorter side at the ratio. A crop within a
@@ -787,13 +798,15 @@ class ImageCropperController with ControllerNotifications {
     String sourceName = 'image',
   }) {
     if (this.crop == null) throw StateError("No loaded crop to export.");
-    if (quality != null && (!quality.isFinite || quality < 0 || quality > 1))
+    if (quality != null && (!quality.isFinite || quality < 0 || quality > 1)) {
       throw ArgumentError.value(quality, 'quality');
+    }
     final decoded = img.decodeImage(bytes);
     if (decoded == null) throw const FormatException('Unsupported image');
     var source = img.bakeOrientation(decoded);
-    if (source.width != width || source.height != height)
+    if (source.width != width || source.height != height) {
       throw ArgumentError('Image dimensions differ from crop geometry');
+    }
     final v = value;
     if (v.rotation != 0) source = img.copyRotate(source, angle: v.rotation);
     if (v.flipX) source = img.flipHorizontal(source);
@@ -820,13 +833,14 @@ class ImageCropperController with ControllerNotifications {
               : (outputHeight * v.width / v.height).round()),
     );
     final h = math.max(1, outputHeight ?? (w * v.height / v.width).round());
-    if (w != crop.width || h != crop.height)
+    if (w != crop.width || h != crop.height) {
       crop = img.copyResize(
         crop,
         width: w,
         height: h,
         interpolation: img.Interpolation.linear,
       );
+    }
     if (circle ?? this.circle) {
       crop = crop.convert(numChannels: 4);
       for (final p in crop) {
@@ -876,8 +890,9 @@ class CropWheelGesture {
         controller.crop == null ||
         !delta.isFinite ||
         !x.isFinite ||
-        !y.isFinite)
+        !y.isFinite) {
       return false;
+    }
     if (_owner != controller) _owner?.abandonZoom(reason: CropReason.wheel);
     _owner = controller;
     final v = controller.value;

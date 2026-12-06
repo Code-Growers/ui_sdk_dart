@@ -202,10 +202,12 @@ class ColorPickerController with ControllerNotifications {
            (throw FormatException('Invalid initial color', initial)) {
     if (gamut != null &&
         gamut != SdkColorSpace.srgb &&
-        gamut != SdkColorSpace.p3)
+        gamut != SdkColorSpace.p3) {
       throw ArgumentError.value(gamut, 'gamut');
-    if (!_spaceChannels.containsKey(space))
+    }
+    if (!_spaceChannels.containsKey(space)) {
       throw ArgumentError.value(space, 'space');
+    }
     _color = _initial;
   }
   final bool disabled, readOnly, controlled;
@@ -243,8 +245,9 @@ class ColorPickerController with ControllerNotifications {
       ? 0.1
       : 1;
   double channelValue(PickerChannel ch) {
-    if (ch == PickerChannel.alpha || space == SdkColorSpace.hsv)
+    if (ch == PickerChannel.alpha || space == SdkColorSpace.hsv) {
       return color.channel(ch);
+    }
     final i = _spaceChannels[space]!.indexOf(ch);
     if (i < 0) throw ArgumentError.value(ch, 'channel');
     return ((color.cssColor.convert(space).coords[i] ??
@@ -398,8 +401,9 @@ class ColorPickerController with ControllerNotifications {
             color.saturation == next.saturation &&
             color.brightness == next.brightness &&
             color.alpha == next.alpha &&
-            color.cssColor.distance(next.cssColor) < 1e-9)
+            color.cssColor.distance(next.cssColor) < 1e-9) {
       return false;
+    }
     final change = ValueChange(next, reason);
     final accepted = _colorRequest.run(
       () {

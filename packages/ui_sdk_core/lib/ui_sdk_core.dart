@@ -278,8 +278,9 @@ class TabsController with ControllerNotifications {
     String? value, {
     TabChangeReason reason = TabChangeReason.imperative,
   }) {
-    if ((value != null && !_enabled.contains(value)) || _selected == value)
+    if ((value != null && !_enabled.contains(value)) || _selected == value) {
       return false;
+    }
     final change = ValueChange(value, reason);
     onChange?.call(change);
     if (change.cancelled) return false;
@@ -288,8 +289,9 @@ class TabsController with ControllerNotifications {
   }
 
   void syncSelection(String? value) {
-    if ((value != null && !_enabled.contains(value)) || value == _selected)
+    if ((value != null && !_enabled.contains(value)) || value == _selected) {
       return;
+    }
     _selected = value;
     _focused = value ?? _enabled.firstOrNull;
     notifyListeners();
@@ -337,8 +339,9 @@ class TabsController with ControllerNotifications {
       if (activation == TabsActivation.automatic &&
           _selected != next &&
           select(next, reason: TabChangeReason.listNavigation) &&
-          !controlled)
+          !controlled) {
         return next;
+      }
       notifyListeners();
     }
     return next;

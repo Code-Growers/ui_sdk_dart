@@ -187,8 +187,9 @@ class _TabsState extends State<SdkTabs> {
         : web.document.getElementById(id('tab', value));
     if (!mounted || list == null || tab == null || !list.contains(tab)) return;
     if (list.scrollWidth <= list.clientWidth &&
-        list.scrollHeight <= list.clientHeight)
+        list.scrollHeight <= list.clientHeight) {
       return;
+    }
     final box = list.getBoundingClientRect(),
         rect = tab.getBoundingClientRect();
     final left = box.left + list.clientLeft, top = box.top + list.clientTop;
@@ -237,8 +238,9 @@ class _TabsState extends State<SdkTabs> {
     for (var i = 0; i < nodes.length; i++) {
       final node = nodes.item(i) as web.HTMLElement;
       if (node.closest('[role=tablist]') != list ||
-          !visibleObservationChoice(node))
+          !visibleObservationChoice(node)) {
         continue;
+      }
       final value = values.remove(node.id);
       if (value == null) continue;
       final name = nativeAccessibleName(node);
@@ -356,8 +358,9 @@ class _TabsState extends State<SdkTabs> {
                         press.altKey ||
                         press.button != 0 ||
                         (el.getAttribute('target') ?? '_self') != '_self' ||
-                        el.hasAttribute('download'))
+                        el.hasAttribute('download')) {
                       return;
+                    }
                   }
                   tabs.activate(v);
                 },
@@ -366,8 +369,9 @@ class _TabsState extends State<SdkTabs> {
                   // A keydown with no key, like the one autofill sends, isn't a key.
                   if (!isKeyEvent(event)) return;
                   final key = event as web.KeyboardEvent;
-                  if (key.altKey || key.defaultPrevented || key.isComposing)
+                  if (key.altKey || key.defaultPrevented || key.isComposing) {
                     return;
+                  }
                   final direction = tabs.movementForKey(
                     key.key,
                     rtl: (key.currentTarget as web.Element).matches(

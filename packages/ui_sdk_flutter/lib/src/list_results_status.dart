@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// Announces how many results a filtered list shows.
 class ListResultsStatus extends StatefulWidget {
   const ListResultsStatus(
     this.snapshot, {

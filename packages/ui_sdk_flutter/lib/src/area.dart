@@ -91,8 +91,9 @@ class _AreaState extends State<SdkArea> {
           rtl: rtl,
           modified: modifiers.control || modifiers.alt || modifiers.meta,
           event: event,
-        ))
+        )) {
       return KeyEventResult.handled;
+    }
     return KeyEventResult.ignored;
   }
 

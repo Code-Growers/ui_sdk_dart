@@ -102,6 +102,7 @@ abstract class _Gauge extends StatelessWidget {
   );
 }
 
+/// Shows how far a task has progressed, or that it is still working.
 class SdkProgress extends _Gauge {
   const SdkProgress({
     super.key,
@@ -123,6 +124,7 @@ class SdkProgress extends _Gauge {
   GaugeKind get kind => GaugeKind.progress;
 }
 
+/// Shows a value within a known range, such as disk usage.
 class SdkMeter extends _Gauge {
   const SdkMeter({
     super.key,

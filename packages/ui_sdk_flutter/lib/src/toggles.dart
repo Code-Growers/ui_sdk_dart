@@ -14,6 +14,7 @@ import 'toolbar.dart'
         joinedToolbar,
         toolbarGroupDisabled;
 
+/// A button that stays pressed until pressed again.
 class SdkToggle extends StatefulWidget {
   const SdkToggle({
     super.key,
@@ -167,6 +168,7 @@ class SdkToggleIcon extends StatelessWidget {
   }
 }
 
+/// A panel that a trigger shows and hides.
 class SdkCollapsible extends StatefulWidget {
   const SdkCollapsible({
     super.key,

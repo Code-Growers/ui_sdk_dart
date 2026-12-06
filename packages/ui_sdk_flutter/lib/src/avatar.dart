@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// A picture of a person or thing that falls back to initials or other content
+/// while the image loads or fails.
 class SdkAvatar extends StatefulWidget {
   const SdkAvatar({
     super.key,
@@ -43,13 +45,15 @@ class _AvatarState extends State<SdkAvatar> {
   void didUpdateWidget(SdkAvatar old) {
     super.didUpdateWidget(old);
     state.setDelay(widget.delay);
-    if (widget.image != old.image)
+    if (widget.image != old.image) {
       request = state.sourceChanged(hasImage: widget.image != null);
+    }
   }
 
   void settled(int generation, bool loaded) {
-    if (state.status == (loaded ? AvatarStatus.loaded : AvatarStatus.error))
+    if (state.status == (loaded ? AvatarStatus.loaded : AvatarStatus.error)) {
       return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) state.settle(generation, loaded: loaded);
     });

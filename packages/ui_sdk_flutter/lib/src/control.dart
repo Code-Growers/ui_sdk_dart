@@ -29,6 +29,7 @@ ActionInput activationInput([Object? event]) {
   );
 }
 
+/// Gives a custom widget the semantics, focus and agent actions of a control.
 class SdkActionControl extends StatelessWidget {
   const SdkActionControl({
     super.key,

@@ -81,8 +81,9 @@ class NumberInputController with ControllerNotifications {
           this.smallStep,
         ].any((s) => !s.isFinite || s <= 0) ||
         initial != null && !initial.isFinite ||
-        defaultValue?.isInfinite == true)
+        defaultValue?.isInfinite == true) {
       throw ArgumentError('Invalid numeric range, value or step.');
+    }
     if (!_explicitFormat) {
       _setPrecision();
     }
@@ -105,8 +106,9 @@ class NumberInputController with ControllerNotifications {
   void _setPrecision() {
     if (format.significantDigitsInUse ||
         formatOptions?.maximumFractionDigits != null ||
-        formatOptions?.maximumSignificantDigits != null)
+        formatOptions?.maximumSignificantDigits != null) {
       return;
+    }
     showStepPrecision(format, step);
     showStepPrecision(format, smallStep);
   }
@@ -163,8 +165,9 @@ class NumberInputController with ControllerNotifications {
 
   /// Sets the value for subsequent form resets, including an empty field.
   void setDefault(double? value) {
-    if (value != null && !value.isFinite)
+    if (value != null && !value.isFinite) {
       throw ArgumentError.value(value, 'value');
+    }
     _initial = value;
     _hasDefault = true;
   }
@@ -192,8 +195,9 @@ class NumberInputController with ControllerNotifications {
   bool get scrubbing => _scrub != null;
   NumberScrubSession? beginScrub({double pixelsPerStep = 2}) {
     if (locked || scrubbing) return null;
-    if (!pixelsPerStep.isFinite || pixelsPerStep <= 0)
+    if (!pixelsPerStep.isFinite || pixelsPerStep <= 0) {
       throw ArgumentError.value(pixelsPerStep);
+    }
     final session = _scrub = NumberScrubSession._(this, pixelsPerStep);
     notifyListeners();
     return session;
@@ -371,8 +375,10 @@ class NumberInputController with ControllerNotifications {
     _edited = true;
     _text = next;
     final parsed = parse(next);
-    if (next.trim().isEmpty || parsed != null && parsed >= min && parsed <= max)
+    if (next.trim().isEmpty ||
+        parsed != null && parsed >= min && parsed <= max) {
       _change(parsed, NumberInputReason.inputChange, interaction: true);
+    }
     notifyListeners();
   }
 
@@ -404,8 +410,9 @@ class NumberInputController with ControllerNotifications {
       if (parsed != null || text.trim().isEmpty) {
         final next = parsed == null ? null : _range.snapToStep(parsed);
         if (next != value &&
-            _change(next, NumberInputReason.inputCommit, interaction: true))
+            _change(next, NumberInputReason.inputCommit, interaction: true)) {
           asked = next;
+        }
       }
     }
     _text = display(value);
@@ -496,9 +503,10 @@ class NumberScrubSession {
     if (controller._scrub != this) return;
     controller._scrub = null;
     controller.endInteraction(only: NumberInputReason.scrub);
-    if (focusOnClick && !(dragged ?? moved))
+    if (focusOnClick && !(dragged ?? moved)) {
       controller.focus();
-    else
+    } else {
       controller.notifyListeners();
+    }
   }
 }

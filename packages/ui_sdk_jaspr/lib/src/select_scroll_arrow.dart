@@ -49,8 +49,9 @@ class _SelectScrollArrowState extends State<SelectScrollArrow> {
         ? el.scrollTop
         : el.scrollHeight - el.clientHeight - el.scrollTop;
     final hidden = !popup.hasAttribute('data-open') || room < 1;
-    if (arrow.hasAttribute('hidden') != hidden)
+    if (arrow.hasAttribute('hidden') != hidden) {
       arrow.toggleAttribute('hidden', hidden);
+    }
     if (hidden) stop();
   }
 
@@ -59,8 +60,9 @@ class _SelectScrollArrowState extends State<SelectScrollArrow> {
     frame = null;
     if (el == null ||
         !mounted ||
-        key.currentNode?.hasAttribute('hidden') != false)
+        key.currentNode?.hasAttribute('hidden') != false) {
       return;
+    }
     final elapsed = last == null ? 16 : time - last!;
     el.scrollTop += component.direction * 0.5 * elapsed;
     last = time;

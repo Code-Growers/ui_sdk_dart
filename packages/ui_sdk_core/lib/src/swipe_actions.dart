@@ -46,8 +46,9 @@ class SwipeActionsController<K extends Object> with ControllerNotifications {
     return () {
       if (_rows[key] != row) return;
       _rows.remove(key);
-      if (_open?.key == key || _drag?.key == key || _draft?.key == key)
+      if (_open?.key == key || _drag?.key == key || _draft?.key == key) {
         _setOpen(_open?.key == key ? null : _open);
+      }
     };
   }
 
@@ -80,8 +81,9 @@ class SwipeActionsController<K extends Object> with ControllerNotifications {
     final row = _rows[key];
     if (row == null ||
         row.disabled?.call() == true ||
-        _width(row.measure(), side) <= 0)
+        _width(row.measure(), side) <= 0) {
       return false;
+    }
     _setOpen((key: key, side: side));
     if (focus) row.focusAction?.call(side, 0);
     return true;
@@ -107,8 +109,9 @@ class SwipeActionsController<K extends Object> with ControllerNotifications {
     if (key == 'Escape' && shown != null) return close(focus: true);
     if (key != 'ArrowLeft' && key != 'ArrowRight') return false;
     final dx = key == 'ArrowRight' ? 1 : -1, rtl = row.measure().rtl;
-    if (shown == null)
+    if (shown == null) {
       return show(rowKey, _side(dx.toDouble(), rtl), focus: true);
+    }
     final towardContent = dx == _sign(shown.side, rtl);
     final next = actionIndex < 0 ? 0 : actionIndex + (rtl ? -dx : dx);
     if (actionIndex < 0 && towardContent || next < 0 || next >= actionCount) {
@@ -138,8 +141,9 @@ class SwipeActionsController<K extends Object> with ControllerNotifications {
     if (_disposed ||
         _drag != null ||
         row == null ||
-        row.disabled?.call() == true)
+        row.disabled?.call() == true) {
       return null;
+    }
     final geometry = row.measure();
     if (geometry.start <= 0 && geometry.end <= 0) return null;
     return _drag = SwipeDrag._(this, key, geometry, x, y, time, offset(key));

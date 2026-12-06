@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'controller_view.dart';
 import 'radio.dart';
 
+/// Chooses a rating such as a number of stars, including half steps.
 class SdkRating extends StatelessWidget {
   const SdkRating({
     super.key,
@@ -45,7 +47,7 @@ class SdkRating extends StatelessWidget {
           )
         : null,
     builder: () {
-      if (controller.readOnly)
+      if (controller.readOnly) {
         return ExcludeFocus(
           child: IgnorePointer(
             child: Semantics(
@@ -64,6 +66,7 @@ class SdkRating extends StatelessWidget {
             ),
           ),
         );
+      }
       return MouseRegion(
         onExit: (_) => controller.preview(null),
         child: SdkRadioGroup<double>(

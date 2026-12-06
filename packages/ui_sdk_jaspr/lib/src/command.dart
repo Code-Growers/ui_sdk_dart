@@ -147,8 +147,9 @@ class SdkCommand extends StatefulComponent {
                 if (e.defaultPrevented ||
                     e.key == 'Enter' &&
                         (e.ctrlKey || e.metaKey || e.altKey) &&
-                        hasPageShortcut(e))
+                        hasPageShortcut(e)) {
                   return;
+                }
                 if (!e.isComposing &&
                     InputSource.run(
                       e,
@@ -182,8 +183,10 @@ class SdkCommand extends StatefulComponent {
             events: {
               'scroll': (event) {
                 final list = event.currentTarget as web.HTMLElement;
-                if (list.scrollHeight - list.scrollTop - list.clientHeight <= 1)
+                if (list.scrollHeight - list.scrollTop - list.clientHeight <=
+                    1) {
                   c.loadMore();
+                }
               },
             },
             [

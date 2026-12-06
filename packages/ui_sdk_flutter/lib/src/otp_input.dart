@@ -11,6 +11,7 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// Separate boxes for a one-time code, with paste and autofill support.
 class SdkOtpInput extends StatefulWidget {
   const SdkOtpInput({
     super.key,
@@ -76,8 +77,9 @@ class _OtpState extends State<SdkOtpInput>
     if (row is! RenderFlex || disabled) return null;
     var index = 0;
     for (var box = row.firstChild; box != null; box = row.childAfter(box)) {
-      if (box.size.contains(box.globalToLocal(position)))
+      if (box.size.contains(box.globalToLocal(position))) {
         return layout[index].separator ? null : layout[index].index;
+      }
       index++;
     }
     return null;
@@ -126,8 +128,9 @@ class _OtpState extends State<SdkOtpInput>
 
   void nativeEdit() {
     if (writing ||
-        editor.value.composing.isValid && !editor.value.composing.isCollapsed)
+        editor.value.composing.isValid && !editor.value.composing.isCollapsed) {
       return;
+    }
     if (disabled) {
       update();
       return;
@@ -280,8 +283,9 @@ class _OtpState extends State<SdkOtpInput>
                       if (kb.isAltPressed ||
                           kb.isControlPressed ||
                           kb.isShiftPressed ||
-                          kb.isMetaPressed)
+                          kb.isMetaPressed) {
                         return KeyEventResult.ignored;
+                      }
                       final key = {
                         LogicalKeyboardKey.home: 'Home',
                         LogicalKeyboardKey.end: 'End',
@@ -350,8 +354,9 @@ class _OtpState extends State<SdkOtpInput>
     if (Form.maybeOf(context) == null &&
         !widget.required &&
         widget.validator == null &&
-        widget.onSaved == null)
+        widget.onSaved == null) {
       return input;
+    }
     return ControllerFormField<String>(
       key: field,
       readValue: () => c.value,
@@ -404,14 +409,16 @@ class _SlotGestures extends TextSelectionGestureDetectorBuilder {
 
   @override
   void onDoubleTapDown(TapDragDownDetails details) {
-    if (!pressedAnotherSlot(details.globalPosition))
+    if (!pressedAnotherSlot(details.globalPosition)) {
       super.onDoubleTapDown(details);
+    }
   }
 
   @override
   void onTripleTapDown(TapDragDownDetails details) {
-    if (!pressedAnotherSlot(details.globalPosition))
+    if (!pressedAnotherSlot(details.globalPosition)) {
       super.onTripleTapDown(details);
+    }
   }
 
   @override

@@ -11,6 +11,7 @@ import 'toolbar.dart'
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// Toggle buttons where one or several can be pressed at a time.
 class SdkToggleGroup extends StatefulWidget {
   const SdkToggleGroup({
     super.key,
@@ -67,8 +68,9 @@ class _Group extends State<SdkToggleGroup> {
       final node = nodes[c.active];
       node?.requestFocus();
       // Like the toolbar's own focus requests, do not wait for the event.
-      if (node != null && c.active != null)
+      if (node != null && c.active != null) {
         toolbar?.didFocus(toolbarValue(c.active!));
+      }
     }
   }
 

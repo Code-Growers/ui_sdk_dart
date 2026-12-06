@@ -46,8 +46,9 @@ class _VirtualListState extends State<SdkVirtualList> {
     final row = active.closest('[data-virtual-key]');
     if (row?.parentElement?.parentElement != el) return;
     final key = row?.getAttribute('data-virtual-key');
-    if (key != null && key != c.focusedKey && c.keys.contains(key))
+    if (key != null && key != c.focusedKey && c.keys.contains(key)) {
       c.focusKey(key);
+    }
   }
 
   void refresh() {
@@ -172,11 +173,15 @@ class _VirtualListState extends State<SdkVirtualList> {
       if (rows == null) {
         yield (i, null);
       } else {
-        for (final item in rows) yield (i, item);
+        for (final item in rows) {
+          yield (i, item);
+        }
       }
     }
     for (final rows in rendered.values) {
-      for (final item in rows) yield (item.index, item);
+      for (final item in rows) {
+        yield (item.index, item);
+      }
     }
   }
 

@@ -32,8 +32,9 @@ void main() {
           'input[data-slot=$kind-input-segment][data-type=$part]',
         ) as web.HTMLInputElement;
         field.focus();
-        if (!web.document.hasFocus())
+        if (!web.document.hasFocus()) {
           field.dispatchEvent(web.FocusEvent('focus'));
+        }
         expect(web.document.activeElement, field);
         expect(
           (field.selectionStart, field.selectionEnd),

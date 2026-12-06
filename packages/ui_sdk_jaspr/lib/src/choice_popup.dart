@@ -190,8 +190,9 @@ class _ChoicePopup extends State<ChoicePopup> {
       final id = component.ownerId;
       if (id == null ||
           web.document.getElementById(id)?.contains(target as web.Node) !=
-              false)
+              false) {
         return;
+      }
       if (component.modality == PopupModality.pointer) {
         consumedOutsidePress = target;
         event.preventDefault();
@@ -214,10 +215,11 @@ class _ChoicePopup extends State<ChoicePopup> {
       final el = node.currentNode;
       if (!mounted || revision != version || component.open != open) return;
       if (open) sync();
-      if (el != null)
+      if (el != null) {
         await (open
             ? waitForElementMotion(el)
             : exitMotion ?? waitForExitMotion(el));
+      }
       if (!mounted || revision != version || component.open != open) return;
       if (exiting) {
         setState(() {
@@ -258,8 +260,9 @@ class _ChoicePopup extends State<ChoicePopup> {
       }
       modalLayer.release();
       if (dialogNode.currentNode case final dialog?
-          when old.modal && dialog.open)
+          when old.modal && dialog.open) {
         dialog.close();
+      }
       detach();
       swipeStart = null;
     }
@@ -280,8 +283,9 @@ class _ChoicePopup extends State<ChoicePopup> {
     if (!component.open && component.modal) {
       sync();
       // Changing top layers can restart a CSS animation in Chromium.
-      if (modalLayer.showingExit && el != null)
+      if (modalLayer.showingExit && el != null) {
         exitMotion = waitForExitMotion(el) ?? exitMotion;
+      }
     }
     complete(component.open, exitMotion: exitMotion);
   }
@@ -348,10 +352,11 @@ class _ChoicePopup extends State<ChoicePopup> {
           (dialog.open || listening)) {
         void restore(void Function() callback) {
           final wrap = component.onRestoreFocus;
-          if (wrap != null)
+          if (wrap != null) {
             wrap(callback);
-          else
+          } else {
             callback();
+          }
         }
 
         void returnFocus() {
@@ -375,8 +380,9 @@ class _ChoicePopup extends State<ChoicePopup> {
         scheduleMicrotask(() {
           if (mounted &&
               !component.open &&
-              web.document.activeElement == web.document.body)
+              web.document.activeElement == web.document.body) {
             restore(returnFocus);
+          }
         });
       }
     }
@@ -420,13 +426,15 @@ class _ChoicePopup extends State<ChoicePopup> {
 
   @override
   Component build(BuildContext context) {
-    if (kIsWeb)
+    if (kIsWeb) {
       keyboard.update(
         component.sheet && (component.open || exiting || component.keepMounted),
       );
+    }
     if (kIsWeb) context.binding.addPostFrameCallback(sync);
-    if (!component.open && !exiting && !component.keepMounted)
+    if (!component.open && !exiting && !component.keepMounted) {
       return Component.fragment([]);
+    }
     return SdkPortal(
       key: ValueKey(component.modal),
       container: component.container,
@@ -483,23 +491,27 @@ class _ChoicePopup extends State<ChoicePopup> {
                   (event.viewportY < bounds.top ||
                       event.viewportY > bounds.bottom ||
                       event.viewportX < bounds.left ||
-                      event.viewportX > bounds.right))
+                      event.viewportX > bounds.right)) {
                 component.onDismiss?.call(PopupReason.outsidePress);
+              }
             },
             'keydown': (e) {
               // A keydown with no key, like the one autofill sends, isn't a key.
               if (!isKeyEvent(e)) return;
               final key = e as web.KeyboardEvent;
               if (!key.defaultPrevented &&
-                  (key.target as web.Element).getAttribute('role') == 'listbox')
+                  (key.target as web.Element).getAttribute('role') ==
+                      'listbox') {
                 component.onKey?.call(key);
+              }
             },
           },
           'scroll': (e) {
             final el = e.currentTarget as web.HTMLElement;
             if (component.more &&
-                el.scrollHeight - el.scrollTop - el.clientHeight <= 1)
+                el.scrollHeight - el.scrollTop - el.clientHeight <= 1) {
               component.loadMore();
+            }
           },
         },
         children: [
@@ -526,8 +538,9 @@ class _ChoicePopup extends State<ChoicePopup> {
                       dismissSheetDrag(
                         (e as web.PointerEvent).viewportY - start,
                         node.currentNode!.clientHeight.toDouble(),
-                      ))
+                      )) {
                     component.onDismiss?.call(PopupReason.swipe);
+                  }
                 },
                 'pointercancel': (_) => swipeStart = null,
               },

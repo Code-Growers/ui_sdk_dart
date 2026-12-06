@@ -25,8 +25,9 @@ class PopupOpenSignal {
   }
 
   void _watch<T>(Completer<T> session, void Function() requestClose) {
-    if (_cancelled || session.isCompleted || _requests.containsKey(session))
+    if (_cancelled || session.isCompleted || _requests.containsKey(session)) {
       return;
+    }
     _requests[session] = Zone.current.bindCallbackGuarded(() {
       if (!session.isCompleted) requestClose();
     });
@@ -102,8 +103,9 @@ class ButtonAction {
       work.add(Future<void>.error(error, stack));
     }
     if (work.length == 1) return work.single;
-    if (work.isNotEmpty)
+    if (work.isNotEmpty) {
       return Future.wait(work, eagerError: true).then<void>((_) {});
+    }
   }, changed: changed);
 
   Future<void> press(

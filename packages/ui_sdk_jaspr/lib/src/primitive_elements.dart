@@ -1557,8 +1557,9 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       for (final part in elements(owner, 'day')) {
         if (part.key != key ||
             composedClosest(part.el, '[inert], [hidden]') != null ||
-            part.el.getClientRects().length == 0)
+            part.el.getClientRects().length == 0) {
           continue;
+        }
         part.el.focus();
         return true;
       }
@@ -1612,8 +1613,9 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       onItems: (entries) {
         final next = entries.map((entry) => entry.key).toList();
         if (next.length == order.length &&
-            next.indexed.every((entry) => order[entry.$1] == entry.$2))
+            next.indexed.every((entry) => order[entry.$1] == entry.$2)) {
           return;
+        }
         order = next;
         if (notifyPending) return;
         notifyPending = true;
@@ -1713,8 +1715,9 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       final node = wrapper
           ? renderedRoot(element)
           : element.slot.target?.renderObject.node;
-      if (node == null || !node.isConnected || !node.isA<web.HTMLElement>())
+      if (node == null || !node.isConnected || !node.isA<web.HTMLElement>()) {
         return;
+      }
       final el = node as web.HTMLElement;
       final part = (
         el: el,
@@ -1762,8 +1765,9 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
                 ancestors,
               )
             : null;
-        if (resolved != null)
+        if (resolved != null) {
           ancestors = {...ancestors, child.slot: resolved.inherited};
+        }
         if (child.slot == slot) {
           add(element, resolved?.own ?? authored ?? const {});
           hasBinding = true;
@@ -1774,14 +1778,16 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
         }
       }
       element.visitChildElements((descendant) {
-        if (collect(descendant, ancestors, authoredSlot, authoredProps))
+        if (collect(descendant, ancestors, authoredSlot, authoredProps)) {
           hasBinding = true;
+        }
       });
       if (schemaPart && child.slot == slot) {
         // An explicit DOM binding may be rendered in a portal. Its local
         // placeholder is not a second element of the same authored part.
-        if (!hasBinding && authoredProps != null)
+        if (!hasBinding && authoredProps != null) {
           add(element, authoredProps, wrapper: true);
+        }
         // This declaration owns its physical bindings. An enclosing declaration
         // of the same slot still has a separate element and props.
         return false;

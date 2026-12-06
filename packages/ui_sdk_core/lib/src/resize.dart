@@ -320,16 +320,20 @@ class ResizeController with ControllerNotifications {
       'ArrowDown' => (x: 0.0, y: by),
       _ => null,
     };
-    if (delta == null || delta.x != 0 && vertical || delta.y != 0 && horizontal)
+    if (delta == null ||
+        delta.x != 0 && vertical ||
+        delta.y != 0 && horizontal) {
       return false;
+    }
     resizeBy(key, handle, delta.x, delta.y, reason: BoxResizeReason.resizeKey);
     return true;
   }
 
   bool beginDrag(String key, ResizeHandle handle, CanvasPoint screen) {
     final from = _boxes[key];
-    if (from == null || _press != null || disabled?.call(key) == true)
+    if (from == null || _press != null || disabled?.call(key) == true) {
       return false;
+    }
     _press = (
       key: key,
       handle: handle,

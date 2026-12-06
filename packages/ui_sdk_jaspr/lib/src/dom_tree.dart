@@ -116,8 +116,9 @@ void submitPopupForm<R>(web.Event event, void Function(R? value) close) {
   if (late == null) _seenSubmit = event;
   if (event.defaultPrevented ||
       !_dialogMethod(form, submitter) ||
-      composedClosest(form, _popupSelector) != event.currentTarget)
+      composedClosest(form, _popupSelector) != event.currentTarget) {
     return;
+  }
   event.preventDefault();
   String? value;
   if (submitter != null && submitter.isA<web.HTMLButtonElement>()) {
@@ -261,8 +262,9 @@ void dispatchAgentPopupOpen(web.Element? trigger) {
 
 void handleAgentPopupOpen(web.Event event, void Function() open) {
   if (event != _agentPopupEvent ||
-      !canUsePopupTrigger(event.currentTarget as web.Element?))
+      !canUsePopupTrigger(event.currentTarget as web.Element?)) {
     return;
+  }
   // DOM listeners run in the renderer's zone, so restore the agent source.
   withChangeSource(ChangeSource.agent, open);
 }

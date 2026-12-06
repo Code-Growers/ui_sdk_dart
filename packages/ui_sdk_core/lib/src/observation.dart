@@ -70,10 +70,11 @@ class AgentStep {
 class AgentRevealPath {
   AgentRevealPath(this.target, Iterable<AgentStep> steps, {this.settled})
     : steps = List.unmodifiable(steps) {
-    if (target.trim().isEmpty || this.steps.isEmpty)
+    if (target.trim().isEmpty || this.steps.isEmpty) {
       throw ArgumentError(
         'A reveal path needs a target and at least one step.',
       );
+    }
   }
 
   final String target;
@@ -513,8 +514,9 @@ class AgentResult {
 /// message when the value isn't of that kind.
 (List<Object?>?, String?) _typedArguments(String component, AgentStep step) {
   final action = step.action, args = step.arguments;
-  if (!action.startsWith('set') || action.length < 4 || args.length != 1)
+  if (!action.startsWith('set') || action.length < 4 || args.length != 1) {
     return (args, null);
+  }
   final key = action[3].toLowerCase() + action.substring(4);
   final kind = primitiveSchemas[component]?.options[key]?.kind;
   final value = args.single;
@@ -531,8 +533,9 @@ class AgentResult {
       );
     case 'number' when value is String:
       final number = num.tryParse(value.trim());
-      if (number == null)
+      if (number == null) {
         return (null, '$action takes a number, not ${quoted(value)}');
+      }
       return ([number], null);
     // Null clears an optional number, like a rating's.
     case 'number' when value != null && value is! num:
@@ -633,8 +636,9 @@ class ObservationRegistry {
 
   void Function() registerRevealPath(AgentRevealPath path) {
     final paths = _paths.putIfAbsent(path.target, () => {});
-    if (!paths.add(path))
+    if (!paths.add(path)) {
       throw StateError('Reveal path is already registered.');
+    }
     return () {
       if (!paths.remove(path)) return;
       if (paths.isEmpty) _paths.remove(path.target);
@@ -722,8 +726,9 @@ class ObservationRegistry {
     Map<String, Object? Function()> Function()? reads,
     AgentRefusalReason? explainRefusal,
   }) {
-    if (dataPreviewLimit != null && dataPreviewLimit < 0)
+    if (dataPreviewLimit != null && dataPreviewLimit < 0) {
       throw RangeError.value(dataPreviewLimit, 'dataPreviewLimit');
+    }
     final ref = 'c${++_sequence}';
     final control =
         ObservedControl._(
@@ -967,8 +972,9 @@ class ObservationRegistry {
     int? itemLimit,
     bool left = true,
   }) {
-    if (itemLimit != null && itemLimit < 0)
+    if (itemLimit != null && itemLimit < 0) {
       throw RangeError.value(itemLimit, 'itemLimit');
+    }
     if (from != null && (within == null || within.trim().isEmpty || from < 0)) {
       throw ArgumentError.value(
         from,
@@ -986,8 +992,9 @@ class ObservationRegistry {
       if (component != null && component != control.component) continue;
       if (within != null &&
           within != control.ref &&
-          !control._matchesLabel(within, exactOnly: withinExact))
+          !control._matchesLabel(within, exactOnly: withinExact)) {
         continue;
+      }
       // A name matches on whole words, so "save" misses "Saved replies".
       final named =
           within != null ||
@@ -1024,16 +1031,20 @@ class ObservationRegistry {
       }
     }
     // What left the page, by its name or kind too.
-    if (within == null && (term.isNotEmpty || component != null) && !matchItems)
+    if (within == null &&
+        (term.isNotEmpty || component != null) &&
+        !matchItems) {
       return List.unmodifiable(results);
+    }
     if (left && within == null && (term.isNotEmpty || component != null)) {
       for (final gone in _leftPage()) {
         if (component != null && gone.component != component) continue;
         if (term.isNotEmpty &&
             !_agentWords(
               _foldAgentText('${gone.label ?? ''} ${gone.row ?? ''}'),
-            ).contains(_agentWords(term)))
+            ).contains(_agentWords(term))) {
           continue;
+        }
         results.add(gone);
       }
     }
@@ -1068,8 +1079,9 @@ class ObservationRegistry {
     void cancelled() {
       if (stop.isCompleted) return;
       stop.complete();
-      if (!started && !settled.isCompleted)
+      if (!started && !settled.isCompleted) {
         settled.complete(_cancelledCall(list));
+      }
     }
 
     cancel.then<void>((_) => cancelled(), onError: (Object _) => cancelled());
@@ -1138,7 +1150,7 @@ class ObservationRegistry {
   }) async {
     // A step without a ref or an action fails before any step runs.
     for (final (index, step) in steps.indexed) {
-      if (step.ref.trim().isEmpty)
+      if (step.ref.trim().isEmpty) {
         return AgentResult(
           AgentStatus.invalidArgument,
           0,
@@ -1146,7 +1158,8 @@ class ObservationRegistry {
               "steps[$index] needs a ref: a component's ref from snapshot, "
               'or its label. No step ran.',
         );
-      if (step.action.trim().isEmpty)
+      }
+      if (step.action.trim().isEmpty) {
         return AgentResult(
           AgentStatus.invalidArgument,
           0,
@@ -1154,6 +1167,7 @@ class ObservationRegistry {
               'steps[$index], on "${step.ref}", needs an action, like '
               '"press". No step ran.',
         );
+      }
     }
     var completed = 0;
     final look = _Look(allow, cancel);
@@ -1188,11 +1202,12 @@ class ObservationRegistry {
     }
 
     for (var step in steps) {
-      if (_callCancelled && identical(_callCancel, cancel))
+      if (_callCancelled && identical(_callCancel, cancel)) {
         return result(
           AgentStatus.cancelled,
           '${step.action} on ${step.ref} was cancelled.',
         );
+      }
       var declared = false;
       if (_paths[step.ref] case final paths? when _canReveal(step.ref)) {
         declared = true;
@@ -1217,15 +1232,17 @@ class ObservationRegistry {
       _guessed = false;
       _looked.clear();
       // A click is a press.
-      if (step.action == 'click')
+      if (step.action == 'click') {
         step = AgentStep(step.ref, 'press', step.arguments);
+      }
       // A press that names a button and no component presses it in the one
       // component that holds it, like the popup that is open.
       if (step.action == 'press' &&
           step.arguments.isEmpty &&
           _candidates(step.ref, 'press').isEmpty) {
-        if (_holding(step.ref) case final holder?)
+        if (_holding(step.ref) case final holder?) {
           step = AgentStep(holder.ref, 'press', [step.ref]);
+        }
       }
       step = _itemStep(step);
       final prior = _capture();
@@ -1319,7 +1336,7 @@ class ObservationRegistry {
       if (was == null) continue;
       final state = control._read?.call() ?? const {};
       for (final MapEntry(:key, :value) in state.entries) {
-        if (!sameObservedValue(was[key], value))
+        if (!sameObservedValue(was[key], value)) {
           changes.add(
             AgentChange(
               control.component,
@@ -1328,12 +1345,14 @@ class ObservationRegistry {
               control._redact(value, key),
             ),
           );
+        }
       }
       final name = before.names[control.ref];
-      if (name != null && name.row != control.row)
+      if (name != null && name.row != control.row) {
         changes.add(
           AgentChange(control.component, control.label, 'row', control.row),
         );
+      }
     }
     final now = {for (final control in after) control.ref};
     final left = [
@@ -1430,8 +1449,9 @@ class ObservationRegistry {
       if (!control._mounted ||
           control.offLimits ||
           control.secret ||
-          listed.contains(control.ref))
+          listed.contains(control.ref)) {
         continue;
+      }
       final state = control._read?.call() ?? const {};
       final key = fieldKey(state.keys);
       if (key == null) continue;
@@ -1525,8 +1545,9 @@ class ObservationRegistry {
     final names = ref.split('>').map((name) => name.trim()).toList();
     final name = names.removeLast();
     final place = names.join(' > ');
-    if (name.isEmpty || _agentWords(_foldAgentText(place)).trim().isEmpty)
+    if (name.isEmpty || _agentWords(_foldAgentText(place)).trim().isEmpty) {
       return null;
+    }
     return (name: name, place: place);
   }
 
@@ -1642,8 +1663,9 @@ class ObservationRegistry {
   /// took its place when opening another place mounted it again.
   ObservedControl? _holderOf(_Place place) {
     final holder = place.holder;
-    if (identical(_entries[holder.ref], holder))
+    if (identical(_entries[holder.ref], holder)) {
       return holder.hidden ? null : holder;
+    }
     final same = [
       for (final control in _entries.values)
         if (control._places != null &&
@@ -1698,8 +1720,9 @@ class ObservationRegistry {
       // The page can change while `allow` waits on a person.
       if (!allowed) return null;
       holder = _holderOf(place);
-      if (holder == null || closed(holder) == null || marked(holder))
+      if (holder == null || closed(holder) == null || marked(holder)) {
         return null;
+      }
     }
     final places = holder._places?.call();
     if (places == null) return null;
@@ -1871,8 +1894,10 @@ class ObservationRegistry {
     final sample = text.isEmpty && component == null;
     for (final noted in look.noted!) {
       final behind = noted.component;
-      if (component != null && behind.component != component || !named(behind))
+      if (component != null && behind.component != component ||
+          !named(behind)) {
         continue;
+      }
       if (noted.row case final row? when sample) {
         final seen = rows.putIfAbsent(behind.sections.join(' > '), () => {});
         if (!seen.contains(row) && seen.length == _sampled) {
@@ -1888,8 +1913,9 @@ class ObservationRegistry {
     for (final gone in _leftPage()) {
       if (read.contains(gone.ref) ||
           component != null && gone.component != component ||
-          !named(gone))
+          !named(gone)) {
         continue;
+      }
       found.add(gone);
     }
     return AgentQueryResult([
@@ -2173,11 +2199,12 @@ class ObservationRegistry {
     final timeout = confirmationTimeout;
     var waiting = timeout == null ? decision : decision.timeout(timeout);
     // The call's cancel ends a step waiting on a person.
-    if (_callCancel case final stop?)
+    if (_callCancel case final stop?) {
       waiting = Future.any([
         waiting,
         stop.then<bool>((_) => throw const _Cancelled()),
       ]);
+    }
     return waiting.then(
       answer,
       onError: (Object error) {
@@ -2245,8 +2272,9 @@ class ObservationRegistry {
         ? now.single
         : now;
     if (_empty(held) && _empty(asked)) return true;
-    if (held is Iterable || asked is Iterable || held is Map || asked is Map)
+    if (held is Iterable || asked is Iterable || held is Map || asked is Map) {
       return sameObservedValue(held, asked);
+    }
     if (held is num && asked is num) return held == asked;
     String text(Object? value) => switch (value) {
       Enum() => value.name,
@@ -2300,8 +2328,9 @@ class ObservationRegistry {
         ask != null &&
         open != null &&
         control._read?.call()['open'] == false) {
-      if (_looked[control] case final seen?)
+      if (_looked[control] case final seen?) {
         return (data.isNotEmpty ? data : seen, null);
+      }
       final refused = await ask();
       if (refused != null) return (const <AgentItem>[], refused);
       await withChangeSource(ChangeSource.agent, () => open([true]));
@@ -2322,8 +2351,9 @@ class ObservationRegistry {
       final shown = rendered();
       _looked[control] = shown;
       items = data.isNotEmpty ? data : shown;
-      if (control._mounted)
+      if (control._mounted) {
         await withChangeSource(ChangeSource.agent, () => open([false]));
+      }
       await (settle ?? _turn)();
     }
     return (items, null);
@@ -2407,8 +2437,9 @@ class ObservationRegistry {
       step = AgentStep(step.ref, action, step.arguments);
     }
     final asked = <String>{};
-    if (action == 'press' && control._currentButtons != null)
+    if (action == 'press' && control._currentButtons != null) {
       return _press(control, step, allow, asked);
+    }
     if (!control._methods.containsKey(action)) {
       final buttons = control._currentButtons;
       final pressable = !actions.contains('press') || buttons == null
@@ -2427,8 +2458,9 @@ class ObservationRegistry {
       _stepMessage = problem;
       return AgentStatus.invalidArgument;
     }
-    if (!identical(typed, step.arguments))
+    if (!identical(typed, step.arguments)) {
       step = AgentStep(step.ref, step.action, typed);
+    }
     if (step.action == 'setValue' && step.arguments.isNotEmpty) {
       final first = step.arguments.first;
       final rest = step.arguments.skip(1);
@@ -2585,15 +2617,17 @@ class ObservationRegistry {
             'open',
             'toggle',
           }.contains(action) ||
-          step.arguments.isEmpty)
+          step.arguments.isEmpty) {
         return null;
+      }
       final now = control._read?.call() ?? const <String, Object?>{};
       final holds = _chosenOf(now[heldKey]);
       final marked = _markedItems(control);
       for (final value in _chosenOf(step.arguments.first)) {
         final item = marked.where((item) => item.value == value).firstOrNull;
-        if (item != null && item.disabled && !holds.contains(value))
+        if (item != null && item.disabled && !holds.contains(value)) {
           return '"${item.label}" in $name is disabled now.';
+        }
       }
       return null;
     }
@@ -2618,8 +2652,9 @@ class ObservationRegistry {
     if (allow != null) {
       final live = _candidates(step.ref, step.action);
       if (live.length > 1) return AgentStatus.ambiguous;
-      if (!identical(live.singleOrNull, control))
+      if (!identical(live.singleOrNull, control)) {
         return AgentStatus.unavailable;
+      }
       if (blocked() case final message?) {
         _stepMessage = message;
         return AgentStatus.refused;
@@ -3195,8 +3230,9 @@ class ObservedControl {
       final scope = ObservationRegistry._scope(target);
       if (scope == null ||
           name == null ||
-          _foldAgentText(name) != _foldAgentText(scope.name))
+          _foldAgentText(name) != _foldAgentText(scope.name)) {
         return false;
+      }
       final around = _agentWords(_foldAgentText(_sections.join(' ')));
       return _agentWords(
         _foldAgentText(scope.place),
@@ -3283,8 +3319,9 @@ class ObservedControl {
     for (final item in rendered ?? _items?.call() ?? const <AgentItem>[]) {
       if (itemQuery.isNotEmpty &&
           !_foldAgentText(item.label).contains(itemQuery) &&
-          !_foldAgentText(item.value).contains(itemQuery))
+          !_foldAgentText(item.value).contains(itemQuery)) {
         continue;
+      }
       if (skipped < from) {
         skipped++;
       } else if (limit == null || page.length < limit) {
@@ -3294,8 +3331,9 @@ class ObservedControl {
       }
     }
     final total = page.length + more;
-    if (preview != null && total > preview)
+    if (preview != null && total > preview) {
       return (items: <AgentItem>[], more: total);
+    }
     return (items: page, more: more);
   }
 
@@ -3381,8 +3419,9 @@ class ObservedControl {
           (item) =>
               item.value == single &&
               foldText(item.label) == foldText(expected),
-        ))
+        )) {
           return AgentStatus.completed;
+        }
       }
       registry._stepMessage =
           '$name is ${ObservationRegistry._shown(value)}, not '
@@ -3454,8 +3493,9 @@ class ObservedControl {
           named.any(
             (name) => _foldAgentText(name) == _foldAgentText(item.label),
           );
-      if (hit && item.confirm != null && !confirms.contains(item.confirm))
+      if (hit && item.confirm != null && !confirms.contains(item.confirm)) {
         confirms.add(item.confirm!);
+      }
     }
     return confirms.isEmpty ? null : confirms.join('; ');
   }
@@ -3501,8 +3541,9 @@ class ObservedControl {
     final data = _items?.call().toList() ?? const <AgentItem>[];
     final choices = data.isNotEmpty ? data : rendered ?? looked;
     if (choices == null ||
-        choices.isEmpty && rendered == null && looked == null)
+        choices.isEmpty && rendered == null && looked == null) {
       return;
+    }
     final labels = choices.isEmpty
         ? 'none'
         : '${choices.take(20).map((item) => item.label).join(', ')}'
@@ -3516,8 +3557,9 @@ class ObservedControl {
         final folded = _foldAgentText(value);
         if (choices.any(
           (item) => item.value == value || _foldAgentText(item.label) == folded,
-        ))
+        )) {
           continue;
+        }
         registry._stepMessage =
             'No item "$value" in $name. Its items: $labels.';
         registry._guessed = true;
@@ -3529,8 +3571,9 @@ class ObservedControl {
       final folded = _foldAgentText(asked);
       if (choices.any(
         (item) => item.value == asked || _foldAgentText(item.label) == folded,
-      ))
+      )) {
         return;
+      }
       registry._stepMessage = 'No item "$asked" in $name. Its items: $labels.';
       registry._guessed = true;
     } else if (step.arguments.isEmpty && _places != null) {
@@ -3614,10 +3657,12 @@ class SdkHistory with ControllerNotifications {
     _stop = registry.observe(
       (event) {
         if (_restoring == (event.ref, event.key) &&
-            event.source == ChangeSource.agent)
+            event.source == ChangeSource.agent) {
           return;
-        if (_position < _entries.length)
+        }
+        if (_position < _entries.length) {
           _entries.removeRange(_position, _entries.length);
+        }
         final previous = _entries.lastOrNull;
         if (coalesce &&
             previous != null &&
@@ -3662,8 +3707,9 @@ class SdkHistory with ControllerNotifications {
   /// Stops at the first missing, redacted, changed or vetoed value.
   /// The cursor reflects exactly the successful steps.
   bool seek(int target) {
-    if (target < 0 || target > _entries.length)
+    if (target < 0 || target > _entries.length) {
       throw RangeError.range(target, 0, _entries.length);
+    }
     if (_disposed || _restoring != null) return false;
     while (_position != target) {
       final undo = target < _position;
@@ -3674,8 +3720,9 @@ class SdkHistory with ControllerNotifications {
             change,
             _valueAt(change, _position),
             _valueAt(change, next),
-          ))
+          )) {
         return false;
+      }
       _position = next;
       notifyListeners();
     }
@@ -3688,8 +3735,9 @@ class SdkHistory with ControllerNotifications {
       if (entry.ref == key.ref &&
           entry.key == key.key &&
           !entry.reverted &&
-          entry.source != omit)
+          entry.source != omit) {
         return entry.value;
+      }
     }
     return _entries
         .firstWhere((e) => e.ref == key.ref && e.key == key.key)
@@ -3702,8 +3750,9 @@ class SdkHistory with ControllerNotifications {
         control == null ||
         control.secret ||
         control.hidden ||
-        control._restore == null)
+        control._restore == null) {
       return false;
+    }
     final before = _position;
     _restoring = (change.ref, change.key);
     try {
@@ -3723,8 +3772,9 @@ class SdkHistory with ControllerNotifications {
   List<ObservedChange> undoSource(ChangeSource source) {
     final keys = <(String, String), ObservedChange>{};
     for (final event in _entries.take(_position)) {
-      if (!event.reverted && event.source == source)
+      if (!event.reverted && event.source == source) {
         keys[(event.ref, event.key)] = event;
+      }
     }
     if (_disposed || _restoring != null) return List.unmodifiable(keys.values);
     final failed = <ObservedChange>[];
@@ -3742,8 +3792,9 @@ class SdkHistory with ControllerNotifications {
         if (e.source == source &&
             e.ref == change.ref &&
             e.key == change.key &&
-            !e.reverted)
+            !e.reverted) {
           _entries[i] = e.asReverted();
+        }
       }
     }
     if (keys.length > failed.length) notifyListeners();
@@ -3772,11 +3823,13 @@ class SdkHistory with ControllerNotifications {
     if (allow == null) return undoSource(source);
     final keys = <(String, String), ObservedChange>{};
     for (final event in _entries.take(_position)) {
-      if (!event.reverted && event.source == source)
+      if (!event.reverted && event.source == source) {
         keys[(event.ref, event.key)] = event;
+      }
     }
-    if (_disposed || _restoring != null || _asking)
+    if (_disposed || _restoring != null || _asking) {
       return List.unmodifiable(keys.values);
+    }
     final failed = <ObservedChange>[];
     final upTo = _position;
     var restored = false;
@@ -3797,8 +3850,9 @@ class SdkHistory with ControllerNotifications {
           if (e.source == source &&
               e.ref == change.ref &&
               e.key == change.key &&
-              !e.reverted)
+              !e.reverted) {
             _entries[i] = e.asReverted();
+          }
         }
       }
     } finally {
@@ -3812,8 +3866,9 @@ class SdkHistory with ControllerNotifications {
   /// it couldn't restore. It stops at the first one, and at a person's edit
   /// while it asks, which takes the cursor to the end.
   Future<List<ObservedChange>> seekAsync(int target) async {
-    if (target < 0 || target > _entries.length)
+    if (target < 0 || target > _entries.length) {
       throw RangeError.range(target, 0, _entries.length);
+    }
     if (allow == null) {
       final from = _position;
       if (seek(target)) return const [];
@@ -3835,8 +3890,9 @@ class SdkHistory with ControllerNotifications {
           continue;
         }
         if (!await _allowed(change, value) ||
-            !_restore(change, expected, value))
+            !_restore(change, expected, value)) {
           return [change];
+        }
         // A person's edit while it asked starts a new end: the restore
         // stays as a revert of its entry, and the seek ends there.
         if (_position != at || _entries.length != length) {
@@ -4134,10 +4190,12 @@ class ValueObservationBinding<T> with ObservationPlacement {
 /// Describes a recorded edit without reading a value from its live control.
 String describeEntry(ObservedChange change) {
   String show(Object? value) {
-    if (value is List)
+    if (value is List) {
       return value.isEmpty ? 'none' : value.map(show).join(', ');
-    if (value is Map)
+    }
+    if (value is Map) {
       return '{${value.entries.map((e) => '${e.key}: ${show(e.value)}').join(', ')}}';
+    }
     if (value is double && value.isFinite && value.abs() < 1e14) {
       final rounded = (value * 100).round() / 100;
       return rounded == rounded.truncateToDouble()

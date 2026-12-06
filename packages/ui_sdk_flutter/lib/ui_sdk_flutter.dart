@@ -1,3 +1,10 @@
+/// Agent-first UI for Flutter.
+///
+/// Widgets built on the shared `ui_sdk_core` controllers. Wrap them in an
+/// [SdkObservationScope] so agents can discover controls, follow app-defined
+/// paths and invoke the same actions users do.
+library;
+
 export 'src/spans.dart' show SdkSpanBoard, SdkSpanHandle;
 export 'src/area.dart' show SdkArea;
 export 'src/swipe_actions.dart' show SdkSwipeRow;
@@ -132,8 +139,9 @@ class _TabsState extends State<SdkTabs> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       for (final value in nodes.keys.toList()) {
-        if (!widget.controller.values.contains(value))
+        if (!widget.controller.values.contains(value)) {
           nodes.remove(value)?.dispose();
+        }
       }
     });
   }
@@ -152,8 +160,9 @@ class _TabsState extends State<SdkTabs> {
       oldWidget.controller.removeListener(refresh);
       widget.controller.addListener(refresh);
     }
-    if (oldWidget.controller != widget.controller || !widget.followHover)
+    if (oldWidget.controller != widget.controller || !widget.followHover) {
       hovered = null;
+    }
   }
 
   @override
@@ -218,8 +227,9 @@ class _TabsState extends State<SdkTabs> {
         skipTraversal: tabs.focused != value,
         onFocusChange: (focused) {
           if (!mounted) return;
-          if (focused && identical(widget.controller, tabs))
+          if (focused && identical(widget.controller, tabs)) {
             tabs.didFocus(value);
+          }
           setState(() {});
         },
         onKeyEvent: (_, event) {
@@ -230,8 +240,9 @@ class _TabsState extends State<SdkTabs> {
             activate();
             return KeyEventResult.handled;
           }
-          if (HardwareKeyboard.instance.isAltPressed)
+          if (HardwareKeyboard.instance.isAltPressed) {
             return KeyEventResult.ignored;
+          }
           final name = {
             LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
             LogicalKeyboardKey.arrowRight: 'ArrowRight',
@@ -254,8 +265,9 @@ class _TabsState extends State<SdkTabs> {
           onTap: enabled ? activate : null,
           child: MouseRegion(
             onEnter: (_) {
-              if (widget.followHover && enabled)
+              if (widget.followHover && enabled) {
                 setState(() => hovered = value);
+              }
             },
             onExit: (_) {
               if (hovered == value) setState(() => hovered = null);

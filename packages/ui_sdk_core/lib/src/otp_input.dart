@@ -229,8 +229,9 @@ class OtpController with ControllerNotifications {
     if (!accepted) return false;
     if (next.length == length &&
         reason != OtpReason.reset &&
-        reason != OtpReason.restore)
+        reason != OtpReason.restore) {
       onCommit?.call(next, reason);
+    }
     return true;
   }
 
@@ -285,8 +286,9 @@ class OtpController with ControllerNotifications {
       folded.runes.map((r) {
         if (!_decimal.hasMatch(String.fromCharCode(r))) return r;
         var start = r;
-        while (start > 0 && _decimal.hasMatch(String.fromCharCode(start - 1)))
+        while (start > 0 && _decimal.hasMatch(String.fromCharCode(start - 1))) {
           start--;
+        }
         return 48 + (r - start) % 10;
       }),
     );

@@ -161,8 +161,9 @@ class PopupReturnPath {
         if (now != null &&
             now is! FocusScopeNode &&
             now != active &&
-            now.parent != null)
+            now.parent != null) {
           return;
+        }
         returnPopupFocus([chosen], path: this, strict: true);
       });
     });
@@ -198,8 +199,9 @@ class PopupReturnPath {
     if (!visited.add(this)) return;
     if (!_beforeFirst && anchor != null) yield anchor!;
     if (_before != null) yield _before!;
-    if (_parent case final parent?)
+    if (_parent case final parent?) {
       yield* parent.targets(exclude: exclude, strict: strict, seen: visited);
+    }
     if (_lastTarget != null) yield _lastTarget!;
     if (_beforeFirst && anchor != null) yield anchor!;
     yield* _neighbours(exclude: exclude, strict: strict);
@@ -209,8 +211,9 @@ class PopupReturnPath {
     if (trigger == null ||
         trigger is FocusScopeNode ||
         trigger.parent == null ||
-        anchor == trigger)
+        anchor == trigger) {
       return;
+    }
     if (anchor != null) {
       _before = trigger;
       _parent = _ownerOf(trigger);
@@ -244,8 +247,9 @@ class PopupReturnPath {
       if (branch == exclude || branch.context?.mounted != true) return;
       if (branch is! FocusScopeNode &&
           branch.canRequestFocus &&
-          !branch.skipTraversal)
+          !branch.skipTraversal) {
         yield branch;
+      }
       for (final child in branch.children) {
         yield* stops(child);
       }
@@ -311,8 +315,9 @@ class PopupTabFlow {
     if (scope == null ||
         scope.context == null ||
         !_isTab(event) ||
-        HardwareKeyboard.instance.isShiftPressed)
+        HardwareKeyboard.instance.isShiftPressed) {
       return false;
+    }
     final policy = FocusTraversalGroup.maybeOfNode(scope);
     final first = policy?.findFirstFocus(scope, ignoreCurrentFocus: true);
     if (first == null || first == scope) {
@@ -328,8 +333,9 @@ class PopupTabFlow {
     if (scope == null ||
         !_isTab(event) ||
         opener?.context == null ||
-        !opener!.canRequestFocus)
+        !opener!.canRequestFocus) {
       return false;
+    }
     final active = FocusManager.instance.primaryFocus;
     if (active == null || active.nearestScope != scope) return false;
     final policy = FocusTraversalGroup.maybeOfNode(scope);
@@ -383,6 +389,8 @@ bool popupPresentsAsSheet(
   );
 }
 
+/// Places a popup next to its anchor, flipping and shifting it to stay on
+/// screen.
 class PopupLayoutDelegate extends SingleChildLayoutDelegate {
   const PopupLayoutDelegate(
     this.anchor,
@@ -483,6 +491,7 @@ class PopupTapScope extends InheritedWidget {
   bool updateShouldNotify(PopupTapScope oldWidget) => group != oldWidget.group;
 }
 
+/// Lays out a popup surface and its arrow with a [PopupLayoutDelegate].
 class PopupSurfaceLayout extends StatelessWidget {
   const PopupSurfaceLayout({
     super.key,

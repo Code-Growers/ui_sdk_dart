@@ -52,8 +52,9 @@ bool _movesRects(web.HTMLElement node, web.HTMLElement parent) {
   for (web.HTMLElement? node = element; node != null;) {
     final parent = node.offsetParent;
     var dx = node.offsetLeft.toDouble(), dy = node.offsetTop.toDouble();
-    if (parent == null || !parent.isA<web.HTMLElement>())
+    if (parent == null || !parent.isA<web.HTMLElement>()) {
       return (x + dx, y + dy);
+    }
     final box = parent as web.HTMLElement;
     dx += box.clientLeft;
     dy += box.clientTop;

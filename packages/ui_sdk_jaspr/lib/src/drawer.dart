@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'pointer_position.dart';
@@ -117,8 +120,9 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
     if (!c.isOpen || !component.preventEdgeSwipe || !e.cancelable) return;
     final touch = e.touches.item(0);
     if (touch == null ||
-        (touch.clientX > 24 && touch.clientX < web.window.innerWidth - 24))
+        (touch.clientX > 24 && touch.clientX < web.window.innerWidth - 24)) {
       return;
+    }
     final host = web.document.getElementById(component.id);
     if (host?.contains(e.target as web.Node?) == true) e.preventDefault();
   }).toJS;
@@ -144,8 +148,9 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
       final target = captured, id = capturedPointer;
       captured = null;
       capturedPointer = null;
-      if (target != null && id != null && target.hasPointerCapture(id))
+      if (target != null && id != null && target.hasPointerCapture(id)) {
         target.releasePointerCapture(id);
+      }
       final handle = handleDrag;
       handleDrag = null;
       handle?.finish(time: source?.timeStamp ?? 0, cancelled: cancelled);
@@ -159,8 +164,9 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
         ? web.document.getElementById(component.id) as web.HTMLElement?
         : null;
     if (bodyDrag?.sheet == sheet &&
-        (sheet == null || bodyDrag?.controller == c))
+        (sheet == null || bodyDrag?.controller == c)) {
       return;
+    }
     final previous = bodyDrag;
     bodyDrag = null;
     previous?.dispose();
@@ -183,8 +189,9 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
     if (!mounted ||
         !kIsWeb ||
         !c.isOpen ||
-        !c.points.any((p) => p.unit == DrawerSnapUnit.content))
+        !c.points.any((p) => p.unit == DrawerSnapUnit.content)) {
       return;
+    }
     final frame = web.document.getElementById(
       scrollSnap ? '${component.id}-surface' : component.id,
     ) as web.HTMLElement?;
@@ -236,11 +243,14 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
       }
     }
     observer ??= web.ResizeObserver((() => measureBody()).toJS);
-    for (final old in observed.difference(parts)) observer!.unobserve(old);
+    for (final old in observed.difference(parts)) {
+      observer!.unobserve(old);
+    }
     for (final part in parts.difference(
       observed.whereType<web.HTMLElement>().toSet(),
-    ))
+    )) {
       observer!.observe(part);
+    }
     observed
       ..clear()
       ..addAll(parts);
@@ -430,8 +440,9 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
             final e = event as web.WheelEvent;
             if (!scrollSnap &&
                 !e.ctrlKey &&
-                c.expandFromScroll(c.vertical ? e.deltaY : e.deltaX))
+                c.expandFromScroll(c.vertical ? e.deltaY : e.deltaX)) {
               e.preventDefault();
+            }
           },
         },
         [
@@ -581,10 +592,11 @@ class _DrawerOutlet extends State<SdkDrawerOutlet> {
   void initState() {
     super.initState();
     if (rendersOnClient(context)) component.controller.addListener(changed);
-    if (kIsWeb)
+    if (kIsWeb) {
       context.binding.addPostFrameCallback(() {
         if (mounted) seek(component.controller.extent);
       });
+    }
   }
 
   @override
@@ -599,10 +611,11 @@ class _DrawerOutlet extends State<SdkDrawerOutlet> {
       stopFrame();
       animation?.cancel();
       animation = null;
-      if (kIsWeb)
+      if (kIsWeb) {
         context.binding.addPostFrameCallback(() {
           if (mounted) seek(component.controller.extent);
         });
+      }
     }
   }
 
@@ -642,11 +655,12 @@ class _ThemeColor {
       for (var i = 0; i < metas.length; i++) {
         final meta = metas.item(i)! as web.HTMLMetaElement;
         final color = SdkColor.parse(meta.content);
-        if (color != null)
+        if (color != null) {
           _originals[meta] = (
             meta.content,
             color.toGamut().convert(SdkColorSpace.srgb).coords,
           );
+        }
       }
     }
     _shades[this] = shade;
@@ -775,8 +789,9 @@ class _ScrollSheetState extends State<_ScrollSheet> {
       context.binding.addPostFrameCallback(() {
         if (!mounted) return;
         final host = key.currentNode;
-        if (host != null)
+        if (host != null) {
           supportsScrollEnd = hasDomProperty(host, 'onscrollend');
+        }
         if (!c.isOpen) {
           idle?.cancel();
           touching = moving = restMissed = false;
@@ -804,8 +819,9 @@ class _ScrollSheetState extends State<_ScrollSheet> {
         'scroll': (_) => scroll(),
         'scrollend': (_) => settle(),
         'click': (e) {
-          if (e.target == e.currentTarget && c.isModal)
+          if (e.target == e.currentTarget && c.isModal) {
             c.close(reason: PopupReason.outsidePress);
+          }
         },
       },
       [

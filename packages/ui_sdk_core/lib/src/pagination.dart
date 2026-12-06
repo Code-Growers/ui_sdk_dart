@@ -23,8 +23,9 @@ List<int?> paginationRange(
   final ends = math.max(0, boundaries);
   final side = math.max(0, siblings);
   final current = page.clamp(1, pageCount);
-  if (pageCount <= 2 * (ends + side) + 3)
+  if (pageCount <= 2 * (ends + side) + 3) {
     return [for (var i = 1; i <= pageCount; i++) i];
+  }
   final start = (current - side).clamp(
     ends + 2,
     pageCount - ends - 1 - 2 * side,

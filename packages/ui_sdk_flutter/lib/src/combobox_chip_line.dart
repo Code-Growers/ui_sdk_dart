@@ -165,8 +165,9 @@ class _ChipLine extends RenderBox
             offset: data.offset,
             position: position,
             hitTest: (result, point) => target.hitTest(result, position: point),
-          ))
+          )) {
         return true;
+      }
     }
     return false;
   }

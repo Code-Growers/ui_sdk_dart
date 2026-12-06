@@ -236,8 +236,9 @@ class DateTextFormat {
     if (startKey == endKey) return formatMonth(start, width);
     final a = _headingMonth(start, width, interval: true),
         b = _headingMonth(end, width, interval: true);
-    if (a == null || b == null)
+    if (a == null || b == null) {
       return '${formatMonth(start, width)} – ${formatMonth(end, width)}';
+    }
     final format = a.format;
     final interval =
         _intervals[a.era != b.era
@@ -264,8 +265,9 @@ class DateTextFormat {
               final name = part(
                 last ? interval.lastMonth : interval.firstMonth,
               );
-              if (name == '{m}' || name == '{mm}')
+              if (name == '{m}' || name == '{mm}') {
                 return _monthNumber(month.month, name == '{mm}' ? 'mm' : 'm');
+              }
               return name;
           }
         })
@@ -309,8 +311,9 @@ class DateTextFormat {
           return _name(rules.eras, eraIndex);
         default:
           final first = _name(rules.firstYears, eraIndex);
-          if (year == 1 && first.isNotEmpty)
+          if (year == 1 && first.isNotEmpty) {
             return _localizedDigits(first, _rules.zero.runes.first);
+          }
           return _formatNumber('$year');
       }
     });
@@ -323,8 +326,9 @@ class DateTextFormat {
 
   DateTime? parse(String text, {DateTime? referenceDate}) {
     var normalized = _digits(text.replaceAll(_directionMarks, '').trim());
-    if (_turkic)
+    if (_turkic) {
       normalized = normalized.replaceAll('I', 'ı').replaceAll('İ', 'i');
+    }
     // Dart VM and browser Unicode case tables can differ for newer scripts.
     final wordsBuffer = StringBuffer();
     for (final rune in normalized.runes) {
@@ -384,8 +388,9 @@ class DateTextFormat {
       final fields = Map.fromIterables(order.split(''), numbers);
       final m = month ?? int.tryParse(fields['M']!);
       final d = int.tryParse(fields['D'] ?? '');
-      if (d == null || m == null || m < 1 || m > 12 || d < 1 || d > 31)
+      if (d == null || m == null || m < 1 || m > 12 || d < 1 || d > 31) {
         return null;
+      }
       final yearText = fields['Y'];
       int y = reference;
       if (yearText != null) {
@@ -448,8 +453,9 @@ int firstDayOfWeek([String? locale]) {
   );
   if (tag == null) return 1;
   final override = _firstDayExtension.firstMatch(tag.toLanguageTag())?.group(1);
-  if (override != null && _weekdayCodes.contains(override))
+  if (override != null && _weekdayCodes.contains(override)) {
     return _weekdayCodes.indexOf(override);
+  }
   final region = tag.countryCode;
   if (region != null) return _regionWeekStarts[region] ?? 1;
   return _localeWeekStarts['${tag.languageCode}-${tag.scriptCode}'] ??
@@ -477,8 +483,9 @@ int? _wholeName(String text, String name, {bool beforeNumber = false}) {
     final after = end == text.length ? '' : text[end];
     if ((at == 0 || !_letter.hasMatch(text[at - 1])) &&
         !_letter.hasMatch(after) &&
-        (beforeNumber || !_unicodeNumber.hasMatch(after)))
+        (beforeNumber || !_unicodeNumber.hasMatch(after))) {
       return at;
+    }
   }
   return null;
 }
@@ -504,8 +511,9 @@ class _Lexicon {
     if (exact != null) return exact;
     for (var i = 1; i < token.length - 2; i++) {
       final value = months[token.substring(i)];
-      if (value != null && literals.contains(token.substring(0, i)))
+      if (value != null && literals.contains(token.substring(0, i))) {
         return value;
+      }
     }
     if (token.length < 3) return null;
     final matches = months.entries

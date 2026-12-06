@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'input_event.dart' show isKeyEvent;
 import 'scrollbar_press.dart';
 import 'client_render.dart';
@@ -152,8 +155,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     applyNative();
     final el = element;
     if (el != null) await waitForElementMotion(el);
-    if (mounted && transition == revision && c.isOpen)
+    if (mounted && transition == revision && c.isOpen) {
       component.onOpenChangeComplete?.call(true);
+    }
   }
 
   void closing(int revision) {
@@ -358,16 +362,18 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (_openDialogs.lastOrNull != this ||
         !DialogLayer.allowsInteraction(element) ||
         DialogLayer.isPersistent(target) ||
-        !c.outsideCloses(modal: component.trapFocus))
+        !c.outsideCloses(modal: component.trapFocus)) {
       return;
+    }
     if (target != null &&
         element?.contains(target) != true &&
         composedClosest(
               target,
               '[data-dialog-trigger]',
             )?.getAttribute('data-dialog-trigger') !=
-            component.id)
+            component.id) {
       InputSource.run(e, () => c.close(reason: PopupReason.outsidePress));
+    }
   }).toJS;
   void presentation() {
     sheet = !c.alert && component.presentation.resolvesToSheet;
@@ -423,13 +429,15 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     );
     if (c.isOpen) {
       if (!_openDialogs.contains(this)) {
-        if (_openDialogs.isEmpty)
+        if (_openDialogs.isEmpty) {
           web.window.addEventListener('keydown', dialogKey);
+        }
         _openDialogs.add(this);
       }
       final opening = !el.open;
-      if (opening)
+      if (opening) {
         opener = owningButton ?? web.document.activeElement as web.HTMLElement?;
+      }
       final primary = web.document.getElementById(
         '${component.id}-trigger',
       ) as web.HTMLElement?;
@@ -466,8 +474,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               open != this &&
               opensFrom(open.c) &&
               open.element?.contains(el) == false,
-        ))
+        )) {
           layer.showChild(el);
+        }
       }
       syncBack();
       if (!opening) return;
@@ -523,7 +532,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             component.modal ||
             c.alert ||
             web.document.activeElement == web.document.body ||
-            el.contains(web.document.activeElement))
+            el.contains(web.document.activeElement)) {
           PopupFocusOrigin.restore(
             chosen: chosen,
             resolveChosen: component.finalFocusTarget?.call,
@@ -533,6 +542,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             panel: el,
             fallback: primary,
           );
+        }
       });
       opener = null;
     }
@@ -621,8 +631,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     super.initState();
     if (rendersOnClient(context)) c.addListener(changed);
     if (kIsWeb) input.attach();
-    if (kIsWeb)
+    if (kIsWeb) {
       web.document.addEventListener('pointerdown', outsideNonmodal, true.toJS);
+    }
     if (kIsWeb && c.isOpen) {
       prepareOpening();
       presentation();
@@ -641,8 +652,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             old.trapFocus != component.trapFocus ||
             old.persistentElements != component.persistentElements ||
             old.resolvePersistentElements !=
-                component.resolvePersistentElements))
+                component.resolvePersistentElements)) {
       context.binding.addPostFrameCallback(applyNative);
+    }
     if (old.controller != c) {
       focusOrigin = null;
       old.controller.removeListener(changed);
@@ -678,12 +690,13 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     scrollLock.release();
     observation.dispose();
     if (kIsWeb) unregisterOpenDialog();
-    if (kIsWeb)
+    if (kIsWeb) {
       web.document.removeEventListener(
         'pointerdown',
         outsideNonmodal,
         true.toJS,
       );
+    }
     c.removeListener(changed);
     unmountPopupController(c);
     super.dispose();
@@ -817,8 +830,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             ? null
             : () {
                 final nodes = triggers();
-                if (nodes.length == 0 && component.trigger == null)
+                if (nodes.length == 0 && component.trigger == null) {
                   return c.open(payload: component.payload) != null;
+                }
                 dispatchAgentPopupOpen(agentTrigger(nodes));
                 return c.isOpen;
               },
@@ -849,8 +863,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                   dismissSheetDrag(
                     (e as web.PointerEvent).viewportY - start,
                     element!.offsetHeight.toDouble(),
-                  ))
+                  )) {
                 InputSource.run(e, () => c.close(reason: PopupReason.swipe));
+              }
             },
             'pointercancel': (_) => drag = null,
           },
@@ -990,8 +1005,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                 if (!c.close(
                   value: value.isNotEmpty && value is R ? value as R : null,
                   reason: PopupReason.closePress,
-                ))
+                )) {
                   applyNative();
+                }
               }
             },
           },
@@ -1070,14 +1086,16 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
         event.repeat ||
         event.defaultPrevented ||
         el.matches(':disabled') ||
-        el.closest('[inert],[hidden]') != null)
+        el.closest('[inert],[hidden]') != null) {
       return;
+    }
     final layer = web.document.activeElement?.closest(':modal');
     if (layer != null && layer.id != w.dialogId && !layer.contains(el)) return;
     final press = shortcutPress(event);
     if (press.inInput && !press.control && !press.alt && !press.meta ||
-        !matchesShortcut(press, keys, apple: appleShortcuts))
+        !matchesShortcut(press, keys, apple: appleShortcuts)) {
       return;
+    }
     event.preventDefault();
     InputSource.run(
       event,
@@ -1092,8 +1110,9 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
   void initState() {
     super.initState();
     detachTrigger = component.controller.registerTrigger(triggerKey);
-    if (kIsWeb && component.shortcut != null)
+    if (kIsWeb && component.shortcut != null) {
       web.document.addEventListener('keydown', key);
+    }
   }
 
   @override
@@ -1104,10 +1123,12 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
       detachTrigger = component.controller.registerTrigger(triggerKey);
     }
     if (!kIsWeb) return;
-    if (old.shortcut == null && component.shortcut != null)
+    if (old.shortcut == null && component.shortcut != null) {
       web.document.addEventListener('keydown', key);
-    if (old.shortcut != null && component.shortcut == null)
+    }
+    if (old.shortcut != null && component.shortcut == null) {
       web.document.removeEventListener('keydown', key);
+    }
   }
 
   @override
@@ -1146,19 +1167,21 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
           },
           events: {
             agentOpenPopupEvent: (event) => handleAgentPopupOpen(event, () {
-              if (!w.disabled)
+              if (!w.disabled) {
                 w.controller.openFrom(
                   triggerKey,
                   payload: w.payload,
                   reason: PopupReason.imperative,
                 );
+              }
             }),
             'click': (event) {
-              if (!w.disabled)
+              if (!w.disabled) {
                 InputSource.run(
                   event,
                   () => w.controller.pressFrom(triggerKey, payload: w.payload),
                 );
+              }
             },
           },
           [
@@ -1197,8 +1220,9 @@ class _ConfirmScope extends InheritedComponent {
 
 Future<bool> sdkConfirm(BuildContext context, ConfirmOptions options) {
   final scope = context.dependOnInheritedComponentOfExactType<_ConfirmScope>();
-  if (scope == null)
+  if (scope == null) {
     throw StateError('Mount SdkConfirmHost above the requesting control.');
+  }
   return scope.queue(options);
 }
 

@@ -39,5 +39,7 @@ void setComponentValidity(web.HTMLInputElement el, String message) {
       el.setCustomValidity(held!.app);
     }
   }
-  for (final listener in _validityListeners.toList()) listener(el);
+  for (final listener in _validityListeners.toList()) {
+    listener(el);
+  }
 }

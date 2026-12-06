@@ -106,8 +106,9 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
     for (final key in c.order) {
       if (moving?.contains(key) == true) continue;
       final r = bounds(key);
-      if (r != null)
+      if (r != null) {
         yield (left: r.left, top: r.top, right: r.right, bottom: r.bottom);
+      }
     }
   }
 
@@ -120,8 +121,9 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
 
   void changed() {
     if (disposing) return;
-    if (focusWatch.key != null && c.draft?.key != focusWatch.key)
+    if (focusWatch.key != null && c.draft?.key != focusWatch.key) {
       focusWatch.stop();
+    }
     if (started && c.draft?.key != pressed) clearDrag();
     final event = c.message;
     if (event != null && !identical(event, heard)) {
@@ -164,8 +166,9 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
   }
 
   KeyEventResult keyDown(String key, FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent || !node.hasPrimaryFocus && c.draft == null)
+    if (event is KeyUpEvent || !node.hasPrimaryFocus && c.draft == null) {
       return KeyEventResult.ignored;
+    }
     final k = event.logicalKey;
     // The active drag recognizer handles Escape, including during pointer capture.
     if (started && k == LogicalKeyboardKey.escape) {
@@ -183,8 +186,9 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
       ChangeSource.keyboard,
       () => c.handleKey(key, name, rtl: rtl, columns: columns, input: input),
     )) {
-      if (c.draft case final draft? when !held && !draft.pointer)
+      if (c.draft case final draft? when !held && !draft.pointer) {
         watchFocus(draft.key);
+      }
       return KeyEventResult.handled;
     }
     if (!input.alt && !input.control && !input.meta) {
@@ -209,8 +213,9 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
   }
 
   bool start(String key, PointerDownEvent event) {
-    if (pressed != null || c.draft != null || c.disabled?.call(key) == true)
+    if (pressed != null || c.draft != null || c.disabled?.call(key) == true) {
       return false;
+    }
     final rect = bounds(key);
     if (rect == null) return false;
     pressed = key;
@@ -233,7 +238,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
           x: origin.dx,
           y: origin.dy,
         ));
-        if (widget.autoScroll)
+        if (widget.autoScroll) {
           scroll = SdkDragAutoScroller(
             context: context,
             inset: widget.scrollInset,
@@ -242,6 +247,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
                     as RenderIgnorePointer?,
             onScroll: (_) => place(key),
           );
+        }
       }
     }
     lastMove = event;
@@ -320,8 +326,9 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
             : 'Level ${position.depth + 1}, position ${position.position} of ${position.total}',
         translation: pressed == key ? translation : Offset.zero,
         onFocusChange: (v) {
-          if (v && mounted && !disposing && focused != key)
+          if (v && mounted && !disposing && focused != key) {
             setState(() => focused = key);
+          }
         },
         onKeyEvent: (node, event) => keyDown(key, node, event),
         start: (e) => start(key, e),

@@ -125,8 +125,10 @@ class TextFieldAdapter {
   void _readInput(web.Event event, bool user) {
     // An input event outside a composition means any composition is over,
     // even when the browser dropped its compositionend.
-    if (!(event.isA<web.InputEvent>() && (event as web.InputEvent).isComposing))
+    if (!(event.isA<web.InputEvent>() &&
+        (event as web.InputEvent).isComposing)) {
       _composing = false;
+    }
     if (_composing) return;
     final value = text;
     final diff = textDiff(_previous, value);

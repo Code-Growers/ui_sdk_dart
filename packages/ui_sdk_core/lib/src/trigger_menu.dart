@@ -175,17 +175,20 @@ TriggerMatch? findTriggerMatch(
       if (query.length > r.maxLength ||
           query.startsWith(_space) ||
           query.contains('\n') ||
-          query.contains('  '))
+          query.contains('  ')) {
         continue;
+      }
       if (query.contains(' ') && !r.allowSpaces && r.maxWords == null) continue;
       if (r.maxWords case final words?
-          when query.trimRight().split(' ').length > words)
+          when query.trimRight().split(' ').length > words) {
         continue;
+      }
       final pattern = r.pattern ?? _character;
       if (query.runes.any(
         (c) => c != 32 && !pattern.hasMatch(String.fromCharCode(c)),
-      ))
+      )) {
         continue;
+      }
       return TriggerMatch(
         r,
         base + i,
@@ -263,8 +266,9 @@ class TriggerMenuController with ControllerNotifications {
   }) : rules = List.unmodifiable(rules),
        _tokenEditor = editor,
        _ownerOpen = controlledOpen {
-    if ((editor == null) == (editorAdapter == null))
+    if ((editor == null) == (editorAdapter == null)) {
       throw ArgumentError('Provide a token editor or a text editor adapter.');
+    }
     if (editorAdapter case final adapter?) {
       _disconnectEditor = adapter.subscribe((event) {
         if (event == EditorChange.compositionStart) return;
@@ -413,8 +417,9 @@ class TriggerMenuController with ControllerNotifications {
     PopupOpenSignal? signal,
   }) {
     if (_disposed) return null;
-    if (signal?.cancelled == true)
+    if (signal?.cancelled == true) {
       return popupResultFuture(Future.value(reason));
+    }
     final char = trigger ?? rules.firstOrNull?.trigger;
     if (char == null || !rules.any((rule) => rule.trigger == char)) return null;
     if (match?.rule.trigger != char) {
@@ -426,8 +431,9 @@ class TriggerMenuController with ControllerNotifications {
       }
       final at = selection.end;
       final current = findTriggerMatch(_text, at, rules);
-      if (current?.rule.trigger != char && !_write(at, at, TokenText(char)))
+      if (current?.rule.trigger != char && !_write(at, at, TokenText(char))) {
         return null;
+      }
       reopen(reason: reason);
     }
     if (match?.rule.trigger != char) return null;
@@ -442,15 +448,17 @@ class TriggerMenuController with ControllerNotifications {
 
   /// Updates text and selection from a platform text field as one menu update.
   void editText(String text, int start, int end) {
-    if (!plainText || editorAdapter != null)
+    if (!plainText || editorAdapter != null) {
       throw StateError('A built-in plain text editor is required');
+    }
     _writing = true;
     try {
       if (editor.label != text &&
           !editor.replace(0, editor.length, [
             TokenText(text),
-          ], reason: TokenChangeReason.input))
+          ], reason: TokenChangeReason.input)) {
         return;
+      }
       editor.select(start, end);
     } finally {
       _writing = false;
@@ -487,8 +495,9 @@ class TriggerMenuController with ControllerNotifications {
       if (editorAdapter case final adapter?) {
         return adapter.replace(start, end, content, pending);
       }
-      if (content is InputToken && pending != null)
+      if (content is InputToken && pending != null) {
         return editor.replacePending(start, end, content, pending);
+      }
       return editor.replace(
         start,
         end,
@@ -683,8 +692,9 @@ class TriggerMenuController with ControllerNotifications {
     bool approved = false,
     bool allowOpen = true,
   }) {
-    if (_disposed || _writing || editorAdapter?.isComposing?.call() == true)
+    if (_disposed || _writing || editorAdapter?.isComposing?.call() == true) {
       return;
+    }
     final selection = editorSelection, text = _text;
     final caret = selection != null && selection.start == selection.end
         ? selection.end
@@ -697,8 +707,9 @@ class TriggerMenuController with ControllerNotifications {
         caret <= text.length &&
         text.startsWith(_prefix)) {
       final query = text.substring(_queryStart, caret);
-      if (!query.contains('\n') && !query.contains('\uFFFC'))
+      if (!query.contains('\n') && !query.contains('\uFFFC')) {
         next = TriggerMatch(_match!.rule, _match!.start, caret, query);
+      }
     }
     if (next == null) {
       _clearLevel();
@@ -719,18 +730,21 @@ class TriggerMenuController with ControllerNotifications {
     var m = !held && _closedAt == null ? next : null;
     final old = _match;
     if (!allowOpen && old == null) return;
-    if (!allowOpen && (old?.start != m?.start || old?.rule != m?.rule))
+    if (!allowOpen && (old?.start != m?.start || old?.rule != m?.rule)) {
       m = null;
+    }
     if (!force &&
         m?.start == old?.start &&
         m?.rule == old?.rule &&
-        m?.query == old?.query)
+        m?.query == old?.query) {
       return;
+    }
     if ((m != null) != (old != null) &&
         !approved &&
         !_requestOpen(m != null, reason) &&
-        (m != null || _ownerOpen == null))
+        (m != null || _ownerOpen == null)) {
       return;
+    }
     if (_ownerOpen == false) m = null;
     if (m == null && old == null) return;
     if ((m != null) != (old != null)) _visible = m != null;
@@ -826,8 +840,9 @@ class TriggerMenuController with ControllerNotifications {
     AsyncOptionsStatus status = AsyncOptionsStatus.idle,
     Object? failure,
   }) {
-    if (_disposed || !identical(match, request) || _loader(request) != null)
+    if (_disposed || !identical(match, request) || _loader(request) != null) {
       return false;
+    }
     _ownerSynced = true;
     _show(options);
     loading = status == AsyncOptionsStatus.loading;
@@ -843,8 +858,9 @@ class TriggerMenuController with ControllerNotifications {
       reopen(reason: TriggerMenuReason.imperative);
     } else {
       if (!_requestOpen(false, TriggerMenuReason.imperative) ||
-          _ownerOpen == true)
+          _ownerOpen == true) {
         return false;
+      }
       _clearLevel();
       final caret = editorSelection?.end;
       final current = caret == null
@@ -963,11 +979,14 @@ class TriggerMenuController with ControllerNotifications {
       final values = {..._arguments, if (value.isNotEmpty) arg.name: value};
       final command = _command!;
       final rest = command.arguments.skip(_argIndex + 1);
-      if (rest.isEmpty || (!tab && rest.every((a) => !a.required)))
+      if (rest.isEmpty || (!tab && rest.every((a) => !a.required))) {
         return _complete(command, m, values, tab);
+      }
       final label = chosen?.label ?? m.query.trim();
-      if (label.isNotEmpty && !_write(_queryStart, m.end, TokenText('$label ')))
+      if (label.isNotEmpty &&
+          !_write(_queryStart, m.end, TokenText('$label '))) {
         return false;
+      }
       _arguments = values;
       _argIndex++;
       _startQuery();
@@ -1027,8 +1046,9 @@ class TriggerMenuController with ControllerNotifications {
     } else {
       _dismissAt(m, editorSelection?.end);
       _refresh(force: true, reason: TriggerMenuReason.selection);
-      if (!tab && item is TriggerOption && item.after == TriggerAfter.submit)
+      if (!tab && item is TriggerOption && item.after == TriggerAfter.submit) {
         (onSubmit ?? editorAdapter?.submit)?.call();
+      }
     }
     return true;
   }

@@ -113,11 +113,12 @@ mixin FieldsetState<T extends StatefulComponent> on State<T> {
     _waitingForMount = !control.isConnected;
     if (_waitingForMount) {
       final doc = control.ownerDocument;
-      if (doc != null)
+      if (doc != null) {
         observer.observe(
           doc,
           web.MutationObserverInit(childList: true, subtree: true),
         );
+      }
     }
     final moves = web.MutationObserverInit(childList: true);
     final fieldsetChanges = web.MutationObserverInit(

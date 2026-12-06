@@ -44,8 +44,9 @@ class _CanvasState extends State<SdkCanvasViewport>
 
   CanvasRect bounds() {
     final box = surface.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize)
+    if (box == null || !box.hasSize) {
       return (left: 0, top: 0, right: 0, bottom: 0);
+    }
     return screenRect(box);
   }
 
@@ -178,8 +179,9 @@ class _CanvasState extends State<SdkCanvasViewport>
   void start(PointerDownEvent e) {
     if (e.kind == PointerDeviceKind.mouse &&
         e.buttons != kPrimaryButton &&
-        e.buttons != kMiddleMouseButton)
+        e.buttons != kMiddleMouseButton) {
       return;
+    }
     focus.requestFocus();
     gesture.down(e.pointer, point(e.position));
   }

@@ -15,6 +15,7 @@ import 'shortcuts.dart'
         dispatchEditorShortcut,
         dispatchShortcut;
 
+/// A searchable list of commands, as in a command palette.
 class SdkCommand extends StatefulWidget {
   const SdkCommand({
     super.key,
@@ -110,11 +111,12 @@ class _Command extends State<SdkCommand> {
   }
 
   void sync() {
-    if (editor.text != c.query)
+    if (editor.text != c.query) {
       editor.value = TextEditingValue(
         text: c.query,
         selection: TextSelection.collapsed(offset: c.query.length),
       );
+    }
     setState(() {});
   }
 
@@ -207,8 +209,9 @@ class _Command extends State<SdkCommand> {
             cursorColor: const Color(0xff222222),
             backgroundCursorColor: const Color(0xff888888),
             onSubmitted: (_) {
-              if (!composing)
+              if (!composing) {
                 withActivationSource(ChangeSource.keyboard, () => c.run());
+              }
             },
           ),
         ),

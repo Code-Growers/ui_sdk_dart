@@ -108,18 +108,20 @@ class CompactNumberFormat implements PlatformNumberFormat {
     num value, {
     bool approximate = false,
   }) {
-    if (!value.isFinite)
+    if (!value.isFinite) {
       return (
         parts: _ordinary(value, [symbols.special(value)], approximate),
         prefixSpace: false,
       );
+    }
     final (digits, pattern) = _quantity(value);
     final number = digitParts(digits);
-    if (pattern == '{0}')
+    if (pattern == '{0}') {
       return (
         parts: _ordinary(value, number, approximate),
         prefixSpace: currency?.hasAutomaticPrefixSpace(value) ?? false,
       );
+    }
     final variants = pattern.split(';');
     final template = value.isNegative || approximate
         ? (variants.length == 1 ? '-${variants.first}' : variants.last)
@@ -147,8 +149,10 @@ class CompactNumberFormat implements PlatformNumberFormat {
           final symbol = currency!.symbol;
           final before = template.substring(0, token.start).endsWith('{0}');
           final after = template.startsWith('{0}', token.end);
-          if (before && _currencySpace(number.last.value, symbol, before: true))
+          if (before &&
+              _currencySpace(number.last.value, symbol, before: true)) {
             add((type: 'literal', value: ' '));
+          }
           add((type: 'currency', value: symbol));
           if (after &&
               _currencySpace(number.first.value, symbol, before: false)) {
@@ -156,8 +160,9 @@ class CompactNumberFormat implements PlatformNumberFormat {
             prefixSpace = true;
           }
         case '-':
-          if (approximate)
+          if (approximate) {
             add((type: 'approximatelySign', value: symbols.range.$2));
+          }
           if (!approximate || value.isNegative) _minus.forEach(add);
         default:
           add((type: 'literal', value: token[0]!));

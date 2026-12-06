@@ -36,7 +36,9 @@ void Function() watchTextWrites(
   final listeners = _listeners[field] ??= {};
   if (listeners.isEmpty) {
     _restores[field] = _intercept(field, () {
-      for (final notify in listeners.toList()) notify();
+      for (final notify in listeners.toList()) {
+        notify();
+      }
     });
   }
   listeners.add(listener);

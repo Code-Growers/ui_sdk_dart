@@ -62,8 +62,9 @@ class PopupAnchorWatch {
   }
 
   web.DOMRect? _renderedRect(web.Element element) {
-    if (element.getClientRects().length != 0)
+    if (element.getClientRects().length != 0) {
       return element.getBoundingClientRect();
+    }
     if (web.window.getComputedStyle(element).display != 'contents') return null;
     final range = web.document.createRange()..selectNodeContents(element);
     return range.getClientRects().length == 0

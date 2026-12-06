@@ -22,8 +22,9 @@ class Virtualizer with ControllerNotifications {
     this.scrollMargin = 0,
     this.onEnd,
   }) {
-    if (overscan < 0 || endThreshold < 0 || !scrollMargin.isFinite)
+    if (overscan < 0 || endThreshold < 0 || !scrollMargin.isFinite) {
       throw ArgumentError('Invalid virtual window');
+    }
     replaceKeys(keys);
   }
   final double Function(int index) estimate;
@@ -63,8 +64,9 @@ class Virtualizer with ControllerNotifications {
   void replaceKeys(Iterable<String> keys) {
     final next = List<String>.unmodifiable(keys);
     final indexes = {for (final (i, key) in next.indexed) key: i};
-    if (indexes.length != next.length)
+    if (indexes.length != next.length) {
       throw ArgumentError('Virtual row keys must be unique.');
+    }
     final starts = _layout(next);
     _keys = next;
     _indexByKey = indexes;
@@ -79,8 +81,9 @@ class Virtualizer with ControllerNotifications {
     final starts = <double>[0];
     for (var i = 0; i < keys.length; i++) {
       final extent = _measured[keys[i]] ?? estimate(i);
-      if (!extent.isFinite || extent <= 0)
+      if (!extent.isFinite || extent <= 0) {
         throw ArgumentError.value(extent, 'row extent');
+      }
       starts.add(starts.last + extent);
     }
     return starts;
@@ -95,8 +98,9 @@ class Virtualizer with ControllerNotifications {
       if (index == null ||
           !size.isFinite ||
           size <= 0 ||
-          size == _measured[entry.key])
+          size == _measured[entry.key]) {
         continue;
+      }
       _measured[entry.key] = size;
       final delta = size - (_starts[index + 1] - _starts[index]);
       if (delta == 0) continue;
@@ -126,8 +130,9 @@ class Virtualizer with ControllerNotifications {
   }
 
   void setViewport({required double offset, required double extent}) {
-    if (!offset.isFinite || !extent.isFinite || extent < 0)
+    if (!offset.isFinite || !extent.isFinite || extent < 0) {
       throw ArgumentError('Invalid viewport');
+    }
     if (_offset == offset && _viewport == extent) return;
     _offset = offset;
     _viewport = extent;

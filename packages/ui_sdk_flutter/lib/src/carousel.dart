@@ -9,6 +9,8 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'control.dart';
 
+/// A row of slides that scrolls one page at a time, with previous and next
+/// controls.
 class SdkCarousel extends StatefulWidget {
   const SdkCarousel({
     super.key,
@@ -61,8 +63,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       final viewportBox = viewportContext.findRenderObject();
       if (viewportBox is! RenderBox ||
           !viewportBox.hasSize ||
-          !viewportBox.attached)
+          !viewportBox.attached) {
         return;
+      }
       final extent = c.vertical
           ? viewportBox.size.height
           : viewportBox.size.width;
@@ -76,8 +79,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       for (final entry in slideFocus.entries) {
         final node = entry.value;
         final context = node.context;
-        if (context == null || !context.mounted || node.parent == null)
+        if (context == null || !context.mounted || node.parent == null) {
           continue;
+        }
         final box = context.findRenderObject();
         if (box is! RenderBox || !box.attached || !box.hasSize) continue;
         final start = box.localToGlobal(Offset.zero, ancestor: viewportBox);
@@ -85,8 +89,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
           c.vertical ? start.dy : start.dx,
           c.vertical ? box.size.height : box.size.width,
           extent,
-        ))
+        )) {
           visible.add(entry.key);
+        }
         if (node.hasFocus) focused = entry.key;
       }
       if (!setEquals(visible, inView) || focused != focusedSlide) {
@@ -105,8 +110,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   int? loopFrame;
   bool writingLoop = false, nativeSettlement = false;
   void cancelLoopFrame() {
-    if (loopFrame case final id?)
+    if (loopFrame case final id?) {
       WidgetsBinding.instance.cancelFrameCallbackWithId(id);
+    }
     loopFrame = null;
   }
 
@@ -116,8 +122,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   bool caughtSpring = false, draggedSpring = false, userDragged = false;
 
   void startTouch(PointerDownEvent event) {
-    if (event.kind != PointerDeviceKind.touch || !touches.add(event.pointer))
+    if (event.kind != PointerDeviceKind.touch || !touches.add(event.pointer)) {
       return;
+    }
     if (spring.moving) {
       caughtSpring = true;
       cancelLoopFrame();
@@ -171,8 +178,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     if (!mounted ||
         !c.variableSize ||
         !scroll.hasClients ||
-        !scroll.position.hasContentDimensions)
+        !scroll.position.hasContentDimensions) {
       return;
+    }
     final geometry = <CarouselSlideBox>[];
     double start = 0;
     for (var ordinal = 0; ordinal < c.visibleSlideCount; ordinal++) {
@@ -210,8 +218,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
         c.pause(CarouselPause.drag, true);
       }
     }
-    if (n is ScrollUpdateNotification && n.dragDetails != null)
+    if (n is ScrollUpdateNotification && n.dragDetails != null) {
       userDragged = true;
+    }
     if (n is ScrollEndNotification && !spring.moving && !caughtSpring) {
       final owner = c, revision = pageRevision;
       final interrupted = draggedSpring;
@@ -257,8 +266,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
           if (c.rotatesMeasuredTrack) {
             final rotation = pageRevision;
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted || pageRevision != rotation || c.page != target)
+              if (!mounted || pageRevision != rotation || c.page != target) {
                 return;
+              }
               position(rotated);
               c.onPageChangeComplete?.call(target);
             });
@@ -277,11 +287,14 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
         keyboard.isAltPressed ||
         keyboard.isControlPressed ||
         keyboard.isMetaPressed ||
-        keyboard.isShiftPressed)
+        keyboard.isShiftPressed) {
       return KeyEventResult.ignored;
+    }
     final primary = FocusManager.instance.primaryFocus;
-    if (primary?.context?.findAncestorWidgetOfExactType<EditableText>() != null)
+    if (primary?.context?.findAncestorWidgetOfExactType<EditableText>() !=
+        null) {
       return KeyEventResult.ignored;
+    }
     final next = c.viewportKeyTarget(
       event.logicalKey.keyLabel.replaceAll(' ', ''),
       rtl: Directionality.of(context) == TextDirection.rtl,
@@ -316,8 +329,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || pendingFocus != i) return;
         pendingFocus = null;
-        if (viewportFocus.hasPrimaryFocus && node.context != null)
+        if (viewportFocus.hasPrimaryFocus && node.context != null) {
           node.requestFocus();
+        }
       });
     }
     final inactive = inView != null && !inView!.contains(i) && !node.hasFocus;
@@ -336,8 +350,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
           onTap: inactive
               ? () {
                   final page = c.pageOfSlide(i);
-                  if (page != null)
+                  if (page != null) {
                     c.go(page, reason: CarouselReason.itemPress);
+                  }
                 }
               : null,
           child: IgnorePointer(
@@ -520,8 +535,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   }
 
   void position([double? restored]) {
-    if (!mounted || !track.hasClients || !track.position.hasContentDimensions)
+    if (!mounted || !track.hasClients || !track.position.hasContentDimensions) {
       return;
+    }
     final offset = restored ?? targetOffset(track.position);
     if ((offset - track.offset).abs() > .01) track.jumpTo(offset);
   }
@@ -542,8 +558,11 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
   }
 
   Future<void> movePage(int revision) async {
-    if (c.disabled || !track.hasClients || !track.position.hasContentDimensions)
+    if (c.disabled ||
+        !track.hasClients ||
+        !track.position.hasContentDimensions) {
       return;
+    }
     final extent = track.position.viewportDimension;
     final loop = loopMotion;
     final from = loop?.fromViewport(track.offset, extent) ?? track.offset;
@@ -569,8 +588,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
           if (!mounted ||
               revision != pageRevision ||
               !spring.moving ||
-              !track.hasClients)
+              !track.hasClients) {
             return;
+          }
           final size = track.position.viewportDimension;
           if (size != extent) {
             movePage(revision);
@@ -599,8 +619,9 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       if (!mounted || revision != pageRevision || !spring.moving) return;
       spring.stop();
       if (!track.hasClients ||
-          (track.offset - targetOffset(track.position)).abs() >= 1)
+          (track.offset - targetOffset(track.position)).abs() >= 1) {
         return;
+      }
     }
     c.onPageChangeComplete?.call(c.page);
   }
@@ -626,10 +647,11 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       lastPage = c.page;
       visibleCount = c.visibleSlideCount;
       final revision = pageRevision;
-      if (!c.disabled)
+      if (!c.disabled) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && revision == pageRevision) position();
         });
+      }
       return;
     }
     if (c.disabled) return;
@@ -654,18 +676,20 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
       }
       visibleCount = c.visibleSlideCount;
       lastPage = c.page;
-      if (!freeScroll)
+      if (!freeScroll) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && revision == pageRevision) {
             if (changedPage) {
               movePage(revision);
             } else {
               position();
-              if (interrupted && c.pageCount > 0)
+              if (interrupted && c.pageCount > 0) {
                 c.onPageChangeComplete?.call(c.page);
+              }
             }
           }
         });
+      }
     }
   }
 
@@ -679,8 +703,12 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     c.removeListener(update);
     c.detach();
     viewportFocus.dispose();
-    for (final node in slideFocus.values) node.dispose();
-    for (final node in indicators.values) node.dispose();
+    for (final node in slideFocus.values) {
+      node.dispose();
+    }
+    for (final node in indicators.values) {
+      node.dispose();
+    }
     pages.dispose();
     scroll.dispose();
     super.dispose();
@@ -738,31 +766,35 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
     );
 
     slideKeys.removeWhere((key, _) => key >= c.slideCount);
-    if (c.disabled)
+    if (c.disabled) {
       return Column(
         children: [
           for (var i = 0; i < c.visibleSlideCount; i++)
             content(c.slideAtVisibleIndex(i)),
         ],
       );
+    }
     queueVisibility();
     return Semantics(
       container: true,
       label: widget.label,
       child: MouseRegion(
         onEnter: (event) {
-          if (event.kind == PointerDeviceKind.mouse)
+          if (event.kind == PointerDeviceKind.mouse) {
             c.pause(CarouselPause.hover, true);
+          }
         },
         onExit: (event) {
-          if (event.kind == PointerDeviceKind.mouse)
+          if (event.kind == PointerDeviceKind.mouse) {
             c.pause(CarouselPause.hover, false);
+          }
         },
         child: Focus(
           canRequestFocus: false,
           onFocusChange: (focus) {
-            if (focus && keyboardFocus)
+            if (focus && keyboardFocus) {
               c.setPlaying(false, reason: CarouselReason.focus);
+            }
           },
           child: Column(
             mainAxisSize: MainAxisSize.min,

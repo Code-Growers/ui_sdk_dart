@@ -118,8 +118,9 @@ class _TokenEditor extends State<SdkTokenInput>
   int spanLength(web.Node node) {
     if (node.nodeType == 3) return node.textContent?.length ?? 0;
     if (node.nodeType == 1 &&
-        (node as web.Element).hasAttribute('data-token-id'))
+        (node as web.Element).hasAttribute('data-token-id')) {
       return 1;
+    }
     int length = 0;
     for (
       var child = node.firstChild;
@@ -144,8 +145,9 @@ class _TokenEditor extends State<SdkTokenInput>
     final r = s.getRangeAt(0), el = editor;
     if (el == null ||
         !el.contains(r.startContainer) ||
-        !el.contains(r.endContainer))
+        !el.contains(r.endContainer)) {
       return;
+    }
     c.select(
       offset(r.startContainer, r.startOffset),
       offset(r.endContainer, r.endOffset),
@@ -225,14 +227,16 @@ class _TokenEditor extends State<SdkTokenInput>
     setState(() => revision++);
     if (c.replace(0, c.length, parts, reason: TokenChangeReason.input) &&
         start != null &&
-        end != null)
+        end != null) {
       c.select(start, end);
-    if (focused)
+    }
+    if (focused) {
       context.binding.addPostFrameCallback(() {
         if (!mounted) return;
         (editor as web.HTMLElement?)?.focus();
         restore();
       });
+    }
   }
 
   void before(web.Event event) {
@@ -289,8 +293,9 @@ class _TokenEditor extends State<SdkTokenInput>
       final transfer = c.clipboard();
       data.setData('text/plain', transfer.plain);
       data.setData('text/html', transfer.html);
-      if (e.type == 'cut' && editable)
+      if (e.type == 'cut' && editable) {
         c.insert([], reason: TokenChangeReason.cut);
+      }
     }
   }
 
@@ -357,8 +362,9 @@ class _TokenEditor extends State<SdkTokenInput>
                     apple: appleShortcuts,
                   )) {
                 e.preventDefault();
-                if (!component.required || c.value.isNotEmpty)
+                if (!component.required || c.value.isNotEmpty) {
                   component.onSubmit!();
+                }
                 return;
               }
               if (editable &&

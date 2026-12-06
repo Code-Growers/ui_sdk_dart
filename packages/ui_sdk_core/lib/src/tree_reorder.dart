@@ -146,11 +146,12 @@ _Anchor? _anchor(
 
   for (var i = at - 1; i >= 0 && shown[i].depth >= depth; i--) {
     final found = sibling(shown[i]);
-    if (found >= 0)
+    if (found >= 0) {
       return (
         before: rest.elementAtOrNull(subtreeEnd(rest, found))?.key,
         depth: rest[found].depth,
       );
+    }
   }
   for (var i = at + 1; i < shown.length && shown[i].depth >= depth; i++) {
     final found = sibling(shown[i]);
@@ -200,9 +201,10 @@ class TreeReorderController extends SortableController<TreeReorderMessage> {
         (n) => n + 1,
         ifAbsent: () => 1,
       );
-      if (parent != null)
+      if (parent != null) {
         expanded[parent] =
             expanded[parent] == true || visible?.call(row.key) != false;
+      }
       path.add(row.key);
     }
     return {
@@ -239,10 +241,11 @@ class TreeReorderController extends SortableController<TreeReorderMessage> {
     final keys = <String>{};
     var previous = -1;
     for (final r in copy) {
-      if (!keys.add(r.key) || r.depth < 0 || r.depth > previous + 1)
+      if (!keys.add(r.key) || r.depth < 0 || r.depth > previous + 1) {
         throw ArgumentError(
           'Invalid outline row "${r.key}" at depth ${r.depth}.',
         );
+      }
       previous = r.depth;
     }
     return copy;
@@ -427,8 +430,9 @@ class TreeReorderController extends SortableController<TreeReorderMessage> {
   bool move(String key, String? before, int depth) {
     final next = _place(value, key, before, depth, maxDepth?.call());
     if (identical(value, next) ||
-        !_commit(next, key, ReorderReason.imperative, const ActionInput()))
+        !_commit(next, key, ReorderReason.imperative, const ActionInput())) {
       return false;
+    }
     _say(ReorderEvent.drop, key, next);
     return true;
   }

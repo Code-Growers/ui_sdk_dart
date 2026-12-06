@@ -13,8 +13,9 @@ class WaterfallSpan {
     this.duration, {
     Iterable<WaterfallSpan> children = const [],
   }) : children = List.unmodifiable(children) {
-    if (!start.isFinite || !duration.isFinite || !(start + duration).isFinite)
+    if (!start.isFinite || !duration.isFinite || !(start + duration).isFinite) {
       throw ArgumentError('Span times must be finite.');
+    }
   }
   final String value, label;
   final double start, duration;
@@ -109,8 +110,9 @@ class WaterfallController with ControllerNotifications {
     List<TreeItem> index(List<WaterfallSpan> nodes, String? parent, int level) {
       final result = <TreeItem>[];
       for (final (i, span) in nodes.indexed) {
-        if (span.value.isEmpty || rows.containsKey(span.value))
+        if (span.value.isEmpty || rows.containsKey(span.value)) {
           throw ArgumentError('Span values must be unique and nonempty.');
+        }
         rows[span.value] = (
           span: span,
           parent: parent,
@@ -146,8 +148,9 @@ class WaterfallController with ControllerNotifications {
   WaterfallRange get range => _override ?? _natural;
   void setRange(WaterfallRange? next) {
     if (next != null &&
-        (!next.start.isFinite || !next.end.isFinite || next.end < next.start))
+        (!next.start.isFinite || !next.end.isFinite || next.end < next.start)) {
       throw ArgumentError.value(next);
+    }
     if (_override == next) return;
     _override = next;
     notifyListeners();
@@ -197,8 +200,9 @@ class WaterfallController with ControllerNotifications {
       items: _tree.observationItems,
       dataPreviewLimit: agentDataPreviewLimit,
       normalizeValue: (input) {
-        if (input == null || input is String && _tree.containsItem(input))
+        if (input == null || input is String && _tree.containsItem(input)) {
           return input;
+        }
         if (input is String) {
           final match = AgentItem.resolve(_tree.observationItems(), input);
           if (match != null) return match.value;
@@ -384,10 +388,11 @@ class WaterfallController with ControllerNotifications {
         end = range.end,
         span = end - start,
         scale = math.max(start.abs(), end.abs());
-    if (span <= 0 || maxTicks < 1)
+    if (span <= 0 || maxTicks < 1) {
       return [
         (time: start, label: timeLabel(start, scale: scale), position: 0),
       ];
+    }
     final rough = span / (maxTicks + 1),
         power = math.pow(10, (math.log(rough) / math.ln10).floor()).toDouble();
     final step =
@@ -404,12 +409,13 @@ class WaterfallController with ControllerNotifications {
         position: percent(time),
       ));
     }
-    if (result.isEmpty && first <= end)
+    if (result.isEmpty && first <= end) {
       result.add((
         time: first,
         label: timeLabel(first, scale: scale, step: step),
         position: percent(first),
       ));
+    }
     return result;
   }
 }

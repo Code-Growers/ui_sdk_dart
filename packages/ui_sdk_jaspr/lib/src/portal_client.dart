@@ -56,8 +56,9 @@ class _PortalState extends State<SdkPortal> {
   @override
   void initState() {
     super.initState();
-    if (component.container != null)
+    if (component.container != null) {
       context.binding.addPostFrameCallback(watch);
+    }
   }
 
   @override
@@ -77,8 +78,11 @@ class _PortalState extends State<SdkPortal> {
   web.HTMLElement? focusedChild() {
     final active = web.document.activeElement;
     final element = contentKey.currentContext;
-    if (active == null || !active.isA<web.HTMLElement>() || element is! Element)
+    if (active == null ||
+        !active.isA<web.HTMLElement>() ||
+        element is! Element) {
       return null;
+    }
     final root = element.slot.target?.renderObject;
     if (root is! DomRenderObject) return null;
     final first = root is DomRenderFragment ? root.firstChildNode : root.node;

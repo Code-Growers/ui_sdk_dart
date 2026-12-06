@@ -59,8 +59,9 @@ class DialogBack {
       }
       // The SDK handles Escape and this watcher handles system Back. A second
       // native close request could bypass a controller's veto.
-      if (!panel.hasAttribute('closedby'))
+      if (!panel.hasAttribute('closedby')) {
         panel.setAttribute('closedby', 'none');
+      }
       _watcher = watcher;
       watcher.addEventListener(
         'close',

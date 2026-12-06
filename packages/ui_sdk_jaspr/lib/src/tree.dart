@@ -81,8 +81,10 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
     final root = observationRoot.currentNode;
     if (root == null) return;
     if (change.focusOnly &&
-        (!appleShortcuts || activeElementInTree(root)?.id != id(change.value)))
+        (!appleShortcuts ||
+            activeElementInTree(root)?.id != id(change.value))) {
       return;
+    }
     final label = labelForSearch(change.value);
     final event = TreeAnnouncement(change.type, change.value, label);
     final formatter = component.announcement;
@@ -121,8 +123,9 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
 
   void focus() {
     final active = c.active, root = observationRoot.currentNode;
-    if (active != null && root != null)
+    if (active != null && root != null) {
       (elementInTree(root, id(active)) as web.HTMLElement?)?.focus();
+    }
   }
 
   late int lastFocusRequest;
@@ -135,8 +138,12 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
     if (lastFocusRequest != c.focusRequest) {
       lastFocusRequest = c.focusRequest;
       context.binding.addPostFrameCallback(() {
-        if (!mounted || controller != c || active == null || c.active != active)
+        if (!mounted ||
+            controller != c ||
+            active == null ||
+            c.active != active) {
           return;
+        }
         final row = elementInTree(root, id(active)) as web.HTMLElement?;
         row?.focus(web.FocusOptions(preventScroll: true));
         row?.scrollIntoView(web.ScrollIntoViewOptions(block: 'nearest'));
@@ -148,15 +155,17 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
         active == null ||
         element.id == id(active) ||
         element.getAttribute('role') != 'treeitem' ||
-        element.closest('[role=tree]') != root)
+        element.closest('[role=tree]') != root) {
       return;
+    }
     context.binding.addPostFrameCallback(() {
       if (!mounted) return;
       final now = activeElementInTree(root);
       if (now == element ||
           !element.isConnected &&
-              (now == null || now == root.ownerDocument?.body))
+              (now == null || now == root.ownerDocument?.body)) {
         focus();
+      }
     });
   }
 
@@ -164,8 +173,9 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
   void initState() {
     super.initState();
     if (kIsWeb) input.attach();
-    if (kIsWeb && component.rowBuilder != null)
+    if (kIsWeb && component.rowBuilder != null) {
       context.binding.addPostFrameCallback(bindLabelLinks);
+    }
     if (component.viewportExtent != null) window = TreeWindow(c);
     lastFocusRequest = c.focusRequest;
     if (rendersOnClient(context)) c.addListener(syncActiveFocus);
@@ -175,8 +185,9 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
   @override
   void didUpdateComponent(SdkTree old) {
     super.didUpdateComponent(old);
-    if (kIsWeb && (old.rowBuilder == null) != (component.rowBuilder == null))
+    if (kIsWeb && (old.rowBuilder == null) != (component.rowBuilder == null)) {
       context.binding.addPostFrameCallback(bindLabelLinks);
+    }
     if (old.controller != c ||
         (old.viewportExtent == null) != (component.viewportExtent == null)) {
       window?.dispose();
@@ -270,8 +281,9 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
             if (origin.closest('[role=treeitem]') != root ||
                 origin != root &&
                     origin.isA<web.HTMLElement>() &&
-                    isTypingTarget(origin as web.HTMLElement))
+                    isTypingTarget(origin as web.HTMLElement)) {
               return;
+            }
           }
           if (k.key == 'Enter' &&
               !k.altKey &&
@@ -324,8 +336,9 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
               final target = e.target;
               if (target != null &&
                   target.isA<web.Element>() &&
-                  (target as web.Element).closest('[role=treeitem]') != row)
+                  (target as web.Element).closest('[role=treeitem]') != row) {
                 return;
+              }
               final active = activeElementInTree(row);
               final editing =
                   active != null &&
@@ -339,8 +352,9 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
               if (disabled) {
                 if (target != null &&
                     target.isA<web.Element>() &&
-                    (target as web.Element).closest(labelLink) != null)
+                    (target as web.Element).closest(labelLink) != null) {
                   e.preventDefault();
+                }
                 if (c.focusableWhenDisabled) {
                   c.focus(v);
                   focusRow();
@@ -451,8 +465,9 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
       if (value == null ||
           !c.containsItem(value) ||
           row.closest('[role=tree]') != root ||
-          !visibleObservationChoice(row))
+          !visibleObservationChoice(row)) {
         continue;
+      }
       var label = c.item(value).label;
       if (label.isEmpty || label == value) {
         final node =

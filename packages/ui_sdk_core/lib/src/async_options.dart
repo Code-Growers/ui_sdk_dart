@@ -29,8 +29,9 @@ class AsyncOptions<T> with ControllerNotifications {
     String query = '',
     bool immediate = false,
   }) : _query = query {
-    if (minLength < 0 || debounce.isNegative)
+    if (minLength < 0 || debounce.isNegative) {
       throw ArgumentError('Invalid search limits');
+    }
     if (immediate) unawaited(reload());
   }
 
@@ -69,8 +70,9 @@ class AsyncOptions<T> with ControllerNotifications {
   }
 
   void setQuery(String text, {bool composing = false}) {
-    if (composing || text == query && status == AsyncOptionsStatus.loading)
+    if (composing || text == query && status == AsyncOptionsStatus.loading) {
       return;
+    }
     _abort();
     _query = text;
     if (text.trim().length < minLength) {

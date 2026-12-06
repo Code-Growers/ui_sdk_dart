@@ -67,8 +67,9 @@ class _NumberState extends State<SdkNumberInput>
   void refresh() {
     if (kIsWeb) {
       final hidden = formInput.currentNode;
-      if (hidden != null && hidden.value != c.formValue)
+      if (hidden != null && hidden.value != c.formValue) {
         hidden.value = c.formValue;
+      }
       if (request != c.focusRequest) {
         request = c.focusRequest;
         el?.focus();
@@ -109,8 +110,9 @@ class _NumberState extends State<SdkNumberInput>
           e.defaultPrevented ||
           owner != c ||
           el != input ||
-          e.target != input.form)
+          e.target != input.form) {
         return;
+      }
       owner.reset();
       input.value = owner.text;
     });
@@ -293,8 +295,9 @@ class _NumberState extends State<SdkNumberInput>
               if (input == null ||
                   e.isComposing ||
                   e.data == null ||
-                  !e.inputType.startsWith('insert'))
+                  !e.inputType.startsWith('insert')) {
                 return;
+              }
               final next = input.value.replaceRange(
                 input.selectionStart ?? input.value.length,
                 input.selectionEnd ?? input.value.length,
@@ -326,10 +329,12 @@ class _NumberState extends State<SdkNumberInput>
               // A keydown with no key, like the one autofill sends, isn't a key.
               if (!isKeyEvent(event)) return;
               final e = event as web.KeyboardEvent;
-              if (e.metaKey || e.ctrlKey || composing || isComposingKey(e))
+              if (e.metaKey || e.ctrlKey || composing || isComposingKey(e)) {
                 return;
-              if (c.key(e.key, shift: e.shiftKey, alt: e.altKey))
+              }
+              if (c.key(e.key, shift: e.shiftKey, alt: e.altKey)) {
                 e.preventDefault();
+              }
             },
             'keyup': (_) => c.endInteraction(only: NumberInputReason.stepKey),
             'wheel': (event) {
@@ -339,8 +344,9 @@ class _NumberState extends State<SdkNumberInput>
                   web.document.activeElement != el ||
                   e.ctrlKey ||
                   e.deltaY == 0 ||
-                  e.deltaX.abs() > e.deltaY.abs())
+                  e.deltaX.abs() > e.deltaY.abs()) {
                 return;
+              }
               e.preventDefault();
               c.stepBy(
                 e.deltaY < 0 ? 1 : -1,
@@ -479,8 +485,9 @@ class _ScrubArea extends State<SdkNumberScrubArea> {
     try {
       await element.requestPointerLock().toDart;
       if ((!mounted || session != active) &&
-          web.document.pointerLockElement == element)
+          web.document.pointerLockElement == element) {
         web.document.exitPointerLock();
+      }
     } catch (_) {
       // Pointer capture continues when the browser declines pointer lock.
     }

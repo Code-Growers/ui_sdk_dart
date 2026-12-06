@@ -43,8 +43,9 @@ final class InputToken extends TokenInputSegment {
     }) {
       final id = part['id'], status = part['status'];
       if (id != null && id is! String ||
-          status != null && status != 'pending' && status != 'unresolved')
+          status != null && status != 'pending' && status != 'unresolved') {
         return null;
+      }
       return InputToken(
         type: type,
         value: value,
@@ -120,8 +121,9 @@ class TokenCodec {
     for (var i = 0; i < parts.length; i++) {
       final part = parts[i], last = i == parts.length - 1;
       out.write(part);
-      if (!last || beforeToken)
+      if (!last || beforeToken) {
         out.write('\\' * _slashes(part, part.length, 0));
+      }
       if (!last) out.write(r'\[@');
     }
     return out.toString();
@@ -380,10 +382,11 @@ class TokenInputController with ControllerNotifications {
     int at = 0;
     for (final s in _value) {
       final from = math.max(0, a - at), to = math.min(s.length, b - at);
-      if (from < to)
+      if (from < to) {
         result.add(
           s is InputToken ? s : TokenText(s.label.substring(from, to)),
         );
+      }
       at += s.length;
       if (at >= b) break;
     }
@@ -460,8 +463,9 @@ class TokenInputController with ControllerNotifications {
     if (spaceAfterToken &&
         insert.length == 1 &&
         insert.single is InputToken &&
-        !_whitespaceAt(to))
+        !_whitespaceAt(to)) {
       insert.add(const TokenText(' '));
+    }
     if (from == to && insert.every((s) => s.length == 0)) return false;
     final next = _normalize([
       ...slice(0, from),
@@ -628,8 +632,9 @@ class TokenInputController with ControllerNotifications {
     }
     if (parts.length == 1 &&
         parts.single is InputToken &&
-        (b == length || offsetText[b].trim().isNotEmpty))
+        (b == length || offsetText[b].trim().isNotEmpty)) {
       parts.add(const TokenText(' '));
+    }
     return replace(a, b, parts);
   }
 
@@ -810,8 +815,9 @@ class TokenInputController with ControllerNotifications {
             part.status == 'pending' &&
             part.type == pending.type &&
             part.value == pending.value &&
-            !before.any((previous) => identical(previous, part)))
+            !before.any((previous) => identical(previous, part))) {
           return part;
+        }
         at += part.length;
       }
       return null;
@@ -871,8 +877,9 @@ class TokenInputController with ControllerNotifications {
 
     void updateHistory() {
       for (final history in [_undo, _redo]) {
-        for (var i = 0; i < history.length; i++)
+        for (var i = 0; i < history.length; i++) {
           history[i] = rewrite(history[i]);
+        }
       }
     }
 

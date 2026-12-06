@@ -99,8 +99,9 @@ class PopupReturnPath {
     final parent = _parent;
     if (!_beforeFirst && anchor != null) yield anchor!;
     if (_before != null) yield _before!;
-    if (parent != null)
+    if (parent != null) {
       yield* parent.targets(panel: panel, strict: strict, seen: visited);
+    }
     if (_lastTarget != null) yield _lastTarget!;
     if (_beforeFirst && anchor != null) yield anchor!;
     yield* nearby(panel, strict: strict);
@@ -192,12 +193,14 @@ class PopupFocusOrigin {
     final active = deepFocusedElement(web.document.activeElement);
     if (active == null ||
         active == web.document.body ||
-        !active.isA<web.HTMLElement>())
+        !active.isA<web.HTMLElement>()) {
       return null;
+    }
     if (shortcut &&
         composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=
-            null)
+            null) {
       return null;
+    }
     final el = active as web.HTMLElement;
     return PopupFocusOrigin._(el, _selection(el));
   }
@@ -208,8 +211,9 @@ class PopupFocusOrigin {
     if (selection == null ||
         selection.rangeCount == 0 ||
         !el.contains(selection.anchorNode) ||
-        !el.contains(selection.focusNode))
+        !el.contains(selection.focusNode)) {
       return null;
+    }
     final range = selection.getRangeAt(0).cloneRange();
     return (
       range: range,
@@ -245,8 +249,9 @@ class PopupFocusOrigin {
         if (!tried.add(el) ||
             !el.isConnected ||
             el.matches(':disabled') ||
-            panel?.contains(el) == true)
+            panel?.contains(el) == true) {
           continue;
+        }
         // Preserve a selection the app set while the popup was open.
         final saved = el == origin?.element
             ? _selection(el) ?? origin?._caret
@@ -254,8 +259,9 @@ class PopupFocusOrigin {
         el.focus(web.FocusOptions(preventScroll: true));
         final doc = el.ownerDocument!;
         if (deepFocusedElement(doc.activeElement) != el &&
-            doc.activeElement != el)
+            doc.activeElement != el) {
           continue;
+        }
         if (saved != null &&
             el.contains(saved.range.startContainer) &&
             el.contains(saved.range.endContainer)) {

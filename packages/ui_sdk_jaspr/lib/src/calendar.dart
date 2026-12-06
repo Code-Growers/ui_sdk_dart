@@ -50,8 +50,9 @@ class SdkCalendar extends StatefulComponent {
             elementInTree(root, dayId(c.focused)) as web.HTMLElement?;
         if (target != null &&
             composedClosest(target, '[inert], [hidden]') == null &&
-            target.getClientRects().length > 0)
+            target.getClientRects().length > 0) {
           target.focus();
+        }
       });
     }
 

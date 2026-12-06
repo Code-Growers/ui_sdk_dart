@@ -75,8 +75,9 @@ class _TransferState extends State<SdkTransferBoard> {
 
   void changed() {
     if (disposing) return;
-    if (focusWatch.key != null && c.draft?.key != focusWatch.key)
+    if (focusWatch.key != null && c.draft?.key != focusWatch.key) {
       focusWatch.stop();
+    }
     if (started && c.draft?.key != pressed) clearDrag();
     final event = c.message;
     if (event != null && !identical(event, heard)) {
@@ -116,8 +117,9 @@ class _TransferState extends State<SdkTransferBoard> {
   }
 
   KeyEventResult keyDown(String key, FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent || !node.hasPrimaryFocus && c.draft == null)
+    if (event is KeyUpEvent || !node.hasPrimaryFocus && c.draft == null) {
       return KeyEventResult.ignored;
+    }
     final k = event.logicalKey;
     // The active drag recognizer handles Escape, including during pointer capture.
     if (started && k == LogicalKeyboardKey.escape) {
@@ -132,8 +134,9 @@ class _TransferState extends State<SdkTransferBoard> {
       ChangeSource.keyboard,
       () => c.handleKey(key, name, rtl: rtl, input: input),
     )) {
-      if (c.draft case final draft? when !held && !draft.pointer)
+      if (c.draft case final draft? when !held && !draft.pointer) {
         watchFocus(draft.key);
+      }
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -150,8 +153,9 @@ class _TransferState extends State<SdkTransferBoard> {
   }
 
   bool start(String key, PointerDownEvent event) {
-    if (pressed != null || c.draft != null || c.disabled?.call(key) == true)
+    if (pressed != null || c.draft != null || c.disabled?.call(key) == true) {
       return false;
+    }
     if (box(rows[key]?.boundary) == null) return false;
     pressed = key;
     dragOwner = c;
@@ -171,7 +175,7 @@ class _TransferState extends State<SdkTransferBoard> {
         x: origin.dx,
         y: origin.dy,
       ));
-      if (widget.autoScroll)
+      if (widget.autoScroll) {
         scroll = SdkDragAutoScroller(
           context: context,
           inset: widget.scrollInset,
@@ -180,6 +184,7 @@ class _TransferState extends State<SdkTransferBoard> {
                   as RenderIgnorePointer?,
           onScroll: (_) => place(key),
         );
+      }
     }
     lastMove = event;
     preview?.move(pointer.dx, pointer.dy);

@@ -38,8 +38,9 @@ class ListboxController with ControllerNotifications {
   }) : _options = List.unmodifiable(options),
        automatic = automatic ?? !multiple {
     final keys = this.options.map((o) => o.value).toSet();
-    if (keys.length != this.options.length || keys.contains(''))
+    if (keys.length != this.options.length || keys.contains('')) {
       throw ArgumentError('Expected unique nonempty option values.');
+    }
     _enabled = [
       for (final o in this.options)
         if (!o.disabled) o.value,
@@ -91,16 +92,18 @@ class ListboxController with ControllerNotifications {
   void replaceOptions(Iterable<SelectOption> next) {
     final items = List<SelectOption>.unmodifiable(next);
     final ids = items.map((o) => o.value).toSet();
-    if (ids.contains('') || ids.length != items.length)
+    if (ids.contains('') || ids.length != items.length) {
       throw ArgumentError('Expected unique nonempty option values.');
+    }
     _options = items;
     _enabled = [
       for (final o in items)
         if (!o.disabled) o.value,
     ];
     _value = _normalize(value.where(_enabled.contains));
-    if (!_enabled.contains(active))
+    if (!_enabled.contains(active)) {
       _focus(value.firstOrNull ?? _enabled.firstOrNull);
+    }
     if (!ids.contains(_anchor)) _anchor = null;
     _rangeBase = null;
     notifyListeners();
@@ -136,8 +139,9 @@ class ListboxController with ControllerNotifications {
 
   List<String> _normalize(Iterable<String> requested) {
     final keys = requested.toSet();
-    if (!keys.every(_enabled.contains) || !multiple && keys.length > 1)
+    if (!keys.every(_enabled.contains) || !multiple && keys.length > 1) {
       throw ArgumentError.value(keys, 'selection');
+    }
     return List.unmodifiable(
       preserveSelectionOrder ? keys : _enabled.where(keys.contains),
     );
@@ -178,8 +182,9 @@ class ListboxController with ControllerNotifications {
   bool restore(Iterable<String> keys) {
     final requested = keys.toSet();
     if (!requested.every(_enabled.contains) ||
-        !multiple && requested.length > 1)
+        !multiple && requested.length > 1) {
       return false;
+    }
     final next = _normalize(requested);
     if (matchesValue(next)) return false;
     final before = _value;

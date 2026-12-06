@@ -9,6 +9,7 @@ import 'controller_view.dart';
 import 'menu.dart';
 import 'shortcuts.dart' show appleShortcuts;
 
+/// A horizontal bar of menus, as at the top of a desktop app.
 class SdkMenubar extends StatefulWidget {
   const SdkMenubar({
     super.key,
@@ -73,8 +74,9 @@ class _Bar extends State<SdkMenubar> {
         if (pointer.crossing) point(event);
       },
       onExit: (event) {
-        if (event.kind != PointerDeviceKind.touch)
+        if (event.kind != PointerDeviceKind.touch) {
           pointer.leave(entry.id, (x: event.position.dx, y: event.position.dy));
+        }
       },
       child: child,
     );
@@ -94,11 +96,11 @@ class _Bar extends State<SdkMenubar> {
         : rtl
         ? LogicalKeyboardKey.arrowLeft
         : LogicalKeyboardKey.arrowRight;
-    if (k == prev || k == next)
+    if (k == prev || k == next) {
       c.move(k == prev ? -1 : 1);
-    else if (k == LogicalKeyboardKey.home || k == LogicalKeyboardKey.end)
+    } else if (k == LogicalKeyboardKey.home || k == LogicalKeyboardKey.end) {
       c.edge(k == LogicalKeyboardKey.end);
-    else {
+    } else {
       return KeyEventResult.ignored;
     }
     if (c.open == null) nodes[c.active]?.requestFocus();

@@ -37,8 +37,10 @@ part 'primitive_elements.dart';
 // so its children say.
 bool _shownOnPage(web.HTMLElement node) {
   if (!node.isConnected) return true;
-  if (composedClosest(node, '[aria-hidden=true], [data-ending-style]') != null)
+  if (composedClosest(node, '[aria-hidden=true], [data-ending-style]') !=
+      null) {
     return false;
+  }
   if (web.window.getComputedStyle(node).display == 'contents') {
     var children = false;
     for (
@@ -189,7 +191,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         );
         _bindRenderedRoot(slot: 'group');
       } else if (instance.api case PrimitiveContext<void, void> _
-          when instance.definition == fieldGroupPrimitive) {
+          when identical(instance.definition, fieldGroupPrimitive)) {
         _bindRenderedRoot(slot: 'group');
       } else if (instance.api case AvatarApi api) {
         _bindAvatar(api);
@@ -421,8 +423,9 @@ extension PrimitiveScopeLookup<O, S, A, P> on PrimitiveDefinition<O, S, A, P> {
         context
                 .dependOnInheritedComponentOfExactType<_SchemaScope>()
                 ?.mountPart !=
-            instance.mountPart)
+            instance.mountPart) {
       return null;
+    }
     return instance;
   }
 
@@ -499,8 +502,9 @@ class _PrimitivePartState extends State<SdkPrimitivePart> {
             : match == true || match == '' || match == 'true',
       ),
     );
-    if (slot == FieldOutsideSlot.error && !shown)
+    if (slot == FieldOutsideSlot.error && !shown) {
       return const Component.empty();
+    }
     final state = fieldOutsideState;
     return FieldOutsideScope(
       slot: slot,

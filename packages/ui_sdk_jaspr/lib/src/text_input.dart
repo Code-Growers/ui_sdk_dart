@@ -191,8 +191,9 @@ class _InputState extends State<SdkInput> {
     }
   }).toJS;
   late final hide = ((web.Event _) {
-    if (component.controller case final PasswordController c)
+    if (component.controller case final PasswordController c) {
       c.setVisible(false, reason: PasswordReason.pageHidden);
+    }
   }).toJS;
   @override
   void initState() {
@@ -308,8 +309,9 @@ class _InputState extends State<SdkInput> {
           if (key.key != 'Enter' ||
               key.defaultPrevented ||
               w.disabled ||
-              (w.onSubmitted == null && owner == null))
+              (w.onSubmitted == null && owner == null)) {
             return;
+          }
           final apple = RegExp('Mac|iPhone|iPad|iPod')
               .hasMatch(web.window.navigator.platform);
           if (!w.submitShortcut!.matches(
@@ -318,8 +320,9 @@ class _InputState extends State<SdkInput> {
             alt: key.altKey,
             // Safari ends a composition with isComposing false and key code 229.
             composing: isComposingKey(key),
-          ))
+          )) {
             return;
+          }
           key.preventDefault();
           if (w.onSubmitted case final submit?) {
             submit(c.value);
@@ -331,7 +334,7 @@ class _InputState extends State<SdkInput> {
       'input': edit,
       'compositionend': edit,
     };
-    if (w.multiline)
+    if (w.multiline) {
       return textarea(
         key: editorKey,
         id: w.id,
@@ -341,6 +344,7 @@ class _InputState extends State<SdkInput> {
         events: events,
         [.text(composingDraft ?? c.value)],
       );
+    }
     return input(
       key: editorKey,
       id: w.id,
@@ -588,8 +592,9 @@ class _InputGroupState extends State<_InputGroup>
               key.isComposing ||
               key.defaultPrevented ||
               key.target != editor ||
-              !canClear)
+              !canClear) {
             return;
+          }
           key.preventDefault();
           key.stopPropagation();
           clear();
@@ -606,8 +611,9 @@ class _InputGroupState extends State<_InputGroup>
                     'button,input,textarea,a,select,label,[tabindex],'
                     '[contenteditable]',
                   ) ==
-                  null)
+                  null) {
             editor?.focus();
+          }
         },
       },
       [

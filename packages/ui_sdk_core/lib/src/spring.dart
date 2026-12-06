@@ -60,8 +60,9 @@ class SpringMotion {
   Duration _settle() {
     for (var t = 0; t < 10000; t++) {
       if (_position(t.toDouble()).abs() <= .5 &&
-          _velocity(t.toDouble()).abs() <= .02)
+          _velocity(t.toDouble()).abs() <= .02) {
         return Duration(milliseconds: t);
+      }
     }
     return const Duration(seconds: 10);
   }

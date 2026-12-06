@@ -132,8 +132,9 @@ class DrawerController<P, R> extends DialogController<P, R> {
     super.onOpenChange,
     super.onDismissAttempt,
   }) : points = List.unmodifiable(points) {
-    if (points.isEmpty || points.any((p) => !p.value.isFinite || p.value < 0))
+    if (points.isEmpty || points.any((p) => !p.value.isFinite || p.value < 0)) {
       throw ArgumentError.value(points);
+    }
     _initial = initial ?? points.first;
     if (!points.contains(_initial)) throw ArgumentError.value(initial);
     _snap = _initial;
@@ -193,8 +194,9 @@ class DrawerController<P, R> extends DialogController<P, R> {
         !isOpen ||
         delta <= 0 ||
         dragging ||
-        snap == ordered.last)
+        snap == ordered.last) {
       return false;
+    }
     return step(1, reason: DrawerSnapReason.swipe);
   }
 
@@ -268,8 +270,9 @@ class DrawerController<P, R> extends DialogController<P, R> {
   void measure(double screen, double limit, {double rootFont = 16}) {
     if (screen <= 0 ||
         limit <= 0 ||
-        viewport == screen && content == limit && rem == rootFont)
+        viewport == screen && content == limit && rem == rootFont) {
       return;
+    }
     viewport = screen;
     content = limit;
     rem = rootFont;
@@ -319,10 +322,11 @@ class DrawerController<P, R> extends DialogController<P, R> {
                     ) ==
                     point.value,
         };
-        if (matches)
+        if (matches) {
           return (isOpen && point == snap) ||
               setSnap(point) && point == snap ||
               !isOpen && _nextOpeningSnap == point;
+        }
       }
       return false;
     },
@@ -333,8 +337,9 @@ class DrawerController<P, R> extends DialogController<P, R> {
     DrawerSnapReason reason = DrawerSnapReason.imperative,
   }) {
     if (!points.contains(point) ||
-        point == (isOpen || controlled ? _snap : _nextOpeningSnap))
+        point == (isOpen || controlled ? _snap : _nextOpeningSnap)) {
       return false;
+    }
     final e = ValueChange(point, reason);
     return _snapRequest.run(
       () {
@@ -363,11 +368,12 @@ class DrawerController<P, R> extends DialogController<P, R> {
   }
 
   bool key(String key, {bool rtl = false}) {
-    if (key == 'Home' || key == 'End')
+    if (key == 'Home' || key == 'End') {
       return setSnap(
         key == 'Home' ? ordered.first : ordered.last,
         reason: DrawerSnapReason.keyboard,
       );
+    }
     final larger = switch (physical(rtl)) {
       DrawerSide.bottom => 'ArrowUp',
       DrawerSide.top => 'ArrowDown',
@@ -376,8 +382,9 @@ class DrawerController<P, R> extends DialogController<P, R> {
     };
     if (vertical
         ? !['ArrowUp', 'ArrowDown'].contains(key)
-        : !['ArrowLeft', 'ArrowRight'].contains(key))
+        : !['ArrowLeft', 'ArrowRight'].contains(key)) {
       return false;
+    }
     return step(key == larger ? 1 : -1);
   }
 
@@ -529,11 +536,12 @@ class DrawerController<P, R> extends DialogController<P, R> {
             !dismissible &&
             physics.target(candidates, raw, fingerVelocity) == 0;
         if (refused) close(reason: PopupReason.swipe);
-        if (isOpen)
+        if (isOpen) {
           setSnap(
             snaps[refused ? 0 : math.max(0, target - 1)],
             reason: DrawerSnapReason.swipe,
           );
+        }
       }
     }
     // A swipe that dismissed it springs down to closed, as upstream's does,
@@ -592,8 +600,9 @@ class DrawerHandleDrag {
               (at - _origin).abs(),
               ((_owner.vertical ? x : y) - _cross).abs(),
             ) >=
-            _slop)
+            _slop) {
       _resume = false;
+    }
     var last = _last;
     if (last == null) {
       final along = at - _origin, across = (_owner.vertical ? x : y) - _cross;

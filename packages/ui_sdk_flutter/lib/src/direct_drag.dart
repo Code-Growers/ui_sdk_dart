@@ -108,14 +108,16 @@ class _DirectDrag extends OneSequenceGestureRecognizer
 
   @override
   void didChangeViewFocus(ViewFocusEvent event) {
-    if (event.viewId == _viewId && event.state == ViewFocusState.unfocused)
+    if (event.viewId == _viewId && event.state == ViewFocusState.unfocused) {
       _finish(cancelled: true, event: event);
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed)
+    if (state != AppLifecycleState.resumed) {
       _finish(cancelled: true, event: state);
+    }
   }
 
   // Bare canvas widgets can receive hardware input before any focus node is primary.
@@ -125,8 +127,9 @@ class _DirectDrag extends OneSequenceGestureRecognizer
     if (_pointer == null ||
         event.logicalKey != LogicalKeyboardKey.escape ||
         event is KeyUpEvent ||
-        escapeAfterThreshold && !_dragged)
+        escapeAfterThreshold && !_dragged) {
       return KeyEventResult.ignored;
+    }
     _finish(cancelled: true, event: event);
     return KeyEventResult.handled;
   }

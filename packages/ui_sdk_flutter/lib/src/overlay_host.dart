@@ -5,6 +5,8 @@ import 'controller_view.dart';
 import 'dialog.dart';
 import 'toast.dart';
 
+/// Hosts the toasts and confirmations an app opens from code with an
+/// [SdkOverlays] registry.
 class SdkOverlayHost extends StatefulWidget {
   const SdkOverlayHost({
     super.key,

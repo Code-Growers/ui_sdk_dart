@@ -128,8 +128,9 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
           event.defaultPrevented ||
           c != owner ||
           inputAt(0) != first ||
-          event.target != first.form)
+          event.target != first.form) {
         return;
+      }
       owner.reset();
       syncInputs();
     });
@@ -149,8 +150,9 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
     if (kIsWeb) context.binding.addPostFrameCallback(refreshEnvironment);
     if (old.controller != c || !editable) {
       final session = detachDrag();
-      if (old.controller == c)
+      if (old.controller == c) {
         session?.finish(scheduleCommit: scheduleMicrotask);
+      }
       keyStart = null;
       keyThumb = null;
     }
@@ -301,8 +303,9 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
               final before = c.values;
               if (interactive && el.valueAsNumber.isFinite) {
                 c.move(i, el.valueAsNumber, SliderReason.accessibilityAdjust);
-                if (!c.matches(before))
+                if (!c.matches(before)) {
                   c.commit(i, SliderReason.accessibilityAdjust);
+                }
               }
               el.value = c.valueAt(i).toString();
             },

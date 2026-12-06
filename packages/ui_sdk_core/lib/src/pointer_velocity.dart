@@ -80,8 +80,9 @@ class PointerVelocity {
     if (capacity == 0 ||
         !time.isFinite ||
         !position.isFinite ||
-        _count > 0 && time <= _times[_newest])
+        _count > 0 && time <= _times[_newest]) {
       return;
+    }
     while (_count > 0 &&
         (time - _times[_start] > horizon || _count == capacity)) {
       _start = (_start + 1) % capacity;

@@ -1,6 +1,7 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'controller_view.dart';
 import 'radio.dart';
 
@@ -84,7 +85,7 @@ class SdkRating extends StatelessComponent {
         );
       }
 
-      if (controller.readOnly)
+      if (controller.readOnly) {
         return div(
           id: id,
           attributes: {
@@ -105,6 +106,7 @@ class SdkRating extends StatelessComponent {
               ),
           ],
         );
+      }
       return div(
         events: {'pointerleave': (_) => controller.preview(null)},
         [
@@ -123,8 +125,7 @@ class SdkRating extends StatelessComponent {
             inputAttributes: starBuilder == null
                 ? const {}
                 : const {
-                    'style':
-                        'opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0',
+                    'style': 'opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0',
                   },
             layoutBuilder: starBuilder == null
                 ? null

@@ -4,8 +4,9 @@ import 'radio.dart';
 int _partsPerStar(double step) => (1 / step).clamp(1, 10000).round();
 
 List<double> ratingItemValues(int index, {double step = 1}) {
-  if (index < 1 || !step.isFinite || step <= 0)
+  if (index < 1 || !step.isFinite || step <= 0) {
     throw ArgumentError('Expected a positive star index and step.');
+  }
   final parts = _partsPerStar(step);
   return [
     for (var part = 1; part <= parts; part++)
@@ -35,14 +36,17 @@ class RatingController with ControllerNotifications {
     bool loop = false,
     void Function(ValueChange<double?, RadioReason>)? onChange,
   }) {
-    if (max < 1 || !step.isFinite || step <= 0)
+    if (max < 1 || !step.isFinite || step <= 0) {
       throw ArgumentError('Expected a positive maximum and step.');
+    }
     this.step = step;
     final scores = <double>[
       for (var i = 1; i <= max; i++) ...ratingItemValues(i, step: step),
     ];
-    if (initial != null && (!initial.isFinite || initial < 0 || initial > max))
+    if (initial != null &&
+        (!initial.isFinite || initial < 0 || initial > max)) {
       throw ArgumentError.value(initial, 'initial');
+    }
     _average = readOnly ? initial : null;
     radio = RadioController(
       scores,
@@ -67,8 +71,12 @@ class RatingController with ControllerNotifications {
   double? get value => readOnly ? _average : radio.value;
   double? get highlighted => _highlight;
   double? _requestedScore(Object input) {
-    if (input is! num || !input.isFinite || input < -1e-4 || input > max + 1e-4)
+    if (input is! num ||
+        !input.isFinite ||
+        input < -1e-4 ||
+        input > max + 1e-4) {
       return null;
+    }
     final parts = _partsPerStar(step);
     final score = double.parse(
       ((input * parts).round() / parts).toStringAsFixed(4),
@@ -77,6 +85,7 @@ class RatingController with ControllerNotifications {
         ? score
         : null;
   }
+
   double fill(int star) =>
       ((highlighted ?? value ?? 0) - (star - 1)).clamp(0, 1).toDouble();
   RatingItemState itemState(int index) => (
@@ -93,8 +102,9 @@ class RatingController with ControllerNotifications {
       radio.syncValue(next);
       return;
     }
-    if (next != null && (!next.isFinite || next < 0 || next > max))
+    if (next != null && (!next.isFinite || next < 0 || next > max)) {
       throw ArgumentError.value(next);
+    }
     if (next == _average) return;
     _average = next;
     notifyListeners();
@@ -105,8 +115,9 @@ class RatingController with ControllerNotifications {
     if (readOnly ||
         radio.disabled ||
         _highlight == value ||
-        value != null && !radio.items.contains(value))
+        value != null && !radio.items.contains(value)) {
       return;
+    }
     _highlight = value;
     notifyListeners();
   }

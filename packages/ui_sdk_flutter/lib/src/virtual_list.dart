@@ -1,7 +1,9 @@
 import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// A long list that builds only the rows on screen.
 class SdkVirtualList extends StatefulWidget {
   const SdkVirtualList({
     super.key,
@@ -41,8 +43,9 @@ class _VirtualListState extends State<SdkVirtualList> {
       request = c.scrollRequest;
       final target = c.offset;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && scroll.hasClients && scroll.offset != target)
+        if (mounted && scroll.hasClients && scroll.offset != target) {
           scroll.jumpTo(target.clamp(0, scroll.position.maxScrollExtent));
+        }
       });
     }
     setState(() {});
@@ -54,10 +57,11 @@ class _VirtualListState extends State<SdkVirtualList> {
     final sizes = <String, double>{};
     for (final entry in rows.entries) {
       final box = entry.value.currentContext?.findRenderObject() as RenderBox?;
-      if (box?.hasSize == true)
+      if (box?.hasSize == true) {
         sizes[entry.key] = widget.horizontal
             ? box!.size.width
             : box!.size.height;
+      }
     }
     c.measure(sizes);
   }
@@ -129,10 +133,11 @@ class _VirtualListState extends State<SdkVirtualList> {
                             canRequestFocus: false,
                             skipTraversal: true,
                             onFocusChange: (focus) {
-                              if (focus)
+                              if (focus) {
                                 c.focusKey(row.key);
-                              else if (c.focusedKey == row.key)
+                              } else if (c.focusedKey == row.key) {
                                 c.focusKey(null);
+                              }
                             },
                             child: IndexedSemantics(
                               index: row.index,

@@ -149,8 +149,9 @@ class _Toggle extends State<SdkToggle> {
           activate: (event) {
             if (roving) {
               final el = event.currentTarget as web.HTMLElement;
-              if (!el.matches(':focus'))
+              if (!el.matches(':focus')) {
                 el.focus(web.FocusOptions(preventScroll: true));
+              }
               // The focus event does not fire while the window is inactive.
               // The press still makes this toggle the toolbar's tab stop.
               if (toolbar != null) claimToolbarStop();

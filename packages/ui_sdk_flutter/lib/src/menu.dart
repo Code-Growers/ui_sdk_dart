@@ -23,6 +23,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// A menu of actions, checkbox items, radio items and submenus that opens from
+/// a trigger.
 class SdkMenu extends StatefulWidget {
   const SdkMenu({
     super.key,
@@ -175,8 +177,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     if (c.open && panel != null && shortcutLayerActive(panel)) return true;
     if (!widget.disabled &&
         trigger.canRequestFocus &&
-        _menuTriggerLayerActive(context, c, this))
+        _menuTriggerLayerActive(context, c, this)) {
       return true;
+    }
     return c.mountedTriggerAnchors().whereType<_MenuTriggerState>().any(
       (entry) => entry.resolve() != null && shortcutLayerActive(entry.context),
     );
@@ -223,8 +226,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
       payload: widget.payload,
       reason: MenuReason.contextTrigger,
       toggle: false,
-    ))
+    )) {
       setState(() {});
+    }
   }
 
   final returnPath = PopupReturnPath();
@@ -235,8 +239,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     if (wasOpen != c.open) {
       final version = ++revision, open = wasOpen = c.open;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && version == revision && c.open == open)
+        if (mounted && version == revision && c.open == open) {
           widget.onOpenChangeComplete?.call(open);
+        }
       });
     }
     final opening = c.open && !anchor.isOpen;
@@ -262,8 +267,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
         c.openingFocus != MenuFocus.none) {
       if (widget.keepMounted && opening) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && c.open && request == c.focusRevision)
+          if (mounted && c.open && request == c.focusRevision) {
             popupFocus.requestFocus();
+          }
         });
       } else {
         popupFocus.requestFocus();
@@ -307,8 +313,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
           if (!mounted ||
               c.open ||
               revision != version ||
-              order != PopupFocusOrder.current)
+              order != PopupFocusOrder.current) {
             return;
+          }
           FocusManager.instance.applyFocusChangesIfNeeded();
           if (ownerClose || canRestore()) restoreFocus();
         });
@@ -364,8 +371,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(SdkMenu old) {
     super.didUpdateWidget(old);
-    if (old.controller != c || old.triggerShortcut != widget.triggerShortcut)
+    if (old.controller != c || old.triggerShortcut != widget.triggerShortcut) {
       bindTriggerKey();
+    }
     if (old.controller != c) {
       detachView();
       detachView = c.attachView();
@@ -470,8 +478,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
               ? null
               : (details) =>
                     withActivationSource(activationSource(details.kind), () {
-                      if (c.address(depth, e.id))
+                      if (c.address(depth, e.id)) {
                         c.choose(e.id, activationInput(details));
+                      }
                     }),
           child: MetaData(
             metaData: _MenuHit(c, depth: depth, item: e.id),
@@ -521,11 +530,11 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final k = event.logicalKey,
         rtl = Directionality.of(context) == TextDirection.rtl;
-    if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp)
+    if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp) {
       c.move(k == LogicalKeyboardKey.arrowDown ? 1 : -1);
-    else if (k == LogicalKeyboardKey.home || k == LogicalKeyboardKey.end)
+    } else if (k == LogicalKeyboardKey.home || k == LogicalKeyboardKey.end) {
       c.edge(k == LogicalKeyboardKey.end);
-    else if (k == LogicalKeyboardKey.escape) {
+    } else if (k == LogicalKeyboardKey.escape) {
       if (!c.back()) c.setOpen(false, reason: MenuReason.escape);
     } else if (k ==
         (rtl ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowRight)) {
@@ -538,8 +547,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
         c.setOpen(false, reason: MenuReason.escape);
       }
     } else if (k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.space) {
-      if (k != LogicalKeyboardKey.space || !c.type(' '))
+      if (k != LogicalKeyboardKey.space || !c.type(' ')) {
         c.choose(null, activationInput(event));
+      }
     } else if (k == LogicalKeyboardKey.tab) {
       c.setOpen(false, reason: MenuReason.focusOut);
       return KeyEventResult.ignored;
@@ -549,8 +559,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
       if (keyboard.isControlPressed ||
           keyboard.isMetaPressed ||
           keyboard.isAltPressed ||
-          !c.type(text))
+          !c.type(text)) {
         return KeyEventResult.ignored;
+      }
     } else {
       return KeyEventResult.ignored;
     }
@@ -684,7 +695,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
                                           dragDistance,
                                           panel.height,
                                           velocity: d.primaryVelocity ?? 0,
-                                        ))
+                                        )) {
                                       withChangeSource(
                                         ChangeSource.touch,
                                         () => c.setOpen(
@@ -692,6 +703,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
                                           reason: MenuReason.swipe,
                                         ),
                                       );
+                                    }
                                   }
                                 : null,
                             child: MetaData(
@@ -761,8 +773,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
         );
       },
       primaryTrigger: () {
-        if (!mounted || widget.disabled || !trigger.canRequestFocus)
+        if (!mounted || widget.disabled || !trigger.canRequestFocus) {
           return null;
+        }
         contextPoint = null;
         return (key: this, payload: widget.payload);
       },
@@ -783,8 +796,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
           if (c.open) {
             closing = true;
             try {
-              if (!c.setOpen(false, reason: MenuReason.outside) || c.open)
+              if (!c.setOpen(false, reason: MenuReason.outside) || c.open) {
                 return;
+              }
             } finally {
               closing = false;
             }
@@ -885,8 +899,9 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
                                 keepHovered: widget.modalGroup != null,
                               ) &&
                               c.open &&
-                              c.active == null)
+                              c.active == null) {
                             popupFocus.requestFocus();
+                          }
                         },
                   child: widget.triggerChild ?? Text(widget.label),
                 ),
@@ -937,8 +952,9 @@ class _MenuPressTargetState extends State<_MenuPressTarget> {
   @override
   void didUpdateWidget(_MenuPressTarget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.enabled || oldWidget.controller != widget.controller)
+    if (!widget.enabled || oldWidget.controller != widget.controller) {
       press = null;
+    }
   }
 
   void release(PointerUpEvent event) {
@@ -971,8 +987,9 @@ class _MenuPressTargetState extends State<_MenuPressTarget> {
     onPointerDown: (event) {
       if (!widget.enabled ||
           event.buttons != kPrimaryButton ||
-          !_opensOnPress(event.kind))
+          !_opensOnPress(event.kind)) {
         return;
+      }
       pointer = event.pointer;
       press = widget.controller.pressTrigger(
         widget.trigger,
@@ -1096,7 +1113,7 @@ class _MenuLayout extends MultiChildLayoutDelegate {
                 as RenderBox?;
         final parent =
             panels[depth - 1]?.currentContext?.findRenderObject() as RenderBox?;
-        if (item != null && parent != null)
+        if (item != null && parent != null) {
           target =
               Offset(
                 previous.dx,
@@ -1104,6 +1121,7 @@ class _MenuLayout extends MultiChildLayoutDelegate {
                     item.localToGlobal(Offset.zero, ancestor: parent).dy,
               ) &
               Size(previousSize.width, 0);
+        }
       }
       final bounds = (
         x: target.left,
@@ -1151,6 +1169,7 @@ final _menuAnchors = Expando<MenuController>();
 MenuController _anchorFor(SdkMenuController controller) =>
     _menuAnchors[controller] ??= MenuController();
 
+/// The button that opens an [SdkMenu].
 class SdkMenuTrigger extends StatefulWidget {
   const SdkMenuTrigger({
     super.key,
@@ -1209,8 +1228,9 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
   void didUpdateWidget(SdkMenuTrigger oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller ||
-        oldWidget.shortcut != widget.shortcut)
+        oldWidget.shortcut != widget.shortcut) {
       bindKey();
+    }
     if (oldWidget.controller == widget.controller) return;
     unregister?.call();
     unregister = widget.controller.registerAgentTrigger(
@@ -1243,8 +1263,9 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
                 ![
                   LogicalKeyboardKey.arrowUp,
                   LogicalKeyboardKey.arrowDown,
-                ].contains(e.logicalKey))
+                ].contains(e.logicalKey)) {
               return KeyEventResult.ignored;
+            }
             c.triggerFrom(
               this,
               payload: widget.payload,
@@ -1271,8 +1292,9 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
                   ? null
                   : () {
                       if (currentChangeSource != ChangeSource.mouse &&
-                          currentChangeSource != ChangeSource.pen)
+                          currentChangeSource != ChangeSource.pen) {
                         c.triggerFrom(this, payload: widget.payload);
+                      }
                     },
               child: widget.label == null
                   ? widget.child

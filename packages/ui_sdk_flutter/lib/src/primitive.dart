@@ -31,8 +31,9 @@ class _WidgetObservationPosition implements ObservationPosition {
       final left = path[i], right = other.path[i];
       if (left == right) continue;
       final a = left.slot, b = right.slot;
-      if (a is IndexedSlot && b is IndexedSlot)
+      if (a is IndexedSlot && b is IndexedSlot) {
         return a.index.compareTo(b.index);
+      }
       // Widgets with named slots define their order by visiting their children.
       var order = 0;
       path[i - 1].visitChildElements((element) {
@@ -46,6 +47,8 @@ class _WidgetObservationPosition implements ObservationPosition {
   }
 }
 
+/// Makes the controls below it visible to agents through an
+/// [ObservationRegistry].
 class SdkObservationScope extends InheritedWidget {
   const SdkObservationScope({
     super.key,
@@ -478,8 +481,9 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       final child = element.widget;
       if (child is SdkPrimitive ||
           child is Offstage && child.offstage ||
-          observed && excludesObservedChoice(child))
+          observed && excludesObservedChoice(child)) {
         return;
+      }
       if (child is SdkPrimitivePart &&
           (slots?.contains(child.slot) ?? child.slot == slot) &&
           element is StatefulElement) {
@@ -515,8 +519,9 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         final child = element.widget;
         if (target != null ||
             child is SdkPrimitive ||
-            child is Offstage && child.offstage)
+            child is Offstage && child.offstage) {
           return;
+        }
         final node = Focus.maybeOf(element, createDependency: false);
         if (node != null && node != outside && node.canRequestFocus) {
           target = node;
@@ -578,7 +583,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
         instance.api is ButtonApi ||
         instance.api is FieldSetApi ||
         instance.api is InputGroupApi ||
-        instance.definition == fieldGroupPrimitive ||
+        identical(instance.definition, fieldGroupPrimitive) ||
         instance.api is ToggleApi) {
       instance.context.setFormDisabled(SdkFieldSet.disabledOf(context));
     }
@@ -1068,8 +1073,9 @@ extension PrimitiveScopeLookup<O, S, A, P> on PrimitiveDefinition<O, S, A, P> {
     if (instance == null || !identical(this, instance.definition)) return null;
     if (nearest &&
         context.dependOnInheritedWidgetOfExactType<_SchemaScope>()?.mountPart !=
-            instance.mountPart)
+            instance.mountPart) {
       return null;
+    }
     return instance;
   }
 
@@ -1144,8 +1150,9 @@ class _PrimitivePartState extends State<SdkPrimitivePart> {
   @override
   Widget build(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_SchemaScope>();
-    if (scope == null)
+    if (scope == null) {
       throw StateError('A primitive part requires an SdkPrimitive host.');
+    }
     if (owner != scope.mountPart || mountedPart?.slot != widget.slot) {
       mountedPart?.dispose();
       owner = scope.mountPart;

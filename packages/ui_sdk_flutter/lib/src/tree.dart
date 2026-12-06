@@ -17,6 +17,8 @@ import 'controller_view.dart';
 import 'control.dart'
     show activationInput, activationSource, withActivationSource;
 
+/// A hierarchical list with expandable branches, selection and keyboard
+/// navigation.
 class SdkTree extends StatefulWidget {
   const SdkTree({
     super.key,
@@ -70,8 +72,9 @@ class _TreeState extends State<SdkTree> {
     if (event.focusOnly &&
         (!appleShortcuts ||
             !focus.hasFocus ||
-            controller.active != event.value))
+            controller.active != event.value)) {
       return;
+    }
     final formatter = widget.announcement;
     final rendered = widget.rowBuilder == null
         ? event
@@ -98,8 +101,9 @@ class _TreeState extends State<SdkTree> {
       if (!mounted ||
           controller != source ||
           active != source.active ||
-          fieldsetDisabled)
+          fieldsetDisabled) {
         return;
+      }
       final row = rows[active]?.row.currentContext;
       if (row != null) {
         focus.requestFocus();
@@ -187,8 +191,9 @@ class _TreeState extends State<SdkTree> {
             elapsed: clock.elapsed,
             labelForSearch: widget.rowBuilder == null ? null : labelForSearch,
           ),
-        ))
+        )) {
       return KeyEventResult.ignored;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final context = rows[controller.active]?.row.currentContext;

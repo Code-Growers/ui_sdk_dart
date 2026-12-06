@@ -198,8 +198,9 @@ class SpansController<T> with ControllerNotifications {
     T? Function(T?)? updateData,
   }) {
     final span = _find(id);
-    if (span == null || start?.isFinite == false || end?.isFinite == false)
+    if (span == null || start?.isFinite == false || end?.isFinite == false) {
       return false;
+    }
     final base = TrackSpan<T>(
       id: id,
       track: track ?? span.track,
@@ -234,8 +235,9 @@ class SpansController<T> with ControllerNotifications {
     if (span == null ||
         _draft != null ||
         modified ||
-        disabled?.call(span) == true)
+        disabled?.call(span) == true) {
       return false;
+    }
     if (key == 'Delete' || key == 'Backspace') {
       _commit(span, SpanAction.delete, SpanReason.removePress, event);
       return true;
@@ -260,8 +262,9 @@ class SpansController<T> with ControllerNotifications {
       if (shift || key != after && key != before) return false;
       final index = tracks.indexOf(span.track);
       final destination = index + (key == after ? 1 : -1);
-      if (index < 0 || destination < 0 || destination >= tracks.length)
+      if (index < 0 || destination < 0 || destination >= tracks.length) {
         return false;
+      }
       next = span.copyWith(track: tracks[destination]);
     }
     if (next.track != span.track ||
@@ -325,8 +328,9 @@ class SpansController<T> with ControllerNotifications {
   void cancel() {
     if (_press == null && _draft == null) return;
     final current = _draft;
-    if (current != null && current.action != SpanAction.draw)
+    if (current != null && current.action != SpanAction.draw) {
       _message = SpanMessage(current.base, current.action, cancelled: true);
+    }
     _clear();
     notifyListeners();
   }
@@ -361,9 +365,9 @@ class SpanDrag<T> {
     Object? event,
   }) {
     if (!active) return false;
-    if (!dragging &&
-        !isDrag(point.x - origin.x, point.y - origin.y))
+    if (!dragging && !isDrag(point.x - origin.x, point.y - origin.y)) {
       return false;
+    }
     final c = _owner;
     c._draft = this;
     if (event != null) _lastMove = event;
@@ -441,13 +445,14 @@ class SpanDrag<T> {
     }
     var accepted = false;
     try {
-      if (next != null)
+      if (next != null) {
         accepted = c._commit(
           next,
           action,
           SpanReason.drag,
           wasDragging ? _lastMove ?? event : _down,
         );
+      }
       return accepted;
     } finally {
       if (identical(c._draft, this)) {

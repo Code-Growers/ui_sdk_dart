@@ -174,8 +174,9 @@ class CalendarController with ControllerNotifications {
         this.weekStartsOn < 0 ||
         this.weekStartsOn > 6 ||
         minDays < 1 ||
-        maxDays != null && maxDays! < minDays)
+        maxDays != null && maxDays! < minDays) {
       throw ArgumentError('Invalid calendar bounds.');
+    }
     _value = _normalize(initial);
     final preferred = _bound(_value.firstOrNull ?? this.today);
     _focused = _bound(
@@ -295,7 +296,7 @@ class CalendarController with ControllerNotifications {
       kind == CalendarChoice.month ? month.month : month.year;
   List<SelectOption> choices(CalendarChoice kind, {CalendarLabels? labels}) {
     final names = labels ?? this.labels;
-    if (kind == CalendarChoice.month)
+    if (kind == CalendarChoice.month) {
       return [
         for (var i = 1; i <= 12; i++)
           SelectOption(
@@ -306,6 +307,7 @@ class CalendarController with ControllerNotifications {
                 max != null && month.year == max!.year && i > max!.month,
           ),
       ];
+    }
     final from = min?.year ?? (month.year - 10).clamp(1, 9999);
     final to = max?.year ?? (month.year + 10).clamp(1, 9999);
     return [for (var y = from; y <= to; y++) SelectOption('$y', names.year(y))];
@@ -314,8 +316,9 @@ class CalendarController with ControllerNotifications {
   bool choosePeriod(CalendarChoice kind, int picked) {
     if (disabled ||
         picked < 1 ||
-        (kind == CalendarChoice.month ? picked > 12 : picked > 9999))
+        (kind == CalendarChoice.month ? picked > 12 : picked > 9999)) {
       return false;
+    }
     return setMonth(
       DateTime.utc(
         kind == CalendarChoice.month ? month.year : picked,
@@ -349,18 +352,21 @@ class CalendarController with ControllerNotifications {
     if (next.isEmpty) return true;
     if (mode == CalendarMode.single && next.length != 1 ||
         mode == CalendarMode.range &&
-            (next.length != 2 || next.last.isBefore(next.first)))
+            (next.length != 2 || next.last.isBefore(next.first))) {
       return false;
+    }
     for (final day in next) {
       if (min != null && day.isBefore(min!) ||
           max != null && day.isAfter(max!) ||
-          unavailable?.call(day) == true)
+          unavailable?.call(day) == true) {
         return false;
+      }
     }
     if (mode == CalendarMode.range) {
       final length = next.last.difference(next.first).inDays + 1;
-      if (length < minDays || maxDays != null && length > maxDays!)
+      if (length < minDays || maxDays != null && length > maxDays!) {
         return false;
+      }
       if (!allowUnavailable && unavailable != null) {
         for (
           var day = next.first;
@@ -443,8 +449,9 @@ class CalendarController with ControllerNotifications {
   ({DateTime start, DateTime end})? get shownRange {
     if (mode != CalendarMode.range) return null;
     final start = anchor;
-    if (start == null)
+    if (start == null) {
       return value.length == 2 ? (start: value.first, end: value.last) : null;
+    }
     final end = _previewEnd ?? start;
     return end.isBefore(start)
         ? (start: end, end: start)
@@ -555,8 +562,9 @@ class CalendarController with ControllerNotifications {
     final next = _boundMonth(date), previous = month, previousFocus = focused;
     if (next == previous || !_requestMonth(next, reason)) return false;
     if (focused == previousFocus) _settleFocus();
-    if (reason == CalendarNavigationReason.listNavigation)
+    if (reason == CalendarNavigationReason.listNavigation) {
       _updatePreview(focused);
+    }
     notifyListeners();
     return true;
   }
@@ -599,12 +607,14 @@ class CalendarController with ControllerNotifications {
     if (disabled || delta == 0) return false;
     if (delta > 0 &&
         max != null &&
-        !monthAt(months).isBefore(DateTime.utc(max!.year, max!.month + 1)))
+        !monthAt(months).isBefore(DateTime.utc(max!.year, max!.month + 1))) {
       return false;
+    }
     if (delta < 0 &&
         min != null &&
-        !month.isAfter(DateTime.utc(min!.year, min!.month)))
+        !month.isAfter(DateTime.utc(min!.year, min!.month))) {
       return false;
+    }
     return true;
   }
 
@@ -662,8 +672,9 @@ class CalendarController with ControllerNotifications {
     if (mode != CalendarMode.range ||
         day == _anchor ||
         day != null && (readOnly || !isAvailable(day)) ||
-        !_allowsAnchor(day, reason))
+        !_allowsAnchor(day, reason)) {
       return false;
+    }
     _anchor = day;
     _previewEnd = null;
     notifyListeners();
@@ -687,8 +698,9 @@ class CalendarController with ControllerNotifications {
               reason == CalendarReason.itemPress
                   ? CalendarAnchorReason.itemPress
                   : CalendarAnchorReason.imperative,
-            ))
+            )) {
           return false;
+        }
         final change = ValueChange(next, reason);
         onChange?.call(change);
         return !change.cancelled;
@@ -718,8 +730,9 @@ class CalendarController with ControllerNotifications {
     final day = civilDate(date);
     if (disabled || !inBounds(day)) return false;
     if (day != focused &&
-        !focus(day, reason: CalendarNavigationReason.itemPress))
+        !focus(day, reason: CalendarNavigationReason.itemPress)) {
       return false;
+    }
     if (readOnly || !isPickable(day)) return false;
     if (mode == CalendarMode.range && anchor == null) {
       return setRangeAnchor(day, reason: CalendarAnchorReason.itemPress);

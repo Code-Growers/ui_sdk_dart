@@ -74,8 +74,9 @@ double scrollToShow(
   double before = 0,
   double after = 0,
 }) {
-  if (start - before < scroll)
+  if (start - before < scroll) {
     return (start - before).clamp(0, double.infinity);
+  }
   if (start + size + after > scroll + viewport) {
     return (start + size + after - viewport).clamp(0, double.infinity);
   }

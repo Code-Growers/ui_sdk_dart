@@ -54,8 +54,9 @@ bool _keyboardField(web.EventTarget? target) {
   while (element.shadowRoot?.activeElement != null) {
     element = element.shadowRoot!.activeElement! as web.HTMLElement;
   }
-  if (element.isContentEditable || element.matches('textarea,iframe'))
+  if (element.isContentEditable || element.matches('textarea,iframe')) {
     return true;
+  }
   if (element.tagName != 'INPUT') return false;
   return !const {
     'button',
@@ -78,8 +79,9 @@ int _inset(web.Window view, _Size size, int keyboard) {
     0.0,
     size.layoutHeight - size.offsetTop - size.height,
   );
-  if ((size.height - size.layoutHeight).abs() <= 1)
+  if ((size.height - size.layoutHeight).abs() <= 1) {
     _pageZoom[view] = size.scale;
+  }
   if (keyboard > 0) return math.min(covered, keyboard).round();
   return size.scale > (_pageZoom[view] ?? 1) + .01 ? 0 : covered.round();
 }
@@ -139,8 +141,9 @@ class _KeyboardViewport {
     );
     source.listeners.add(listener);
     void stop() {
-      if (!source.listeners.remove(listener) || source.listeners.isNotEmpty)
+      if (!source.listeners.remove(listener) || source.listeners.isNotEmpty) {
         return;
+      }
       _windows.remove(view);
       view.visualViewport?.removeEventListener('resize', source.event);
       view.visualViewport?.removeEventListener('scroll', source.event);
@@ -190,8 +193,9 @@ void focusSheetFieldOnTouch(web.Event event) {
             field,
             'dialog,[popover],[data-slot=choice-popup],[data-slot=menu-content]',
           ) !=
-          event.currentTarget)
+          event.currentTarget) {
     return;
+  }
   event.preventDefault();
   field.focus(web.FocusOptions(preventScroll: true));
 }
@@ -258,8 +262,9 @@ class PopupKeyboardViewport {
         if (before == null || before.panel != panel) return;
         final shift = before.top - panel.getBoundingClientRect().top;
         if (shift.abs() < 1 ||
-            web.window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+            web.window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           return;
+        }
         _slide = (animationHost?.call() ?? panel).animate(
           {
                 'translate': ['0 ${shift}px', '0 0'],
@@ -351,8 +356,9 @@ void _revealSheetFocus(web.Element sheet) {
     if (node != sheet &&
         node.matches(
           'dialog,[popover],[data-slot=choice-popup],[data-slot=menu-content]',
-        ))
+        )) {
       return;
+    }
     const scrollable = {'auto', 'scroll'};
     if (area == null &&
         node.scrollHeight > node.clientHeight + 1 &&
@@ -418,8 +424,9 @@ void Function() bindViewport(
   ViewportState? previous;
   void write(String key, int px) {
     final value = '${px}px';
-    if (element.style.getPropertyValue(key) != value)
+    if (element.style.getPropertyValue(key) != value) {
       element.style.setProperty(key, value);
+    }
   }
 
   void clear() {
@@ -508,8 +515,9 @@ _Translation _translation(web.Window view, web.HTMLElement el) {
 void Function() bindAvoidKeyboard(web.HTMLElement element) {
   final doc = element.ownerDocument, view = doc?.defaultView;
   final visual = view?.visualViewport;
-  if (doc == null || doc.body == null || view == null || visual == null)
+  if (doc == null || doc.body == null || view == null || visual == null) {
     return () {};
+  }
   final own = element.style.getPropertyValue('translate'),
       priority = element.style.getPropertyPriority('translate');
   final rest = _translation(view, element);
@@ -555,8 +563,9 @@ void Function() bindAvoidKeyboard(web.HTMLElement element) {
     update();
   }).toJS;
   void scroll() {
-    if (frame == 0 && (keyboard > 0 || lifted > 0))
+    if (frame == 0 && (keyboard > 0 || lifted > 0)) {
       frame = view.requestAnimationFrame(tick);
+    }
   }
 
   final scrolled = ((web.Event _) => scroll()).toJS;

@@ -94,8 +94,9 @@ class _Region extends State<SdkToastRegion> {
   web.Element? get root => web.document.getElementById(component.id);
   String itemId(String id) => '${component.id}-${Uri.encodeComponent(id)}';
   void focusFirst() {
-    if (region.visible.firstOrNull case final t?)
+    if (region.visible.firstOrNull case final t?) {
       (web.document.getElementById(itemId(t.id)) as web.HTMLElement?)?.focus();
+    }
   }
 
   void restore() {
@@ -117,7 +118,7 @@ class _Region extends State<SdkToastRegion> {
       // Only the change that took the focused toast away moves focus.
       if (id != null &&
           before.contains(id) &&
-          !region.visible.any((t) => t.id == id))
+          !region.visible.any((t) => t.id == id)) {
         context.binding.addPostFrameCallback(() {
           if (!mounted) return;
           // The next toast, else the one before, else back.
@@ -136,6 +137,7 @@ class _Region extends State<SdkToastRegion> {
                 ?.focus();
           }
         });
+      }
     }
     setState(() {});
   }
@@ -157,8 +159,9 @@ class _Region extends State<SdkToastRegion> {
         keys == null ||
         e.repeat ||
         region.visible.isEmpty ||
-        !matchesToastShortcut(shortcutPress(e), keys, apple: appleShortcuts))
+        !matchesToastShortcut(shortcutPress(e), keys, apple: appleShortcuts)) {
       return;
+    }
     e.preventDefault();
     if (root?.contains(web.document.activeElement) == true) {
       restore();
@@ -241,14 +244,16 @@ class _Region extends State<SdkToastRegion> {
       el.style.setProperty('--toast-index', '${row.index}');
       el.style.setProperty('--toast-height', '${height}px');
       el.style.setProperty('--toast-offset', '${offset}px');
-      if (row.index == 0)
+      if (row.index == 0) {
         container.style.setProperty('--toast-front-height', '${height}px');
+      }
       offset += height;
     }
     container.style.setProperty('--toast-stack-height', '${offset}px');
     container.style.setProperty('--toast-count', '${region.visible.length}');
-    if (region.visible.isEmpty)
+    if (region.visible.isEmpty) {
       container.style.setProperty('--toast-front-height', '0px');
+    }
   }
 
   void observe() {
@@ -265,8 +270,9 @@ class _Region extends State<SdkToastRegion> {
           final token = Object();
           exiting[t.id] = (entry: t, token: token);
           (waitForExitMotion(el) ?? Future<void>.value()).then((_) {
-            if (mounted && identical(exiting[t.id]?.token, token))
+            if (mounted && identical(exiting[t.id]?.token, token)) {
               region.finishExit(t);
+            }
           });
         }
       } else {
@@ -276,8 +282,12 @@ class _Region extends State<SdkToastRegion> {
     final ids = region.items.map((r) => r.toast.id).toSet();
     heights.removeWhere((id, _) => !ids.contains(id));
     exiting.removeWhere((id, _) => !ids.contains(id));
-    for (final el in observed.difference(current)) observer!.unobserve(el);
-    for (final el in current.difference(observed)) observer!.observe(el);
+    for (final el in observed.difference(current)) {
+      observer!.unobserve(el);
+    }
+    for (final el in current.difference(observed)) {
+      observer!.observe(el);
+    }
     observed
       ..clear()
       ..addAll(current);
@@ -350,8 +360,9 @@ class _Region extends State<SdkToastRegion> {
               drag != null ||
               (e.target as web.Element).closest('button,a') != null ||
               // A mouse drag from selectable text selects it instead.
-              e.pointerType == 'mouse' && pressedSelectableText(e))
+              e.pointerType == 'mouse' && pressedSelectableText(e)) {
             return;
+          }
           final el = e.currentTarget as web.Element;
           dragElement = el as web.HTMLElement;
           drag = (
@@ -412,8 +423,9 @@ class _Region extends State<SdkToastRegion> {
                         .getComputedStyle(e.currentTarget as web.Element)
                         .direction ==
                     'rtl',
-              ))
+              )) {
             c.dismiss(t.id, reason: ToastDismissReason.swipe);
+          }
         },
         'lostpointercapture': (event) {
           final el = event.currentTarget as web.HTMLElement;
@@ -525,12 +537,14 @@ class _Region extends State<SdkToastRegion> {
         'pointerenter': (_) => region.pause('hover'),
         'pointerleave': (_) => region.resume('hover'),
         'focusin': (_) => scheduleMicrotask(() {
-          if (mounted && root?.contains(web.document.activeElement) == true)
+          if (mounted && root?.contains(web.document.activeElement) == true) {
             region.pause('focus');
+          }
         }),
         'focusout': (_) => scheduleMicrotask(() {
-          if (mounted && root?.contains(web.document.activeElement) != true)
+          if (mounted && root?.contains(web.document.activeElement) != true) {
             region.resume('focus');
+          }
         }),
       },
       [

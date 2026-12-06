@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'popup_return_focus.dart';
@@ -181,7 +184,7 @@ class _MenuTriggerPressBinding {
       final mouse = event as web.MouseEvent;
       final consumed = _suppressClick && mouse.detail != 0;
       _suppressClick = false;
-      if (!consumed)
+      if (!consumed) {
         InputSource.run(
           event,
           () => c.triggerFrom(
@@ -190,6 +193,7 @@ class _MenuTriggerPressBinding {
             keepHovered: keepHovered,
           ),
         );
+      }
     },
     'pointerdown': (event) {
       final down = event as web.PointerEvent;
@@ -256,8 +260,9 @@ class _MenuTriggerPressBinding {
         window.removeEventListener('pointercancel', cancel, true.toJS);
       };
       // Pen input can capture the pointer implicitly on the trigger.
-      if (trigger.hasPointerCapture(down.pointerId))
+      if (trigger.hasPointerCapture(down.pointerId)) {
         trigger.releasePointerCapture(down.pointerId);
+      }
     },
   };
 }
@@ -322,8 +327,10 @@ class _Menu extends State<SdkMenu> {
   String get triggerId =>
       component.externalTrigger ?? '${component.id}-trigger';
   MenuAgentTrigger? agentTrigger() {
-    if (!kIsWeb || !canUsePopupTrigger(web.document.getElementById(triggerId)))
+    if (!kIsWeb ||
+        !canUsePopupTrigger(web.document.getElementById(triggerId))) {
       return null;
+    }
     point = null;
     return (key: triggerId, payload: component.payload);
   }
@@ -333,8 +340,9 @@ class _Menu extends State<SdkMenu> {
 
   bool canRestoreFocus(String opener) {
     final active = web.document.activeElement;
-    if (active == null || active == web.document.body || active.id == opener)
+    if (active == null || active == web.document.body || active.id == opener) {
       return true;
+    }
     final panel = composedClosest(active, '[data-slot=menu-content]');
     return panel?.getAttribute('data-menu-owner') == component.id;
   }
@@ -414,8 +422,9 @@ class _Menu extends State<SdkMenu> {
         );
         position();
         await Future.wait(panels.map(waitForElementMotion));
-        if (mounted && revision == version && c.open)
+        if (mounted && revision == version && c.open) {
           component.onOpenChangeComplete?.call(true);
+        }
       });
     } else {
       final owner = c;
@@ -469,8 +478,9 @@ class _Menu extends State<SdkMenu> {
         (target != null &&
             target.isA<web.Element>() &&
             (modalGroup?.contains(target as web.Element) == true ||
-                DialogLayer.isPersistent(target))))
+                DialogLayer.isPersistent(target)))) {
       return;
+    }
     final el = web.document.getElementById(component.id);
     if (el != null && !el.contains(e.target as web.Node)) {
       if (modality != MenuModality.nonmodal) {
@@ -564,7 +574,7 @@ class _Menu extends State<SdkMenu> {
         padding: component.collisionPadding,
         rtl: rtl,
       );
-      if (component.arrowBuilder != null)
+      if (component.arrowBuilder != null) {
         applyPopupArrow(
           el,
           anchor: bounds,
@@ -573,16 +583,18 @@ class _Menu extends State<SdkMenu> {
           padding: component.arrowPadding,
           align: align,
         );
+      }
     }
   }
 
   late final scroll = ((web.Event _) => position()).toJS;
   late final blur = ((web.Event event) {
-    if (c.open)
+    if (c.open) {
       InputSource.run(
         event,
         () => c.setOpen(false, reason: MenuReason.windowBlur),
       );
+    }
   }).toJS;
   late final resize = ((web.Event _) {
     if (c.open) {
@@ -625,8 +637,9 @@ class _Menu extends State<SdkMenu> {
       payload: component.payload,
       toggle: false,
       reason: MenuReason.contextTrigger,
-    ))
+    )) {
       position();
+    }
   }
 
   void dismiss(MenuReason reason) {
@@ -645,10 +658,11 @@ class _Menu extends State<SdkMenu> {
       resolvePresentation();
       if (kIsWeb) returnPath.open(preferBefore: c.activeTrigger == null);
     }
-    if (kIsWeb && c.open)
+    if (kIsWeb && c.open) {
       returnPath.remember(
         web.document.getElementById(activeId) as web.HTMLElement?,
       );
+    }
     if (kIsWeb && wasOpen && !c.open) returnPath.close();
     final address = c.open
         ? (
@@ -669,23 +683,26 @@ class _Menu extends State<SdkMenu> {
         (component.shouldRestoreFocus?.call() ?? true);
     final opener = activeId;
     if (!c.open) _clearAnchors();
-    if (kIsWeb && wasOpen != c.open)
+    if (kIsWeb && wasOpen != c.open) {
       beginTransition(c.open, restoreId: restore ? opener : null);
+    }
     wasOpen = c.open;
     setState(() {});
-    if (kIsWeb)
+    if (kIsWeb) {
       context.binding.addPostFrameCallback(() {
         if (!mounted || !c.open || request != c.focusRevision) return;
         position();
         if (!moveFocus ||
             target == MenuFocus.none ||
-            c.active == null && c.openingFocus == MenuFocus.none)
+            c.active == null && c.openingFocus == MenuFocus.none) {
           return;
+        }
         final id = c.active == null || target == MenuFocus.popup
             ? popupId(c.path.length)
             : entryId(c.active!);
         (web.document.getElementById(id) as web.HTMLElement?)?.focus();
       });
+    }
   }
 
   @override
@@ -718,8 +735,9 @@ class _Menu extends State<SdkMenu> {
     if (kIsWeb && c.open) context.binding.addPostFrameCallback(position);
     if (old.controller != c ||
         old.id != component.id ||
-        old.triggerShortcut != component.triggerShortcut)
+        old.triggerShortcut != component.triggerShortcut) {
       bindTriggerKey();
+    }
     if (kIsWeb && (old.controller != c || old.id != component.id)) {
       unregisterShortcuts?.call();
       unregisterShortcuts = c.registerShortcuts(shortcuts, owner: component.id);
@@ -727,8 +745,9 @@ class _Menu extends State<SdkMenu> {
     if (old.controller != c ||
         old.id != component.id ||
         old.disabled != component.disabled ||
-        old.contextTrigger != component.contextTrigger)
+        old.contextTrigger != component.contextTrigger) {
       triggerPress.dispose();
+    }
     if (old.controller != c) {
       detachView();
       detachView = c.attachView();
@@ -925,8 +944,9 @@ class _Menu extends State<SdkMenu> {
         'contextmenu',
       ].toSet()) {
         final listener = ((web.Event event) {
-          if (mounted && component.externalTrigger != null)
+          if (mounted && component.externalTrigger != null) {
             triggerEvents()[type]?.call(event);
+          }
         }).toJS;
         externalListeners[type] = listener;
         el.addEventListener(type, listener);
@@ -949,7 +969,9 @@ class _Menu extends State<SdkMenu> {
       (type, listener) => old.removeEventListener(type, listener),
     );
     externalListeners.clear();
-    for (final key in externalAttributes().keys) old.removeAttribute(key);
+    for (final key in externalAttributes().keys) {
+      old.removeAttribute(key);
+    }
     externalElement = null;
   }
 
@@ -1011,8 +1033,11 @@ class _Menu extends State<SdkMenu> {
               !belongs(next) &&
               !intoDialogAbove(next) &&
               !DialogLayer.isPersistent(next) &&
-              !(event.currentTarget as web.Element).contains(next as web.Node))
+              !(event.currentTarget as web.Element).contains(
+                next as web.Node,
+              )) {
             InputSource.run(event, () => dismiss(MenuReason.focusOut));
+          }
         },
       },
       [
@@ -1072,18 +1097,20 @@ class _Menu extends State<SdkMenu> {
                   events: {
                     'cancel': (e) {
                       e.preventDefault();
-                      if (!c.back())
+                      if (!c.back()) {
                         InputSource.run(
                           e,
                           () => c.setOpen(false, reason: MenuReason.escape),
                         );
+                      }
                     },
                     'pointerdown': (e) {
-                      if (e.target == e.currentTarget)
+                      if (e.target == e.currentTarget) {
                         InputSource.run(
                           e,
                           () => c.setOpen(false, reason: MenuReason.outside),
                         );
+                      }
                     },
                   },
                   children: visiblePanels,
@@ -1177,13 +1204,15 @@ class _Menu extends State<SdkMenu> {
               web.document
                       .getElementById(component.id)
                       ?.contains(next as web.Node) !=
-                  true)
+                  true) {
             InputSource.run(event, () => dismiss(MenuReason.focusOut));
+          }
         },
       'keydown': (event) => InputSource.run(event, () => key(event)),
       'pointerenter': (event) {
-        if ((event as web.PointerEvent).pointerType != 'touch')
+        if ((event as web.PointerEvent).pointerType != 'touch') {
           pointer.enterPanel(depth);
+        }
       },
       'pointermove': (event) {
         final e = event as web.PointerEvent;
@@ -1205,13 +1234,14 @@ class _Menu extends State<SdkMenu> {
               dismissSheetDrag(
                 end - start,
                 (e.currentTarget as web.Element).getBoundingClientRect().height,
-              ))
+              )) {
             InputSource.run(
               event,
               () => c.setOpen(false, reason: MenuReason.swipe),
             );
-          else if (c.open && isIOS)
+          } else if (c.open && isIOS) {
             focusSheetFieldOnTouch(event);
+          }
         },
     },
     [
@@ -1320,14 +1350,16 @@ class _Menu extends State<SdkMenu> {
         },
         'pointerleave': (event) {
           final e = event as web.PointerEvent;
-          if (e.pointerType != 'touch')
+          if (e.pointerType != 'touch') {
             pointer.leave(depth, id, popupPointerPosition(e));
+          }
         },
         'click': (event) => InputSource.run(event, () {
           // A click handler of the app's that prevents the default skips it.
           if (event.defaultPrevented) return;
-          if (!isPopupFormSubmitter(event) && c.address(depth, e.id))
+          if (!isPopupFormSubmitter(event) && c.address(depth, e.id)) {
             c.choose(e.id, InputSource.actionInput(event));
+          }
         }),
       },
       [
@@ -1385,21 +1417,24 @@ class _MenuPanelNameState extends State<_MenuPanelName> {
   @override
   void initState() {
     super.initState();
-    if (kIsWeb)
+    if (kIsWeb) {
       context.binding.addPostFrameCallback(() {
         final el = node.currentNode;
         if (!mounted || el == null) return;
         observer =
             web.MutationObserver(
               (() {
-                if (!mounted || el.getAttribute('aria-label') == renderedLabel)
+                if (!mounted ||
+                    el.getAttribute('aria-label') == renderedLabel) {
                   return;
+                }
                 readLabel();
                 renderedLabel = resolvedLabel;
                 if (renderedLabel case final name?) {
                   el.removeAttribute('aria-labelledby');
-                  if (el.getAttribute('aria-label') != name)
+                  if (el.getAttribute('aria-label') != name) {
                     el.setAttribute('aria-label', name);
+                  }
                 } else if (component.trigger case final id?) {
                   el.setAttribute('aria-labelledby', id);
                 }
@@ -1411,6 +1446,7 @@ class _MenuPanelNameState extends State<_MenuPanelName> {
               ),
             );
       });
+    }
   }
 
   @override
@@ -1506,16 +1542,19 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
     if (old.controller != component.controller ||
         old.menuId != component.menuId ||
         old.id != component.id ||
-        old.disabled != component.disabled)
+        old.disabled != component.disabled) {
       triggerPress.dispose();
+    }
     if (old.controller != component.controller ||
         old.menuId != component.menuId ||
-        old.shortcut != component.shortcut)
+        old.shortcut != component.shortcut) {
       bindKey();
+    }
     if (old.controller == component.controller &&
         old.menuId == component.menuId &&
-        old.id == component.id)
+        old.id == component.id) {
       return;
+    }
     unregister?.call();
     unregister = component.controller.registerAgentTrigger(
       resolve,
@@ -1580,8 +1619,9 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
                 e.target == e.currentTarget &&
                 (key.key == 'Enter' || key.key == ' ')) {
               key.preventDefault();
-              if (key.key == 'Enter' && !key.repeat)
+              if (key.key == 'Enter' && !key.repeat) {
                 (e.currentTarget as web.HTMLElement).click();
+              }
               return;
             }
             if (key.key != 'ArrowDown' && key.key != 'ArrowUp') return;
@@ -1601,8 +1641,9 @@ class _MenuTriggerState extends State<SdkMenuTrigger> {
               // A keydown with no key, like the one autofill sends, isn't a key.
               if (!isKeyEvent(e)) return;
               final key = e as web.KeyboardEvent;
-              if (w.disabled || key.key != ' ' || e.target != e.currentTarget)
+              if (w.disabled || key.key != ' ' || e.target != e.currentTarget) {
                 return;
+              }
               key.preventDefault();
               (e.currentTarget as web.HTMLElement).click();
             },

@@ -1,7 +1,10 @@
 import 'package:flutter/widgets.dart';
+
 import 'control.dart';
+
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// A scrolling region with custom scrollbars.
 class SdkScrollArea extends StatefulWidget {
   const SdkScrollArea({
     super.key,
@@ -47,8 +50,9 @@ class _Area extends State<SdkScrollArea> {
   }
 
   ScrollAreaMetrics metrics(ScrollController controller) {
-    if (!controller.hasClients || !controller.position.hasContentDimensions)
+    if (!controller.hasClients || !controller.position.hasContentDimensions) {
       return const ScrollAreaMetrics();
+    }
     final position = controller.position;
     return ScrollAreaMetrics(
       offset: position.pixels,
@@ -155,9 +159,8 @@ class _Area extends State<SdkScrollArea> {
                   return false;
                 },
                 child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(
-                    context,
-                  ).copyWith(scrollbars: false),
+                  behavior: ScrollConfiguration.of(context)
+                      .copyWith(scrollbars: false),
                   child: child,
                 ),
               ),

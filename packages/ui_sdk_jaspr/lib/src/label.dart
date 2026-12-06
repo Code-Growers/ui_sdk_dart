@@ -74,8 +74,9 @@ class _LabelTree {
           ? ''
           : owned.map((l) => l.id).join(' ');
       if (ids.isEmpty) {
-        if (ours != null && current == ours)
+        if (ours != null && current == ours) {
           control.removeAttribute('aria-labelledby');
+        }
         written.remove(control);
       } else {
         written[control] = ids;
@@ -127,8 +128,9 @@ class _Label extends State<SdkLabel> {
     final target = isSliderGroup || root.matches(_controls)
         ? root
         : root.querySelector(_controls);
-    if (target == null || target == label.control && target == root)
+    if (target == null || target == label.control && target == root) {
       return null;
+    }
     return target as web.HTMLElement;
   }
 
@@ -164,8 +166,9 @@ class _Label extends State<SdkLabel> {
 
   bool inside(web.Event e, web.HTMLElement? control) {
     final target = e.target as web.Element, el = node.currentNode!;
-    if (control != null && control.contains(target) && !control.contains(el))
+    if (control != null && control.contains(target) && !control.contains(el)) {
       return true;
+    }
     final other = target.closest(_interactive);
     return other != null && other != el && el.contains(other);
   }
@@ -183,8 +186,9 @@ class _Label extends State<SdkLabel> {
             : null);
     if (target == null ||
         inside(e, target) ||
-        target.matches(':disabled,[aria-disabled="true"]'))
+        target.matches(':disabled,[aria-disabled="true"]')) {
       return;
+    }
     if (target.matches(
       '[role="checkbox"],[role="switch"],[role="radio"],input[type="checkbox"],input[type="radio"]',
     )) {
@@ -195,9 +199,9 @@ class _Label extends State<SdkLabel> {
     } else if (target.matches(
       '[role="group"],[data-slot="color-picker-root"]',
     )) {
-      (target.querySelector('input:not([type=hidden]),[tabindex="0"]')
-              as web.HTMLElement?)
-          ?.focus();
+      (target.querySelector(
+        'input:not([type=hidden]),[tabindex="0"]',
+      ) as web.HTMLElement?)?.focus();
     } else {
       target.focus();
     }

@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// A text editor that mixes text with tokens such as mentions.
 class SdkTokenInput extends StatefulWidget {
   const SdkTokenInput({
     super.key,
@@ -58,12 +59,13 @@ class _TokenTextController extends TextEditingController {
     TextStyle? style,
     required bool withComposing,
   }) {
-    if (text != model.offsetText)
+    if (text != model.offsetText) {
       return super.buildTextSpan(
         context: context,
         style: style,
         withComposing: withComposing,
       );
+    }
     final selected = model.selectedTokenIds;
     return TextSpan(
       style: style,
@@ -158,8 +160,9 @@ class _Editor extends State<SdkTokenInput> {
           ], reason: TokenChangeReason.input);
         }
       }
-      if (accepted && selection.isValid)
+      if (accepted && selection.isValid) {
         c.select(selection.start, selection.end);
+      }
     } finally {
       busy = false;
     }
@@ -208,8 +211,9 @@ class _Editor extends State<SdkTokenInput> {
         c.end != end ||
         widget.readOnly ||
         disabled ||
-        data?.text == null)
+        data?.text == null) {
       return;
+    }
     c.paste(data!.text!);
   }
 
@@ -289,8 +293,9 @@ class _Editor extends State<SdkTokenInput> {
                             Clipboard.setData(
                               ClipboardData(text: c.clipboard().plain),
                             );
-                            if (intent.collapseSelection)
+                            if (intent.collapseSelection) {
                               c.insert([], reason: TokenChangeReason.cut);
+                            }
                           }
                           return null;
                         },

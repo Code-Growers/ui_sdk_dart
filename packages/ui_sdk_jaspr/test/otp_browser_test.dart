@@ -172,22 +172,27 @@ void main() {
       input.dispatchEvent(web.Event('input'));
       expect(c.value, '12');
       expect(input.value, '12');
-      for (final part in parts) expect(part.hasAttribute('data-filled'), true);
+      for (final part in parts) {
+        expect(part.hasAttribute('data-filled'), true);
+      }
       expect(el('state-slot-0').hasAttribute('data-filled'), true);
       expect(el('state-slot-3').hasAttribute('data-filled'), false);
       el('set').removeAttribute('disabled');
       await pumpEventQueue();
-      for (final part in [...parts, separator])
+      for (final part in [...parts, separator]) {
         expect(part.hasAttribute('data-disabled'), false);
+      }
       input.focus();
-      if (!web.document.hasFocus())
+      if (!web.document.hasFocus()) {
         input.dispatchEvent(web.FocusEvent('focus'));
+      }
       await pumpEventQueue();
       expect(el('state-slot-2').hasAttribute('data-fake-caret'), true);
       c.setValue('1234');
       await pumpEventQueue();
-      for (final part in parts)
+      for (final part in parts) {
         expect(part.hasAttribute('data-complete'), true);
+      }
     },
   );
 
@@ -202,8 +207,9 @@ void main() {
       final input =
           web.document.getElementById('middle') as web.HTMLInputElement;
       input.focus();
-      if (!web.document.hasFocus())
+      if (!web.document.hasFocus()) {
         input.dispatchEvent(web.FocusEvent('focus'));
+      }
       c.pressSlot(2);
       expect(web.document.execCommand('delete'), true);
       expect(input.value, '12456');
@@ -313,8 +319,9 @@ void main() {
         final input =
             web.document.getElementById('slots') as web.HTMLInputElement;
         input.focus();
-        if (!web.document.hasFocus())
+        if (!web.document.hasFocus()) {
           input.dispatchEvent(web.FocusEvent('focus'));
+        }
         final root = input.parentElement!;
         expect(root.querySelectorAll('input').length, 1);
         expect(root.querySelectorAll('[data-slot=otp-input-group]').length, 3);
@@ -380,8 +387,9 @@ void main() {
       final input =
           web.document.getElementById('history') as web.HTMLInputElement;
       input.focus();
-      if (!web.document.hasFocus())
+      if (!web.document.hasFocus()) {
         input.dispatchEvent(web.FocusEvent('focus'));
+      }
       input.setSelectionRange(2, 2);
       paste(input, '３-٤');
       await pumpEventQueue();
@@ -473,8 +481,9 @@ void main() {
       input.focus();
       expect(web.document.activeElement, input);
       // An inactive Firefox test window updates activeElement without delivering focus.
-      if (!web.document.hasFocus())
+      if (!web.document.hasFocus()) {
         input.dispatchEvent(web.FocusEvent('focus'));
+      }
       final badge = web.document.createElement('com-1password-button');
       web.document.body!.appendChild(badge);
       try {

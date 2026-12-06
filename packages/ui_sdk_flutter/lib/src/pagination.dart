@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'control.dart';
 
+/// Links or buttons for moving between pages of results.
 class SdkPagination extends StatefulWidget {
   const SdkPagination({
     super.key,

@@ -14,10 +14,12 @@ Future<List<SdkFile<SdkNativeFile>>> pickInputDirectory() async {
 }
 
 Future<List<SdkFile<SdkNativeFile>>> readSelectedDirectory(Uri uri) async {
-  if (Platform.isAndroid && uri.scheme == 'content')
+  if (Platform.isAndroid && uri.scheme == 'content') {
     return readAndroidDirectory(uri, Saf());
-  if (uri.scheme != 'file')
+  }
+  if (uri.scheme != 'file') {
     throw UnsupportedError('Supply a picker for this directory URI.');
+  }
   final folder = Directory.fromUri(uri), result = <SdkFile<SdkNativeFile>>[];
   final base =
       folder.uri.pathSegments.where((s) => s.isNotEmpty).lastOrNull ?? '';
@@ -46,8 +48,9 @@ Future<List<SdkFile<SdkNativeFile>>> readAndroidDirectory(
 ) async {
   final tree = uri.toString();
   final root = await provider.stat(tree);
-  if (root == null || !root.isDir)
+  if (root == null || !root.isDir) {
     throw FileSystemException('Unable to read the selected directory', tree);
+  }
   final files = <SdkFile<SdkNativeFile>>[];
   await for (final entry in provider.walk(tree)) {
     final document = entry.file;

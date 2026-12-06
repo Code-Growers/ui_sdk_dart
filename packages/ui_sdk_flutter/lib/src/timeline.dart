@@ -1,8 +1,10 @@
 import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// A list of events in order, with their states.
 class SdkTimeline extends StatefulWidget {
   const SdkTimeline({
     super.key,
@@ -65,7 +67,9 @@ class _TimelineState extends State<SdkTimeline> {
   @override
   void dispose() {
     c.removeListener(update);
-    for (final node in nodes.values) node.dispose();
+    for (final node in nodes.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -103,8 +107,9 @@ class _TimelineState extends State<SdkTimeline> {
                   keyboard.isAltPressed ||
                   keyboard.isControlPressed ||
                   keyboard.isMetaPressed,
-            ))
+            )) {
           return KeyEventResult.handled;
+        }
         return KeyEventResult.ignored;
       },
       child: Semantics(

@@ -173,7 +173,7 @@ void main() {
           origin.focus();
           if (initial) {
             mount();
-          } else
+          } else {
             switch (firstKind) {
               case 'popover':
                 preview.open();
@@ -186,6 +186,7 @@ void main() {
               default:
                 first.open();
             }
+          }
           await pumpEventQueue();
           if (initial && web.document.activeElement == origin) {
             // A popup that initially preserves focus can still open the next dialog.

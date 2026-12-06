@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'radio.dart';
 
+/// A row of mutually exclusive options shown as connected buttons.
 class SdkSegmentedControl<T extends Object> extends StatefulWidget {
   const SdkSegmentedControl({
     super.key,
@@ -73,8 +75,9 @@ class _SegmentedState<T extends Object> extends State<SdkSegmentedControl<T>> {
       widget.controller.addListener(changed);
       items.removeWhere((key, _) => !widget.controller.items.contains(key));
     }
-    if (!widget.followHover || old.controller != widget.controller)
+    if (!widget.followHover || old.controller != widget.controller) {
       hovered = null;
+    }
   }
 
   @override
@@ -127,8 +130,9 @@ class _SegmentedState<T extends Object> extends State<SdkSegmentedControl<T>> {
                       key: items.putIfAbsent(value, GlobalKey.new),
                       onEnter: (_) {
                         if (widget.followHover &&
-                            widget.controller.enabled(value))
+                            widget.controller.enabled(value)) {
                           setState(() => hovered = value);
+                        }
                       },
                       child: widget.itemBuilder(value, checked, focused),
                     ),

@@ -23,6 +23,8 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'control.dart';
 import 'controller_view.dart';
 
+/// A modal or non-modal dialog that keeps focus inside while open and returns
+/// it on close.
 class SdkDialog<P, R> extends StatefulWidget {
   const SdkDialog({
     super.key,
@@ -152,8 +154,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   void raisePersistent(OverlayState host) {
     raiseParent?.call(host);
-    if (persistentHost != host || widget.persistentContent == null)
+    if (persistentHost != host || widget.persistentContent == null) {
       removePersistent();
+    }
     if (widget.persistentContent == null || !c.isOpen) return;
     final entry = persistent;
     if (entry != null) {
@@ -185,8 +188,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (!mounted ||
         revision != transition ||
         c.isOpen != open ||
-        completedOpen == open)
+        completedOpen == open) {
       return;
+    }
     completedOpen = open;
     widget.onOpenChangeComplete?.call(open);
   }
@@ -263,8 +267,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                   !c.isOpen ||
                   c.sessionNumber != session ||
                   PopupFocusOrder.current != order ||
-                  scope.context?.mounted != true)
+                  scope.context?.mounted != true) {
                 return;
+              }
               FocusManager.instance.applyFocusChangesIfNeeded();
               if (scope.hasFocus && !scope.hasPrimaryFocus) return;
               FocusTraversalGroup.maybeOfNode(scope)
@@ -292,8 +297,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
                       dragOffset,
                       context.size?.height ?? 200,
                       velocity: e.primaryVelocity ?? 0,
-                    ))
+                    )) {
                       c.close(reason: PopupReason.swipe);
+                    }
                   },
                   child: const SizedBox(height: 20, width: double.infinity),
                 ),
@@ -360,8 +366,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           if (!mounted || !widget.returnFocus || !canRestore()) return;
           if (revision != transition ||
               c.isOpen ||
-              openingOrder != PopupFocusOrder.current)
+              openingOrder != PopupFocusOrder.current) {
             return;
+          }
           if (wasCurrent) {
             returnPopupFocus(
               [widget.finalFocus],
@@ -386,8 +393,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       return;
     }
     if (route != null && !widget.modal && !c.alert ||
-        nonmodal != null && (widget.modal || c.alert))
+        nonmodal != null && (widget.modal || c.alert)) {
       removeRoute();
+    }
     PopupTabFlow.bind(
       c,
       contentFocus,
@@ -416,8 +424,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     sheet = popupPresentsAsSheet(context, widget.presentation);
     if (!widget.modal && !c.alert) {
       opener ??= FocusManager.instance.primaryFocus;
-      if (_nonmodalDialogs.isEmpty)
+      if (_nonmodalDialogs.isEmpty) {
         FocusManager.instance.addLateKeyEventHandler(outsideEscape);
+      }
       _nonmodalDialogs.add(this);
       final hostRoute = PopupBackScope.routeOf(context);
       final entry = nonmodal = OverlayEntry(
@@ -431,17 +440,19 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               onTapOutside: (event) {
                 if (_nonmodalDialogs.lastOrNull == this &&
                     ModalRoute.of(this.context)?.isCurrent != false &&
-                    c.outsideCloses(modal: widget.trapFocus))
+                    c.outsideCloses(modal: widget.trapFocus)) {
                   withActivationSource(
                     activationSource(event.kind),
                     () => c.close(reason: PopupReason.outsidePress),
                   );
+                }
               },
               child: FocusScope(
                 node: contentFocus,
                 onKeyEvent: (_, event) {
-                  if (c.isOpen && PopupTabFlow.leave(c, event, opener))
+                  if (c.isOpen && PopupTabFlow.leave(c, event, opener)) {
                     return KeyEventResult.handled;
+                  }
                   if (event is KeyDownEvent &&
                       event.logicalKey == LogicalKeyboardKey.escape) {
                     withActivationSource(
@@ -545,8 +556,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     nonmodal = null;
     PopupTabFlow.bind(c, contentFocus, open: false);
     _nonmodalDialogs.remove(this);
-    if (_nonmodalDialogs.isEmpty)
+    if (_nonmodalDialogs.isEmpty) {
       FocusManager.instance.removeLateKeyEventHandler(outsideEscape);
+    }
     final restore = contentFocus.hasFocus;
     entry.remove();
     entry.dispose();
@@ -592,8 +604,9 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     super.didUpdateWidget(old);
     c.syncTriggerPresentation(modal: widget.modal);
     if ((old.modal != widget.modal || old.trapFocus != widget.trapFocus) &&
-        c.isOpen)
+        c.isOpen) {
       schedule();
+    }
     if (old.persistentContent != widget.persistentContent && c.isOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !c.isOpen) return;
@@ -631,10 +644,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     contentFocus.dispose();
     final old = route;
     route = null;
-    if (old != null)
+    if (old != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (old.isActive) old.navigator?.removeRoute(old);
       });
+    }
     super.dispose();
   }
 
@@ -666,6 +680,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   }
 }
 
+/// The button that opens an [SdkDialog] and gets focus back when it closes.
 class SdkDialogTrigger<P, R> extends StatefulWidget {
   const SdkDialogTrigger({
     super.key,
@@ -695,12 +710,14 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
     unregister = registerTriggerShortcut((event) {
       if (event is! KeyDownEvent ||
           widget.disabled ||
-          !shortcutLayerActive(context))
+          !shortcutLayerActive(context)) {
         return false;
+      }
       final press = shortcutPress(event);
       if (press.inInput && !press.meta && !press.control && !press.alt ||
-          !matchesShortcut(press, widget.shortcut!, apple: appleShortcuts))
+          !matchesShortcut(press, widget.shortcut!, apple: appleShortcuts)) {
         return false;
+      }
       withActivationSource(
         ChangeSource.keyboard,
         () => widget.controller.pressFrom(
@@ -794,8 +811,9 @@ class _ConfirmScope extends InheritedWidget {
 
 Future<bool> sdkConfirm(BuildContext context, ConfirmOptions options) {
   final scope = context.dependOnInheritedWidgetOfExactType<_ConfirmScope>();
-  if (scope == null)
+  if (scope == null) {
     throw StateError('Mount SdkConfirmHost above the requesting control.');
+  }
   return scope.queue(options);
 }
 

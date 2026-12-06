@@ -26,8 +26,9 @@ class TooltipGroup {
             PopupReason.imperative => PopupReason.outsidePress,
             _ => reason,
           },
-        ))
+        )) {
       return false;
+    }
     if (old != null && old != next && old.isOpen) return false;
     return true;
   }
@@ -144,11 +145,12 @@ sealed class HoverPopupController<P> extends PopoverController<P, String> {
     _hover = false;
     if (_focus) return;
     cancelHover();
-    if (openedByHover)
+    if (openedByHover) {
       _pending = Timer(
         closeDelay,
         () => close(reason: PopupReason.triggerHover),
       );
+    }
   }
 
   @override
@@ -158,8 +160,9 @@ sealed class HoverPopupController<P> extends PopoverController<P, String> {
     PopupOpenSignal? signal,
     PopupReason reason = PopupReason.imperative,
   }) {
-    if (signal?.cancelled == true)
+    if (signal?.cancelled == true) {
       return PopupResult.cancelledOpening<String>();
+    }
     if (refusesOpening(reason)) return null;
     return super.open(
       payload: payload,
@@ -233,8 +236,9 @@ class TooltipController<P> extends HoverPopupController<P> {
   void prepareOpening() {
     super.prepareOpening();
     instant = group.warm;
-    if (group._dismissOther(this, PopupReason.imperative))
+    if (group._dismissOther(this, PopupReason.imperative)) {
       group._current = this;
+    }
   }
 
   @override
@@ -244,10 +248,13 @@ class TooltipController<P> extends HoverPopupController<P> {
     PopupOpenSignal? signal,
     PopupReason reason = PopupReason.imperative,
   }) {
-    if (signal?.cancelled == true)
+    if (signal?.cancelled == true) {
       return PopupResult.cancelledOpening<String>();
-    if (refusesOpening(reason) || !isOpen && !group._dismissOther(this, reason))
+    }
+    if (refusesOpening(reason) ||
+        !isOpen && !group._dismissOther(this, reason)) {
       return null;
+    }
     return super.open(
       payload: payload,
       anchor: anchor,

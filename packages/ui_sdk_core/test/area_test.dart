@@ -34,10 +34,11 @@ void main() {
       initial: (x: .5, y: .5),
       controlled: true,
       onChange: (e) {
-        if (e.value.x >= .5)
+        if (e.value.x >= .5) {
           c.syncValue(e.value);
-        else
+        } else {
           e.cancel();
+        }
       },
       onCommit: commits.add,
     );

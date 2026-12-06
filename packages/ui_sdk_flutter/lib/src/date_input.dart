@@ -6,6 +6,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'controller_view.dart';
 
+/// A date typed in separate day, month and year segments.
 class SdkDateInput extends StatelessWidget {
   const SdkDateInput({
     super.key,
@@ -117,11 +118,12 @@ class _SegmentState extends State<_Segment> {
   void selectAll() {
     // Leaving a segment settles a digit still waiting for the next.
     if (!focus.hasFocus) widget.c.finish();
-    if (focus.hasFocus)
+    if (focus.hasFocus) {
       editor.selection = TextSelection(
         baseOffset: 0,
         extentOffset: editor.text.length,
       );
+    }
   }
 
   KeyEventResult key(FocusNode _, KeyEvent event) {
@@ -158,11 +160,12 @@ class _SegmentState extends State<_Segment> {
 
   void sync() {
     final text = widget.c.text(widget.part);
-    if (editor.text != text)
+    if (editor.text != text) {
       editor.value = TextEditingValue(
         text: text,
         selection: TextSelection.collapsed(offset: text.length),
       );
+    }
   }
 
   @override
@@ -217,8 +220,9 @@ class _SegmentState extends State<_Segment> {
             }
             final accepted = c.edit(p, text);
             sync();
-            if (accepted && text.length == width && widget.hasNext)
+            if (accepted && text.length == width && widget.hasNext) {
               focus.nextFocus();
+            }
           },
         ),
       ),
@@ -226,6 +230,7 @@ class _SegmentState extends State<_Segment> {
   }
 }
 
+/// A time typed in separate hour, minute and optional second segments.
 class SdkTimeInput extends SdkDateInput {
   const SdkTimeInput({
     super.key,

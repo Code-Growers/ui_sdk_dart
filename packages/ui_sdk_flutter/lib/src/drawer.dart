@@ -19,6 +19,8 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind, PointerEvent;
 import 'popup_layout.dart' show popupOverlayMedia;
 import 'control.dart';
 
+/// A panel that slides in from an edge and can snap to several sizes or be
+/// swiped away.
 class SdkDrawer<P, R> extends StatefulWidget {
   const SdkDrawer({
     super.key,
@@ -120,8 +122,9 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
   void measureBody() {
     if (!mounted ||
         !c.isOpen ||
-        !c.points.any((p) => p.unit == DrawerSnapUnit.content))
+        !c.points.any((p) => p.unit == DrawerSnapUnit.content)) {
       return;
+    }
     final size = bodyKey.currentContext?.size;
     if (size != null) c.measureContent(c.vertical ? size.height : size.width);
   }

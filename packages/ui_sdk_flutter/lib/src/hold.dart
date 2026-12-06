@@ -118,8 +118,9 @@ class _HoldState extends State<SdkHold> with WidgetsBindingObserver {
 
   @override
   void didChangeViewFocus(ViewFocusEvent event) {
-    if (event.viewId == viewId && event.state == ViewFocusState.unfocused)
+    if (event.viewId == viewId && event.state == ViewFocusState.unfocused) {
       finish(event, true);
+    }
   }
 
   @override
@@ -138,16 +139,18 @@ class _HoldState extends State<SdkHold> with WidgetsBindingObserver {
       finish(event, false);
       return KeyEventResult.handled;
     }
-    if (!widget.keys.contains(pressed) || event is KeyUpEvent)
+    if (!widget.keys.contains(pressed) || event is KeyUpEvent) {
       return KeyEventResult.ignored;
+    }
     if (key != null) return KeyEventResult.handled;
     final kb = HardwareKeyboard.instance;
     if (event is KeyRepeatEvent ||
         kb.isAltPressed ||
         kb.isControlPressed ||
         kb.isMetaPressed ||
-        !start(event, HoldInput.keyboard))
+        !start(event, HoldInput.keyboard)) {
       return KeyEventResult.ignored;
+    }
     key = pressed;
     return KeyEventResult.handled;
   }

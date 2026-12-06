@@ -9,6 +9,7 @@ import 'controller_view.dart';
 import 'controller_form_field.dart';
 import 'field.dart' show SdkFieldSet;
 
+/// A set of radio buttons where one value is chosen.
 class SdkRadioGroup<T extends Object> extends StatefulWidget {
   const SdkRadioGroup({
     super.key,
@@ -48,8 +49,9 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
   bool resetting = false;
   void handleFocus() {
     final c = widget.controller;
-    if (!resetting && c.value != field.currentState?.value)
+    if (!resetting && c.value != field.currentState?.value) {
       field.currentState?.didChange(c.value);
+    }
     if (request != c.focusRequest) {
       request = c.focusRequest;
       nodes[c.tabStop]?.requestFocus();
@@ -101,8 +103,9 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
     final choices = <MapEntry<T, AgentItem>>[];
     void collect(Element element) {
       if (excludesObservedChoice(element.widget) ||
-          element.widget is SdkRadioGroup)
+          element.widget is SdkRadioGroup) {
         return;
+      }
       final value = contexts[element];
       if (value == null) {
         element.visitChildElements(collect);
@@ -161,7 +164,9 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
             press();
             return KeyEventResult.handled;
           }
-          if (HardwareKeyboard.instance.isAltPressed) return KeyEventResult.ignored;
+          if (HardwareKeyboard.instance.isAltPressed) {
+            return KeyEventResult.ignored;
+          }
           final rtl = Directionality.of(context) == TextDirection.rtl;
           final delta = {
             LogicalKeyboardKey.home: -1,

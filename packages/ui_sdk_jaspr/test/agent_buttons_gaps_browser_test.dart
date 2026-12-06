@@ -81,12 +81,13 @@ void main() {
           ),
         ),
       );
-      for (final title in ['Saved', 'Deleted'])
+      for (final title in ['Saved', 'Deleted']) {
         toaster.show(
           title,
           persistent: true,
           action: ToastAction('Undo', run: () => undone.add(title)),
         );
+      }
       await pumpEventQueue();
       final toasts = registry
           .snapshot()

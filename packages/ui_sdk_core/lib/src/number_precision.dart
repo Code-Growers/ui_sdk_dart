@@ -33,8 +33,9 @@ void showStepPrecision(NumberFormat format, double step) {
           : format.multiplier == 1000
           ? 3
           : 0);
-  if (scaledDigits > format.maximumFractionDigits)
+  if (scaledDigits > format.maximumFractionDigits) {
     format.maximumFractionDigits = scaledDigits;
+  }
 }
 
 /// The directional and nearest-value rounding modes of Intl.NumberFormat.
@@ -229,7 +230,8 @@ String fixedNumberMagnitude(
   }
   integer = integer.replaceFirst(RegExp(r'^0+(?=[0-9])'), '');
   fraction = fraction.replaceFirst(RegExp(r'0+$'), '');
-  if (fraction.isNotEmpty || !stripIfInteger)
+  if (fraction.isNotEmpty || !stripIfInteger) {
     fraction = fraction.padRight(minimum, '0');
+  }
   return fraction.isEmpty ? integer : '$integer.$fraction';
 }

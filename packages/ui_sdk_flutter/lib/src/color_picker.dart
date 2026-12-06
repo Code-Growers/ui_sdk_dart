@@ -6,6 +6,8 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'control.dart';
 import 'slider.dart';
 
+/// Picks a color from an area, sliders and text fields, in any of the supported
+/// color spaces.
 class SdkColorPicker extends StatefulWidget {
   const SdkColorPicker({
     super.key,
@@ -47,11 +49,13 @@ class _Picker extends State<SdkColorPicker> {
       if (mounted &&
           sampleGeneration == generation &&
           hex != null &&
-          identical(owner, c))
+          identical(owner, c)) {
         c.setText(hex, reason: ColorReason.eyeDropper);
+      }
     } finally {
-      if (mounted && sampleGeneration == generation)
+      if (mounted && sampleGeneration == generation) {
         setState(() => sampling = false);
+      }
     }
   }
 
@@ -74,8 +78,9 @@ class _Picker extends State<SdkColorPicker> {
                     : ColorReason.drag,
                 finish: false,
               ) ||
-              c.controlled)
+              c.controlled) {
             change.cancel();
+          }
         } finally {
           writing = null;
         }
@@ -88,14 +93,16 @@ class _Picker extends State<SdkColorPicker> {
     ),
   );
   void sync() {
-    if (input.text != c.value)
+    if (input.text != c.value) {
       input.value = TextEditingValue(
         text: c.value,
         selection: TextSelection.collapsed(offset: c.value.length),
       );
+    }
     for (final e in sliders.entries) {
-      if (e.key != writing || c.controlled)
+      if (e.key != writing || c.controlled) {
         e.value.syncValues([c.channelValue(e.key)]);
+      }
     }
     setState(() {});
   }

@@ -114,8 +114,9 @@ class GaugeView {
 
   String _formatValue() {
     if (reading.value == null) return '';
-    if (options.format case final format?)
+    if (options.format case final format?) {
       return format(reading, options.locale);
+    }
     final number =
         options.formatOptions ??
         const NumberInputFormat(style: NumberInputStyle.percent);

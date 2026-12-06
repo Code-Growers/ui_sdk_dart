@@ -57,8 +57,9 @@ class ModalTouchGuard {
       final css = view.getComputedStyle(el);
       if (el.scrollHeight > el.clientHeight &&
               overflow.contains(css.overflowY) ||
-          el.scrollWidth > el.clientWidth && overflow.contains(css.overflowX))
+          el.scrollWidth > el.clientWidth && overflow.contains(css.overflowX)) {
         return true;
+      }
     }
     return false;
   }

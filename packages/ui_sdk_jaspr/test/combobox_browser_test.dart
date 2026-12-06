@@ -1,6 +1,10 @@
 @TestOn('browser')
 library;
 
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
+
 import 'dart:async';
 
 import 'package:jaspr/dom.dart';
@@ -958,8 +962,9 @@ void main() {
         final anchor =
             web.document.getElementById('sheet-input') as web.HTMLInputElement;
         anchor.focus();
-        if (!web.document.hasFocus())
+        if (!web.document.hasFocus()) {
           anchor.dispatchEvent(web.FocusEvent('focus'));
+        }
         await pumpEventQueue();
         final dialog = web.document.querySelector('#sheet dialog')!;
         for (var i = 0; i < 40 && !dialog.matches(':modal'); i++) {
@@ -968,9 +973,9 @@ void main() {
         expect(c.isOpen, isTrue);
         expect(dialog.matches(':modal'), isTrue);
         expect(dialog.getAttribute('data-presentation'), presentation.name);
-        final editor =
-            web.document.getElementById('sheet-sheet-input')
-                as web.HTMLInputElement;
+        final editor = web.document.getElementById(
+          'sheet-sheet-input',
+        ) as web.HTMLInputElement;
         expect(web.document.activeElement, editor);
         editor.value = 'Br';
         editor.dispatchEvent(web.Event('input'));
@@ -1057,9 +1062,9 @@ void main() {
               'submit': (e) {
                 e.preventDefault();
                 data.add(
-                  web.FormData(
-                    e.target as web.HTMLFormElement,
-                  ).get('q')?.dartify(),
+                  web.FormData(e.target as web.HTMLFormElement)
+                      .get('q')
+                      ?.dartify(),
                 );
               },
             },
@@ -1081,8 +1086,9 @@ void main() {
       input.focus();
       // Headless Firefox updates activeElement in a background test frame
       // without delivering the focus event.
-      if (!web.document.hasFocus())
+      if (!web.document.hasFocus()) {
         input.dispatchEvent(web.FocusEvent('focus'));
+      }
       await pumpEventQueue();
       expect(c.isOpen, isTrue);
       (web.document.getElementById('city-option-par') as web.HTMLElement)

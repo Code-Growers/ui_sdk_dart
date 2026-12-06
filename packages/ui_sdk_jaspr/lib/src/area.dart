@@ -149,8 +149,9 @@ class _AreaState extends State<SdkArea> {
                     shift: e.shiftKey,
                     modified: e.altKey || e.ctrlKey || e.metaKey,
                     event: e,
-                  ))
+                  )) {
                 e.preventDefault();
+              }
             },
           },
           [component.thumb],

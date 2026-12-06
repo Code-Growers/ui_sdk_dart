@@ -320,8 +320,9 @@ class DialogController<P, R> with ControllerNotifications {
   }) async {
     final session = _session;
     if (session == null || _pendingAction != null) return false;
-    if (action == null)
+    if (action == null) {
       return close(value: value, reason: PopupReason.closePress);
+    }
     _pendingAction = key;
     _actionErrors.remove(key);
     _debug('pending: true (action)');
@@ -431,8 +432,9 @@ class DialogController<P, R> with ControllerNotifications {
   void bindParent(DialogController<dynamic, dynamic>? parent) {
     if (identical(parent, _parent)) return;
     for (var p = parent; p != null; p = p._parent) {
-      if (identical(p, this))
+      if (identical(p, this)) {
         throw ArgumentError('A dialog cannot contain itself.');
+      }
     }
     final previous = _parent;
     previous?._children.remove(this);
@@ -565,8 +567,9 @@ class DialogController<P, R> with ControllerNotifications {
     if (signal?.cancelled == true) return PopupResult.cancelledOpening<R>();
     final existing = _session;
     if (existing != null) {
-      if (payload != null || trigger != null)
+      if (payload != null || trigger != null) {
         updatePayload(payload, reason, trigger: trigger, anchor: anchor);
+      }
       return popupSessionResult(
         existing,
         signal: signal,
@@ -576,8 +579,14 @@ class DialogController<P, R> with ControllerNotifications {
     }
     final previous = (payload: _payload, anchor: _anchor);
     if (_changing ||
-        !_request(true, reason, openingPayload: payload, openingAnchor: anchor))
+        !_request(
+          true,
+          reason,
+          openingPayload: payload,
+          openingAnchor: anchor,
+        )) {
       return null;
+    }
     final session = _requestedSession ?? Completer<PopupResult<R>>();
     if (_controlled) {
       if (_requestedSession == null) _beforeRequest = previous;
@@ -589,8 +598,9 @@ class DialogController<P, R> with ControllerNotifications {
       );
       _applyOwnerUpdate();
       if (_requestedSession == session &&
-          (previous.payload != _payload || previous.anchor != _anchor))
+          (previous.payload != _payload || previous.anchor != _anchor)) {
         notifyListeners();
+      }
     } else {
       prepareOpening();
       _sessionNumber++;
@@ -720,11 +730,12 @@ class DialogController<P, R> with ControllerNotifications {
     _session = null;
     _trigger = null;
     for (final child in _children.toList().reversed) {
-      if (child.isOpen)
+      if (child.isOpen) {
         withChangeSource(
           result.source,
           () => child.close(reason: PopupReason.parentClose),
         );
+      }
     }
     session.complete(result);
     _parent?._restack();
@@ -741,8 +752,9 @@ class DialogController<P, R> with ControllerNotifications {
     _anchor = null;
     _ownerUpdate = null;
     _requestedClose = null;
-    if (_session case final session?)
+    if (_session case final session?) {
       _finish(session, PopupResult<R>(PopupReason.unmount, null));
+    }
   }
 }
 

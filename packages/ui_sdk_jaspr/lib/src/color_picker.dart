@@ -53,11 +53,13 @@ class _Picker extends State<SdkColorPicker> {
       if (mounted &&
           sampleGeneration == generation &&
           hex != null &&
-          identical(owner, c))
+          identical(owner, c)) {
         c.setText(hex, reason: ColorReason.eyeDropper);
+      }
     } finally {
-      if (mounted && sampleGeneration == generation)
+      if (mounted && sampleGeneration == generation) {
         setState(() => sampling = false);
+      }
     }
   }
 
@@ -72,10 +74,11 @@ class _Picker extends State<SdkColorPicker> {
   void initState() {
     super.initState();
     if (rendersOnClient(context)) c.addListener(update);
-    if (kIsWeb)
+    if (kIsWeb) {
       context.binding.addPostFrameCallback(() {
         if (mounted && eyeDropperAvailable) setState(() => nativePicker = true);
       });
+    }
     if (kIsWeb) web.document.addEventListener('reset', reset);
   }
 
@@ -104,11 +107,12 @@ class _Picker extends State<SdkColorPicker> {
 
   void area(web.PointerEvent e) {
     final r = (e.currentTarget as web.Element).getBoundingClientRect();
-    if (r.width > 0 && r.height > 0)
+    if (r.width > 0 && r.height > 0) {
       c.area(
         (e.viewportX - r.left) / r.width,
         (e.viewportY - r.top) / r.height,
       );
+    }
   }
 
   @override
@@ -159,8 +163,12 @@ class _Picker extends State<SdkColorPicker> {
             'click': (_) {},
             'pointerdown': (event) {
               final e = event as web.PointerEvent;
-              if (pointer != null || c.disabled || c.readOnly || e.button != 0)
+              if (pointer != null ||
+                  c.disabled ||
+                  c.readOnly ||
+                  e.button != 0) {
                 return;
+              }
               pointer = e.pointerId;
               capturePointer((e.currentTarget as web.Element), e.pointerId);
               c.begin();

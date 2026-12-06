@@ -36,8 +36,9 @@ Component disclosureTrigger({
           final key = (event as web.KeyboardEvent).key;
           if (event.target != node || (key != 'Enter' && key != ' ')) return;
           if (node.matches('a[href]') &&
-              (key != ' ' || node.getAttribute('role') != 'button'))
+              (key != ' ' || node.getAttribute('role') != 'button')) {
             return;
+          }
           event.preventDefault();
           InputSource.run(event, () => node.click());
         },

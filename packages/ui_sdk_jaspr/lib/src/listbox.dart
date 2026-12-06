@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'input_event.dart' show isKeyEvent;
 import 'option_groups.dart';
 import 'observation_names.dart' show visibleObservationChoice;
@@ -47,12 +50,13 @@ class _ListboxState extends State<SdkListbox> {
   final list = GlobalNodeKey<web.HTMLElement>();
   final proxy = GlobalNodeKey<web.HTMLInputElement>();
   late final reset = ((web.Event e) {
-    if (e.target == proxy.currentNode?.form)
+    if (e.target == proxy.currentNode?.form) {
       scheduleMicrotask(() {
         if (!mounted) return;
         if (!e.defaultPrevented) component.controller.reset();
         proxy.currentNode?.checked = component.controller.value.isNotEmpty;
       });
+    }
   }).toJS;
   @override
   void initState() {
@@ -102,11 +106,13 @@ class _ListboxState extends State<SdkListbox> {
     final focused = web.document.activeElement;
     if (focused == null ||
         !root.contains(focused) ||
-        focused.getAttribute('role') != 'option')
+        focused.getAttribute('role') != 'option') {
       return;
+    }
     final row = elementInTree(root, optionId(c.active!)) as web.HTMLElement?;
-    if (row != null && row != focused)
+    if (row != null && row != focused) {
       row.focus(web.FocusOptions(preventScroll: true));
+    }
   }
 
   String optionId(String value) =>
@@ -124,8 +130,9 @@ class _ListboxState extends State<SdkListbox> {
     for (var i = 0; i < nodes.length; i++) {
       final node = nodes.item(i) as web.HTMLElement;
       if (node.closest('[role=listbox]') != root ||
-          !visibleObservationChoice(node))
+          !visibleObservationChoice(node)) {
         continue;
+      }
       final option = byId.remove(node.id);
       if (option != null) items.add(option.agentItem);
     }
@@ -155,13 +162,14 @@ class _ListboxState extends State<SdkListbox> {
     return ControllerView(
       controller: c,
       builder: () {
-        if (kIsWeb)
+        if (kIsWeb) {
           context.binding.addPostFrameCallback(() {
             if (!mounted) return;
             proxy.currentNode?.checked = c.value.isNotEmpty;
             revealInitialRow();
             followHighlight();
           });
+        }
         final highlighted = component.virtualFocus && !focusInside
             ? null
             : c.active;
@@ -197,8 +205,9 @@ class _ListboxState extends State<SdkListbox> {
                   final next = (e as web.FocusEvent).relatedTarget;
                   if (next != null &&
                       next.isA<web.Node>() &&
-                      list.currentNode?.contains(next as web.Node) == true)
+                      list.currentNode?.contains(next as web.Node) == true) {
                     return;
+                  }
                   if (focusInside) setState(() => focusInside = false);
                 },
               },
@@ -209,18 +218,21 @@ class _ListboxState extends State<SdkListbox> {
                 if (proxy.currentNode?.matches(':disabled') == true ||
                     k.isComposing ||
                     k.altKey ||
-                    k.defaultPrevented)
+                    k.defaultPrevented) {
                   return;
+                }
                 final node = k.currentTarget as web.HTMLElement;
                 final target = k.target;
                 if (target != null &&
                     target.isA<web.Element>() &&
-                    (target as web.Element).closest('[role=listbox]') != node)
+                    (target as web.Element).closest('[role=listbox]') != node) {
                   return;
+                }
                 // A scroll picker pages by what fits in view.
                 if ((k.key == 'PageDown' || k.key == 'PageUp') &&
-                    pagedElsewhere(node))
+                    pagedElsewhere(node)) {
                   return;
+                }
                 if (c.handleKey(
                   k.key,
                   shift: k.shiftKey,
@@ -243,14 +255,16 @@ class _ListboxState extends State<SdkListbox> {
                       optionId(active),
                     ) as web.HTMLElement?;
                     if (item != null) {
-                      if (!component.virtualFocus)
+                      if (!component.virtualFocus) {
                         item.focus(web.FocusOptions(preventScroll: true));
-                      if (component.keepInView)
+                      }
+                      if (component.keepInView) {
                         revealListOption(
                           item,
                           node,
                           horizontal: component.horizontal,
                         );
+                      }
                     }
                   }
                 }
@@ -277,8 +291,9 @@ class _ListboxState extends State<SdkListbox> {
                   if (component.virtualFocus)
                     'pointermove': (e) {
                       if ((e as web.PointerEvent).pointerType == 'touch' ||
-                          c.disabled)
+                          c.disabled) {
                         return;
+                      }
                       c.highlight(o.value);
                     },
                   'mousedown': (e) {
@@ -287,8 +302,9 @@ class _ListboxState extends State<SdkListbox> {
                   'click': (e) {
                     if (c.disabled ||
                         o.disabled ||
-                        proxy.currentNode?.matches(':disabled') == true)
+                        proxy.currentNode?.matches(':disabled') == true) {
                       return;
+                    }
                     final k = e as web.MouseEvent;
                     (web.document.getElementById(
                       component.virtualFocus ? component.id : optionId(o.value),

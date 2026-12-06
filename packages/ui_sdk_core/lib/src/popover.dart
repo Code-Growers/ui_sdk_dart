@@ -196,8 +196,9 @@ PopupPlacementDetails placePopupDetails(
     PopupSide.inlineStart => PopupSide.right,
   };
   final length = vertical ? height : width;
-  if (flip && room(side) < length && room(opposite) > room(side))
+  if (flip && room(side) < length && room(opposite) > room(side)) {
     side = opposite;
+  }
   var x =
       anchor.x +
       switch (side) {
@@ -219,28 +220,32 @@ PopupPlacementDetails placePopupDetails(
       length > 0 &&
       ((vertical ? anchor.height : anchor.width) >= length || inside);
   if (vertical) {
-    if (fitsInside)
+    if (fitsInside) {
       y = clamp(
         clamp(y, minY, maxY - height),
         anchor.y,
         anchor.y + anchor.height - height,
       );
+    }
     if (shift) {
       final shifted = clamp(x, minX, maxX - width);
-      if (shifted != x)
+      if (shifted != x) {
         x = clamp(shifted, anchor.x - width, anchor.x + anchor.width);
+      }
     }
   } else {
-    if (fitsInside)
+    if (fitsInside) {
       x = clamp(
         clamp(x, minX, maxX - width),
         anchor.x,
         anchor.x + anchor.width - width,
       );
+    }
     if (shift) {
       final shifted = clamp(y, minY, maxY - height);
-      if (shifted != y)
+      if (shifted != y) {
         y = clamp(shifted, anchor.y - height, anchor.y + anchor.height);
+      }
     }
   }
   return (
@@ -370,8 +375,9 @@ class PopoverController<P, R> extends DialogController<P, R> {
     } else {
       press(payload: payload);
     }
-    if (!isOpen && !hasPendingOpen && previous != trigger)
+    if (!isOpen && !hasPendingOpen && previous != trigger) {
       _activeTrigger = previous;
+    }
   }
 
   void pressShortcut({P? payload}) {
@@ -409,8 +415,9 @@ class PopoverController<P, R> extends DialogController<P, R> {
     if (signal?.cancelled == true) return PopupResult.cancelledOpening<R>();
     cancelHover();
     final previous = _opener;
-    if (!isOpen || openedByHover)
+    if (!isOpen || openedByHover) {
       _opener = (reason: reason, source: currentChangeSource);
+    }
     final result = super.open(
       payload: payload,
       anchor: anchor,
@@ -611,8 +618,9 @@ bool Function(double x, double y) popupBridgeBetween(
   return (x, y) {
     for (var i = 0; i < hull.length; i++) {
       final from = hull[i], to = hull[(i + 1) % hull.length];
-      if ((to.x - from.x) * (y - from.y) - (to.y - from.y) * (x - from.x) < 0)
+      if ((to.x - from.x) * (y - from.y) - (to.y - from.y) * (x - from.x) < 0) {
         return false;
+      }
     }
     return true;
   };

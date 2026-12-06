@@ -1,6 +1,10 @@
 @TestOn('browser')
 library;
 
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
+
 import 'dart:js_interop_unsafe';
 
 import 'package:jaspr/dom.dart';
@@ -576,8 +580,9 @@ void main() {
         prototype.setProperty(
           key,
           ((web.Element el) {
-            if (el.getAttribute('data-slot') == 'choice-popup')
+            if (el.getAttribute('data-slot') == 'choice-popup') {
               reads.add(el.id);
+            }
             return original.callAsFunction(el);
           }).toJSCaptureThis,
         );
@@ -918,9 +923,9 @@ void main() {
         ]),
       );
       await pumpEventQueue();
-      final trigger =
-          web.document.getElementById('focus-select-trigger')
-              as web.HTMLElement;
+      final trigger = web.document.getElementById(
+        'focus-select-trigger',
+      ) as web.HTMLElement;
       void send(String key, {bool alt = false}) =>
           web.document.activeElement!.dispatchEvent(
             web.KeyboardEvent(
@@ -1208,53 +1213,54 @@ void main() {
     },
   );
 
-  testClient('select reports completion after its inert closing panel settles', (
-    tester,
-  ) async {
-    final c = SelectController(const [SelectOption('report', 'Report')]);
-    final completed = <bool>[];
-    tester.pumpComponent(
-      div([
-        Component.element(
-          tag: 'style',
-          children: [
-            .text(
-              '@keyframes sdkChoiceExit {to{opacity:0}} [data-slot=choice-popup][data-closed]:not([hidden]){animation:sdkChoiceExit 10s linear}',
-            ),
-          ],
-        ),
-        SdkSelect(
-          id: 'animate-choice',
-          label: 'Report',
-          placeholder: 'Choose',
-          controller: c,
-          onOpenChangeComplete: completed.add,
-        ),
-      ]),
-    );
-    c.open();
-    await pumpEventQueue();
-    final trigger = web.document.getElementById('animate-choice-trigger')!;
-    expect(trigger.getAttribute('aria-controls'), 'animate-choice-list');
-    expect(trigger.hasAttribute('aria-activedescendant'), isTrue);
-    c.dismiss();
-    await pumpEventQueue();
-    final popup =
-        web.document.querySelector('[data-slot=choice-popup]')
-            as web.HTMLElement;
-    expect(trigger.getAttribute('aria-controls'), 'animate-choice-list');
-    expect(trigger.hasAttribute('aria-activedescendant'), isFalse);
-    expect(popup.hasAttribute('inert'), true);
-    expect(popup.hasAttribute('hidden'), false);
-    expect(completed, [true]);
-    for (final a in popup.getAnimations().toDart) {
-      a.finish();
-    }
-    await pumpEventQueue();
-    expect(popup.isConnected, isFalse);
-    expect(trigger.hasAttribute('aria-controls'), isFalse);
-    expect(completed, [true, false]);
-  });
+  testClient(
+    'select reports completion after its inert closing panel settles',
+    (tester) async {
+      final c = SelectController(const [SelectOption('report', 'Report')]);
+      final completed = <bool>[];
+      tester.pumpComponent(
+        div([
+          Component.element(
+            tag: 'style',
+            children: [
+              .text(
+                '@keyframes sdkChoiceExit {to{opacity:0}} [data-slot=choice-popup][data-closed]:not([hidden]){animation:sdkChoiceExit 10s linear}',
+              ),
+            ],
+          ),
+          SdkSelect(
+            id: 'animate-choice',
+            label: 'Report',
+            placeholder: 'Choose',
+            controller: c,
+            onOpenChangeComplete: completed.add,
+          ),
+        ]),
+      );
+      c.open();
+      await pumpEventQueue();
+      final trigger = web.document.getElementById('animate-choice-trigger')!;
+      expect(trigger.getAttribute('aria-controls'), 'animate-choice-list');
+      expect(trigger.hasAttribute('aria-activedescendant'), isTrue);
+      c.dismiss();
+      await pumpEventQueue();
+      final popup = web.document.querySelector(
+        '[data-slot=choice-popup]',
+      ) as web.HTMLElement;
+      expect(trigger.getAttribute('aria-controls'), 'animate-choice-list');
+      expect(trigger.hasAttribute('aria-activedescendant'), isFalse);
+      expect(popup.hasAttribute('inert'), true);
+      expect(popup.hasAttribute('hidden'), false);
+      expect(completed, [true]);
+      for (final a in popup.getAnimations().toDart) {
+        a.finish();
+      }
+      await pumpEventQueue();
+      expect(popup.isConnected, isFalse);
+      expect(trigger.hasAttribute('aria-controls'), isFalse);
+      expect(completed, [true, false]);
+    },
+  );
 
   testClient(
     'select sheet traps focus in a native modal and commits a keyboard selection',
@@ -1274,9 +1280,9 @@ void main() {
         ),
       );
       await pumpEventQueue();
-      final button =
-          web.document.getElementById('sheet-select-trigger')
-              as web.HTMLElement;
+      final button = web.document.getElementById(
+        'sheet-select-trigger',
+      ) as web.HTMLElement;
       button.focus();
       button.click();
       await pumpEventQueue();
@@ -1329,9 +1335,9 @@ void main() {
           web.document.getElementById('paged-trigger') as web.HTMLButtonElement;
       trigger.click();
       await pumpEventQueue();
-      final popup =
-          web.document.querySelector('[data-slot=choice-popup]')
-              as web.HTMLElement;
+      final popup = web.document.querySelector(
+        '[data-slot=choice-popup]',
+      ) as web.HTMLElement;
       expect(popup.getAttribute('data-side'), 'top');
       expect(
         popup.getBoundingClientRect().bottom,

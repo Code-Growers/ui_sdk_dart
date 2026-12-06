@@ -78,8 +78,9 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
     if (request == controller.focusRequest) return;
     request = controller.focusRequest;
     final stop = controller.tabStop;
-    if (kIsWeb && !fieldsetDisabled && stop != null)
+    if (kIsWeb && !fieldsetDisabled && stop != null) {
       (web.document.getElementById(itemId(stop)) as web.HTMLElement?)?.focus();
+    }
   }
 
   late final reset = ((web.Event event) {
@@ -151,8 +152,9 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
     for (var index = 0; index < nodes.length; index++) {
       final node = nodes.item(index) as web.HTMLInputElement;
       if (node.closest('[role=radiogroup]') != group ||
-          !visibleObservationChoice(node))
+          !visibleObservationChoice(node)) {
         continue;
+      }
       final value = values.remove(node.id);
       if (value == null) continue;
       final label = nativeAccessibleName(node);
@@ -185,8 +187,9 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
       events: {
         if (component.onItemEnter != null)
           'pointerenter': (event) {
-            if ((event as web.PointerEvent).pointerType != 'touch')
+            if ((event as web.PointerEvent).pointerType != 'touch') {
               component.onItemEnter!(value);
+            }
           },
       },
       [
@@ -226,8 +229,9 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
               // A keydown with no key, like the one autofill sends, isn't a key.
               if (!isKeyEvent(e)) return;
               final event = e as web.KeyboardEvent;
-              if (event.altKey || event.defaultPrevented || event.isComposing)
+              if (event.altKey || event.defaultPrevented || event.isComposing) {
                 return;
+              }
               final rtl =
                   web.window
                       .getComputedStyle(event.currentTarget as web.Element)
@@ -247,9 +251,10 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
                 delta,
                 boundary: event.key == 'Home' || event.key == 'End',
               );
-              if (next != null)
+              if (next != null) {
                 (web.document.getElementById(itemId(next)) as web.HTMLElement?)
                     ?.focus();
+              }
             },
           },
         ),

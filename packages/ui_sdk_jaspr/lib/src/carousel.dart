@@ -1,3 +1,6 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'pointer_position.dart';
@@ -99,8 +102,9 @@ class _Carousel extends State<SdkCarousel> {
     final progress = scrollProgress(v);
     void write(web.HTMLElement? el, String name, double value) {
       final formatted = ((value * 10000).round() / 10000).toStringAsFixed(4);
-      if (el != null && el.style.getPropertyValue(name) != formatted)
+      if (el != null && el.style.getPropertyValue(name) != formatted) {
         el.style.setProperty(name, formatted);
+      }
     }
 
     write(
@@ -131,8 +135,9 @@ class _Carousel extends State<SdkCarousel> {
         final r = entry.value.getBoundingClientRect();
         final length = c.vertical ? r.height : r.width;
         final edge = c.vertical ? r.top : r.left;
-        if (carouselSlideInView(edge - start, length, size))
+        if (carouselSlideInView(edge - start, length, size)) {
           shown.add(entry.key);
+        }
       }
       inView = shown;
       focus = web.document.activeElement;
@@ -145,10 +150,12 @@ class _Carousel extends State<SdkCarousel> {
       final holdsFocus = focus != null && el.contains(focus);
       if (holdsFocus) focusedSlide = entry.key;
       final hidden = !visible && !holdsFocus;
-      if (visible != el.hasAttribute('data-in-view'))
+      if (visible != el.hasAttribute('data-in-view')) {
         el.toggleAttribute('data-in-view', visible);
-      if (hidden != el.hasAttribute('inert'))
+      }
+      if (hidden != el.hasAttribute('inert')) {
         el.toggleAttribute('inert', hidden);
+      }
       if (hidden && el.getAttribute('aria-hidden') != 'true') {
         el.setAttribute('aria-hidden', 'true');
       } else if (!hidden && el.hasAttribute('aria-hidden')) {
@@ -168,8 +175,12 @@ class _Carousel extends State<SdkCarousel> {
       for (var i = 0; i < elements.length; i++)
         elements.item(i) as web.HTMLElement,
     };
-    for (final el in observed.difference(current)) resize?.unobserve(el);
-    for (final el in current.difference(observed)) resize?.observe(el);
+    for (final el in observed.difference(current)) {
+      resize?.unobserve(el);
+    }
+    for (final el in current.difference(observed)) {
+      resize?.observe(el);
+    }
     observed
       ..clear()
       ..addAll(current);
@@ -298,8 +309,9 @@ class _Carousel extends State<SdkCarousel> {
       : 'x mandatory';
 
   void stopSpring() {
-    if (animationFrame case final frame?)
+    if (animationFrame case final frame?) {
       web.window.cancelAnimationFrame(frame);
+    }
     animationFrame = null;
     if (!spring.moving) return;
     spring.stop();
@@ -312,8 +324,9 @@ class _Carousel extends State<SdkCarousel> {
         size <= 0 ||
         c.disabled ||
         touching ||
-        pointerDrag.dragging)
+        pointerDrag.dragging) {
       return;
+    }
     final physical =
         (c.vertical ? v.scrollTop : v.scrollLeft.abs()) + pointerDrag.overshoot;
     final loop = loopMotion;
@@ -336,8 +349,9 @@ class _Carousel extends State<SdkCarousel> {
       c.onPageChangeComplete?.call(page);
       return;
     }
-    if (animationFrame case final frame?)
+    if (animationFrame case final frame?) {
       web.window.cancelAnimationFrame(frame);
+    }
     final start = web.window.performance.now();
     final motion = spring.move(
       from,
@@ -396,18 +410,20 @@ class _Carousel extends State<SdkCarousel> {
       visibleCount = c.visibleSlideCount;
       page = c.page;
       cancelSettlement();
-      if (kIsWeb && !freeScroll)
+      if (kIsWeb && !freeScroll) {
         context.binding.addPostFrameCallback(() {
           if (mounted && revision == pageRevision) {
             if (changedPage) {
               movePage(revision);
             } else {
               position();
-              if (interrupted && c.pageCount > 0)
+              if (interrupted && c.pageCount > 0) {
                 c.onPageChangeComplete?.call(c.page);
+              }
             }
           }
         });
+      }
     }
   }
 
@@ -436,8 +452,9 @@ class _Carousel extends State<SdkCarousel> {
           if (touching ||
               pointerDrag.dragging ||
               caughtSpring ||
-              loopMotion != null && !spring.moving)
+              loopMotion != null && !spring.moving) {
             return;
+          }
           if (!spring.moving) {
             position();
           } else if (oldSize != extent || oldLayout != c.layout) {
@@ -448,8 +465,9 @@ class _Carousel extends State<SdkCarousel> {
     )..observe(v);
     intersection = web.IntersectionObserver(
       ((JSArray<web.IntersectionObserverEntry> entries) {
-        if (mounted && !c.disabled && entries.toDart.isNotEmpty)
+        if (mounted && !c.disabled && entries.toDart.isNotEmpty) {
           c.pause(CarouselPause.offscreen, !entries.toDart.last.isIntersecting);
+        }
       }).toJS,
     )..observe(v);
     web.document.addEventListener('visibilitychange', hidden);
@@ -525,8 +543,9 @@ class _Carousel extends State<SdkCarousel> {
         target.closest('[data-slot=carousel-viewport]') != viewport ||
         !target.matches(
           '[data-slot=carousel-viewport], [data-slot=carousel-content], [data-slot=carousel-page]',
-        ))
+        )) {
       return;
+    }
     // The browser retargets a click on an inert slide to its nearest live ancestor.
     for (final entry in slideNodes.entries) {
       if (!entry.value.hasAttribute('inert')) continue;
@@ -548,8 +567,9 @@ class _Carousel extends State<SdkCarousel> {
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
-        event.shiftKey)
+        event.shiftKey) {
       return;
+    }
     final target = event.target as web.Element;
     if (target.closest('[data-slot=carousel-viewport]') != viewport ||
         target.closest(
@@ -557,16 +577,18 @@ class _Carousel extends State<SdkCarousel> {
               '[role=slider], [role=spinbutton], [role=listbox], [role=grid], [role=tablist], '
               '[role=menu], [role=menubar], [role=radiogroup], [role=tree], [role=toolbar]',
             ) !=
-            null)
+            null) {
       return;
+    }
     final next = c.viewportKeyTarget(event.key, rtl: rtl);
     if (next == null) return;
     event.preventDefault();
     final before = c.page, slide = target.closest('[data-slot=carousel-item]');
     if (!c.go(next, reason: CarouselReason.keyboard) ||
         c.page == before ||
-        slide == null)
+        slide == null) {
       return;
+    }
     final first = c.slidesOnPage(c.page).first;
     final item = web.document.getElementById(
       '${component.id}-slide-$first',
@@ -772,11 +794,13 @@ class _Carousel extends State<SdkCarousel> {
             visible && (snapStarts?.contains(i) ?? true)
             ? c.align.name
             : 'none';
-        if (!c.skipSnaps && style['scroll-snap-align'] != 'none')
+        if (!c.skipSnaps && style['scroll-snap-align'] != 'none') {
           style['scroll-snap-stop'] = 'always';
-        if (visible)
+        }
+        if (visible) {
           style['order'] =
               '${c.slideTrackIndex(i, origin: loopMotion?.originPage)}';
+        }
       } else {
         style['min-width'] = '0';
         if (filtered && visible) {
@@ -834,12 +858,14 @@ class _Carousel extends State<SdkCarousel> {
           ? {}
           : {
               'pointerenter': (e) {
-                if ((e as web.PointerEvent).pointerType == 'mouse')
+                if ((e as web.PointerEvent).pointerType == 'mouse') {
                   c.pause(CarouselPause.hover, true);
+                }
               },
               'pointerleave': (e) {
-                if ((e as web.PointerEvent).pointerType == 'mouse')
+                if ((e as web.PointerEvent).pointerType == 'mouse') {
                   c.pause(CarouselPause.hover, false);
+                }
               },
               'focusin': (e) {
                 final from = (e as web.FocusEvent).relatedTarget;
@@ -847,8 +873,9 @@ class _Carousel extends State<SdkCarousel> {
                 if (input.focusFromKeyboard &&
                     !(from != null &&
                         from.isA<web.Node>() &&
-                        root.contains(from as web.Node)))
+                        root.contains(from as web.Node))) {
                   c.setPlaying(false, reason: CarouselReason.focus);
+                }
               },
             },
       [
@@ -910,8 +937,9 @@ class _Carousel extends State<SdkCarousel> {
                   'touchend': (e) => touchEnd(e as web.TouchEvent),
                   'touchcancel': (e) => touchEnd(e as web.TouchEvent),
                   'keydown': (event) {
-                    if (isKeyEvent(event))
+                    if (isKeyEvent(event)) {
                       viewportKey(event as web.KeyboardEvent);
+                    }
                   },
                 },
           [

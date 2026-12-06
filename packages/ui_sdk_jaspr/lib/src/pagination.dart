@@ -1,6 +1,8 @@
 import 'client_render.dart';
 import 'primitive.dart';
+
 import 'dart:async';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
@@ -96,8 +98,9 @@ class _PaginationState extends State<SdkPagination> {
                 e.metaKey ||
                 e.ctrlKey ||
                 e.shiftKey ||
-                e.altKey)
+                e.altKey) {
               return;
+            }
             if (c.page == page) return;
             if (number == null) {
               held = (action, page);

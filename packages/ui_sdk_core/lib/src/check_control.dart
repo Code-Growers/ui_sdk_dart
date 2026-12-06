@@ -95,8 +95,11 @@ class CheckController<T> with ControllerNotifications {
   void setDefault(T initial) => _initial = initial;
   bool setChecked(T next, {CheckReason reason = CheckReason.imperative}) {
     if (next == value ||
-        locked && reason != CheckReason.reset && reason != CheckReason.restore)
+        locked &&
+            reason != CheckReason.reset &&
+            reason != CheckReason.restore) {
       return false;
+    }
     return _request.run(
       () {
         final change = ValueChange(next, reason);
@@ -214,8 +217,9 @@ class CheckboxGroupController with ControllerNotifications {
         for (final item in items) {
           if (lockedChoice(item) &&
               checked(item.value) &&
-              !keys.contains(item.value))
+              !keys.contains(item.value)) {
             return '"${item.label}" in $name is disabled now.';
+          }
         }
         return null;
       },
@@ -263,12 +267,14 @@ class CheckboxGroupController with ControllerNotifications {
   }) {
     if ((disabled || readOnly) &&
         reason != CheckReason.reset &&
-        reason != CheckReason.restore)
+        reason != CheckReason.restore) {
       return false;
+    }
     final ordered = _ordered(next);
     if (ordered.length == value.length &&
-        ordered.indexed.every((e) => e.$2 == value[e.$1]))
+        ordered.indexed.every((e) => e.$2 == value[e.$1])) {
       return false;
+    }
     return _request.run(
       () {
         final change = ValueChange(ordered, reason);

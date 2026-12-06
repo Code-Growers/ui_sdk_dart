@@ -73,8 +73,9 @@ class DocumentScrollLock {
       css.setProperty(property, value);
       _restore.add(() {
         if (css.getPropertyValue(property) != value ||
-            css.getPropertyPriority(property).isNotEmpty)
+            css.getPropertyPriority(property).isNotEmpty) {
           return;
+        }
         if (previous.isEmpty) {
           css.removeProperty(property);
         } else {

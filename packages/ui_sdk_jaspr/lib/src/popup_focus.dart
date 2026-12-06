@@ -25,8 +25,9 @@ List<web.HTMLElement> _ordered(
 ) {
   final groups = <({int priority, int order, List<web.HTMLElement> stops})>[];
   void visit(web.Element el) {
-    if (el == skip || el.hasAttribute('inert') || el.hasAttribute('hidden'))
+    if (el == skip || el.hasAttribute('inert') || el.hasAttribute('hidden')) {
       return;
+    }
     final shadow = el.shadowRoot;
     final node = el.isA<web.HTMLElement>() ? el as web.HTMLElement : null;
     final index = node?.tabIndex ?? -1;
@@ -99,8 +100,9 @@ List<web.HTMLElement> popupTabStops(
     if (group != null &&
         (!radios.containsKey(group) ||
             node == active ||
-            (node as web.HTMLInputElement).checked))
+            (node as web.HTMLInputElement).checked)) {
       radios[group] = node;
+    }
   }
   return [
     for (final node in candidates)
@@ -151,8 +153,9 @@ class PopupFocusTrap {
         !active.isA<web.HTMLIFrameElement>() ||
         active == _frame ||
         composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=
-            panel)
+            panel) {
       return;
+    }
     _clear();
     final frame = _frame = active as web.HTMLElement;
     web.HTMLElement guard() {
@@ -204,8 +207,9 @@ class PopupFocusTrap {
     final active = deepFocusedElement(panel.ownerDocument!.activeElement);
     if (active == null ||
         composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=
-            panel)
+            panel) {
       return;
+    }
     final stops = popupTabStops(panel, active: active);
     final index = stops.indexWhere((node) => node == active);
     final backwards = event.shiftKey;
@@ -227,11 +231,13 @@ class PopupFocusTrap {
       _afterTab = Timer(Duration.zero, () {
         if (event.defaultPrevented ||
             order != PopupFocusOrder.current ||
-            !panel.isConnected)
+            !panel.isConnected) {
           return;
+        }
         final focused = panel.ownerDocument!.activeElement;
-        if (panel.contains(focused) || DialogLayer.isPersistent(focused))
+        if (panel.contains(focused) || DialogLayer.isPersistent(focused)) {
           return;
+        }
         final current = popupTabStops(panel);
         final destination = backwards
             ? current.lastOrNull
@@ -301,8 +307,9 @@ bool flowPopupTab(
     return false;
   }
   if (composedClosest(active, 'dialog,[popover],[data-slot=menu-content]') !=
-      panel)
+      panel) {
     return false;
+  }
   final stops = popupTabStops(panel, active: active);
   if (event.shiftKey) {
     if (active != panel && active != stops.firstOrNull) return true;

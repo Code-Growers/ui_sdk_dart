@@ -4,6 +4,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'control.dart' show withActivationSource, activationSource;
 
+/// One button inside a toggle group, with roving focus and pressed state.
 class GroupedToggleControl extends StatelessWidget {
   const GroupedToggleControl({
     required this.node,

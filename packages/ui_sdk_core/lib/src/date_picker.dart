@@ -150,7 +150,7 @@ class DatePickerController with ControllerNotifications {
   final void Function(DatePopupReason)? onDismissAttempt;
   bool _open;
   void syncOpen(bool open) {
-    if (_controlsOpen)
+    if (_controlsOpen) {
       _disclosureRequest.sync(() {
         final requested = _requestedOpen;
         _requestedOpen = null;
@@ -158,6 +158,7 @@ class DatePickerController with ControllerNotifications {
         if (requested != open) _lastOpenReason = DatePopupReason.imperative;
         _applyOpen(open);
       });
+    }
   }
 
   void syncValue(Iterable<DateTime> next) => calendar.syncValue(next);
@@ -338,8 +339,9 @@ class DatePickerController with ControllerNotifications {
       write: (values) {
         final parsed = values.map(parseCivilDate).toList();
         if (parsed.contains(null) ||
-            parsed.length == 2 && parsed.first!.isAfter(parsed.last!))
+            parsed.length == 2 && parsed.first!.isAfter(parsed.last!)) {
           return false;
+        }
         return setValue(parsed.cast<DateTime>());
       },
       extraActions: () => {
@@ -435,8 +437,9 @@ class DatePickerController with ControllerNotifications {
     if (fields == 2 && days.contains(null)) {
       final drafts = List.of(_texts), errors = List.of(_errors);
       if (value.isNotEmpty &&
-          !setValue([], reason: DatePickerReason.inputCommit))
+          !setValue([], reason: DatePickerReason.inputCommit)) {
         return false;
+      }
       calendar.setRangeAnchor(days.first);
       for (var i = 0; i < fields; i++) {
         final day = days[i];
@@ -475,8 +478,9 @@ class DatePickerController with ControllerNotifications {
   bool reset() {
     if (setValue(_initial, reason: DatePickerReason.reset)) return true;
     if (value.length != _initial.length ||
-        value.indexed.any((e) => e.$2 != _initial[e.$1]))
+        value.indexed.any((e) => e.$2 != _initial[e.$1])) {
       return false;
+    }
     final dirty = _texts.asMap().entries.any(
       (e) => _errors[e.key] || e.value != _committedText(e.key),
     );

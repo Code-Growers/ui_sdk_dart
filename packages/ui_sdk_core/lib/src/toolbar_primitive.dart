@@ -136,8 +136,9 @@ class ToolbarApi {
       if (old != null && identical(old.controller, options.controller)) {
         if (old.disabled != options.disabled ||
             old.orientation != options.orientation ||
-            old.loop != options.loop)
+            old.loop != options.loop) {
           _context.notifyListeners();
+        }
         return;
       }
       if (old != null) unbind();

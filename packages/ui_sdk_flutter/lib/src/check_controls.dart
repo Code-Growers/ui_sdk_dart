@@ -40,6 +40,8 @@ abstract class _Check<T> extends StatefulWidget {
   State<_Check<T>> createState() => _CheckState<T>();
 }
 
+/// A checkbox that can be checked, unchecked or indeterminate, alone or in an
+/// [SdkCheckboxGroup].
 class SdkCheckbox extends _Check<CheckState> {
   const SdkCheckbox({
     super.key,
@@ -77,6 +79,7 @@ class SdkCheckbox extends _Check<CheckState> {
   bool get isSwitch => false;
 }
 
+/// An on and off switch.
 class SdkSwitch extends _Check<bool> {
   const SdkSwitch({
     super.key,
@@ -151,8 +154,9 @@ class _CheckState<T> extends State<_Check<T>> {
       request = model.focusRequest;
       if (!disabled) focus.requestFocus();
     }
-    if (!resetting && model.value != field.currentState?.value)
+    if (!resetting && model.value != field.currentState?.value) {
       field.currentState?.didChange(model.value);
+    }
     setState(() {});
   }
 
@@ -248,6 +252,8 @@ class _CheckState<T> extends State<_Check<T>> {
   }
 }
 
+/// A set of checkboxes that share one list of checked values, optionally with a
+/// parent checkbox.
 class SdkCheckboxGroup extends StatefulWidget {
   const SdkCheckboxGroup({
     super.key,

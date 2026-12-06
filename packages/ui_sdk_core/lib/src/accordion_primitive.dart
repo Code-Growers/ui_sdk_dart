@@ -61,8 +61,9 @@ class AccordionItemBinding {
   void update(AccordionItemProps props) {
     final owner = _owner;
     if (owner == null || !owner._context.mounted) return;
-    if (props.value != _props.value)
+    if (props.value != _props.value) {
       throw ArgumentError('An item registration keeps its value.');
+    }
     final disabledChanged = props.disabled != _props.disabled;
     _props = props;
     if (disabledChanged) owner.controller._itemsChanged();
@@ -308,8 +309,9 @@ class AccordionApi {
 
   AccordionItemBinding registerItem(AccordionItemProps props) {
     if (!_context.mounted) throw StateError('The accordion is disposed.');
-    if (props.value.isEmpty)
+    if (props.value.isEmpty) {
       throw ArgumentError('An accordion item needs a nonempty value.');
+    }
     final binding = AccordionItemBinding._(this, props);
     (_items[props.value] ??= []).add(binding);
     controller._itemsChanged();
@@ -449,8 +451,9 @@ class AccordionApi {
                 args.single,
                 _choices().toList(),
               );
-              if (!controller._sameValue(next) && !controller.setValue(next))
+              if (!controller._sameValue(next) && !controller.setValue(next)) {
                 return false;
+              }
               return controller._sameValue(next);
             } on FormatException {
               return false;

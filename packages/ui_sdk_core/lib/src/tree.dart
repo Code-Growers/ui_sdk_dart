@@ -33,8 +33,9 @@ List<TreeItem> treeFromPaths(Iterable<String> paths) {
       final key = parent.isEmpty ? part : '$parent/$part';
       children.putIfAbsent(parent, () => {}).add(key);
       labels[key] = part;
-      if (i < parts.length - 1 || path.endsWith('/'))
+      if (i < parts.length - 1 || path.endsWith('/')) {
         children.putIfAbsent(key, () => {});
+      }
       parent = key;
     }
   }
@@ -127,8 +128,9 @@ class TreeController with ControllerNotifications {
     _parents = indexed.parents;
     _selected = _ordered(selected);
     if (mode == TreeMode.none && _selected.isNotEmpty ||
-        mode == TreeMode.single && _selected.length > 1)
+        mode == TreeMode.single && _selected.length > 1) {
       throw ArgumentError('Selection does not fit tree mode.');
+    }
     _expanded = _ordered(expanded).where((v) => _items[v]!.branch).toSet();
     _checks = _expandChecks(_ordered(checked));
     _refreshChecks();
@@ -164,15 +166,19 @@ class TreeController with ControllerNotifications {
   ) {
     final items = <String, TreeItem>{}, parents = <String, String?>{};
     void index(TreeItem item, String? parent) {
-      if (item.value.isEmpty || items.containsKey(item.value))
+      if (item.value.isEmpty || items.containsKey(item.value)) {
         throw ArgumentError('Tree values must be unique and nonempty.');
+      }
       items[item.value] = item;
       parents[item.value] = parent;
-      for (final child in item.children ?? const <TreeItem>[])
+      for (final child in item.children ?? const <TreeItem>[]) {
         index(child, item.value);
+      }
     }
 
-    for (final item in roots) index(item, null);
+    for (final item in roots) {
+      index(item, null);
+    }
     return (items: items, parents: parents);
   }
 
@@ -221,13 +227,15 @@ class TreeController with ControllerNotifications {
     _expanded = _ordered(_expanded.where((key) => _items[key]?.branch == true));
     _checks = _expandChecks(_ordered(_checks.where(_items.containsKey)));
     _refreshChecks();
-    if (!_items.containsKey(_active))
+    if (!_items.containsKey(_active)) {
       _active = ancestors.where(_items.containsKey).firstOrNull;
+    }
     if (!_items.containsKey(_anchor)) _anchor = null;
     _rangeBase = null;
     _repairFocus();
-    if (_stepInto != null && _stepInto?.parent != active)
+    if (_stepInto != null && _stepInto?.parent != active) {
       cancelPendingNavigation();
+    }
     final added = _knownDeepBranches().difference(previousDeep);
     if (loaded != null || currentArrived || added.isNotEmpty) {
       final accepted = setExpanded(
@@ -246,8 +254,9 @@ class TreeController with ControllerNotifications {
       }
     }
     _enterLoadedChild();
-    if (_pendingReveal != null && visible.contains(_pendingReveal))
+    if (_pendingReveal != null && visible.contains(_pendingReveal)) {
       _finishReveal();
+    }
     notifyListeners();
   }
 
@@ -258,8 +267,9 @@ class TreeController with ControllerNotifications {
   void syncSelected(Iterable<String> values) {
     final next = _ordered(values);
     if (mode == TreeMode.none && next.isNotEmpty ||
-        mode == TreeMode.single && next.length > 1)
+        mode == TreeMode.single && next.length > 1) {
       throw ArgumentError('Selection does not fit tree mode.');
+    }
     _selectionRequest.sync(() {
       _selected = next;
       notifyListeners();
@@ -438,14 +448,16 @@ class TreeController with ControllerNotifications {
   bool isSelected(String v) => _selected.contains(v);
   CheckState checkState(String v) => _states[v] ?? CheckState.unchecked;
   Iterable<String> _ancestors(String v) sync* {
-    for (var parent = _parents[v]; parent != null; parent = _parents[parent])
+    for (var parent = _parents[v]; parent != null; parent = _parents[parent]) {
       yield parent;
+    }
   }
 
   Set<String> _ordered(Iterable<String> values) {
     final keys = values.toSet();
-    if (!keys.every(_items.containsKey))
+    if (!keys.every(_items.containsKey)) {
       throw ArgumentError('Unknown tree value.');
+    }
     return _items.keys.where(keys.contains).toSet();
   }
 
@@ -453,11 +465,16 @@ class TreeController with ControllerNotifications {
     final result = <String>[];
     void visit(TreeItem i) {
       result.add(i.value);
-      if (isExpanded(i.value))
-        for (final child in i.children ?? const <TreeItem>[]) visit(child);
+      if (isExpanded(i.value)) {
+        for (final child in i.children ?? const <TreeItem>[]) {
+          visit(child);
+        }
+      }
     }
 
-    for (final root in roots) visit(root);
+    for (final root in roots) {
+      visit(root);
+    }
     return result;
   }
 
@@ -545,13 +562,15 @@ class TreeController with ControllerNotifications {
     final change = write ?? setExpanded;
     bool apply(Iterable<String> raw) {
       final ids = raw.toSet();
-      if (disabled || !ids.every((id) => containsItem(id) && item(id).branch))
+      if (disabled || !ids.every((id) => containsItem(id) && item(id).branch)) {
         return false;
+      }
       if ({
         ...ids,
         ...expanded,
-      }.any((v) => isDisabled(v) && ids.contains(v) != isExpanded(v)))
+      }.any((v) => isDisabled(v) && ids.contains(v) != isExpanded(v))) {
         return false;
+      }
       bool applied() => ids.length == expanded.length && ids.every(isExpanded);
       return applied() || change(ids) && applied();
     }
@@ -589,15 +608,17 @@ class TreeController with ControllerNotifications {
   /// Why an agent's step didn't take, when it says so better than the
   /// registry can: a setExpanded that names an item with no children.
   String? agentRefusal(AgentStep step, String name, bool secret) {
-    if (secret || step.action != 'setExpanded' || step.arguments.length != 1)
+    if (secret || step.action != 'setExpanded' || step.arguments.length != 1) {
       return null;
+    }
     final asked = step.arguments.single;
     for (final value in asked is List ? asked : [asked]) {
       if (value is! String) continue;
       final key = _agentItemKey(value);
-      if (key != null && !item(key).branch)
+      if (key != null && !item(key).branch) {
         return 'setExpanded on $name takes items with children, and '
             '${jsonEncode(value)} has none.';
+      }
     }
     return null;
   }
@@ -613,8 +634,9 @@ class TreeController with ControllerNotifications {
             ids.toSet().length != ids.length ||
             {...ids, ...selected}.any(
               (v) => isDisabled(v) && ids.contains(v) != selected.contains(v),
-            ))
+            )) {
           return false;
+        }
         bool applied() =>
             ids.length == selected.length && ids.every(selected.contains);
         return applied() || setSelected(ids) && applied();
@@ -648,8 +670,9 @@ class TreeController with ControllerNotifications {
   /// Opens the ancestors of a known item and focuses it after expansion is accepted.
   bool reveal(String value) {
     _pendingReveal = null;
-    if (!containsItem(value) || !focusableWhenDisabled && isDisabled(value))
+    if (!containsItem(value) || !focusableWhenDisabled && isDisabled(value)) {
       return false;
+    }
     cancelPendingNavigation();
     _pendingReveal = value;
     final hidden = _ancestors(value).where((key) => !isExpanded(key)).toList();
@@ -834,8 +857,9 @@ class TreeController with ControllerNotifications {
     TreeReason reason = TreeReason.imperative,
   }) {
     final next = _ordered(values);
-    if (mode == TreeMode.none || mode == TreeMode.single && next.length > 1)
+    if (mode == TreeMode.none || mode == TreeMode.single && next.length > 1) {
       return false;
+    }
     return _selectionRequest.run(
       () => _accept(_selected, next, reason, onSelect),
       () {
@@ -851,8 +875,9 @@ class TreeController with ControllerNotifications {
       yield key;
       return;
     }
-    for (final child in children)
+    for (final child in children) {
       yield* _leaves(child.value, skipDisabled: skipDisabled);
+    }
   }
 
   Set<String> _expandChecks(Set<String> values) =>
@@ -914,8 +939,9 @@ class TreeController with ControllerNotifications {
     if ({
       ...next,
       ..._checks,
-    }.any((v) => isDisabled(v) && next.contains(v) != _checks.contains(v)))
+    }.any((v) => isDisabled(v) && next.contains(v) != _checks.contains(v))) {
       return false;
+    }
     return _changeChecks(next, TreeReason.imperative);
   }
 
@@ -1029,8 +1055,9 @@ class TreeController with ControllerNotifications {
       reason: TreeReason.itemPress,
       from: from,
     );
-    if (expandOnPress && item(v).branch)
+    if (expandOnPress && item(v).branch) {
       toggleBranch(v, reason: TreeReason.itemPress);
+    }
     _act(v, input);
   }
 
@@ -1089,8 +1116,9 @@ class TreeController with ControllerNotifications {
           modifier ||
           key != forward && key != backward ||
           !item(v).branch ||
-          isDisabled(v))
+          isDisabled(v)) {
         return false;
+      }
       _setSubtree(v, key == forward, TreeReason.navigation);
       return true;
     }
@@ -1236,8 +1264,9 @@ class TreeWindow {
           position: index + 1,
           siblings: siblings.length,
         ));
-        if (controller.isExpanded(item.value) && item.children != null)
+        if (controller.isExpanded(item.value) && item.children != null) {
           visit(item.children!, level + 1);
+        }
       }
     }
 
@@ -1249,8 +1278,9 @@ class TreeWindow {
     _flatten();
     final keys = rows.map((r) => r.item.value).toList();
     if (keys.length != layout.keys.length ||
-        keys.indexed.any((e) => layout.keys[e.$1] != e.$2))
+        keys.indexed.any((e) => layout.keys[e.$1] != e.$2)) {
       layout.replaceKeys(keys);
+    }
     if (_active != controller.active ||
         _focusRequest != controller.focusRequest) {
       _focusRequest = controller.focusRequest;

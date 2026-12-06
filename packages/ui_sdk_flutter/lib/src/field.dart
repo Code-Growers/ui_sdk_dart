@@ -5,6 +5,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'text_input.dart';
 
+/// A label that names a control and focuses it when pressed.
 class SdkLabel extends StatelessWidget {
   const SdkLabel({
     super.key,
@@ -32,6 +33,7 @@ class SdkLabel extends StatelessWidget {
   );
 }
 
+/// Connects a text control to its field's label, description and error.
 class FieldControl {
   const FieldControl({
     required this.focusNode,
@@ -53,6 +55,7 @@ class FieldControl {
   );
 }
 
+/// A form field: a control with its label, description and error message.
 class SdkField extends StatefulWidget {
   const SdkField({
     super.key,
@@ -198,6 +201,7 @@ class _FieldState extends State<SdkField> {
   }
 }
 
+/// Groups related fields so they read as one unit.
 class SdkFieldGroup extends StatelessWidget {
   const SdkFieldGroup(this.children, {super.key});
   final List<Widget> children;
@@ -218,6 +222,7 @@ class _FieldSetScope extends InheritedWidget {
       disabled != oldWidget.disabled || name != oldWidget.name;
 }
 
+/// A set of fields with a legend that can disable all of them at once.
 class SdkFieldSet extends StatelessWidget {
   const SdkFieldSet({
     super.key,

@@ -137,8 +137,9 @@ void main() {
       web.HTMLElement focusCell(String date) {
         final node = cell(date)..focus();
         // Firefox's background test frame changes activeElement silently.
-        if (!web.document.hasFocus())
+        if (!web.document.hasFocus()) {
           node.dispatchEvent(web.FocusEvent('focus'));
+        }
         return node;
       }
 

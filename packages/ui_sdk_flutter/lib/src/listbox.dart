@@ -11,6 +11,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
+/// A list of options to select one or more from, with typeahead and keyboard
+/// navigation.
 class SdkListbox extends StatefulWidget {
   const SdkListbox({
     super.key,
@@ -40,8 +42,9 @@ class _ListboxState extends State<SdkListbox> {
   final focusNodes = <String, FocusNode>{};
   bool resetting = false, initialRowShown = false;
   void revealInitialRow() {
-    if (!mounted || initialRowShown || widget.controller.options.isEmpty)
+    if (!mounted || initialRowShown || widget.controller.options.isEmpty) {
       return;
+    }
     final value = widget.controller.value.firstOrNull;
     if (widget.keepInView && value != null) {
       final row = keys[value]?.currentContext;
@@ -54,8 +57,9 @@ class _ListboxState extends State<SdkListbox> {
   bool get disabled =>
       widget.controller.disabled || SdkFieldSet.disabledOf(context);
   void changed() {
-    if (!resetting && field.currentState?.value != widget.controller.value)
+    if (!resetting && field.currentState?.value != widget.controller.value) {
       field.currentState?.didChange(widget.controller.value);
+    }
     setState(() {});
   }
 
@@ -94,8 +98,9 @@ class _ListboxState extends State<SdkListbox> {
   KeyEventResult key(FocusNode _, KeyEvent event) {
     if (disabled ||
         event is KeyUpEvent ||
-        HardwareKeyboard.instance.isAltPressed)
+        HardwareKeyboard.instance.isAltPressed) {
       return KeyEventResult.ignored;
+    }
     final kb = HardwareKeyboard.instance, k = event.logicalKey;
     final name =
         {
@@ -127,8 +132,9 @@ class _ListboxState extends State<SdkListbox> {
                   keys[option.value]?.currentContext,
                   option.label,
                 ),
-        ))
+        )) {
       return KeyEventResult.ignored;
+    }
     final itemContext = keys[c.active]?.currentContext;
     if (!widget.virtualFocus) focusNodes[c.active]?.requestFocus();
     if (widget.keepInView && itemContext != null) revealListOption(itemContext);
@@ -187,8 +193,9 @@ class _ListboxState extends State<SdkListbox> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    if (!initialRowShown)
+    if (!initialRowShown) {
       WidgetsBinding.instance.addPostFrameCallback((_) => revealInitialRow());
+    }
     observation.bind(
       SdkObservationScope.of(context, placement: observation),
       c,

@@ -2,6 +2,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/widgets.dart';
 
+/// The scrolling list of a select popup, with optional scroll arrows.
 class SelectScrollViewport extends StatefulWidget {
   const SelectScrollViewport({
     required this.open,
@@ -57,8 +58,9 @@ class _SelectScrollViewportState extends State<SelectScrollViewport>
       updateScheduled = false;
       if (!mounted ||
           !scroll.hasClients ||
-          !scroll.position.hasContentDimensions)
+          !scroll.position.hasContentDimensions) {
         return;
+      }
       final pos = scroll.position;
       final before = pos.extentBefore >= 1, after = pos.extentAfter >= 1;
       if (direction < 0 && !before || direction > 0 && !after) stop();
@@ -76,8 +78,9 @@ class _SelectScrollViewportState extends State<SelectScrollViewport>
     super.didUpdateWidget(oldWidget);
     if (!widget.open ||
         direction < 0 && widget.upArrow == null ||
-        direction > 0 && widget.downArrow == null)
+        direction > 0 && widget.downArrow == null) {
       stop();
+    }
   }
 
   Widget arrow(int by, Widget content) => Positioned(
@@ -89,8 +92,9 @@ class _SelectScrollViewportState extends State<SelectScrollViewport>
       child: ExcludeFocus(
         child: MouseRegion(
           onEnter: (event) {
-            if (event.kind == PointerDeviceKind.touch || direction == by)
+            if (event.kind == PointerDeviceKind.touch || direction == by) {
               return;
+            }
             stop();
             direction = by;
             ticker.start();

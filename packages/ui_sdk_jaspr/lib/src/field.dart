@@ -110,11 +110,12 @@ class _FieldState extends State<SdkField> {
     final next = validity();
     if (message != text ||
         flags.length != next.length ||
-        !flags.containsAll(next))
+        !flags.containsAll(next)) {
       setState(() {
         message = text;
         flags = next;
       });
+    }
   }
 
   void reveal(String text) {
@@ -191,8 +192,9 @@ class _FieldState extends State<SdkField> {
         final field = root.currentNode;
         if (!mounted ||
             !(control.id == component.id ||
-                field != null && field.contains(control)))
+                field != null && field.contains(control))) {
           return;
+        }
         update(
           control.isA<web.HTMLInputElement>()
               ? (control as web.HTMLInputElement).validationMessage
@@ -206,7 +208,9 @@ class _FieldState extends State<SdkField> {
   void dispose() {
     stopValidity?.call();
     quietTimer?.cancel();
-    for (final watch in watched.values) watch.timer?.cancel();
+    for (final watch in watched.values) {
+      watch.timer?.cancel();
+    }
     super.dispose();
   }
 

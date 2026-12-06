@@ -10,6 +10,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'controller_view.dart';
 import 'field.dart';
 
+/// Chooses a value or range by dragging thumbs along a track.
 class SdkSlider extends StatefulWidget {
   const SdkSlider({
     super.key,
@@ -137,8 +138,9 @@ class _SliderState extends State<SdkSlider>
   void finishKey(int index) {
     if (keyThumb == index) {
       keyThumb = null;
-      if (keyStart != null && !c.matches(keyStart!))
+      if (keyStart != null && !c.matches(keyStart!)) {
         c.commit(index, SliderReason.stepKey);
+      }
       keyStart = null;
     }
   }

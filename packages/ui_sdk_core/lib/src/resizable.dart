@@ -130,16 +130,18 @@ class ResizableController with ControllerNotifications {
   static void _validate(List<ResizablePanel> panels) {
     if (panels.isEmpty ||
         panels.any((p) => p.id.isEmpty) ||
-        panels.map((p) => p.id).toSet().length != panels.length)
+        panels.map((p) => p.id).toSet().length != panels.length) {
       throw ArgumentError('Expected unique panel ids.');
+    }
     for (final p in panels) {
       if ([
         p.min,
         p.max,
         p.initial,
         p.collapsed,
-      ].nonNulls.any((s) => !s.value.isFinite))
+      ].nonNulls.any((s) => !s.value.isFinite)) {
         throw ArgumentError('Expected finite panel sizes.');
+      }
     }
   }
 
@@ -157,8 +159,9 @@ class ResizableController with ControllerNotifications {
     _validate(next);
     if (layout != null &&
         (layout.length != next.length ||
-            layout.any((v) => !v.isFinite || v < 0)))
+            layout.any((v) => !v.isFinite || v < 0))) {
       throw ArgumentError.value(layout);
+    }
     if (space != null && space.isFinite && space > 0 && _space > 0) {
       _space = space;
       if (rem != null && rem.isFinite && rem > 0) _rem = rem;
@@ -200,10 +203,11 @@ class ResizableController with ControllerNotifications {
     } else if (next.any((p) => kept.containsKey(p.id))) {
       var total = 0.0, room = 100.0;
       for (final (i, p) in next.indexed) {
-        if (kept.containsKey(p.id))
+        if (kept.containsKey(p.id)) {
           total += kept[p.id]!;
-        else
+        } else {
           room -= _rules[i].initial ?? 100 / next.length;
+        }
       }
       _layout = _fit([
         for (final (i, p) in next.indexed)
@@ -287,8 +291,9 @@ class ResizableController with ControllerNotifications {
     if (target >= r.min - _eps) return target.clamp(r.min, r.max);
     if (r.low == r.min) return r.min;
     final span = r.min - r.low;
-    if (from <= r.low + _eps)
+    if (from <= r.low + _eps) {
       return target > r.low + span * (1 - threshold) + _eps ? r.min : r.low;
+    }
     return target < r.low + span * threshold - _eps ? r.low : r.min;
   }
 
@@ -302,8 +307,10 @@ class ResizableController with ControllerNotifications {
   }
 
   List<double> _fit(List<double> sizes) {
-    if (sizes.length != panels.length || sizes.any((s) => !s.isFinite || s < 0))
+    if (sizes.length != panels.length ||
+        sizes.any((s) => !s.isFinite || s < 0)) {
       throw ArgumentError('Expected a finite nonnegative size for each panel.');
+    }
     final total = sizes.fold(0.0, (s, v) => s + v),
         scale = total > _eps ? 100 / total : 1.0;
     final next = [
@@ -331,8 +338,9 @@ class ResizableController with ControllerNotifications {
   }
 
   void measure(double pixels, {double rem = 16}) {
-    if (!pixels.isFinite || pixels <= 0 || _space == pixels && _rem == rem)
+    if (!pixels.isFinite || pixels <= 0 || _space == pixels && _rem == rem) {
       return;
+    }
     final first = _space == 0;
     _space = pixels;
     _rem = rem;
@@ -363,8 +371,9 @@ class ResizableController with ControllerNotifications {
     for (var j = forward ? h + 1 : h; j >= 0 && j < base.length; j += sign) {
       if (indices.isNotEmpty &&
           barriers &&
-          _disabledHandles.contains(forward ? j - 1 : j))
+          _disabledHandles.contains(forward ? j - 1 : j)) {
         break;
+      }
       indices.add(j);
     }
     final capacity = indices.fold(
@@ -389,8 +398,9 @@ class ResizableController with ControllerNotifications {
         base[j],
         _settle(j, base[j] - remaining, base[j], threshold),
       );
-      if (given + base[j] - size > room + _eps)
+      if (given + base[j] - size > room + _eps) {
         size = math.min(base[j], math.max(_rules[j].min, base[j] - remaining));
+      }
       next[j] = size;
       given += base[j] - size;
     }
@@ -478,12 +488,14 @@ class ResizableController with ControllerNotifications {
         ];
     var best = base;
     for (final candidate in candidates) {
-      if ((candidate[i] - target).abs() < (best[i] - target).abs() - _eps)
+      if ((candidate[i] - target).abs() < (best[i] - target).abs() - _eps) {
         best = candidate;
+      }
     }
     if (reason == ResizeReason.collapse && !_closed(i, best[i]) ||
-        reason == ResizeReason.expand && _closed(i, best[i]))
+        reason == ResizeReason.expand && _closed(i, best[i])) {
       return false;
+    }
     return _instant(best, reason);
   }
 
@@ -554,8 +566,9 @@ class ResizableController with ControllerNotifications {
               .listArgument(args.single);
           if (raw == null ||
               raw.length != panels.length ||
-              raw.any((n) => n is! num || !n.isFinite || n < 0))
+              raw.any((n) => n is! num || !n.isFinite || n < 0)) {
             return false;
+          }
           final next = raw.cast<num>().map((n) => n.toDouble()).toList();
           return _setAgentLayout(next);
         },

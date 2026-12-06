@@ -73,8 +73,9 @@ class _AccordionState extends State<SdkAccordion>
   void Function()? releaseForm;
   void attachController() {
     controller.addFocusHandler(focusItem, itemOrder: kIsWeb ? itemOrder : null);
-    if (kIsWeb)
+    if (kIsWeb) {
       releaseForm = controller.bindFormDisabled(() => fieldsetDisabled);
+    }
   }
 
   @override

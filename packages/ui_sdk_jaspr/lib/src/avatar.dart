@@ -1,4 +1,8 @@
+// Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
+// i, p, s...), so short parameter names here shadow them on purpose.
+// ignore_for_file: avoid_types_as_parameter_names
 import 'client_render.dart';
+
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr/dom.dart';
 import 'package:universal_web/web.dart' as web;
@@ -43,8 +47,9 @@ class _AvatarState extends State<SdkAvatar> {
   web.HTMLImageElement? observed;
   (String?, String?, String?, String?)? signature;
   late final settled = ((web.Event event) {
-    if (event.target == observed)
+    if (event.target == observed) {
       state.settle(generation, loaded: event.type == 'load');
+    }
   }).toJS;
   void unlisten() {
     observed?.removeEventListener('load', settled);
@@ -53,9 +58,9 @@ class _AvatarState extends State<SdkAvatar> {
 
   void inspect() {
     if (!mounted) return;
-    final image =
-        root.currentNode?.querySelector('[data-slot="avatar-image"]')
-            as web.HTMLImageElement?;
+    final image = root.currentNode?.querySelector(
+      '[data-slot="avatar-image"]',
+    ) as web.HTMLImageElement?;
     final source = image == null
         ? null
         : (
@@ -124,8 +129,9 @@ class _AvatarState extends State<SdkAvatar> {
     if (old.src != component.src ||
         old.srcSet != component.srcSet ||
         old.sizes != component.sizes ||
-        old.crossOrigin != component.crossOrigin)
+        old.crossOrigin != component.crossOrigin) {
       signature = null;
+    }
     state.setDelay(component.delay);
   }
 
@@ -172,9 +178,7 @@ class _AvatarState extends State<SdkAvatar> {
               if (component.referrerPolicy case final s?) 'referrerpolicy': s,
               if (component.loading case final s?) 'loading': s,
               if (!loaded) 'aria-hidden': 'true',
-              if (!loaded)
-                'style':
-                    'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none',
+              if (!loaded) 'style': 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none',
             },
           ),
         if (state.showFallback)

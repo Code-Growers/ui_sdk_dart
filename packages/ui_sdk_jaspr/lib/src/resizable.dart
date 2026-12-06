@@ -49,8 +49,9 @@ class _ResizableState extends State<SdkResizable> {
     if (c.autoSaveId != null &&
         c.usesStorage(browserResizableStorage) &&
         event.key == resizableStorageKey(c.autoSaveId!) &&
-        event.storageArea == web.window.localStorage)
+        event.storageArea == web.window.localStorage) {
       c.refreshSavedLayout();
+    }
   }).toJS;
   void update() {
     if (c.dragging == null) setPageStyle(null);
@@ -103,8 +104,9 @@ class _ResizableState extends State<SdkResizable> {
         }).toJS,
       )..observe(el);
       measure();
-      if (c.autoSaveId != null && !c.hasStorage)
+      if (c.autoSaveId != null && !c.hasStorage) {
         c.bindStorage(browserResizableStorage);
+      }
     }
   }
 
@@ -176,17 +178,19 @@ class _ResizableState extends State<SdkResizable> {
           final el = e.currentTarget as web.HTMLElement;
           el.focus();
           capturePointer(el, e.pointerId);
-          if (e.pointerType != 'touch')
+          if (e.pointerType != 'touch') {
             setPageStyle(c.vertical ? 'row-resize' : 'col-resize');
+          }
           e.preventDefault();
         },
         'pointermove': (event) {
           final e = event as web.PointerEvent;
-          if (pointer == e.pointerId)
+          if (pointer == e.pointerId) {
             c.drag(
               (c.vertical ? e.viewportY : e.viewportX) - origin,
               rtl: web.window.getComputedStyle(root!).direction == 'rtl',
             );
+          }
         },
         'pointerup': release,
         'pointercancel': release,
@@ -204,8 +208,9 @@ class _ResizableState extends State<SdkResizable> {
                 e.key,
                 shift: e.shiftKey,
                 rtl: web.window.getComputedStyle(root!).direction == 'rtl',
-              ))
+              )) {
             e.preventDefault();
+          }
         },
         'keyup': (_) {
           if (c.dragging == null) c.end();

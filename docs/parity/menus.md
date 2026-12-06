@@ -40,7 +40,8 @@ Key: COVERED = an existing Dart test checks it. PORTED = new Dart VM test. N/A =
 |---|---|---|
 | waits for a pending action before running it again | PORTED | menu_lifecycle_test.dart |
 | keeps a rejected action from going unhandled | PORTED | menu_lifecycle_test.dart |
-| passes no event, as a closed menu has none | N/A | Dart `onAction(String id)` takes no event argument. |
+| tells onAction a person's key press ran it | PORTED | menu_lifecycle_test.dart (`onActionWithDetails` details `source` is keyboard) |
+| passes no event, as a closed menu has none | PORTED | menu_lifecycle_test.dart (`onActionWithDetails` details carry no event, and a programmatic press reports `programmatic`) |
 | keeps a sibling from opening beside it | PORTED | upstream/menu_lifecycle_test.dart: `SdkMenuController.onSubmenuClose` (and `SdkMenuOptions.declarative(onSubmenuClose:)`) can cancel a submenu closing for a sibling (`submenuSwitch`) or its parent (`parentClose`) |
 | keeps the highlight on its trigger | PORTED | upstream/menu_lifecycle_test.dart: `SdkMenuController.onSubmenuClose` (and `SdkMenuOptions.declarative(onSubmenuClose:)`) can cancel a submenu closing for a sibling (`submenuSwitch`) or its parent (`parentClose`) |
 | keeps the pointer resting on another item from moving the highlight | PORTED | upstream/menu_lifecycle_test.dart: `SdkMenuController.onSubmenuClose` (and `SdkMenuOptions.declarative(onSubmenuClose:)`) can cancel a submenu closing for a sibling (`submenuSwitch`) or its parent (`parentClose`) |

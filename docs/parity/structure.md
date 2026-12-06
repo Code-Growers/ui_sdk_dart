@@ -4,7 +4,7 @@ Upstream: `packages/core/test` at the pinned revision. Dart ports are in `packag
 
 ## Counts
 
-Total: 599 cases in 47 files. PORTED 491, COVERED 84, N/A 24, GAP 0, GAP-RENDERER 0.
+Total: 600 cases in 47 files. PORTED 492, COVERED 84, N/A 24, GAP 0, GAP-RENDERER 0.
 
 | File | PORTED | COVERED | N/A | GAP | GAP-RENDERER |
 |---|---|---|---|---|---|
@@ -13,7 +13,7 @@ Total: 599 cases in 47 files. PORTED 491, COVERED 84, N/A 24, GAP 0, GAP-RENDERE
 | details | 6 | 3 | 4 | 0 | 0 |
 | carousel | 23 | 6 | 2 | 0 | 0 |
 | carousel-snap | 1 | 0 | 0 | 0 | 0 |
-| tree | 24 | 9 | 1 | 0 | 0 |
+| tree | 25 | 9 | 1 | 0 | 0 |
 | tree-checked | 9 | 0 | 0 | 0 | 0 |
 | tree-collection | 8 | 0 | 2 | 0 | 0 |
 | tree-reorder | 14 | 1 | 1 | 0 | 0 |
@@ -221,6 +221,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 527 | `mode: "none"` writes no aria-selected and selects nothing | PORTED | test/upstream/tree_test.dart |
 | 536 | Right expands, then steps in; Left steps out, then collapses | PORTED | test/upstream/tree_test.dart |
 | 552 | a key on a child never reaches its parent's handler | PORTED | test/upstream/tree_test.dart |
+| 566 | onAction hears how its item was chosen | PORTED | test/upstream/tree_test.dart (`onActionWithDetails` details `source`) |
 | 565 | Up and Down skip items in collapsed branches; Home and End reach the ends | PORTED | test/upstream/tree_test.dart |
 | 579 | `*` expands every sibling branch, and Alt+Right everything in one | PORTED | test/upstream/tree_test.dart |
 | 592 | typeahead matches labels, never a branch's children | PORTED | test/upstream/tree_test.dart |

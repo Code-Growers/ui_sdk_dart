@@ -307,6 +307,12 @@ class CheckApi<T> {
   /// The group this checkbox belongs to, if any.
   CheckboxGroupApi? get group => _group;
 
+  /// The value this checkbox checks in its group, empty when it has none.
+  String get groupValue => _groupValue;
+
+  /// Whether this checkbox checks or unchecks its whole group.
+  bool get isGroupParent => _parent;
+
   CheckState _grouped(CheckboxGroupApi group) => _parent
       ? group.parentState
       : group.isChecked(_groupValue)

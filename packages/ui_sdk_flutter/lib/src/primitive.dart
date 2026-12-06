@@ -165,6 +165,23 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
           );
         }
       };
+    } else if (instance.api case CheckboxGroupApi api) {
+      // Agents read the grouped checkboxes in tree order with their names.
+      api.renderedItems = () sync* {
+        for (final entry in _checkMembers(api)) {
+          final details = entry.hidden
+              ? null
+              : mountedChoiceDetails(
+                  entry.element,
+                  exclude: (widget) => widget is SdkPrimitive,
+                );
+          yield (
+            key: entry.key,
+            label: details?.label,
+            disabled: details == null || details.disabled,
+          );
+        }
+      };
     } else if (instance.api case ToolbarApi api) {
       api.bindItemOrder(() => _toolbarOrder(api));
       api.bindFocusHandler((id) {
@@ -338,6 +355,35 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       };
     }
     instance.context.addListener(refresh);
+  }
+
+  List<({String key, Element element, bool hidden})> _checkMembers(
+    CheckboxGroupApi group,
+  ) {
+    final members = <({String key, Element element, bool hidden})>[];
+    void collect(Element element, bool hidden) {
+      hidden = hidden || excludesObservedChoice(element.widget);
+      if (element is StatefulElement && element.state is _PrimitiveState) {
+        final child = (element.state as _PrimitiveState).instance;
+        if (child.api is CheckboxGroupApi) return;
+        if (child.api case CheckApi<Object?> check) {
+          if (check.group == group &&
+              !check.isGroupParent &&
+              check.groupValue.isNotEmpty) {
+            members.add((
+              key: check.groupValue,
+              element: element,
+              hidden: hidden,
+            ));
+          }
+          return;
+        }
+      }
+      element.visitChildElements((child) => collect(child, hidden));
+    }
+
+    context.visitChildElements((child) => collect(child, false));
+    return members;
   }
 
   List<({String key, Element element, bool hidden})> _toggleMembers(

@@ -208,6 +208,41 @@ class CheckboxGroupApi {
     if (_context.mounted) _order = compare;
   }
 
+  /// The grouped checkboxes as the renderer shows them, in page order, for
+  /// agents: a null label leaves out one that is hidden. Sampled for each
+  /// observation or action.
+  Iterable<({String key, String? label, bool disabled})> Function()?
+  renderedItems;
+
+  /// The checkboxes an agent can check, like upstream's agent `items`: the
+  /// rendered ones in page order, then any of [allValues] with no checkbox.
+  Iterable<AgentItem> _choices() sync* {
+    final seen = <String>{};
+    if (renderedItems case final read?) {
+      for (final entry in read()) {
+        if (!seen.add(entry.key) || entry.label == null) continue;
+        yield AgentItem(
+          entry.key,
+          entry.label!.isEmpty ? entry.key : entry.label!,
+          disabled:
+              disabled || readOnly || entry.disabled || _locked(entry.key),
+        );
+      }
+    }
+    for (final value in allValues) {
+      if (!seen.add(value)) continue;
+      final label = controller.items
+          .where((item) => item.value == value)
+          .firstOrNull
+          ?.label;
+      yield AgentItem(
+        value,
+        label ?? value,
+        disabled: disabled || readOnly || _locked(value),
+      );
+    }
+  }
+
   /// Updates the inherited state of the rendered group when its fieldset changes.
   void setFormDisabled(bool disabled) => _context.setFormDisabled(disabled);
 
@@ -395,6 +430,7 @@ final checkboxGroupPrimitive =
       observedKey: 'value',
       restore: (api, value) => api._restore(value),
       agentActions: (_, api) => api._actions(),
+      agentItems: (_, api) => api._choices(),
       parts: (context, api) => (
         group: PrimitiveSlot<void, CheckboxGroupState>(
           (_) => (

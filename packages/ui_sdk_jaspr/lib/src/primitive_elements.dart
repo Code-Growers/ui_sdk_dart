@@ -18,6 +18,36 @@ List<BoundDomPart> elements<O, S>(
 ) => _elementReaders[context]?.call(slot) ?? const [];
 
 extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
+  /// The group's own checkboxes (not its parent checkbox) by root element.
+  Map<web.HTMLElement, String> _checkNodes(CheckboxGroupApi group) {
+    final members = <web.HTMLElement, String>{};
+    void collect(Element element) {
+      if (element is StatefulElement && element.state is _PrimitiveState) {
+        final child = (element.state as _PrimitiveState).instance;
+        if (child.api is CheckboxGroupApi) return;
+        if (child.api case CheckApi<Object?> api) {
+          if (api.group == group &&
+              !api.isGroupParent &&
+              api.groupValue.isNotEmpty) {
+            final node =
+                elements(child.context, 'root').firstOrNull?.el ??
+                element.slot.target?.renderObject.node;
+            if (node != null &&
+                node.isConnected &&
+                node.isA<web.HTMLElement>()) {
+              members[node as web.HTMLElement] = api.groupValue;
+            }
+          }
+          return;
+        }
+      }
+      element.visitChildElements(collect);
+    }
+
+    context.visitChildElements(collect);
+    return members;
+  }
+
   Map<web.HTMLElement, String> _toggleNodes(ToggleGroupApi group) {
     final members = <web.HTMLElement, String>{};
     void collect(Element element) {
@@ -1387,6 +1417,21 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     changed();
     // Focus goes to the first enabled checkbox on the page, whatever order
     // the checkboxes joined in.
+    // Agents read the grouped checkboxes in page order with their names.
+    api.renderedItems = () sync* {
+      final nodes = _checkNodes(api);
+      for (final node in _inDocumentOrder(nodes)) {
+        final visible = visibleObservationChoice(node, includeSecret: false);
+        yield (
+          key: nodes[node]!,
+          label: visible ? nativeAccessibleName(node) : null,
+          disabled:
+              !visible ||
+              disabledObservationChoice(node) ||
+              node.hasAttribute('data-disabled'),
+        );
+      }
+    };
     api.bindMemberOrder((a, b) {
       final first = _checkRoots[a]?.call(), second = _checkRoots[b]?.call();
       if (first == null || second == null || first == second) return 0;

@@ -2,8 +2,7 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 /// Ports of the pinned upstream resizable-props.test.ts cases that change a
-/// mounted panel's size props. The Jaspr renderer syncs panel props before it
-/// measures, so a change of props and space applies in that order here.
+/// mounted panel's size props.
 typedef _Instance =
     PrimitiveInstance<
       SdkResizableOptions,
@@ -277,13 +276,18 @@ void main() {
   test(
     "a group that grows as a panel's pixel minimum changes fits the new minimum to the new size",
     () async {
+      // Upstream reads the group's size as it applies the changed props; the
+      // renderers bind that read through `bindSpace`.
+      var width = 500.0;
       final g = _Group(const SdkResizableOptions.declarative(), {
         'id': 'a',
         'defaultSize': 40,
         'minSize': '100px',
       }, space: 500);
       addTearDown(g.instance.dispose);
+      g.instance.api.bindSpace(() => (space: width, rem: 16));
       await g.ready();
+      width = 1000;
       g.a.update(const {}, {
         'id': 'a',
         'defaultSize': 40,
@@ -294,9 +298,6 @@ void main() {
       expect(g.layout, [40, 60]);
       expect(g.handle.min, 30);
     },
-    skip:
-        'GAP: renderers sync panel props before measuring, so the new pixel '
-        'minimum resolves against the old, smaller space first.',
   );
 
   test("a render that keeps a panel's size props measures nothing", () async {

@@ -143,13 +143,26 @@ class ResizableController with ControllerNotifications {
     }
   }
 
-  void replacePanels(Iterable<ResizablePanel> values, {List<double>? layout}) {
+  ///
+  /// [space] and [rem] give the group's size as the new panels see it, so
+  /// pixel and rem bounds that change with that size resolve against it once,
+  /// like upstream, which measures as it applies changed panel props.
+  void replacePanels(
+    Iterable<ResizablePanel> values, {
+    List<double>? layout,
+    double? space,
+    double? rem,
+  }) {
     final next = List<ResizablePanel>.unmodifiable(values);
     _validate(next);
     if (layout != null &&
         (layout.length != next.length ||
             layout.any((v) => !v.isFinite || v < 0)))
       throw ArgumentError.value(layout);
+    if (space != null && space.isFinite && space > 0 && _space > 0) {
+      _space = space;
+      if (rem != null && rem.isFinite && rem > 0) _rem = rem;
+    }
     _pendingCommit = null;
     if (_start != null &&
         next.length == panels.length &&

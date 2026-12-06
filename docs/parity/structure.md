@@ -380,7 +380,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 176 | a bounds change during a drag the owner cancels keeps the uncontrolled layout | PORTED | test/upstream/resizable-props_test.dart |
 | 190 | a bounds change during a drag fits the next move and the drag's end, asking the owner each time | PORTED | test/upstream/resizable-props_test.dart |
 | 220 | space that changes a pixel minimum during a drag fits at the drag's end | PORTED | test/upstream/resizable-props_test.dart |
-| 248 | a group that grows as a panel's pixel minimum changes fits the new minimum to the new size | PORTED | test/upstream/resizable-props_test.dart |
+| 248 | a group that grows as a panel's pixel minimum changes fits the new minimum to the new size | PORTED | test/upstream/resizable_props_test.dart; ui_sdk_jaspr/test/resizable_pixel_bounds_browser_test.dart; ui_sdk_flutter/test/resizable_primitive_test.dart. New `ResizableApi.bindSpace`: renderers hand the group's current size to the panel sync, so a changed pixel bound resolves against the new size |
 | 281 | a render that keeps a panel's size props measures nothing | PORTED | test/upstream/resizable-props_test.dart |
 | 313 | disabling a group as its drag ends on new bounds commits and saves once | PORTED | test/upstream/resizable-props_test.dart |
 | 334 | a handle disabled mid-drag stops following the pointer, like a disabled group | PORTED | ui_sdk_core/test/upstream/resizable_props_test.dart; ui_sdk_jaspr/test/resizable_gaps_browser_test.dart. New `ResizableController.setHandleDisabled`; disabling the moving handle ends the run and commits once, and `drag()` re-checks `locked` |

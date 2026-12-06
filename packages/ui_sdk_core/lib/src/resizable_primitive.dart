@@ -189,6 +189,15 @@ class ResizableApi {
   /// Reads the ids of the rendered panels in display order.
   void bindOrder(List<String> Function() order) => _order = order;
 
+  ({double space, double rem})? Function()? _space;
+
+  /// Reads the space the panels share, excluding handles, as the group
+  /// applies changed panel props. A renderer binds this so a pixel bound that
+  /// changes with the group's size resolves against the new size, not the
+  /// last one it reported through the root's `measure`.
+  void bindSpace(({double space, double rem})? Function()? read) =>
+      _space = read;
+
   /// Hears of each controller the group starts using, to bind storage.
   void bindAttached(void Function(ResizableController controller) attached) {
     _attached = attached;
@@ -270,9 +279,12 @@ class ResizableApi {
         panels.map((p) => p.id).toSet().length != panels.length) {
       return;
     }
+    final measured = _space?.call();
     owned.replacePanels(
       panels,
       layout: options.layout?.length == panels.length ? options.layout : null,
+      space: measured?.space,
+      rem: measured?.rem,
     );
   }
 

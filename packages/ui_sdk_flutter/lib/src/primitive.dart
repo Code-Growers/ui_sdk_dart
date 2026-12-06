@@ -658,11 +658,12 @@ class _ResizableHostState extends State<_ResizableHost> {
           if (part.props['id'] case final String id) id,
       ],
     );
+    widget.api.bindSpace(space);
   }
 
-  void measure() {
+  ({double space, double rem})? space() {
     final controller = widget.api.controller;
-    if (!mounted || controller == null) return;
+    if (!mounted || controller == null) return null;
     double along(Element element) {
       final box = element.renderObject;
       if (box is! RenderBox || !box.hasSize) return 0;
@@ -670,11 +671,21 @@ class _ResizableHostState extends State<_ResizableHost> {
     }
 
     final root = widget.parts('root').firstOrNull;
-    if (root == null) return;
+    if (root == null) return null;
     final handles = widget
         .parts('handle')
         .fold(0.0, (sum, part) => sum + along(part.element));
-    controller.measure(along(root.element) - handles);
+    return (space: along(root.element) - handles, rem: 16);
+  }
+
+  void measure() {
+    if (space() case final s?) widget.api.controller?.measure(s.space);
+  }
+
+  @override
+  void dispose() {
+    widget.api.bindSpace(null);
+    super.dispose();
   }
 
   @override

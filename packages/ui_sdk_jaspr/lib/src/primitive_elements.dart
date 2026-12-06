@@ -459,10 +459,10 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     });
 
     // The panels share the root's length less the handles'.
-    void measure() {
+    ({double space, double rem})? space() {
       final root = elements(owner, 'root').firstOrNull?.el;
       final controller = api.controller;
-      if (!owner.mounted || root == null || controller == null) return;
+      if (!owner.mounted || root == null || controller == null) return null;
       double along(web.Element el) {
         final rect = el.getBoundingClientRect();
         return controller.vertical ? rect.height : rect.width;
@@ -476,11 +476,14 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
           .getComputedStyle(web.document.documentElement!)
           .fontSize
           .replaceAll('px', '');
-      controller.measure(
-        along(root) - handles,
-        rem: double.tryParse(font) ?? 16,
-      );
+      return (space: along(root) - handles, rem: double.tryParse(font) ?? 16);
     }
+
+    void measure() {
+      if (space() case final s?) api.controller?.measure(s.space, rem: s.rem);
+    }
+
+    api.bindSpace(space);
 
     final resize = web.ResizeObserver(
       ((JSArray<JSAny?> _, web.ResizeObserver _) => measure()).toJS,
@@ -511,6 +514,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     changed();
     owner.onDispose(() {
       owner.removeListener(changed);
+      api.bindSpace(null);
       resize.disconnect();
       web.window.removeEventListener('storage', storage);
     });

@@ -28,6 +28,11 @@ Abbreviations: core = `packages/ui_sdk_core/test`, jaspr = `packages/ui_sdk_jasp
 | a select's own label names the list by reference | PORTED | jaspr/select_gaps_browser_test.dart |
 | a trigger with no name keeps the list pointing at it | PORTED | jaspr/select_gaps_browser_test.dart, same fix |
 
+## select-scroll-arrows.test.ts (1)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| the arrows show only toward where the list can scroll, and scroll it while hovered | PORTED | jaspr/select_scroll_arrow_browser_test.dart and flutter/select_scroll_arrow_test.dart (renderer `scrollUpArrow`/`scrollDownArrow`); up/select_scroll_arrows_test checks the primitive's `scrollUpArrow`/`scrollDownArrow` parts |
+
 ## select-virtual-focus.test.ts (6)
 | Case | Class | Citation / reason |
 | --- | --- | --- |
@@ -69,8 +74,27 @@ Upstream's `selects` cases drive every change through each primitive and fail on
 | accordion parts: no part misses a change | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
 | no cell misses a change | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
 
-## combobox.test.ts (13)
-All 13 are PORTED in upstream/combobox_test.dart. The fork wrote 8. I added 5: "a canceled clear keeps the value and its label in the input", "Escape after deleting the text brings the value back with the reason escape-key", "Escape after clearing keeps the value cleared", "resolving after the list closed and reopened leaves it open", and "with multiple, text typed while it was pending stays".
+## combobox.test.ts (15)
+All 15 are PORTED in upstream/combobox_test.dart. The fork wrote 8. I added 5: "a canceled clear keeps the value and its label in the input", "Escape after deleting the text brings the value back with the reason escape-key", "Escape after clearing keeps the value cleared", "resolving after the list closed and reopened leaves it open", and "with multiple, text typed while it was pending stays". Upstream 36ba488 added 2, ported with no lib change: "a selected item renamed while its value stays shows its new label" (controller and controlled primitive) and "renaming the selected item keeps the text the user typed".
+
+## combobox-popup-input.test.ts (3)
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| deleting the search in a popup keeps the selection after focus leaves | PORTED | up/combobox_popup_input_test, after a lib change: `ComboboxController.edit(searching:)` and the primitive input's `edit(searching:)` keep a single selection when the text empties. Jaspr and Flutter pass it for `inputInPopup` (jaspr/combobox_gaps_browser_test, flutter/combobox_test 'deleting the search in a popup keeps the selection') |
+| deleting the text in an input outside the popup clears the selection | PORTED | Same files |
+| deleting the text in an input a sheet moved into its header clears the selection | PORTED | up/combobox_popup_input_test: a sheet's mirrored header input edits without `searching` |
+
+## list-touch-press-blur.test.ts (12 = 6 × Autocomplete, Combobox)
+DOM focus order of touch browsers that blur the field before a tap's click, like iOS in-app webviews. Jaspr owns the field's focus-out, so the cases are browser tests.
+
+| Case | Class | Citation / reason |
+| --- | --- | --- |
+| a tap on an item chooses it when the field loses focus before its click ×2 | PORTED | jaspr/combobox_gaps_browser_test, after a Jaspr change: `TouchPress` (lib/src/touch_press.dart) follows a touch press on the list, and the field's focus-out with no next target waits for the press to end (click, pointercancel, the next pointerdown or 1 s) |
+| a touch press that turns into a scroll closes the list once it's canceled, choosing nothing ×2 | PORTED | Same file |
+| focus that comes back to the field during a touch press keeps the list open ×2 | PORTED | Same file |
+| focus lost during a touch press that never ends closes the list a moment later ×2 | PORTED | Same file |
+| focus lost during a mouse press closes the list at once ×2 | PORTED | Same file |
+| focus lost with no press closes the list at once ×2 | PORTED | Same file |
 
 ## combobox-chip-role.test.ts (1)
 | Case | Class | Citation / reason |
@@ -165,8 +189,8 @@ All 28 are PORTED.
 | an app that takes the value but keeps its text is asked for the highlight its text has | PORTED | upstream/command_test.dart |
 | with filter off, the highlight waits for the items the app sends for the text | PORTED | upstream/command_test.dart (`CommandFilter.none`) |
 
-## create-listbox.test.ts (12)
-**create-listbox:** 12 PORTED in upstream/create_listbox_test.dart, after a lib addition: `createListbox` in `lib/src/listbox_behavior.dart` returns a `ListboxBehavior`. The test defines a "picker" primitive with the Dart primitive framework, as upstream does, and renders it into a stand-in DOM: option parts mount while `shows` says so, `bindOrder` supplies document order, and `bindFocus` moves focus. The deferred-mount case schedules each option's sync in a microtask, as upstream's does.
+## create-listbox.test.ts (14)
+**create-listbox:** 14 PORTED in upstream/create_listbox_test.dart, after a lib addition: `createListbox` in `lib/src/listbox_behavior.dart` returns a `ListboxBehavior`. The test defines a "picker" primitive with the Dart primitive framework, as upstream does, and renders it into a stand-in DOM: option parts mount while `shows` says so, `bindOrder` supplies document order, and `bindFocus` moves focus. The deferred-mount case schedules each option's sync in a microtask, as upstream's does.
 
 | Case | Class | Citation / reason |
 | --- | --- | --- |
@@ -182,6 +206,8 @@ All 28 are PORTED.
 | an empty list highlights nothing, so Enter can't choose a hidden option | PORTED | `moveTo(ListboxEdge.first)` |
 | the first match stays highlighted while options mount after the query changes | PORTED | Deferred mount is emulated with `scheduleMicrotask`. |
 | with real focus, focus returns to the list when its option leaves | PORTED | `bindFocus(list:)` |
+| a pointer highlight leaves the list where it's scrolled | PORTED | After a lib change: `bindReveal` scrolls an option the highlight reached, and `highlight(key, pointer: true)` skips it. The stand-in list models 30px options in a 100px list |
+| the keys and typing scroll the highlighted option into view | PORTED | Same |
 
 ## listbox.test.ts (44)
 | Case | Class | Citation / reason |
@@ -269,7 +295,7 @@ All 28 are PORTED.
 | a data option that holds only its key is matched by its data value | N/A | Web Component string-key items with `isItemEqualToValue` object equality |
 | the hidden input submits the selected keys | COVERED | core/listbox_primitive_test.dart 'a multiple listbox toggles and resets for its form'; jaspr 'an authored listbox roves focus, selects, submits and resets' |
 
-## listbox-rows.test.ts (12)
+## listbox-rows.test.ts (14)
 | Case | Class | Citation / reason |
 | --- | --- | --- |
 | show instead of the items while the query is empty, and the items once it isn't | COVERED | core/combobox_test.dart 'select and suggestions search option keywords without replacing their labels' (emptyItems vs search) |
@@ -280,6 +306,8 @@ All 28 are PORTED.
 | chips that fit × 3 | PORTED | `comboboxChipsThatFit` |
 | asks once per page, never while loading, and again after a failure | PORTED | `SelectController.syncStatus`/`loadMore` |
 | the highlight reaching the last item asks for more | PORTED | After a lib fix (combobox.dart `move`) |
+| a new search whose first page is as long as the last ask asks again in a combobox | PORTED | upstream/listbox_rows_test.dart, no lib change: `ExternalOptionState.loadMore` keys a page by query and length |
+| a new search whose first page is as long as the last ask asks again in a command | PORTED | Same; `CommandController` keys by query, page and length |
 
 ## listbox-virtual-focus.test.ts (5)
 | Case | Class | Citation / reason |
@@ -416,12 +444,12 @@ All 28 are PORTED.
 
 | Classification | Count |
 | --- | --- |
-| PORTED | 318 |
+| PORTED | 340 |
 | COVERED | 37 |
 | N/A | 31 |
 | GAP (core/model) | 0 |
 | GAP-RENDERER | 0 |
-| **Total** | **386** (40 upstream files) |
+| **Total** | **408** (43 upstream files) |
 
 These were tallied per file from the tables above. Partially ported cases count as PORTED, with the remainder noted.
 

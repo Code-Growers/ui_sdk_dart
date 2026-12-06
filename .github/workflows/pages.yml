@@ -19,18 +19,17 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.50.0'
+          flutter-version: '3.50.2'
           channel: stable
       - uses: actions/configure-pages@v6
         with:
           enablement: true
-      - name: Build guides and Jaspr demo
-        working-directory: example
+      - name: Build the docs site and Jaspr demo
         run: |
-          dart pub get
           dart pub global activate jaspr_cli 0.24.0-beta.1
-          dart pub global run jaspr_cli:jaspr build
-          dart run tool/build_docs.dart
+          dart run tool/sync_agent_prompts.dart --check
+          (cd site && dart pub get && dart pub global run jaspr_cli:jaspr build)
+          (cd example && dart pub get && dart pub global run jaspr_cli:jaspr build && dart run tool/build_docs.dart)
       - name: Build API references
         run: |
           (cd packages/ui_sdk_core && dart pub get && dart doc -o ../../build/docs/api/core)

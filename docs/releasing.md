@@ -21,7 +21,7 @@ The renderer overrides point to the core checkout. They are excluded from the ar
 3. Publish `ui_sdk_jaspr` with `dart pub publish` and `ui_sdk_flutter` with `flutter pub publish` from the respective verified copies.
 4. Install each renderer in a fresh consumer app from pub.dev and verify the bundled agent skill can be found. Follow the pub.dev publisher transfer process if the packages belong to a verified organization publisher.
 
-The manually triggered Documentation workflow builds the guide site, Jaspr demo, and API references for GitHub Pages. The package metadata points to the guides in the GitHub repository. [Documentation site](https://code-growers.github.io/ui_sdk_dart/)
+The manually triggered Documentation workflow builds the Jaspr docs site in `site/` (it reads the guides in `docs/`), the Jaspr demo, and API references for GitHub Pages. The agent setup prompts live in `docs/agent-prompts/`; after editing one, run `dart run tool/sync_agent_prompts.dart` to copy it into the READMEs and guides. The workflow fails if a copy is out of date. The package metadata points to the guides in the GitHub repository. [Documentation site](https://code-growers.github.io/ui_sdk_dart/)
 
 ## Verify a stable candidate
 

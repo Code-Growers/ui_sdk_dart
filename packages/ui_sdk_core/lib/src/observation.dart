@@ -1583,7 +1583,7 @@ class ObservationRegistry {
     final labels = <String>{
       for (final control in visible)
         if (control.label case final label? when label.isNotEmpty) label,
-    }.take(30);
+    }.take(_mostNamed);
     // What an open modal covers can't be reached until it closes.
     final over = visible.any((control) => control._inert?.call() == true)
         ? _above()
@@ -1958,12 +1958,19 @@ class ObservationRegistry {
     ];
     for (final matched in tiers) {
       if (matched.isEmpty) continue;
+      // What an open modal covers is out of a person's reach, so a name means
+      // what is in reach when anything is, like Delete in a confirm dialog.
+      final reached = [
+        for (final control in matched)
+          if (control._inert?.call() != true) control,
+      ];
+      final fits = reached.isEmpty ? matched : reached;
       // A tooltip, open or closed, doesn't make its trigger's label ambiguous.
       final kept = [
-        for (final control in matched)
-          if (!_tooltipOnTrigger(control, matched)) control,
+        for (final control in fits)
+          if (!_tooltipOnTrigger(control, fits)) control,
       ];
-      final near = kept.isEmpty ? matched : kept;
+      final near = kept.isEmpty ? fits : kept;
       if (near.length < 2 || action == null || action == 'expect') return near;
       // Of the ones that share a field, like a textarea and its trigger
       // menu, the one that takes the action.
@@ -1987,7 +1994,9 @@ class ObservationRegistry {
       if (open.length == 1 && (exact.isEmpty || exact.length == meant.length)) {
         return open;
       }
-      // A Button and the popups it opens are one button on the page.
+      // A Button and the popups it opens are one button on the page, and so
+      // are a Button and the open popups it's in, like Delete in a confirm
+      // dialog.
       final own = [
         for (final control in meant)
           if (control._ownButtonKey != null) control,
@@ -1998,12 +2007,21 @@ class ObservationRegistry {
           for (final control in meant)
             if (!identical(control, button)) control,
         ];
+        final name = _foldAgentText(button.label ?? '');
+        final isOwn = text == null || name == _foldAgentText(text);
         if (popups.every((popup) => popup._trigger?.call() == key)) {
-          if (text == null ||
-              _foldAgentText(button.label ?? '') == _foldAgentText(text)) {
-            return [button];
-          }
+          if (isOwn) return [button];
           if (popups.length == 1) return popups;
+        }
+        if (isOwn &&
+            popups.every(
+              (popup) =>
+                  popup._read?.call()['open'] == true &&
+                  (popup._listedButtons ?? const <AgentButton>[]).any(
+                    (listed) => _foldAgentText(listed.text) == name,
+                  ),
+            )) {
+          return [button];
         }
       }
       // A label beats the components beside it on its row.
@@ -2048,13 +2066,18 @@ class ObservationRegistry {
     return section == null ? named : '$named (in $section)';
   }
 
+  /// The most components or labels a message names, since each is page text.
+  static const _mostNamed = 30;
+
   String _namesMany(String ref, List<ObservedControl> near) {
     final section = near
         .map((control) => control._sections.lastOrNull)
         .whereType<String>()
         .firstOrNull;
+    final more = near.length - _mostNamed;
     return '"$ref" names ${near.length} components: '
-        '${near.map(_placed).join(', ')}. Use a ref'
+        '${near.take(_mostNamed).map(_placed).join(', ')}'
+        '${more > 0 ? ', and $more more' : ''}. Use a ref'
         '${section == null ? '' : ', or put its section first, like "$section > $ref"'}'
         '. A page tells them apart with a word in one label the other lacks, '
         "like a verb or the row's name.";
@@ -2345,7 +2368,21 @@ class ObservationRegistry {
         : null;
     final candidates = _candidates(step.ref, step.action, text);
     if (candidates.isEmpty) return AgentStatus.unavailable;
+    String covered(String what) {
+      final over = _above();
+      return '$what is behind '
+          '${over == null ? 'what is open' : '${over.label ?? over.component} (${over.ref}), which is open'}'
+          '. Finish that or close it first.';
+    }
+
     if (candidates.length != 1) {
+      // Several fit only what an open modal covers: what is open is in the
+      // way, not which of them.
+      if (step.action != 'expect' &&
+          candidates.every((control) => control._inert?.call() == true)) {
+        _stepMessage = covered('"${step.ref}"');
+        return AgentStatus.covered;
+      }
       _stepMessage = _namesMany(step.ref, candidates);
       return AgentStatus.ambiguous;
     }
@@ -2355,11 +2392,7 @@ class ObservationRegistry {
     if (step.action == 'expect') return control._expect(step.arguments, this);
     // What an open modal covers is out of a person's reach.
     if (control._inert?.call() == true) {
-      final over = _above();
-      _stepMessage =
-          '$name is behind '
-          '${over == null ? 'what is open' : '${over.label ?? over.component} (${over.ref}), which is open'}'
-          '. Finish that or close it first.';
+      _stepMessage = covered(name);
       return AgentStatus.covered;
     }
     var action = step.action;

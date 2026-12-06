@@ -253,6 +253,7 @@ class DrawerController<P, R> extends DialogController<P, R> {
       stackMoved();
     }
   }
+
   bool get dragging => _drag != null || _scrollExtent != null;
   bool get vertical => side == DrawerSide.top || side == DrawerSide.bottom;
   DrawerSide physical(bool rtl) => switch (side) {
@@ -398,6 +399,7 @@ class DrawerController<P, R> extends DialogController<P, R> {
         visibleExtent.isFinite &&
         (extent - visibleExtent).abs() > .5) {
       handle._last = handle._origin;
+      handle._resume = true;
       _startDrag(visibleExtent);
     }
     return handle;
@@ -478,6 +480,26 @@ class DrawerController<P, R> extends DialogController<P, R> {
     notifyListeners();
   }
 
+  /// Ends a drag that caught the drawer while it settled, with the finger
+  /// still within its slop, and lets the drawer go on to where it was
+  /// heading, like after a tap on a button in it. A drag past the slop ends
+  /// with [endDrag] instead.
+  void resumeDrag() {
+    _handle = null;
+    if (_drag == null) return;
+    final at = extent;
+    _drag = null;
+    if (isOpen && (at - extent).abs() > .01) {
+      _motion = SpringMotion(
+        from: at,
+        to: extent,
+        response: physics.response,
+        dampingRatio: physics.dampingRatio,
+      );
+    }
+    notifyListeners();
+  }
+
   void endDrag({bool cancel = false, double velocity = 0, bool rtl = false}) {
     _handle = null;
     if (_drag == null) return;
@@ -553,6 +575,10 @@ class DrawerHandleDrag {
   final PointerVelocity _velocity;
   double? _last;
 
+  // Whether it caught the drawer while it settled, and the finger is still
+  // within the slop, so a release lets the drawer go on.
+  bool _resume = false;
+
   /// Adds a hardware sample to the release estimate without moving the drawer.
   void addVelocitySample(double x, double y, double time) =>
       _velocity.add(time, _owner.vertical ? y : x);
@@ -561,6 +587,13 @@ class DrawerHandleDrag {
     if (_owner._handle != this || !_owner.isOpen) return false;
     final at = _owner.vertical ? y : x;
     _velocity.add(time, at);
+    if (_resume &&
+        math.max(
+              (at - _origin).abs(),
+              ((_owner.vertical ? x : y) - _cross).abs(),
+            ) >=
+            _slop)
+      _resume = false;
     var last = _last;
     if (last == null) {
       final along = at - _origin, across = (_owner.vertical ? x : y) - _cross;
@@ -580,7 +613,9 @@ class DrawerHandleDrag {
   void finish({required double time, bool cancelled = false}) {
     if (_owner._handle != this) return;
     _owner._handle = null;
-    if (_last != null) {
+    if (_last != null && _resume && !cancelled) {
+      _owner.resumeDrag();
+    } else if (_last != null) {
       _owner.endDrag(
         cancel: cancelled,
         velocity: _velocity.velocity(time),

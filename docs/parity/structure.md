@@ -4,7 +4,7 @@ Upstream: `packages/core/test` at the pinned revision. Dart ports are in `packag
 
 ## Counts
 
-Total: 648 cases in 55 files. PORTED 525, COVERED 99, N/A 24, GAP 0, GAP-RENDERER 0.
+Total: 651 cases in 55 files. PORTED 527, COVERED 100, N/A 24, GAP 0, GAP-RENDERER 0.
 
 | File | PORTED | COVERED | N/A | GAP | GAP-RENDERER |
 |---|---|---|---|---|---|
@@ -46,7 +46,7 @@ Total: 648 cases in 55 files. PORTED 525, COVERED 99, N/A 24, GAP 0, GAP-RENDERE
 | hold | 14 | 12 | 0 | 0 | 0 |
 | gesture/curves | 3 | 0 | 0 | 0 | 0 |
 | gesture/golden | 3 | 0 | 0 | 0 | 0 |
-| gesture/machine | 11 | 7 | 0 | 0 | 0 |
+| gesture/machine | 13 | 8 | 0 | 0 | 0 |
 | gesture/projection | 6 | 0 | 0 | 0 | 0 |
 | gesture/rubber-band | 4 | 0 | 0 | 0 | 0 |
 | gesture/spring | 6 | 0 | 0 | 0 | 0 |
@@ -63,7 +63,7 @@ Total: 648 cases in 55 files. PORTED 525, COVERED 99, N/A 24, GAP 0, GAP-RENDERE
 | move-snap | 4 | 0 | 0 | 0 | 0 |
 | resize-draw | 8 | 0 | 0 | 0 | 0 |
 | virtualizer-measure-cost | 2 | 0 | 0 | 0 | 0 |
-| **total** | **525** | **99** | **24** | **0** | **0** |
+| **total** | **527** | **100** | **24** | **0** | **0** |
 
 ## Lib changes (ui_sdk_core, owned files)
 
@@ -844,15 +844,18 @@ New in this pass: `cropImage` did not exist. Core `lib/src/image_crop.dart` adds
 | 149 | past the largest snap point the sheet rubber-bands | PORTED | test/upstream/gesture_machine_test.dart |
 | 158 | a sheet that can't be dismissed resists, settles back and reports the attempt | PORTED | test/upstream/gesture_machine_test.dart |
 | 174 | a touch during a settle catches the sheet where the spring is | PORTED | test/upstream/gesture_machine_test.dart |
-| 188 | pulling down on scrolled content scrolls it first, then moves the sheet in the same gesture | COVERED | ui_sdk_flutter/test/drawer_test.dart "one drawer gesture expands, scrolls the inner list and returns across its edge"; ui_sdk_jaspr/test/sheet_body_drag_browser_test.dart "pointer drawer hands a body touch between its sheet and list (expand=$expand)" |
-| 207 | pushing up at the largest snap point scrolls the content instead | COVERED | ui_sdk_jaspr/test/sheet_body_drag_browser_test.dart "pointer drawer hands a body touch between its sheet and list (expand=$expand)" |
-| 226 | a release while scrolling the content rests on the largest snap point and lets the content coast | COVERED | ui_sdk_jaspr/test/sheet_body_drag_browser_test.dart "logical start drawer transfers travel into an RTL list and coasts after release"; ui_sdk_flutter/test/drawer_test.dart "a list keeps the drag and its release momentum with scroll expansion disabled" |
-| 243 | a programmatic snap settles with the imperative reason | PORTED | test/upstream/gesture_machine_test.dart |
-| 253 | the scroll-snap driver's rest reports the snap point it landed on | COVERED | ui_sdk_jaspr/test/dialog_browser_test.dart "native drawer settles from the browser offset and reports a refused bounce once (dismissible=$dismissible)" |
-| 262 | a snap carries the reason that asked for it | PORTED | test/upstream/gesture_machine_test.dart |
-| 273 | a refused dismissal dips toward closing and springs back to where it rested | COVERED | ui_sdk_core/test/drawer_test.dart "a vetoed swipe returns to the resting extent, next session reopens at initial"; ui_sdk_core/test/upstream/sheet-refused-swipe_test.dart |
-| 286 | a closed sheet ignores a nudge | PORTED | test/upstream/gesture_machine_test.dart |
-| 292 | with the iOS preset, the band past the largest snap point stops near 23px | PORTED | test/upstream/gesture_machine_test.dart |
+| 188 | a tap on an opening sheet lets it open, wherever the spring is | PORTED | test/upstream/gesture_machine_test.dart (Dart opens and moves between snap points with the renderer's transition, so the caught spring is a release's settle; `DrawerController.resumeDrag`); ui_sdk_jaspr/test/sheet_body_drag_browser_test.dart "a $device tap that catches a settling drawer lets it go on to where it was heading, and a drag past the slop can still dismiss it"; ui_sdk_flutter/test/drawer_test.dart "a tap that catches a settling drawer lets it go on to where it was heading" |
+| 206 | a drag that catches an opening sheet past the slop can still dismiss it | PORTED | test/upstream/gesture_machine_test.dart; ui_sdk_jaspr/test/sheet_body_drag_browser_test.dart (same test as above) |
+| 218 | a catch that goes on into scrolling the content flings the content on release | COVERED | The renderers drop a catch's resume once the content takes the drag (ui_sdk_jaspr sheet_body_drag.dart, ui_sdk_flutter drawer_body.dart), so the release flings the content as in ui_sdk_jaspr/test/sheet_body_drag_browser_test.dart "logical start drawer transfers travel into an RTL list and coasts after release" and ui_sdk_flutter/test/drawer_test.dart "a list keeps the drag and its release momentum with scroll expansion disabled" |
+| 240 | pulling down on scrolled content scrolls it first, then moves the sheet in the same gesture | COVERED | ui_sdk_flutter/test/drawer_test.dart "one drawer gesture expands, scrolls the inner list and returns across its edge"; ui_sdk_jaspr/test/sheet_body_drag_browser_test.dart "pointer drawer hands a body touch between its sheet and list (expand=$expand)" |
+| 259 | pushing up at the largest snap point scrolls the content instead | COVERED | ui_sdk_jaspr/test/sheet_body_drag_browser_test.dart "pointer drawer hands a body touch between its sheet and list (expand=$expand)" |
+| 278 | a release while scrolling the content rests on the largest snap point and lets the content coast | COVERED | ui_sdk_jaspr/test/sheet_body_drag_browser_test.dart "logical start drawer transfers travel into an RTL list and coasts after release"; ui_sdk_flutter/test/drawer_test.dart "a list keeps the drag and its release momentum with scroll expansion disabled" |
+| 295 | a programmatic snap settles with the imperative reason | PORTED | test/upstream/gesture_machine_test.dart |
+| 305 | the scroll-snap driver's rest reports the snap point it landed on | COVERED | ui_sdk_jaspr/test/dialog_browser_test.dart "native drawer settles from the browser offset and reports a refused bounce once (dismissible=$dismissible)" |
+| 314 | a snap carries the reason that asked for it | PORTED | test/upstream/gesture_machine_test.dart |
+| 325 | a refused dismissal dips toward closing and springs back to where it rested | COVERED | ui_sdk_core/test/drawer_test.dart "a vetoed swipe returns to the resting extent, next session reopens at initial"; ui_sdk_core/test/upstream/sheet-refused-swipe_test.dart |
+| 338 | a closed sheet ignores a nudge | PORTED | test/upstream/gesture_machine_test.dart |
+| 344 | with the iOS preset, the band past the largest snap point stops near 23px | PORTED | test/upstream/gesture_machine_test.dart |
 
 ### gesture/projection.test.ts
 

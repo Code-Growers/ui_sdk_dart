@@ -208,15 +208,29 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
         px(style.paddingBottom) +
         px(style.borderTopWidth) +
         px(style.borderBottomWidth);
+    // Content that transitions its own size already animates the change, and
+    // a slide toward each frame's size would trail it.
+    final size = c.vertical
+        ? RegExp('height|block-size')
+        : RegExp('width|inline-size');
+    final follow = frame
+        .getAnimations(web.GetAnimationsOptions(subtree: true))
+        .toDart
+        .any(
+          (a) =>
+              a.isA<web.CSSTransition>() &&
+              (a.effect as web.KeyframeEffect?)?.target != frame &&
+              size.hasMatch((a as web.CSSTransition).transitionProperty),
+        );
     if (c.vertical) {
-      c.measureContent(height);
+      c.measureContent(height, follow: follow);
     } else {
       // Stretched block children inherit the current snap's width. Measure the
       // intrinsic border box and restore the active snap before the next paint.
       final width = frame.style.width;
       try {
         frame.style.width = 'max-content';
-        c.measureContent(frame.getBoundingClientRect().width);
+        c.measureContent(frame.getBoundingClientRect().width, follow: follow);
       } finally {
         frame.style.width = width;
       }

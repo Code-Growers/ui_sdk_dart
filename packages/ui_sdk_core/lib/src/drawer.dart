@@ -157,15 +157,24 @@ class DrawerController<P, R> extends DialogController<P, R> {
       point.unit == DrawerSnapUnit.content && _natural != null
       ? _natural!.clamp(0.0, math.min(viewport, content))
       : point.resolve(viewport, content, rem);
-  void measureContent(double size) {
+
+  /// Records the content's natural size for content snap points.
+  ///
+  /// Set [follow] when the content transitions its own size, so the sheet
+  /// follows it frame by frame: it already animates the change, and a slide
+  /// toward each frame's size would trail it.
+  void measureContent(double size, {bool follow = false}) {
     if (size.isFinite && size > 0 && size != _natural) {
       final resting = isOpen && !dragging && _natural != null;
       final before = extent;
       _natural = size;
-      // A resting sheet whose content grows slides to its new size. One
-      // whose content shrinks stays on the edge it's attached to.
+      // A resting sheet whose content grows at once slides to its new size.
+      // One whose content shrinks, or transitions its own size, stays on the
+      // edge it's attached to.
       final after = extent;
-      if (resting && after > before + .5) {
+      if (resting && follow) {
+        _motion = null;
+      } else if (resting && after > before + .5) {
         _motion = SpringMotion(
           from: before,
           to: after,

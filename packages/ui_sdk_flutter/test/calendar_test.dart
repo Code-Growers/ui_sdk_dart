@@ -193,6 +193,42 @@ void main() {
       await mouse.removePointer();
     },
   );
+  testWidgets(
+    'a range previews to the focused day once the pointer leaves the days',
+    (tester) async {
+      DateTime day(int d) => DateTime.utc(2026, 10, d);
+      final c = CalendarController(
+        today: day(16),
+        mode: CalendarMode.range,
+        showOutsideDays: false,
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: SdkCalendar(
+              controller: c,
+              dayBuilder: (day, selected, focused) =>
+                  Text('${day.day}${selected ? "*" : ""}'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('16'));
+      await tester.pump();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await mouse.moveTo(tester.getCenter(find.text('19')));
+      await tester.pump();
+      expect(c.shownRange, (start: day(16), end: day(19)));
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      expect(c.shownRange, (start: day(16), end: day(16)));
+      expect(find.text('17*'), findsNothing);
+      expect(find.text('16*'), findsOneWidget);
+      await mouse.removePointer();
+    },
+  );
   testWidgets('two localized grids preserve keyboard selection across months', (
     tester,
   ) async {

@@ -65,6 +65,12 @@ typedef CarouselRootState = ({
   bool paused,
   bool disabled,
   Duration interval,
+
+  /// Whether there's a previous page, always with `loop`.
+  bool canPrevious,
+
+  /// Whether there's a next page, always with `loop`.
+  bool canNext,
   void Function(CarouselPause cause, bool value) pause,
 });
 
@@ -318,6 +324,8 @@ final carouselPrimitive =
             paused: api.controller.paused,
             disabled: api.controller.disabled,
             interval: api.controller.interval,
+            canPrevious: api.controller.canPrevious,
+            canNext: api.controller.canNext,
             pause: (cause, value) {
               if (!api._off) api.controller.pause(cause, value);
             },

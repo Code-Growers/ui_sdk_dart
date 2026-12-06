@@ -338,7 +338,7 @@ class NumberInputApi {
       final press = _presses.remove(direction);
       if (press == null) return;
       press.end(cancelled: cancelled);
-      controller.endInteraction(only: _stepReason(direction));
+      controller.endPress(_stepReason(direction));
     },
     press: () {
       if (!_context.mounted || _stepDisabled(direction, own)) return false;
@@ -346,7 +346,7 @@ class NumberInputApi {
         direction,
         reason: _stepReason(direction),
       );
-      controller.endInteraction(only: _stepReason(direction));
+      controller.endPress(_stepReason(direction));
       return changed;
     },
   );

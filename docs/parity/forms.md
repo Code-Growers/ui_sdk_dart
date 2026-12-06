@@ -225,6 +225,14 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 |---|---|---|
 | the wheel steps a focused number input, unless the page canceled the event | COVERED | ui_sdk_core/test/number_input_primitive_test.dart 'wheel steps only when enabled and a controlled value waits' (stepping); the page-cancelled half is GAP-RENDERER: Jaspr number_input.dart checks defaultPrevented but no browser test |
 
+### number-input-press
+
+| case | class | citation / reason |
+|---|---|---|
+| a controlled value commits a key's press on a step button before its owner passes it back | PORTED | test/upstream/number_input_press_test.dart, after a fix in number_input.dart (a step button press ended with the controlled value its owner hadn't passed back yet; presses now end with the new `endPress`); Jaspr number_input_gaps_browser_test 'a controlled field commits a key's press on a step button its owner passes back later'; Flutter number_input_test 'a controlled field commits a tap on a step button its owner passes back later' |
+| a controlled value commits a tap on a step button before its owner passes it back | PORTED | test/upstream/number_input_press_test.dart |
+| a press whose step is refused, at a bound or canceled, commits nothing | PORTED | test/upstream/number_input_press_test.dart |
+
 ### otp-input
 
 | case | class | citation / reason |
@@ -311,6 +319,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | case | class | citation / reason |
 |---|---|---|
 | an error that appears or changes later is announced, one from the first render or a submit isn't | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart (SdkField announces an error element's later text through the shared announcer; quiet during the first render and after an invalid event) |
+| an error that was showing stays quiet when the field binds again, a new one is announced | COVERED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart 'an error that was showing stays quiet when the field shows again, a new one is announced' (a Jaspr field that comes back is a new mount, quiet like a first render) |
 | the browser's validation shows once a submit finds the control invalid | PORTED | test/upstream/field_test.dart |
 | edits refresh what shows, and a reset hides it again | PORTED | test/upstream/field_test.dart |
 | an error in the page replaces the browser's message, and the control takes focus | PORTED | test/upstream/field_test.dart |
@@ -408,6 +417,10 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a child's press reaches its own callback after the group's | PORTED | test/upstream/checkbox_test.dart |
 | a required group counts only the checked checkboxes that submit, not disabled or missing ones | PORTED | test/upstream/checkbox_test.dart |
 | a checkbox whose value changes counts under its new value | PORTED | test/upstream/checkbox_test.dart |
+| a parent's restored state leaves the group's value alone | PORTED | test/upstream/checkbox_test.dart (`restoreFormState` on a parent checkbox changes nothing) |
+| a parent's check-all drops values outside allValues, as uncheck-all does, but keeps disabled ones | PORTED | test/upstream/checkbox_test.dart, after a fix in checkbox_group_primitive.dart and check_control.dart (`setAll` kept values outside `allValues`) |
+| a checkbox writes a tabindex only on an element that takes no focus | COVERED | ui_sdk_jaspr/test/check_browser_test.dart 'a checkbox and a switch are native buttons, a tab stop without a tabindex' (Dart renders its checkbox and switch only as a native button and writes no tabindex; there is no other element to render them as) |
+| a switch writes a tabindex only on an element that takes no focus | COVERED | ui_sdk_jaspr/test/check_browser_test.dart 'a checkbox and a switch are native buttons, a tab stop without a tabindex' |
 
 ### check-pattern
 
@@ -543,6 +556,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a press picks the nearest thumb, and the side of a stack | PORTED | test/upstream/slider_test.dart (SliderDrag picks the thumb; the stack side is decided on first movement) |
 | positions are percentages of the range | PORTED | test/upstream/slider_test.dart (fraction; upstream's 4-decimal rounding of its style string is renderer formatting) |
 | renders a thumb's value and its neighbour bounds on its input | PORTED | test/upstream/slider_test.dart (thumb inset style string is Jaspr's; covered by slider_browser_test '$direction slider with ${alignment.name} thumb alignment') |
+| edge alignment keeps the thumb inside the track at both ends | COVERED | ui_sdk_jaspr/test/slider_browser_test.dart '$direction slider with ${alignment.name} thumb alignment' (the thumb's inline style is Jaspr's; the test measures the edge thumb at both ends, vertical and right to left, and a press landing under the pointer); Flutter slider_test.dart the same name |
 | formats the value text in the locale | COVERED | ui_sdk_core/test/slider_test.dart 'slider number formats honor currency, locale and explicit precision'; Jaspr 'currency range formats its output and each thumb' |
 | shows as many decimals as the step, so small steps never read as 0 | COVERED | ui_sdk_core/test/number_input_test.dart 'default number and slider readouts show fine steps and preserve incoming fractions' |
 | submits a range as start/end | PORTED | test/upstream/slider_test.dart |
@@ -630,6 +644,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a swatch outside the gamut is selected once chosen | PORTED | up/color_picker_test: swatches compare in the gamut, as upstream |
 | a canceled change leaves the value and the parts as they were | PORTED | test/upstream/color_picker_test.dart |
 | disabled and read-only pickers don't change | PORTED | test/upstream/color_picker_test.dart |
+| a held key on a thumb commits once, when it comes up or focus leaves | PORTED | test/upstream/color_picker_test.dart, after a fix in color_picker.dart and color_picker_primitive.dart (each keydown committed; key steps now commit on the new `keyUp`, through `ColorPickerController.holdKey`/`releaseKey`); Jaspr color_picker_browser_test 'a held key on the area or a slider commits once, when it comes up or focus leaves' (area keys and native range repeats). Flutter's channel sliders already commit on key up through SdkSlider |
 | a drag on the area or a slider stops once the picker turns read-only | PORTED | ui_sdk_jaspr/test/color_picker_gaps_browser_test.dart (a Dart controller's readOnly is fixed, so the picker turns read-only by taking a read-only controller; the drag ends and commits once with the old one) |
 
 ### file-input
@@ -712,6 +727,8 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | ranges read as one phrase, with the same spaces on every ICU | COVERED | ui_sdk_core/test/calendar_test.dart 'interval headings share fields and preserve distinct era and year names' |
 | month names stand alone, as a heading or a select shows them | COVERED | ui_sdk_core/test/calendar_test.dart 'period choices use standalone months and the era on January 1' |
 | weekday names start on the day asked for | COVERED | ui_sdk_core/test/calendar_test.dart 'two-letter weekdays preserve whole characters and distinct headings' |
+| two-letter weekday names fall back to short ones where they'd repeat | PORTED | test/upstream/date_test.dart (`DateTextFormat.weekdayNames(CalendarWeekdayFormat.twoLetter)`; the list starts on Sunday) |
+| two-letter weekday names cut between whole characters | PORTED | test/upstream/date_test.dart |
 | today is the date in the time zone asked for | COVERED | ui_sdk_core/test/calendar_test.dart 'today uses the requested zone across midnight and DST' |
 | each locale's numeric order and separator | COVERED | ui_sdk_core/test/date_text_test.dart 'numeric display and field hints use the same local grammar' |
 | placeholders use the locale's own letters where its script has capitals | COVERED | ui_sdk_core/test/date_text_test.dart 'numeric display and field hints use the same local grammar' |
@@ -805,6 +822,9 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a form reset puts the default value back | PORTED | test/upstream/date-picker_test.dart |
 | a disabled fieldset disables it | PORTED | test/upstream/date-picker_test.dart |
 | a field a framework rendered before its root read the page's language keeps its date | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart |
+| with nothing selected, an open after $bound moves shows today's month within the bounds (2 cases) | PORTED | test/upstream/date_picker_test.dart, after a fix in date_picker.dart and date_picker_primitive.dart (an empty open went back to the month a rebuilt picker was browsing, not `defaultMonth` or today's month within the new bounds) |
+| a date it holds that people can't pick is invalid and blocks its form | PORTED | test/upstream/date_picker_test.dart, after a fix in date_picker.dart (`invalid(index)` only reported rejected text; `validDraft` already blocked the form); Jaspr date_gaps_browser_test 'a date it holds $name is invalid and blocks its form' |
+| a range marks the end it holds that people can't pick | PORTED | test/upstream/date_picker_test.dart |
 
 ### calendar
 
@@ -829,6 +849,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a press or Enter selects one date | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | multiple mode toggles dates and keeps them sorted | COVERED | ui_sdk_core/test/calendar_test.dart 'multiple toggles once per civil day and keeps values sorted' |
 | a range previews as the end moves, changes once both ends are picked, and Escape drops its start | COVERED | ui_sdk_core/test/calendar_primitive_test.dart 'range days preview, cancel and report their range position' |
+| a range previews to the focused day once the pointer leaves the days | PORTED | test/upstream/calendar_test.dart (new `CalendarGridState.leave` and `CalendarController.previewFocused`); Jaspr calendar_browser_test and Flutter calendar_test 'a range previews to the focused day once the pointer leaves the days' |
 | a range keeps to minDays, maxDays and unavailable dates, keeping its start through an end they refuse | COVERED | ui_sdk_core/test/calendar_test.dart 'range preserves anchor across forbidden dates and vetoes' |
 | while a range is picked, the days that can't end it read as disabled | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | a range ends before its start, which then becomes its end, and previews that way | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |

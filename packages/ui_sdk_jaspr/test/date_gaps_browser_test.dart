@@ -243,6 +243,53 @@ void main() {
     },
   );
 
+  for (final (name, picker) in [
+    (
+      'before min',
+      () => DatePickerController(
+        initial: [DateTime.utc(2027, 3, 10)],
+        min: DateTime.utc(2027, 3, 15),
+      ),
+    ),
+    (
+      'after max',
+      () => DatePickerController(
+        initial: [DateTime.utc(2027, 3, 10)],
+        max: DateTime.utc(2027, 3, 9),
+      ),
+    ),
+    (
+      'unavailable',
+      () => DatePickerController(
+        initial: [DateTime.utc(2027, 3, 10)],
+        unavailable: (day) => day == DateTime.utc(2027, 3, 10),
+      ),
+    ),
+  ]) {
+    testClient('a date it holds $name is invalid and blocks its form', (
+      tester,
+    ) async {
+      tester.pumpComponent(
+        form(id: 'held-form', [
+          SdkDatePicker(
+            id: 'end',
+            label: 'End',
+            name: 'end',
+            controller: picker(),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      final field = _input('end-field-0');
+      expect(field.getAttribute('aria-invalid'), 'true');
+      expect(
+        (web.document.getElementById('held-form') as web.HTMLFormElement)
+            .checkValidity(),
+        false,
+      );
+    });
+  }
+
   group('calendar', () {
     final today = DateTime.utc(2026, 10, 16);
     web.HTMLElement day(String date) =>

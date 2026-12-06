@@ -63,7 +63,9 @@ class SdkColorPickerOptions {
 }
 
 /// The two-dimensional area. [x] and [y] run from 0 to 1, top-left first.
-/// Call [drag] while the pointer moves and [release] when it lifts.
+/// Call [drag] while the pointer moves and [release] when it lifts. [key]
+/// steps for a keydown; call [keyUp] when the key comes up, or focus leaves
+/// while it's down, so a held key commits once.
 typedef ColorAreaState = ({
   double x,
   double y,
@@ -74,9 +76,11 @@ typedef ColorAreaState = ({
   bool Function(double x, double y) drag,
   void Function() release,
   bool Function(String key, {bool shift}) key,
+  void Function() keyUp,
 });
 
-/// A channel slider or input. [value] runs from 0 to [max].
+/// A channel slider or input. [value] runs from 0 to [max]. A [key] step
+/// commits on [keyUp], as on the area.
 typedef ColorChannelState = ({
   PickerChannel channel,
   double value,
@@ -85,6 +89,7 @@ typedef ColorChannelState = ({
   bool disabled,
   bool Function(double value) set,
   bool Function(String key, {bool shift}) key,
+  void Function() keyUp,
 });
 typedef ColorFormState = ({
   String id,
@@ -217,18 +222,34 @@ class ColorPickerApi {
   // A tenth of the channel's range, as PageUp and PageDown move.
   bool _page(PickerChannel channel, int direction) {
     final c = _controller, max = c.maximum(channel);
-    return c.channel(
+    return _set(
       channel,
-      (c.channelValue(channel) + max / 10 * direction).clamp(0, max),
+      (c.channelValue(channel) + max / 10 * direction).clamp(0, max).toDouble(),
     );
   }
 
   bool _nudge(PickerChannel channel, int direction, bool shift) {
     final c = _controller;
-    return c.channel(
+    return _set(
       channel,
       c.channelValue(channel) + c.step(channel) * (shift ? 10 : 1) * direction,
     );
+  }
+
+  // A key's step, which commits when the key comes up.
+  bool _set(PickerChannel channel, double value) =>
+      _controller.channel(channel, value, finish: false);
+
+  // Runs a key's step while the key is held, so its repeats commit once, on
+  // [_keyUp]. Keys it doesn't handle hold nothing.
+  bool _key(bool Function()? step) {
+    if (step == null) return false;
+    _controller.holdKey();
+    return step();
+  }
+
+  void _keyUp() {
+    if (_context.mounted) _controller.releaseKey();
   }
 
   ColorAreaState _area() {
@@ -246,18 +267,19 @@ class ColorPickerApi {
       },
       key: (key, {shift = false}) {
         if (_locked) return false;
-        return switch (key) {
-          'ArrowLeft' => _nudge(c.xAxis, -1, shift),
-          'ArrowRight' => _nudge(c.xAxis, 1, shift),
-          'ArrowDown' => _nudge(c.yAxis, -1, shift),
-          'ArrowUp' => _nudge(c.yAxis, 1, shift),
-          'PageUp' => _page(c.yAxis, 1),
-          'PageDown' => _page(c.yAxis, -1),
-          'Home' => c.channel(c.xAxis, 0),
-          'End' => c.channel(c.xAxis, c.maximum(c.xAxis)),
-          _ => false,
-        };
+        return _key(switch (key) {
+          'ArrowLeft' => () => _nudge(c.xAxis, -1, shift),
+          'ArrowRight' => () => _nudge(c.xAxis, 1, shift),
+          'ArrowDown' => () => _nudge(c.yAxis, -1, shift),
+          'ArrowUp' => () => _nudge(c.yAxis, 1, shift),
+          'PageUp' => () => _page(c.yAxis, 1),
+          'PageDown' => () => _page(c.yAxis, -1),
+          'Home' => () => _set(c.xAxis, 0),
+          'End' => () => _set(c.xAxis, c.maximum(c.xAxis)),
+          _ => null,
+        });
       },
+      keyUp: _keyUp,
     );
   }
 
@@ -273,16 +295,17 @@ class ColorPickerApi {
           !_locked && c.channel(channel, value.clamp(0, c.maximum(channel))),
       key: (key, {shift = false}) {
         if (_locked) return false;
-        return switch (key) {
-          'ArrowLeft' || 'ArrowDown' => _nudge(channel, -1, shift),
-          'ArrowRight' || 'ArrowUp' => _nudge(channel, 1, shift),
-          'PageUp' => _page(channel, 1),
-          'PageDown' => _page(channel, -1),
-          'Home' => c.channel(channel, 0),
-          'End' => c.channel(channel, c.maximum(channel)),
-          _ => false,
-        };
+        return _key(switch (key) {
+          'ArrowLeft' || 'ArrowDown' => () => _nudge(channel, -1, shift),
+          'ArrowRight' || 'ArrowUp' => () => _nudge(channel, 1, shift),
+          'PageUp' => () => _page(channel, 1),
+          'PageDown' => () => _page(channel, -1),
+          'Home' => () => _set(channel, 0),
+          'End' => () => _set(channel, c.maximum(channel)),
+          _ => null,
+        });
       },
+      keyUp: _keyUp,
     );
   }
 

@@ -360,6 +360,28 @@ class ColorPickerController with ControllerNotifications {
     begin();
   }
 
+  // Keys commit when they come up, so holding one commits once.
+  bool _keyHeld = false;
+
+  /// Whether a key is down on a thumb, since [holdKey].
+  bool get keyHeld => _keyHeld;
+
+  /// A key went down on a thumb: steps it and its repeats make with
+  /// `finish: false` commit once, on [releaseKey].
+  void holdKey() {
+    if (_keyHeld) return;
+    _keyHeld = true;
+    begin();
+  }
+
+  /// The held key came up, or focus left while it was down: what it changed
+  /// commits, once.
+  void releaseKey() {
+    if (!_keyHeld) return;
+    _keyHeld = false;
+    commit(ColorReason.key);
+  }
+
   final _colorRequest = ChangeRequest();
 
   void sync(PickerColor next) {

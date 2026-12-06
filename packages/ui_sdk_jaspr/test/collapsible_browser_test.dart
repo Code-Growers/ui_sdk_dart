@@ -794,4 +794,30 @@ void main() {
     expect(trigger.getAttribute('aria-expanded'), 'false');
     expect(causes, [DisclosureReason.findInPage, DisclosureReason.imperative]);
   });
+
+  testClient(
+    "a clicked trigger that isn't focused takes focus without a focus ring",
+    (tester) async {
+      tester.pumpComponent(
+        SdkCollapsible(
+          id: 'ring',
+          trigger: .text('Details'),
+          content: .text('More'),
+        ),
+      );
+      await pumpEventQueue();
+      final trigger =
+          web.document.querySelector('[aria-expanded]') as web.HTMLElement;
+      // A keyboard user's last key makes script focus visible by default.
+      web.document.body!.dispatchEvent(
+        web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'Shift')),
+      );
+      expect(web.document.activeElement, isNot(trigger));
+      trigger.click();
+      await pumpEventQueue();
+      expect(web.document.activeElement, trigger);
+      expect(trigger.matches(':focus-visible'), isFalse);
+      expect(trigger.getAttribute('aria-expanded'), 'true');
+    },
+  );
 }

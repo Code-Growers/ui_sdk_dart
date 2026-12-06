@@ -163,6 +163,11 @@ class SdkCalendar extends StatefulComponent {
         if (c.mode != CalendarMode.single) 'aria-multiselectable': 'true',
         if (c.readOnly) 'aria-readonly': 'true',
       },
+      events: {
+        // Off the days, a range being picked previews to the focused day.
+        if (c.mode == CalendarMode.range)
+          'pointerleave': (_) => c.previewFocused(),
+      },
       [
         thead([
           tr([

@@ -168,6 +168,7 @@ void main() {
             );
         final picker = make(options('oklch(0.7 0.1 150)'));
         expect(picker.parts.area.resolve(null).key('End'), isTrue);
+        picker.parts.area.resolve(null).keyUp();
         expect(committed, isNotEmpty);
         expect(changed, isNotEmpty);
         expect(committed.last.cssColor.inGamut(), isTrue);
@@ -192,6 +193,7 @@ void main() {
         picker.parts.sliderThumb
             .resolve(PickerChannel.hue)
             .key('ArrowRight', shift: true);
+        picker.parts.sliderThumb.resolve(PickerChannel.hue).keyUp();
         picker.parts.swatchItem.resolve('#00ff00').press();
         picker.parts.input.resolve(null).commit('#0000ff');
         expect(committed, ['#ff2a00', '#00ff00', '#0000ff']);
@@ -212,6 +214,7 @@ void main() {
         );
         expect(picker.context.state, 'oklch(0.7 0.1 150)');
         picker.parts.area.resolve(null).key('End');
+        picker.parts.area.resolve(null).keyUp();
         expect(SdkColor.parse(picker.context.state)!.inGamut(), isTrue);
         expect(changes.last.reason, ColorReason.key);
         expect(picker.parts.area.resolve(null).x, isNot(closeTo(1, 1e-6)));
@@ -363,5 +366,36 @@ void main() {
         expect(picker.parts.swatch.resolve(null).label, 'vivid red');
       },
     );
+
+    // Upstream binds the thumb parts to elements and sends keyup or
+    // focusout; a Dart renderer calls the part's `keyUp` for both.
+    test('a held key on a thumb commits once, when it comes up or focus '
+        'leaves', () {
+      for (final thumb in ['area', 'slider']) {
+        final commits = <(String, ColorReason)>[];
+        final picker = make(
+          SdkColorPickerOptions.declarative(
+            id: 'c',
+            defaultValue: '#3366cc',
+            onValueCommit: (color, reason) => commits.add((color.hex, reason)),
+          ),
+        );
+        bool press() => thumb == 'area'
+            ? picker.parts.areaThumb.resolve(null).key('ArrowRight')
+            : picker.parts.sliderThumb
+                  .resolve(PickerChannel.hue)
+                  .key('ArrowRight');
+        void up() => thumb == 'area'
+            ? picker.parts.areaThumb.resolve(null).keyUp()
+            : picker.parts.sliderThumb.resolve(PickerChannel.hue).keyUp();
+        expect(press(), isTrue);
+        expect(press(), isTrue);
+        expect(press(), isTrue);
+        expect(commits, isEmpty);
+        up();
+        up();
+        expect(commits, [(picker.context.state, ColorReason.key)]);
+      }
+    });
   });
 }

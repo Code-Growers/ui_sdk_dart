@@ -116,13 +116,15 @@ class DatePickerController with ControllerNotifications {
       },
     )..addListener(_calendarChanged);
     _lastValue = _initial = calendar.value;
-    _initialMonth = calendar.month;
+    _initialMonth = initialMonth;
     _texts = List.filled(range ? 2 : 1, '');
     _errors = List.filled(_texts.length, false);
     _sync();
     if (_open) _prepareCalendar();
   }
-  late final DateTime _initialMonth;
+  // With nothing selected, an open goes back to the month the picker started
+  // on, else to today's within the bounds.
+  late final DateTime? _initialMonth;
   late final CalendarController calendar;
   DateTextFormat _textFormat;
   DateTextFormat get textFormat => _textFormat;
@@ -167,7 +169,21 @@ class DatePickerController with ControllerNotifications {
       : '$label, ${value.map(textFormat.formatLong).join(' to ')}';
 
   String text(int index) => _texts[index];
-  bool invalid(int index) => _errors[index];
+
+  /// Whether field [index] holds text that isn't a date it can pick, after
+  /// Enter or blur, or the date the value holds there can't be picked, like
+  /// one outside `min` and `max` or unavailable.
+  bool invalid(int index) => _errors[index] || _heldBlocked(index);
+
+  // The date the value holds for a field, which a form submits, even while a
+  // new range waits for its end.
+  bool _heldBlocked(int index) {
+    final held = value;
+    if (index >= held.length || fields == 1 && index > 0) return false;
+    final day = held[index];
+    return !calendar.inBounds(day) || calendar.unavailable?.call(day) == true;
+  }
+
   DateTime? _fieldDate(int index) {
     if (calendar.anchor case final anchor?) return index == 0 ? anchor : null;
     return index < value.length ? value[index] : null;
@@ -269,7 +285,7 @@ class DatePickerController with ControllerNotifications {
   void _prepareCalendar() {
     final selected = value.firstOrNull;
     if (selected == null) {
-      calendar.setMonth(_initialMonth);
+      calendar.setMonth(_initialMonth ?? calendar.today);
     } else if (!calendar.showsMonth(selected)) {
       calendar.focus(selected);
     }

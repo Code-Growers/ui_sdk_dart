@@ -120,5 +120,52 @@ void main() {
       expect(checked(), isTrue);
       expect(child.api.checked, CheckState.checked);
     });
+
+    test("a parent's restored state leaves the group's value alone", () {
+      final group = checkboxGroupPrimitive.create(
+        const SdkCheckboxGroupOptions.declarative(
+          allValues: ['a', 'b'],
+          defaultValue: ['a'],
+        ),
+      );
+      addTearDown(group.dispose);
+      final parent = box(
+        SdkCheckboxOptions.declarative(group: group.api, parent: true),
+      );
+      expect(parent.api.restoreFormState('indeterminate'), isFalse);
+      expect(group.api.value, ['a']);
+      expect(parent.api.restoreFormState('false'), isFalse);
+      expect(group.api.value, ['a']);
+    });
+
+    test("a parent's check-all drops values outside allValues, as uncheck-all "
+        'does, but keeps disabled ones', () async {
+      final group = checkboxGroupPrimitive.create(
+        const SdkCheckboxGroupOptions.declarative(
+          allValues: ['b', 'c'],
+          defaultValue: ['a', 'locked'],
+        ),
+      );
+      addTearDown(group.dispose);
+      for (final value in ['b', 'c', 'locked']) {
+        box(
+          SdkCheckboxOptions.declarative(
+            group: group.api,
+            value: value,
+            disabled: value == 'locked',
+          ),
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+      final parent = box(
+        SdkCheckboxOptions.declarative(group: group.api, parent: true),
+      );
+      expect(parent.api.press(), isTrue);
+      expect(group.api.value, ['b', 'c', 'locked']);
+      expect(group.api.parentState, CheckState.checked);
+      expect(parent.api.press(), isTrue);
+      expect(group.api.value, ['locked']);
+      expect(group.api.parentState, CheckState.unchecked);
+    });
   });
 }

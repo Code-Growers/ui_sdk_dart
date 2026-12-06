@@ -469,6 +469,10 @@ class CalendarController with ControllerNotifications {
     if (_updatePreview(day)) notifyListeners();
   }
 
+  /// The pointer left the days: a range being picked previews to the
+  /// focused day again, as the keyboard would.
+  void previewFocused() => previewRangeTo(focused);
+
   bool inBounds(DateTime date) {
     final day = civilDate(date);
     return day == _bound(day);

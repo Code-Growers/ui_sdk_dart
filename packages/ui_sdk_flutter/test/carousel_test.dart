@@ -752,6 +752,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.page, 0);
   });
+  testWidgets(
+    'a centered loop with slides under half the viewport wide starts on the first slide',
+    (tester) async {
+      final changes = <int>[];
+      final c = CarouselController(
+        slideCount: 6,
+        loop: true,
+        align: CarouselAlign.center,
+        variableSize: true,
+        onPageChange: (change) => changes.add(change.value),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff111111),
+          builder: (_, __) => Center(
+            child: SizedBox(
+              width: 500,
+              child: SdkCarousel(
+                label: 'Slides',
+                controller: c,
+                slideBuilder: (i) =>
+                    SizedBox(width: 200, child: Text('Slide $i')),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(c.page, 0);
+      expect(changes, isEmpty);
+      final view = tester.getRect(find.byType(Scrollable));
+      final first = tester.getRect(
+        find
+            .ancestor(of: find.text('Slide 0'), matching: find.byType(SizedBox))
+            .first,
+      );
+      expect(first.left, greaterThanOrEqualTo(view.left - .5));
+      expect(first.right, lessThanOrEqualTo(view.right + .5));
+      expect(first.center.dx - view.center.dx, closeTo(0, 1));
+    },
+  );
   testWidgets('variable slides use measured extents to group pages', (
     tester,
   ) async {

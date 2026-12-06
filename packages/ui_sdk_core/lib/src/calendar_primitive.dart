@@ -186,6 +186,7 @@ typedef CalendarRootState = ({
   DateTime focused,
   DateTime? anchor,
 });
+
 /// [month] is the first month shown, to format the heading yourself.
 typedef CalendarHeadingState = ({String text, DateTime month});
 
@@ -203,12 +204,16 @@ typedef CalendarSelectState = ({
   bool disabled,
   bool Function(int picked) choose,
 });
+
+/// A month's grid. Call [leave] when the pointer leaves its days: a range
+/// being picked previews to the focused day again.
 typedef CalendarGridState = ({
   DateTime month,
   String label,
   List<List<DateTime>> weeks,
   bool multiselectable,
   bool readOnly,
+  void Function() leave,
 });
 
 /// A weekday column header. [index] is the position from the week start.
@@ -421,6 +426,9 @@ class CalendarPartResolver {
       ],
       multiselectable: c.mode != CalendarMode.single,
       readOnly: c.readOnly,
+      leave: () {
+        if (_mounted()) c.previewFocused();
+      },
     );
   }
 

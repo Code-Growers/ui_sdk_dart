@@ -278,10 +278,10 @@ class CheckboxGroupController with ControllerNotifications {
     bool Function(String)? itemDisabled,
   }) {
     bool locked(String id) => _locked(id) || itemDisabled?.call(id) == true;
+    // Values outside [allValues] drop out either way.
+    final kept = value.where(locked);
     return setValue(
-      checked
-          ? [...value, ...allValues.where((id) => !locked(id))]
-          : value.where(locked),
+      checked ? [...kept, ...allValues.where((id) => !locked(id))] : kept,
       reason: reason,
     );
   }

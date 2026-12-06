@@ -687,6 +687,58 @@ void main() {
       expect(m.menu.open, isTrue);
     });
   });
+
+  // Port of the upstream dialog.patterns spec's "a menu item that asks first".
+  testClient(
+    'Escape closes the alert dialog a menu item opened before focus reaches '
+    'it, and the menu waits for the answer',
+    (tester) async {
+      final changes = <String>[];
+      final discard = DialogController<void, void>(
+        alert: true,
+        onOpenChange: (change) =>
+            changes.add('discard:${change.value}:${change.reason.name}'),
+      );
+      final draft = SdkMenuController(
+        const [MenuEntry('discard', 'Discard')],
+        onAction: (_) async => discard.open(),
+        onOpenChange: (change) =>
+            changes.add('draft:${change.value}:${change.reason}'),
+      );
+      tester.pumpComponent(
+        div([
+          SdkMenu(id: 'draft', label: 'Draft', controller: draft),
+          SdkDialog<void, void>(
+            id: 'discard',
+            title: 'Discard draft?',
+            controller: discard,
+            content: (_) => button([.text('Keep')]),
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      draft.show();
+      await pumpEventQueue();
+      final item = web.document.querySelector('[role="menuitem"]')!;
+      draft.highlight('discard');
+      _key(item, 'Enter');
+      await pumpEventQueue();
+      expect(discard.isOpen, isTrue);
+      expect(draft.open, isTrue);
+      // Escape from the item, before focus has moved into the alert dialog.
+      _key(item, 'Escape');
+      await pumpEventQueue();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(discard.isOpen, isFalse);
+      expect(draft.open, isFalse);
+      expect(changes, [
+        'draft:true:${MenuReason.imperative}',
+        'discard:true:imperative',
+        'discard:false:escapeKey',
+        'draft:false:${MenuReason.item}',
+      ]);
+    },
+  );
 }
 
 @JS('Object.defineProperty')

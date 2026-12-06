@@ -74,6 +74,65 @@ void main() {
       }
     });
   }
+  for (final family in ['dialog', 'drawer']) {
+    testWidgets(
+      'closing a $family returns focus to the button that opened it, though a '
+      'field took focus as it mounted',
+      (tester) async {
+        final c = DrawerController<void, void>();
+        final opener = FocusNode(), goal = FocusNode();
+        addTearDown(opener.dispose);
+        addTearDown(goal.dispose);
+        Widget content(void _) =>
+            Focus(focusNode: goal, autofocus: true, child: const Text('Goal'));
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xffffffff),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, __, ___) => Column(
+                children: [
+                  Focus(
+                    focusNode: opener,
+                    child: GestureDetector(
+                      onTap: c.open,
+                      child: const Text('Open from state'),
+                    ),
+                  ),
+                  if (family == 'drawer')
+                    SdkDrawer<void, void>(
+                      controller: c,
+                      title: 'Goals',
+                      content: content,
+                    )
+                  else
+                    SdkDialog<void, void>(
+                      controller: c,
+                      title: 'Goals',
+                      content: content,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+        for (final close in ['Escape', 'Close']) {
+          opener.requestFocus();
+          await tester.pump();
+          await tester.tap(find.text('Open from state'));
+          await tester.pumpAndSettle();
+          expect(goal.hasPrimaryFocus, isTrue);
+          if (close == 'Escape') {
+            await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          } else {
+            await tester.tap(find.text('Close'));
+          }
+          await tester.pumpAndSettle();
+          expect(c.isOpen, isFalse);
+          expect(opener.hasPrimaryFocus, isTrue, reason: close);
+        }
+      },
+    );
+  }
   for (final popover in [false, true]) {
     testWidgets(
       'an outside field keeps focus when a nonmodal popup closes (popover=$popover)',

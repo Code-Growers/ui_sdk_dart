@@ -448,6 +448,8 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | an inert the page clears while a modal is open stays cleared | PORTED | jaspr/modal_page_inert_browser_test (same name): `DialogLayer` isolating the page with `inert` |
 | an exit animation on a held element isn't taken for the page's write | PORTED | jaspr/modal_page_inert_browser_test (same name): `DialogLayer` isolating the page with `inert`, with Jaspr `animateOut` on the held element |
 | a modal doesn't release an element that was inert when it opened | PORTED | jaspr/modal_page_inert_browser_test (same name): `DialogLayer` isolating the page with `inert` (two layers) |
+| an element the modal made inert is freed when it moves into the modal | PORTED | jaspr/modal_page_inert_browser_test (same name): the layer's body observer isolates the page again when content moves |
+| an element moved back out of the open modal is inert again | PORTED | jaspr/modal_page_inert_browser_test (same name): the layer's body observer isolates the page again when content moves |
 
 ## anchoring
 | Case | Class | Citation / reason |
@@ -575,12 +577,12 @@ Counts are table rows. Some rows group several upstream cases (test.each expansi
 
 | Classification | Rows |
 |---|---|
-| PORTED | 251 |
+| PORTED | 253 |
 | COVERED | 60 |
 | N/A | 29 |
 | GAP-RENDERER | 0 |
 | GAP | 0 |
-| **Total** | **340** |
+| **Total** | **342** |
 
 Test status: every port in `packages/ui_sdk_core/test/upstream/` for this group passes. Full `dart test` in ui_sdk_core passes (1922 passed, 21 skipped; skips include this group's GAP cases). `dart analyze` in ui_sdk_core shows one warning, in `image_cropper.dart`, which belongs to another group. `dart analyze` in ui_sdk_jaspr is clean. `flutter test` in ui_sdk_flutter had one failure, `button_test.dart` 'a scoped agent awaits button actions and cannot press a pending button'. Run on its own, it times out after 10 minutes. It uses no dialog, popover, drawer or tooltip, and none of this group's changes touch buttons or agents. Other groups are editing lib files in parallel, so it is probably theirs, but that is not confirmed.
 

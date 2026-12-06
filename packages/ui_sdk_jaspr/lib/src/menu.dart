@@ -10,6 +10,7 @@ import 'dom_observation.dart'
 import 'popup_geometry.dart';
 import 'hold.dart' show bindHold;
 import 'dialog_layer.dart';
+import 'dialog.dart' show escapesDialogAbove, insideDialogAbove;
 import 'portal.dart';
 import 'shortcuts.dart'
     show SdkShortcutHost, appleShortcuts, shortcutAnchorActive;
@@ -301,6 +302,16 @@ class _Menu extends State<SdkMenu> {
   SdkMenuController get c => component.controller;
   String get activeId =>
       c.activeTrigger is String ? c.activeTrigger as String : triggerId;
+
+  /// When it last opened, by [PopupFocusOrder].
+  int openOrder = 0;
+
+  /// Focus moving into a dialog an item's running action opened, like one
+  /// asking to confirm, stays in the menu's layer: the menu waits for the
+  /// answer.
+  bool intoDialogAbove(web.EventTarget? target) =>
+      c.acting && insideDialogAbove(openOrder, target);
+
   bool belongs(web.EventTarget? target) =>
       target != null &&
       target.isA<web.Element>() &&
@@ -389,6 +400,7 @@ class _Menu extends State<SdkMenu> {
     exiting = false;
     if (open) {
       PopupFocusOrder.opened();
+      openOrder = PopupFocusOrder.current;
       modalLayer.finishExit();
       for (final panel in panels) {
         panel.removeAttribute('inert');
@@ -726,7 +738,10 @@ class _Menu extends State<SdkMenu> {
       if (rendersOnClient(context)) c.addListener(update);
       wasOpen = c.open;
       if (wasOpen) {
-        if (kIsWeb) PopupFocusOrder.opened();
+        if (kIsWeb) {
+          PopupFocusOrder.opened();
+          openOrder = PopupFocusOrder.current;
+        }
         resolvePresentation();
       }
     }
@@ -803,6 +818,9 @@ class _Menu extends State<SdkMenu> {
       case 'End':
         c.edge(e.key == 'End');
       case 'Escape':
+        // A dialog opened above, like an alert an item opened before focus
+        // moved into it, takes the key once it reaches the window.
+        if (escapesDialogAbove(openOrder, e.target)) return;
         if (!c.back()) c.setOpen(false, reason: MenuReason.escape);
       case 'ArrowLeft':
       case 'ArrowRight':
@@ -991,6 +1009,7 @@ class _Menu extends State<SdkMenu> {
           if (c.open &&
               next != null &&
               !belongs(next) &&
+              !intoDialogAbove(next) &&
               !DialogLayer.isPersistent(next) &&
               !(event.currentTarget as web.Element).contains(next as web.Node))
             InputSource.run(event, () => dismiss(MenuReason.focusOut));
@@ -1153,6 +1172,7 @@ class _Menu extends State<SdkMenu> {
           if (c.open &&
               next != null &&
               !belongs(next) &&
+              !intoDialogAbove(next) &&
               !DialogLayer.isPersistent(next) &&
               web.document
                       .getElementById(component.id)

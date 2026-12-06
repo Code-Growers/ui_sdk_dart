@@ -60,8 +60,12 @@ class _DrawerBodySurfaceState extends State<DrawerBodySurface> {
           !touch &&
               (child is SdkActionControl ||
                   child is FocusableActionDetector ||
+                  // A roving item, like a list's option or a menu item,
+                  // takes its press on tap up.
                   child is GestureDetector &&
-                      (child.onTap != null || child.onTapDown != null))) {
+                      (child.onTap != null ||
+                          child.onTapDown != null ||
+                          child.onTapUp != null))) {
         allowed = false;
         return;
       }
@@ -155,6 +159,7 @@ class _BodyDrag {
     if (visible != null && (visible - c.extent).abs() > .5) {
       c.startDrag(visibleExtent: visible);
       resizing = true;
+      resume = true;
     }
   }
 
@@ -166,6 +171,11 @@ class _BodyDrag {
   late final double origin;
   late double last;
   bool offAxis = false, resizing = false;
+
+  // Whether the press caught the drawer while it settled and the finger is
+  // still within the slop, so a release lets the drawer go on, like a tap on
+  // a button in it.
+  bool resume = false;
   Drag? scroll;
   late final direction = switch (c.physical(rtl)) {
     DrawerSide.bottom || DrawerSide.right => 1.0,
@@ -224,6 +234,7 @@ class _BodyDrag {
   }
 
   void scrollBy(ScrollPosition p, double amount, PointerMoveEvent e) {
+    resume = false;
     scroll ??= p.drag(
       DragStartDetails(
         globalPosition: press.position,
@@ -247,6 +258,16 @@ class _BodyDrag {
     if (!c.isOpen || resizing && !c.dragging) return;
     final at = axis(e.position);
     velocity.add(time(e), at);
+    final slop = press.kind == PointerDeviceKind.mouse
+        ? c.physics.mouseSlop
+        : c.physics.touchSlop;
+    if (resume &&
+        math.max(
+              (at - origin).abs(),
+              (cross(e.position) - cross(press.position)).abs(),
+            ) >=
+            slop)
+      resume = false;
     var amount = (last - at) * direction;
     last = at;
     final pos = position;
@@ -298,7 +319,9 @@ class _BodyDrag {
         );
       }
     }
-    if (resizing && c.dragging)
+    if (resizing && c.dragging && resume && !cancelled) {
+      c.resumeDrag();
+    } else if (resizing && c.dragging)
       c.endDrag(
         cancel: cancelled,
         velocity: activeScroll == null ? speed : 0,

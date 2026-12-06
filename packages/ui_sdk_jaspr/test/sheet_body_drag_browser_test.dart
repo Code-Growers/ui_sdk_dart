@@ -45,6 +45,18 @@ bool send(
   return e.defaultPrevented;
 }
 
+const _rovingRoles = [
+  'checkbox',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'radio',
+  'switch',
+  'tab',
+  'treeitem',
+];
+
 void main() {
   for (final device in ['mouse', 'pen']) {
     testClient(
@@ -69,6 +81,14 @@ void main() {
               div(id: 'no-drag', attributes: {'data-drawer-no-drag': ''}, []),
               div(id: 'focusable', attributes: {'tabindex': '0'}, []),
               div(id: 'slider', attributes: {'role': 'slider'}, []),
+              for (final role in _rovingRoles)
+                div(
+                  id: role,
+                  attributes: {'role': role, 'tabindex': '-1'},
+                  [
+                    span(id: '$role-text', [.text(role)]),
+                  ],
+                ),
             ]),
           ),
         );
@@ -114,6 +134,9 @@ void main() {
           'no-drag',
           'focusable',
           'slider',
+          // A roving item, like a menu item or an option, still takes the
+          // press.
+          for (final role in _rovingRoles) '$role-text',
         ]) {
           final el = doc.getElementById(id)!;
           pointer('pointerdown', el, 200);
@@ -166,6 +189,99 @@ void main() {
           isTrue,
         );
         c.close();
+      },
+    );
+  }
+  for (final device in ['mouse', 'touch']) {
+    testClient(
+      'a $device tap that catches a settling drawer lets it go on to where it '
+      'was heading, and a drag past the slop can still dismiss it',
+      (tester) async {
+        const low = DrawerSnap.pixels(120), high = DrawerSnap.pixels(300);
+        final reasons = <DrawerSnapReason>[];
+        final c = DrawerController<void, void>(
+          points: [low, high],
+          onSnapChange: (change) => reasons.add(change.reason),
+        );
+        tester.pumpComponent(
+          SdkDrawer<void, void>(
+            id: 'settling',
+            title: 'Files',
+            trigger: 'Open',
+            driver: DrawerDriver.pointer,
+            controller: c,
+            content: (_) => div([
+              span(id: 'settling-text', [.text('Body')]),
+            ]),
+          ),
+        );
+        c.open();
+        await pumpEventQueue();
+        final panel = web.document.getElementById('settling')!;
+        final text = web.document.getElementById('settling-text')!;
+        final y = text.getBoundingClientRect().top.round() + 4;
+        // A flick up from the low snap point: the spring heads for the high
+        // one, and the tap lands early, nearer the low one.
+        Future<double> flick() async {
+          c.startDrag();
+          c.dragBy(-20);
+          c.endDrag(velocity: -3);
+          expect(c.snap, high);
+          await pumpEventQueue();
+          final spring = panel.getAnimations().toDart.single;
+          spring.pause();
+          spring.currentTime = 16.toJS;
+          reasons.clear();
+          return panel.getBoundingClientRect().height;
+        }
+
+        void press(String type, int at) {
+          if (device == 'touch') {
+            send('settling-text', switch (type) {
+              'down' => 'touchstart',
+              'move' => 'touchmove',
+              _ => 'touchend',
+            }, at);
+            return;
+          }
+          (type == 'down' ? text : web.document).dispatchEvent(
+            web.PointerEvent(
+              switch (type) {
+                'down' => 'pointerdown',
+                'move' => 'pointermove',
+                _ => 'pointerup',
+              },
+              web.PointerEventInit(
+                bubbles: true,
+                cancelable: true,
+                pointerType: 'mouse',
+                pointerId: 21,
+                isPrimary: true,
+                button: 0,
+                buttons: type == 'up' ? 0 : 1,
+                clientX: 25,
+                clientY: at,
+              ),
+            ),
+          );
+        }
+
+        final shown = await flick();
+        expect(shown, lessThan(210));
+        press('down', y);
+        expect(c.dragging, isTrue);
+        press('move', y + 2);
+        press('up', y + 2);
+        expect((c.isOpen, c.snap, c.dragging), (true, high, false));
+        expect(c.motion?.to, 300);
+        expect(reasons, isEmpty);
+
+        await flick();
+        press('down', y);
+        press('move', y + 40);
+        press('up', y + 40);
+        // A quick drag down past the slop dismisses it.
+        expect(c.isOpen, isFalse);
       },
     );
   }

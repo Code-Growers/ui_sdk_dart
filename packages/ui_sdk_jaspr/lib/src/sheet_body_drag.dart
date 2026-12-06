@@ -44,6 +44,11 @@ class SheetBodyDrag {
   _Phase phase = _Phase.pending;
   web.HTMLElement? area;
   bool forwarding = false;
+
+  /// Whether the press caught the sheet while it settled and the finger is
+  /// still within the slop, so a release lets the sheet go on, like a tap on
+  /// a button in it.
+  bool resume = false;
   int? frame;
   (String, String)? savedBounce;
   bool get vertical => controller.vertical;
@@ -98,8 +103,12 @@ class SheetBodyDrag {
     }
   }
 
+  // A roving item has tabindex="-1", so its role is what marks it a control.
   static const _controls =
-      'a[href],button,label,summary,[role=button],[role=link],[role=slider],[tabindex]:not([tabindex="-1"])';
+      'a[href],button,label,summary,[tabindex]:not([tabindex="-1"]),'
+      '[role=button],[role=checkbox],[role=link],[role=menuitem],'
+      '[role=menuitemcheckbox],[role=menuitemradio],[role=option],'
+      '[role=radio],[role=slider],[role=switch],[role=tab],[role=treeitem]';
   static const _ignored =
       'input,textarea,select,[contenteditable]:not([contenteditable=false]),[data-drawer-no-drag],[data-slot=drawer-handle]';
 
@@ -206,12 +215,14 @@ class SheetBodyDrag {
     velocity.add(time, origin);
     phase = _Phase.pending;
     forwarding = false;
+    resume = false;
     if (controller.motion != null) {
       final bounds = sheet.getBoundingClientRect();
       final shown = vertical ? bounds.height : bounds.width;
       if ((shown - controller.extent).abs() > .5) {
         controller.startDrag(visibleExtent: shown);
         phase = _Phase.dragging;
+        resume = true;
       }
     }
   }
@@ -236,6 +247,7 @@ class SheetBodyDrag {
     final at = vertical ? y : x, travel = at - origin;
     final cross = ((vertical ? x : y) - crossOrigin).abs();
     velocity.add(e.timeStamp, at);
+    if (resume && math.max(travel.abs(), cross) >= slop) resume = false;
     if (phase == _Phase.pending) {
       if (cross > travel.abs()) {
         if (cross >= slop) phase = _Phase.offAxis;
@@ -280,6 +292,7 @@ class SheetBodyDrag {
     if (area != null) {
       if (forwarding &&
           (delta > 0 ? position < maxScroll - 1 : position > .5)) {
+        resume = false;
         scrollBy(delta);
         return;
       }
@@ -288,6 +301,7 @@ class SheetBodyDrag {
         controller.dragBy(-direction * available, rtl: rtl);
         scrollBy(delta - available);
         forwarding = true;
+        resume = false;
         return;
       }
     }
@@ -319,12 +333,17 @@ class SheetBodyDrag {
     }
     if (phase == _Phase.dragging) {
       phase = _Phase.pending;
-      controller.endDrag(
-        cancel: cancelled,
-        velocity: forwarding ? 0 : speed,
-        rtl: rtl,
-      );
+      if (resume && !cancelled) {
+        controller.resumeDrag();
+      } else {
+        controller.endDrag(
+          cancel: cancelled,
+          velocity: forwarding ? 0 : speed,
+          rtl: rtl,
+        );
+      }
     }
+    resume = false;
   }
 
   void coast(double speed) {

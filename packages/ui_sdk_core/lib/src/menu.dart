@@ -584,6 +584,10 @@ class SdkMenuController with ControllerNotifications {
   }
 
   bool pending(String id) => _actions[id]?.pending ?? false;
+
+  /// Whether an item's action is running, like one waiting for the answer of
+  /// a dialog it opened.
+  bool get acting => _actions.values.any((action) => action.pending);
   Object? error(String id) => _actions[id]?.error;
   Iterable<MenuEntry> get _focusable =>
       items.where((entry) => entry.kind != MenuEntryKind.separator);

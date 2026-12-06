@@ -187,6 +187,103 @@ void main() {
   );
 
   testWidgets(
+    'a tap that catches a settling drawer lets it go on to where it was heading',
+    (tester) async {
+      const low = DrawerSnap.pixels(120), high = DrawerSnap.pixels(300);
+      final reasons = <DrawerSnapReason>[];
+      final c = DrawerController<void, void>(
+        points: [low, high],
+        onSnapChange: (change) => reasons.add(change.reason),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => SdkDrawer<void, void>(
+              title: 'Files',
+              trigger: 'Open',
+              controller: c,
+              content: (_) =>
+                  const Column(children: [Text('Body'), SizedBox(height: 300)]),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      for (final kind in [PointerDeviceKind.touch, PointerDeviceKind.mouse]) {
+        // A flick up from the low snap point, caught early in its spring.
+        c.startDrag();
+        c.dragBy(-20);
+        c.endDrag(velocity: -3);
+        expect(c.snap, high);
+        reasons.clear();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(c.motion, isNotNull);
+        await tester.tapAt(tester.getCenter(find.text('Body')), kind: kind);
+        await tester.pumpAndSettle();
+        expect((c.isOpen, c.snap, c.dragging), (true, high, false));
+        expect(reasons, isEmpty, reason: '$kind');
+        c.setSnap(low);
+        await tester.pumpAndSettle();
+      }
+      c.close();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    "a mouse drag from a list's option doesn't move the drawer, and the option "
+    'still takes a click',
+    (tester) async {
+      const low = DrawerSnap.pixels(220), high = DrawerSnap.pixels(420);
+      final c = DrawerController<void, void>(
+        points: [low, high],
+        physics: const DrawerPhysics(touchSlop: 12, mouseSlop: 3),
+      );
+      final fruit = ListboxController(const [
+        SelectOption('a', 'Apple'),
+        SelectOption('c', 'Cherry'),
+      ]);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => SdkDrawer<void, void>(
+              title: 'Fruit',
+              trigger: 'Open',
+              controller: c,
+              content: (_) => SdkListbox(label: 'Fruit', controller: fruit),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final cherry = tester.getCenter(find.text('Cherry'));
+      final gesture = await tester.startGesture(
+        cherry,
+        kind: PointerDeviceKind.mouse,
+      );
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump();
+      expect(c.dragging, isFalse);
+      expect(c.snap, low);
+      await gesture.moveBy(const Offset(0, -40));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(c.snap, low);
+      // A press that moved is no tap in Flutter; one that stays is.
+      await tester.tapAt(cherry, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(fruit.value, ['c']);
+      c.close();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
     'drawer body drags respect pointer slop, buttons and opt-out content',
     (tester) async {
       const low = DrawerSnap.pixels(220), high = DrawerSnap.pixels(420);

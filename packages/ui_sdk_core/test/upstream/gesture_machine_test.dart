@@ -104,6 +104,57 @@ void main() {
       expect(c.motion, isNull);
     });
 
+    // Dart opens a drawer and moves it between snap points with the
+    // renderer's own transition, so a settle the finger can catch is the
+    // spring after a release: here a flick up from medium to large.
+    DrawerController<void, void> settling({
+      void Function()? onDismiss,
+      List<DrawerSnapReason>? reasons,
+    }) {
+      final c = sheet(onSnapChange: (e) => reasons?.add(e.reason))..startDrag();
+      c.dragBy(-150);
+      c.endDrag(velocity: -1);
+      expect(c.snap, large);
+      expect(c.motion, isNotNull);
+      reasons?.clear();
+      return c;
+    }
+
+    test('a tap on an opening sheet lets it open, wherever the spring is', () {
+      final reasons = <DrawerSnapReason>[];
+      final c = settling(reasons: reasons);
+      final shown = c.motion!.position(4);
+      final drag = c.beginHandleDrag(100, 500, 4, visibleExtent: shown)!;
+      expect(c.extent, closeTo(shown, 1e-9));
+      drag.move(100, 503, 8);
+      drag.finish(time: 16);
+      expect((c.isOpen, c.snap, c.dragging), (true, large, false));
+      expect(c.motion, isNotNull);
+      expect(c.motion!.position(10000), closeTo(800, .5));
+      expect(reasons, isEmpty);
+      // A drawer that opens with the renderer's transition has no spring to
+      // catch, so a tap leaves it opening.
+      c
+        ..close()
+        ..open();
+      c.beginHandleDrag(100, 500, 0, visibleExtent: 50)!
+        ..move(100, 503, 4)
+        ..finish(time: 8);
+      expect((c.isOpen, c.snap, c.dragging), (true, medium, false));
+    });
+
+    test(
+      'a drag that catches an opening sheet past the slop can still dismiss it',
+      () {
+        final c = settling();
+        final shown = c.motion!.position(4);
+        final drag = c.beginHandleDrag(100, 500, 4, visibleExtent: shown)!;
+        drag.move(100, 900, 12);
+        drag.finish(time: 20);
+        expect(c.isOpen, isFalse);
+      },
+    );
+
     test('a programmatic snap settles with the imperative reason', () {
       final reasons = <DrawerSnapReason>[];
       final c = sheet(onSnapChange: (e) => reasons.add(e.reason));

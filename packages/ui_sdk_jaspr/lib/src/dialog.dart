@@ -199,6 +199,25 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       component.presentation == PopupPresentation.sheet;
   double? drag;
   static final _openDialogs = <_DialogState<dynamic, dynamic>>[];
+
+  /// When it last opened, by [PopupFocusOrder].
+  int openOrder = 0;
+
+  static bool _escapesAbove(int order, web.EventTarget? target) {
+    for (final dialog in _openDialogs.reversed) {
+      if (dialog.takesEscape(target)) return dialog.openOrder > order;
+    }
+    return false;
+  }
+
+  static bool _holdsAbove(int order, web.EventTarget? target) =>
+      target != null &&
+      target.isA<web.Node>() &&
+      _openDialogs.any(
+        (dialog) =>
+            dialog.openOrder > order &&
+            dialog.element?.contains(target as web.Node) == true,
+      );
   static final _back = DialogBack();
 
   static void syncBack() {
@@ -556,6 +575,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (component.modal || c.alert) DocumentScrollLock.measureBeforeOpen();
     measureOpeningViewport(web.window);
     PopupFocusOrder.opened();
+    openOrder = PopupFocusOrder.current;
   }
 
   void changed() {
@@ -1001,6 +1021,16 @@ void selectFilledField(web.Element panel) {
     field.select();
   }
 }
+
+/// Whether Escape on [target] goes to an open dialog that opened after
+/// [order], like an alert dialog a menu item opened before focus moved into
+/// it.
+bool escapesDialogAbove(int order, web.EventTarget? target) =>
+    _DialogState._escapesAbove(order, target);
+
+/// Whether [target] is inside an open dialog that opened after [order].
+bool insideDialogAbove(int order, web.EventTarget? target) =>
+    _DialogState._holdsAbove(order, target);
 
 class SdkDialogTrigger<P, R> extends StatefulComponent {
   const SdkDialogTrigger({

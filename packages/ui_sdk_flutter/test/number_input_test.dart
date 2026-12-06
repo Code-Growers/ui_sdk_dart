@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/gestures.dart';
@@ -161,6 +163,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.isDisabled, false);
       expect(c.stepBy(1), true);
+    },
+  );
+
+  testWidgets(
+    'a controlled field commits a tap on a step button its owner passes back later',
+    (tester) async {
+      final commits = <(double?, NumberInputReason)>[];
+      late final NumberInputController c;
+      c = NumberInputController(
+        initial: 5,
+        controlled: true,
+        // The owner takes the value on its next update, after the press.
+        onChange: (change) =>
+            scheduleMicrotask(() => c.syncValue(change.value)),
+        onCommit: (value, reason) => commits.add((value, reason)),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          builder: (_, _) => Center(
+            child: SdkNumberInput(controller: c, label: 'Amount'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('+'));
+      await tester.pump();
+      expect(c.value, 6);
+      expect(commits, [(6, NumberInputReason.incrementPress)]);
     },
   );
 

@@ -207,7 +207,7 @@ class _NumberState extends State<SdkNumberInput>
                 slotDisabled(direction) ||
                 !owner.canStep(direction),
             step: step,
-            end: () => owner.endInteraction(only: reason),
+            end: () => owner.endPress(reason),
             mouseFocus: () => el?.focus(web.FocusOptions(preventScroll: true)),
           );
         },
@@ -220,7 +220,7 @@ class _NumberState extends State<SdkNumberInput>
               owner.canStep(direction)) {
             InputSource.run(e, () {
               step(e);
-              owner.endInteraction(only: reason);
+              owner.endPress(reason);
             });
           }
         },

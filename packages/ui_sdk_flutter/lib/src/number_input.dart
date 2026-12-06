@@ -220,7 +220,7 @@ class _NumberState extends State<SdkNumberInput>
         activate: enabled
             ? () {
                 step(HardwareKeyboard.instance.isShiftPressed);
-                owner.endInteraction(only: reason);
+                owner.endPress(reason);
               }
             : null,
         child: Builder(
@@ -257,7 +257,7 @@ class _NumberState extends State<SdkNumberInput>
                     cancelled: cancelled,
                     tap: () => step(HardwareKeyboard.instance.isShiftPressed),
                   );
-                  owner.endInteraction(only: reason);
+                  owner.endPress(reason);
                 });
               };
               if (source == ChangeSource.mouse) node.requestFocus();

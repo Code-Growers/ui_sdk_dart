@@ -228,7 +228,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| a controlled value commits a key's press on a step button before its owner passes it back | PORTED | test/upstream/number_input_press_test.dart, after a fix in number_input.dart (`endInteraction` read the controlled value its owner hadn't passed back yet); Jaspr number_input_gaps_browser_test 'a controlled field commits a key's press on a step button its owner passes back later' |
+| a controlled value commits a key's press on a step button before its owner passes it back | PORTED | test/upstream/number_input_press_test.dart, after a fix in number_input.dart (a step button press ended with the controlled value its owner hadn't passed back yet; presses now end with the new `endPress`); Jaspr number_input_gaps_browser_test 'a controlled field commits a key's press on a step button its owner passes back later'; Flutter number_input_test 'a controlled field commits a tap on a step button its owner passes back later' |
 | a controlled value commits a tap on a step button before its owner passes it back | PORTED | test/upstream/number_input_press_test.dart |
 | a press whose step is refused, at a bound or canceled, commits nothing | PORTED | test/upstream/number_input_press_test.dart |
 

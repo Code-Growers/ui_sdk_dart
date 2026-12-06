@@ -155,10 +155,8 @@ class NumberInputController with ControllerNotifications {
   String _text = '';
   bool _edited = false;
   NumberInputReason? _pending;
-  // The value a controlled change asked for, until the current event ends:
-  // its owner passes it back only after, so an interaction that changes and
-  // ends in one event, like a key's press or a tap on a step button, commits
-  // what it asked for.
+  // The value a controlled change asked for, until the current event ends,
+  // for [endPress].
   double? _asked;
   bool _askedNow = false;
   double? get defaultValue => _initial;
@@ -378,8 +376,14 @@ class NumberInputController with ControllerNotifications {
     notifyListeners();
   }
 
-  void endInteraction({NumberInputReason? only}) =>
-      _commit(controlled && _askedNow ? _asked : value, only: only);
+  void endInteraction({NumberInputReason? only}) => _commit(value, only: only);
+
+  /// Ends a step button press, like [endInteraction]. A controlled value
+  /// arrives after the event that asked for it, so a press that steps and
+  /// ends in one event, like a key's press or a tap, commits what it asked
+  /// for.
+  void endPress(NumberInputReason reason) =>
+      _commit(controlled && _askedNow ? _asked : value, only: reason);
 
   void _commit(double? end, {NumberInputReason? only}) {
     final reason = _pending;

@@ -278,14 +278,13 @@ class CheckboxGroupApi {
     );
   }
 
-  /// Checks or clears every value a parent checkbox controls, leaving
-  /// disabled checkboxes and values outside [allValues] as they are.
+  /// Checks or clears every value a parent checkbox controls. Disabled
+  /// checkboxes keep their state, and values outside [allValues] drop out
+  /// either way.
   bool setAll(bool checked, {CheckReason reason = CheckReason.imperative}) {
-    final all = allValues.toSet();
+    final kept = value.where(_locked);
     return setValue(
-      checked
-          ? [...value, ...all.where((v) => !_locked(v))]
-          : value.where((v) => !all.contains(v) || _locked(v)),
+      checked ? [...kept, ...allValues.where((v) => !_locked(v))] : kept,
       reason: reason,
     );
   }

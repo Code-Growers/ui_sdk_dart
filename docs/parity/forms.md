@@ -402,6 +402,8 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a checkbox whose value changes counts under its new value | PORTED | test/upstream/checkbox_test.dart |
 | a parent's restored state leaves the group's value alone | PORTED | test/upstream/checkbox_test.dart (`restoreFormState` on a parent checkbox changes nothing) |
 | a parent's check-all drops values outside allValues, as uncheck-all does, but keeps disabled ones | PORTED | test/upstream/checkbox_test.dart, after a fix in checkbox_group_primitive.dart and check_control.dart (`setAll` kept values outside `allValues`) |
+| a checkbox writes a tabindex only on an element that takes no focus | COVERED | ui_sdk_jaspr/test/check_browser_test.dart 'a checkbox and a switch are native buttons, a tab stop without a tabindex' (Dart renders its checkbox and switch only as a native button and writes no tabindex; there is no other element to render them as) |
+| a switch writes a tabindex only on an element that takes no focus | COVERED | ui_sdk_jaspr/test/check_browser_test.dart 'a checkbox and a switch are native buttons, a tab stop without a tabindex' |
 
 ### check-pattern
 

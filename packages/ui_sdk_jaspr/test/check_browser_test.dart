@@ -267,15 +267,39 @@ void main() {
       expect(c.parentState, CheckState.mixed);
       expect(f.checkValidity(), true);
       expect(
-        web.FormData(
-          f,
-        ).getAll('section').toDart.map((v) => (v as JSString).toDart),
+        web.FormData(f)
+            .getAll('section')
+            .toDart
+            .map((v) => (v as JSString).toDart),
         ['a', 'c'],
       );
       f.reset();
       await pumpEventQueue();
       expect(c.value, isEmpty);
       expect(f.checkValidity(), false);
+    },
+  );
+
+  testClient(
+    'a checkbox and a switch are native buttons, a tab stop without a tabindex',
+    (tester) async {
+      tester.pumpComponent(
+        div([
+          SdkCheckbox(id: 'remember', child: .text('Remember me')),
+          SdkSwitch(id: 'alerts', child: .text('Alerts')),
+          SdkCheckbox(id: 'locked', disabled: true, child: .text('Locked')),
+        ]),
+      );
+      await pumpEventQueue();
+      for (final id in ['remember', 'alerts', 'locked']) {
+        final el = web.document.getElementById(id) as web.HTMLElement;
+        expect(el.tagName, 'BUTTON', reason: id);
+        expect(el.hasAttribute('tabindex'), isFalse, reason: id);
+      }
+      expect(
+        (web.document.getElementById('remember') as web.HTMLElement).tabIndex,
+        0,
+      );
     },
   );
 }

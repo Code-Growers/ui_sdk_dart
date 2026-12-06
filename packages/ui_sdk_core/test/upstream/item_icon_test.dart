@@ -126,6 +126,34 @@ void main() {
       },
     );
 
+    // Ported from upstream combobox-value-icon-labels.test.tsx (#1942): Dart
+    // has no hidden list to mount for a closed value; the icon shows as soon
+    // as its item's icon is known, whether labels come from items or not.
+    test(
+      "a closed combobox shows its value's icon, also for a value set while closed",
+      () async {
+        final instance = comboboxPrimitive.create(
+          const SdkComboboxOptions.declarative(
+            id: 'c',
+            items: fruit,
+            defaultValue: ['pear'],
+          ),
+        );
+        addTearDown(instance.dispose);
+        ValueIconState icon() => instance.parts.valueIcon.resolve(null);
+        instance.api.icons.register('apple', 'apple icon');
+        instance.api.icons.register('pear', 'pear icon');
+        await Future<void>.delayed(Duration.zero);
+        expect(instance.api.controller.isOpen, isFalse);
+        expect(icon().icon, 'pear icon');
+        instance.api.setValue([]);
+        expect(icon().present, isFalse);
+        instance.api.setValue(['apple']);
+        expect(instance.api.controller.isOpen, isFalse);
+        expect(icon().icon, 'apple icon');
+      },
+    );
+
     test('an icon stays known after its item leaves, as what keep leaves', () {
       final icons = ItemIcons(() {});
       final unregister = icons.register('apple', 'live', (_) => 'copy');

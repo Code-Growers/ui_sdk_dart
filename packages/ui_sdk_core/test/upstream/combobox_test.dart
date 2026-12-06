@@ -163,4 +163,46 @@ void main() {
     await pumpEventQueue();
     expect(c.query, 'Ast');
   });
+
+  // Ported from upstream (#1980).
+  test('a selected item renamed while its value stays shows its new label', () {
+    final c = ComboboxController(
+      const [SelectOption('a', 'Run A')],
+      initial: ['a'],
+    );
+    expect(c.query, 'Run A');
+    c.replaceOptions(const [SelectOption('a', 'Renamed')]);
+    expect(c.query, 'Renamed');
+    expect(c.selectedOptions.single.label, 'Renamed');
+  });
+
+  test('renaming the selected item keeps the text the user typed', () {
+    final c = ComboboxController(frameworks, initial: ['astro']);
+    c.edit('Ast');
+    c.replaceOptions([frameworks[0], const SelectOption('astro', 'Astro 5')]);
+    expect(c.query, 'Ast');
+  });
+
+  test(
+    'a controlled primitive shows the new label its items give its value',
+    () {
+      final instance = comboboxPrimitive.create(
+        const SdkComboboxOptions.declarative(
+          id: 'c',
+          items: [SelectOption('a', 'Run A')],
+          value: ['a'],
+        ),
+      );
+      addTearDown(instance.dispose);
+      expect(instance.api.controller.query, 'Run A');
+      instance.updateOptions(
+        const SdkComboboxOptions.declarative(
+          id: 'c',
+          items: [SelectOption('a', 'Renamed')],
+          value: ['a'],
+        ),
+      );
+      expect(instance.api.controller.query, 'Renamed');
+    },
+  );
 }

@@ -1222,18 +1222,28 @@ class ComboboxController extends SuggestionsController {
     notifyListeners();
   }
 
+  /// Edits the input's text. Pass [searching] when the input searches
+  /// instead of showing the value, like one in the popup that a trigger
+  /// opens: deleting its text then keeps the selection.
   @override
-  bool edit(String text, {bool composing = false}) {
+  bool edit(String text, {bool composing = false, bool searching = false}) {
     final before = _dirty;
     _dirty = true;
-    if (super.edit(text, composing: composing)) return true;
+    _searching = searching;
+    try {
+      if (super.edit(text, composing: composing)) return true;
+    } finally {
+      _searching = false;
+    }
     _dirty = before;
     return false;
   }
 
+  bool _searching = false;
+
   @override
   void _finishEdit(String typed, bool composing) {
-    if (!multiple && typed.isEmpty && hasValue) {
+    if (!multiple && !_searching && typed.isEmpty && hasValue) {
       final option = selectedOptions.first;
       if (_selection.setValue([], reason: ListboxReason.inputChange)) {
         _deletedSelection = option;

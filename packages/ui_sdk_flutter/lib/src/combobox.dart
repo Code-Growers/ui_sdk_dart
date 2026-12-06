@@ -440,6 +440,8 @@ class _ComboboxState extends State<SdkCombobox> {
                 composing: wasComposing,
                 insertionAtEnd: insertionAtEnd,
               )
+            : model is ComboboxController
+            ? model.edit(s, composing: wasComposing, searching: popupEditor)
             : model.edit(s, composing: wasComposing);
         if (!accepted) sync();
       },

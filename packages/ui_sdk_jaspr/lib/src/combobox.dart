@@ -12,6 +12,7 @@ import 'shortcuts.dart' show appleShortcuts;
 import 'choice_popup.dart';
 import 'dom_tree.dart' show canUsePopupTrigger, pageLocale;
 import 'list_results_status.dart';
+import 'touch_press.dart';
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
@@ -30,6 +31,9 @@ void _syncCompletion(
     input.setSelectionRange(start, controller.query.length);
   }
 }
+
+/// The touch press in progress in each suggestion list.
+final _touchPresses = Expando<TouchPress>();
 
 class SdkCombobox extends StatelessComponent {
   const SdkCombobox({
@@ -154,6 +158,7 @@ class SdkCombobox extends StatelessComponent {
       c.pressTrigger(highlightLast: highlightLast);
     }
 
+    final touchPress = _touchPresses[c] ??= TouchPress();
     final compactChips =
         !popupEditor && collapseChips && c is ComboboxController && c.multiple;
     int? visibleChipCount() => compactChips
@@ -190,13 +195,17 @@ class SdkCombobox extends StatelessComponent {
           next.isA<web.Element>() &&
           inside(next as web.Element))
         return;
+      void leave() {
+        final active = web.document.activeElement;
+        if (c.isOpen && (active == null || !inside(active)))
+          c.dismiss(reason: SuggestionReason.focusOut);
+      }
+
+      // A touch browser may blur the field before a tap's click on an item.
+      if (next == null && touchPress.hold(leave)) return;
       if (next == null && popupEditor) {
         // Moving the open editor to a portal can fire blur while its DOM node is detached.
-        scheduleMicrotask(() {
-          final active = web.document.activeElement;
-          if (c.isOpen && (active == null || !inside(active)))
-            c.dismiss(reason: SuggestionReason.focusOut);
-        });
+        scheduleMicrotask(leave);
         return;
       }
       c.dismiss(reason: SuggestionReason.focusOut);
@@ -254,7 +263,11 @@ class SdkCombobox extends StatelessComponent {
             );
             _syncCompletion(c, input);
           } else {
-            c.edit(input.value, composing: isDeferredListInput(e));
+            (c as ComboboxController).edit(
+              input.value,
+              composing: isDeferredListInput(e),
+              searching: popupEditor,
+            );
             if (input.value != c.query) input.value = c.query;
           }
         },
@@ -535,6 +548,7 @@ class SdkCombobox extends StatelessComponent {
                   editor(true, sheet, pressEditor, key: mirrorKey),
                 div(
                   id: '$id-list',
+                  events: {'pointerdown': touchPress.start},
                   attributes: {
                     'role': 'listbox',
                     if (c.status == AsyncOptionsStatus.loading)

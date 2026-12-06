@@ -143,4 +143,21 @@ void main() {
     expect(changes.last.reason, SuggestionReason.choose);
     expect(changes.last.item?.value, 'site-2');
   });
+
+  // Ported from upstream autocomplete-strict-mode.test.tsx (#1944). Dart
+  // items always carry their label, so there is no item that lost its text
+  // to a double bind; the first open filters by the field's text.
+  test("the first open shows the suggestions that match the field's text", () {
+    final c = AutocompleteController(const [
+      SelectOption('Coca-Cola 2 L', 'Coca-Cola 2 L'),
+      SelectOption('Coca-Cola Zero 2 L', 'Coca-Cola Zero 2 L'),
+      SelectOption('Fanta Orange 2 L', 'Fanta Orange 2 L'),
+    ], initial: 'Coca-Cola');
+    expect(c.handleKey('ArrowDown'), isTrue);
+    expect(c.isOpen, isTrue);
+    expect(
+      [for (final o in c.visible) o.label],
+      ['Coca-Cola 2 L', 'Coca-Cola Zero 2 L'],
+    );
+  });
 }

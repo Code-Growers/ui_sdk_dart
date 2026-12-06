@@ -135,6 +135,13 @@ typedef SelectFormState = ({
   bool required,
   bool disabled,
 });
+
+/// A scroll arrow at an edge of the list: [direction] -1 scrolls up and 1
+/// down while the pointer rests on it, except a touch. The renderer hides it
+/// while the list [listId] can't scroll that way, so short lists never show
+/// it. It is decoration, hidden from assistive technology.
+typedef SelectScrollArrowState = ({int direction, String listId, bool open});
+
 typedef SelectParts = ({
   PrimitiveSlot<void, ({bool open, bool disabled, bool multiple})> root,
   PrimitiveSlot<void, ({String id, String control})> label,
@@ -156,6 +163,8 @@ typedef SelectParts = ({
   PrimitiveSlot<void, ({AsyncOptionsStatus status, Object? error})> status,
   PrimitiveSlot<void, ({bool hidden, void Function() press})> clear,
   PrimitiveSlot<void, ({bool open})> arrow,
+  PrimitiveSlot<void, SelectScrollArrowState> scrollUpArrow,
+  PrimitiveSlot<void, SelectScrollArrowState> scrollDownArrow,
   PrimitiveSlot<void, SelectFormState> formInput,
   PrimitiveSlot<void, SelectFormState> valueInput,
 });
@@ -538,6 +547,14 @@ final selectPrimitive =
         ),
         arrow: PrimitiveSlot<void, ({bool open})>(
           (_) => (open: api.controller.isOpen),
+        ),
+        scrollUpArrow: PrimitiveSlot<void, SelectScrollArrowState>(
+          (_) =>
+              (direction: -1, listId: api.listId, open: api.controller.isOpen),
+        ),
+        scrollDownArrow: PrimitiveSlot<void, SelectScrollArrowState>(
+          (_) =>
+              (direction: 1, listId: api.listId, open: api.controller.isOpen),
         ),
         formInput: PrimitiveSlot<void, SelectFormState>((_) => api._form()),
         valueInput: PrimitiveSlot<void, SelectFormState>((_) => api._form()),

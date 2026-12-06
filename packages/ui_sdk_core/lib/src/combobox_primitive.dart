@@ -195,7 +195,11 @@ typedef SuggestionsInputState = ({
   bool disabled,
   bool readOnly,
   String? activeId,
-  void Function(String text, {bool composing}) edit,
+
+  /// Edits the text. Pass `searching` when the input searches instead of
+  /// showing the value, like one in the popup: deleting its text then keeps
+  /// a combobox's selection.
+  void Function(String text, {bool composing, bool searching}) edit,
   bool Function(
     String key, {
     bool alt,
@@ -354,9 +358,13 @@ abstract class SuggestionsApi<O, S, C extends SuggestionsController> {
       final active? when _controller.isOpen => optionId(active),
       _ => null,
     },
-    edit: (text, {composing = false}) {
-      if (_context.mounted && !disabled) {
-        _controller.edit(text, composing: composing);
+    edit: (text, {composing = false, searching = false}) {
+      if (!_context.mounted || disabled) return;
+      switch (_controller) {
+        case final ComboboxController c:
+          c.edit(text, composing: composing, searching: searching);
+        case final c:
+          c.edit(text, composing: composing);
       }
     },
     key:

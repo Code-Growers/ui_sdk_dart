@@ -21,6 +21,7 @@ class SdkTriggerMenuOptions {
        onSelect = null,
        onSubmit = null,
        autoHighlight = true,
+       onHighlight = null,
        loop = true,
        plainText = false,
        dismissible = true,
@@ -41,6 +42,7 @@ class SdkTriggerMenuOptions {
     this.onSelect,
     this.onSubmit,
     this.autoHighlight = true,
+    this.onHighlight,
     this.loop = true,
     this.plainText = false,
     this.dismissible = true,
@@ -62,6 +64,10 @@ class SdkTriggerMenuOptions {
   final void Function(TriggerSelection selection)? onSelect;
   final void Function()? onSubmit;
   final bool autoHighlight, loop, plainText, dismissible;
+
+  /// Runs when the highlight moves, with the item's index among the
+  /// matching items, so a virtualized list can scroll to it.
+  final void Function(String? value, int index)? onHighlight;
   final void Function(TriggerMenuReason reason)? onDismissAttempt;
 }
 
@@ -73,11 +79,17 @@ typedef TriggerMenuInputState = ({
   bool Function(String key) key,
 });
 typedef TriggerMenuContentState = ({bool open, String? query, String? trigger});
+
+/// An item. [index] is its place among the [count] matching items, -1 when
+/// it doesn't match, for a virtualized list's `aria-posinset` and
+/// `aria-setsize`.
 typedef TriggerMenuItemState = ({
   String id,
   String label,
   bool active,
   bool disabled,
+  int index,
+  int count,
   void Function() press,
 });
 typedef TriggerMenuParts = ({
@@ -165,6 +177,8 @@ class TriggerMenuApi {
         loop: o.loop,
         plainText: o.plainText,
         autoHighlight: o.autoHighlight,
+        onHighlight: (value, index) =>
+            _context.options.onHighlight?.call(value, index),
         dismissible: o.dismissible,
         controlledOpen: o.open,
         onSelect: (selection) => _context.options.onSelect?.call(selection),
@@ -201,12 +215,15 @@ class TriggerMenuApi {
 
   TriggerMenuItemState _item(String value) {
     final c = _controller;
-    final item = c.items.where((o) => o.value == value).firstOrNull;
+    final index = c.items.indexWhere((o) => o.value == value);
+    final item = index < 0 ? null : c.items[index];
     return (
       id: optionId(value),
       label: item?.label ?? value,
       active: c.active == value,
       disabled: item?.disabled ?? true,
+      index: index,
+      count: c.items.length,
       press: () {
         if (_context.mounted && item != null && !item.disabled) {
           c.choose(value);

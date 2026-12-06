@@ -259,6 +259,7 @@ class TriggerMenuController with ControllerNotifications {
     this.dismissible = true,
     this.onDismissAttempt,
     this.autoHighlight = true,
+    this.onHighlight,
   }) : rules = List.unmodifiable(rules),
        _tokenEditor = editor,
        _ownerOpen = controlledOpen {
@@ -302,6 +303,7 @@ class TriggerMenuController with ControllerNotifications {
     bool dismissible = true,
     void Function(TriggerMenuReason)? onDismissAttempt,
     bool autoHighlight = true,
+    void Function(String? value, int index)? onHighlight,
   }) => TriggerMenuController(
     null,
     rules,
@@ -315,6 +317,7 @@ class TriggerMenuController with ControllerNotifications {
     dismissible: dismissible,
     onDismissAttempt: onDismissAttempt,
     autoHighlight: autoHighlight,
+    onHighlight: onHighlight,
   );
 
   final TokenInputController? _tokenEditor;
@@ -333,6 +336,11 @@ class TriggerMenuController with ControllerNotifications {
 
   final List<TriggerDefinition> rules;
   final bool loop, autoHighlight, plainText, dismissible;
+
+  /// Runs when the highlight moves, with the item's index among the matching
+  /// [items], so a virtualized list can bring a row it hasn't rendered into
+  /// view. Null with -1 once nothing is highlighted.
+  final void Function(String? value, int index)? onHighlight;
   final void Function(ValueChange<bool, TriggerMenuReason>)? onOpenChange;
   final void Function(TriggerMatch match, TriggerArgument? argument)?
   onQueryChange;
@@ -785,9 +793,20 @@ class TriggerMenuController with ControllerNotifications {
 
   void _show(Iterable<SelectOption> values) {
     _items = List.unmodifiable(values);
-    _active = autoHighlight
-        ? _items.where((o) => !o.disabled).firstOrNull?.value
-        : null;
+    _highlight(
+      autoHighlight
+          ? _items.where((o) => !o.disabled).firstOrNull?.value
+          : null,
+    );
+  }
+
+  void _highlight(String? key) {
+    if (_active == key) return;
+    _active = key;
+    onHighlight?.call(
+      key,
+      key == null ? -1 : _items.indexWhere((o) => o.value == key),
+    );
   }
 
   /// Publishes results for the current match when the app owns the request.
@@ -830,7 +849,7 @@ class TriggerMenuController with ControllerNotifications {
       _listedArgument = null;
       _settle(TriggerMenuReason.imperative);
       _items = const [];
-      _active = null;
+      _highlight(null);
       _generation++;
       loading = false;
       error = null;
@@ -911,9 +930,9 @@ class TriggerMenuController with ControllerNotifications {
         ? (step < 0 ? enabled.length - 1 : 0)
         : previous + step;
     _navigated = true;
-    _active =
-        enabled[loop ? i % enabled.length : i.clamp(0, enabled.length - 1)]
-            .value;
+    _highlight(
+      enabled[loop ? i % enabled.length : i.clamp(0, enabled.length - 1)].value,
+    );
     notifyListeners();
   }
 

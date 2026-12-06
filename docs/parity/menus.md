@@ -191,6 +191,15 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 ### trigger-menu-controlled-status.test.ts
 | a menu with open controlled says nothing about suggestions as it closes | PORTED | trigger-menu-controlled-status_test.dart |
 
+### trigger-menu-highlight.test.ts
+| Case | Class | Citation / reason |
+|---|---|---|
+| onHighlight reports the first match once the menu opens, with its index | PORTED | trigger_menu_highlight_test.dart (`TriggerMenuController.onHighlight(value, index)`) |
+| onHighlight reports each arrow key with the item's index among the visible items and the key's event | PORTED | trigger_menu_highlight_test.dart. Dart's `onHighlight` takes no event, like Combobox's and Listbox's |
+| ArrowUp from the first item wraps to the last, and onHighlight reports its index in the whole list | PORTED | trigger_menu_highlight_test.dart |
+| an item placed by index says its place in the whole list, and the list's size follows the query | PORTED | trigger_menu_highlight_test.dart: the primitive's item state gives `index` and `count` among the matching items, for a virtualized list's `aria-posinset`/`aria-setsize` |
+| an item without an index leaves its position to the list | PORTED | trigger_menu_highlight_test.dart (an item that doesn't match has index -1) |
+
 ### trigger-menu-editor-release.test.ts
 | a trigger menu that lets go of its editor takes its ARIA off the element | N/A | The Jaspr renderer writes the editor's ARIA as declarative attributes on an element it renders. It never sets attributes on a foreign element, so it has nothing to remove on release. |
 

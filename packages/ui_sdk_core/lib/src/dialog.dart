@@ -374,6 +374,41 @@ class DialogController<P, R> with ControllerNotifications {
     return depth;
   }
 
+  /// How far the popups opened inside this one cover it, like upstream's
+  /// `--drawer-stack`: the open depth, with a nested drawer's progress as the
+  /// fraction while it moves. A fully open child adds one per level.
+  double get stackProgress {
+    var depth = 0.0;
+    for (final child in _children) {
+      if (!child.isOpen) continue;
+      final next = child.stackProgress + child.stackShare;
+      if (next > depth) depth = next;
+    }
+    return depth;
+  }
+
+  /// How much of one stack level this popup adds to its parent while open: a
+  /// dialog adds a whole level, a drawer its progress.
+  double get stackShare => 1;
+
+  final _stackListeners = <void Function()>{};
+
+  /// Hears [stackProgress] change on this popup, as a nested drawer moves or
+  /// a nested popup opens or closes. Returns a function that stops it.
+  void Function() listenStack(void Function() listener) {
+    _stackListeners.add(listener);
+    return () => _stackListeners.remove(listener);
+  }
+
+  /// Tells this popup's ancestors that its share of their stack moved.
+  void stackMoved() {
+    for (var p = _parent; p != null; p = p._parent) {
+      for (final listener in p._stackListeners.toList()) {
+        listener();
+      }
+    }
+  }
+
   int _publishedDepth = 0;
   bool _restackQueued = false;
   void _restack() {
@@ -386,6 +421,9 @@ class DialogController<P, R> with ControllerNotifications {
       if (_publishedDepth == depth) return;
       _publishedDepth = depth;
       _parent?._restack();
+      for (final listener in _stackListeners.toList()) {
+        listener();
+      }
       notifyListeners();
     });
   }

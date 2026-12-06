@@ -238,6 +238,21 @@ class DrawerController<P, R> extends DialogController<P, R> {
   }
 
   DrawerOutletState get outlet => outletAt(extent);
+
+  @override
+  double get stackShare => outlet.progress;
+
+  double _sharedProgress = 0;
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    final share = isOpen ? outlet.progress : 0.0;
+    if (share != _sharedProgress) {
+      _sharedProgress = share;
+      stackMoved();
+    }
+  }
   bool get dragging => _drag != null || _scrollExtent != null;
   bool get vertical => side == DrawerSide.top || side == DrawerSide.bottom;
   DrawerSide physical(bool rtl) => switch (side) {

@@ -297,10 +297,22 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
     }
   }
 
+  void Function()? stopStack;
+  // A drawer opened inside this one moves this one's --drawer-stack.
+  void listenStack() {
+    stopStack?.call();
+    stopStack = rendersOnClient(context)
+        ? c.listenStack(() {
+            if (mounted) setState(() {});
+          })
+        : null;
+  }
+
   @override
   void initState() {
     super.initState();
     if (rendersOnClient(context)) c.addListener(update);
+    listenStack();
     if (kIsWeb) {
       syncTint();
       web.window.addEventListener('resize', resize);
@@ -315,6 +327,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
       old.controller.removeListener(update);
       handleSession.cancel();
       if (rendersOnClient(context)) c.addListener(update);
+      listenStack();
     }
     if (kIsWeb) {
       syncTint();
@@ -325,6 +338,7 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
   @override
   void dispose() {
     c.removeListener(update);
+    stopStack?.call();
     if (kIsWeb) handleSession.dispose();
     bodyDrag?.dispose();
     keyboard.dispose();
@@ -404,9 +418,11 @@ class _Drawer<P, R> extends State<SdkDrawer<P, R>> {
         'data-side': c.side.attribute,
         if (c.dragging) 'data-dragging': '',
         if (bodyDrag?.selectionLocked == true) 'data-sheet-pointer-drag': '',
-        'style': scrollSnap
-            ? 'position:fixed;inset:0 0 var(--keyboard-inset,0px);width:100%;height:auto;max-width:none;max-height:none;overflow:hidden;background:transparent;margin:0;padding:0;border:0;pointer-events:none'
-            : '${transition}position:fixed;margin:0;inset:auto;$edge:$edgeInset;${c.vertical ? 'inset-inline-start' : 'top'}:0;box-sizing:border-box;$dimension:${c.extent}px;$cross:100%;max-width:100%;max-height:calc(100% - var(--keyboard-inset,0px));overflow:auto',
+        // Upstream's sheet variables: this drawer's own progress, dim and
+        // expansion, and how far drawers opened inside it cover it.
+        'style':
+            '${scrollSnap ? 'position:fixed;inset:0 0 var(--keyboard-inset,0px);width:100%;height:auto;max-width:none;max-height:none;overflow:hidden;background:transparent;margin:0;padding:0;border:0;pointer-events:none' : '${transition}position:fixed;margin:0;inset:auto;$edge:$edgeInset;${c.vertical ? 'inset-inline-start' : 'top'}:0;box-sizing:border-box;$dimension:${c.extent}px;$cross:100%;max-width:100%;max-height:calc(100% - var(--keyboard-inset,0px));overflow:auto'};'
+            '--drawer-progress:${c.outlet.progress};--drawer-dim:${c.outlet.dim};--drawer-expand:${c.outlet.expand};--drawer-stack:${c.stackProgress}',
       },
       content: (p) => div(
         events: {

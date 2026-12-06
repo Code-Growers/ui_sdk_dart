@@ -370,15 +370,15 @@ All 5 cases N/A (parts that bind together write the store once, a microtask late
 ### move-key-step.test.ts
 | Alt with an arrow nudges by a step below 1 and lands on that grid | PORTED | move_key_step_test.dart (MoveController step 0.5) |
 
-## Counts (217 cases)
+## Counts (234 cases)
 
 | Section | PORTED | COVERED | N/A | GAP | GAP-RENDERER | Total |
 |---|---|---|---|---|---|---|
-| Menu family + typeahead | 45 | 5 | 12 | 0 | 0 | 62 |
-| Menubar, navigation menu, link triggers, tab stop | 34 | 4 | 1 | 0 | 0 | 39 |
-| Trigger menu, shortcuts | 49 | 5 | 2 | 0 | 0 | 56 |
+| Menu family + typeahead | 53 | 5 | 11 | 0 | 0 | 69 |
+| Menubar, navigation menu, link triggers, tab stop | 36 | 4 | 1 | 0 | 0 | 41 |
+| Trigger menu, shortcuts | 57 | 5 | 2 | 0 | 0 | 64 |
 | Toolbar, roving, tabs, shared keys | 49 | 3 | 8 | 0 | 0 | 60 |
-| **Total** | **177** | **17** | **23** | **0** | **0** | **217** |
+| **Total** | **195** | **17** | **22** | **0** | **0** | **234** |
 
 ## Lib changes (all in owned files)
 

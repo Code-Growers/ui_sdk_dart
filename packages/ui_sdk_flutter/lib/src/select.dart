@@ -1,3 +1,4 @@
+import 'popup_back.dart';
 import 'controller_form_field.dart';
 import 'control.dart';
 import 'select_scroll_viewport.dart';
@@ -459,233 +460,243 @@ class _SelectState extends State<SdkSelect> {
       );
     }
 
-    final popup = OverlayPortal.overlayChildLayoutBuilder(
-      controller: overlay,
-      overlayChildBuilder: (context, info) {
-        final alignSelected =
-            c.isOpen && widget.alignItemWithTrigger && !sheet && !openedByTouch;
-        if (alignSelected && alignedCenter == null)
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => measureAlignedOption(),
-          );
-        final panel = PopupSurfaceLayout(
-          key: overlay.panelKey,
-          arrow: sheet ? null : widget.arrow,
-          arrowPadding: widget.arrowPadding,
-          layout: PopupLayoutDelegate(
-            MatrixUtils.transformRect(
-              info.childPaintTransform,
-              Offset.zero & info.childSize,
+    final popup = PopupBackScope(
+      open: c.isOpen,
+      onBack: () => c.dismiss(reason: PopupReason.back),
+      child: OverlayPortal.overlayChildLayoutBuilder(
+        controller: overlay,
+        overlayChildBuilder: (context, info) {
+          final alignSelected =
+              c.isOpen &&
+              widget.alignItemWithTrigger &&
+              !sheet &&
+              !openedByTouch;
+          if (alignSelected && alignedCenter == null)
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => measureAlignedOption(),
+            );
+          final panel = PopupSurfaceLayout(
+            key: overlay.panelKey,
+            arrow: sheet ? null : widget.arrow,
+            arrowPadding: widget.arrowPadding,
+            layout: PopupLayoutDelegate(
+              MatrixUtils.transformRect(
+                info.childPaintTransform,
+                Offset.zero & info.childSize,
+              ),
+              widget.side,
+              widget.align,
+              widget.gap,
+              widget.alignOffset,
+              widget.collisionPadding,
+              Directionality.of(context) == TextDirection.rtl,
+              sheet,
+              alignmentCenter: alignSelected ? alignedCenter : null,
             ),
-            widget.side,
-            widget.align,
-            widget.gap,
-            widget.alignOffset,
-            widget.collisionPadding,
-            Directionality.of(context) == TextDirection.rtl,
-            sheet,
-            alignmentCenter: alignSelected ? alignedCenter : null,
-          ),
-          child: PopupTapScope.includeParent(
-            context,
-            TapRegion(
-              groupId: this,
-              child: ConstrainedBox(
-                key: alignmentPanel,
-                constraints: BoxConstraints(
-                  maxHeight:
-                      MediaQuery.sizeOf(context).height * (sheet ? .85 : .5),
-                ),
-                child: NotificationListener<ScrollUpdateNotification>(
-                  onNotification: (event) {
-                    if (c.isOpen &&
-                        event.depth == 0 &&
-                        event.metrics.extentAfter <= 1 &&
-                        c.hasMore &&
-                        c.status == AsyncOptionsStatus.idle)
-                      c.loadMore();
-                    return false;
-                  },
-                  child: viewport(
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (sheet)
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onVerticalDragStart: (_) => sheetDrag = 0,
-                            onVerticalDragUpdate: (e) =>
-                                sheetDrag += e.delta.dy,
-                            onVerticalDragEnd: (e) {
-                              if (dismissSheetDrag(
-                                sheetDrag,
-                                sheetFocus.context?.size?.height ?? 200,
-                                velocity: e.primaryVelocity ?? 0,
-                              ))
-                                c.dismiss(reason: PopupReason.swipe);
-                            },
-                            child: const SizedBox(
-                              height: 18,
-                              width: double.infinity,
+            child: PopupTapScope.includeParent(
+              context,
+              TapRegion(
+                groupId: this,
+                child: ConstrainedBox(
+                  key: alignmentPanel,
+                  constraints: BoxConstraints(
+                    maxHeight:
+                        MediaQuery.sizeOf(context).height * (sheet ? .85 : .5),
+                  ),
+                  child: NotificationListener<ScrollUpdateNotification>(
+                    onNotification: (event) {
+                      if (c.isOpen &&
+                          event.depth == 0 &&
+                          event.metrics.extentAfter <= 1 &&
+                          c.hasMore &&
+                          c.status == AsyncOptionsStatus.idle)
+                        c.loadMore();
+                      return false;
+                    },
+                    child: viewport(
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (sheet)
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onVerticalDragStart: (_) => sheetDrag = 0,
+                              onVerticalDragUpdate: (e) =>
+                                  sheetDrag += e.delta.dy,
+                              onVerticalDragEnd: (e) {
+                                if (dismissSheetDrag(
+                                  sheetDrag,
+                                  sheetFocus.context?.size?.height ?? 200,
+                                  velocity: e.primaryVelocity ?? 0,
+                                ))
+                                  c.dismiss(reason: PopupReason.swipe);
+                              },
+                              child: const SizedBox(
+                                height: 18,
+                                width: double.infinity,
+                              ),
                             ),
-                          ),
-                        if (widget.header case final header?) header,
-                        if (widget.searchLabel case final label?)
-                          SizedBox(
-                            width: 240,
-                            child: Semantics(
-                              label: label,
-                              child: EditableText(
-                                controller: filterText,
-                                focusNode: searchFocus,
-                                style: DefaultTextStyle.of(context).style,
-                                cursorColor: const Color(0xff222222),
-                                backgroundCursorColor: const Color(0xff888888),
-                                onChanged: (text) => c.setQuery(
-                                  text,
-                                  composing: isDeferredListEdit(
-                                    filterText.value,
+                          if (widget.header case final header?) header,
+                          if (widget.searchLabel case final label?)
+                            SizedBox(
+                              width: 240,
+                              child: Semantics(
+                                label: label,
+                                child: EditableText(
+                                  controller: filterText,
+                                  focusNode: searchFocus,
+                                  style: DefaultTextStyle.of(context).style,
+                                  cursorColor: const Color(0xff222222),
+                                  backgroundCursorColor: const Color(
+                                    0xff888888,
+                                  ),
+                                  onChanged: (text) => c.setQuery(
+                                    text,
+                                    composing: isDeferredListEdit(
+                                      filterText.value,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ...renderOptionGroups(c.listRows, option),
-                        if (c.status == AsyncOptionsStatus.idle &&
-                            c.visible.isEmpty &&
-                            widget.empty != null)
-                          Semantics(liveRegion: true, child: widget.empty!),
-                        if (c.status != AsyncOptionsStatus.idle)
-                          Semantics(
-                            liveRegion:
-                                c.status == AsyncOptionsStatus.error ||
-                                widget.searchLabel == null ||
-                                c.filterQuery.trim().isEmpty,
-                            child: Text(
-                              c.status == AsyncOptionsStatus.loading
-                                  ? widget.loadingLabel
-                                  : widget.errorLabel,
-                            ),
-                          ),
-                        if (widget.searchLabel != null)
-                          ListResultsStatus(
-                            c.isOpen && c.status != AsyncOptionsStatus.error
-                                ? (
-                                    query: c.filterQuery,
-                                    count: c.visible.length,
-                                    loading:
-                                        c.status == AsyncOptionsStatus.loading,
-                                  )
-                                : null,
-                            hasEmptyPart: widget.empty != null,
-                            describe:
-                                widget.announcement ??
-                                (results) => results.loading
+                          ...renderOptionGroups(c.listRows, option),
+                          if (c.status == AsyncOptionsStatus.idle &&
+                              c.visible.isEmpty &&
+                              widget.empty != null)
+                            Semantics(liveRegion: true, child: widget.empty!),
+                          if (c.status != AsyncOptionsStatus.idle)
+                            Semantics(
+                              liveRegion:
+                                  c.status == AsyncOptionsStatus.error ||
+                                  widget.searchLabel == null ||
+                                  c.filterQuery.trim().isEmpty,
+                              child: Text(
+                                c.status == AsyncOptionsStatus.loading
                                     ? widget.loadingLabel
-                                    : describeListResults(results),
-                          ),
-                      ],
+                                    : widget.errorLabel,
+                              ),
+                            ),
+                          if (widget.searchLabel != null)
+                            ListResultsStatus(
+                              c.isOpen && c.status != AsyncOptionsStatus.error
+                                  ? (
+                                      query: c.filterQuery,
+                                      count: c.visible.length,
+                                      loading:
+                                          c.status ==
+                                          AsyncOptionsStatus.loading,
+                                    )
+                                  : null,
+                              hasEmptyPart: widget.empty != null,
+                              describe:
+                                  widget.announcement ??
+                                  (results) => results.loading
+                                      ? widget.loadingLabel
+                                      : describeListResults(results),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-        final focusPanel = realListFocus
-            ? FocusScope(node: optionScope, onKeyEvent: key, child: panel)
-            : panel;
-        return Visibility(
-          visible: c.isOpen,
-          maintainState: true,
-          child: !modal
-              ? focusPanel
-              : ShortcutLayer(
-                  owner: this,
-                  child: Stack(
-                    children: [
-                      ModalBarrier(
-                        dismissible: true,
-                        onDismiss: () =>
-                            c.dismiss(reason: PopupReason.outsidePress),
-                        semanticsLabel: widget.label,
-                      ),
-                      FocusScope(
-                        node: sheetScope,
-                        child: Focus(
-                          focusNode: sheetFocus,
-                          onKeyEvent: (node, event) =>
-                              event.logicalKey == LogicalKeyboardKey.tab
-                              ? KeyEventResult.ignored
-                              : key(node, event),
-                          child: focusPanel,
+          );
+          final focusPanel = realListFocus
+              ? FocusScope(node: optionScope, onKeyEvent: key, child: panel)
+              : panel;
+          return Visibility(
+            visible: c.isOpen,
+            maintainState: true,
+            child: !modal
+                ? focusPanel
+                : ShortcutLayer(
+                    owner: this,
+                    child: Stack(
+                      children: [
+                        ModalBarrier(
+                          dismissible: true,
+                          onDismiss: () =>
+                              c.dismiss(reason: PopupReason.outsidePress),
+                          semanticsLabel: widget.label,
                         ),
-                      ),
-                    ],
+                        FocusScope(
+                          node: sheetScope,
+                          child: Focus(
+                            focusNode: sheetFocus,
+                            onKeyEvent: (node, event) =>
+                                event.logicalKey == LogicalKeyboardKey.tab
+                                ? KeyEventResult.ignored
+                                : key(node, event),
+                            child: focusPanel,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-        );
-      },
-      child: CompositedTransformTarget(
-        link: anchor,
-        child: TapRegion(
-          groupId: this,
-          consumeOutsideTaps:
-              c.isOpen && widget.modality == PopupModality.pointer,
-          onTapOutside: (_) {
-            if (c.isOpen && !modal)
-              update(() => c.dismiss(reason: PopupReason.outsidePress));
-          },
-          child: Focus(
-            focusNode: trigger,
-            canRequestFocus: c.hasChoices,
-            onKeyEvent: key,
-            onFocusChange: (focused) {
-              if (!mounted) return;
-              if (!focused &&
-                  c.isOpen &&
-                  (widget.searchLabel != null || modal || realListFocus)) {
-                checkFocus();
-              } else if (!focused && c.isOpen) {
-                update(() => c.dismiss(reason: PopupReason.focusOut));
-              } else {
-                setState(() {});
-              }
+          );
+        },
+        child: CompositedTransformTarget(
+          link: anchor,
+          child: TapRegion(
+            groupId: this,
+            consumeOutsideTaps:
+                c.isOpen && widget.modality == PopupModality.pointer,
+            onTapOutside: (_) {
+              if (c.isOpen && !modal)
+                update(() => c.dismiss(reason: PopupReason.outsidePress));
             },
-            child: Semantics(
-              excludeSemantics: true,
-              button: true,
-              label: widget.label,
-              value: selectValueLabel(
-                c.selectedOptions.map((o) => o.label),
-                maxLabels: widget.maxLabels,
-                getMoreLabel: widget.getMoreLabel,
-                formatList: widget.formatList,
-              ),
-              expanded: c.isOpen,
-              enabled: c.hasChoices,
-              onTap: c.hasChoices ? toggle : null,
-              child: Listener(
-                onPointerDown: (event) =>
-                    pointerWasTouch = event.kind == PointerDeviceKind.touch,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  excludeFromSemantics: true,
-                  onTap: c.hasChoices
-                      ? () => toggle(touch: pointerWasTouch)
-                      : null,
-                  child:
-                      widget.multiTriggerBuilder?.call(
-                        c.selectedOptions,
-                        c.isOpen,
-                        trigger.hasFocus,
-                      ) ??
-                      widget.triggerBuilder(
-                        selected,
-                        c.isOpen,
-                        trigger.hasFocus,
-                      ),
+            child: Focus(
+              focusNode: trigger,
+              canRequestFocus: c.hasChoices,
+              onKeyEvent: key,
+              onFocusChange: (focused) {
+                if (!mounted) return;
+                if (!focused &&
+                    c.isOpen &&
+                    (widget.searchLabel != null || modal || realListFocus)) {
+                  checkFocus();
+                } else if (!focused && c.isOpen) {
+                  update(() => c.dismiss(reason: PopupReason.focusOut));
+                } else {
+                  setState(() {});
+                }
+              },
+              child: Semantics(
+                excludeSemantics: true,
+                button: true,
+                label: widget.label,
+                value: selectValueLabel(
+                  c.selectedOptions.map((o) => o.label),
+                  maxLabels: widget.maxLabels,
+                  getMoreLabel: widget.getMoreLabel,
+                  formatList: widget.formatList,
+                ),
+                expanded: c.isOpen,
+                enabled: c.hasChoices,
+                onTap: c.hasChoices ? toggle : null,
+                child: Listener(
+                  onPointerDown: (event) =>
+                      pointerWasTouch = event.kind == PointerDeviceKind.touch,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTap: c.hasChoices
+                        ? () => toggle(touch: pointerWasTouch)
+                        : null,
+                    child:
+                        widget.multiTriggerBuilder?.call(
+                          c.selectedOptions,
+                          c.isOpen,
+                          trigger.hasFocus,
+                        ) ??
+                        widget.triggerBuilder(
+                          selected,
+                          c.isOpen,
+                          trigger.hasFocus,
+                        ),
+                  ),
                 ),
               ),
             ),

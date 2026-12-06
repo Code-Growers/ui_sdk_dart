@@ -1,3 +1,4 @@
+import 'popup_back.dart';
 import 'controller_view.dart';
 import 'popup_layout.dart'
     show
@@ -766,120 +767,129 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
         return (key: this, payload: widget.payload);
       },
     );
-    return RawMenuAnchor(
-      controller: anchor,
-      consumeOutsideTaps:
-          widget.modality != MenuModality.nonmodal &&
-          !(widget.modality == MenuModality.modal && widget.modalGroup != null),
-      onCloseRequested: (hide) {
-        if (c.open) {
-          closing = true;
-          try {
-            if (!c.setOpen(false, reason: MenuReason.outside) || c.open) return;
-          } finally {
-            closing = false;
-          }
-        }
-        hide();
+    return PopupBackScope(
+      open: c.open,
+      // Android's back closes the open submenu first, then the menu.
+      onBack: () {
+        if (!c.back()) c.setOpen(false, reason: MenuReason.back);
       },
-      overlayBuilder: (context, info) => widget.keepMounted
-          ? const SizedBox.shrink()
-          : buildOverlay(context, info.anchorRect, info.tapRegionGroupId),
-      builder: widget.keepMounted
-          ? (context, _, child) {
-              final groupId = context
-                  .findAncestorWidgetOfExactType<TapRegion>()!
-                  .groupId!;
-              return OverlayPortal.overlayChildLayoutBuilder(
-                controller: retainedOverlay,
-                overlayChildBuilder: (context, layout) => buildOverlay(
-                  context,
-                  MatrixUtils.transformRect(
-                    layout.childPaintTransform,
-                    Offset.zero & layout.childSize,
-                  ),
-                  groupId,
-                ),
-                child: child,
-              );
+      child: RawMenuAnchor(
+        controller: anchor,
+        consumeOutsideTaps:
+            widget.modality != MenuModality.nonmodal &&
+            !(widget.modality == MenuModality.modal &&
+                widget.modalGroup != null),
+        onCloseRequested: (hide) {
+          if (c.open) {
+            closing = true;
+            try {
+              if (!c.setOpen(false, reason: MenuReason.outside) || c.open)
+                return;
+            } finally {
+              closing = false;
             }
-          : null,
-      child: Semantics(
-        button: true,
-        enabled: !widget.disabled,
-        hint: widget.triggerShortcut == null
-            ? null
-            : formatShortcut(widget.triggerShortcut!, apple: appleShortcuts),
-        expanded:
-            c.open && (c.activeTrigger == null || c.activeTrigger == this),
-        child: ExcludeFocus(
-          excluding: widget.disabled && !widget.focusableWhenDisabled,
-          child: Focus(
-            focusNode: trigger,
-            skipTraversal: widget.skipTraversal,
-            onFocusChange: (focused) {
-              if (focused) widget.onTriggerFocus?.call();
-            },
-            onKeyEvent: (_, e) {
-              if (widget.disabled) return KeyEventResult.ignored;
-              if (widget.contextTrigger &&
-                  e is KeyDownEvent &&
-                  (e.logicalKey == LogicalKeyboardKey.contextMenu ||
-                      e.logicalKey == LogicalKeyboardKey.f10 &&
-                          HardwareKeyboard.instance.isShiftPressed ||
-                      e.logicalKey == LogicalKeyboardKey.enter ||
-                      e.logicalKey == LogicalKeyboardKey.space)) {
-                openContext();
-                return KeyEventResult.handled;
-              }
-              if (e is KeyDownEvent &&
-                  [
-                    if (widget.verticalBar) ...[
-                      LogicalKeyboardKey.arrowLeft,
-                      LogicalKeyboardKey.arrowRight,
-                    ] else ...[
-                      LogicalKeyboardKey.arrowUp,
-                      LogicalKeyboardKey.arrowDown,
-                    ],
-                    LogicalKeyboardKey.space,
-                    LogicalKeyboardKey.enter,
-                  ].contains(e.logicalKey)) {
-                c.triggerFrom(
-                  this,
-                  payload: widget.payload,
-                  reason: MenuReason.trigger,
-                  last: e.logicalKey == LogicalKeyboardKey.arrowUp,
+          }
+          hide();
+        },
+        overlayBuilder: (context, info) => widget.keepMounted
+            ? const SizedBox.shrink()
+            : buildOverlay(context, info.anchorRect, info.tapRegionGroupId),
+        builder: widget.keepMounted
+            ? (context, _, child) {
+                final groupId = context
+                    .findAncestorWidgetOfExactType<TapRegion>()!
+                    .groupId!;
+                return OverlayPortal.overlayChildLayoutBuilder(
+                  controller: retainedOverlay,
+                  overlayChildBuilder: (context, layout) => buildOverlay(
+                    context,
+                    MatrixUtils.transformRect(
+                      layout.childPaintTransform,
+                      Offset.zero & layout.childSize,
+                    ),
+                    groupId,
+                  ),
+                  child: child,
                 );
-                return KeyEventResult.handled;
               }
-              return KeyEventResult.ignored;
-            },
-            child: _MenuPressTarget(
-              controller: c,
-              trigger: this,
-              payload: widget.payload,
-              enabled: !widget.disabled && !widget.contextTrigger,
-              child: GestureDetector(
-                onSecondaryTapDown: !widget.disabled && widget.contextTrigger
-                    ? (d) => openContext(d.localPosition)
-                    : null,
-                onLongPressStart: !widget.disabled && widget.contextTrigger
-                    ? (d) => openContext(d.localPosition)
-                    : null,
-                onTapUp: widget.disabled || widget.contextTrigger
-                    ? null
-                    : (details) {
-                        if (_opensOnPress(details.kind)) return;
-                        if (c.triggerFrom(
-                              this,
-                              payload: widget.payload,
-                              keepHovered: widget.modalGroup != null,
-                            ) &&
-                            c.open &&
-                            c.active == null)
-                          popupFocus.requestFocus();
-                      },
-                child: widget.triggerChild ?? Text(widget.label),
+            : null,
+        child: Semantics(
+          button: true,
+          enabled: !widget.disabled,
+          hint: widget.triggerShortcut == null
+              ? null
+              : formatShortcut(widget.triggerShortcut!, apple: appleShortcuts),
+          expanded:
+              c.open && (c.activeTrigger == null || c.activeTrigger == this),
+          child: ExcludeFocus(
+            excluding: widget.disabled && !widget.focusableWhenDisabled,
+            child: Focus(
+              focusNode: trigger,
+              skipTraversal: widget.skipTraversal,
+              onFocusChange: (focused) {
+                if (focused) widget.onTriggerFocus?.call();
+              },
+              onKeyEvent: (_, e) {
+                if (widget.disabled) return KeyEventResult.ignored;
+                if (widget.contextTrigger &&
+                    e is KeyDownEvent &&
+                    (e.logicalKey == LogicalKeyboardKey.contextMenu ||
+                        e.logicalKey == LogicalKeyboardKey.f10 &&
+                            HardwareKeyboard.instance.isShiftPressed ||
+                        e.logicalKey == LogicalKeyboardKey.enter ||
+                        e.logicalKey == LogicalKeyboardKey.space)) {
+                  openContext();
+                  return KeyEventResult.handled;
+                }
+                if (e is KeyDownEvent &&
+                    [
+                      if (widget.verticalBar) ...[
+                        LogicalKeyboardKey.arrowLeft,
+                        LogicalKeyboardKey.arrowRight,
+                      ] else ...[
+                        LogicalKeyboardKey.arrowUp,
+                        LogicalKeyboardKey.arrowDown,
+                      ],
+                      LogicalKeyboardKey.space,
+                      LogicalKeyboardKey.enter,
+                    ].contains(e.logicalKey)) {
+                  c.triggerFrom(
+                    this,
+                    payload: widget.payload,
+                    reason: MenuReason.trigger,
+                    last: e.logicalKey == LogicalKeyboardKey.arrowUp,
+                  );
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              },
+              child: _MenuPressTarget(
+                controller: c,
+                trigger: this,
+                payload: widget.payload,
+                enabled: !widget.disabled && !widget.contextTrigger,
+                child: GestureDetector(
+                  onSecondaryTapDown: !widget.disabled && widget.contextTrigger
+                      ? (d) => openContext(d.localPosition)
+                      : null,
+                  onLongPressStart: !widget.disabled && widget.contextTrigger
+                      ? (d) => openContext(d.localPosition)
+                      : null,
+                  onTapUp: widget.disabled || widget.contextTrigger
+                      ? null
+                      : (details) {
+                          if (_opensOnPress(details.kind)) return;
+                          if (c.triggerFrom(
+                                this,
+                                payload: widget.payload,
+                                keepHovered: widget.modalGroup != null,
+                              ) &&
+                              c.open &&
+                              c.active == null)
+                            popupFocus.requestFocus();
+                        },
+                  child: widget.triggerChild ?? Text(widget.label),
+                ),
               ),
             ),
           ),

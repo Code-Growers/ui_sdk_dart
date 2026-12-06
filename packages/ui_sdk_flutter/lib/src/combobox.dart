@@ -1,3 +1,5 @@
+import 'popup_back.dart';
+
 import 'dart:async';
 
 import 'controller_form_field.dart';
@@ -608,205 +610,213 @@ class _ComboboxState extends State<SdkCombobox> {
         onTapOutside: (_) {
           if (!modal) c.dismiss(reason: SuggestionReason.outsidePress);
         },
-        child: OverlayPortal.overlayChildLayoutBuilder(
-          controller: portal,
-          overlayChildBuilder: (context, info) {
-            final panel = PopupSurfaceLayout(
-              key: portal.panelKey,
-              arrow: sheet ? null : widget.arrow,
-              arrowPadding: widget.arrowPadding,
-              layout: PopupLayoutDelegate(
-                MatrixUtils.transformRect(
-                  info.childPaintTransform,
-                  Offset.zero & info.childSize,
-                ),
-                widget.side,
-                widget.align,
-                widget.gap,
-                widget.alignOffset,
-                widget.collisionPadding,
-                Directionality.of(context) == TextDirection.rtl,
-                sheet,
-              ),
-              child: TapRegion(
-                groupId: this,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: widget.popupWidth,
-                    maxHeight:
-                        MediaQuery.sizeOf(context).height * (sheet ? .85 : .5),
+        child: PopupBackScope(
+          open: c.isOpen,
+          onBack: () => c.dismiss(reason: SuggestionReason.back),
+          child: OverlayPortal.overlayChildLayoutBuilder(
+            controller: portal,
+            overlayChildBuilder: (context, info) {
+              final panel = PopupSurfaceLayout(
+                key: portal.panelKey,
+                arrow: sheet ? null : widget.arrow,
+                arrowPadding: widget.arrowPadding,
+                layout: PopupLayoutDelegate(
+                  MatrixUtils.transformRect(
+                    info.childPaintTransform,
+                    Offset.zero & info.childSize,
                   ),
-                  child: NotificationListener<ScrollUpdateNotification>(
-                    onNotification: (event) {
-                      if (c.isOpen &&
-                          event.depth == 0 &&
-                          event.metrics.extentAfter <= 1 &&
-                          c.hasMore &&
-                          c.status == AsyncOptionsStatus.idle)
-                        c.loadMore();
-                      return false;
-                    },
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (sheet)
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onVerticalDragStart: (_) => sheetDrag = 0,
-                              onVerticalDragUpdate: (d) =>
-                                  sheetDrag += d.delta.dy,
-                              onVerticalDragEnd: (d) {
-                                if (dismissSheetDrag(
-                                  sheetDrag,
-                                  sheetScope.context?.size?.height ?? 200,
-                                  velocity: d.primaryVelocity ?? 0,
-                                ))
-                                  c.dismiss(reason: SuggestionReason.swipe);
-                              },
-                              child: const SizedBox(
-                                height: 24,
-                                width: double.infinity,
+                  widget.side,
+                  widget.align,
+                  widget.gap,
+                  widget.alignOffset,
+                  widget.collisionPadding,
+                  Directionality.of(context) == TextDirection.rtl,
+                  sheet,
+                ),
+                child: TapRegion(
+                  groupId: this,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: widget.popupWidth,
+                      maxHeight:
+                          MediaQuery.sizeOf(context).height *
+                          (sheet ? .85 : .5),
+                    ),
+                    child: NotificationListener<ScrollUpdateNotification>(
+                      onNotification: (event) {
+                        if (c.isOpen &&
+                            event.depth == 0 &&
+                            event.metrics.extentAfter <= 1 &&
+                            c.hasMore &&
+                            c.status == AsyncOptionsStatus.idle)
+                          c.loadMore();
+                        return false;
+                      },
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (sheet)
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onVerticalDragStart: (_) => sheetDrag = 0,
+                                onVerticalDragUpdate: (d) =>
+                                    sheetDrag += d.delta.dy,
+                                onVerticalDragEnd: (d) {
+                                  if (dismissSheetDrag(
+                                    sheetDrag,
+                                    sheetScope.context?.size?.height ?? 200,
+                                    velocity: d.primaryVelocity ?? 0,
+                                  ))
+                                    c.dismiss(reason: SuggestionReason.swipe);
+                                },
+                                child: const SizedBox(
+                                  height: 24,
+                                  width: double.infinity,
+                                ),
+                              ),
+                            if (modal || popupEditor)
+                              Semantics(
+                                label: widget.label,
+                                child: editor(sheetFocus),
+                              ),
+                            if (c.multiple && modal && c.isOpen)
+                              removalStatus(),
+                            if (widget.header case final header?) header,
+                            ...renderOptionGroups(c.listRows, option),
+                            if (c.status == AsyncOptionsStatus.idle &&
+                                c.visible.isEmpty &&
+                                widget.empty != null)
+                              Semantics(liveRegion: true, child: widget.empty!),
+                            Semantics(
+                              liveRegion:
+                                  c.status == AsyncOptionsStatus.error ||
+                                  c.status == AsyncOptionsStatus.loading &&
+                                      c.filterQuery.trim().isEmpty,
+                              child: Text(switch (c.status) {
+                                AsyncOptionsStatus.loading => 'Loading',
+                                AsyncOptionsStatus.error =>
+                                  'Unable to load results',
+                                _ => '${c.visible.length} results',
+                              }),
+                            ),
+                            if (c case final ComboboxController box
+                                when box.hasCreate)
+                              Semantics(
+                                container: true,
+                                liveRegion: true,
+                                label: box.announceCreatePending
+                                    ? widget.pendingAnnouncement
+                                    : null,
+                                child: const SizedBox(width: 1, height: 1),
+                              ),
+                            ListResultsStatus(
+                              c.isOpen && c.status != AsyncOptionsStatus.error
+                                  ? (
+                                      query: c.filterQuery,
+                                      count: c.visible.length,
+                                      loading:
+                                          c.status ==
+                                          AsyncOptionsStatus.loading,
+                                    )
+                                  : null,
+                              hasEmptyPart: widget.empty != null,
+                              describe: widget.announcement,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+              return Visibility(
+                visible: c.isOpen,
+                maintainState: true,
+                child: !modal
+                    ? Focus(
+                        parentNode: fieldGroup,
+                        canRequestFocus: false,
+                        descendantsAreFocusable: c.isOpen,
+                        descendantsAreTraversable: c.isOpen,
+                        child: panel,
+                      )
+                    : ShortcutLayer(
+                        owner: this,
+                        child: Stack(
+                          children: [
+                            ModalBarrier(
+                              dismissible: true,
+                              semanticsLabel: widget.label,
+                              onDismiss: () => c.dismiss(
+                                reason: SuggestionReason.outsidePress,
                               ),
                             ),
-                          if (modal || popupEditor)
-                            Semantics(
-                              label: widget.label,
-                              child: editor(sheetFocus),
-                            ),
-                          if (c.multiple && modal && c.isOpen) removalStatus(),
-                          if (widget.header case final header?) header,
-                          ...renderOptionGroups(c.listRows, option),
-                          if (c.status == AsyncOptionsStatus.idle &&
-                              c.visible.isEmpty &&
-                              widget.empty != null)
-                            Semantics(liveRegion: true, child: widget.empty!),
-                          Semantics(
-                            liveRegion:
-                                c.status == AsyncOptionsStatus.error ||
-                                c.status == AsyncOptionsStatus.loading &&
-                                    c.filterQuery.trim().isEmpty,
-                            child: Text(switch (c.status) {
-                              AsyncOptionsStatus.loading => 'Loading',
-                              AsyncOptionsStatus.error =>
-                                'Unable to load results',
-                              _ => '${c.visible.length} results',
-                            }),
-                          ),
-                          if (c case final ComboboxController box
-                              when box.hasCreate)
-                            Semantics(
-                              container: true,
-                              liveRegion: true,
-                              label: box.announceCreatePending
-                                  ? widget.pendingAnnouncement
-                                  : null,
-                              child: const SizedBox(width: 1, height: 1),
-                            ),
-                          ListResultsStatus(
-                            c.isOpen && c.status != AsyncOptionsStatus.error
-                                ? (
-                                    query: c.filterQuery,
-                                    count: c.visible.length,
-                                    loading:
-                                        c.status == AsyncOptionsStatus.loading,
-                                  )
-                                : null,
-                            hasEmptyPart: widget.empty != null,
-                            describe: widget.announcement,
-                          ),
-                        ],
+                            FocusScope(node: sheetScope, child: panel),
+                          ],
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-            return Visibility(
-              visible: c.isOpen,
-              maintainState: true,
-              child: !modal
-                  ? Focus(
-                      parentNode: fieldGroup,
-                      canRequestFocus: false,
-                      descendantsAreFocusable: c.isOpen,
-                      descendantsAreTraversable: c.isOpen,
-                      child: panel,
-                    )
-                  : ShortcutLayer(
-                      owner: this,
-                      child: Stack(
-                        children: [
-                          ModalBarrier(
-                            dismissible: true,
-                            semanticsLabel: widget.label,
-                            onDismiss: () => c.dismiss(
-                              reason: SuggestionReason.outsidePress,
-                            ),
-                          ),
-                          FocusScope(node: sheetScope, child: panel),
-                        ],
-                      ),
-                    ),
-            );
-          },
-          child: Focus(
-            focusNode: fieldGroup,
-            canRequestFocus: false,
-            onFocusChange: (inside) {
-              if (!inside && !restoringFocus && !modal)
-                c.dismiss(reason: SuggestionReason.focusOut);
+              );
             },
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!popupEditor && valueContent != null) valueContent,
-                if (c case final ComboboxController model
-                    when model.multiple && !compact)
-                  TextFieldTapRegion(
-                    child: Semantics(
-                      container: true,
-                      explicitChildNodes: true,
-                      label: widget.chipsLabel ?? widget.label,
-                      child: Wrap(
-                        children: [
-                          for (final o in model.selectedOptions) chip(model, o),
-                        ],
+            child: Focus(
+              focusNode: fieldGroup,
+              canRequestFocus: false,
+              onFocusChange: (inside) {
+                if (!inside && !restoringFocus && !modal)
+                  c.dismiss(reason: SuggestionReason.focusOut);
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!popupEditor && valueContent != null) valueContent,
+                  if (c case final ComboboxController model
+                      when model.multiple && !compact)
+                    TextFieldTapRegion(
+                      child: Semantics(
+                        container: true,
+                        explicitChildNodes: true,
+                        label: widget.chipsLabel ?? widget.label,
+                        child: Wrap(
+                          children: [
+                            for (final o in model.selectedOptions)
+                              chip(model, o),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                if (triggerText != null || widget.clearLabel != null)
-                  TextFieldTapRegion(
-                    child: Row(
-                      children: [
-                        if (!popupEditor) Expanded(child: inputSurface),
-                        if (trigger != null)
-                          if (popupEditor)
-                            Expanded(child: trigger)
-                          else
-                            trigger,
-                        if (widget.clearLabel != null &&
-                            (widget.keepClearMounted || c.showClearButton))
-                          SdkActionControl(
-                            button: true,
-                            focusNode: clearFocus,
-                            activate: c.disabled || c.readOnly
-                                ? null
-                                : () {
-                                    c.pressClear();
-                                    editorOrTrigger.requestFocus();
-                                  },
-                            child: Text(widget.clearLabel!),
-                          ),
-                      ],
-                    ),
-                  )
-                else
-                  inputSurface,
-                if (c.multiple && !(modal && c.isOpen)) removalStatus(),
-              ],
+                  if (triggerText != null || widget.clearLabel != null)
+                    TextFieldTapRegion(
+                      child: Row(
+                        children: [
+                          if (!popupEditor) Expanded(child: inputSurface),
+                          if (trigger != null)
+                            if (popupEditor)
+                              Expanded(child: trigger)
+                            else
+                              trigger,
+                          if (widget.clearLabel != null &&
+                              (widget.keepClearMounted || c.showClearButton))
+                            SdkActionControl(
+                              button: true,
+                              focusNode: clearFocus,
+                              activate: c.disabled || c.readOnly
+                                  ? null
+                                  : () {
+                                      c.pressClear();
+                                      editorOrTrigger.requestFocus();
+                                    },
+                              child: Text(widget.clearLabel!),
+                            ),
+                        ],
+                      ),
+                    )
+                  else
+                    inputSurface,
+                  if (c.multiple && !(modal && c.isOpen)) removalStatus(),
+                ],
+              ),
             ),
           ),
         ),

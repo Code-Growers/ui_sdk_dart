@@ -1,3 +1,4 @@
+import 'popup_back.dart';
 import 'controller_form_field.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'shortcuts.dart';
@@ -305,148 +306,152 @@ class _PickerState extends State<SdkDatePicker> {
               if (!c.isOpen || sheetActive) return;
               c.setOpen(false, reason: DatePopupReason.outsidePress);
             },
-            child: OverlayPortal.overlayChildLayoutBuilder(
-              controller: portal,
-              overlayChildBuilder: (context, info) {
-                final height = MediaQuery.sizeOf(context).height;
-                final sheet = sheetActive;
-                final panel = PopupSurfaceLayout(
-                  key: portal.panelKey,
-                  arrow: sheet ? null : widget.arrow,
-                  arrowPadding: widget.arrowPadding,
-                  layout: PopupLayoutDelegate(
-                    MatrixUtils.transformRect(
-                      info.childPaintTransform,
-                      Offset.zero & info.childSize,
-                    ),
-                    widget.side,
-                    widget.align,
-                    widget.gap,
-                    widget.alignOffset,
-                    widget.collisionPadding,
-                    Directionality.of(context) == TextDirection.rtl,
-                    sheet,
-                  ),
-                  child: TapRegion(
-                    groupId: this,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: sheet ? double.infinity : 360,
-                        maxHeight: sheet ? height * .85 : height,
+            child: PopupBackScope(
+              open: c.isOpen,
+              onBack: () => c.setOpen(false, reason: DatePopupReason.back),
+              child: OverlayPortal.overlayChildLayoutBuilder(
+                controller: portal,
+                overlayChildBuilder: (context, info) {
+                  final height = MediaQuery.sizeOf(context).height;
+                  final sheet = sheetActive;
+                  final panel = PopupSurfaceLayout(
+                    key: portal.panelKey,
+                    arrow: sheet ? null : widget.arrow,
+                    arrowPadding: widget.arrowPadding,
+                    layout: PopupLayoutDelegate(
+                      MatrixUtils.transformRect(
+                        info.childPaintTransform,
+                        Offset.zero & info.childSize,
                       ),
-                      child: FocusScope(
-                        node: popup,
-                        onKeyEvent: (_, e) {
-                          if (e is KeyDownEvent &&
-                              e.logicalKey == LogicalKeyboardKey.escape &&
-                              c.setOpen(
-                                false,
-                                reason: DatePopupReason.escapeKey,
-                              ))
-                            return KeyEventResult.handled;
-                          return KeyEventResult.ignored;
-                        },
-                        child: SingleChildScrollView(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (sheet)
-                                GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onVerticalDragStart: (_) => drag = 0,
-                                  onVerticalDragUpdate: (e) =>
-                                      drag += e.delta.dy,
-                                  onVerticalDragEnd: (e) {
-                                    if (dismissSheetDrag(
-                                      drag,
-                                      popup.context?.size?.height ?? height,
-                                      velocity: e.primaryVelocity ?? 0,
-                                    ))
-                                      c.setOpen(
-                                        false,
-                                        reason: DatePopupReason.swipe,
-                                      );
-                                  },
-                                  child: const SizedBox(
-                                    height: 18,
-                                    width: double.infinity,
+                      widget.side,
+                      widget.align,
+                      widget.gap,
+                      widget.alignOffset,
+                      widget.collisionPadding,
+                      Directionality.of(context) == TextDirection.rtl,
+                      sheet,
+                    ),
+                    child: TapRegion(
+                      groupId: this,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: sheet ? double.infinity : 360,
+                          maxHeight: sheet ? height * .85 : height,
+                        ),
+                        child: FocusScope(
+                          node: popup,
+                          onKeyEvent: (_, e) {
+                            if (e is KeyDownEvent &&
+                                e.logicalKey == LogicalKeyboardKey.escape &&
+                                c.setOpen(
+                                  false,
+                                  reason: DatePopupReason.escapeKey,
+                                ))
+                              return KeyEventResult.handled;
+                            return KeyEventResult.ignored;
+                          },
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (sheet)
+                                  GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onVerticalDragStart: (_) => drag = 0,
+                                    onVerticalDragUpdate: (e) =>
+                                        drag += e.delta.dy,
+                                    onVerticalDragEnd: (e) {
+                                      if (dismissSheetDrag(
+                                        drag,
+                                        popup.context?.size?.height ?? height,
+                                        velocity: e.primaryVelocity ?? 0,
+                                      ))
+                                        c.setOpen(
+                                          false,
+                                          reason: DatePopupReason.swipe,
+                                        );
+                                    },
+                                    child: const SizedBox(
+                                      height: 18,
+                                      width: double.infinity,
+                                    ),
+                                  ),
+                                for (final preset in widget.presets)
+                                  SdkActionControl(
+                                    button: true,
+                                    activate: c.canApplyPreset(preset)
+                                        ? () => c.applyPreset(preset)
+                                        : null,
+                                    child: Text(preset.label),
+                                  ),
+                                PopupTapScope(
+                                  group: this,
+                                  child: SdkCalendar(
+                                    autofocus: c.isOpen,
+                                    inheritLocale: false,
+                                    observe: false,
+                                    controller: c.calendar,
+                                    labels: widget.labels,
+                                    monthSelectLabel: widget.monthSelectLabel,
+                                    yearSelectLabel: widget.yearSelectLabel,
                                   ),
                                 ),
-                              for (final preset in widget.presets)
-                                SdkActionControl(
-                                  button: true,
-                                  activate: c.canApplyPreset(preset)
-                                      ? () => c.applyPreset(preset)
-                                      : null,
-                                  child: Text(preset.label),
-                                ),
-                              PopupTapScope(
-                                group: this,
-                                child: SdkCalendar(
-                                  autofocus: c.isOpen,
-                                  inheritLocale: false,
-                                  observe: false,
-                                  controller: c.calendar,
-                                  labels: widget.labels,
-                                  monthSelectLabel: widget.monthSelectLabel,
-                                  yearSelectLabel: widget.yearSelectLabel,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                );
-                return Visibility(
-                  visible: c.isOpen,
-                  maintainState: true,
-                  child: !sheet
-                      ? panel
-                      : ShortcutLayer(
-                          owner: this,
-                          child: Stack(
-                            children: [
-                              ModalBarrier(
-                                dismissible: true,
-                                semanticsLabel: widget.label,
-                                onDismiss: () => c.setOpen(
-                                  false,
-                                  reason: DatePopupReason.outsidePress,
+                  );
+                  return Visibility(
+                    visible: c.isOpen,
+                    maintainState: true,
+                    child: !sheet
+                        ? panel
+                        : ShortcutLayer(
+                            owner: this,
+                            child: Stack(
+                              children: [
+                                ModalBarrier(
+                                  dismissible: true,
+                                  semanticsLabel: widget.label,
+                                  onDismiss: () => c.setOpen(
+                                    false,
+                                    reason: DatePopupReason.outsidePress,
+                                  ),
                                 ),
-                              ),
-                              panel,
-                            ],
+                                panel,
+                              ],
+                            ),
                           ),
-                        ),
-                );
-              },
-              child: CompositedTransformTarget(
-                link: anchor,
-                child: Wrap(
-                  children: [
-                    for (var i = 0; i < c.fields; i++) field(i),
-                    SdkActionControl(
-                      focusNode: trigger,
-                      button: true,
-                      expanded: c.isOpen,
-                      activate: disabled ? null : toggle,
-                      child: Text(
-                        widget.triggerLabel,
-                        semanticsLabel: c.triggerAccessibleName(
+                  );
+                },
+                child: CompositedTransformTarget(
+                  link: anchor,
+                  child: Wrap(
+                    children: [
+                      for (var i = 0; i < c.fields; i++) field(i),
+                      SdkActionControl(
+                        focusNode: trigger,
+                        button: true,
+                        expanded: c.isOpen,
+                        activate: disabled ? null : toggle,
+                        child: Text(
                           widget.triggerLabel,
+                          semanticsLabel: c.triggerAccessibleName(
+                            widget.triggerLabel,
+                          ),
                         ),
                       ),
-                    ),
-                    SdkActionControl(
-                      button: true,
-                      activate: disabled || c.calendar.readOnly
-                          ? null
-                          : c.clear,
-                      child: Text(widget.clearLabel),
-                    ),
-                  ],
+                      SdkActionControl(
+                        button: true,
+                        activate: disabled || c.calendar.readOnly
+                            ? null
+                            : c.clear,
+                        child: Text(widget.clearLabel),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_sdk_flutter/src/persistent_overlay.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
@@ -50,6 +51,59 @@ void main() {
       expect(edge(), bottom ? 844 : 28);
     });
   }
+
+  // Port of upstream toast-above-persistent.test.ts: the placed region stays
+  // above another persistent layer attached after it, and after a modal
+  // route raises them.
+  testWidgets(
+    'the toast region stays above a persistent layer attached after it',
+    (tester) async {
+      final q = Toaster(), dialog = DialogController<void, void>();
+      late BuildContext page;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (context, _, _) {
+              page = context;
+              return Column(
+                children: [
+                  SdkDialog(
+                    title: 'Dialog',
+                    controller: dialog,
+                    content: (_) => const Text('Dialog content'),
+                  ),
+                  SdkToastRegion(toaster: q, placed: true),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+      q.show('Saved', persistent: true);
+      await tester.pumpAndSettle();
+      var covered = 0;
+      final window = OverlayEntry(
+        builder: (_) => Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => covered++,
+          ),
+        ),
+      );
+      final release = PersistentOverlay.attach(Overlay.of(page), window);
+      addTearDown(release);
+      await tester.pumpAndSettle();
+      expect(find.text('Saved').hitTestable(), findsOneWidget);
+      dialog.open();
+      await tester.pumpAndSettle();
+      expect(find.text('Saved').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Saved'));
+      expect(covered, 0);
+      dialog.close();
+      await tester.pumpAndSettle();
+    },
+  );
 
   testWidgets('a placed toast stays interactive after a modal route opens', (
     tester,

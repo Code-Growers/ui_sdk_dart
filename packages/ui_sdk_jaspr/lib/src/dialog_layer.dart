@@ -72,12 +72,57 @@ class DialogLayer {
   static final _inert = <web.Element, _InertOwnership>{};
   static final _globalPersistent = <web.HTMLElement>{};
 
-  static void Function() keepPersistent(web.HTMLElement element) {
+  static final _onTop = <web.HTMLElement>{};
+  static JSFunction? _onToggle;
+
+  /// Keeps [element] usable and in front while modal layers open. With
+  /// [onTop], like the toast region, it also stays above the other persistent
+  /// layers, including one shown after it.
+  static void Function() keepPersistent(
+    web.HTMLElement element, {
+    bool onTop = false,
+  }) {
     _globalPersistent.add(element);
+    if (onTop) _onTop.add(element);
+    _listenToggles();
     _sync(raisePersistent: true);
     return () {
+      _onTop.remove(element);
+      _listenToggles();
       if (_globalPersistent.remove(element)) _sync();
     };
+  }
+
+  // A persistent layer shown after one kept on top goes under it again.
+  static void _listenToggles() {
+    final listen = _onTop.isNotEmpty;
+    if (listen == (_onToggle != null)) return;
+    if (listen) {
+      _onToggle = ((web.ToggleEvent e) {
+        final target = e.target;
+        if (e.newState != 'open' ||
+            target == null ||
+            !target.isA<web.HTMLElement>() ||
+            _onTop.contains(target) ||
+            !_globalPersistent.contains(target))
+          return;
+        _showAgain(_onTop);
+      }).toJS;
+      web.document.addEventListener('toggle', _onToggle, true.toJS);
+    } else {
+      web.document.removeEventListener('toggle', _onToggle, true.toJS);
+      _onToggle = null;
+    }
+  }
+
+  static void _showAgain(Iterable<web.HTMLElement> elements) {
+    for (final el in elements.toList()) {
+      if (!el.isConnected || !el.matches(':popover-open')) continue;
+      final focused = web.document.activeElement as web.HTMLElement?;
+      el.hidePopover();
+      el.showPopover();
+      if (el.contains(focused)) focused?.focus();
+    }
   }
 
   static web.MutationObserver? _observer;
@@ -308,13 +353,11 @@ class DialogLayer {
       _observer = null;
     }
     if (raisePersistent) {
-      for (final el in _globalPersistent.toList()) {
-        if (!el.isConnected || !el.matches(':popover-open')) continue;
-        final focused = web.document.activeElement as web.HTMLElement?;
-        el.hidePopover();
-        el.showPopover();
-        if (el.contains(focused)) focused?.focus();
-      }
+      // Those kept on top go last, so they stay above the others.
+      _showAgain([
+        ..._globalPersistent.where((el) => !_onTop.contains(el)),
+        ..._onTop.where(_globalPersistent.contains),
+      ]);
     }
   }
 

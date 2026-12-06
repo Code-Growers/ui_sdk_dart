@@ -56,7 +56,7 @@ class _Region extends State<SdkToastRegion> {
     if (element == null) return;
     if (component.placed && region.items.isNotEmpty) {
       if (!element.matches(':popover-open')) element.showPopover();
-      releaseLayer ??= DialogLayer.keepPersistent(element);
+      releaseLayer ??= DialogLayer.keepPersistent(element, onTop: true);
     } else if (releaseLayer != null) {
       final release = releaseLayer!;
       releaseLayer = null;

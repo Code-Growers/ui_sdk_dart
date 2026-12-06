@@ -8,12 +8,12 @@ Classes: COVERED (existing Dart test, cited), PORTED (new passing test in packag
 
 ## Counts
 
-Total cases: 836
+Total cases: 840
 
 | Class | Count |
 | --- | --- |
 | COVERED | 191 |
-| PORTED | 476 |
+| PORTED | 480 |
 | N/A | 169 |
 | GAP | 0 |
 | GAP-RENDERER | 0 |
@@ -21,7 +21,7 @@ Total cases: 836
 | Upstream file | Cases | COVERED | PORTED | N/A | GAP | GAP-RENDERER |
 | --- | --- | --- | --- | --- | --- | --- |
 | agent | 220 | 46 | 151 | 23 | 0 | 0 |
-| agent-changed-nothing | 8 | 3 | 4 | 1 | 0 | 0 |
+| agent-changed-nothing | 11 | 3 | 7 | 1 | 0 | 0 |
 | agent-command-run | 2 | 1 | 1 | 0 | 0 | 0 |
 | agent-field-errors | 1 | 0 | 1 | 0 | 0 | 0 |
 | agent-file-input | 3 | 0 | 3 | 0 | 0 | 0 |
@@ -67,6 +67,7 @@ Total cases: 836
 | leaks | 1 | 1 | 0 | 0 | 0 | 0 |
 | destroy | 5 | 0 | 2 | 3 | 0 | 0 |
 | follow-after-destroy | 1 | 0 | 1 | 0 | 0 | 0 |
+| follow-sync-copy | 1 | 0 | 1 | 0 | 0 | 0 |
 | after-mount | 1 | 0 | 0 | 1 | 0 | 0 |
 | asleep | 5 | 0 | 0 | 5 | 0 | 0 |
 | building-blocks | 30 | 9 | 19 | 2 | 0 | 0 |
@@ -379,6 +380,9 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 140 | an increment the app turns down and makes itself a moment later passes | PORTED | ui_sdk_core/test/upstream/agent_small_files_test.dart :: agent-changed-nothing an increment the app turns down and makes itself a moment later passes (the app's later write runs under `withChangeSource(programmatic)`, since a Dart zone carries the agent source into timers) |
 | 161 | an increment at the max fails and says what the field holds | PORTED | ui_sdk_core/test/upstream/agent_small_files_test.dart :: agent-changed-nothing an increment at the max fails and says what the field holds |
 | 177 | a private field's increment at the max says nothing | N/A | Dart's registry gives a secret field no value-changing actions (ObservedControl._methods keeps only setVisible/setOpen/open/close), so a private increment can't run and there's no result to redact |
+| 226 | a set to the value a field already holds passes and says so | PORTED | ui_sdk_core/test/upstream/agent_small_files_test.dart :: agent-changed-nothing a set to the value a field already holds passes and says so |
+| 237 | a zoom to the level a cropper already shows passes and says so | PORTED | ui_sdk_core/test/upstream/agent_small_files_test.dart :: agent-changed-nothing a zoom to the level a cropper already shows passes and says so (the cropper reads its zoom through `PrimitiveDefinition.agentReads`; also ui_sdk_core/test/image_cropper_test.dart :: an agent zoom to the level the cropper shows says so for the controller binding) |
+| 260 | an app's own action that answers false and changes nothing fails | PORTED | ui_sdk_core/test/upstream/agent_small_files_test.dart :: agent-changed-nothing an app's own action that answers false and changes nothing fails |
 
 ## agent-command-run
 
@@ -858,6 +862,12 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | Line | Case | Class | Citation / reason |
 | --- | --- | --- | --- |
 | 6 | a destroyed instance keeps what its framework last delivered, without asking again | PORTED | ui_sdk_core/test/upstream/follow_after_destroy_test.dart :: a destroyed instance keeps what its framework last delivered, without asking again |
+
+## follow-sync-copy
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 4 | a followed option that sync copies, read by a listener that writes, settles | PORTED | ui_sdk_core/test/upstream/follow_sync_copy_test.dart :: a followed option that sync copies, read by a listener that writes, settles (Dart runs `sync` once per `updateOptions`, not on every read, so the copy can't loop) |
 
 ## after-mount
 

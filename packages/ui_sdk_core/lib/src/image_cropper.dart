@@ -670,6 +670,7 @@ class ImageCropperController with ControllerNotifications {
             },
       write: writeAgentCrop,
       extraActions: agentActions,
+      reads: () => {'zoom': () => zoom},
     );
   }
 

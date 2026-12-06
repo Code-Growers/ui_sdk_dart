@@ -719,6 +719,7 @@ class ObservationRegistry {
     Object? Function()? ownButton,
     Object? Function()? trigger,
     void Function()? commit,
+    Map<String, Object? Function()> Function()? reads,
   }) {
     if (dataPreviewLimit != null && dataPreviewLimit < 0)
       throw RangeError.value(dataPreviewLimit, 'dataPreviewLimit');
@@ -757,7 +758,8 @@ class ObservationRegistry {
           .._errors = (errors ?? () => placement?.renderedErrors?.call())
           .._ownButton = (ownButton ?? () => placement?.ownButton?.call())
           .._trigger = (trigger ?? () => placement?.trigger?.call())
-          .._commit = commit;
+          .._commit = commit
+          .._readers = reads;
     _entries[ref] = control;
     return control;
   }
@@ -891,22 +893,13 @@ class ObservationRegistry {
       matchItems: false,
     );
     if (query.isNotEmpty || component != null) return found;
-    // A closed tooltip on a listed Button says what the Button's label
-    // already says, so the snapshot leaves it out.
-    final owned = {
-      for (final listed in found) ?_entries[listed.ref]?._ownButtonKey,
-    };
-    bool echoesTrigger(AgentComponent listed) {
-      final control = _entries[listed.ref];
-      if (control == null ||
-          control.component != 'tooltip' ||
-          control._read?.call()['open'] == true) {
-        return false;
-      }
-      final trigger = control._trigger?.call();
-      return trigger != null &&
-          trigger != control._ownButtonKey &&
-          owned.contains(trigger);
+    // Closed, a tooltip on a listed component's trigger is left out.
+    final listed = [for (final component in found) ?_entries[component.ref]];
+    bool echoesTrigger(AgentComponent component) {
+      final control = _entries[component.ref];
+      return control != null &&
+          control._read?.call()['open'] != true &&
+          _tooltipOnTrigger(control, listed);
     }
 
     final closed = [
@@ -1918,6 +1911,23 @@ class ObservationRegistry {
   /// over the components beside it on its row, or the one whose button a
   /// press's text names. Labels are page text, so an exact one alone never
   /// beats another component whose label or row holds the same words.
+  /// Whether [control] is a tooltip on the trigger of another of [found],
+  /// like a Button or a popover's trigger, which says what that one's label
+  /// or description already says.
+  static bool _tooltipOnTrigger(
+    ObservedControl control,
+    Iterable<ObservedControl> found,
+  ) {
+    if (control.component != 'tooltip') return false;
+    final trigger = control._trigger?.call();
+    if (trigger == null || trigger == control._ownButtonKey) return false;
+    return found.any(
+      (other) =>
+          !identical(other, control) &&
+          (other._ownButtonKey == trigger || other._trigger?.call() == trigger),
+    );
+  }
+
   List<ObservedControl> _candidates(
     String ref, [
     String? action,
@@ -1944,8 +1954,14 @@ class ObservationRegistry {
             control,
       ],
     ];
-    for (final near in tiers) {
-      if (near.isEmpty) continue;
+    for (final matched in tiers) {
+      if (matched.isEmpty) continue;
+      // A tooltip, open or closed, doesn't make its trigger's label ambiguous.
+      final kept = [
+        for (final control in matched)
+          if (!_tooltipOnTrigger(control, matched)) control,
+      ];
+      final near = kept.isEmpty ? matched : kept;
       if (near.length < 2 || action == null || action == 'expect') return near;
       // Of the ones that share a field, like a textarea and its trigger
       // menu, the one that takes the action.
@@ -2184,6 +2200,21 @@ class ObservationRegistry {
 
   /// Whether what a component holds now is what a step asked for: a list for
   /// a list or its one item, and text regardless of case.
+  /// Actions that put a component in a state, like an open or a pause. One
+  /// that finds it there already did as asked.
+  static final _reaches = RegExp(
+    r'^(open|close|show|hide|play|pause|first|last|select|expand|collapse|clear|reset)([A-Z]|$)',
+  );
+
+  /// [value] to the decimals [other] has, when both are numbers.
+  static Object? _toDecimalsOf(Object? value, Object? other) {
+    if (value is! num || other is! num) return value;
+    final decimals = other is double && other == other.truncateToDouble()
+        ? 0
+        : '$other'.split('.').elementAtOrNull(1)?.length ?? 0;
+    return num.parse(value.toStringAsFixed(decimals));
+  }
+
   static bool _sameValue(Object? now, Object? asked) {
     final held = now is List && asked is! List && now.length == 1
         ? now.single
@@ -2559,6 +2590,16 @@ class ObservationRegistry {
               was['open'] is bool
         ? (key: 'open', value: step.action == 'open')
         : null;
+    final setKey = goal?.key;
+    // A set of what state holds in another form, like a cropper's zoom, reads
+    // it with its reader, to the decimals asked: whole pixels make 1.5 1.498.
+    final reader = setKey == null || was.containsKey(setKey)
+        ? null
+        : control._readers?.call()[setKey];
+    Object? reading() => reader != null
+        ? _toDecimalsOf(reader(), goal!.value)
+        : control._read?.call()[setKey];
+    final wasHeld = reader != null ? reading() : was[setKey];
     final watch = ChangeWatch();
     final accepted = await withChangeSource(
       ChangeSource.agent,
@@ -2576,7 +2617,6 @@ class ObservationRegistry {
       }
     }
 
-    final setKey = goal?.key;
     bool stays() {
       if (!control._mounted || control.secret || setKey == null) return false;
       final now = control._read?.call() ?? const <String, Object?>{};
@@ -2586,9 +2626,21 @@ class ObservationRegistry {
           !_sameValue(now[setKey], goal.value);
     }
 
-    final moves = RegExp(
-      r'^(increment|decrement|next|previous|toggle|insert|remove)([A-Z]|$)',
-    ).hasMatch(step.action);
+    // A set already at its goal, like a clear of an empty field, did as
+    // asked. So did an action that puts a component in a state it's already
+    // in, like an open. Any other that changes nothing, like an increment at
+    // the max or an app's own action, moved nothing. A list that refuses a
+    // choice it holds, like one now hidden or private, still refuses it.
+    final already =
+        !control.secret &&
+        (accepted || !listy) &&
+        setKey != null &&
+        (reader != null || was.containsKey(setKey)) &&
+        sameObservedValue(wasHeld, reading()) &&
+        _sameValue(reading(), goal!.value);
+    final moves =
+        !(setKey != null && was.containsKey(setKey)) &&
+        !_reaches.hasMatch(step.action);
     // A parent can take a controlled value after work of its own, and a page
     // can turn a move down and make it itself a moment later, so each gets a
     // moment before it didn't take. One the app canceled didn't take now.
@@ -2618,6 +2670,15 @@ class ObservationRegistry {
       }
     }
     commitStep();
+    if (already && control._mounted) {
+      final now = reading();
+      final shown = setKey == 'open'
+          ? (now == true ? 'open' : 'closed')
+          : '${setKey == 'value' ? '' : '$setKey '}'
+                '${_shown(control._redact(now, setKey))}';
+      _stepResult = '$name is already $shown, so nothing changed.';
+      return AgentStatus.completed;
+    }
     if (!took) {
       control._explainRefusal(this, step);
       if (_stepMessage != null || control.secret) return AgentStatus.refused;
@@ -3012,6 +3073,10 @@ class ObservedControl {
   Iterable<String>? Function()? _errors;
   Object? Function()? _ownButton, _trigger;
   void Function()? _commit;
+
+  /// Reads what its state holds in another form, by the key a set step names,
+  /// like a cropper's `zoom`.
+  Map<String, Object? Function()> Function()? _readers;
 
   /// Whether it says which items its page renders now.
   bool get _rendersItems => _renderedItems?.call() != null;
@@ -3813,6 +3878,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
   Iterable<AgentItem> Function()? _items;
   Iterable<AgentItem>? Function()? _renderedItems;
   AgentPlaces? Function()? _places;
+  Map<String, Object? Function()> Function()? _reads;
   String? Function()? _resolveLabel, _resolvePlaceholder, _resolveRow;
   List<String> Function()? _resolveSections;
   late bool Function(T) _write;
@@ -3842,8 +3908,13 @@ class ValueObservationBinding<T> with ObservationPlacement {
     Iterable<AgentItem>? Function()? renderedItems,
     int? dataPreviewLimit,
     AgentPlaces? Function()? places,
+
+    /// Reads what [read] holds in another form, by the key a set step of
+    /// [extraActions] names, like a cropper's `zoom`.
+    Map<String, Object? Function()> Function()? reads,
   }) {
     _renderedItems = renderedItems;
+    _reads = reads;
     _places = places;
     _extraActions = extraActions;
     _items = items;
@@ -3940,6 +4011,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
           ? null
           : () => _canReplaceSecretSelection?.call() == true,
       read: () => {key: _read()},
+      reads: () => _reads?.call() ?? const {},
       items: () => _items?.call() ?? const [],
       renderedItems: () => _renderedItems?.call() ?? renderedItemMarks?.call(),
       dataPreviewLimit: dataPreviewLimit,

@@ -145,6 +145,7 @@ class PrimitiveDefinition<O, S, A, P> {
     this.agentState,
     this.agentShown,
     this.agentCommit,
+    this.agentReads,
     this.secretOptions,
     this.privateParent,
     this.canReplaceSecretSelection,
@@ -185,6 +186,11 @@ class PrimitiveDefinition<O, S, A, P> {
   /// Commits what an agent's step changed, like a slider's value, the way a
   /// person's interaction ends. Runs once per step that moved the value.
   final void Function(A api)? agentCommit;
+
+  /// Reads what state holds in another form, by the key a set step names,
+  /// like an image cropper's `zoom` for `setZoom`. A step reads it to tell a
+  /// set that's already done.
+  final Map<String, Object? Function()> Function(A api)? agentReads;
   final bool Function(O options)? secretOptions;
 
   /// A private enclosing control also redacts the names of its individual members.
@@ -605,6 +611,9 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
         ...?definition.agentState?.call(context.options, api),
       },
       actions: _agentActions,
+      reads: definition.agentReads == null
+          ? null
+          : () => definition.agentReads!(api),
       restore: (key, expected, value) {
         if (key != definition.observedKey ||
             value is! S ||

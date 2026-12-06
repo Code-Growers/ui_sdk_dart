@@ -272,6 +272,44 @@ void main() {
         expect(p.isOpen, isFalse);
         expect(p.payload, isNull);
       });
+
+      test(
+        'a canceled open puts the previous payload back when the app cancels hearing it',
+        () {
+          final p = create(
+            onPayloadChange: (e) {
+              if (e.payload == null) e.cancel();
+            },
+            onOpenChange: (e) {
+              if (e.open) e.cancel();
+            },
+          );
+          p.press('a', 'Ada');
+          expect(p.isOpen, isFalse);
+          expect(p.payload, isNull);
+        },
+      );
+
+      test('a canceled open reports the payload it puts back', () {
+        var canceling = false;
+        final heard = <Object?>[];
+        final p = create(
+          onPayloadChange: (e) => heard.add(e.payload),
+          onOpenChange: (e) {
+            if (e.open && canceling) e.cancel();
+          },
+        );
+        p.press('a', 'Ada');
+        p.close();
+        canceling = true;
+        p.press('b', 'Grace');
+        expect(heard.last, 'Ada');
+        canceling = false;
+        p.press('a', 'Ada');
+        expect((p.isOpen, p.payload), (true, 'Ada'));
+        expect(heard.last, 'Ada');
+        p.close();
+      });
     });
   }
 

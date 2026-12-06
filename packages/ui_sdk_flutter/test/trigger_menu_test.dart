@@ -123,7 +123,7 @@ void main() {
     expect(c.active, 'grace');
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
-    expect(e.text, '[@Grace](mention:grace)');
+    expect(e.text, '[@Grace](mention:grace) ');
     await tester.pumpWidget(const SizedBox());
     c.dispose();
   });

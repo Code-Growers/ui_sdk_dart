@@ -489,9 +489,13 @@ class TriggerMenuController with ControllerNotifications {
       }
       if (content is InputToken && pending != null)
         return editor.replacePending(start, end, content, pending);
-      return editor.replace(start, end, [
-        content,
-      ], reason: TokenChangeReason.choose);
+      return editor.replace(
+        start,
+        end,
+        [content],
+        reason: TokenChangeReason.choose,
+        spaceAfterToken: true,
+      );
     } finally {
       _writing = false;
     }

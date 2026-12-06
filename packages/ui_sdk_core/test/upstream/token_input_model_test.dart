@@ -298,7 +298,9 @@ void main() {
         at(10);
         c.delete();
         at(20);
-        c.insert([alice]);
+        // A raw edit with no group, as upstream records "a@x"; insert would
+        // also add the space after a lone token.
+        c.replace(c.start, c.end, [alice]);
         at(30);
         c.insert([const TokenText('y')], reason: TokenChangeReason.input);
         expect(c.history(), isTrue);

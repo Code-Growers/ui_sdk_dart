@@ -63,9 +63,9 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       owner.syncValue(next!);
       await Future<void>.delayed(Duration.zero);
-      expect((next!.single as InputToken).label, 'Ada');
+      expect((next!.first as InputToken).label, 'Ada');
       owner.syncValue(next!);
-      expect(owner.label, 'Ada');
+      expect(owner.label, 'Ada ');
       expect(owner.history(), true);
       owner.syncValue(next!);
       expect(owner.value, isEmpty);
@@ -154,6 +154,8 @@ void main() {
         success.future,
       );
       final id = c.value.whereType<InputToken>().single.id;
+      // The pending token got a space after it; delete the token itself.
+      c.select(1, 2);
       c.delete();
       success.complete(
         const InputToken(value: 'server', type: 'file', label: 'Ready'),
@@ -176,11 +178,12 @@ void main() {
       c.insert([const TokenText('Z')]);
       failure.completeError(StateError('rejected'));
       await Future<void>.delayed(Duration.zero);
-      expect(c.label, 'AReadyZ');
-      expect(c.end, 3);
+      // The rejected token leaves the space it was given.
+      expect(c.label, ' AReady Z');
+      expect(c.end, 5);
       c.history();
-      expect(c.label, 'AReady');
-      expect(c.end, 2);
+      expect(c.label, ' AReady ');
+      expect(c.end, 4);
     },
   );
   const ada = InputToken(type: 'person', value: 'a(b)', label: '[Ada]');
@@ -218,6 +221,6 @@ void main() {
     );
     c.insert([ada]);
     expect(c.history(), false);
-    expect(c.label, '[Ada]');
+    expect(c.label, '[Ada] ');
   });
 }

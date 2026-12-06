@@ -110,9 +110,10 @@ void main() {
         expect(c.open, false);
         expect(c.announcePending, false);
         expect(
-          editor.value.single,
+          editor.value.first,
           isA<InputToken>().having((t) => t.status, 'status', 'pending'),
         );
+        expect(editor.value.last.label, ' ');
         clock.elapse(const Duration(milliseconds: 999));
         expect(c.announcePending, false);
         clock.elapse(const Duration(milliseconds: 1));
@@ -122,7 +123,7 @@ void main() {
         );
         clock.flushMicrotasks();
         expect(c.announcePending, false);
-        expect(editor.label, 'Ada Lovelace');
+        expect(editor.label, 'Ada Lovelace ');
         c.dispose();
       });
     },
@@ -353,7 +354,8 @@ void main() {
         true,
       );
       expect(menu.open, false);
-      expect(editor.value.single, isA<InputToken>());
+      expect(editor.value.first, isA<InputToken>());
+      expect(editor.label, 'Ada ');
       menu.dispose();
     },
   );
@@ -449,7 +451,8 @@ void main() {
     e.insert([const TokenText('@')]);
     expect(c.active, 'a');
     c.choose();
-    expect(e.text, '[@Ada](mention:a)');
+    expect(e.text, '[@Ada](mention:a) ');
+    e.delete();
     e.delete();
     expect(e.label, '@Ada');
     c.dismiss();

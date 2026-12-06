@@ -431,16 +431,28 @@ class TokenInputController with ControllerNotifications {
   /// Empties the value. Returns whether it changed.
   bool clear() => replace(0, length, const []);
 
+  /// Replaces the range from [a] to [b] with [content] as one undoable step.
+  ///
+  /// With [spaceAfterToken], a lone token gets a space after it unless
+  /// whitespace follows, and the caret lands after that space, like
+  /// upstream's `insert` and editor `replace`. [insert], [replacePending] and
+  /// a trigger menu's choice pass it.
   bool replace(
     int a,
     int b,
     Iterable<TokenInputSegment> content, {
     TokenChangeReason reason = TokenChangeReason.imperative,
     (int, int)? selection,
+    bool spaceAfterToken = false,
   }) {
     final from = math.min(a, b).clamp(0, length),
         to = math.max(a, b).clamp(0, length);
     final insert = content.toList();
+    if (spaceAfterToken &&
+        insert.length == 1 &&
+        insert.single is InputToken &&
+        !_whitespaceAt(to))
+      insert.add(const TokenText(' '));
     if (from == to && insert.every((s) => s.length == 0)) return false;
     final next = _normalize([
       ...slice(0, from),
@@ -481,10 +493,20 @@ class TokenInputController with ControllerNotifications {
     });
   }
 
+  bool _whitespaceAt(int offset) {
+    final next = slice(offset, offset + 1);
+    return next.isNotEmpty &&
+        next.first is TokenText &&
+        RegExp(r'^\s').hasMatch(next.first.label);
+  }
+
+  /// Inserts [content] over the selection as one undoable step. A lone token
+  /// gets a space after it unless whitespace follows, and the caret lands
+  /// after that space.
   bool insert(
     Iterable<TokenInputSegment> content, {
     TokenChangeReason reason = TokenChangeReason.imperative,
-  }) => replace(start, end, content, reason: reason);
+  }) => replace(start, end, content, reason: reason, spaceAfterToken: true);
   ({String plain, String html}) clipboard() {
     final selected = slice(start, end), encoded = codec.encode(selected);
     final label = selected.map((s) => s.label).join();
@@ -764,7 +786,13 @@ class TokenInputController with ControllerNotifications {
     );
     final start = math.min(from, to).clamp(0, length);
     final before = value;
-    final inserted = replace(from, to, [pending], reason: reason);
+    final inserted = replace(
+      from,
+      to,
+      [pending],
+      reason: reason,
+      spaceAfterToken: true,
+    );
     InputToken? insertedToken() {
       var at = 0;
       for (final part in _proposed?.value ?? value) {

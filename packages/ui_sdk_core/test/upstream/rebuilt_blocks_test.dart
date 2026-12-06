@@ -606,6 +606,207 @@ void main() {
     });
   });
 
+  group('createTransfer without a group', () {
+    test(
+      'without a group, the draft and the details name only the card picked up',
+      () {
+        final changes = <TransferChange>[];
+        final transfer = TransferController(
+          initial: {
+            'todo': ['a', 'b'],
+            'done': [],
+          },
+          onChange: changes.add,
+        );
+        transfer.grab('a');
+        expect(transfer.draft?.key, 'a');
+        expect(transfer.draft?.keys, ['a']);
+        expect(transfer.draft?.lists, same(transfer.value));
+        expect(transfer.moving('b'), isFalse);
+        transfer.moveTo('done', 0);
+        transfer.drop();
+        final first = changes.single;
+        expect(first.reason, ReorderReason.moveKey);
+        expect(
+          [first.key, first.from, first.to, first.index],
+          ['a', 'todo', 'done', 0],
+        );
+        expect(first.moved, [(key: 'a', from: 'todo')]);
+        transfer.move('b', 'done', 1);
+        expect(changes.last.key, 'b');
+        expect(changes.last.moved, [(key: 'b', from: 'todo')]);
+      },
+    );
+  });
+
+  group('createTransfer with a group', () {
+    TransferController board(
+      Map<String, List<String>> lists, {
+      List<String> group = const [],
+      List<String> blocked = const [],
+      List<String> locked = const [],
+      List<TransferChange>? changes,
+    }) => TransferController(
+      initial: lists,
+      group: (key) => group.contains(key) ? group : [key],
+      accepts: (key, list) => list != 'done' || !blocked.contains(key),
+      disabled: locked.contains,
+      onChange: changes?.add,
+    );
+
+    test(
+      'Space gathers the group from every list under the card picked up, arrows carry it as one block, and Space drops it in one change',
+      () {
+        final changes = <TransferChange>[];
+        final transfer = board(
+          {
+            'todo': ['a', 'b', 'c'],
+            'doing': ['d', 'e'],
+            'done': [],
+          },
+          group: ['a', 'e'],
+          changes: changes,
+        );
+        transfer.handleKey('e', ' ');
+        expect(transfer.draft?.key, 'e');
+        expect(transfer.draft?.keys, ['a', 'e']);
+        expect(transfer.draft?.from, 'doing');
+        expect(transfer.lists, {
+          'todo': ['b', 'c'],
+          'doing': ['d', 'a', 'e'],
+          'done': [],
+        });
+        expect(transfer.moving('a'), isTrue);
+        expect(transfer.moving('b'), isFalse);
+        transfer.handleKey('e', 'ArrowUp');
+        expect(transfer.lists['doing'], ['a', 'e', 'd']);
+        transfer.handleKey('e', 'ArrowRight');
+        expect(transfer.lists, {
+          'todo': ['b', 'c'],
+          'doing': ['d'],
+          'done': ['a', 'e'],
+        });
+        expect(changes, isEmpty);
+        transfer.handleKey('e', ' ');
+        final change = changes.single;
+        expect(change.reason, ReorderReason.moveKey);
+        expect(
+          [change.key, change.from, change.to, change.index],
+          ['e', 'doing', 'done', 1],
+        );
+        expect(change.moved, [
+          (key: 'a', from: 'todo'),
+          (key: 'e', from: 'doing'),
+        ]);
+        expect(transfer.value, {
+          'todo': ['b', 'c'],
+          'doing': ['d'],
+          'done': ['a', 'e'],
+        });
+      },
+    );
+
+    test("a list that doesn't take every card in the group is skipped", () {
+      final transfer = board(
+        {
+          'todo': ['a', 'b'],
+          'done': [],
+          'later': [],
+        },
+        group: ['a', 'b'],
+        blocked: ['a'],
+      );
+      transfer.handleKey('b', ' ');
+      expect(transfer.moveTo('done', 0), isFalse);
+      transfer.handleKey('b', 'ArrowRight');
+      expect(transfer.lists, {
+        'todo': [],
+        'done': [],
+        'later': ['a', 'b'],
+      });
+      transfer.handleKey('b', 'Escape');
+      expect(transfer.value['todo'], ['a', 'b']);
+    });
+
+    test(
+      "cards in the group that are disabled, or that the picked-up card's list doesn't take, stay behind",
+      () {
+        final transfer = board(
+          {
+            'todo': ['a', 'b'],
+            'done': ['c'],
+          },
+          group: ['a', 'b', 'c'],
+          blocked: ['a'],
+          locked: ['b'],
+        );
+        transfer.grab('c');
+        expect(transfer.draft?.keys, ['c']);
+        expect(transfer.lists, {
+          'todo': ['a', 'b'],
+          'done': ['c'],
+        });
+      },
+    );
+
+    test(
+      'lists the owner changes mid-move stay changed, with the group where the user put it',
+      () {
+        final changes = <TransferChange>[];
+        final transfer = board(
+          {
+            'todo': ['a', 'b'],
+            'doing': ['c'],
+            'later': [],
+          },
+          group: ['a', 'c'],
+          changes: changes,
+        );
+        transfer.grab('a');
+        transfer.moveTo('later', 0);
+        transfer.syncLists({
+          'todo': ['a', 'b', 'z'],
+          'doing': ['c'],
+          'later': ['y'],
+        });
+        transfer.drop();
+        expect(changes.single.value, {
+          'todo': ['b', 'z'],
+          'doing': [],
+          'later': ['a', 'c', 'y'],
+        });
+      },
+    );
+
+    test('announcements count the cards that move together', () {
+      final transfer = board(
+        {
+          'todo': ['a'],
+          'doing': ['b', 'c'],
+        },
+        group: ['a', 'b'],
+      );
+      transfer.grab('b');
+      final message = transfer.message!;
+      expect(message.count, 2);
+      expect(
+        message.describe('b', message.list),
+        'Picked up 2 items, doing, position 2 of 3.',
+      );
+      expect(
+        const TransferMessage(
+          ReorderEvent.grab,
+          'a',
+          'done',
+          1,
+          3,
+          count: 3,
+        ).describe('Write tests', 'Done'),
+        'Picked up 3 items, Done, position 1 of 3.',
+      );
+    });
+  });
+
   group('createUndoStack', () {
     test(
       'undo and redo walk the recorded states, and mod+z matches per platform',

@@ -198,9 +198,10 @@ class _TransferState extends State<SdkTransferBoard> {
       (x: pointer.dx, y: pointer.dy),
     );
     if (to == null || !c.lists.containsKey(to)) return;
+    final moving = c.draft!.keys.toSet();
     final boxes = [
       for (final other in c.lists[to]!)
-        if (other != key)
+        if (!moving.contains(other))
           if (box(rows[other]?.boundary) case final r?) r,
     ];
     c.moveTo(

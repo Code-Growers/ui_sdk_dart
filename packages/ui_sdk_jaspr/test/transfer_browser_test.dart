@@ -153,4 +153,119 @@ void main() {
       },
     );
   }
+
+  testClient(
+    'a pointer drag carries the group to another list, with the count on the copy, and drops once',
+    (tester) async {
+      final changes = <TransferChange>[];
+      final c = TransferController(
+        initial: {
+          'todo': ['a', 'b', 'c'],
+          'doing': ['d'],
+        },
+        group: (key) => ['a', 'c'].contains(key) ? ['a', 'c'] : [key],
+        onChange: changes.add,
+      );
+      tester.pumpComponent(
+        SdkTransferBoard(
+          id: 'board',
+          label: 'Board',
+          controller: c,
+          listBuilder: (list, items) =>
+              div(attributes: {'style': 'width:120px;min-height:200px'}, items),
+          itemBuilder: (key) =>
+              div(attributes: {'style': 'height:40px'}, [.text(key)]),
+        ),
+      );
+      await frame();
+      final a = element('[data-transfer-item="a"]');
+      final from = a.getBoundingClientRect();
+      final x = from.left.round() + 5, y = from.top.round() + 5;
+      pointer(a, 'pointerdown', x, y);
+      pointer(web.document, 'pointermove', x + 10, y);
+      await frame();
+      final copy = element('[data-drag-preview]');
+      expect(copy.getAttribute('data-drag-count'), '2');
+      expect(copy.style.getPropertyValue('--drag-count'), '2');
+      expect(
+        element('[data-transfer-item="c"]').hasAttribute('data-dragging'),
+        isTrue,
+      );
+      expect(
+        element('[data-transfer-item="b"]').hasAttribute('data-moving'),
+        isFalse,
+      );
+      expect(c.lists['todo'], ['a', 'c', 'b']);
+      final doing = element('[data-transfer-list="doing"]')
+          .getBoundingClientRect();
+      pointer(
+        web.document,
+        'pointermove',
+        doing.left.round() + 20,
+        doing.top.round() + 60,
+      );
+      await frame();
+      expect(c.lists, {
+        'todo': ['b'],
+        'doing': ['d', 'a', 'c'],
+      });
+      pointer(
+        web.document,
+        'pointerup',
+        doing.left.round() + 20,
+        doing.top.round() + 60,
+      );
+      await frame();
+      final change = changes.single;
+      expect(change.reason, ReorderReason.drag);
+      expect(
+        [change.key, change.from, change.to, change.index],
+        ['a', 'todo', 'doing', 1],
+      );
+      expect(change.moved, [
+        (key: 'a', from: 'todo'),
+        (key: 'c', from: 'todo'),
+      ]);
+      expect(web.document.querySelector('[data-drag-preview]'), isNull);
+    },
+  );
+
+  testClient(
+    'a keyboard group move announces the count and keeps focus on the card picked up',
+    (tester) async {
+      final c = TransferController(
+        initial: {
+          'todo': ['a'],
+          'doing': ['b', 'c'],
+        },
+        group: (key) => ['a', 'b'],
+      );
+      tester.pumpComponent(
+        SdkTransferBoard(
+          id: 'board',
+          label: 'Board',
+          controller: c,
+          itemBuilder: (key) => div([.text(key)]),
+        ),
+      );
+      await frame();
+      final b = element('[data-transfer-item="b"]')..focus();
+      key(b, ' ');
+      await frame();
+      expect(c.lists['doing'], ['a', 'b', 'c']);
+      expect(
+        element('[data-transfer-item="a"]').hasAttribute('data-moving'),
+        isTrue,
+      );
+      expect(web.document.activeElement, element('[data-transfer-item="b"]'));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(
+        web.document.querySelector('[aria-live="assertive"]')?.textContent,
+        contains('Picked up 2 items, doing, position 2 of 3.'),
+      );
+      key(element('[data-transfer-item="b"]'), 'Escape');
+      await frame();
+      expect(c.lists['todo'], ['a']);
+    },
+  );
 }

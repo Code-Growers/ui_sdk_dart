@@ -192,10 +192,24 @@ class _TransferState extends State<SdkTransferBoard> {
     if (preview == null) {
       if (!isDrag(pointer.x - origin.x, pointer.y - origin.y)) return false;
       final el = row(key);
-      if (el == null || !c.grab(key, pointer: true)) return false;
-      preview = bindDragPreview(el, origin);
-      preview!.element.removeAttribute('data-moving');
-      preview!.element.removeAttribute('data-dragging');
+      if (el == null) return false;
+      final before = el.getBoundingClientRect();
+      if (!c.grab(key, pointer: true)) return false;
+      // A gathered group can move the item before the copy is taken, so the
+      // copy starts from where the item is now and stays under the pointer.
+      final now = row(key) ?? el, after = now.getBoundingClientRect();
+      preview = bindDragPreview(now, (
+        x: origin.x + after.left - before.left,
+        y: origin.y + after.top - before.top,
+      ));
+      final copy = preview!.element
+        ..removeAttribute('data-moving')
+        ..removeAttribute('data-dragging');
+      final count = c.draft?.keys.length ?? 1;
+      if (count > 1) {
+        copy.setAttribute('data-drag-count', '$count');
+        copy.style.setProperty('--drag-count', '$count');
+      }
       if (component.autoScroll)
         scroll = SdkDragAutoScroller(
           ignore: () => row(key),
@@ -225,9 +239,10 @@ class _TransferState extends State<SdkTransferBoard> {
           entry.key: bounds(el),
     }, pointer);
     if (to == null || !c.lists.containsKey(to)) return;
+    final moving = c.draft!.keys.toSet();
     final boxes = [
       for (final other in c.lists[to]!)
-        if (other != key)
+        if (!moving.contains(other))
           if (row(other) case final el?) bounds(el),
     ];
     c.moveTo(to, reorderDropIndex(boxes, pointer, ReorderOrientation.vertical));
@@ -283,8 +298,8 @@ class _TransferState extends State<SdkTransferBoard> {
       'tabindex': c.disabled?.call(key) == true ? '-1' : '0',
       if (c.disabled?.call(key) == true) 'aria-disabled': 'true',
       if (component.itemLabel != null) 'aria-label': component.itemLabel!(key),
-      if (c.draft?.key == key) 'data-moving': '',
-      if (c.draft?.key == key && c.draft!.pointer) 'data-dragging': '',
+      if (c.moving(key)) 'data-moving': '',
+      if (c.dragging(key)) 'data-dragging': '',
       if (component.handleSelector == null) 'style': 'touch-action:none',
     },
     events: {

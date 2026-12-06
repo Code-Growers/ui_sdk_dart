@@ -120,4 +120,37 @@ void main() {
     second();
     expect(inert(strip), isFalse);
   });
+
+  test(
+    'an element the modal made inert is freed when it moves into the modal',
+    () async {
+      final (:strip, :dialog) = page();
+      final owned = web.HTMLButtonElement();
+      strip.append(owned);
+      write(owned, true);
+      final release = open(dialog);
+      expect(inert(strip), isTrue);
+      dialog.append(strip);
+      await Future<void>.delayed(Duration.zero);
+      expect(inert(strip), isFalse);
+      expect(inert(owned), isTrue);
+      release();
+      expect(inert(strip), isFalse);
+      expect(inert(owned), isTrue);
+    },
+  );
+
+  test('an element moved back out of the open modal is inert again', () async {
+    final (:strip, :dialog) = page();
+    final release = open(dialog);
+    final home = strip.parentElement!;
+    dialog.append(strip);
+    await Future<void>.delayed(Duration.zero);
+    expect(inert(strip), isFalse);
+    home.append(strip);
+    await Future<void>.delayed(Duration.zero);
+    expect(inert(strip), isTrue);
+    release();
+    expect(inert(strip), isFalse);
+  });
 }

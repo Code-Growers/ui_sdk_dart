@@ -908,4 +908,57 @@ void main() {
     expect(own?.getAttribute('aria-live'), 'polite');
     expect(inert(own), isTrue);
   });
+
+  testClient(
+    "page content moved into the open dialog can be used, and keeps the page's "
+    'own inert',
+    (tester) async {
+      final view = DialogController<void, void>();
+      tester.pumpComponent(
+        div([
+          button(id: 'before', [.text('Before')]),
+          SdkDialog<void, void>(
+            id: 'moved-into',
+            title: 'View',
+            controller: view,
+            content: (_) => button([.text('Go')]),
+          ),
+        ]),
+      );
+      await _settle();
+      final parked = web.document.createElement('section')..id = 'parked';
+      parked.append(
+        web.document.createElement('p')
+          ..setAttribute('role', 'status')
+          ..textContent = 'Saved',
+      );
+      var pressed = false;
+      final moved = web.HTMLButtonElement()
+        ..id = 'parked-button'
+        ..textContent = 'Parked';
+      moved.addEventListener('click', ((web.Event _) => pressed = true).toJS);
+      final own = web.HTMLButtonElement()
+        ..id = 'page-inert'
+        ..setAttribute('inert', '');
+      parked
+        ..append(moved)
+        ..append(own);
+      web.document.body!.append(parked);
+      addTearDown(() => parked.remove());
+      bool inert(web.Element? node) => node?.closest('[inert]') != null;
+      view.open();
+      await _settle();
+      expect(inert(moved), isTrue);
+      _el('moved-into').append(parked);
+      await _settle();
+      expect(inert(moved), isFalse);
+      moved.click();
+      expect(pressed, isTrue);
+      expect(own.hasAttribute('inert'), isTrue);
+      _escape(moved);
+      await _settle();
+      expect(view.isOpen, isFalse);
+      expect(inert(_el('before')), isFalse);
+    },
+  );
 }

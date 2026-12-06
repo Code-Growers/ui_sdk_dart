@@ -448,6 +448,8 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | an inert the page clears while a modal is open stays cleared | PORTED | jaspr/modal_page_inert_browser_test (same name): `DialogLayer` isolating the page with `inert` |
 | an exit animation on a held element isn't taken for the page's write | PORTED | jaspr/modal_page_inert_browser_test (same name): `DialogLayer` isolating the page with `inert`, with Jaspr `animateOut` on the held element |
 | a modal doesn't release an element that was inert when it opened | PORTED | jaspr/modal_page_inert_browser_test (same name): `DialogLayer` isolating the page with `inert` (two layers) |
+| an element the modal made inert is freed when it moves into the modal | PORTED | jaspr/modal_page_inert_browser_test (same name): the layer's body observer isolates the page again when content moves |
+| an element moved back out of the open modal is inert again | PORTED | jaspr/modal_page_inert_browser_test (same name): the layer's body observer isolates the page again when content moves |
 
 ## anchoring
 | Case | Class | Citation / reason |

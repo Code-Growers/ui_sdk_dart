@@ -577,12 +577,12 @@ Counts are table rows. Some rows group several upstream cases (test.each expansi
 
 | Classification | Rows |
 |---|---|
-| PORTED | 251 |
+| PORTED | 253 |
 | COVERED | 60 |
 | N/A | 29 |
 | GAP-RENDERER | 0 |
 | GAP | 0 |
-| **Total** | **340** |
+| **Total** | **342** |
 
 Test status: every port in `packages/ui_sdk_core/test/upstream/` for this group passes. Full `dart test` in ui_sdk_core passes (1922 passed, 21 skipped; skips include this group's GAP cases). `dart analyze` in ui_sdk_core shows one warning, in `image_cropper.dart`, which belongs to another group. `dart analyze` in ui_sdk_jaspr is clean. `flutter test` in ui_sdk_flutter had one failure, `button_test.dart` 'a scoped agent awaits button actions and cannot press a pending button'. Run on its own, it times out after 10 minutes. It uses no dialog, popover, drawer or tooltip, and none of this group's changes touch buttons or agents. Other groups are editing lib files in parallel, so it is probably theirs, but that is not confirmed.
 

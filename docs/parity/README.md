@@ -11,13 +11,13 @@ Every case in upstream `packages/core/test` (at the revision pinned in
 
 | Group | Ported | Covered | N/A | Gap | Renderer gap |
 | --- | --- | --- | --- | --- | --- |
-| [Popups](popups.md) (rows) | 251 | 60 | 29 | 0 | 0 |
+| [Popups](popups.md) (rows) | 253 | 60 | 29 | 0 | 0 |
 | [Menus and navigation](menus.md) | 208 | 19 | 22 | 0 | 0 |
 | [Choice lists](choice.md) | 340 | 37 | 31 | 0 | 0 |
 | [Forms and inputs](forms.md) | 581 | 102 | 14 | 0 | 0 |
-| [Structure, media and gestures](structure.md) | 525 | 99 | 24 | 0 | 0 |
+| [Structure, media and gestures](structure.md) | 527 | 100 | 24 | 0 | 0 |
 | [Agent observation and infrastructure](infra.md) | 511 | 203 | 172 | 0 | 0 |
-| **Total** | **2416** | **520** | **292** | **0** | **0** |
+| **Total** | **2420** | **521** | **292** | **0** | **0** |
 
 Rows group related cases, so a title-by-title match finds 191 upstream titles with no row of their own at `f59feea`. All 191 are accounted for: 181 are Dart tests under the same title, counted in a grouped row (such as "placement (12 cases)"), and the other 10 have rows under a shortened title.
 

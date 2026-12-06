@@ -347,6 +347,50 @@ void main() {
     },
   );
 
+  // Upstream's field binding again (StrictMode, <Activity>) is a Jaspr field
+  // leaving the page and coming back: a new mount, quiet like a first render.
+  testClient(
+    "an error that was showing stays quiet when the field shows again, a new one is announced",
+    (tester) async {
+      final heard = <String>[];
+      final stop = listenToAnnouncements(heard.add);
+      addTearDown(stop);
+      var shown = true;
+      var error = 'Enter a code.';
+      tester.pumpComponent(
+        _Harness(
+          () => div([
+            if (shown)
+              SdkField(
+                id: 'code',
+                label: 'Code',
+                invalid: true,
+                error: error,
+                builder: (control) => control.input(InputController()),
+              ),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      await _settle();
+      shown = false;
+      _rebuild();
+      await pumpEventQueue();
+      shown = true;
+      _rebuild();
+      await pumpEventQueue();
+      await _settle();
+      expect(web.document.getElementById('code-error'), isNotNull);
+      expect(heard, isEmpty);
+
+      error = 'That code has expired.';
+      _rebuild();
+      await pumpEventQueue();
+      await _settle();
+      expect(heard, ['That code has expired.']);
+    },
+  );
+
   group('field control name', () {
     Future<web.HTMLInputElement> mountField(
       ClientTester tester,

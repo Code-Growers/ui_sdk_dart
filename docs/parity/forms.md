@@ -303,6 +303,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | case | class | citation / reason |
 |---|---|---|
 | an error that appears or changes later is announced, one from the first render or a submit isn't | PORTED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart (SdkField announces an error element's later text through the shared announcer; quiet during the first render and after an invalid event) |
+| an error that was showing stays quiet when the field binds again, a new one is announced | COVERED | ui_sdk_jaspr/test/forms_gaps_browser_test.dart 'an error that was showing stays quiet when the field shows again, a new one is announced' (a Jaspr field that comes back is a new mount, quiet like a first render) |
 | the browser's validation shows once a submit finds the control invalid | PORTED | test/upstream/field_test.dart |
 | edits refresh what shows, and a reset hides it again | PORTED | test/upstream/field_test.dart |
 | an error in the page replaces the browser's message, and the control takes focus | PORTED | test/upstream/field_test.dart |

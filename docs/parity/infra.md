@@ -8,12 +8,12 @@ Classes: COVERED (existing Dart test, cited), PORTED (new passing test in packag
 
 ## Counts
 
-Total cases: 840
+Total cases: 853
 
 | Class | Count |
 | --- | --- |
-| COVERED | 191 |
-| PORTED | 480 |
+| COVERED | 198 |
+| PORTED | 486 |
 | N/A | 169 |
 | GAP | 0 |
 | GAP-RENDERER | 0 |
@@ -70,18 +70,18 @@ Total cases: 840
 | follow-sync-copy | 1 | 0 | 1 | 0 | 0 | 0 |
 | after-mount | 1 | 0 | 0 | 1 | 0 | 0 |
 | asleep | 5 | 0 | 0 | 5 | 0 | 0 |
-| building-blocks | 30 | 9 | 19 | 2 | 0 | 0 |
+| building-blocks | 34 | 13 | 19 | 2 | 0 | 0 |
 | canvas-blocks | 36 | 19 | 15 | 2 | 0 | 0 |
 | editor-blocks | 37 | 16 | 20 | 1 | 0 | 0 |
 | experiment-blocks | 17 | 5 | 10 | 2 | 0 | 0 |
-| rebuilt-blocks | 46 | 17 | 29 | 0 | 0 | 0 |
+| rebuilt-blocks | 54 | 19 | 35 | 0 | 0 | 0 |
 | unchanged-render | 1 | 0 | 1 | 0 | 0 | 0 |
 | write-from-script | 1 | 0 | 1 | 0 | 0 | 0 |
 | web-css-has | 1 | 0 | 0 | 1 | 0 | 0 |
 | color-scheme | 20 | 0 | 20 | 0 | 0 | 0 |
 | color-scheme-server | 5 | 0 | 5 | 0 | 0 | 0 |
 | preference | 11 | 0 | 9 | 2 | 0 | 0 |
-| viewport | 19 | 9 | 10 | 0 | 0 | 0 |
+| viewport | 20 | 10 | 10 | 0 | 0 | 0 |
 | author-ids | 23 | 0 | 1 | 22 | 0 | 0 |
 | second-copy-ids | 2 | 0 | 0 | 2 | 0 | 0 |
 | release-attrs | 13 | 0 | 0 | 13 | 0 | 0 |
@@ -917,6 +917,10 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 621 | an exited element keeps its ending style until the framework unmounts it | PORTED | ui_sdk_jaspr/test/presence_gaps_browser_test.dart :: an exited element keeps its ending style until the framework unmounts it |
 | 636 | an element still mounted after its exit loses its ending style and inert | PORTED | ui_sdk_jaspr/test/presence_gaps_browser_test.dart :: an element still mounted after its exit loses its ending style and inert |
 | 648 | a scroll-driven animation inside doesn't hold the exit | PORTED | ui_sdk_jaspr/test/presence_gaps_browser_test.dart :: a scroll-driven animation inside doesn't hold the exit |
+| 697 | an animation already running inside doesn't hold the exit | COVERED | ui_sdk_jaspr/test/presence_gaps_browser_test.dart :: an animation already running inside doesn't hold the exit |
+| 721 | a paused animation inside doesn't hold the exit | COVERED | ui_sdk_jaspr/test/presence_gaps_browser_test.dart :: a paused animation inside doesn't hold the exit |
+| 742 | a script animation the close starts with its start time set to now holds the exit | COVERED | ui_sdk_jaspr/test/presence_gaps_browser_test.dart :: a script animation the close starts with its start time set to now holds the exit |
+| 780 | an enter animation already playing when the starting style ends holds done until it finishes | COVERED | ui_sdk_jaspr/test/presence_gaps_browser_test.dart :: an enter animation already playing when the starting style ends holds done until it finishes |
 | 666 | an inert its owner writes during the exit stays, and one it had before comes back | COVERED | docs/upstream-review 0c63e51: Jaspr modal isolation preserves page-written inert (ui_sdk_jaspr/test/dialog_browser_test.dart) partial |
 | 689 | attributes, state and presence, the way adapters read them | N/A | JS partAttrs/partState/partPresent read an untyped part's attribute map; Dart core parts resolve to typed state records via PrimitiveSlot.resolve and carry no attributes (renderers write data-slot/role), so there is no attribute map to read (uncertain: typed state reading is exercised in listbox_primitive_test.dart) |
 | 704 | tags Intl rejects become ones it accepts | N/A | JS toLocale normalizes POSIX tags for Intl.Locale, which rejects them; Dart's intl accepts both forms through Intl.canonicalizedLocale/verifiedLocale, and there is no toLocale export |
@@ -1061,6 +1065,7 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 699 | prepend while a change is still unmeasured keeps the distance it last measured | PORTED | ui_sdk_core/test/upstream/rebuilt_blocks_test.dart :: createStickToBottom prepend while a change is still unmeasured keeps the distance it last measured |
 | 715 | prepend right after a scroll, before its event, keeps the new position | PORTED | ui_sdk_core/test/upstream/rebuilt_blocks_test.dart :: createStickToBottom prepend right after a scroll, before its event, keeps the new position |
 | 766 | Space picks up, arrows move within and across lists, Space drops in one change | COVERED | ui_sdk_core/test/transfer_test.dart :: keyboard skips rejected columns, preserves height and reports one drop |
+| 803 | without a group, the draft and the details name only the card picked up | PORTED | ui_sdk_core/test/upstream/rebuilt_blocks_test.dart :: createTransfer without a group without a group, the draft and the details name only the card picked up |
 | 802 | focus on a card's handle follows the card into another list, where a framework renders it as a new element | COVERED | ui_sdk_jaspr/test/transfer_browser_test.dart (focus follows card) partial |
 | 828 | Escape puts it back, and a full list is skipped | COVERED | ui_sdk_core/test/transfer_test.dart :: keyboard skips rejected columns, preserves height and reports one drop |
 | 846 | lists the owner changes mid-move stay changed, with the moved item where the user put it | COVERED | ui_sdk_core/test/transfer_test.dart :: rebases held items on owner edits and cancels if the destination disappears |
@@ -1068,6 +1073,13 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 876 | a list the owner fills mid-move ends the move into it | PORTED | ui_sdk_core/test/upstream/rebuilt_blocks_test.dart :: createTransfer a list the owner fills mid-move ends the move into it |
 | 896 | move commits at once, and the messages name the list | COVERED | ui_sdk_core/test/transfer_test.dart :: destination lookup, programmatic moves and immutable snapshots |
 | 913 | a pointer drag shows a copy over the page, moves the item between lists, and drops once | COVERED | ui_sdk_jaspr/test/drag_preview_browser_test.dart; ui_sdk_flutter/test/drag_preview_test.dart |
+| 1026 | Space gathers the group from every list under the card picked up, arrows carry it as one block, and Space drops it in one change | PORTED | ui_sdk_core/test/upstream/rebuilt_blocks_test.dart :: createTransfer with a group Space gathers the group from every list under the card picked up, arrows carry it as one block, and Space drops it in one change |
+| 1077 | a list that doesn't take every card in the group is skipped | PORTED | ui_sdk_core/test/upstream/rebuilt_blocks_test.dart :: createTransfer with a group a list that doesn't take every card in the group is skipped |
+| 1098 | cards in the group that are disabled, or that the picked-up card's list doesn't take, stay behind | PORTED | ui_sdk_core/test/upstream/rebuilt_blocks_test.dart :: createTransfer with a group cards in the group that are disabled, or that the picked-up card's list doesn't take, stay behind |
+| 1116 | lists the owner changes mid-move stay changed, with the group where the user put it | PORTED | ui_sdk_core/test/upstream/rebuilt_blocks_test.dart :: createTransfer with a group lists the owner changes mid-move stay changed, with the group where the user put it |
+| 1139 | announcements count the cards that move together | PORTED | ui_sdk_core/test/upstream/rebuilt_blocks_test.dart :: createTransfer with a group announcements count the cards that move together |
+| 1164 | a copy stays under the pointer when the app renders the gathered group at once | COVERED | Jaspr applies the offset correction, but it renders the gathered group after the copy is taken, so the correction is zero there; no test isolates it |
+| 1202 | a pointer drag carries the group to another list, with the count on the copy, and drops once | COVERED | ui_sdk_jaspr/test/transfer_browser_test.dart :: a pointer drag carries the group to another list, with the count on the copy, and drops once; ui_sdk_flutter/test/transfer_test.dart :: a group gathers under the card picked up and crosses lists as one block (pointer=$pointer) |
 | 966 | copies the element without ids, hidden from screen readers and the pointer, and follows it | COVERED | ui_sdk_jaspr/test/drag_preview_browser_test.dart (copy without ids, inert) partial |
 | 999 | leaves a checked radio in the element checked, and shows it checked in the copy | PORTED | ui_sdk_jaspr/test/drag_preview_gaps_browser_test.dart :: leaves a checked radio in the element checked, and shows it checked in the copy |
 | 1013 | takes the copy out of named details groups, its own root and any inside, and keeps them open | PORTED | ui_sdk_jaspr/test/drag_preview_gaps_browser_test.dart :: takes the copy out of named details groups, its own root and any inside, and keeps them open |
@@ -1167,6 +1179,7 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 449 | doesn't measure itself on a focus change while the keyboard is closed | PORTED | ui_sdk_jaspr/test/viewport_gaps_browser_test.dart :: doesn't measure itself on a focus change while the keyboard is closed |
 | 473 | does nothing without a visual viewport | COVERED | ui_sdk_jaspr/test/viewport_browser_test.dart :: falls back to the window when the visual viewport is unavailable |
 | 486 | writes the covered part and the visual viewport's height on each element | PORTED | ui_sdk_jaspr/test/viewport_gaps_browser_test.dart :: writes the covered part and the visual viewport's height on each element |
+| 506 | writes the visual viewport's width and top on a pinch-zoomed page until the cleanup | COVERED | ui_sdk_jaspr/test/viewport_gaps_browser_test.dart :: writes the visual viewport's width and top on a pinch-zoomed page until the cleanup |
 | 508 | measures again when the early read saw a covered strip with no keyboard | PORTED | ui_sdk_jaspr/test/viewport_gaps_browser_test.dart :: measures again when the early read saw a covered strip with no keyboard |
 | 527 | measures the visual viewport once per event for everything following it | PORTED | ui_sdk_jaspr/test/viewport_gaps_browser_test.dart :: measures the visual viewport once per event for everything following it |
 | 538 | stops listening once the last element stops following it | COVERED | ui_sdk_jaspr/test/viewport_browser_test.dart :: tracks panned and resized keyboards, shares the focused baseline and cleans up |

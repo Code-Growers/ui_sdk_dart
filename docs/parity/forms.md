@@ -4,7 +4,7 @@ Upstream: packages/core/test/*.test.ts (pinned checkout). Dart: packages/ui_sdk_
 
 ## Counts
 
-Total 670 upstream cases: PORTED 562, COVERED 94, N/A 14, GAP 0, GAP-RENDERER 0.
+Total 687 upstream cases: PORTED 575, COVERED 98, N/A 14, GAP 0, GAP-RENDERER 0.
 
 | file | PORTED | COVERED | N/A | GAP | GAP-RENDERER | total |
 |---|---|---|---|---|---|---|
@@ -16,12 +16,13 @@ Total 670 upstream cases: PORTED 562, COVERED 94, N/A 14, GAP 0, GAP-RENDERER 0.
 | password-input | 9 | 0 | 1 | 0 | 0 | 10 |
 | number | 37 | 0 | 0 | 0 | 0 | 37 |
 | number-input | 19 | 0 | 0 | 0 | 0 | 19 |
+| number-input-press | 3 | 0 | 0 | 0 | 0 | 3 |
 | number-input-wheel | 0 | 1 | 0 | 0 | 0 | 1 |
 | otp-input | 29 | 0 | 0 | 0 | 0 | 29 |
 | token-input | 4 | 1 | 1 | 0 | 0 | 6 |
 | token-input-model | 23 | 1 | 0 | 0 | 0 | 24 |
 | token-input-insert-announce | 2 | 0 | 0 | 0 | 0 | 2 |
-| field | 11 | 0 | 0 | 0 | 0 | 11 |
+| field | 11 | 1 | 0 | 0 | 0 | 12 |
 | field-control-name | 3 | 0 | 0 | 0 | 0 | 3 |
 | fieldset | 1 | 0 | 0 | 0 | 0 | 1 |
 | fieldset-live | 2 | 2 | 0 | 0 | 0 | 4 |
@@ -29,23 +30,23 @@ Total 670 upstream cases: PORTED 562, COVERED 94, N/A 14, GAP 0, GAP-RENDERER 0.
 | forms | 27 | 0 | 0 | 0 | 0 | 27 |
 | label | 3 | 1 | 0 | 0 | 0 | 4 |
 | labels-locale | 1 | 0 | 0 | 0 | 0 | 1 |
-| checkbox | 5 | 0 | 0 | 0 | 0 | 5 |
+| checkbox | 7 | 2 | 0 | 0 | 0 | 9 |
 | check-pattern | 62 | 0 | 0 | 0 | 0 | 62 |
 | radio | 1 | 0 | 0 | 0 | 0 | 1 |
 | switch | 4 | 0 | 0 | 0 | 0 | 4 |
 | toggle | 1 | 25 | 2 | 0 | 0 | 28 |
 | segmented-control | 3 | 0 | 0 | 0 | 0 | 3 |
-| slider | 12 | 2 | 2 | 0 | 0 | 16 |
+| slider | 12 | 3 | 2 | 0 | 0 | 17 |
 | slider-selects | 0 | 0 | 1 | 0 | 0 | 1 |
 | rating | 5 | 1 | 0 | 0 | 0 | 6 |
 | color | 30 | 0 | 0 | 0 | 0 | 30 |
-| color-picker | 19 | 2 | 1 | 0 | 0 | 22 |
+| color-picker | 20 | 2 | 1 | 0 | 0 | 23 |
 | file-input | 17 | 1 | 0 | 0 | 0 | 18 |
 | files | 20 | 0 | 0 | 0 | 0 | 20 |
-| date | 25 | 20 | 2 | 0 | 0 | 47 |
+| date | 27 | 20 | 2 | 0 | 0 | 49 |
 | date-input | 27 | 10 | 0 | 0 | 0 | 37 |
-| date-picker | 20 | 7 | 0 | 0 | 0 | 27 |
-| calendar | 39 | 12 | 1 | 0 | 0 | 52 |
+| date-picker | 24 | 7 | 0 | 0 | 0 | 31 |
+| calendar | 40 | 12 | 1 | 0 | 0 | 53 |
 | scroll-picker | 16 | 0 | 0 | 0 | 0 | 16 |
 | reset-disabled | 3 | 0 | 0 | 0 | 0 | 3 |
 | controlled-reset | 12 | 0 | 0 | 0 | 0 | 12 |

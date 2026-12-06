@@ -4,7 +4,7 @@ Upstream: `packages/core/test` at the pinned revision. Dart ports are in `packag
 
 ## Counts
 
-Total: 600 cases in 47 files. PORTED 492, COVERED 84, N/A 24, GAP 0, GAP-RENDERER 0.
+Total: 619 cases in 50 files. PORTED 505, COVERED 90, N/A 24, GAP 0, GAP-RENDERER 0.
 
 | File | PORTED | COVERED | N/A | GAP | GAP-RENDERER |
 |---|---|---|---|---|---|
@@ -16,7 +16,7 @@ Total: 600 cases in 47 files. PORTED 492, COVERED 84, N/A 24, GAP 0, GAP-RENDERE
 | tree | 25 | 9 | 1 | 0 | 0 |
 | tree-checked | 9 | 0 | 0 | 0 | 0 |
 | tree-collection | 8 | 0 | 2 | 0 | 0 |
-| tree-reorder | 14 | 1 | 1 | 0 | 0 |
+| tree-reorder | 18 | 2 | 1 | 0 | 0 |
 | waterfall | 11 | 0 | 1 | 0 | 0 |
 | timeline | 7 | 3 | 1 | 0 | 0 |
 | resizable | 40 | 0 | 1 | 0 | 0 |
@@ -38,7 +38,10 @@ Total: 600 cases in 47 files. PORTED 492, COVERED 84, N/A 24, GAP 0, GAP-RENDERE
 | toast-swipe | 5 | 0 | 0 | 0 | 0 |
 | drag-helpers | 9 | 2 | 0 | 0 | 0 |
 | drag-session | 17 | 10 | 0 | 0 | 0 |
-| reorder | 26 | 18 | 1 | 0 | 0 |
+| reorder | 27 | 20 | 1 | 0 | 0 |
+| auto-scroll | 3 | 2 | 0 | 0 | 0 |
+| resize-keys | 5 | 0 | 0 | 0 | 0 |
+| sortable-move-focus | 0 | 1 | 0 | 0 | 0 |
 | hold | 14 | 12 | 0 | 0 | 0 |
 | gesture/curves | 3 | 0 | 0 | 0 | 0 |
 | gesture/golden | 3 | 0 | 0 | 0 | 0 |
@@ -55,7 +58,7 @@ Total: 600 cases in 47 files. PORTED 492, COVERED 84, N/A 24, GAP 0, GAP-RENDERE
 | pointer-kind | 4 | 0 | 0 | 0 | 0 |
 | tap-target | 2 | 0 | 0 | 0 | 0 |
 | repeat | 14 | 7 | 0 | 0 | 0 |
-| **total** | **477** | **84** | **38** | **0** | **0** |
+| **total** | **505** | **90** | **24** | **0** | **0** |
 
 ## Lib changes (ui_sdk_core, owned files)
 
@@ -273,22 +276,27 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
-| 158 | subtreeEnd and placeOf read the outline | PORTED | test/upstream/tree-reorder_test.dart |
+| 158 | subtreeEnd and placeOf read the outline | PORTED | test/upstream/tree_reorder_test.dart |
 | 165 | depthRange keeps the row below with its parent | N/A | Upstream's `depthRange` helper is internal to its keyboard moves; Dart keeps the bound inside `_place`. The bounds are exercised by the ported Left/Right and "an item never takes another's children" cases. |
-| 184 | movedRows moves an item with its children, shifting their depths | PORTED | test/upstream/tree-reorder_test.dart |
-| 202 | Up and Down move an item and its children between rows, and Space drops it in one change | PORTED | test/upstream/tree-reorder_test.dart |
-| 237 | Left and Right take an item out a level and in one, as far as the rows around it allow | PORTED | test/upstream/tree-reorder_test.dart |
-| 254 | an item never takes another's children: above a deeper row it goes in as deep | PORTED | test/upstream/tree-reorder_test.dart |
-| 267 | moving through a deeper branch comes back out at the depth it aimed for | PORTED | test/upstream/tree-reorder_test.dart |
-| 288 | rows inside a collapsed item are skipped, and dropping in one goes after its children | PORTED | test/upstream/tree-reorder_test.dart |
-| 312 | maxDepth caps how deep an item goes | PORTED | test/upstream/tree-reorder_test.dart |
-| 321 | maxDepth counts the rows under an item too | PORTED | test/upstream/tree-reorder_test.dart |
-| 336 | move() commits at once and reports the new parent | PORTED | test/upstream/tree-reorder_test.dart |
+| 184 | movedRows moves an item with its children, shifting their depths | PORTED | test/upstream/tree_reorder_test.dart |
+| 202 | Up and Down move an item and its children between rows, and Space drops it in one change | PORTED | test/upstream/tree_reorder_test.dart |
+| 237 | keys a picked-up row swallows don't reach the page | PORTED | test/upstream/tree_reorder_test.dart; ui_sdk_jaspr/test/sortable_focus_browser_test.dart "keys a picked-up row swallows don't reach the page" |
+| 237 | Left and Right take an item out a level and in one, as far as the rows around it allow | PORTED | test/upstream/tree_reorder_test.dart |
+| 275 | focus moving to another row puts the picked-up row back | COVERED | ui_sdk_jaspr/test/sortable_focus_browser_test.dart "focus moving to another row puts the picked-up row back"; ui_sdk_flutter/test/sortable_focus_test.dart "focus moving to another row puts the picked-up row back" |
+| 254 | an item never takes another's children: above a deeper row it goes in as deep | PORTED | test/upstream/tree_reorder_test.dart |
+| 267 | moving through a deeper branch comes back out at the depth it aimed for | PORTED | test/upstream/tree_reorder_test.dart |
+| 288 | rows inside a collapsed item are skipped, and dropping in one goes after its children | PORTED | test/upstream/tree_reorder_test.dart |
+| 312 | maxDepth caps how deep an item goes | PORTED | test/upstream/tree_reorder_test.dart |
+| 321 | maxDepth counts the rows under an item too | PORTED | test/upstream/tree_reorder_test.dart |
+| 367 | a block as deep as maxDepth allows skips a slot where it would adopt the row below | PORTED | test/upstream/tree_reorder_test.dart |
+| 336 | move() commits at once and reports the new parent | PORTED | test/upstream/tree_reorder_test.dart |
 | 350 | a drag moves by the rows' middles and goes in a level for every indent sideways | COVERED | ui_sdk_jaspr/test/reorder_browser_test.dart "outline supports nesting a branch below a collapsed row (pointer=$usePointer)" (one indent sideways nests under the row above); ui_sdk_flutter/test/reorder_test.dart "a branch nests under the previous parent with its descendants (pointer=$pointer)" |
 | 376 | Escape during a drag puts the rows back | PORTED | ui_sdk_jaspr/test/reorder_gaps_browser_test.dart (SdkReorderTree) |
-| 396 | a row dropped where it was keeps the owner's rows | PORTED | test/upstream/tree-reorder_test.dart |
-| 411 | a moved row lands where the user put it, among the owner's rows | PORTED | test/upstream/tree-reorder_test.dart |
-| 444 | a row the owner deletes ends the move | PORTED | test/upstream/tree-reorder_test.dart |
+| 396 | a row dropped where it was keeps the owner's rows | PORTED | test/upstream/tree_reorder_test.dart |
+| 411 | a moved row lands where the user put it, among the owner's rows | PORTED | test/upstream/tree_reorder_test.dart |
+| 501 | a held row stays under its parent when the owner moves that parent | PORTED | test/upstream/tree_reorder_test.dart |
+| 537 | a held row keeps its place when the owner deletes the sibling before it | PORTED | test/upstream/tree_reorder_test.dart |
+| 444 | a row the owner deletes ends the move | PORTED | test/upstream/tree_reorder_test.dart |
 
 ### waterfall.test.ts
 
@@ -693,8 +701,11 @@ New in this pass: `cropImage` did not exist. Core `lib/src/image_crop.dart` adds
 | 280 | Escape puts the item back and changes nothing | PORTED | test/upstream/reorder_test.dart |
 | 298 | arrows move focus between items until one is picked up | PORTED | test/upstream/reorder_test.dart |
 | 306 | other keys are swallowed while an item is up, so focus stays on it | PORTED | test/upstream/reorder_test.dart |
+| 298 | focus moving to another control puts the item back, as Tab does | COVERED | ui_sdk_jaspr/test/sortable_focus_browser_test.dart "focus moving to another control puts the item back, as Tab does"; ui_sdk_flutter/test/sortable_focus_test.dart "focus moving to another control puts a keyboard move back, as Tab does" |
+| 321 | an item picked up from code after the app removed the one the keyboard held stays picked up when focus moves | COVERED | ui_sdk_jaspr/test/sortable_focus_browser_test.dart "an item picked up from code after the app removed the one the keyboard held stays picked up when focus moves"; ui_sdk_flutter/test/sortable_focus_test.dart "an item picked up from code keeps the move however focus moves" |
 | 316 | horizontal lists move with Left and Right, swapped right to left | PORTED | test/upstream/reorder_test.dart |
 | 330 | a disabled item can't be picked up, but others move past it | PORTED | test/upstream/reorder_test.dart |
+| 391 | an item enabled after it binds can be picked up | PORTED | test/upstream/reorder_test.dart |
 | 347 | a canceled change puts the item back | PORTED | test/upstream/reorder_test.dart |
 | 365 | a controlled list shows the dropped order until its new value arrives, without the old one between | PORTED | test/upstream/reorder_test.dart |
 | 391 | a controlled list whose parent keeps the old value shows it again | COVERED | ui_sdk_core/test/reorder_test.dart "controlled drops retain the draft until acknowledgment, veto or next task" (next task restores the owner's order) |
@@ -732,6 +743,32 @@ New in this pass: `cropImage` did not exist. Core `lib/src/image_crop.dart` adds
 | 1078 | an order the owner changes mid-move stays when the item drops where it was | PORTED | test/upstream/reorder_test.dart |
 | 1088 | an order the owner changes mid-move keeps the moved item where the user put it | PORTED | test/upstream/reorder_test.dart |
 | 1098 | a group the owner reverses mid-move stays where the user put it | COVERED | ui_sdk_core/test/reorder_test.dart "owner changes rebase a held block in the new source order" |
+
+### auto-scroll.test.ts
+
+| Line | Case | Class | Citation / reason |
+|---|---|---|---|
+| 40 | a drag held past the list's edge keeps scrolling it at full speed | PORTED | test/upstream/auto_scroll_test.dart |
+| 53 | a drag past the edge onto another target, or off to the side, leaves the list alone | COVERED | ui_sdk_jaspr/test/auto_scroll_browser_test.dart "a held drag uses sticky insets and ignores preview, siblings and side space"; ui_sdk_flutter/test/auto_scroll_test.dart "a held drag uses sticky insets, continues into blank space and stops over another target" |
+| 73 | a drag that never was over the list leaves it alone | COVERED | ui_sdk_jaspr/test/auto_scroll_browser_test.dart "a held drag uses sticky insets and ignores preview, siblings and side space" (a pointer past the edge after leaving the list doesn't scroll it); ui_sdk_flutter/test/auto_scroll_test.dart "a held drag uses sticky insets, continues into blank space and stops over another target" |
+| 82 | onScroll hears how far each scroller has gone since the drag began | PORTED | test/upstream/auto_scroll_test.dart |
+| 95 | an inset moves the edge past a sticky header | PORTED | test/upstream/auto_scroll_test.dart |
+
+### resize-keys.test.ts
+
+| Line | Case | Class | Citation / reason |
+|---|---|---|---|
+| 51 | Home and End take an edge handle's box to its smallest and largest | PORTED | test/upstream/resize_keys_test.dart |
+| 59 | Home and End keep the opposite edge in place for a north or west handle | PORTED | test/upstream/resize_keys_test.dart |
+| 67 | Page Up and Page Down move an edge handle by a large step | PORTED | test/upstream/resize_keys_test.dart |
+| 80 | End leaves the key alone with no largest size to reach | PORTED | test/upstream/resize_keys_test.dart |
+| 86 | a corner or the whole box takes none of these keys | PORTED | test/upstream/resize_keys_test.dart |
+
+### sortable-move-focus.test.ts
+
+| Line | Case | Class | Citation / reason |
+|---|---|---|---|
+| 44 | move() from a button inside a row keeps focus there (disabled after: %s) | COVERED | ui_sdk_jaspr/test/sortable_focus_browser_test.dart "move() from a button inside a row keeps focus there (disabled after: $disables)" (both expansions) |
 
 ### hold.test.ts
 

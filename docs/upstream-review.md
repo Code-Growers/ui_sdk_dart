@@ -75,3 +75,96 @@ The next comparison target is upstream main at `aba5a0ef85cc9eab6c55b237b4012e36
 | `e1009a7` | Jaspr disclosures measure the rendered children when closing and preserve the exit size through the animation. Chrome and Firefox verify adding a row before or after requesting the close in one update. Flutter’s size transition lays out the updated child and folds from its new height. |
 | `24a5262` | Date Picker reads localized numeric, compact and named-month dates, native digits and named era years. The parser checks Japanese era transition days and recognizes Hawaiian short month names. Jaspr submits the ISO value from a Japanese editor, and Flutter validates and saves German input. Against the upstream parser and formatter, 4,613 comparisons matched for October 16, 2026 across 659 locale and calendar combinations. Date Picker inherits the nearest HTML language in Jaspr and the ambient Flutter locale. Untouched text reformats on a Flutter locale change and an unfinished edit stays in the field. The selected-date and range trigger names use full dates. Calendar day cells and weekday headers use localized spoken names. Direct comparisons with the upstream formatter matched for 52,400 full dates and 170,300 day numbers and weekday names. |
 | `efc9b6b` | Private checkbox and toggle groups redact selected values and child labels. A replacement checks every member after authorization and refuses uniformly when any member is disabled. Browser tests change the ancestor privacy marker and native or ARIA disabled state during approval. |
+
+## Upstream main through f59feea
+
+This section covers the 102 commits from `aba5a0e` through `f59feea` (December 6, 2026). [Upstream comparison](https://github.com/vercel-labs/ui/compare/aba5a0ef85cc9eab6c55b237b4012e36c406a380...f59feeae7bce840df045dd9ea57f2fa475986001)
+
+### Covered in Dart
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `ff41230` | `PopupSide` and `DrawerSide` accept `inlineStart` and `inlineEnd`, which resolve like `start` and `end` in either direction. A Jaspr drawer writes `data-side="inline-start"`. |
+| `31b4371` | Jaspr exports `uiSdkLayerCss`, a stylesheet for the start of the page head that declares the `ui-sdk` layer and carries the hidden-part and mirrored-icon rules. Chrome verifies that application layers win and that a hidden part stays hidden when a class sets `display`. |
+| `29dd15f` | `CalendarWeekdayFormat.twoLetter` gives two-letter weekday headings, falls back to short names where two letters would repeat, and cuts between whole characters. |
+| `2433a83` | The carousel root state reports `canPrevious` and `canNext`. `CarouselController.subscribe` hears attachment, changes and detachment. |
+| `2276079` | `SliderThumbAlignment.edge` keeps thumbs inside the track in core, Jaspr and Flutter, without measuring, and maps presses onto the thumb's travel. |
+| `e5c01c9` | Select renders scroll up and down arrows in both renderers. The select primitive also exposes `scrollUpArrow` and `scrollDownArrow` parts with their direction, list id and open state. |
+| `0a109e9` | Drag auto-scroll keeps scrolling the last scroller past its edge, reports each scroller's scrolled distance and accepts an inset per scroller. |
+| `34f9f87` | A primitive runs its option sync once per update, so a sync that copies an option settles with a listener that writes state. |
+| `c58c9d0` | `TokenInputController.holdSubmit` lets an open trigger menu hold the editor's Ctrl or Cmd+Enter submit in both renderers. |
+| `ce1138f` | The Jaspr token editor places the caret at an editor position after a token and rebuilds its value after `compositionend`, so it has no anchor text to map. A Chromium input method is not driven from tests. |
+| `c01fbea` | Both renderers announce every token an edit inserts, compared by token id. |
+| `e33b011` | `TokenInputController.insert`, `replacePending` and a trigger menu's choice give a lone token a space after it unless whitespace follows, with the caret after the space. A raw `replace`, undo and `setValue` insert content as given. |
+| `e3570ae` | A clicked Jaspr disclosure trigger takes focus with `focusVisible: false`. |
+| `b8d3fbb` | A step naming a label shared by a tooltip and the component whose trigger it sits on (a Button, popover or menu trigger) goes to that component, and a closed tooltip there is left out of the Jaspr snapshot. Flutter supplies no trigger identity and is unchanged. |
+| `e34eb88` | Keys a picked-up Jaspr reorder, tree or transfer row swallows stop propagating to page shortcuts. A modified key keeps its browser default. |
+| `1c7a88f`, `71f0d11` | A tree move refuses a slot where `maxDepth` leaves no fitting depth, and a held row stays under its parent and after its sibling when the owner changes the rows. |
+| `4e2314f` | Jaspr keeps focus on the control that called `move()` inside an item, or on the item when that control becomes disabled, for reorder, tree and transfer. |
+| `2477665`, `a86570a` | A restored mixed parent checkbox leaves the group's value alone. Checking or unchecking all drops values outside the group and keeps disabled ones. |
+| `f06c87f` | Jaspr's modal touch guard reads the touched element through `composedPath` across shadow hosts. |
+| `6f2d219` | Agent snapshots list registered controls afresh on every call, so a page remounted in the same task appears. |
+| `fff7a4b` | Behind a Jaspr modal, quiet live regions and calendar headings (`data-slot="calendar-heading"`) become inert. |
+| `00917af` | Reorder reads an item's disabled state live, so an item enabled after it renders can be picked up. |
+| `0eb1aad` | `DrawerController.measureContent(size, follow:)` lets a Jaspr drawer follow its content's own size transition instead of sliding after it. Flutter content has no CSS transition to follow. |
+| `78c7463` | A Jaspr tree group removed during its exit starts closed when it returns. |
+| `7e9d0d3` | Edge resize handles take Home and End to the size limits and Page Up and Page Down by the large step. |
+| `9967c06` | A menu's agent name is its required label whether it opens from a trigger or a context area, open or closed. Dart does not take the name from the content's `aria-label`. |
+| `91532d5` | The toast region stays above other persistent layers in both renderers. Jaspr exports `bindPersistentLayer` and Flutter exports `PersistentOverlay` for application layers. |
+| `183f43b` | Menu, Command and Tree actions and `onSelect` report how the item was chosen, including an agent's press. |
+| `b09bde7` | Jaspr reads final focus after the owner's rebuild, so a close through `open` uses a final focus target set in the same change. |
+| `4e83354` | A step that sets a value the component already holds passes and says so. Any other action that changes nothing fails with the reason, with the current value when the component reports one. `PrimitiveDefinition.agentReads` lets an image cropper report its zoom. |
+| `48223f6` | A canceled opening reports the payload it puts back and restores it even when that report is canceled. |
+| `bbe59fb` | An exit waits only for the animations it starts. |
+| `59d2e3f` | Escape during a slider drag restores the starting value, commits nothing and consumes the release click. |
+| `7a980e3` | A modified Enter in a Command search goes to an eligible shortcut, else it runs the highlighted command. |
+| `0bb3e62` | Jaspr finds a dialog's parent through the component tree, so a nested popup stacks above its parent wherever a container renders either one. |
+| `8b5134c` | The Jaspr OTP editor is transparent from its first render, so the browser's selection color never shows. |
+| `297061b` | Checkbox and switch render as native buttons and write no tabindex. |
+| `11cb314` | With no panel open, the Jaspr navigation menu indicator sits on the current link and follows `aria-current` changes. |
+| `8b9d90a` | `FocusRecovery.bind` takes the holder when focus is already inside a part that binds again in the same update. |
+| `fbb120f` | A Jaspr field error that was showing stays quiet when the field mounts again. A changed error is still announced. |
+| `fc8889a` | Deleting the search in a Combobox popup editor keeps a single selection, through `ComboboxController.edit(searching:)`. |
+| `415dd0d` | The Jaspr navigation menu measures its viewport after the content and its parts build. |
+| `cd5be03` | `NumberInputController.endPress` commits a controlled step button press that steps and ends in one event. |
+| `aff9e54` | `positionPopup` flips a popup that grows past its room while open, and a popover re-places itself when its capped content changes. |
+| `e0a85be` | Escape closes a Jaspr trigger menu even when its editor prevents the key, then prevents the default. |
+| `2b8c107` | When a Jaspr Combobox or Autocomplete field blurs to nothing during a touch press on its list, the close waits for the press, so a tap chooses its item. Flutter has no such blur order. |
+| `e8f7407` | Trigger menu controllers take `onHighlight(value, index)`, and item states report `index` and `count` among the matches. |
+| `b4ac8b9` | A `method="dialog"` submit that a handler prevents leaves its dialog, popover or menu open. A submit a handler only stops still closes it. |
+| `3ba4614` | Keyboard-tracking popup parts write `--visual-viewport-width` and `--visual-viewport-top`. |
+| `8988c2b` | A drawer opened inside another marks `data-nested` and `data-nested-open`. Jaspr drawer content writes `--drawer-progress`, `--drawer-dim`, `--drawer-expand` and `--drawer-stack`, which follows a nested drawer's progress. |
+| `7a875ae`, `54a359d` | An empty date picker opens on `defaultMonth`, else today's month within its bounds. A held date outside the bounds or unavailable is invalid. |
+| `a5c05af` | A trigger menu with owner-supplied rows closes, or shows its empty row, once the owner reports idle with nothing matching. |
+| `3eb5865` | `TransferController` moves a group of items between lists by keyboard and pointer. Jaspr marks every group item and writes `data-drag-count` and `--drag-count` on the drag copy. |
+| `b78dc29` | A backdrop press that closes a menu or modal popover inside a dialog leaves the dialog open. |
+| `c1f1e6f` | In Jaspr and Flutter, a keyboard move is put back when focus leaves the item. An item picked up with `grab()` keeps its move. |
+| `ca6308f` | `CalendarController.previewFocused` previews a range to the focused day once the pointer leaves the days, in both renderers. |
+| `238ee8c` | A Combobox value icon shows before the list opens. |
+| `6dc4e60` | Autocomplete items always carry their label, so the first open filters by the field's text. |
+| `1f46b51` | `ListboxBehavior.highlight(key, pointer: true)` leaves the list's scroll alone, while keys and typing reveal the option. |
+| `ae79760` | Android back closes the top popover, menu (submenu first), Select, Combobox or Date Picker with the `back` reason in Jaspr through `PopupBack` and in Flutter through the route. A popup that isn't dismissible reports a `back` dismiss attempt. |
+| `10687c4` | A centered loop carousel with narrow slides opens on its first page. |
+| `cacf6a1` | Color picker key steps commit once, when the key comes up or focus leaves. |
+| `40a6e13` | A paused animation inside an exiting part does not hold the exit, including a toast's. |
+| `f7d6fed` | Load-more requests are keyed by query, so a new search asks for more again. |
+| `44839f9` | A tooltip or hover card disabled while open closes when the pointer leaves. |
+| `267ec0f` | Punctuation shortcuts held with Option or Shift match by physical key, including Flutter's key mapping. |
+| `7238bd2` | Closing Jaspr popover, tooltip and hover-card content is hidden before it leaves the top layer. |
+| `070b33b` | Enter and Space click the highlighted Jaspr menu item, so its click handlers run. |
+| `36ba488` | A Combobox shows the selected item's new label when its items rename it. |
+| `415ec0f` | The Jaspr `handleSelector` and Flutter `SdkReorderList` docs suggest Move up and Move down buttons beside a drag handle. |
+
+### Upstream-specific changes
+
+| Upstream | Scope |
+| --- | --- |
+| `a96bc5e` | TypeScript types shared by the options of single and multiple lists. Dart controllers take a `multiple` flag. |
+| `64223f1` | Optional parts loaded on demand to shrink adapter bundles. |
+| `0c21379` | A widened hit area around thin handles. Dart handles have none and never swallow the click. |
+| `e134daa`, `879f30e` | React and Solid rendering of controlled live values and text field handlers. |
+| `0ed57e9` | A jsdom without `getAnimations`. |
+| `7c8571c` | A placed `ComboboxList` in adapters. Dart renders exactly one list. |
+| `d445999`, `2fe525f` | A change and its revert. |
+| `8285d34`, `e7ce9eb`, `b965f27`, `9aeb961` | Package versions, documentation and docs tests. |
+| `d32b9a6`, `f112fbe`, `6e882cb`, `f59feea`, `c31e8e9`, `7f18680`, `8db9d46`, `ae454f2`, `7424bdd`, `cf1cbe3`, `d9110d7`, `f3c4647`, `87a6562`, `916dfba`, `90e3e98`, `301c02a` | Svelte, Vue and Angular adapters. |

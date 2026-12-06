@@ -97,6 +97,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 |---|---|---|
 | a resting sheet whose content shrinks stays on the edge it's attached to | PORTED | jaspr/sheet_gaps_browser_test 'a resting sheet whose content shrinks stays on the edge it's attached to' |
 | a resting sheet whose content grows still slides to its new size | PORTED | jaspr/sheet_gaps_browser_test 'a resting sheet whose content grows still slides to its new size' (fix in core `drawer.dart` `measureContent`: an open resting sheet that grows springs to its new size) |
+| a resting sheet that transitions its own size follows it without sliding | COVERED | jaspr/sheet_gaps_browser_test 'a resting sheet that transitions its own size follows it without sliding' |
 | a resting sheet whose snap point goes as its content shrinks settles on the one left | PORTED | jaspr/sheet_gaps_browser_test 'a resting sheet whose snap point goes as its content shrinks settles on the one left' (snap list changed through the primitive's options; `dialog_primitive.dart` now reports the landing with `DrawerSnapReason.resize`) |
 
 ## sheet-presentation-pending
@@ -255,6 +256,8 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 |---|---|---|
 | Enter in a command search with nothing highlighted submits no form | PORTED | jaspr/popup_gaps_browser_test 'Enter in a command search with nothing highlighted submits no form' |
 | a popover rendered inside a form, %s | PORTED | jaspr/na_a_gaps_browser_test (same name), both cases. lib: Jaspr `SdkPopover` prints a development warning (asserts on) when its content renders inside a form and holds a form |
+| a method dialog form %s (closes the dialog; whose submit is prevented leaves the dialog open) | COVERED | jaspr/popup_form_submit_browser_test 'a method dialog form $name' (both cases, plus the same in a popover) |
+| a method dialog form whose submit a handler stops still closes the dialog | COVERED | jaspr/popup_form_submit_browser_test 'a method dialog form whose submit a handler stops still closes the dialog' |
 
 ## popup-payload
 | Case | Class | Citation / reason |
@@ -265,6 +268,8 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | canceling a handover keeps the previous payload | PORTED | up/popup-payload |
 | a controller's new payload keeps the trigger that opened it | PORTED | up/popup-payload |
 | a canceled open puts the previous payload back | PORTED | up/popup-payload |
+| a canceled open puts the previous payload back when the app cancels hearing it | PORTED | up/popup-payload |
+| a canceled open reports the payload it puts back | PORTED | up/popup-payload |
 | (controlled kinds) a new payload replaces the shown one, with reason imperative and the same promise | PORTED | up/popup-payload |
 | canceling the new payload keeps the shown one | PORTED | up/popup-payload |
 | an open without a payload, or with the same one, changes nothing | PORTED | up/popup-payload |
@@ -312,11 +317,13 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | groups: a tooltip that opens while another is warm opens instantly | PORTED | up/tooltip |
 | groups: a disabled tooltip refuses hover and focus but obeys its controller | PORTED | up/tooltip (passes after the hover_popup.dart fix) |
 | hover intent: opens after the delay, and at once for 0 | PORTED | up/tooltip |
+| hover intent: a tooltip disabled while the pointer has it open closes once the pointer leaves | PORTED | up/tooltip 'hover intent' group (same name) |
 | leaving before the delay drops the open, and touch never counts | PORTED | jaspr/popups_verify_browser_test same name (a touch pointerenter never opens a tooltip); also up/tooltip 'leaving before the delay drops the open' |
 | the trigger carries open attributes and no popup ARIA, since it's a link | PORTED | jaspr/popups_verify_browser_test same name. Jaspr popover and hover-card triggers now write `data-open`/`data-closed` like upstream `openAttrs` (tooltip triggers still write none) |
 | hover card: the content exists only while open, unless kept mounted | PORTED | jaspr/popup_options_gaps_browser_test 'the content exists only while open, unless kept mounted' |
 | hover card: an open waiting for its delay never fires once the card has left the page | PORTED | up/tooltip |
 | hover card: a canceled change keeps the card closed | PORTED | up/tooltip |
+| hover card: a card disabled while the pointer has it open closes once the pointer leaves | PORTED | up/tooltip 'hover card' group (same name) |
 | payload changes (5 cases) | PORTED | up/tooltip |
 
 ## dismissal
@@ -424,6 +431,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | a shown popup's modal effects: $name follows modal from $from to $to while open | PORTED | jaspr/create_popup_gaps_browser_test '$name follows modal from $from to $to while open' (Dialog, Popover, Select; Jaspr `popover.dart`/`choice_popup.dart` fixes for the element swap. Deviations: native `showModal` moves focus from the body into the popup where upstream keeps it on the body; Combobox/Autocomplete not ported, since a modal Jaspr combobox renders its own input inside the dialog) |
 | a child shown outside its parent stays usable when the parent turns modal | PORTED | jaspr/create_popup_gaps_browser_test 'a child shown outside its parent stays usable when the parent turns modal, child modal: $modal' (both halves). A modal child goes `under:` its children in `DialogLayer`; a non-modal child rendered outside the dialog it opened from is shown as a top-layer popover kept live (`DialogLayer.showChild`), which switches the modal parent to the popover layer with sibling `inert` isolation |
 | a modal makes a carousel's slides inert, and leaves a status region live | PORTED | jaspr/create_popup_gaps_browser_test "a modal makes a carousel's slides inert, and leaves a status region live". Like upstream `applyInert`, page live regions (`aria-live` except carousel content, `status`, `alert`, `log`, `output`) outside popups stay live: their presence switches the modal to the popover layer, inerting siblings instead of using native `showModal` |
+| a modal makes a quiet output and a calendar's heading inert | COVERED | jaspr/create_popup_gaps_browser_test "a modal makes a quiet output and a calendar's heading inert" |
 
 ## anchoring
 | Case | Class | Citation / reason |
@@ -460,6 +468,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | Case | Class | Citation / reason |
 |---|---|---|
 | placement (12 cases) | PORTED | up/position (`placePopupDetails`) |
+| placement: inline-start and inline-end are start and end | PORTED | up/position |
 | arrow offset (2 cases) | PORTED | up/position |
 | untransformed box: a box scaled by something around it reports that scale | COVERED | jaspr/portal_browser_test 'placement removes popup transforms inside a scaled containing block' |
 | untransformed box (9 other cases) | PORTED | jaspr/popup_motion_gaps_browser_test 'position: untransformed box' (group; 8 tests covering the 9 upstream cases) |
@@ -495,6 +504,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | on iOS, a tap that doesn't move is left to the browser | PORTED | jaspr/sheet_gaps_browser_test 'on iOS, a tap that doesn't move is left to the browser' |
 | on iOS, a wobbling tap clicks once with two modals open | PORTED | jaspr/sheet_gaps_browser_test 'on iOS, a wobbling tap clicks once with two modals open' |
 | on iOS, a wobbling tap on an icon in a modal's button still clicks | PORTED | jaspr/sheet_gaps_browser_test 'on iOS, a wobbling tap on an icon in a modal's button still clicks' |
+| on iOS, a modal in a shadow root scrolls by touch and its wobbling taps click | COVERED | jaspr/modal_touch_browser_test 'a modal in a shadow root scrolls by touch and its wobbling taps click' |
 
 ## safe-area
 | Case | Class | Citation / reason |
@@ -517,18 +527,30 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | a submenu trigger disabled while the pointer rests on it doesn't open the submenu | PORTED | up/disabled_during_delay: the hover timer's `enter` takes only enabled entries |
 | a navigation menu trigger disabled while the pointer rests on it doesn't open its panel | PORTED | up/disabled_during_delay: `NavigationMenuController.replaceItems`, and the delayed open checks the item |
 
+## layer-css
+| Case | Class | Citation / reason |
+|---|---|---|
+| layer.css declares the layer before any rule | COVERED | jaspr/layer_css_test (same name); jaspr/layer_css_browser_test 'app layers win over ui-sdk and hidden parts stay hidden' |
+| layer.css holds the rules ui-sdk adds before markup hydrates | COVERED | jaspr/layer_css_test (same name); jaspr/layer_css_browser_test 'app layers win over ui-sdk and hidden parts stay hidden' |
+
+## toast-above-persistent
+| Case | Class | Citation / reason |
+|---|---|---|
+| the toast region stays above a persistent window shown after it | COVERED | jaspr/toast_above_persistent_browser_test (same name); flutter/toast_test 'the toast region stays above a persistent layer attached after it' |
+| the toast region stays above a persistent window bound, then shown | COVERED | jaspr/toast_above_persistent_browser_test (same name); flutter/toast_test 'the toast region stays above a persistent layer attached after it' |
+
 ## Summary
 
 Counts are table rows. Some rows group several upstream cases (test.each expansions, or the 20 popup-presets / 9 untransformed-box cases).
 
 | Classification | Rows |
 |---|---|
-| PORTED | 238 |
-| COVERED | 49 |
+| PORTED | 243 |
+| COVERED | 58 |
 | N/A | 25 |
 | GAP-RENDERER | 0 |
 | GAP | 0 |
-| **Total** | **312** |
+| **Total** | **321** |
 
 Test status: every port in `packages/ui_sdk_core/test/upstream/` for this group passes. Full `dart test` in ui_sdk_core passes (1922 passed, 21 skipped; skips include this group's GAP cases). `dart analyze` in ui_sdk_core shows one warning, in `image_cropper.dart`, which belongs to another group. `dart analyze` in ui_sdk_jaspr is clean. `flutter test` in ui_sdk_flutter had one failure, `button_test.dart` 'a scoped agent awaits button actions and cannot press a pending button'. Run on its own, it times out after 10 minutes. It uses no dialog, popover, drawer or tooltip, and none of this group's changes touch buttons or agents. Other groups are editing lib files in parallel, so it is probably theirs, but that is not confirmed.
 

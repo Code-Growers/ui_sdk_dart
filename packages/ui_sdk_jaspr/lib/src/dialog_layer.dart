@@ -318,11 +318,16 @@ class DialogLayer {
     }
   }
 
-  // A carousel's slides are live, but they are page content, so they go
-  // inert with the page. The SDK's own announcer stays live on its own.
+  // A carousel's slides and a calendar's heading are live, but they are page
+  // content, so they go inert with the page. So does a region set to off,
+  // whatever its role. The SDK's own announcer stays live on its own.
   static const _liveSelector =
-      '[aria-live]:not([aria-live="off"]):not([data-slot="carousel-content"]),'
-      '[role="status"],[role="alert"],[role="log"],output';
+      '[aria-live]:not([data-slot="carousel-content"])'
+      ':not([data-slot="calendar-heading"]):not([aria-live="off"]),'
+      '[role="status"]:not([aria-live="off"]),'
+      '[role="alert"]:not([aria-live="off"]),'
+      '[role="log"]:not([aria-live="off"]),'
+      'output:not([aria-live="off"])';
 
   /// Page live regions outside the layers and popups, which a modal leaves
   /// live.

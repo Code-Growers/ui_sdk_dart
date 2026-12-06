@@ -95,6 +95,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
   DragPreview? preview;
   M? heard;
   String announcement = '';
+  final focusWatch = SortableFocusWatch();
 
   Rect? bounds(String key) => sortableBounds(rows[key]?.boundary);
 
@@ -117,6 +118,8 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
 
   void changed() {
     if (disposing) return;
+    if (focusWatch.key != null && c.draft?.key != focusWatch.key)
+      focusWatch.stop();
     if (started && c.draft?.key != pressed) clearDrag();
     final event = c.message;
     if (event != null && !identical(event, heard)) {
@@ -139,6 +142,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
     super.didUpdateWidget(old);
     if (old.controller != c) {
       old.controller.removeListener(changed);
+      focusWatch.stop();
       clearDrag();
       old.controller.cancel();
       heard = c.message;
@@ -151,6 +155,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
   void dispose() {
     disposing = true;
     c.removeListener(changed);
+    focusWatch.stop();
     clearDrag();
     c.cancel();
     super.dispose();
@@ -171,11 +176,15 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
         ? reorderGridColumns(boxes())
         : 1;
     final input = activationInput(event);
+    final held = c.draft != null;
     if (withChangeSource(
       ChangeSource.keyboard,
       () => c.handleKey(key, name, rtl: rtl, columns: columns, input: input),
-    ))
+    )) {
+      if (c.draft case final draft? when !held && !draft.pointer)
+        watchFocus(draft.key);
       return KeyEventResult.handled;
+    }
     if (!input.alt && !input.control && !input.meta) {
       final next = c.focusTarget(key, name, rtl: rtl, columns: columns);
       final target = rows[next]?.focus.currentContext;
@@ -185,6 +194,16 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
       }
     }
     return KeyEventResult.ignored;
+  }
+
+  /// A keyboard move goes back when focus lands outside its item.
+  void watchFocus(String key) {
+    final item = rows[key];
+    if (item == null) return;
+    focusWatch.watch(key, item.boundary, () {
+      final draft = c.draft;
+      if (draft?.key == key && !draft!.pointer) c.cancel();
+    });
   }
 
   bool start(String key, PointerDownEvent event) {

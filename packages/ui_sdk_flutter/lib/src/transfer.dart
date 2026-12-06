@@ -57,6 +57,7 @@ class _TransferState extends State<SdkTransferBoard> {
   DragPreview? preview;
   TransferMessage? heard;
   String announcement = '';
+  final focusWatch = SortableFocusWatch();
 
   CanvasRect? box(GlobalKey? key) {
     final r = sortableBounds(key);
@@ -74,6 +75,8 @@ class _TransferState extends State<SdkTransferBoard> {
 
   void changed() {
     if (disposing) return;
+    if (focusWatch.key != null && c.draft?.key != focusWatch.key)
+      focusWatch.stop();
     if (started && c.draft?.key != pressed) clearDrag();
     final event = c.message;
     if (event != null && !identical(event, heard)) {
@@ -93,6 +96,7 @@ class _TransferState extends State<SdkTransferBoard> {
     super.didUpdateWidget(old);
     if (old.controller != c) {
       old.controller.removeListener(changed);
+      focusWatch.stop();
       clearDrag();
       old.controller.cancel();
       heard = c.message;
@@ -105,6 +109,7 @@ class _TransferState extends State<SdkTransferBoard> {
   void dispose() {
     disposing = true;
     c.removeListener(changed);
+    focusWatch.stop();
     clearDrag();
     c.cancel();
     super.dispose();
@@ -122,12 +127,26 @@ class _TransferState extends State<SdkTransferBoard> {
     final name = sortableKey(event);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final input = activationInput(event);
+    final held = c.draft != null;
     if (withChangeSource(
       ChangeSource.keyboard,
       () => c.handleKey(key, name, rtl: rtl, input: input),
-    ))
+    )) {
+      if (c.draft case final draft? when !held && !draft.pointer)
+        watchFocus(draft.key);
       return KeyEventResult.handled;
+    }
     return KeyEventResult.ignored;
+  }
+
+  /// A keyboard move goes back when focus lands outside its item.
+  void watchFocus(String key) {
+    final item = rows[key];
+    if (item == null) return;
+    focusWatch.watch(key, item.boundary, () {
+      final draft = c.draft;
+      if (draft?.key == key && !draft!.pointer) c.cancel();
+    });
   }
 
   bool start(String key, PointerDownEvent event) {

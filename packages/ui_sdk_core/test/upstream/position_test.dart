@@ -64,6 +64,34 @@ void main() {
       expect(r.x, 580 - 200);
     });
 
+    test('inline-start and inline-end are start and end', () {
+      const anchor = (x: 500.0, y: 100.0, width: 80.0, height: 30.0);
+      for (final rtl in [false, true]) {
+        expect(
+          place(anchor, side: PopupSide.inlineStart, rtl: rtl),
+          place(anchor, side: PopupSide.start, rtl: rtl),
+        );
+        expect(
+          place(anchor, side: PopupSide.inlineEnd, rtl: rtl),
+          place(anchor, side: PopupSide.end, rtl: rtl),
+        );
+      }
+      expect(place(anchor, side: PopupSide.inlineStart).side, PopupSide.left);
+      expect(
+        place(anchor, side: PopupSide.inlineStart, rtl: true).side,
+        PopupSide.right,
+      );
+      // A drawer takes the same logical values.
+      DrawerSide edge(DrawerSide side, bool rtl) =>
+          DrawerController(side: side).physical(rtl);
+      expect(edge(DrawerSide.inlineStart, false), DrawerSide.left);
+      expect(edge(DrawerSide.inlineStart, true), DrawerSide.right);
+      expect(edge(DrawerSide.inlineEnd, false), DrawerSide.right);
+      expect(edge(DrawerSide.inlineEnd, true), DrawerSide.left);
+      expect(DrawerSide.inlineStart.attribute, 'inline-start');
+      expect(DrawerSide.inlineEnd.isLogical, isTrue);
+    });
+
     test('reports the space left below for sizing', () {
       final r = place((x: 100, y: 100, width: 80, height: 30));
       expect(r.availableHeight, 800 - 8 - 134);
@@ -92,19 +120,31 @@ void main() {
     });
 
     test('keeps an alignOffset that takes it past the anchor when it fits', () {
-      final r = place((x: 100, y: 100, width: 80, height: 30), alignOffset: 200);
+      final r = place((
+        x: 100,
+        y: 100,
+        width: 80,
+        height: 30,
+      ), alignOffset: 200);
       expect(r.x, 300);
     });
 
     test('keeps to the part of the page a pinch zoom shows', () {
       const zoomed = (x: 640.0, y: 200.0, width: 640.0, height: 400.0);
-      final r = place((x: 1100, y: 300, width: 80, height: 30), viewport: zoomed);
+      final r = place((
+        x: 1100,
+        y: 300,
+        width: 80,
+        height: 30,
+      ), viewport: zoomed);
       expect((r.x, r.side), (640 + 640 - 200 - 8, PopupSide.bottom));
       expect(r.availableHeight, 200 + 400 - 8 - 334);
-      final flipped = place(
-        (x: 1100, y: 500, width: 80, height: 30),
-        viewport: zoomed,
-      );
+      final flipped = place((
+        x: 1100,
+        y: 500,
+        width: 80,
+        height: 30,
+      ), viewport: zoomed);
       expect((flipped.y, flipped.side), (500 - 4 - 300, PopupSide.top));
     });
   });
@@ -122,13 +162,25 @@ void main() {
     ).center;
 
     test("is where the anchor's center falls along the edge facing it", () {
-      expect(offset((x: 150, y: 150, width: 40, height: 20), PopupSide.bottom), 70);
-      expect(offset((x: 20, y: 220, width: 40, height: 20), PopupSide.right), 30);
+      expect(
+        offset((x: 150, y: 150, width: 40, height: 20), PopupSide.bottom),
+        70,
+      );
+      expect(
+        offset((x: 20, y: 220, width: 40, height: 20), PopupSide.right),
+        30,
+      );
     });
 
     test('stays arrowPadding away from the corners', () {
-      expect(offset((x: 0, y: 150, width: 20, height: 20), PopupSide.bottom), 6);
-      expect(offset((x: 400, y: 150, width: 20, height: 20), PopupSide.top), 194);
+      expect(
+        offset((x: 0, y: 150, width: 20, height: 20), PopupSide.bottom),
+        6,
+      );
+      expect(
+        offset((x: 400, y: 150, width: 20, height: 20), PopupSide.top),
+        194,
+      );
     });
   });
 }

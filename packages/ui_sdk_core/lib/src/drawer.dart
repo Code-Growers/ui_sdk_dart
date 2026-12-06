@@ -7,7 +7,30 @@ import 'pointer_velocity.dart';
 import 'dialog.dart';
 import 'observation.dart';
 
-enum DrawerSide { top, bottom, left, right, start, end }
+/// The edge a drawer comes from. [start] and [end] follow the writing
+/// direction; [inlineStart] and [inlineEnd] are the same edges, as CSS logical
+/// values name them.
+enum DrawerSide {
+  top,
+  bottom,
+  left,
+  right,
+  start,
+  end,
+  inlineStart,
+  inlineEnd;
+
+  /// Whether this edge follows the writing direction.
+  bool get isLogical =>
+      this == start || this == end || this == inlineStart || this == inlineEnd;
+
+  /// The side as written in markup, such as `inline-start`.
+  String get attribute => switch (this) {
+    inlineStart => 'inline-start',
+    inlineEnd => 'inline-end',
+    _ => name,
+  };
+}
 
 /// How a web drawer follows the pointer: by its own drag physics or by
 /// native scroll snapping. Auto picks scroll snapping on touch devices.
@@ -209,8 +232,10 @@ class DrawerController<P, R> extends DialogController<P, R> {
   bool get dragging => _drag != null || _scrollExtent != null;
   bool get vertical => side == DrawerSide.top || side == DrawerSide.bottom;
   DrawerSide physical(bool rtl) => switch (side) {
-    DrawerSide.start => rtl ? DrawerSide.right : DrawerSide.left,
-    DrawerSide.end => rtl ? DrawerSide.left : DrawerSide.right,
+    DrawerSide.start ||
+    DrawerSide.inlineStart => rtl ? DrawerSide.right : DrawerSide.left,
+    DrawerSide.end ||
+    DrawerSide.inlineEnd => rtl ? DrawerSide.left : DrawerSide.right,
     _ => side,
   };
   List<DrawerSnap> get ordered =>

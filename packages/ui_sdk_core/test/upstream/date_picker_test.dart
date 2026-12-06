@@ -432,4 +432,63 @@ void main() {
       },
     );
   }
+
+  // Upstream's form validity is the controller's `validDraft`, which the
+  // renderers hand the form.
+  test("a date it holds that people can't pick is invalid and blocks its "
+      'form', () {
+    for (final (min, max, unavailable) in [
+      (d('2026-10-20'), null, null),
+      (null, d('2026-10-10'), null),
+      (null, null, (DateTime day) => day == d('2026-10-16')),
+    ]) {
+      final picker = mount(name: 'due', defaultValue: [d('2026-10-16')])
+        ..updateOptions(
+          SdkDatePickerOptions.declarative(
+            id: 'd',
+            today: _today,
+            name: 'due',
+            defaultValue: [d('2026-10-16')],
+            min: min,
+            max: max,
+            unavailable: unavailable,
+          ),
+        );
+      expect(picker.context.state, ['2026-10-16']);
+      expect(picker.input().invalid, isTrue);
+      expect(picker.parts.root.resolve(null).invalid, isTrue);
+      expect(picker.c.validDraft, isFalse);
+    }
+
+    final picker = mount(name: 'due', defaultValue: [d('2026-10-16')]);
+    expect(picker.c.validDraft, isTrue);
+    expect(picker.input().invalid, isFalse);
+    picker.updateOptions(
+      SdkDatePickerOptions.declarative(
+        id: 'd',
+        today: _today,
+        name: 'due',
+        min: d('2026-10-20'),
+      ),
+    );
+    expect(picker.input().invalid, isTrue);
+    expect(picker.c.validDraft, isFalse);
+    picker.type('10/21/2026');
+    expect(picker.input().invalid, isFalse);
+    expect(picker.c.validDraft, isTrue);
+  });
+
+  test("a range marks the end it holds that people can't pick", () {
+    final picker = mount(
+      range: true,
+      defaultValue: [d('2026-10-14'), d('2026-10-20')],
+      max: d('2026-10-18'),
+      defaultOpen: true,
+    );
+    expect(picker.input().invalid, isFalse);
+    expect(picker.input(true).invalid, isTrue);
+    expect(picker.c.validDraft, isFalse);
+    expect(picker.day('2026-10-12').press(), isTrue);
+    expect(picker.c.validDraft, isFalse);
+  });
 }

@@ -813,6 +813,8 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a disabled fieldset disables it | PORTED | test/upstream/date-picker_test.dart |
 | a field a framework rendered before its root read the page's language keeps its date | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart |
 | with nothing selected, an open after $bound moves shows today's month within the bounds (2 cases) | PORTED | test/upstream/date_picker_test.dart, after a fix in date_picker.dart and date_picker_primitive.dart (an empty open went back to the month a rebuilt picker was browsing, not `defaultMonth` or today's month within the new bounds) |
+| a date it holds that people can't pick is invalid and blocks its form | PORTED | test/upstream/date_picker_test.dart, after a fix in date_picker.dart (`invalid(index)` only reported rejected text; `validDraft` already blocked the form); Jaspr date_gaps_browser_test 'a date it holds $name is invalid and blocks its form' |
+| a range marks the end it holds that people can't pick | PORTED | test/upstream/date_picker_test.dart |
 
 ### calendar
 

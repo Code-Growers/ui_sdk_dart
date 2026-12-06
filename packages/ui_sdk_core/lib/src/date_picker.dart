@@ -169,7 +169,21 @@ class DatePickerController with ControllerNotifications {
       : '$label, ${value.map(textFormat.formatLong).join(' to ')}';
 
   String text(int index) => _texts[index];
-  bool invalid(int index) => _errors[index];
+
+  /// Whether field [index] holds text that isn't a date it can pick, after
+  /// Enter or blur, or the date the value holds there can't be picked, like
+  /// one outside `min` and `max` or unavailable.
+  bool invalid(int index) => _errors[index] || _heldBlocked(index);
+
+  // The date the value holds for a field, which a form submits, even while a
+  // new range waits for its end.
+  bool _heldBlocked(int index) {
+    final held = value;
+    if (index >= held.length || fields == 1 && index > 0) return false;
+    final day = held[index];
+    return !calendar.inBounds(day) || calendar.unavailable?.call(day) == true;
+  }
+
   DateTime? _fieldDate(int index) {
     if (calendar.anchor case final anchor?) return index == 0 ? anchor : null;
     return index < value.length ? value[index] : null;

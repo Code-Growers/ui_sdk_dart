@@ -8,20 +8,20 @@ Classes: COVERED (existing Dart test, cited), PORTED (new passing test in packag
 
 ## Counts
 
-Total cases: 853
+Total cases: 886
 
 | Class | Count |
 | --- | --- |
-| COVERED | 198 |
-| PORTED | 486 |
-| N/A | 169 |
+| COVERED | 203 |
+| PORTED | 511 |
+| N/A | 172 |
 | GAP | 0 |
 | GAP-RENDERER | 0 |
 
 | Upstream file | Cases | COVERED | PORTED | N/A | GAP | GAP-RENDERER |
 | --- | --- | --- | --- | --- | --- | --- |
-| agent | 220 | 46 | 151 | 23 | 0 | 0 |
-| agent-changed-nothing | 11 | 3 | 7 | 1 | 0 | 0 |
+| agent | 222 | 46 | 153 | 23 | 0 | 0 |
+| agent-changed-nothing | 13 | 3 | 9 | 1 | 0 | 0 |
 | agent-command-run | 2 | 1 | 1 | 0 | 0 | 0 |
 | agent-field-errors | 1 | 0 | 1 | 0 | 0 | 0 |
 | agent-file-input | 3 | 0 | 3 | 0 | 0 | 0 |
@@ -36,8 +36,14 @@ Total cases: 853
 | agent-sweep | 1 | 1 | 0 | 0 | 0 | 0 |
 | agent-toggle-value | 2 | 0 | 2 | 0 | 0 | 0 |
 | agent-trigger-order | 1 | 1 | 0 | 0 | 0 | 0 |
+| agent-list-args | 3 | 3 | 0 | 0 | 0 | 0 |
+| agent-one-item-label | 2 | 2 | 0 | 0 | 0 | 0 |
+| agent-secret-groups | 6 | 0 | 6 | 0 | 0 | 0 |
+| agent-section-landmarks | 6 | 0 | 6 | 0 | 0 | 0 |
+| agent-tree-item-names | 5 | 0 | 3 | 2 | 0 | 0 |
+| agent-waterfall-spans | 2 | 0 | 2 | 0 | 0 | 0 |
 | observe | 16 | 9 | 7 | 0 | 0 | 0 |
-| accessible-name | 13 | 2 | 10 | 1 | 0 | 0 |
+| accessible-name | 15 | 2 | 12 | 1 | 0 | 0 |
 | name-check-hidden | 2 | 0 | 2 | 0 | 0 | 0 |
 | slot-role-messages | 1 | 0 | 0 | 1 | 0 | 0 |
 | slot-roles | 10 | 1 | 9 | 0 | 0 | 0 |
@@ -56,7 +62,7 @@ Total cases: 853
 | storage-script | 7 | 0 | 7 | 0 | 0 | 0 |
 | storage-server | 3 | 0 | 3 | 0 | 0 | 0 |
 | server-kept-work | 5 | 1 | 0 | 4 | 0 | 0 |
-| server-references | 7 | 1 | 5 | 1 | 0 | 0 |
+| server-references | 10 | 1 | 7 | 2 | 0 | 0 |
 | server-references-everywhere | 2 | 0 | 2 | 0 | 0 | 0 |
 | debug-production | 1 | 0 | 1 | 0 | 0 | 0 |
 | dev | 11 | 0 | 10 | 1 | 0 | 0 |
@@ -113,6 +119,7 @@ Total cases: 853
 
 - Look behind closed places (`observation.dart`, agent 1635, 4617-5776): a holder registers its closed places with `attach(places:)`, an `AgentPlaces` (`action`, `closed` `AgentPlace`s with value, label, swaps, paged and confirm, `read`, `open`, `restore`; factories `choices`, `disclosure`, `pages`). Tabs, accordion, collapsible and pagination primitives supply them through the new `PrimitiveDefinition.agentPlaces`, and the `TabsController`/`AccordionController` views through `ValueObservationBinding.bind(places:)`. A step whose component isn't on the page opens each place in turn (sections before tabs and pages, asking `allow` with the place's step, skipping confirm-marked places and disabled tabs, at most 24 looks), puts it back, and enters the one way that holds it; two ways are refused with the places listed. `act(cancel:)` stops looking. `AgentResult` gained `appeared` and `gone`, and failed steps now carry upstream's messages (`No component ... Its labels`, `No item ... Its items`, `Needs a person`, "Behind what is closed"). `snapshot()` ends with a `closed` entry, and the new `queryClosed` reads what closed places hold (three rows per place in a full listing, with a `more` entry). `ObservationRegistry` gained `settle` and `placePatience`.
 - Smaller registry changes that came with it: a ref no label has can name a kind ("accordion"); "Email > Name" matches when every word of the place is in the control's sections, not only the exact qualified label; a step that names a tab or section with no value, or a press with its label, selects or opens it; `AgentItem.confirm` (tabs read a tab part's `confirm` property) marks an item a person must approve; `ObservationPlacement.surroundingRowKey` and `attach(resolveRowKey:)` identify a row.
+- Cases added at revision f59feeae (`observation.dart`, `accordion.dart`, `toggle_group.dart`, `check_control.dart`, `tree.dart`, `waterfall.dart`; Jaspr `observation_names.dart`, `testing/aria.dart`, `tree.dart`; Flutter `tree.dart`): `attach(explainRefusal:)` and `ValueObservationBinding.bind(explainRefusal:)` take an `AgentRefusalReason`, through which toggle and checkbox groups say "keeps one toggle pressed" and "\"<label>\" in <name> is disabled now", and trees and waterfalls say a setExpanded item "has none" (children); a secret group with a disabled item says it "has a disabled item, so its value can't be replaced"; a step the app cancels says "changed nothing: it is still ..."; an accordion's open or close of a section already there passes; setExpanded names an item no tree has; a slider, number input or rating refuses an object, flag, list or non-finite number with "takes a number"; Jaspr names read an element's own hidden styles only once it has child elements.
 
 Tried and reverted: serializing `ObservationRegistry.act` (see agent line 1727 in the agent table).
 
@@ -215,6 +222,7 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 1831 | a component inside aria-hidden isn't on the page | PORTED | ui_sdk_jaspr/test/agent_gaps_browser_test.dart :: a component inside aria-hidden isn't on the page |
 | 1846 | a reading, like a progress bar's value, is in the snapshot | PORTED | ui_sdk_core/test/upstream/agent_part5_test.dart :: agent a reading, like a progress bar's value, is in the snapshot (a reading is attached with state and no actions) |
 | 1860 | a step without a ref or an action fails with a message the model can act on | PORTED | ui_sdk_core/test/upstream/infra_na_test.dart :: a step without a ref or an action fails with a message the model can act on (an empty ref/action String; lib: observation.dart validates before any step) |
+| 1862 | expect checks a %s's reading, the value the snapshot shows | PORTED | ui_sdk_core/test/upstream/agent_part5_test.dart :: agent readings and numbers expect checks a $kind's reading, the value the snapshot shows (progress and meter readings attached with state and no actions) |
 | 1879 | a call that isn't { steps } fails before anything runs, and says what act takes | N/A | Dart act takes Iterable<AgentStep>; a call that isn't a list of steps is a compile error, so there's no call shape to check at run time |
 | 1912 | a step with a key it doesn't take, or args that aren't a list, fails before any step runs | N/A | AgentStep has only ref, action and a List arguments; an extra key or non-list args can't be written in Dart |
 | 1977 | a number past a slider's range is refused, not clamped, and one off its steps fails the step | COVERED | ui_sdk_core/test/slider_primitive_test.dart :: a controlled vertical slider waits for its owner and agents set it (range refusal); partial |
@@ -223,6 +231,7 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 2051 | a private field a callback keeps as it is passes a right guess and a wrong one alike | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a private field a callback keeps as it is passes a right guess and a wrong one alike |
 | 2075 | a number field with only a max says so | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a number field with only a max says so |
 | 2092 | a number is text to a field that holds text | PORTED | ui_sdk_core/test/upstream/infra_na_test.dart :: a number is text to a field that holds text (lib: observation.dart turns a number into text for a string-valued component) |
+| 2099 | a single slider refuses %j and changes nothing | PORTED | ui_sdk_core/test/upstream/agent_part5_test.dart :: agent readings and numbers a single slider refuses $value and changes nothing (lib: observation.dart refuses an object, flag, list or non-finite number for one number with "setValue on <name> takes a number.") |
 | 2105 | a file input takes no text, so a set fails and its value stays as it was | PORTED | ui_sdk_core/test/upstream/agent_part1_test.dart :: agent a file input takes no text, so a set fails and its value stays as it was |
 | 2130 | a number is text to a list of text with nothing chosen, and a number to a list of numbers | PORTED | ui_sdk_core/test/upstream/infra_na_test.dart :: a number is text to a list of text with nothing chosen, and a number to a list of numbers (first half; numeric item values don't exist in Dart) |
 | 2157 | the bridge carries its tools, for an agent that finds it on the page | N/A | agent.tools is the JS window bridge's tool list for page-discovered WebMCP agents; Dart exposes ObservationRegistry methods, no tool descriptors |
@@ -380,6 +389,8 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 140 | an increment the app turns down and makes itself a moment later passes | PORTED | ui_sdk_core/test/upstream/agent_small_files_test.dart :: agent-changed-nothing an increment the app turns down and makes itself a moment later passes (the app's later write runs under `withChangeSource(programmatic)`, since a Dart zone carries the agent source into timers) |
 | 161 | an increment at the max fails and says what the field holds | PORTED | ui_sdk_core/test/upstream/agent_small_files_test.dart :: agent-changed-nothing an increment at the max fails and says what the field holds |
 | 177 | a private field's increment at the max says nothing | N/A | Dart's registry gives a secret field no value-changing actions (ObservedControl._methods keeps only setVisible/setOpen/open/close), so a private increment can't run and there's no result to redact |
+| 207 | an open the app cancels fails and says what the accordion holds | PORTED | ui_sdk_core/test/upstream/agent_small_files_test.dart :: agent-changed-nothing an open the app cancels fails and says what the accordion holds (lib: observation.dart says "changed nothing: it is still ..." for a step the app canceled) |
+| 218 | an open of a section that is open already passes | PORTED | ui_sdk_core/test/upstream/agent_small_files_test.dart :: agent-changed-nothing an open of a section that is open already passes (lib: accordion.dart open/close of a section already there returns true) |
 | 226 | a set to the value a field already holds passes and says so | PORTED | ui_sdk_core/test/upstream/agent_small_files_test.dart :: agent-changed-nothing a set to the value a field already holds passes and says so |
 | 237 | a zoom to the level a cropper already shows passes and says so | PORTED | ui_sdk_core/test/upstream/agent_small_files_test.dart :: agent-changed-nothing a zoom to the level a cropper already shows passes and says so (the cropper reads its zoom through `PrimitiveDefinition.agentReads`; also ui_sdk_core/test/image_cropper_test.dart :: an agent zoom to the level the cropper shows says so for the controller binding) |
 | 260 | an app's own action that answers false and changes nothing fails | PORTED | ui_sdk_core/test/upstream/agent_small_files_test.dart :: agent-changed-nothing an app's own action that answers false and changes nothing fails |
@@ -521,6 +532,60 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | --- | --- | --- | --- |
 | 13 | a closed popup lists its triggers in page order, whatever order they bind in | COVERED | ui_sdk_jaspr/test/popup_agent_browser_test.dart :: agent opener checks all attached dialog and popover triggers (page order partial) |
 
+## agent-list-args
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 33 | a set of a list refuses %j and changes nothing | COVERED | ui_sdk_core/test/tree_test.dart :: agent Tree list actions take one key and validate before writing (true, 3, a map and a mixed list are refused before any callback; the "takes a list, not ..." wording: partial) |
+| 48 | a set of a list takes one value as a list of one | COVERED | ui_sdk_core/test/tree_test.dart :: agent Tree list actions take one key and validate before writing (setChecked 'readme' checks it) |
+| 57 | a set of a list whose option reads text still takes the text | COVERED | ui_sdk_core/test/resizable_test.dart :: agent layouts and panel actions respect disabled handles (setLayout '40, 28, 32' takes the comma-separated text as the layout) |
+
+## agent-one-item-label
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 16 | a tree that shows one item is named by its own label | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: composites follow names on their own roots, including with one item (a one-item SdkTree is found within its root's name and renamed with its aria-label) |
+| 32 | an accordion with one section is named by its own label | COVERED | ui_sdk_jaspr/test/observation_browser_test.dart :: composites follow names on their own roots, including with one item (a one-section SdkAccordion is named by its root) |
+
+## agent-secret-groups
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 82 | an empty replacement never names a held disabled selection | PORTED | ui_sdk_jaspr/test/agent_secret_groups_browser_test.dart :: $kind group an empty replacement never names a held disabled selection (checkbox, toggle and single toggle groups) |
+| 93 | a secret replacement rechecks items disabled during authorization | PORTED | ui_sdk_jaspr/test/agent_secret_groups_browser_test.dart :: $kind group a secret replacement rechecks items disabled during authorization (lib: observation.dart says "has a disabled item, so its value can't be replaced") |
+| 111 | a non-secret replacement keeps the disabled-release behavior | PORTED | ui_sdk_jaspr/test/agent_secret_groups_browser_test.dart :: $kind group a non-secret replacement keeps the disabled-release behavior (lib: toggle_group.dart and check_control.dart say "\"<label>\" in <name> is disabled now" and "keeps one toggle pressed", through a new AgentRefusalReason hook in observation.dart) |
+| 125 | secret replacements reveal no selection when allow returns %s | PORTED | ui_sdk_jaspr/test/agent_secret_groups_browser_test.dart :: $kind group secret replacements reveal no selection when allow returns $allowed |
+| 153 | secret groups with enabled items can still replace their selection | PORTED | ui_sdk_jaspr/test/agent_secret_groups_browser_test.dart :: $kind group secret groups with enabled items can still replace their selection |
+| 164 | a secret single toggle's empty replacement doesn't reveal whether it holds a value | PORTED | ui_sdk_jaspr/test/agent_secret_groups_browser_test.dart :: a secret single toggle's empty replacement doesn't reveal whether it holds a value |
+
+## agent-section-landmarks
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 34 | %s tells two buttons of one name apart | PORTED | ui_sdk_jaspr/test/agent_section_landmarks_browser_test.dart :: $kind tells two buttons of one name apart (a labelled section and a fieldset with a legend) |
+| 82 | a legend inside %s names no section | PORTED | ui_sdk_jaspr/test/agent_section_landmarks_browser_test.dart :: a legend inside $mark names no section (data-agent-hidden and data-agent-secret) |
+| 96 | a legend names its section without its hidden text | PORTED | ui_sdk_jaspr/test/agent_section_landmarks_browser_test.dart :: a legend names its section without its hidden text |
+| 109 | a legend names its section without its secret text | PORTED | ui_sdk_jaspr/test/agent_section_landmarks_browser_test.dart :: a legend names its section without its secret text |
+| 122 | a secret element a legend points to names nothing | PORTED | ui_sdk_jaspr/test/agent_section_landmarks_browser_test.dart :: a secret element a legend points to names nothing |
+| 137 | an element inside a secret region that a fieldset points to names nothing | PORTED | ui_sdk_jaspr/test/agent_section_landmarks_browser_test.dart :: an element inside a secret region that a fieldset points to names nothing |
+
+## agent-tree-item-names
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 63 | %s %s takes an item's label | PORTED | ui_sdk_jaspr/test/agent_tree_item_names_browser_test.dart :: agent-tree-item-names $kind $action takes an item's label ($value) (tree setExpanded and setChecked, waterfall setExpanded; a label or a list of one) |
+| 73 | %s %s refuses a name no item has | PORTED | ui_sdk_jaspr/test/agent_tree_item_names_browser_test.dart :: agent-tree-item-names $kind $action refuses a name no item has (lib: observation.dart names the missing item for setExpanded too) |
+| 85 | %s setExpanded refuses an item with no children, as expand does | PORTED | ui_sdk_jaspr/test/agent_tree_item_names_browser_test.dart :: agent-tree-item-names $kind setExpanded refuses an item with no children, as expand does (lib: TreeController.agentRefusal, wired into the Jaspr and Flutter trees and the waterfall) |
+| 102 | a set keeps a name it already holds that no item has now | N/A | A TreeController holds only keys its items have: its constructor and setters throw 'Unknown tree value.' and replaceItems drops keys that left, so no tree holds a name no item has |
+| 115 | a secret tree's %s answers a name it holds as one it doesn't | N/A | Same as above: a Dart tree never holds a name no item has, so there is no held unknown name for a secret tree to hide |
+
+## agent-waterfall-spans
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 35 | %s with %j fails and changes nothing | PORTED | ui_sdk_jaspr/test/agent_tree_item_names_browser_test.dart :: agent-waterfall-spans $action with $value fails and changes nothing |
+| 50 | setValue with a span's label selects it | PORTED | ui_sdk_jaspr/test/agent_tree_item_names_browser_test.dart :: agent-waterfall-spans setValue with a span's label selects it |
+
 ## observe
 
 | Line | Case | Class | Citation / reason |
@@ -559,6 +624,8 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 131 | asking whether a button its text names has a name reads no labels | N/A | Asserts JS name computation skips reading <label> elements (a DOM query count); Dart names come from the renderer's label resolvers, no such query to count |
 | 138 | a button only its label names has a name | PORTED | ui_sdk_jaspr/test/accessible_name_gaps_browser_test.dart :: a button only its label names has a name |
 | 145 | children that aren't plain inline read as separate words, inline ones run together | PORTED | ui_sdk_jaspr/test/accessible_name_gaps_browser_test.dart :: children that aren't plain inline read as separate words, inline ones run together |
+| 170 | a label of plain text names without reading styles | PORTED | ui_sdk_jaspr/test/accessible_name_gaps_browser_test.dart :: a label of plain text names without reading styles (counts getComputedStyle calls; lib: testing/aria.dart and observation_names.dart read an element's own hidden state only once it has a child element) |
+| 178 | a hidden label still gives all its text | PORTED | ui_sdk_jaspr/test/accessible_name_gaps_browser_test.dart :: a hidden label still gives all its text |
 
 ## name-check-hidden
 
@@ -762,6 +829,9 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 76 | a %s without a label points at none once it binds | PORTED | ui_sdk_jaspr/test/server_references_gaps_server_test.dart :: server-references a %s without a label points at none |
 | 93 | a timeline item is named by its title in the server's HTML | PORTED | ui_sdk_jaspr/test/server_references_gaps_server_test.dart :: server-references a timeline item is named by its title in the server's HTML |
 | 105 | a timeline item without a title points at none once it binds | N/A | TimelineItem.title is required, so SdkTimeline always renders the title its item points at, and the timeline primitive writes no ARIA references (TimelineItemState has none): an authored item names itself |
+| 121 | a command's search field controls its list in the server's HTML | PORTED | ui_sdk_jaspr/test/server_references_gaps_server_test.dart :: server-references a command's search field controls its list in the server's HTML |
+| 129 | a command's search field controls its list once it binds | PORTED | ui_sdk_jaspr/test/infra_gaps_browser_test.dart :: a command's search field controls its list once it binds |
+| 138 | a command without a list controls nothing once it binds | N/A | SdkCommand always renders its list beside its search field, and no renderer binds the command primitive's input part on its own, so a Dart command has no search field without a list |
 
 ## server-references-everywhere
 

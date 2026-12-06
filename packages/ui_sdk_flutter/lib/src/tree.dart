@@ -348,6 +348,7 @@ class _TreeState extends State<SdkTree> {
       controller,
       component: 'tree',
       extraActions: controller.observationActions,
+      explainRefusal: controller.agentRefusal,
       items: () =>
           controller.observationItems(disabledByAncestor: fieldsetDisabled),
       renderedItems: () => controller.observationItems(

@@ -210,6 +210,7 @@ class WaterfallController with ControllerNotifications {
           setValue(key),
       locked: () => _tree.disabled,
       extraActions: () => _tree.expansionActions(write: setExpanded),
+      explainRefusal: _tree.agentRefusal,
     );
   }
 
@@ -218,6 +219,7 @@ class WaterfallController with ControllerNotifications {
         isExpanded(id) ? expanded.where((key) => key != id) : [...expanded, id],
         reason: reason,
       );
+
   /// Opens a span with children. Returns false when nothing changed.
   bool expand(String id) =>
       _rows[id]?.span.children.isNotEmpty == true &&

@@ -117,15 +117,20 @@ String _contentName(web.Element el) => _collapse(_contentRaw(el));
 
 String _contentRaw(web.Element el, {bool labelling = false, bool? hidden}) {
   if (composedClosest(el, _privateNameSource) != null) return '';
-  final hide = hidden ?? _nameHidden(el);
+  // Whether the element is hidden matters only for its child elements, so
+  // text alone reads no styles.
+  bool? hiddenSelf = hidden;
   final text = StringBuffer();
   for (var node = el.firstChild; node != null; node = node.nextSibling) {
     if (node.nodeType == 3) {
       text.write(node.nodeValue ?? '');
     } else if (node.nodeType == 1) {
       final child = node as web.Element;
-      if (child.matches('$_privateNameSource, script, style, template') ||
-          !hide && _nameHidden(child))
+      if (child.matches('$_privateNameSource, script, style, template')) {
+        continue;
+      }
+      final hide = hiddenSelf ??= _nameHidden(el);
+      if (!hide && _nameHidden(child))
         continue;
       final name = _nameWithin(child, labelling, hide);
       text.write(_apart(child, name) ? ' $name ' : name);

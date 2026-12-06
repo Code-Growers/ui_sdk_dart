@@ -1108,6 +1108,53 @@ void main() {
       },
     );
   });
+
+  group('agent readings and numbers', () {
+    for (final kind in ['progress', 'meter']) {
+      test(
+        "expect checks a $kind's reading, the value the snapshot shows",
+        () async {
+          // A reading is a component with state and no actions.
+          registry.attach(kind, label: 'Storage', read: () => {'value': 60});
+          final held = await registry.act([
+            AgentStep('Storage', 'expect', [60]),
+          ]);
+          expect(held.ok, isTrue, reason: held.message);
+          final other = await registry.act([
+            AgentStep('Storage', 'expect', [40]),
+          ]);
+          expect(
+            other.message,
+            matches(RegExp(r'Storage \(c\d+\) is 60, not 40\.')),
+          );
+        },
+      );
+    }
+
+    for (final value in [<String, Object?>{}, true, <Object?>[], double.nan]) {
+      test('a single slider refuses $value and changes nothing', () async {
+        final changes = <Object?>[];
+        final volume = mount(
+          sliderPrimitive,
+          SdkSliderOptions.declarative(
+            defaultValue: const [50],
+            onValueChange: changes.add,
+          ),
+          'Volume',
+        );
+        final outcome = await registry.act([
+          AgentStep('Volume', 'setValue', [value]),
+        ]);
+        expect(outcome.ok, isFalse);
+        expect(
+          outcome.message,
+          matches(RegExp(r'^setValue on Volume \(c\d+\) takes a number\.$')),
+        );
+        expect(changes, isEmpty);
+        expect(volume.context.state, [50]);
+      });
+    }
+  });
 }
 
 /// A value its owner keeps, which a binding reads and writes.

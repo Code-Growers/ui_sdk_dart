@@ -204,6 +204,21 @@ class CheckboxGroupController with ControllerNotifications {
       resolveSections: resolveSections,
       resolveSecret: isSecret,
       canReplaceSecretSelection: () => !items.any(lockedChoice),
+      // A person can't release a disabled checkbox that's on.
+      explainRefusal: (step, name, secret) {
+        if (secret || step.action != 'setValue' || step.arguments.length != 1) {
+          return null;
+        }
+        final keys = agentStringList(step.arguments.single);
+        if (keys == null) return null;
+        for (final item in items) {
+          if (lockedChoice(item) &&
+              checked(item.value) &&
+              !keys.contains(item.value))
+            return '"${item.label}" in $name is disabled now.';
+        }
+        return null;
+      },
       action: 'setValue',
       read: () => value,
       write: setValue,

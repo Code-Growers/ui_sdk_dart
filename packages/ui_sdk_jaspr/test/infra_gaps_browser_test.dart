@@ -232,6 +232,25 @@ void main() {
     },
   );
 
+  testClient("a command's search field controls its list once it binds", (
+    tester,
+  ) async {
+    tester.pumpComponent(
+      SdkCommand(
+        id: 'palette',
+        label: 'Search commands',
+        controller: CommandController(const [CommandItem('new', 'New file')]),
+      ),
+    );
+    await pumpEventQueue();
+    final list = web.document.querySelector('[role=listbox]')!;
+    expect(list.id, isNotEmpty);
+    expect(
+      web.document.querySelector('input')!.getAttribute('aria-controls'),
+      list.id,
+    );
+  });
+
   group('input-tracking', () {
     final cases = <String, Component Function()>{
       'collapsible': () => SdkCollapsible(

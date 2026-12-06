@@ -315,15 +315,18 @@ String _nameWithin(web.Element el, bool labelling, bool hidden) {
 
 // The text an element's content names it with, without its hidden descendants.
 String _contentOf(web.Element el, {bool labelling = false, bool? hidden}) {
-  final hide = hidden ?? _isHidden(el);
+  // Whether the element is hidden matters only for its child elements, so
+  // text alone reads no styles.
+  bool? hiddenSelf = hidden;
   final buffer = StringBuffer();
   final nodes = el.childNodes;
   for (var i = 0; i < nodes.length; i++) {
     final node = nodes.item(i)!;
     if (node.nodeType == web.Node.TEXT_NODE) {
       buffer.write(node.nodeValue ?? '');
-    } else if (node.nodeType == web.Node.ELEMENT_NODE &&
-        (hide || !_isHidden(node as web.Element))) {
+    } else if (node.nodeType == web.Node.ELEMENT_NODE) {
+      final hide = hiddenSelf ??= _isHidden(el);
+      if (!hide && _isHidden(node as web.Element)) continue;
       final child = node as web.Element;
       final name = _nameWithin(child, labelling, hide);
       buffer.write(_apart(child, name) ? ' $name ' : name);

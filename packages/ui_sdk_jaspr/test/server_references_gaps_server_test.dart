@@ -170,6 +170,28 @@ void main() {
     });
 
     testServer(
+      "a command's search field controls its list in the server's HTML",
+      (tester) async {
+        final document = await serverDocument(
+          tester,
+          SdkCommand(
+            id: 'palette',
+            label: 'Search commands',
+            controller: CommandController(const [
+              CommandItem('new', 'New file'),
+            ]),
+          ),
+        );
+        final list = document.querySelector('[role="listbox"]');
+        expect(list.attributes['id'], isNotNull);
+        expect(
+          document.querySelector('input').attributes['aria-controls'],
+          list.attributes['id'],
+        );
+      },
+    );
+
+    testServer(
       "an open collapsible's trigger controls its panel in the server's HTML",
       (tester) async {
         final document = await serverDocument(tester, cases['collapsible']!());

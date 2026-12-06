@@ -207,6 +207,15 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
       resolveSecret: () => secret || resolveSecret?.call() == true,
       canReplaceSecretSelection: () =>
           !items.any((i) => i.disabled || itemDisabled?.call(i.value) == true),
+      explainRefusal: (step, name, secret) =>
+          step.action == 'setValue' && step.arguments.length == 1
+          ? _agentRefusal(
+              step.arguments.single,
+              name,
+              secret,
+              itemDisabled: itemDisabled,
+            )
+          : null,
       action: 'setValue',
       read: () => value,
       write: (next) => _setAgentValue(next, itemDisabled: itemDisabled),
@@ -221,6 +230,33 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
   bool _sameValue(List<String> next) =>
       next.length == value.length &&
       next.indexed.every((entry) => entry.$2 == value[entry.$1]);
+
+  // Why an agent's replacement didn't take: a group that keeps one toggle
+  // pressed can't be emptied, and a person can't release a disabled toggle
+  // except by pressing another in a single group. A secret group says only
+  // the first, whatever it holds.
+  String? _agentRefusal(
+    Object? asked,
+    String name,
+    bool secret, {
+    bool Function(String)? itemDisabled,
+  }) {
+    final keys = agentStringList(asked);
+    if (keys == null) return null;
+    if (!multiple &&
+        !deselectable &&
+        keys.isEmpty &&
+        (secret || value.isNotEmpty))
+      return '$name keeps one toggle pressed. Choose another instead.';
+    if (secret || !multiple && keys.length == 1) return null;
+    for (final item in items) {
+      if (pressed(item.value) &&
+          !keys.contains(item.value) &&
+          (item.disabled || itemDisabled?.call(item.value) == true))
+        return '"${item.label}" in $name is disabled now.';
+    }
+    return null;
+  }
 
   bool _setAgentValue(
     List<String> next, {

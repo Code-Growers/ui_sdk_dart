@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_jaspr/src/observation_names.dart';
 import 'package:ui_sdk_jaspr/src/testing/aria.dart';
 import 'package:universal_web/js_interop.dart';
+import 'dart:js_interop_unsafe';
 import 'package:universal_web/web.dart' as web;
 
 // The names of the element with id "target" in `markup`, the kit's and the agent's.
@@ -149,6 +150,38 @@ void main() {
         '<button id="target">Hel<span style="display: block"></span>lo</button>',
       ),
       both('Hel lo'),
+    );
+  });
+
+  test('a label of plain text names without reading styles', () {
+    web.document.body!.innerHTML =
+        '<span id="label">Category</span><div id="target" role="listbox" aria-labelledby="label"></div>'
+            .toJS;
+    final window = web.window as JSObject;
+    final original = window.getProperty<JSFunction>('getComputedStyle'.toJS);
+    var reads = 0;
+    JSAny? counted(JSAny element, [JSAny? pseudo]) {
+      reads++;
+      return original.callAsFunction(window, element, pseudo);
+    }
+
+    window.setProperty('getComputedStyle'.toJS, counted.toJS);
+    try {
+      final target = web.document.getElementById('target')! as web.HTMLElement;
+      expect(accessibleName(target), 'Category');
+      expect(nativeAccessibleName(target), 'Category');
+      expect(reads, 0);
+    } finally {
+      window.setProperty('getComputedStyle'.toJS, original);
+    }
+  });
+
+  test('a hidden label still gives all its text', () {
+    expect(
+      namesIn(
+        '<span id="label" hidden>Pick <span hidden>a</span> fruit</span><div id="target" role="listbox" aria-labelledby="label"></div>',
+      ),
+      both('Pick a fruit'),
     );
   });
 

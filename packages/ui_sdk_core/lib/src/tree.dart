@@ -2,6 +2,7 @@ import 'agent_string_list.dart';
 import 'typeahead.dart';
 import 'virtualizer.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'change_request.dart';
 import 'controller.dart';
 import 'observation.dart';
@@ -583,6 +584,22 @@ class TreeController with ControllerNotifications {
           return true;
         },
     };
+  }
+
+  /// Why an agent's step didn't take, when it says so better than the
+  /// registry can: a setExpanded that names an item with no children.
+  String? agentRefusal(AgentStep step, String name, bool secret) {
+    if (secret || step.action != 'setExpanded' || step.arguments.length != 1)
+      return null;
+    final asked = step.arguments.single;
+    for (final value in asked is List ? asked : [asked]) {
+      if (value is! String) continue;
+      final key = _agentItemKey(value);
+      if (key != null && !item(key).branch)
+        return 'setExpanded on $name takes items with children, and '
+            '${jsonEncode(value)} has none.';
+    }
+    return null;
   }
 
   Map<String, AgentMethod> observationActions() => {

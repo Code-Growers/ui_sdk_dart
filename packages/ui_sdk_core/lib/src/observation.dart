@@ -720,6 +720,7 @@ class ObservationRegistry {
     Object? Function()? trigger,
     void Function()? commit,
     Map<String, Object? Function()> Function()? reads,
+    AgentRefusalReason? explainRefusal,
   }) {
     if (dataPreviewLimit != null && dataPreviewLimit < 0)
       throw RangeError.value(dataPreviewLimit, 'dataPreviewLimit');
@@ -759,7 +760,8 @@ class ObservationRegistry {
           .._ownButton = (ownButton ?? () => placement?.ownButton?.call())
           .._trigger = (trigger ?? () => placement?.trigger?.call())
           .._commit = commit
-          .._readers = reads;
+          .._readers = reads
+          .._refusalReason = explainRefusal;
     _entries[ref] = control;
     return control;
   }
@@ -2424,6 +2426,23 @@ class ObservationRegistry {
           ...rest,
         ]);
       }
+      // One number, like a single slider's, takes no object, flag or list.
+      if (const {
+            'slider',
+            'number-input',
+            'rating',
+          }.contains(control.component) &&
+          !(held is List && held.length != 1) &&
+          first != null &&
+          first is! String) {
+        final given = first is List ? first : [first];
+        if (given.length != 1 ||
+            given.single is! num ||
+            !(given.single as num).isFinite) {
+          _stepMessage = 'setValue on $name takes a number.';
+          return AgentStatus.invalidArgument;
+        }
+      }
       if (control.component == 'file-input' && first is! List) {
         _stepMessage = 'setValue on $name takes files, not ${quoted(first)}.';
         return AgentStatus.invalidArgument;
@@ -2695,7 +2714,9 @@ class ObservationRegistry {
           control.component == 'file-input' &&
           sameObservedValue(was[setKey], now[setKey])) {
         _stepMessage = "${step.action} on $name didn't take.";
-      } else if (moves && same()) {
+      } else if ((moves || watch.cancelled) && same()) {
+        // A move, or a change the app canceled, like an accordion's open,
+        // moved nothing.
         final key = was.keys.where((key) => key != 'open').firstOrNull;
         _stepMessage =
             '${step.action} on $name changed nothing'
@@ -3073,6 +3094,7 @@ class ObservedControl {
   Iterable<String>? Function()? _errors;
   Object? Function()? _ownButton, _trigger;
   void Function()? _commit;
+  AgentRefusalReason? _refusalReason;
 
   /// Reads what its state holds in another form, by the key a set step names,
   /// like a cropper's `zoom`.
@@ -3408,8 +3430,26 @@ class ObservedControl {
   /// Says why a step its component refused failed, when the step named an
   /// item or file the component doesn't have or gave none to a list of places.
   void _explainRefusal(ObservationRegistry registry, AgentStep step) {
-    if (secret) return;
     final name = '${label ?? component} ($ref)';
+    if (_refusalReason?.call(step, name, secret) case final reason?) {
+      registry._stepMessage = reason;
+      return;
+    }
+    if (step.action == 'setValue' && step.arguments.length == 1) {
+      final asked = step.arguments.single;
+      // A secret group answers the same whatever it holds, so replacing the
+      // value of one with a disabled item is refused whether it's on or not.
+      if (secret &&
+          asked is List &&
+          (component == 'checkbox-group' || component == 'toggle-group') &&
+          _canReplaceSecretSelection?.call() == false) {
+        registry._stepMessage =
+            "$name has a disabled item, so its value can't be replaced. "
+            'Change its items one at a time.';
+        return;
+      }
+    }
+    if (secret) return;
     // A step can't pass a file, so it names one by its value or name.
     if (step.action == 'removeFile') {
       if (step.arguments case [final String asked]) {
@@ -3436,7 +3476,8 @@ class ObservedControl {
               '${choices.length > 20 ? ', …' : ''}';
     if (step.action == 'setValue' ||
         step.action == 'select' ||
-        step.action == 'setChecked') {
+        step.action == 'setChecked' ||
+        step.action == 'setExpanded') {
       final asked = ObservationRegistry._chosenOf(step.arguments.firstOrNull);
       for (final value in asked) {
         final folded = _foldAgentText(value);
@@ -3856,8 +3897,15 @@ class ButtonObservationBinding with ObservationPlacement {
   }
 }
 
+/// Why a component turned down a [step], said of the control called [name],
+/// like a toggle group that keeps one toggle pressed. A [secret] control says
+/// nothing of what it holds. Null leaves the reason to the registry.
+typedef AgentRefusalReason =
+    String? Function(AgentStep step, String name, bool secret);
+
 /// Exposes the mounted renderer's value through its ordinary controller.
 /// List-valued getters may allocate a fresh immutable copy on every read.
+
 class ValueObservationBinding<T> with ObservationPlacement {
   (
     ObservationRegistry,
@@ -3884,6 +3932,7 @@ class ValueObservationBinding<T> with ObservationPlacement {
   late bool Function(T) _write;
   late bool Function() _locked;
   bool Function()? _resolveSecret, _canReplaceSecretSelection;
+  AgentRefusalReason? _explainRefusal;
   late T _previous;
 
   void bind(
@@ -3912,7 +3961,9 @@ class ValueObservationBinding<T> with ObservationPlacement {
     /// Reads what [read] holds in another form, by the key a set step of
     /// [extraActions] names, like a cropper's `zoom`.
     Map<String, Object? Function()> Function()? reads,
+    AgentRefusalReason? explainRefusal,
   }) {
+    _explainRefusal = explainRefusal;
     _renderedItems = renderedItems;
     _reads = reads;
     _places = places;
@@ -4010,6 +4061,8 @@ class ValueObservationBinding<T> with ObservationPlacement {
       canReplaceSecretSelection: canReplaceSecretSelection == null
           ? null
           : () => _canReplaceSecretSelection?.call() == true,
+      explainRefusal: (step, name, secret) =>
+          _explainRefusal?.call(step, name, secret),
       read: () => {key: _read()},
       reads: () => _reads?.call() ?? const {},
       items: () => _items?.call() ?? const [],

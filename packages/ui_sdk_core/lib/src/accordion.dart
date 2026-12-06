@@ -321,6 +321,9 @@ class AccordionController with ControllerNotifications, MountedFieldsets {
           final item = AgentItem.resolve(available, args.single as String);
           if (item == null || item.disabled) return false;
           final before = isOpen(item.value);
+          // An open of an open section, or a close of a closed one, already
+          // did as asked.
+          if (name != 'toggle' && before == (name == 'open')) return true;
           // Opening a different section in single mode also closes the old one.
           if (!multiple &&
               !before &&

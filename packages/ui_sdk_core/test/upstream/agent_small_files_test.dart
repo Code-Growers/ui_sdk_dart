@@ -319,6 +319,53 @@ void main() {
         expect(moved.ok, isTrue, reason: moved.message);
       },
     );
+
+    PrimitiveInstance<AccordionOptions, List<String>, AccordionApi, Object?>
+    mountAccordion(AccordionOptions options) {
+      final instance = accordionPrimitive.create(options, observer: registry);
+      instance.api.registerItem(const AccordionItemProps('refunds'));
+      addTearDown(() {
+        if (instance.context.mounted) instance.dispose();
+      });
+      return instance;
+    }
+
+    test(
+      'an open the app cancels fails and says what the accordion holds',
+      () async {
+        final faq = mountAccordion(
+          AccordionOptions.declarative(
+            choices: () => const [AgentItem('refunds', 'Refunds')],
+            onValueChange: (change) {
+              if (currentChangeSource == ChangeSource.agent) change.cancel();
+            },
+          ),
+        );
+        final outcome = await registry.act([
+          AgentStep('accordion', 'open', ['refunds']),
+        ]);
+        expect(
+          outcome.message,
+          matches(
+            RegExp(r'open on .+ \(c\d+\) changed nothing: it is still \[\]\.'),
+          ),
+        );
+        expect(faq.context.state, isEmpty);
+      },
+    );
+
+    test('an open of a section that is open already passes', () async {
+      mountAccordion(
+        AccordionOptions.declarative(
+          defaultValue: const ['refunds'],
+          choices: () => const [AgentItem('refunds', 'Refunds')],
+        ),
+      );
+      final outcome = await registry.act([
+        AgentStep('accordion', 'open', ['refunds']),
+      ]);
+      expect(outcome.ok, isTrue, reason: outcome.message);
+    });
   });
 
   group('agent-toggle-value', () {

@@ -478,6 +478,7 @@ class _TreeState extends State<SdkTree> with FieldsetState<SdkTree> {
       c,
       component: 'tree',
       extraActions: c.observationActions,
+      explainRefusal: c.agentRefusal,
       items: () => c.observationItems(disabledByAncestor: fieldsetDisabled),
       renderedItems: renderedItems,
       key: 'selected',

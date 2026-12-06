@@ -146,7 +146,8 @@ void main() {
       );
       expect(await set([30]), AgentStatus.completed);
       expect(instance.api.values, [30]);
-      expect(await set([20, 40]), AgentStatus.refused);
+      // A single slider takes one number, so two are refused before it runs.
+      expect(await set([20, 40]), AgentStatus.invalidArgument);
       instance.updateOptions(
         const SdkSliderOptions.declarative(defaultValue: [10], disabled: true),
       );

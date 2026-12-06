@@ -4,6 +4,7 @@ import 'dart:async';
 import 'controller.dart';
 import 'menu.dart';
 import 'observation.dart';
+import 'popover.dart' show PointerPosition;
 import 'primitive.dart';
 import 'primitive_schema.dart';
 
@@ -100,6 +101,54 @@ typedef MenuItemState = ({
   void Function() highlight,
   void Function({ActionInput input}) press,
 });
+
+/// A checkbox item, from a [MenuEntryKind.checkbox] entry. [press] toggles
+/// it, closing the menu only when the entry closes on select.
+typedef MenuCheckboxItemState = ({
+  String id,
+  String label,
+  bool active,
+  bool checked,
+  bool disabled,
+  void Function() highlight,
+  void Function({ActionInput input}) press,
+});
+
+/// A radio item, from a [MenuEntryKind.radio] entry: the [value] it gives
+/// its radio [group]. [press] checks it; pressing the checked item changes
+/// nothing but still closes a menu whose entry closes on select.
+typedef MenuRadioItemState = ({
+  String id,
+  String label,
+  String group,
+  String value,
+  bool active,
+  bool checked,
+  bool disabled,
+  void Function() highlight,
+  void Function({ActionInput input}) press,
+});
+
+/// A radio group by its key: a [MenuRadioGroup]'s id or the `group` its
+/// radio items name. [value] is the checked item's value, or null.
+typedef MenuRadioGroupState = ({String id, String? labelledBy, String? value});
+
+/// The check or dot inside the checkbox or radio item it's keyed by. It's
+/// decoration, hidden from assistive technology, and typically rendered only
+/// while [checked].
+typedef MenuItemIndicatorState = ({bool checked, bool disabled});
+
+/// An area that opens the menu at the pointer on right-click or a long
+/// press, or at itself from the keyboard. [open] while the menu is open from
+/// this area. [openAt] opens it with the area's payload, at [point] in
+/// popup viewport coordinates, or at the area itself without one. Opening
+/// again while open moves the menu to the new point.
+typedef MenuContextTriggerState = ({
+  bool open,
+  bool disabled,
+  void Function({PointerPosition? point}) openAt,
+});
+
 typedef MenuParts = ({
   PrimitiveSlot<MenuTriggerProps, MenuTriggerState> trigger,
   PrimitiveSlot<void, MenuContentState> content,
@@ -110,6 +159,11 @@ typedef MenuParts = ({
   PrimitiveSlot<String, ({String id})> groupLabel,
   PrimitiveSlot<void, ({String role})> separator,
   PrimitiveSlot<String, ({String? keys})> shortcut,
+  PrimitiveSlot<String, MenuCheckboxItemState> checkboxItem,
+  PrimitiveSlot<String, MenuRadioGroupState> radioGroup,
+  PrimitiveSlot<String, MenuRadioItemState> radioItem,
+  PrimitiveSlot<String, MenuItemIndicatorState> itemIndicator,
+  PrimitiveSlot<MenuTriggerProps, MenuContextTriggerState> contextTrigger,
 });
 
 class MenuApi {
@@ -246,6 +300,75 @@ class MenuApi {
     );
   }
 
+  MenuEntry _checkable(String id, MenuEntryKind kind) {
+    final entry = _entry(id);
+    if (entry == null || entry.kind != kind) {
+      throw ArgumentError.value(id, 'id', 'Not a ${kind.name} item');
+    }
+    return entry;
+  }
+
+  MenuCheckboxItemState _checkboxItem(String id) {
+    _checkable(id, MenuEntryKind.checkbox);
+    final item = _item(id);
+    return (
+      id: item.id,
+      label: item.label,
+      active: item.active,
+      checked: item.checked,
+      disabled: item.disabled,
+      highlight: item.highlight,
+      press: item.press,
+    );
+  }
+
+  MenuRadioItemState _radioItem(String id) {
+    final entry = _checkable(id, MenuEntryKind.radio);
+    final item = _item(id);
+    return (
+      id: item.id,
+      label: item.label,
+      group: _controller.radioGroupOf(id)!,
+      value: entry.radioValue ?? entry.id,
+      active: item.active,
+      checked: item.checked,
+      disabled: item.disabled,
+      highlight: item.highlight,
+      press: item.press,
+    );
+  }
+
+  MenuRadioGroupState _radioGroup(String group) => (
+    id: groupId(group),
+    labelledBy: _groupLabels.labelledBy(group, '${groupId(group)}-label'),
+    value: _controller.radioValue(group),
+  );
+
+  MenuItemIndicatorState _itemIndicator(String id) {
+    final entry = _entry(id);
+    return (
+      checked: entry != null && _controller.checked(entry),
+      disabled: entry?.disabled ?? false,
+    );
+  }
+
+  MenuContextTriggerState _contextTrigger(MenuTriggerProps props) => (
+    open: _controller.open && _controller.activeTrigger == props.id,
+    disabled: props.disabled,
+    openAt: ({point}) {
+      if (!_context.mounted || props.disabled) return;
+      _controller.triggerFrom(
+        props.id,
+        payload: props.payload,
+        toggle: false,
+        reason: MenuReason.contextTrigger,
+        anchor: point == null
+            ? null
+            : (x: point.x, y: point.y, width: 0, height: 0),
+      );
+    },
+  );
+
   Map<String, AgentMethod> _agentActions() {
     final c = _controller;
     MenuEntry? resolve(Object? input) {
@@ -342,5 +465,17 @@ final menuPrimitive =
         shortcut: PrimitiveSlot<String, ({String? keys})>(
           (id) => (keys: api._entry(id)?.shortcut),
         ),
+        checkboxItem: PrimitiveSlot<String, MenuCheckboxItemState>(
+          api._checkboxItem,
+        ),
+        radioGroup: PrimitiveSlot<String, MenuRadioGroupState>(api._radioGroup),
+        radioItem: PrimitiveSlot<String, MenuRadioItemState>(api._radioItem),
+        itemIndicator: PrimitiveSlot<String, MenuItemIndicatorState>(
+          api._itemIndicator,
+        ),
+        contextTrigger:
+            PrimitiveSlot<MenuTriggerProps, MenuContextTriggerState>(
+              api._contextTrigger,
+            ),
       ),
     );

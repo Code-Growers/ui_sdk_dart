@@ -31,6 +31,9 @@ enum SuggestionReason {
   outsidePress,
   swipe,
 
+  /// Android's back gesture.
+  back,
+
   /// Enter committed the editor text with no suggestion highlighted.
   inputCommit,
 
@@ -474,6 +477,7 @@ abstract class SuggestionsController with ControllerNotifications {
           SuggestionReason.focusOut,
           SuggestionReason.outsidePress,
           SuggestionReason.swipe,
+          SuggestionReason.back,
         }.contains(closeReason)) {
       // Focus leaving is refused silently: it isn't an attempt to dismiss.
       if (closeReason != SuggestionReason.focusOut)

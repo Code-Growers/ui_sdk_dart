@@ -3,6 +3,7 @@ import 'client_render.dart';
 import 'popup_return_focus.dart';
 import 'popup_focus_target.dart';
 import 'input_source.dart';
+import 'dialog_back.dart' show PopupBack;
 import 'choice_indicator.dart';
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
@@ -359,6 +360,19 @@ class _Menu extends State<SdkMenu> {
   List<Component> visiblePanels = const [];
   bool exiting = false;
   int revision = 0;
+  // Android's back gesture closes the open submenu, then the menu, like
+  // Escape.
+  final back = PopupBack();
+  void syncBack() {
+    if (!mounted) return;
+    back.update(
+      c.open ? panels.firstOrNull : null,
+      (e) => InputSource.run(e, () {
+        if (!c.back()) c.setOpen(false, reason: MenuReason.back);
+      }),
+    );
+  }
+
   List<web.HTMLElement> get panels {
     final nodes = web.document.querySelectorAll('[data-slot="menu-content"]');
     return [
@@ -720,6 +734,7 @@ class _Menu extends State<SdkMenu> {
 
   @override
   void dispose() {
+    back.update(null, (_) {});
     if (kIsWeb &&
         c.open &&
         component.returnFocus &&
@@ -909,6 +924,7 @@ class _Menu extends State<SdkMenu> {
   Component build(BuildContext context) {
     if (kIsWeb) {
       keyboard.update(sheet && (c.open || exiting || component.keepMounted));
+      context.binding.addPostFrameCallback(syncBack);
       context.binding.addPostFrameCallback(bindContextHold);
       context.binding.addPostFrameCallback(bindExternalTrigger);
     }

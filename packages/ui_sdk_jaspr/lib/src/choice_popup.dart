@@ -5,6 +5,7 @@ import 'part_styles.dart';
 import 'list_option_reveal.dart';
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
+import 'dialog_back.dart' show PopupBack;
 import 'disclosure_panel.dart' show waitForExitMotion, waitForElementMotion;
 import 'portal.dart';
 import 'document_scroll_lock.dart';
@@ -301,9 +302,16 @@ class _ChoicePopup extends State<ChoicePopup> {
   }
 
   double? swipeStart;
+  // Android's back gesture closes an open list, as a popover or a sheet.
+  final back = PopupBack();
+
   void sync() {
     if (!mounted) return;
     final el = node.currentNode;
+    back.update(
+      component.open ? el : null,
+      (_) => component.onDismiss?.call(PopupReason.back),
+    );
     if (component.open) component.returnPath?.bind(el);
     // The trigger is rendered by the parent, but the popup owns the exit
     // animation. Keep its ARIA reference until that animation completes.
@@ -398,6 +406,7 @@ class _ChoicePopup extends State<ChoicePopup> {
 
   @override
   void dispose() {
+    back.update(null, (_) {});
     keyboard.dispose();
     scrollLock.release();
     if (kIsWeb) {

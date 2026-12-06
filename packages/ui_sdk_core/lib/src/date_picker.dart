@@ -29,6 +29,9 @@ enum DatePopupReason {
   anchorHidden,
   closePress,
   imperative,
+
+  /// Android's back gesture.
+  back,
 }
 
 class DatePickerPreset {
@@ -244,6 +247,7 @@ class DatePickerController with ControllerNotifications {
           DatePopupReason.escapeKey,
           DatePopupReason.focusOut,
           DatePopupReason.swipe,
+          DatePopupReason.back,
         }.contains(reason)) {
       // Focus leaving is refused silently: it isn't an attempt to dismiss.
       if (reason != DatePopupReason.focusOut) onDismissAttempt?.call(reason);

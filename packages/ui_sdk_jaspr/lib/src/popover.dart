@@ -5,6 +5,7 @@ import 'client_render.dart';
 import 'dart:async' show scheduleMicrotask;
 
 import 'pointer_position.dart';
+import 'dialog_back.dart' show PopupBack;
 import 'input_source.dart';
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
@@ -419,10 +420,18 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     }());
   }
 
+  // Android's back gesture closes an open popover, not a tooltip or a
+  // preview card.
+  final back = PopupBack();
+
   void apply() {
     if (!mounted || !kIsWeb) return;
     final el = panel;
     focusTrap.update(c.isOpen && (modal || component.trapFocus) ? el : null);
+    back.update(
+      c.isOpen && !component._isTooltip && component._href == null ? el : null,
+      (e) => InputSource.run(e, () => c.close(reason: PopupReason.back)),
+    );
     if (el == null) return;
     _warnNestedForm(el);
     ensurePopoverResetStyle(el);
@@ -790,6 +799,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
 
   @override
   void dispose() {
+    back.update(null, (_) {});
     if (kIsWeb && c.isOpen && shown && component.returnFocus) {
       PopupFocusOrder.restoreOnUnmount(
         panel,

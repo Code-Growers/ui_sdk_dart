@@ -200,7 +200,6 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   double? drag;
   static final _openDialogs = <_DialogState<dynamic, dynamic>>[];
   static final _back = DialogBack();
-  static bool _backRequested = false;
 
   static void syncBack() {
     final top = _openDialogs.lastOrNull;
@@ -208,14 +207,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   }
 
   void requestBack(web.Event event) {
-    if (_openDialogs.lastOrNull != this ||
-        _backRequested ||
-        _back.handledEscape) {
-      return;
-    }
-    // A native close request may reach several watchers in one browser task.
-    _backRequested = true;
-    Timer.run(() => _backRequested = false);
+    if (_openDialogs.lastOrNull != this || _back.handledEscape) return;
+    // A native close request may reach several watchers in one browser task,
+    // a popup's above this dialog too.
+    if (!claimBackGesture()) return;
     InputSource.run(event, () => c.close(reason: PopupReason.back));
   }
 

@@ -107,6 +107,18 @@ void main() {
       expect(c.order, ['b', 'a', 'c']);
     });
 
+    test('an item enabled after it binds can be picked up', () {
+      final disabled = {'b'};
+      final c = ReorderController(
+        initial: ['a', 'b', 'c'],
+        disabled: disabled.contains,
+      );
+      expect(c.handleKey('b', ' '), isFalse);
+      disabled.clear();
+      expect(c.handleKey('b', ' '), isTrue);
+      expect(c.draft?.key, 'b');
+    });
+
     test('a canceled change puts the item back', () {
       final c = ReorderController(initial: four, onChange: (e) => e.cancel());
       c.handleKey('a', ' ');

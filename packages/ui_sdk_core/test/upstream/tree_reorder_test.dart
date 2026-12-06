@@ -174,6 +174,18 @@ archive
       },
     );
 
+    test("keys a picked-up row swallows don't reach the page", () {
+      final c = TreeReorderController(initial: notes);
+      c.handleKey('site', ' ');
+      expect(
+        c.handleKey('site', 'z', input: const ActionInput(control: true)),
+        isTrue,
+      );
+      expect(c.handleKey('site', 'x'), isTrue);
+      expect(outlineOf(c.rows), outlineOf(notes));
+      expect(c.draft?.key, 'site');
+    });
+
     test('maxDepth caps how deep an item goes', () {
       final c = TreeReorderController(initial: notes, maxDepth: () => 1);
       c.handleKey('archive', ' ');
@@ -192,6 +204,35 @@ archive
       expect(c.move('site', 'archive', 2), isTrue);
       expect(outlineOf(c.rows), contains('  app\n  site\n    copy\narchive'));
     });
+
+    test(
+      'a block as deep as maxDepth allows skips a slot where it would adopt the row below',
+      () {
+        final deep = rows('''
+plans
+  budget
+    notes
+  schedule
+next
+  hiring
+    roles
+''');
+        final changes = <TreeReorderChange>[];
+        final c = TreeReorderController(
+          initial: deep,
+          maxDepth: () => 2,
+          onChange: changes.add,
+        );
+        expect(c.move('next', 'schedule', 0), isFalse);
+        expect(changes, isEmpty);
+        c.handleKey('next', ' ');
+        c.handleKey('next', 'ArrowUp');
+        expect(
+          outlineOf(c.rows),
+          'next\n  hiring\n    roles\nplans\n  budget\n    notes\n  schedule',
+        );
+      },
+    );
 
     test('move() commits at once and reports the new parent', () {
       final changes = <TreeReorderChange>[];
@@ -253,6 +294,60 @@ todo
         ),
       );
     });
+
+    test(
+      'a held row stays under its parent when the owner moves that parent',
+      () {
+        final outline = rows('''
+intro
+  welcome
+plans
+  budget
+  schedule
+next
+''');
+        final changes = <TreeReorderChange>[];
+        final c = TreeReorderController(
+          initial: outline,
+          controlled: true,
+          onChange: changes.add,
+        );
+        c.handleKey('budget', ' ');
+        c.handleKey('budget', 'ArrowDown');
+        expect(outlineOf(c.rows), contains('plans\n  schedule\n  budget'));
+        c.syncRows(
+          rows('''
+plans
+  budget
+  schedule
+intro
+  welcome
+next
+'''),
+        );
+        expect(
+          outlineOf(c.rows),
+          contains('plans\n  schedule\n  budget\nintro'),
+        );
+        c.handleKey('budget', ' ');
+        expect(changes.single.key, 'budget');
+        expect(changes.single.place.parent, 'plans');
+      },
+    );
+
+    test(
+      'a held row keeps its place when the owner deletes the sibling before it',
+      () {
+        final c = TreeReorderController(
+          initial: rows('a\nb\nc\nd'),
+          controlled: true,
+        );
+        c.handleKey('d', ' ');
+        c.handleKey('d', 'ArrowUp');
+        c.syncRows(rows('a\nc\nd'));
+        expect(outlineOf(c.rows), contains('a\nd\nc'));
+      },
+    );
 
     test('a row the owner deletes ends the move', () {
       final changes = <TreeReorderChange>[];

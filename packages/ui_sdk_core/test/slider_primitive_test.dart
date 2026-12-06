@@ -74,6 +74,41 @@ void main() {
     expect(changes.last, [20, 60]);
   });
 
+  test('edge thumb alignment reaches the parts and maps presses', () {
+    final instance = sliderPrimitive.create(
+      const SdkSliderOptions.declarative(
+        thumbAlignment: SliderThumbAlignment.edge,
+      ),
+    );
+    addTearDown(instance.dispose);
+    final api = instance.api, parts = instance.parts;
+    expect(api.thumbAlignment, SliderThumbAlignment.edge);
+    expect(parts.root.resolve(null).thumbAlignment, SliderThumbAlignment.edge);
+    expect(parts.thumb.resolve(0).thumbAlignment, SliderThumbAlignment.edge);
+    // A 100 pixel track with a 20 pixel thumb: its center travels 10 to 90.
+    api.bindTravel(
+      () => SliderTravel(
+        start: 0,
+        extent: 100,
+        vertical: false,
+        rtl: false,
+        thumbExtent: 20,
+      ),
+    );
+    final control = parts.control.resolve(null);
+    expect(control.press(90, 5), isTrue);
+    control.release();
+    expect(api.values, [100]);
+    expect(control.press(30, 5), isTrue);
+    control.release();
+    expect(api.values, [25]);
+    final centered = sliderPrimitive.create(
+      const SdkSliderOptions.declarative(),
+    );
+    addTearDown(centered.dispose);
+    expect(centered.api.thumbAlignment, SliderThumbAlignment.center);
+  });
+
   test(
     'a controlled vertical slider waits for its owner and agents set it',
     () async {

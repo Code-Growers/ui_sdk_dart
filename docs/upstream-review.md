@@ -1,6 +1,6 @@
-# Upstream review through 941398e
+# Upstream review through f59feea
 
-This review covers all 60 commits from the catalogue pin at `3fe7192` through `941398e`. The catalogue stays pinned while the applicable gaps below are open. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...941398eca5e21ec443cfa6083d3e0c106e4ebc1b)
+The catalogue is now pinned at `f59feea`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the previous pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...f59feeae7bce840df045dd9ea57f2fa475986001)
 
 ## Covered in Dart
 

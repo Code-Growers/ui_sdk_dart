@@ -1,8 +1,8 @@
 # Port coverage
 
-Component directories from [upstream revision 3fe7192](https://github.com/vercel-labs/ui/tree/3fe7192e00cc14700ac9a29b4e4776e7467df84d/packages/core/src/components). Partial means native implementations are available with open coverage items. Verified means the family-specific interactions, parts and accessibility contracts listed below have been checked for that renderer. Full parity requires checking the upstream options, parts, interaction cases and accessible output.
+Component directories from [upstream revision f59feea](https://github.com/vercel-labs/ui/tree/f59feeae7bce840df045dd9ea57f2fa475986001/packages/core/src/components). Partial means native implementations are available with open coverage items. Verified means the family-specific interactions, parts and accessibility contracts listed below have been checked for that renderer. Full parity requires checking the upstream options, parts, interaction cases and accessible output.
 
-See the [upstream review](docs/upstream-review.md) for changes after the catalogue pin.
+See the [upstream review](docs/upstream-review.md) for the upstream changes between the previous catalogue pin, `3fe7192`, and this one.
 
 | Family | Jaspr | Flutter |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ See the [upstream review](docs/upstream-review.md) for changes after the catalog
 | trigger-menu | Partial | Partial |
 | waterfall | Partial | Partial |
 
-The [upstream catalogue](UPSTREAM.md) lists each exported primitive, its options, slots and slot properties. Regenerate it with `bun tool/upstream_catalogue.mjs /path/to/pinned/upstream > UPSTREAM.md`. `upstream_parity_test.dart` checks every catalogue row against the Dart schemas, including each option, slot and slot property, and checks that every pinned primitive has a typed definition with authored slots.
+The [upstream catalogue](UPSTREAM.md) lists each exported primitive, its options, slots and slot properties. A primitive's slots include those of the optional parts upstream ships as features from its renderer entry, like the tooltip arrow or a select's clear button. Regenerate it with `bun tool/upstream_catalogue.mjs /path/to/pinned/upstream > UPSTREAM.md`, and the Dart schemas by writing the `--dart` output to `packages/ui_sdk_core/lib/src/primitive_schema_data.dart` and formatting that file. Dart models some feature slots as data instead of typed parts: menu `checkbox-item`, `radio-group`, `radio-item` and `item-indicator` are `MenuEntry` kinds and `context-trigger` opens with `MenuReason.contextTrigger`; combobox `chips`, `chip`, `chip-remove` and `chips-overflow` render from the `value` part's `selected` options, with chip fitting (`comboboxChipsThatFit`) and chip removal in `ComboboxController`; combobox `create` and the combobox and select `select-all` rows come from controller options (`onCreate`, `createLabel`, `selectAllLabel`). The schemas still read these slots' attributes. The checkbox and toggle `groupValue` option only lets upstream renderers pass a group's controlled value before the group applies it; Dart members read their group synchronously. `upstream_parity_test.dart` checks every catalogue row against the Dart schemas, including each option, slot and slot property, and checks that every pinned primitive has a typed definition with authored slots.
 
 Behavior is audited case by case against the pinned upstream core tests in [docs/parity](docs/parity/README.md): 2,344 cases are ported to `packages/ui_sdk_core/test/upstream/`, 498 are covered by existing Dart, Jaspr browser or Flutter tests, and 285 have no Dart counterpart. No gaps remain open there.
 

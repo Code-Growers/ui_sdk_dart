@@ -1,12 +1,12 @@
 # Upstream core exports without a same-named Dart symbol
 
-The 117 public exports of upstream `packages/core/src/index.ts`, `testing.ts` and `renderer.ts` that have no Dart symbol of the same name, each matched to its Dart counterpart.
+The 137 public exports of upstream `packages/core/src/index.ts`, `testing.ts` and `renderer.ts` that have no Dart symbol of the same name, each matched to its Dart counterpart.
 
 - **MAPPED**: the behavior exists under another name or shape (class, controller, part or method).
 - **IMPLEMENTED**: was missing; added with a test (`packages/ui_sdk_core/test/upstream/exports_gaps_test.dart`, `packages/ui_sdk_jaspr/test/exports_gaps_browser_test.dart`, `packages/ui_sdk_jaspr/test/field_outside_gaps_browser_test.dart`).
 - **N/A**: plumbing that only a JS framework adapter or custom-element build needs; the reason says why.
 
-Totals: 83 mapped, 12 implemented, 22 N/A.
+Totals: 103 mapped, 12 implemented, 22 N/A.
 
 | Upstream export | Class | Dart symbol / file, or reason |
 | --- | --- | --- |
@@ -20,10 +20,18 @@ Totals: 83 mapped, 12 implemented, 22 N/A.
 | `checkFieldOutside` | N/A | development console warning from JS adapters for a field part rendered outside a field; in Dart a primitive part outside its host throws a `StateError` in every build (`SdkPrimitivePart`, packages/ui_sdk_jaspr/lib/src/primitive.dart), and `SdkLabel` (packages/ui_sdk_jaspr/lib/src/label.dart) resolves its control |
 | `checkServer` | N/A | JS testing helper that mounts a primitive with no DOM, clock or randomness; Dart core primitives cannot reach a DOM at all (pure Dart package), and server rendering is tested by Jaspr `*_server_test.dart` files |
 | `checkedAttrs` | IMPLEMENTED | `checkedAttrs(CheckState)` (packages/ui_sdk_core/lib/src/attrs.dart) |
+| `comboboxArrow` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.arrow` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
 | `comboboxChips` | MAPPED | the feature split is a JS bundle-size device; chips are built in: `SdkCombobox` chips (packages/ui_sdk_jaspr/lib/src/combobox_part.dart), `ComboboxController` chip navigation (packages/ui_sdk_core/lib/src/combobox.dart) |
+| `comboboxClear` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.clear` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
 | `comboboxCreate` | MAPPED | `ComboboxController(onCreate:, createLabel:)` (packages/ui_sdk_core/lib/src/combobox.dart) |
+| `comboboxEmpty` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.empty` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
 | `comboboxItemIcons` | MAPPED | `ComboboxParts.itemIcon` / `valueIcon` (packages/ui_sdk_core/lib/src/combobox_primitive.dart), `ItemIcons` (packages/ui_sdk_core/lib/src/item_icons.dart) |
+| `comboboxItemIndicator` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.itemIndicator` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
+| `comboboxItemText` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.itemText` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
 | `comboboxSelectAll` | MAPPED | `ComboboxController(selectAllLabel:)` (packages/ui_sdk_core/lib/src/combobox.dart) |
+| `comboboxStatus` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.status` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
+| `comboboxTrigger` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.trigger` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
+| `comboboxValue` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `ComboboxParts.value` (packages/ui_sdk_core/lib/src/combobox_primitive.dart) |
 | `createArea` | MAPPED | `AreaController` (packages/ui_sdk_core/lib/src/area.dart) |
 | `createAutoScroll` | MAPPED | `DragAutoScroller` (packages/ui_sdk_core/lib/src/auto_scroll.dart), Jaspr `SdkDragAutoScroller` (packages/ui_sdk_jaspr/lib/src/auto_scroll.dart) |
 | `createCellRange` | MAPPED | `CellRangeController` (packages/ui_sdk_core/lib/src/cell_range.dart) |
@@ -99,23 +107,35 @@ Totals: 83 mapped, 12 implemented, 22 N/A.
 | `releaseAttrs` | N/A | part of the JS live attribute channel (see `applyAttrs`) |
 | `renderStaticHtml` | MAPPED | `SdkTokenInput` renders its editor on the server itself (packages/ui_sdk_jaspr/lib/src/token_input.dart) |
 | `renderVersion` | N/A | snapshot number for `useSyncExternalStore`-style JS adapters; Dart renderers rebuild on `PrimitiveContext` notifications, and `setState` already skips equal states |
+| `renderedAt` | MAPPED | Jaspr `SdkPortal` (packages/ui_sdk_jaspr/lib/src/portal_client.dart) keeps a moved node's logical parent in the component tree, so a nested popup finds its parent there instead of through a recorded DOM place |
 | `reorderMessage` | MAPPED | `ReorderMessage.describe` (packages/ui_sdk_core/lib/src/reorder.dart) |
 | `runBindWrites` | N/A | flushes DOM writes deferred until a JS framework binds refs; Jaspr writes attributes in its own render |
 | `sameSlotState` | MAPPED | `sameObservedValue` (packages/ui_sdk_core/lib/src/observed_value.dart) |
 | `sameValue` | MAPPED | `TokenInputController._sameValue` (packages/ui_sdk_core/lib/src/token_input.dart) |
 | `schemaOf` | MAPPED | `PrimitiveDefinition.schema` / `primitiveSchemas` (packages/ui_sdk_core/lib/src/primitive_schema.dart) |
 | `selectAllKey` | MAPPED | select-all keys `__select-all__[:group]` (packages/ui_sdk_core/lib/src/select.dart) |
+| `selectArrow` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `SelectParts.arrow` (packages/ui_sdk_core/lib/src/select_primitive.dart) |
+| `selectClear` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `SelectParts.clear` (packages/ui_sdk_core/lib/src/select_primitive.dart) |
+| `selectEmpty` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `SelectParts.empty` (packages/ui_sdk_core/lib/src/select_primitive.dart) |
 | `selectItemIcons` | MAPPED | `SelectParts.itemIcon` / `valueIcon` (packages/ui_sdk_core/lib/src/select_primitive.dart) |
+| `selectItemIndicator` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `SelectParts.itemIndicator` (packages/ui_sdk_core/lib/src/select_primitive.dart) |
+| `selectItemText` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `SelectParts.itemText` (packages/ui_sdk_core/lib/src/select_primitive.dart) |
+| `selectSearch` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `SelectParts.list` / `input` (packages/ui_sdk_core/lib/src/select_primitive.dart), searching through the `SelectController` query (packages/ui_sdk_core/lib/src/select.dart) |
 | `selectSelectAll` | MAPPED | `selectAllLabel` / `groupSelectAllLabel` (packages/ui_sdk_core/lib/src/select.dart) |
+| `selectStatus` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `SelectParts.status` (packages/ui_sdk_core/lib/src/select_primitive.dart) |
 | `selectedKeys` | N/A | the keys a JS part `selects` on for render narrowing (see `byCell`) |
 | `setPlatform` | IMPLEMENTED | `setPlatform(ShortcutPlatform?)` (packages/ui_sdk_jaspr/lib/src/env.dart) |
 | `settleDraft` | MAPPED | `DraftMove` (packages/ui_sdk_core/lib/src/draft_move.dart) |
 | `sourceOf` | MAPPED | `InputSource.ofEvent` (packages/ui_sdk_jaspr/lib/src/input_source.dart), `currentChangeSource` (packages/ui_sdk_core/lib/src/change_source.dart) |
 | `spansMessage` | MAPPED | `SpanMessage.describe` (packages/ui_sdk_core/lib/src/span_controller.dart) |
 | `supportsTopLayer` | IMPLEMENTED | `supportsTopLayer()` (packages/ui_sdk_jaspr/lib/src/env.dart) |
+| `tabsIndicator` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `TabsParts.indicator` (packages/ui_sdk_core/lib/src/tabs_primitive.dart) |
+| `tabsItemIcons` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `TabsParts.tabIcon` (packages/ui_sdk_core/lib/src/tabs_primitive.dart) |
 | `takeOwnId` | MAPPED | `MountedPrimitivePart` id resolution, where an author `id` replaces the generated one (packages/ui_sdk_core/lib/src/primitive.dart) |
 | `toasterInternals` | MAPPED | `Toaster` region registration / `hasRegion` (packages/ui_sdk_core/lib/src/toast.dart) |
 | `toggleTreeChecked` | MAPPED | `TreeController.toggleCheck` (packages/ui_sdk_core/lib/src/tree.dart) |
+| `tooltipArrow` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `PopoverParts.arrow` of `tooltipPrimitive` (packages/ui_sdk_core/lib/src/popover_primitive.dart) |
+| `tooltipShortcut` | MAPPED | the feature split is a JS bundle-size device; the part is built in: `PopoverParts.shortcut` of `tooltipPrimitive` (packages/ui_sdk_core/lib/src/popover_primitive.dart) |
 | `transferMessage` | MAPPED | `TransferMessage.describe` (packages/ui_sdk_core/lib/src/transfer.dart) |
 | `treeCheckedStates` | MAPPED | `TreeController.checkState`, from one pass over the tree (packages/ui_sdk_core/lib/src/tree.dart) |
 | `treeDataNodes` | MAPPED | `TreeController` indexing of `TreeItem` children (packages/ui_sdk_core/lib/src/tree.dart) |

@@ -12,6 +12,7 @@ class SdkSliderOptions {
   const SdkSliderOptions({
     required SliderController this.controller,
     this.orientation = SliderOrientation.horizontal,
+    this.thumbAlignment = SliderThumbAlignment.center,
     this.disabled = false,
     this.readOnly = false,
     this.required = false,
@@ -42,6 +43,7 @@ class SdkSliderOptions {
     this.largeStep,
     this.minStepsBetweenThumbs = 0,
     this.orientation = SliderOrientation.horizontal,
+    this.thumbAlignment = SliderThumbAlignment.center,
     this.disabled = false,
     this.readOnly = false,
     this.required = false,
@@ -60,6 +62,11 @@ class SdkSliderOptions {
   final double? largeStep;
   final int minStepsBetweenThumbs;
   final SliderOrientation orientation;
+
+  /// With [SliderThumbAlignment.edge] the thumbs stay inside the track: a
+  /// thumb's center travels a thumb's size less than the track, and presses
+  /// map onto that span. The renderer measures the thumb for [SliderTravel].
+  final SliderThumbAlignment thumbAlignment;
   final bool disabled, readOnly, required;
 
   /// The hidden form input's name and form owner.
@@ -73,6 +80,7 @@ class SdkSliderOptions {
 typedef SliderRootState = ({
   List<double> values,
   SliderOrientation orientation,
+  SliderThumbAlignment thumbAlignment,
   bool disabled,
   bool readOnly,
   bool dragging,
@@ -100,6 +108,7 @@ typedef SliderThumbState = ({
   int index,
   double value,
   double fraction,
+  SliderThumbAlignment thumbAlignment,
   double min,
   double max,
   double step,
@@ -228,6 +237,7 @@ class SliderApi {
   List<double> get values => controller.values;
   SliderOrientation get orientation => _context.options.orientation;
   bool get vertical => orientation == SliderOrientation.vertical;
+  SliderThumbAlignment get thumbAlignment => _context.options.thumbAlignment;
   bool get disabled => _context.options.disabled || _context.formDisabled;
   bool get readOnly => _context.options.readOnly;
   bool get required => _context.options.required;
@@ -237,7 +247,9 @@ class SliderApi {
   int? get dragging => _drag?.focusedIndex;
 
   /// The renderer measures the control's travel when a press starts, in the
-  /// same coordinates it passes to the control's press and move.
+  /// same coordinates it passes to the control's press and move. With
+  /// [SliderThumbAlignment.edge] it passes the thumb's size as
+  /// [SliderTravel.new]'s `thumbExtent`.
   void bindTravel(SliderTravel? Function() measure) {
     if (_context.mounted) _measure = measure;
   }
@@ -403,6 +415,7 @@ class SliderApi {
       index: index,
       value: value,
       fraction: controller.fraction(index),
+      thumbAlignment: thumbAlignment,
       min: lo,
       max: hi,
       step: controller.step,
@@ -495,6 +508,7 @@ final sliderPrimitive =
             (_) => (
               values: api.values,
               orientation: api.orientation,
+              thumbAlignment: api.thumbAlignment,
               disabled: api.disabled,
               readOnly: api.readOnly,
               dragging: api._drag != null,

@@ -4,23 +4,41 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const revision = '3fe7192e00cc14700ac9a29b4e4776e7467df84d';
+const revision = 'f59feeae7bce840df045dd9ea57f2fa475986001';
 if (!process.argv[2]) throw new Error('Pass the path to the upstream checkout.');
 const root = resolve(process.argv[2]);
 const head = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], {encoding: 'utf8'}).trim();
 if (head !== revision) throw new Error('Expected upstream revision ' + revision);
 const directory = resolve(root, 'packages/core');
 const {exports: entries} = JSON.parse(readFileSync(resolve(directory, 'package.json'), 'utf8'));
+// Optional parts ship as features from the renderer entry, like `tooltipArrow`.
+// A primitive's public type includes their slots, so each one joins the
+// primitive its name starts with.
+const features = Object.entries(await import(pathToFileURL(resolve(directory, entries['./renderer'])).href))
+  .filter(([, value]) => value?.slots);
+const claimed = new Set();
 const schemas = new Map();
 const rows = [];
 const helpers = [];
 for (const [entry, source] of Object.entries(entries)) {
   if (!source.startsWith('./src/components/')) continue;
   const module = await import(pathToFileURL(resolve(directory, source)).href);
-  for (const [name, value] of Object.entries(module)) {
-    if (!value?.slots) {
+  for (const [name, primitive] of Object.entries(module)) {
+    if (!primitive?.slots) {
       helpers.push([entry.slice(2),name]);
       continue;
+    }
+    const own = features.filter(([feature]) => feature.startsWith(name) && /^[A-Z]/.test(feature.slice(name.length)));
+    for (const [feature] of own) {
+      if (claimed.has(feature)) throw Error(feature + ' matches more than one primitive');
+      claimed.add(feature);
+    }
+    const value = {...primitive, slots: {...primitive.slots}};
+    for (const [feature, {slots}] of own) {
+      for (const [slot, spec] of Object.entries(slots)) {
+        if (slot in value.slots) throw Error(feature + ' redeclares ' + name + '.' + slot);
+        value.slots[slot] = spec;
+      }
     }
     schemas.set(name, value);
     const slots = Object.entries(value.slots).map(([slot, spec]) => {
@@ -30,8 +48,10 @@ for (const [entry, source] of Object.entries(entries)) {
     rows.push([entry.slice(2), name, Object.keys(value.options ?? {}).join(', '), slots.join(' · ')]);
   }
 }
+const unclaimed = features.map(([feature]) => feature).filter(feature => !claimed.has(feature));
+if (unclaimed.length) throw Error('No primitive for features ' + unclaimed.join(', '));
 const lines = ['# Upstream public component catalogue', '',
-  'Generated from the runtime exports of the pinned @ui-sdk/core package at `' + revision + '`. Each row lists one public primitive. Parentheses list the properties declared by a slot. See [port coverage](COVERAGE.md) for implementation status.', '',
+  'Generated from the runtime exports of the pinned @ui-sdk/core package at `' + revision + '`. Each row lists one public primitive. Parentheses list the properties declared by a slot. Slots include those of the optional parts the renderer entry ships as features, like `tooltipArrow`. See [port coverage](COVERAGE.md) for implementation status.', '',
   '| Entry point | Primitive | Options | Slots |','| --- | --- | --- | --- |',
   ...rows.sort().map(row => '| ' + row.join(' | ') + ' |'), '',
   '## Other exported values', '', '| Entry point | Exports |','| --- | --- |'];

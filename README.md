@@ -4,7 +4,7 @@
 
 Agents can discover controls by name, read their current state, follow app-defined paths to open panels or reach controls that have yet to mount, and invoke the same actions users do. Apps choose what to expose and can require confirmation, redact sensitive values, and support undo for controls that provide it. Jaspr is the primary renderer, and Flutter uses the same agent API.
 
-A Dart-native port of [Vercel UI SDK at revision 3fe7192](https://github.com/vercel-labs/ui/tree/3fe7192e00cc14700ac9a29b4e4776e7467df84d). [Coverage](COVERAGE.md) tracks each upstream family and the implementation status of both renderers.
+A Dart-native port of [Vercel UI SDK at revision f59feea](https://github.com/vercel-labs/ui/tree/f59feeae7bce840df045dd9ea57f2fa475986001). [Coverage](COVERAGE.md) tracks each upstream family and the implementation status of both renderers.
 
 - `packages/ui_sdk_core` contains platform-independent controllers, value constraints, change events, and navigation logic.
 - `packages/ui_sdk_jaspr` renders semantic HTML and handles browser input after hydration.
@@ -62,7 +62,7 @@ python3 -m http.server 8427 --bind 127.0.0.1 --directory build/jaspr
 
 Open http://127.0.0.1:8427. Focus Overview and press ArrowRight to inspect the disabled Draft tab. Press ArrowRight again and Enter to display Keyboard. Under Select, focus Release status and press ArrowDown to open. Type “ready” in the filter and press Enter to choose Ready. Escape dismisses the popup and returns focus to the trigger. CSS lives in the example, so consumers can style the same markup independently.
 
-In the command demo, Command+Shift+Y on macOS or Ctrl+Shift+Y elsewhere runs **Show report** when the browser delivers the shortcut. The demo also includes a token editor. Type `@` in **Review message**, use the arrow keys to select a reviewer, and press Enter. Under **Image Cropper**, drag a handle, rotate the preview, then use **Export crop** and **Download PNG** to inspect the cropped pixels. The sample image comes from the [upstream UI SDK launch announcement](https://github.com/vercel-labs/ui/blob/3fe7192e00cc14700ac9a29b4e4776e7467df84d/apps/docs/public/changelog/ui-sdk-launch.webp).
+In the command demo, Command+Shift+Y on macOS or Ctrl+Shift+Y elsewhere runs **Show report** when the browser delivers the shortcut. The demo also includes a token editor. Type `@` in **Review message**, use the arrow keys to select a reviewer, and press Enter. Under **Image Cropper**, drag a handle, rotate the preview, then use **Export crop** and **Download PNG** to inspect the cropped pixels. The sample image comes from the [upstream UI SDK launch announcement](https://github.com/vercel-labs/ui/blob/f59feeae7bce840df045dd9ea57f2fa475986001/apps/docs/public/changelog/ui-sdk-launch.webp).
 
 Use `TriggerMenuController.withEditor` to attach suggestions to an app-owned editor. Its `TextEditorAdapter` supplies text offsets, selection, change notifications and an edit callback. The optional `rectAt` callback anchors the list to the caret. Provide the editor through `SdkTriggerMenu.editorBuilder`. In Jaspr, apply the builder's supplied attributes to the focused editor element.
 

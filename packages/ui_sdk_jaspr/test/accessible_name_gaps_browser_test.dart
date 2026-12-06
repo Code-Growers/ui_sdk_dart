@@ -8,7 +8,9 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_jaspr/src/observation_names.dart';
 import 'package:ui_sdk_jaspr/src/testing/aria.dart';
 import 'package:universal_web/js_interop.dart';
+
 import 'dart:js_interop_unsafe';
+
 import 'package:universal_web/web.dart' as web;
 
 // The names of the element with id "target" in `markup`, the kit's and the agent's.
@@ -154,9 +156,8 @@ void main() {
   });
 
   test('a label of plain text names without reading styles', () {
-    web.document.body!.innerHTML =
-        '<span id="label">Category</span><div id="target" role="listbox" aria-labelledby="label"></div>'
-            .toJS;
+    web.document.body!.innerHTML = '<span id="label">Category</span><div id="target" role="listbox" aria-labelledby="label"></div>'
+        .toJS;
     final window = web.window as JSObject;
     final original = window.getProperty<JSFunction>('getComputedStyle'.toJS);
     var reads = 0;

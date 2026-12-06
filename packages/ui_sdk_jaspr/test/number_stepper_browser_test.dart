@@ -284,7 +284,6 @@ void main() {
       expect(web.FormData(editor.form!).get('qty')?.dartify(), '2.5');
       expect(parseNumber('४.५', locale: 'en-u-nu-deva'), 4.5);
       expect(isPartialNumber('४.', locale: 'en-u-nu-deva'), isTrue);
-
     },
   );
 

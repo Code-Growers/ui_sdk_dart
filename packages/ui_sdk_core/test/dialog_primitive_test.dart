@@ -49,9 +49,9 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(api.isOpen, isTrue);
       expect(parts.close.resolve(props).error, isA<StateError>());
-        parts.close.resolve(props).press();
+      parts.close.resolve(props).press();
       expect(api.isOpen, isFalse);
-  
+
       Future<AgentStatus> set(bool open) async => (await registry.act([
         AgentStep('Settings', 'setOpen', [open]),
       ])).status;

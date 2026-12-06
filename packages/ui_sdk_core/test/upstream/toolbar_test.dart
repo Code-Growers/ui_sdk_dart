@@ -6,9 +6,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 /// renderer maps to them.
 void main() {
   PrimitiveInstance<SdkToolbarOptions, String?, ToolbarApi, ToolbarParts>
-  create([
-    SdkToolbarOptions options = const SdkToolbarOptions.declarative(),
-  ]) {
+  create([SdkToolbarOptions options = const SdkToolbarOptions.declarative()]) {
     final instance = toolbarPrimitive.create(options);
     addTearDown(instance.dispose);
     return instance;

@@ -48,7 +48,7 @@ void main() {
       expect(instance.context.state, ['a']);
       parts.item.resolve(const ListboxItemProps('b')).press();
       expect(changes.last.$1, ['b']);
-    expect(changes.last.$2, ListboxReason.itemPress);
+      expect(changes.last.$2, ListboxReason.itemPress);
       expect(parts.itemIndicator.resolve('b').selected, isTrue);
       parts.item.resolve(const ListboxItemProps('d')).focused();
       expect(parts.root.resolve(null).active, 'd');

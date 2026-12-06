@@ -1,5 +1,5 @@
-
 import 'input_event.dart' show isKeyEvent;
+
 import 'package:ui_sdk_core/ui_sdk_core.dart'
     show LayerDismissReason, LayerStack;
 import 'package:universal_web/js_interop.dart';

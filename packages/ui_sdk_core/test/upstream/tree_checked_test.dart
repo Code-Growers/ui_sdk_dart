@@ -56,7 +56,14 @@ void main() {
 
     test('a branch in the value stands for everything in it', () {
       final c = tree(['fruit']);
-      for (final key in ['fruit', 'apple', 'berries', 'straw', 'blue', 'lemon']) {
+      for (final key in [
+        'fruit',
+        'apple',
+        'berries',
+        'straw',
+        'blue',
+        'lemon',
+      ]) {
         expect(c.checkState(key), CheckState.checked, reason: key);
       }
     });
@@ -117,14 +124,17 @@ void main() {
       expect(toggle([], 'berries', refused: refused), isEmpty);
     });
 
-    test('a branch held mixed by a refused leaf still unchecks what it can', () {
-      final c = tree([], refused: {'lemon'});
-      c.toggleCheck('fruit');
-      expect(c.checked, ['apple', 'straw', 'blue']);
-      expect(c.checkState('fruit'), CheckState.mixed);
-      c.toggleCheck('fruit');
-      expect(c.checked, isEmpty);
-    });
+    test(
+      'a branch held mixed by a refused leaf still unchecks what it can',
+      () {
+        final c = tree([], refused: {'lemon'});
+        c.toggleCheck('fruit');
+        expect(c.checked, ['apple', 'straw', 'blue']);
+        expect(c.checkState('fruit'), CheckState.mixed);
+        c.toggleCheck('fruit');
+        expect(c.checked, isEmpty);
+      },
+    );
 
     test('independent checks toggle one item', () {
       expect(

@@ -7,7 +7,6 @@ import 'control.dart';
 import 'primitive.dart' show SdkObservationScope;
 import 'field.dart' show SdkFieldSet;
 
-
 /// A pressable button that agents can find by its label and press like a user.
 class SdkButton extends StatefulWidget {
   const SdkButton({

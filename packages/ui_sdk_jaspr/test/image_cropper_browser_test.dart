@@ -30,9 +30,9 @@ void main() {
     final root = web.document.getElementById('photo')!;
     expect(root.getAttribute('data-status'), 'loaded');
     expect(root.getAttribute('data-shape'), 'circle');
-    final zoom =
-        root.querySelector('[data-slot=image-cropper-zoom]')
-            as web.HTMLInputElement;
+    final zoom = root.querySelector(
+      '[data-slot=image-cropper-zoom]',
+    ) as web.HTMLInputElement;
     c.focus();
     final selection = root.querySelector(
       '[data-slot=image-cropper-selection]',

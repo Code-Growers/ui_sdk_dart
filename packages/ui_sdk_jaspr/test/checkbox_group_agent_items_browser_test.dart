@@ -101,9 +101,10 @@ void main() {
           attributes: const {'role': 'group'},
           children: [
             _box(instance.api, 'apple', 'Apple'),
-            div(attributes: const {'hidden': ''}, [
-              _box(instance.api, 'pear', 'Pear'),
-            ]),
+            div(
+              attributes: const {'hidden': ''},
+              [_box(instance.api, 'pear', 'Pear')],
+            ),
           ],
         ),
       ),

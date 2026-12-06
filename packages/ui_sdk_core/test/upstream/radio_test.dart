@@ -11,9 +11,10 @@ void main() {
         const SdkRadioGroupOptions.declarative(),
       );
       addTearDown(instance.dispose);
-      instance.mountPart(
-        'root',
-      ).update(const {}, {'value': 'a', 'disabled': true}, const {});
+      instance.mountPart('root').update(const {}, {
+        'value': 'a',
+        'disabled': true,
+      }, const {});
       instance.mountPart('root').update(const {}, {'value': 'b'}, const {});
       expect(instance.api.setValue('a'), isFalse);
       expect(instance.api.value, isNull);

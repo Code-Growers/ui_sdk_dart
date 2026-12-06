@@ -292,16 +292,13 @@ void main() {
   });
 
   group('@ui-sdk/core/number', () {
-    test(
-      'wrap keeps a value in a loop, like an angle or a carousel index',
-      () {
-        expect(wrap(370, 0, 360), 10);
-        expect(wrap(-10, 0, 360), 350);
-        expect(wrap(360, 0, 360), 0);
-        expect(wrap(7, 0, 5), 2);
-        expect(wrap(3, 2, 2), 2);
-      },
-    );
+    test('wrap keeps a value in a loop, like an angle or a carousel index', () {
+      expect(wrap(370, 0, 360), 10);
+      expect(wrap(-10, 0, 360), 350);
+      expect(wrap(360, 0, 360), 0);
+      expect(wrap(7, 0, 5), 2);
+      expect(wrap(3, 2, 2), 2);
+    });
 
     test(
       'stepBy moves by the step, the large step and the small step, and to the bounds',
@@ -337,7 +334,10 @@ void main() {
         expect(fractionOf(15, min: 0, max: 10), 1);
         expect(fractionOf(5, min: 3, max: 3), 0);
         const log = NumberScale.log;
-        expect(fractionOf(200, min: 2, max: 2000, scale: log), closeTo(2 / 3, 1e-9));
+        expect(
+          fractionOf(200, min: 2, max: 2000, scale: log),
+          closeTo(2 / 3, 1e-9),
+        );
         expect(
           valueAt(0.5, min: 20, max: 20000, scale: log),
           closeTo(math.sqrt(20 * 20000), 1e-6),
@@ -406,70 +406,70 @@ void main() {
       // The currency name case (currencyDisplay: "name") has no Dart option.
     });
 
-    test('a value a locale writes as a word alone reads back, with its sign', () {
-      const days = NumberInputFormat(
-        style: NumberInputStyle.unit,
-        unit: 'day',
-        unitDisplay: NumberUnitDisplay.long,
-      );
-      for (final locale in ['ar', 'he']) {
-        for (final value in [2, -2, 3]) {
-          final text = formatNumber(value, locale: locale, options: days);
-          expect(
-            parseNumber(text, locale: locale, options: days),
-            value,
-            reason: '$locale $value',
-          );
-          expect(
-            isPartialNumber(text, locale: locale, options: days),
-            isTrue,
-            reason: '$locale $value',
-          );
-        }
-      }
-      expect(
-        formatNumber(-2, locale: 'ar', options: days),
-        isNot(formatNumber(2, locale: 'ar', options: days)),
-      );
-      const whole = NumberInputFormat(
-        style: NumberInputStyle.unit,
-        unit: 'day',
-        unitDisplay: NumberUnitDisplay.long,
-        maximumFractionDigits: 0,
-      );
-      expect(
-        parseNumber(
-          formatNumber(2, locale: 'ar', options: whole),
-          locale: 'ar',
-          options: whole,
-        ),
-        2,
-      );
-      // new Intl.NumberFormat("zh", { numberingSystem: "hanidec" }).format(-2)
-      expect(
-        formatNumber(
-          -2,
-          locale: 'zh',
-          options: const NumberInputFormat(numberingSystem: 'hanidec'),
-        ),
-        '-二',
-      );
-    });
-
     test(
-      'formatNumberRange writes both ends whole when both are negative',
+      'a value a locale writes as a word alone reads back, with its sign',
       () {
+        const days = NumberInputFormat(
+          style: NumberInputStyle.unit,
+          unit: 'day',
+          unitDisplay: NumberUnitDisplay.long,
+        );
+        for (final locale in ['ar', 'he']) {
+          for (final value in [2, -2, 3]) {
+            final text = formatNumber(value, locale: locale, options: days);
+            expect(
+              parseNumber(text, locale: locale, options: days),
+              value,
+              reason: '$locale $value',
+            );
+            expect(
+              isPartialNumber(text, locale: locale, options: days),
+              isTrue,
+              reason: '$locale $value',
+            );
+          }
+        }
         expect(
-          formatNumberRange(
-            -0.05,
-            -0.02,
-            locale: 'en-US',
-            options: const NumberInputFormat(style: NumberInputStyle.percent),
+          formatNumber(-2, locale: 'ar', options: days),
+          isNot(formatNumber(2, locale: 'ar', options: days)),
+        );
+        const whole = NumberInputFormat(
+          style: NumberInputStyle.unit,
+          unit: 'day',
+          unitDisplay: NumberUnitDisplay.long,
+          maximumFractionDigits: 0,
+        );
+        expect(
+          parseNumber(
+            formatNumber(2, locale: 'ar', options: whole),
+            locale: 'ar',
+            options: whole,
           ),
-          '-5% – -2%',
+          2,
+        );
+        // new Intl.NumberFormat("zh", { numberingSystem: "hanidec" }).format(-2)
+        expect(
+          formatNumber(
+            -2,
+            locale: 'zh',
+            options: const NumberInputFormat(numberingSystem: 'hanidec'),
+          ),
+          '-二',
         );
       },
     );
+
+    test('formatNumberRange writes both ends whole when both are negative', () {
+      expect(
+        formatNumberRange(
+          -0.05,
+          -0.02,
+          locale: 'en-US',
+          options: const NumberInputFormat(style: NumberInputStyle.percent),
+        ),
+        '-5% – -2%',
+      );
+    });
 
     test('formatNumberToParts splits a value into its digits and symbols', () {
       final parts = formatNumberToParts(
@@ -514,14 +514,11 @@ void main() {
     test('stepFromKey reads the APG keys into a move', () {
       expect(step(stepFromKey('ArrowUp')), (1, NumberStep.normal));
       expect(step(stepFromKey('ArrowRight')), (1, NumberStep.normal));
-      expect(
-        step(stepFromKey('ArrowLeft', shift: true)),
-        (-1, NumberStep.large),
-      );
-      expect(
-        step(stepFromKey('ArrowDown', alt: true)),
-        (-1, NumberStep.small),
-      );
+      expect(step(stepFromKey('ArrowLeft', shift: true)), (
+        -1,
+        NumberStep.large,
+      ));
+      expect(step(stepFromKey('ArrowDown', alt: true)), (-1, NumberStep.small));
       expect(step(stepFromKey('PageUp')), (1, NumberStep.large));
       expect(step(stepFromKey('PageDown')), (-1, NumberStep.large));
       expect(bound(stepFromKey('Home')), NumberBound.min);

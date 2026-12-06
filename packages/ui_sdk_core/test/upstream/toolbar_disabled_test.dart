@@ -10,7 +10,8 @@ void main() {
         const SdkToolbarOptions.declarative(),
       );
       addTearDown(bar.dispose);
-      final a = bar.mountPart('button')..update(const {}, {'id': 'a'}, const {});
+      final a = bar.mountPart('button')
+        ..update(const {}, {'id': 'a'}, const {});
       bar.mountPart('button').update(const {}, {'id': 'b'}, const {});
       await Future<void>.delayed(Duration.zero);
       expect(bar.parts.button.resolve('a').tabStop, isTrue);

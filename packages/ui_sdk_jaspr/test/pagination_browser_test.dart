@@ -19,9 +19,9 @@ void main() {
         SdkPagination(controller: c, getHref: (page) => '#page-$page'),
       );
       await pumpEventQueue();
-      final next =
-          web.document.querySelector('[data-slot=pagination-next]')
-              as web.HTMLAnchorElement;
+      final next = web.document.querySelector(
+        '[data-slot=pagination-next]',
+      ) as web.HTMLAnchorElement;
       next.focus();
       next.click();
       await pumpEventQueue();

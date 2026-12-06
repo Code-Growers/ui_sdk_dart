@@ -21,7 +21,7 @@ void main() {
         groupSelectAllLabel: (name) => 'All in $name',
       )..open();
       expect(select.active, '__select-all__');
-    select.setQuery('a');
+      select.setQuery('a');
       List<SelectAllOption> actions() =>
           select.listRows.whereType<SelectAllOption>().toList();
       expect(select.visible.length, 4);

@@ -1,6 +1,8 @@
 import 'selection_indicator.dart';
+
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'radio.dart';
 
 class SdkSegmentedControl<T extends Object> extends StatelessComponent {

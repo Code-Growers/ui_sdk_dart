@@ -19,7 +19,11 @@ void main() {
       final outcome = await registry.act([
         AgentStep('Code', 'setValue', ['atlas ']),
       ]);
-      expect(outcome.ok, isTrue, reason: "${outcome.status} ${outcome.message}");
+      expect(
+        outcome.ok,
+        isTrue,
+        reason: "${outcome.status} ${outcome.message}",
+      );
       expect(instance.api.value, 'ATLAS');
     },
   );

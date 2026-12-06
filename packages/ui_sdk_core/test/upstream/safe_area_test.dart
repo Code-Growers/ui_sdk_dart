@@ -45,7 +45,12 @@ void main() {
         )..start((x: 190, y: 120));
         var rested = false;
         expect(
-          contains(area, (x: 195, y: 140), submenu, onRest: () => rested = true),
+          contains(
+            area,
+            (x: 195, y: 140),
+            submenu,
+            onRest: () => rested = true,
+          ),
           isTrue,
         );
         clock.elapse(const Duration(milliseconds: 300));

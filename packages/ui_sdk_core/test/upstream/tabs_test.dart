@@ -42,12 +42,14 @@ void main() {
     });
 
     test('Home and End go to the ends', () {
-      final vertical = TabsController(
-        ['a'],
-        orientation: TabsOrientation.vertical,
-      );
+      final vertical = TabsController([
+        'a',
+      ], orientation: TabsOrientation.vertical);
       expect(vertical.movementForKey('Home'), TabMove.first);
-      expect(TabsController(['a']).movementForKey('End', rtl: true), TabMove.last);
+      expect(
+        TabsController(['a']).movementForKey('End', rtl: true),
+        TabMove.last,
+      );
       expect(TabsController(['a']).movementForKey('a'), isNull);
     });
 
@@ -144,19 +146,25 @@ void main() {
       },
     );
 
-    test("a tab an agent opened itself isn't kept when the agent moves on", () async {
-      final instance = mount(
-        const SdkTabsOptions.declarative(id: 't', defaultValue: 'a'),
-      );
-      await settle();
-      final panel = presence(instance);
-      for (final value in ['b', 'a', 'c', 'a']) {
-        withChangeSource(ChangeSource.agent, () => instance.api.setValue(value));
-      }
-      expect([panel('a'), panel('b'), panel('c')], [true, false, false]);
-      withChangeSource(ChangeSource.agent, () => instance.api.setValue('b'));
-      expect([panel('a'), panel('b')], [true, true]);
-    });
+    test(
+      "a tab an agent opened itself isn't kept when the agent moves on",
+      () async {
+        final instance = mount(
+          const SdkTabsOptions.declarative(id: 't', defaultValue: 'a'),
+        );
+        await settle();
+        final panel = presence(instance);
+        for (final value in ['b', 'a', 'c', 'a']) {
+          withChangeSource(
+            ChangeSource.agent,
+            () => instance.api.setValue(value),
+          );
+        }
+        expect([panel('a'), panel('b'), panel('c')], [true, false, false]);
+        withChangeSource(ChangeSource.agent, () => instance.api.setValue('b'));
+        expect([panel('a'), panel('b')], [true, true]);
+      },
+    );
 
     test(
       'a controlled value the app moves itself lets go of a kept panel',
@@ -199,7 +207,10 @@ void main() {
     test('selecting reports the value and a reason', () async {
       final changes = <ValueChange<String?, TabChangeReason>>[];
       final instance = mount(
-        SdkTabsOptions.declarative(defaultValue: 'a', onValueChange: changes.add),
+        SdkTabsOptions.declarative(
+          defaultValue: 'a',
+          onValueChange: changes.add,
+        ),
       );
       await settle();
       instance.api.setValue('b', reason: TabChangeReason.listNavigation);
@@ -254,9 +265,7 @@ void main() {
 
     test('vertical lists say so', () {
       final vertical = mount(
-        const SdkTabsOptions.declarative(
-          orientation: TabsOrientation.vertical,
-        ),
+        const SdkTabsOptions.declarative(orientation: TabsOrientation.vertical),
       );
       expect(
         vertical.parts.list.resolve(null).orientation,

@@ -15,8 +15,9 @@ void main() {
       WidgetsApp(
         color: const Color(0xffffffff),
         navigatorKey: nav,
-        onGenerateRoute: (_) =>
-            PageRouteBuilder<void>(pageBuilder: (_, _, _) => const Text('Home')),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => const Text('Home'),
+        ),
       ),
     );
     nav.currentState!.push(

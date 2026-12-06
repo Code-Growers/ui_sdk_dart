@@ -11,7 +11,11 @@ void main() {
       'src',
       children: [
         TreeItem('src/a.ts', 'a.ts'),
-        TreeItem('src/lib', 'lib', children: [TreeItem('src/lib/b.ts', 'b.ts')]),
+        TreeItem(
+          'src/lib',
+          'lib',
+          children: [TreeItem('src/lib/b.ts', 'b.ts')],
+        ),
       ],
     ),
     TreeItem('README.md', 'README.md'),
@@ -137,11 +141,10 @@ void main() {
         'src/app.ts',
       ]);
       final util = src.children![0].children!.single;
-      expect((util.value, util.label, util.children), (
-        'src/lib/util.ts',
-        'util.ts',
-        null,
-      ));
+      expect(
+        (util.value, util.label, util.children),
+        ('src/lib/util.ts', 'util.ts', null),
+      );
       expect((items[1].value, items[1].label), ('docs', 'docs'));
       expect(items[1].children, isEmpty);
     });

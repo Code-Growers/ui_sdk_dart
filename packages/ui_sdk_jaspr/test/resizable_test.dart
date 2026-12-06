@@ -27,7 +27,10 @@ void main() {
       final panes = attrs
           .where((a) => a['data-slot'] == 'resizable-panel')
           .toList();
-      expect(panes.first['style'], matches(RegExp(r'flex:0 1 15(?:\.0)?rem(?:;|$)')));
+      expect(
+        panes.first['style'],
+        matches(RegExp(r'flex:0 1 15(?:\.0)?rem(?:;|$)')),
+      );
       expect(panes.last['style'], contains('1 1 0px'));
       final handle = attrs.singleWhere((a) => a['role'] == 'separator');
       expect(handle['id'], 'split');

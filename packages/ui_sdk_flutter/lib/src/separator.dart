@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'primitive.dart';
 
 /// A line that separates content, horizontally or vertically.

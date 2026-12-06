@@ -26,8 +26,13 @@ class _Select implements _Subject {
         defaultValue: const ['b'],
         disabled: disabled,
       );
-  final PrimitiveInstance<SdkSelectOptions, List<String>, SelectApi,
-      SelectParts> i;
+  final PrimitiveInstance<
+    SdkSelectOptions,
+    List<String>,
+    SelectApi,
+    SelectParts
+  >
+  i;
   @override
   Future<void> mount() async {}
   @override
@@ -53,8 +58,13 @@ class _Combobox implements _Subject {
         defaultValue: const ['b'],
         disabled: disabled,
       );
-  final PrimitiveInstance<SdkComboboxOptions, List<String>, ComboboxApi,
-      ComboboxParts> i;
+  final PrimitiveInstance<
+    SdkComboboxOptions,
+    List<String>,
+    ComboboxApi,
+    ComboboxParts
+  >
+  i;
   @override
   Future<void> mount() async {}
   @override
@@ -78,8 +88,13 @@ class _Listbox implements _Subject {
         defaultValue: const ['b'],
         disabled: disabled,
       );
-  final PrimitiveInstance<SdkListboxOptions, List<String>, ListboxApi,
-      ListboxParts> i;
+  final PrimitiveInstance<
+    SdkListboxOptions,
+    List<String>,
+    ListboxApi,
+    ListboxParts
+  >
+  i;
   @override
   Future<void> mount() async {
     for (final item in _items) {

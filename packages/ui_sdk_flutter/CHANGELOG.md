@@ -1,3 +1,12 @@
+## 0.1.0-dev.6
+
+- Follow Vercel UI SDK at revision `5afb362` and the matching `ui_sdk_core` 0.1.0-dev.6.
+- Android Back closes the top open menu, Select, Combobox or Date Picker instead of popping the route below it.
+- Bind the new typed primitives and feature parts, and export `PersistentOverlay` for app layers that stay above modals.
+- Drawers let a mouse press reach tap items in their body and let a tap that catches a settling drawer leave it going where it was heading.
+- Document every public widget.
+- **Breaking:** file inputs hand out `SdkNativeFile` instead of `cross_file`'s `XFile`, and the package no longer depends on `cross_file`. `NativeFileInputController` is now `FileInputController<SdkNativeFile>`; build test files with `SdkNativeFile.fromData`.
+
 ## 0.1.0-dev.4
 
 - Use the shared Core fixes for locked resize handles, Tree expansion results, and Apple shortcut formatting.

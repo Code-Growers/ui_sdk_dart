@@ -379,7 +379,7 @@ packages:
       path: "../ui_sdk_core"
       relative: true
     source: path
-    version: "0.1.0-dev.4"
+    version: "0.1.0-dev.6"
   unorm_dart:
     dependency: transitive
     description:

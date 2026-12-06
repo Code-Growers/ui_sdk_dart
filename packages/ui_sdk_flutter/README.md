@@ -27,7 +27,7 @@ Add UI SDK Dart to this Flutter app so agents can discover and operate its contr
 ## Install the preview
 
 ```sh
-flutter pub add ui_sdk_flutter:^0.1.0-dev.4
+flutter pub add ui_sdk_flutter:^0.1.0-dev.6
 ```
 
 ```dart

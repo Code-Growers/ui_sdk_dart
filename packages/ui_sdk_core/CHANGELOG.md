@@ -1,6 +1,12 @@
-## Unreleased
+## 0.1.0-dev.6
 
-- Expose named section paths in agent snapshots and let agents target controls by qualified label.
+- Follow Vercel UI SDK at revision `5afb362`. Every upstream core test case is classified: 2,420 are ported to Dart tests, 521 are covered by existing tests and 292 have no Dart counterpart.
+- Typed primitives with authored slots for toolbars, toggles and toggle groups, checkboxes, switches and checkbox groups, radio groups, segmented controls, tabs, sliders, ratings, number inputs, pagination, calendars, overlays, inputs, collections, pickers, color pickers, file inputs, image croppers and token inputs.
+- Typed feature parts for optional pieces: select-all, create and chips for Select and Combobox, and checkbox, radio, indicator and context-trigger parts for Menu.
+- Agents: section-qualified targets and qualified labels, refusals that say why, a set to the current value passes, steps resolve inside an open modal before the page behind it, and Checkbox Group lists its checkboxes.
+- Port input history, list data with separators, popup presets, ISO date helpers, persisted preferences, calendar date matchers, `cropImage` and the other upstream exports.
+- **Breaking:** `SelectParts`, `ComboboxParts`, `MenuParts` and `TriggerMenuItemState` have new fields, so code that builds or destructures these records must be updated.
+- **Breaking:** inserting a single token into a token input now adds a space after it, as upstream does.
 
 ## 0.1.0-dev.4
 

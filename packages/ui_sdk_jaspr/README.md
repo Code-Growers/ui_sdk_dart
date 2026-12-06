@@ -27,7 +27,7 @@ Add UI SDK Dart to this Jaspr app so agents can discover and operate its control
 ## Install the preview
 
 ```sh
-dart pub add ui_sdk_jaspr:^0.1.0-dev.5
+dart pub add ui_sdk_jaspr:^0.1.0-dev.6
 ```
 
 ```dart

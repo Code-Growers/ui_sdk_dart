@@ -4,7 +4,7 @@ Upstream: packages/core/test/*.test.ts (pinned checkout). Dart: packages/ui_sdk_
 
 ## Counts
 
-Total 668 upstream cases: PORTED 560, COVERED 94, N/A 14, GAP 0, GAP-RENDERER 0.
+Total 670 upstream cases: PORTED 562, COVERED 94, N/A 14, GAP 0, GAP-RENDERER 0.
 
 | file | PORTED | COVERED | N/A | GAP | GAP-RENDERER | total |
 |---|---|---|---|---|---|---|
@@ -20,6 +20,7 @@ Total 668 upstream cases: PORTED 560, COVERED 94, N/A 14, GAP 0, GAP-RENDERER 0.
 | otp-input | 29 | 0 | 0 | 0 | 0 | 29 |
 | token-input | 4 | 1 | 1 | 0 | 0 | 6 |
 | token-input-model | 23 | 1 | 0 | 0 | 0 | 24 |
+| token-input-insert-announce | 2 | 0 | 0 | 0 | 0 | 2 |
 | field | 11 | 0 | 0 | 0 | 0 | 11 |
 | field-control-name | 3 | 0 | 0 | 0 | 0 | 3 |
 | fieldset | 1 | 0 | 0 | 0 | 0 | 1 |
@@ -297,6 +298,13 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | another kind of edit starts a new entry, and an edit without a group is its own | PORTED | test/upstream/token_input_model_test.dart |
 | sealing ends the group | PORTED | test/upstream/token_input_model_test.dart |
 | the limit drops the oldest entries | PORTED | test/upstream/token_input_model_test.dart |
+
+### token-input-insert-announce
+
+| case | class | citation / reason |
+|---|---|---|
+| inserting a token announces the token | PORTED | test/upstream/token_input_insert_announce_test.dart (through `TokenAnnouncements`, which both renderers use) |
+| inserting a value holding a token announces the token | PORTED | test/upstream/token_input_insert_announce_test.dart |
 
 ### field
 

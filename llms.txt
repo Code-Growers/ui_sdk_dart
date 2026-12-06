@@ -2,6 +2,9 @@
 
 > Agent-first UI for Dart apps. Agents can discover controls, navigate app-defined paths, and invoke typed actions through Jaspr and Flutter.
 
+- [Documentation site](https://code-growers.github.io/ui_sdk_dart/)
+- [Agent setup prompt for Jaspr](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/agent-prompts/jaspr.txt)
+- [Agent setup prompt for Flutter](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/agent-prompts/flutter.txt)
 - [Get started](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/get-started.md)
 - [Install with a coding agent](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/install-with-an-agent.md)
 - [Connect a runtime agent](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/connect-an-agent.md)

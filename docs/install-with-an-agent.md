@@ -1,23 +1,44 @@
 # Install with a coding agent
 
-Use this prompt in an existing Dart app.
+Paste the prompt for your renderer into your coding agent, from the root of your app. The agent installs the package and the skill, wires one workflow, and checks that an agent can find and operate it.
+
+<!-- agent-prompt:both -->
+### Jaspr
 
 ```text
-Set up UI SDK Dart for this app. Identify whether the app uses Jaspr or Flutter
-and check the SDK version. Read https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/get-started.md
-and https://github.com/Code-Growers/ui_sdk_dart/blob/main/llms.txt.
+Add UI SDK Dart to this Jaspr app so agents can discover and operate its controls.
 
-Use the renderer package and the preview version from the guide. If the
-preview is unavailable on pub.dev, use an available repository checkout and
-the local override documented in the guide.
-
-Install the ui-sdk-core-agent skill if this coding agent supports skills. Add links
-to the quickstart and machine reference to the project's AGENTS.md if it
-exists. Wrap one existing control in SdkObservationScope, expose its intended
-actions, and verify agent discovery and one action along the same UI path a
-user would take. For a control inside a closed panel, add an AgentRevealPath
-and test that the agent can open the panel and find the control.
+1. Read https://github.com/Code-Growers/ui_sdk_dart/blob/main/llms.txt and the
+   guides it links to.
+2. Run `dart pub add ui_sdk_jaspr`. It needs Dart 3.13 and Jaspr 0.24.
+3. If you support skills, install ui-sdk-core-agent:
+   npx skills@latest add Code-Growers/ui_sdk_dart --skill ui-sdk-core-agent
+4. If the project has an AGENTS.md, link the guide and llms.txt from it.
+5. Wrap one existing workflow in SdkObservationScope with an
+   ObservationRegistry. Check that registry.snapshot() lists its controls and
+   that registry.act() runs one action along the path a user would take.
+6. For a control inside a closed panel, register an AgentRevealPath and test
+   that an agent can open the panel and reach the control.
 ```
+
+### Flutter
+
+```text
+Add UI SDK Dart to this Flutter app so agents can discover and operate its controls.
+
+1. Read https://github.com/Code-Growers/ui_sdk_dart/blob/main/llms.txt and the
+   guides it links to.
+2. Run `flutter pub add ui_sdk_flutter`. It needs Flutter 3.50.
+3. If you support skills, install ui-sdk-core-agent:
+   npx skills@latest add Code-Growers/ui_sdk_dart --skill ui-sdk-core-agent
+4. If the project has an AGENTS.md, link the guide and llms.txt from it.
+5. Wrap one existing workflow in SdkObservationScope with an
+   ObservationRegistry. Check that registry.snapshot() lists its controls and
+   that registry.act() runs one action along the path a user would take.
+6. For a control inside a closed panel, register an AgentRevealPath and test
+   that an agent can open the panel and reach the control.
+```
+<!-- /agent-prompt -->
 
 ## Install the skill
 

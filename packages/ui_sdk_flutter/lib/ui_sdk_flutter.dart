@@ -76,6 +76,7 @@ export "src/date_input_part.dart";
 export "src/date_picker_part.dart";
 export "src/color_picker_part.dart";
 export "src/file_input_part.dart";
+export "src/native_file.dart" show SdkNativeFile;
 export "src/image_cropper_part.dart";
 export "src/token_input_part.dart";
 export "src/popover_part.dart";

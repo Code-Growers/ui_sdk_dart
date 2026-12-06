@@ -1,19 +1,24 @@
 import 'controller_form_field.dart';
 import 'field.dart' show SdkFieldSet;
 import 'primitive.dart' show SdkObservationScope;
+
 import 'dart:async';
-import 'package:cross_file/cross_file.dart';
+
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mime/mime.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
+
 import 'control.dart';
+import 'native_file.dart';
 import 'file_input_directory_stub.dart'
     if (dart.library.io) 'file_input_directory_io.dart'
     if (dart.library.js_interop) 'file_input_directory_web.dart';
 
-typedef NativeFileInputController = FileInputController<XFile>;
+/// A file input whose files are the [SdkNativeFile]s the platform picker returns.
+typedef NativeFileInputController = FileInputController<SdkNativeFile>;
 
 class SdkFileInput extends StatefulWidget {
   const SdkFileInput({
@@ -33,28 +38,28 @@ class SdkFileInput extends StatefulWidget {
   /// Registers the field for agent observation. A typed primitive that hosts
   /// the field observes it instead.
   final bool observe;
-  final FileInputController<XFile> controller;
+  final FileInputController<SdkNativeFile> controller;
   final String label, pickLabel, removeLabel, requiredMessage;
-  final FormFieldSetter<List<SdkFile<XFile>>>? onSaved;
-  final FormFieldValidator<List<SdkFile<XFile>>>? validator;
-  final Future<List<SdkFile<XFile>>> Function()? onPick;
+  final FormFieldSetter<List<SdkFile<SdkNativeFile>>>? onSaved;
+  final FormFieldValidator<List<SdkFile<SdkNativeFile>>>? validator;
+  final Future<List<SdkFile<SdkNativeFile>>> Function()? onPick;
   final void Function(Object error)? onPickError;
   @override
   State<SdkFileInput> createState() => _FileState();
 }
 
 class _FileState extends State<SdkFileInput> {
-  FileInputController<XFile> get c => widget.controller;
+  FileInputController<SdkNativeFile> get c => widget.controller;
   final trigger = FocusNode();
-  final field = GlobalKey<FormFieldState<List<SdkFile<XFile>>>>();
+  final field = GlobalKey<FormFieldState<List<SdkFile<SdkNativeFile>>>>();
   bool resetting = false;
-  final nodes = <XFile, FocusNode>{};
+  final nodes = <SdkNativeFile, FocusNode>{};
   final observation = ValueObservationBinding<List<String>>();
   int request = 0;
   bool picking = false;
   String? error;
-  Future<List<SdkFile<XFile>>> nativePick(
-    FileInputController<XFile> owner,
+  Future<List<SdkFile<SdkNativeFile>>> nativePick(
+    FileInputController<SdkNativeFile> owner,
   ) async {
     if (owner.directory) return pickInputDirectory();
     final exts = owner.accept
@@ -74,9 +79,9 @@ class _FileState extends State<SdkFileInput> {
                 case final f?)
               f,
           ];
-    final result = <SdkFile<XFile>>[];
+    final result = <SdkFile<SdkNativeFile>>[];
     for (final f in files) {
-      final file = f.xFile, size = await f.length();
+      final file = _PickedFile(f), size = await f.length();
       if (size == null)
         throw StateError('Unable to determine the size of ${f.name}.');
       result.add(
@@ -163,7 +168,7 @@ class _FileState extends State<SdkFileInput> {
     });
   }
 
-  Widget item(int i, SdkFile<XFile> file) {
+  Widget item(int i, SdkFile<SdkNativeFile> file) {
     final node = nodes.putIfAbsent(file.handle, FocusNode.new);
     return Focus(
       key: ObjectKey(file.handle),
@@ -232,7 +237,7 @@ class _FileState extends State<SdkFileInput> {
       return true;
     });
     final disabled = c.disabled || SdkFieldSet.disabledOf(context);
-    return ControllerFormField<List<SdkFile<XFile>>>(
+    return ControllerFormField<List<SdkFile<SdkNativeFile>>>(
       key: field,
       readValue: () => c.value,
       enabled: !disabled,
@@ -289,4 +294,37 @@ class _FileState extends State<SdkFileInput> {
       ),
     );
   }
+}
+
+/// A file the platform picker returned, read through the picker's own file.
+class _PickedFile extends SdkNativeFile {
+  _PickedFile(this.platform);
+
+  final PlatformFile platform;
+  late final _file = platform.xFile;
+
+  @override
+  String get name => platform.name;
+
+  @override
+  String? get mimeType => _file.mimeType;
+
+  @override
+  String? get path => kIsWeb ? null : platform.path;
+
+  @override
+  Future<int> length() => _file.length();
+
+  @override
+  Future<DateTime> lastModified() => _file.lastModified();
+
+  @override
+  Stream<Uint8List> openRead([int? start, int? end]) =>
+      _file.openRead(start, end);
+
+  @override
+  Future<Uint8List> readAsBytes() => _file.readAsBytes();
+
+  @override
+  Future<void> saveTo(String path) => _file.saveTo(path);
 }

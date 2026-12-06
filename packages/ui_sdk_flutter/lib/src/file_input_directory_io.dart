@@ -1,28 +1,29 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:cross_file/cross_file.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:mime/mime.dart';
 import 'package:saf/saf.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
-Future<List<SdkFile<XFile>>> pickInputDirectory() async {
+import 'native_file.dart';
+
+Future<List<SdkFile<SdkNativeFile>>> pickInputDirectory() async {
   final uri = await FilePicker.pickDirectory();
   return uri == null ? [] : readSelectedDirectory(uri);
 }
 
-Future<List<SdkFile<XFile>>> readSelectedDirectory(Uri uri) async {
+Future<List<SdkFile<SdkNativeFile>>> readSelectedDirectory(Uri uri) async {
   if (Platform.isAndroid && uri.scheme == 'content')
     return readAndroidDirectory(uri, Saf());
   if (uri.scheme != 'file')
     throw UnsupportedError('Supply a picker for this directory URI.');
-  final folder = Directory.fromUri(uri), result = <SdkFile<XFile>>[];
+  final folder = Directory.fromUri(uri), result = <SdkFile<SdkNativeFile>>[];
   final base =
       folder.uri.pathSegments.where((s) => s.isNotEmpty).lastOrNull ?? '';
   await for (final entry in folder.list(recursive: true, followLinks: false)) {
     if (entry is! File) continue;
-    final file = XFile(entry.path);
+    final file = _IoFile(entry);
     final path = entry.uri.pathSegments
         .skip(folder.uri.pathSegments.where((s) => s.isNotEmpty).length)
         .join('/');
@@ -39,12 +40,15 @@ Future<List<SdkFile<XFile>>> readSelectedDirectory(Uri uri) async {
   return result;
 }
 
-Future<List<SdkFile<XFile>>> readAndroidDirectory(Uri uri, Saf provider) async {
+Future<List<SdkFile<SdkNativeFile>>> readAndroidDirectory(
+  Uri uri,
+  Saf provider,
+) async {
   final tree = uri.toString();
   final root = await provider.stat(tree);
   if (root == null || !root.isDir)
     throw FileSystemException('Unable to read the selected directory', tree);
-  final files = <SdkFile<XFile>>[];
+  final files = <SdkFile<SdkNativeFile>>[];
   await for (final entry in provider.walk(tree)) {
     final document = entry.file;
     if (document.isDir) continue;
@@ -65,9 +69,8 @@ Future<List<SdkFile<XFile>>> readAndroidDirectory(Uri uri, Saf provider) async {
 }
 
 /// Keeps the provider-backed file lazy, including when an app streams it.
-class _AndroidDocument extends XFile {
-  _AndroidDocument(this.provider, this.document)
-    : super(document.uri, mimeType: document.mimeType);
+class _AndroidDocument extends SdkNativeFile {
+  _AndroidDocument(this.provider, this.document);
 
   final Saf provider;
   final SafDocumentFile document;
@@ -75,6 +78,9 @@ class _AndroidDocument extends XFile {
 
   @override
   String get name => document.name;
+
+  @override
+  String? get mimeType => document.mimeType;
 
   @override
   Future<DateTime> lastModified() async =>
@@ -90,9 +96,7 @@ class _AndroidDocument extends XFile {
 
   @override
   Stream<Uint8List> openRead([int? start, int? end]) async* {
-    final offset = start ?? 0;
-    if (offset < 0) throw RangeError.value(offset, 'start');
-    if (end != null && end < offset) throw RangeError.value(end, 'end');
+    final offset = checkFileRange(start, end);
     if (end == offset) return;
     final stream = await provider.readFileStream(document.uri, start: start);
     if (end == null) {
@@ -111,19 +115,6 @@ class _AndroidDocument extends XFile {
   }
 
   @override
-  Future<Uint8List> readAsBytes() async {
-    final bytes = BytesBuilder(copy: false);
-    await for (final chunk in openRead()) {
-      bytes.add(chunk);
-    }
-    return bytes.takeBytes();
-  }
-
-  @override
-  Future<String> readAsString({Encoding encoding = utf8}) async =>
-      encoding.decode(await readAsBytes());
-
-  @override
   Future<void> saveTo(String path) async {
     final sink = File(path).openWrite();
     try {
@@ -132,4 +123,37 @@ class _AndroidDocument extends XFile {
       await sink.close();
     }
   }
+}
+
+/// A file on the file system.
+class _IoFile extends SdkNativeFile {
+  _IoFile(this.file);
+
+  final File file;
+
+  @override
+  String get name => file.uri.pathSegments.last;
+
+  @override
+  String? get mimeType => lookupMimeType(file.path);
+
+  @override
+  String get path => file.path;
+
+  @override
+  Future<int> length() => file.length();
+
+  @override
+  Future<DateTime> lastModified() => file.lastModified();
+
+  @override
+  Stream<Uint8List> openRead([int? start, int? end]) => file
+      .openRead(checkFileRange(start, end), end)
+      .map((chunk) => chunk is Uint8List ? chunk : Uint8List.fromList(chunk));
+
+  @override
+  Future<Uint8List> readAsBytes() => file.readAsBytes();
+
+  @override
+  Future<void> saveTo(String path) => file.copy(path);
 }

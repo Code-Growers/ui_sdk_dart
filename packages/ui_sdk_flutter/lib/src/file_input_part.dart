@@ -1,11 +1,11 @@
-import 'package:cross_file/cross_file.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 import 'file_input.dart';
+import 'native_file.dart';
 import 'primitive.dart';
 
-/// Hosts a typed [fileInputPrimitive] whose options carry [XFile] handles:
+/// Hosts a typed [fileInputPrimitive] whose options carry [SdkNativeFile] handles:
 /// the picker and file list as in [SdkFileInput].
 class SdkFileInputPart extends StatelessWidget {
   const SdkFileInputPart({
@@ -17,15 +17,17 @@ class SdkFileInputPart extends StatelessWidget {
   });
 
   final String pickLabel, removeLabel;
-  final Future<List<SdkFile<XFile>>> Function()? onPick;
+  final Future<List<SdkFile<SdkNativeFile>>> Function()? onPick;
   final void Function(Object error)? onPickError;
 
   @override
   Widget build(BuildContext context) {
     final api = fileInputPrimitive.of(context).api;
     final controller = api.controller;
-    if (controller is! FileInputController<XFile>) {
-      throw StateError('SdkFileInputPart needs SdkFileInputOptions<XFile>.');
+    if (controller is! FileInputController<SdkNativeFile>) {
+      throw StateError(
+        'SdkFileInputPart needs SdkFileInputOptions<SdkNativeFile>.',
+      );
     }
     return SdkFileInput(
       label: api.options.label,

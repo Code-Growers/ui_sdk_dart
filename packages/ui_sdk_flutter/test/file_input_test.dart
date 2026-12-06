@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'package:cross_file/cross_file.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
@@ -13,9 +13,9 @@ void main() {
     final attachment = SdkFile(
       name: 'a.txt',
       size: 0,
-      handle: XFile.fromData(Uint8List(0), name: 'a.txt'),
+      handle: SdkNativeFile.fromData(Uint8List(0), name: 'a.txt'),
     );
-    List<SdkFile<XFile>>? saved;
+    List<SdkFile<SdkNativeFile>>? saved;
     await tester.pumpWidget(
       WidgetsApp(
         color: const Color(0xffffffff),
@@ -45,9 +45,9 @@ void main() {
   ) async {
     final c = NativeFileInputController(accept: '.txt', multiple: true);
     var opens = 0;
-    SdkFile<XFile> sample(String name) => SdkFile(
+    SdkFile<SdkNativeFile> sample(String name) => SdkFile(
       name: name,
-      handle: XFile.fromData(Uint8List(3), name: name),
+      handle: SdkNativeFile.fromData(Uint8List(3), name: name),
       size: 3,
     );
     await tester.pumpWidget(

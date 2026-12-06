@@ -1,8 +1,11 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:saf/saf.dart';
 import 'package:ui_sdk_flutter/src/file_input_directory_io.dart';
+import 'package:ui_sdk_flutter/ui_sdk_flutter.dart' show SdkNativeFile;
 
 const tree = 'content://example/tree/selected';
 
@@ -76,4 +79,48 @@ void main() {
       expect(provider.reads, 2);
     },
   );
+
+  test('a file-system directory gives files that read from disk', () async {
+    final root = await Directory.systemTemp.createTemp('sdk_files');
+    addTearDown(() => root.delete(recursive: true));
+    final folder = await Directory('${root.path}/Reports').create();
+    await Directory('${folder.path}/2026').create();
+    final note = File('${folder.path}/2026/note.txt');
+    await note.writeAsString('hello world');
+    final files = await readSelectedDirectory(folder.uri);
+    expect(files, hasLength(1));
+    final file = files.single;
+    expect(file.name, 'note.txt');
+    expect(file.relativePath, 'Reports/2026/note.txt');
+    expect(file.type, 'text/plain');
+    expect(file.size, 11);
+    final handle = file.handle;
+    expect(handle.path, note.path);
+    expect(handle.mimeType, 'text/plain');
+    expect(await handle.readAsString(), 'hello world');
+    expect(
+      utf8.decode(await handle.openRead(6, 11).expand((c) => c).toList()),
+      'world',
+    );
+    final copy = '${root.path}/copy.txt';
+    await handle.saveTo(copy);
+    expect(await File(copy).readAsString(), 'hello world');
+  });
+
+  test('a file made from data reads its bytes and ranges', () async {
+    final file = SdkNativeFile.fromData(
+      Uint8List.fromList(utf8.encode('abcdef')),
+      name: 'letters.txt',
+      mimeType: 'text/plain',
+    );
+    expect(file.name, 'letters.txt');
+    expect(file.path, isNull);
+    expect(await file.length(), 6);
+    expect(await file.readAsString(), 'abcdef');
+    expect(
+      utf8.decode(await file.openRead(2, 4).expand((c) => c).toList()),
+      'cd',
+    );
+    await expectLater(file.openRead(-1).toList(), throwsRangeError);
+  });
 }

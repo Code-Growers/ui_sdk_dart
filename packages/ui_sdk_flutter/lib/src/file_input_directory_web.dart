@@ -1,21 +1,21 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:cross_file/cross_file.dart';
 import 'package:mime/mime.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 import 'package:web/web.dart' as web;
 
-Future<List<SdkFile<XFile>>> pickInputDirectory() async {
+import 'native_file.dart';
+
+Future<List<SdkFile<SdkNativeFile>>> pickInputDirectory() async {
   final input = web.HTMLInputElement()
     ..type = 'file'
     ..multiple = true
     ..setAttribute('hidden', '')
     ..setAttribute('webkitdirectory', '');
-  final result = Completer<List<SdkFile<XFile>>>();
+  final result = Completer<List<SdkFile<SdkNativeFile>>>();
   final change = ((web.Event _) {
     if (result.isCompleted) return;
     final selected = input.files;
@@ -48,7 +48,7 @@ Future<List<SdkFile<XFile>>> pickInputDirectory() async {
   }
 }
 
-SdkFile<XFile> browserDirectoryFile(web.File file) {
+SdkFile<SdkNativeFile> browserDirectoryFile(web.File file) {
   final relative = file.webkitRelativePath;
   final type = file.type.isEmpty ? lookupMimeType(file.name) : file.type;
   return SdkFile(
@@ -60,17 +60,23 @@ SdkFile<XFile> browserDirectoryFile(web.File file) {
   );
 }
 
-class _BrowserDirectoryFile extends XFile {
-  _BrowserDirectoryFile(this.file, String? type)
-    : super(
-        file.name,
-        name: file.name,
-        mimeType: type,
-        length: file.size,
-        lastModified: DateTime.fromMillisecondsSinceEpoch(file.lastModified),
-      );
+class _BrowserDirectoryFile extends SdkNativeFile {
+  _BrowserDirectoryFile(this.file, this.mimeType);
 
   final web.File file;
+
+  @override
+  final String? mimeType;
+
+  @override
+  String get name => file.name;
+
+  @override
+  Future<int> length() async => file.size;
+
+  @override
+  Future<DateTime> lastModified() async =>
+      DateTime.fromMillisecondsSinceEpoch(file.lastModified);
 
   static Future<Uint8List> _bytes(web.Blob blob) async =>
       (await blob.arrayBuffer().toDart).toDart.asUint8List();
@@ -79,14 +85,8 @@ class _BrowserDirectoryFile extends XFile {
   Future<Uint8List> readAsBytes() => _bytes(file);
 
   @override
-  Future<String> readAsString({Encoding encoding = utf8}) async =>
-      encoding.decode(await readAsBytes());
-
-  @override
   Stream<Uint8List> openRead([int? start, int? end]) async* {
-    final offset = start ?? 0;
-    if (offset < 0) throw RangeError.value(offset, 'start');
-    if (end != null && end < offset) throw RangeError.value(end, 'end');
+    final offset = checkFileRange(start, end);
     final limit = math.min(end ?? file.size, file.size);
     for (var position = offset; position < limit; position += 1024 * 1024) {
       yield await _bytes(

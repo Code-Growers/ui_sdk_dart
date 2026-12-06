@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:cross_file/cross_file.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
@@ -9,7 +8,7 @@ void main() {
   testWidgets('an authored file input picks and lists files', (tester) async {
     late FileInputApi api;
     final picked = SdkFile(
-      handle: XFile.fromData(Uint8List(3), name: 'a.png'),
+      handle: SdkNativeFile.fromData(Uint8List(3), name: 'a.png'),
       name: 'a.png',
       size: 3,
       type: 'image/png',
@@ -20,7 +19,7 @@ void main() {
         onGenerateRoute: (_) => PageRouteBuilder<void>(
           pageBuilder: (_, _, _) => SdkPrimitive(
             definition: fileInputPrimitive,
-            options: const SdkFileInputOptions<XFile>.declarative(
+            options: const SdkFileInputOptions<SdkNativeFile>.declarative(
               id: 'upload',
               accept: 'image/*',
             ),

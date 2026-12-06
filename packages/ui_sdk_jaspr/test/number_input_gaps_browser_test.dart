@@ -116,4 +116,40 @@ void main() {
       expect(c.value, 1);
     },
   );
+
+  testClient(
+    "a controlled field commits a key's press on a step button its owner passes back later",
+    (tester) async {
+      final commits = <(double?, NumberInputReason)>[];
+      late final NumberInputController controlled;
+      controlled = NumberInputController(
+        initial: 5,
+        controlled: true,
+        // The owner takes the value on its next update, after the press.
+        onChange: (change) => Future<void>.delayed(
+          Duration.zero,
+          () => controlled.syncValue(change.value),
+        ),
+        onCommit: (value, reason) => commits.add((value, reason)),
+      );
+      tester.pumpComponent(
+        SdkNumberInput(id: 'amount', label: 'Amount', controller: controlled),
+      );
+      await pumpEventQueue();
+      web.document
+          .querySelector('[data-slot="number-input-increment"]')!
+          .dispatchEvent(
+            web.MouseEvent(
+              'click',
+              web.MouseEventInit(detail: 0, bubbles: true, cancelable: true),
+            ),
+          );
+      await pumpEventQueue();
+      expect(
+        (web.document.getElementById('amount') as web.HTMLInputElement).value,
+        '6',
+      );
+      expect(commits, [(6, NumberInputReason.incrementPress)]);
+    },
+  );
 }

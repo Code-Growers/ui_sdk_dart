@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:intl/intl.dart';
 import 'change_request.dart';
@@ -154,6 +155,12 @@ class NumberInputController with ControllerNotifications {
   String _text = '';
   bool _edited = false;
   NumberInputReason? _pending;
+  // The value a controlled change asked for, until the current event ends:
+  // its owner passes it back only after, so an interaction that changes and
+  // ends in one event, like a key's press or a tap on a step button, commits
+  // what it asked for.
+  double? _asked;
+  bool _askedNow = false;
   double? get defaultValue => _initial;
 
   /// Sets the value for subsequent form resets, including an empty field.
@@ -298,6 +305,13 @@ class NumberInputController with ControllerNotifications {
     if (done && interaction) {
       if (_pending == null) _start = before;
       _pending = reason;
+      if (controlled) {
+        _asked = next;
+        if (!_askedNow) {
+          _askedNow = true;
+          scheduleMicrotask(() => _askedNow = false);
+        }
+      }
       _formEvent(NumberFormEvent.input);
     }
     return done;
@@ -364,7 +378,8 @@ class NumberInputController with ControllerNotifications {
     notifyListeners();
   }
 
-  void endInteraction({NumberInputReason? only}) => _commit(value, only: only);
+  void endInteraction({NumberInputReason? only}) =>
+      _commit(controlled && _askedNow ? _asked : value, only: only);
 
   void _commit(double? end, {NumberInputReason? only}) {
     final reason = _pending;

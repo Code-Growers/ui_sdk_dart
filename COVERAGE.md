@@ -166,4 +166,4 @@ From `packages/ui_sdk_core`, run `dart run tool/verify_calendar_headings.dart <u
 
 Run the resizable comparison with `bun tool/verify_resizable.mjs /path/to/pinned/upstream`. It compares the Dart controller with the upstream TypeScript implementation, including collapsed sizes, bounds, locked handles and drag thresholds.
 
-The cropper geometry comparison runs with `bun tool/verify_image_cropper.mjs /path/to/pinned/upstream`. It checks 2,328 initial crops, moves, resizes, zoom levels and rotations across both modes and four aspect settings.
+The cropper geometry comparison runs with `bun tool/verify_image_cropper.mjs /path/to/pinned/upstream`. It checks 2,328 initial crops, moves, resizes, zoom levels and rotations across both modes and four aspect settings. All match except 32 frame-mode drags to the minimum size at maximum zoom. There upstream's `resizeCrop` rounds the position and size separately and leaves the crop one pixel past the image (y 88 + height 13 in a 100-pixel image). Dart clamps against the rounded size, as upstream's own `limitCrop` does for `setCrop`, so its crop stays inside. The script lists these separately and exits 0.

@@ -101,4 +101,78 @@ void main() {
     }
     expect(done, 1);
   });
+
+  test("an animation already running inside doesn't hold the exit", () async {
+    css.textContent =
+        '@keyframes progress {from{opacity:0}to{opacity:1}} '
+        '#exit-example span{animation:progress 20s linear}';
+    final child = web.HTMLSpanElement();
+    el.append(child);
+    final running = child.getAnimations().toDart.single;
+    await running.ready.toDart;
+    await _frames(2);
+    var done = 0;
+    animateOut(el, () => done++);
+    expect(done, 1);
+    expect(running.playState, 'running');
+  });
+
+  test('a script animation the close starts with its start time set to now holds the exit', () async {
+    await _frames(1);
+    final settling = el.animate(
+      [
+            {'opacity': 1},
+            {'opacity': 0},
+          ].jsify()!
+          as JSArray<JSObject>,
+      20000.toJS,
+    );
+    settling.startTime = settling.timeline!.currentTime;
+    var done = 0;
+    final stop = animateOut(el, () => done++);
+    await _frames(1);
+    expect(done, 0);
+    settling.finish();
+    for (var i = 0; done == 0 && i < 100; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(done, 1);
+    stop();
+  });
+
+  test("a paused animation inside doesn't hold the exit", () async {
+    css.textContent =
+        '@keyframes countdown {to{opacity:.5}} '
+        '#exit-example span{animation:countdown 20s linear paused}';
+    final child = web.HTMLSpanElement();
+    el.append(child);
+    final paused = child.getAnimations().toDart.single;
+    expect(paused.playState, 'paused');
+    var done = 0;
+    animateOut(el, () => done++);
+    for (var i = 0; done == 0 && i < 20; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(done, 1);
+  });
+
+  // Port of the building-blocks.test.ts `animateIn` case: an enter reads its
+  // animations a frame late, so one already playing still holds it.
+  test('an enter animation already playing when the starting style ends holds done until it finishes', () async {
+    css.textContent =
+        '@keyframes enter {from{opacity:0}to{opacity:1}} '
+        '#exit-example{animation:enter 20s linear}';
+    final playing = el.getAnimations().toDart.single;
+    var done = 0;
+    final stop = animateIn(el, () => done++);
+    await _frames(2);
+    await Future<void>.delayed(Duration.zero);
+    expect(done, 0);
+    playing.finish();
+    for (var i = 0; done == 0 && i < 100; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(done, 1);
+    stop();
+  });
 }

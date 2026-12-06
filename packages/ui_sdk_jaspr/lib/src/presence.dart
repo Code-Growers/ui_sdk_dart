@@ -55,15 +55,24 @@ Iterable<({web.Animation animation, double remainingMs})> _timedMotion(
 Future<void> waitForElementMotion(web.HTMLElement element) =>
     _waitForMotion(_timedMotion(element).toList());
 
+/// Whether an exit leaves [animation] alone: one that started before this
+/// frame, like a long progress bar inside, or one paused, which would hold the
+/// exit until its deadline.
+bool _outlivesExit(web.Animation animation) =>
+    animation.playState == 'paused' || startedBeforeThisFrame(animation);
+
 /// An exit waits for effects started this frame, including a script-driven
-/// sheet release. Older animations on the element or its children can continue.
+/// sheet release. Older or paused animations on the element or its children
+/// can continue.
 Future<void>? waitForExitMotion(
   web.HTMLElement element, {
   Set<web.Animation>? previous,
 }) {
   final running = _timedMotion(
     element,
-    ignore: previous?.contains ?? startedBeforeThisFrame,
+    ignore: previous == null
+        ? _outlivesExit
+        : (a) => a.playState == 'paused' || previous.contains(a),
   ).toList();
   return running.isEmpty ? null : _waitForMotion(running);
 }
@@ -195,7 +204,7 @@ void Function() _whenFinished(
       .where((animation) {
         final timeline = animation.timeline;
         if (timeline != null && _hasProperty(timeline, 'source')) return false;
-        return !exiting || !startedBeforeThisFrame(animation);
+        return !exiting || !_outlivesExit(animation);
       })
       .toList();
   if (running.isEmpty) {

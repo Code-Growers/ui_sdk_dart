@@ -121,4 +121,67 @@ void main() {
       expect(api.values, [20, 90.5]);
     },
   );
+
+  for (final alignment in SliderThumbAlignment.values) {
+    testWidgets(
+      'authored slider parts map presses for ${alignment.name} thumb alignment',
+      (tester) async {
+        late SliderApi api;
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SdkPrimitive(
+                definition: sliderPrimitive,
+                options: SdkSliderOptions.declarative(
+                  thumbAlignment: alignment,
+                ),
+                builder: (instance) {
+                  api = instance.api;
+                  final control = instance.parts.control.resolve(null);
+                  return SdkPrimitivePart(
+                    slot: 'control',
+                    builder: (_) => Listener(
+                      behavior: HitTestBehavior.opaque,
+                      onPointerDown: (e) =>
+                          control.press(e.position.dx, e.position.dy),
+                      onPointerUp: (_) => control.release(),
+                      child: SizedBox(
+                        key: const Key('control'),
+                        width: 200,
+                        height: 20,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: SdkPrimitivePart(
+                            slot: 'thumb',
+                            properties: const {'index': 0},
+                            builder: (_) =>
+                                const SizedBox(width: 20, height: 20),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        final box = tester.getRect(find.byKey(const Key('control')));
+        Future<double> press(double x) async {
+          await tester.tapAt(box.topLeft + Offset(x, 5));
+          await tester.pump();
+          return api.values.single;
+        }
+
+        expect(api.thumbAlignment, alignment);
+        // An edge-aligned 20 pixel thumb's center travels from 10 to 190.
+        final edge = alignment == SliderThumbAlignment.edge;
+        expect(await press(190), edge ? 100 : 95);
+        expect(await press(10), edge ? 0 : 5);
+        expect(await press(46), edge ? 20 : 23);
+      },
+    );
+  }
 }

@@ -297,11 +297,19 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
           if (outer is RenderBox && outer.hasSize) box = outer;
         }
         final origin = box.localToGlobal(Offset.zero);
+        // Edge-aligned thumbs travel a thumb's size less than the track.
+        final thumb = api.thumbAlignment == SliderThumbAlignment.edge
+            ? renderedParts('thumb').firstOrNull?.element.findRenderObject()
+            : null;
+        final thumbSize = thumb is RenderBox && thumb.hasSize
+            ? thumb.size
+            : Size.zero;
         return SliderTravel(
           start: api.vertical ? origin.dy : origin.dx,
           extent: api.vertical ? box.size.height : box.size.width,
           vertical: api.vertical,
           rtl: Directionality.maybeOf(control) == TextDirection.rtl,
+          thumbExtent: api.vertical ? thumbSize.height : thumbSize.width,
         );
       });
       api.bindFocusHandler((index) {

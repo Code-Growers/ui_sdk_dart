@@ -1294,11 +1294,16 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
       if ((api.vertical ? box.height : box.width) <= 0) {
         box = control.getBoundingClientRect();
       }
+      // Edge-aligned thumbs travel a thumb's size less than the track.
+      final thumb = api.thumbAlignment == SliderThumbAlignment.edge
+          ? part('thumb')?.getBoundingClientRect()
+          : null;
       return SliderTravel(
         start: api.vertical ? box.top : box.left,
         extent: api.vertical ? box.height : box.width,
         vertical: api.vertical,
         rtl: web.window.getComputedStyle(control).direction == 'rtl',
+        thumbExtent: (api.vertical ? thumb?.height : thumb?.width) ?? 0,
       );
     });
     api.bindFocusHandler((index) {

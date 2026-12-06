@@ -224,4 +224,86 @@ void main() {
       expect(el('value').textContent, '20 – 80');
     },
   );
+
+  for (final alignment in SliderThumbAlignment.values) {
+    testClient('authored slider parts map presses for ${alignment.name} '
+        'thumb alignment', (tester) async {
+      late SliderApi api;
+      tester.pumpComponent(
+        SdkPrimitive(
+          definition: sliderPrimitive,
+          options: SdkSliderOptions.declarative(thumbAlignment: alignment),
+          builder: (instance) {
+            api = instance.api;
+            final parts = instance.parts;
+            final control = parts.control.resolve(null);
+            return SdkDomPart(
+              slot: 'control',
+              tag: 'div',
+              id: 'control',
+              attributes: const {
+                'style': 'position:relative;width:200px;height:20px',
+              },
+              events: {
+                'pointerdown': (event) {
+                  final e = event as web.PointerEvent;
+                  control.press(e.clientX.toDouble(), e.clientY.toDouble());
+                },
+                'pointerup': (_) => control.release(),
+              },
+              children: [
+                SdkPrimitivePart(
+                  slot: 'thumb',
+                  properties: const {'index': 0},
+                  builder: (_) => div(
+                    attributes: {
+                      'data-alignment': parts.thumb
+                          .resolve(0)
+                          .thumbAlignment
+                          .name,
+                      'style': 'position:absolute;width:20px;height:20px',
+                    },
+                    const [],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      await pumpEventQueue();
+      final control = web.document.getElementById('control')!;
+      final box = control.getBoundingClientRect();
+      Future<double> press(double x) async {
+        for (final type in ['pointerdown', 'pointerup']) {
+          control.dispatchEvent(
+            web.PointerEvent(
+              type,
+              web.PointerEventInit(
+                bubbles: true,
+                clientX: (box.left + x).round(),
+                clientY: (box.top + 5).round(),
+                pointerId: 1,
+                isPrimary: true,
+              ),
+            ),
+          );
+        }
+        await pumpEventQueue();
+        return api.values.single;
+      }
+
+      expect(
+        web.document
+            .querySelector('[data-alignment]')!
+            .getAttribute('data-alignment'),
+        alignment.name,
+      );
+      // An edge-aligned 20 pixel thumb's center travels from 10 to 190.
+      final edge = alignment == SliderThumbAlignment.edge;
+      expect(await press(190), edge ? 100 : 95);
+      expect(await press(10), edge ? 0 : 5);
+      expect(await press(46), edge ? 20 : 23);
+    });
+  }
 }

@@ -15,9 +15,14 @@ class SelectionIndicator extends StatefulComponent {
     required this.selected,
     required this.vertical,
     required this.followHover,
+    this.fallback,
     this.child,
   });
   final String id, slot, prefix, item, selected;
+
+  /// What the indicator marks when nothing matches [selected], like the link
+  /// to the current page.
+  final String? fallback;
   final bool vertical, followHover;
   final Component? child;
   @override
@@ -54,7 +59,12 @@ class _IndicatorState extends State<SelectionIndicator> {
       if (lastBox != null) write(el, lastBox);
       return;
     }
-    final active = list.querySelector(component.selected);
+    final active =
+        list.querySelector(component.selected) ??
+        switch (component.fallback) {
+          final fallback? => list.querySelector(fallback),
+          null => null,
+        };
     if (active != previous) {
       final old = previous?.getBoundingClientRect(),
           next = active?.getBoundingClientRect();
@@ -134,7 +144,11 @@ class _IndicatorState extends State<SelectionIndicator> {
             childList: true,
             attributes: true,
             subtree: true,
-            attributeFilter: ['data-selected'.toJS, 'data-checked'.toJS].toJS,
+            attributeFilter: [
+              'data-selected'.toJS,
+              'data-checked'.toJS,
+              'aria-current'.toJS,
+            ].toJS,
           ),
         );
       directionChanges = web.MutationObserver((() => measure()).toJS)

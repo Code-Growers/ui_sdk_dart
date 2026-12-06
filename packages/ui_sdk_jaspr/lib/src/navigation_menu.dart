@@ -585,6 +585,9 @@ class _Navigation extends State<SdkNavigationMenu> {
           prefix: 'active-item',
           item: '[data-navigation-trigger]',
           selected: ':scope > ul > li > [data-selected]',
+          // With no panel open, it marks the link to the current page, and
+          // moves when another link becomes current.
+          fallback: ':scope > ul > li > [data-slot=navigation-menu-link][aria-current=page]',
           vertical: c.vertical,
           followHover: component.followHover,
         ),

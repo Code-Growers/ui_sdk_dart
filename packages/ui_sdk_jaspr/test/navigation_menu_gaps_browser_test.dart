@@ -297,4 +297,42 @@ void main() {
       },
     );
   });
+
+  // react/test/navigation-menu-indicator-current.test.tsx
+  testClient('the indicator moves to the link that becomes current', (
+    tester,
+  ) async {
+    const pages = [('Home', 39), ('Stores', 50), ('Reports', 60)];
+    final style = web.document.createElement('style')
+      ..textContent = [
+        '#main > ul {display:flex;gap:8px;margin:0;padding:0;list-style:none}',
+        for (final (name, width) in pages)
+          '#main-$name {display:block;width:${width}px}',
+      ].join();
+    web.document.head!.appendChild(style);
+    addTearDown(() => style.remove());
+    List<NavigationItem> items(String current) => [
+      for (final (name, _) in pages)
+        NavigationItem(name, name, href: '#$name', current: name == current),
+    ];
+    final c = NavigationMenuController(items('Home'));
+    tester.pumpComponent(
+      SdkNavigationMenu(id: 'main', label: 'Main', controller: c),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    final indicator = _el('main-indicator');
+    String box(String side) =>
+        indicator.style.getPropertyValue('--active-item-$side');
+    expect(indicator.hasAttribute('data-visible'), isTrue);
+    expect(box('width'), '39px');
+    final home = box('left');
+    c.replaceItems(items('Reports'));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(
+      web.document.querySelector('#main [aria-current=page]')?.textContent,
+      'Reports',
+    );
+    expect(box('width'), '60px');
+    expect(box('left'), isNot(home));
+  });
 }

@@ -82,6 +82,10 @@ abstract class _SortableList<
   final String Function(M message, String label)? message;
 
   /// Restricts drag initiation to descendants matching this CSS selector.
+  ///
+  /// Screen readers don't always send keys to a handle: NVDA's browse mode
+  /// and VoiceOver's VO+Space turn Space into a click. Pair a handle with
+  /// Move up and Move down buttons that call the controller's `move`.
   final String? handleSelector;
   final bool preview, autoScroll;
   final ViewportPadding? Function(web.Element scroller)? scrollInset;
@@ -103,6 +107,8 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
   int? frame;
   bool started = false, tabbing = false;
   M? heard;
+  String? watching;
+  void Function()? unwatchFocus;
   late final drag = DomDragSession(move: move, end: end, thresholded: true);
 
   Iterable<CanvasRect> boxes({bool stationary = false}) sync* {
@@ -124,6 +130,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
 
   void changed() {
     if (!mounted) return;
+    if (watching != null && c.draft?.key != watching) stopWatchingFocus();
     if (kIsWeb) {
       final event = c.message;
       if (event != null && !identical(event, heard)) {
@@ -146,6 +153,24 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
       if (started && c.draft?.key != pressed) drag.cancel();
     }
     setState(() {});
+  }
+
+  /// A keyboard move goes back when focus lands outside its item, as Tab does.
+  void watchFocus(String key) {
+    unwatchFocus?.call();
+    final el = row(key);
+    if (el == null) return;
+    watching = key;
+    unwatchFocus = watchDragFocus(el, () => row(key), () {
+      unwatchFocus = watching = null;
+      final draft = c.draft;
+      if (draft?.key == key && !draft!.pointer) c.cancel();
+    });
+  }
+
+  void stopWatchingFocus() {
+    unwatchFocus?.call();
+    unwatchFocus = watching = null;
   }
 
   void retainFocus(String key, web.HTMLElement el) {
@@ -171,6 +196,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
         ? reorderGridColumns(boxes())
         : 1;
     tabbing = event.key == 'Tab';
+    final held = c.draft != null;
     try {
       final handled = InputSource.run(
         event,
@@ -188,7 +214,10 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
         if (next == null) return;
         row(next)?.focus();
       }
-      event.preventDefault();
+      if (c.draft case final draft? when !held && !draft.pointer) {
+        watchFocus(draft.key);
+      }
+      if (!keepsBrowserDefault(event, held: held)) event.preventDefault();
       event.stopPropagation();
     } finally {
       tabbing = false;
@@ -330,6 +359,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
     super.didUpdateComponent(old);
     if (old.controller != c) {
       old.controller.removeListener(changed);
+      stopWatchingFocus();
       if (kIsWeb) drag.cancel();
       old.controller.cancel();
       heard = c.message;
@@ -340,6 +370,7 @@ class _ReorderState<M extends SortableMessage, C extends SortableController<M>>
   @override
   void dispose() {
     c.removeListener(changed);
+    stopWatchingFocus();
     if (kIsWeb) drag.dispose();
     c.cancel();
     super.dispose();

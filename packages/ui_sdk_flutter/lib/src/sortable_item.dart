@@ -93,3 +93,42 @@ String sortableKey(KeyEvent event) => switch (event.logicalKey) {
   _ =>
     dragArrow(event.logicalKey) ?? event.character ?? event.logicalKey.keyLabel,
 };
+
+/// Puts a keyboard move back once focus lands outside its item, as Tab does.
+class SortableFocusWatch {
+  String? key;
+  VoidCallback? _listener;
+
+  void watch(String key, GlobalKey item, VoidCallback leave) {
+    stop();
+    this.key = key;
+    void check() {
+      final primary = FocusManager.instance.primaryFocus;
+      final focused = primary?.context;
+      // Focus that went nowhere, like a press on empty space, keeps the move.
+      if (primary == null || focused == null || primary is FocusScopeNode)
+        return;
+      final boundary = item.currentContext;
+      var inside = boundary == focused;
+      if (boundary != null && !inside) {
+        focused.visitAncestorElements((element) {
+          inside = element == boundary;
+          return !inside;
+        });
+      }
+      if (inside) return;
+      stop();
+      leave();
+    }
+
+    _listener = check;
+    FocusManager.instance.addListener(check);
+  }
+
+  void stop() {
+    if (_listener case final listener?)
+      FocusManager.instance.removeListener(listener);
+    _listener = null;
+    key = null;
+  }
+}

@@ -6,9 +6,25 @@ import 'reorder.dart';
 
 typedef TransferLists = Map<String, List<String>>;
 
+/// An item a transfer moved, with the list it came from.
+typedef TransferMoved = ({String key, String from});
+
 class TransferDraft {
-  const TransferDraft._(this.key, this.from, this.lists, this.pointer);
+  const TransferDraft._(
+    this.key,
+    this.keys,
+    this.from,
+    this.lists,
+    this.pointer,
+  );
+
+  /// The item picked up, and the list it started in.
   final String key, from;
+
+  /// Every key moving together, in the order they show, [key] included.
+  final List<String> keys;
+
+  /// Every list as it shows now, the moving items included.
   final TransferLists lists;
   final bool pointer;
 }
@@ -21,10 +37,17 @@ class TransferChange extends ValueChange<TransferLists, ReorderReason> {
     this.from,
     this.to,
     this.index,
-    ActionInput input,
-  ) : details = ActionDetails(input);
+    ActionInput input, {
+    List<TransferMoved>? moved,
+  }) : details = ActionDetails(input),
+       moved = List.unmodifiable(moved ?? [(key: key, from: from)]);
+
+  /// The item picked up: the list it came from, where it went and its index there.
   final String key, from, to;
   final int index;
+
+  /// Every item that moved, the picked-up one included, with the list it came from.
+  final List<TransferMoved> moved;
   final ActionDetails details;
 }
 
@@ -34,13 +57,18 @@ class TransferMessage {
     this.key,
     this.list,
     this.position,
-    this.total,
-  );
+    this.total, {
+    this.count = 1,
+  });
   final ReorderEvent type;
   final String key, list;
   final int position, total;
 
-  String describe(String label, String listLabel) {
+  /// How many items move together. A group reads as "3 items".
+  final int count;
+
+  String describe(String name, String listLabel) {
+    final label = count > 1 ? '$count items' : name;
     final at = '$listLabel, position $position of $total';
     return switch (type) {
       ReorderEvent.grab => 'Picked up $label, $at.',
@@ -68,20 +96,30 @@ String? transferListAt(Map<String, CanvasRect> boxes, CanvasPoint pointer) {
   return nearest;
 }
 
-/// Transfer one item between lists, including empty destinations. Item keys
-/// identify an item across the entire board and list keys retain their order.
+/// Transfer an item, or a group of items, between lists, including empty
+/// destinations. Item keys identify an item across the entire board and list
+/// keys retain their order.
 class TransferController with ControllerNotifications {
   TransferController({
     required Map<String, Iterable<String>> initial,
     this.order,
     this.accepts,
+    this.group,
     this.disabled,
     this.controlled = false,
     this.onChange,
   }) : _value = _snapshot(initial);
 
   final Iterable<String> Function()? order;
+
+  /// Whether a list takes an item. A list that refuses any item of a moving
+  /// group is skipped.
   final bool Function(String key, String list)? accepts;
+
+  /// The keys that move with the item picked up, like the selection that holds
+  /// it. Read on pickup. The group gathers into one block where the item is;
+  /// disabled keys, and keys the item's list doesn't take, stay behind.
+  final Iterable<String> Function(String key)? group;
   final bool Function(String key)? disabled;
   final bool controlled;
   final void Function(TransferChange change)? onChange;
@@ -124,27 +162,46 @@ class TransferController with ControllerNotifications {
     return true;
   }
 
+  /// The lists with [keys] taken out and put in [to] at [index], as one block.
   static TransferLists _transfer(
     TransferLists src,
-    String key,
-    String from,
+    List<String> keys,
     String to,
     int index,
   ) {
-    final target = [...?src[to]]..remove(key);
-    final at = index.clamp(0, target.length);
-    if (from == to && src[from]!.indexOf(key) == at) return src;
-    target.insert(at, key);
-    return Map.unmodifiable({
-      ...src,
-      if (from != to)
-        from: List<String>.unmodifiable(src[from]!.where((k) => k != key)),
-      to: List<String>.unmodifiable(target),
-    });
+    final moving = keys.toSet();
+    final next = <String, List<String>>{};
+    for (final entry in src.entries) {
+      next[entry.key] = entry.value.any(moving.contains)
+          ? List.unmodifiable(entry.value.where((k) => !moving.contains(k)))
+          : entry.value;
+    }
+    final target = [...?next[to]];
+    target.insertAll(index.clamp(0, target.length), keys);
+    next[to] = List.unmodifiable(target);
+    return _same(next, src) ? src : Map.unmodifiable(next);
   }
 
-  bool _allowed(String key, String from, String to) =>
-      from == to || accepts?.call(key, to) != false;
+  /// [lists] with [keys] gathered into one block where [key] is in [list].
+  static TransferLists _gathered(
+    TransferLists lists,
+    String list,
+    String key,
+    List<String> keys,
+  ) {
+    if (keys.length < 2) return lists;
+    final before = lists[list]!
+        .takeWhile((k) => k != key)
+        .where((k) => !keys.contains(k))
+        .length;
+    return _transfer(lists, keys, list, before);
+  }
+
+  bool _takes(TransferLists current, String list, List<String> keys) =>
+      accepts == null ||
+      keys.every(
+        (key) => current[list]?.contains(key) == true || accepts!(key, list),
+      );
 
   void syncLists(Map<String, Iterable<String>> lists) {
     final next = _snapshot(lists);
@@ -168,27 +225,25 @@ class TransferController with ControllerNotifications {
       _state.clear();
       return;
     }
-    var next = value;
+    final moving = held.keys.toSet();
+    final keys = List<String>.unmodifiable(
+      value.values.expand((items) => items).where(moving.contains),
+    );
+    var next = _gathered(value, from, held.key, keys);
     if (_state.moved) {
       final to = _listWith(held.lists, held.key)!;
       final target = value[to];
-      if (target == null || !_allowed(held.key, from, to)) {
+      if (target == null || !_takes(value, to, keys)) {
         _state.clear();
         return;
       }
-      final before = held.lists[to]!.takeWhile((k) => k != held.key);
-      next = _transfer(
-        value,
-        held.key,
-        from,
-        to,
-        before.where(target.contains).length,
-      );
+      final before = held.lists[to]!.takeWhile((k) => k != held.keys.first);
+      next = _transfer(value, keys, to, before.where(target.contains).length);
     }
-    _state.current = TransferDraft._(held.key, from, next, held.pointer);
+    _state.current = TransferDraft._(held.key, keys, from, next, held.pointer);
   }
 
-  void _say(ReorderEvent type, String key, TransferLists shown) {
+  void _say(ReorderEvent type, String key, TransferLists shown, int count) {
     final list = _listWith(shown, key) ?? '';
     final items = shown[list];
     _message = TransferMessage(
@@ -197,29 +252,55 @@ class TransferController with ControllerNotifications {
       list,
       (items?.indexOf(key) ?? 0) + 1,
       items?.length ?? 0,
+      count: count,
     );
     notifyListeners();
   }
 
+  /// Whether [key] is picked up, by itself or with its group.
+  bool moving(String key) => draft?.keys.contains(key) == true;
+
+  /// Whether a pointer drags [key], by itself or with its group.
+  bool dragging(String key) => draft?.pointer == true && moving(key);
+
   bool grab(String key, {bool pointer = false}) {
-    final from = _listWith(value, key);
+    final current = value;
+    final from = _listWith(current, key);
     if (draft != null || from == null || disabled?.call(key) == true)
       return false;
-    _state.current = TransferDraft._(key, from, value, pointer);
-    _say(ReorderEvent.grab, key, value);
+    final together = group?.call(key).toSet() ?? const <String>{};
+    final keys = List<String>.unmodifiable(
+      current.values
+          .expand((items) => items)
+          .where(
+            (k) =>
+                k == key ||
+                together.contains(k) &&
+                    disabled?.call(k) != true &&
+                    _takes(current, from, [k]),
+          ),
+    );
+    final shown = _gathered(current, from, key, keys);
+    _state.current = TransferDraft._(key, keys, from, shown, pointer);
+    _say(ReorderEvent.grab, key, shown, keys.length);
     return true;
   }
 
   bool moveTo(String list, int index) {
     final held = draft;
-    if (held == null || _state.settling) return false;
-    final from = _listWith(lists, held.key)!;
-    if (!_allowed(held.key, from, list)) return false;
-    final next = _transfer(lists, held.key, from, list, index);
+    if (held == null || _state.settling || !_takes(lists, list, held.keys))
+      return false;
+    final next = _transfer(lists, held.keys, list, index);
     if (identical(lists, next)) return false;
-    _state.current = TransferDraft._(held.key, held.from, next, held.pointer);
+    _state.current = TransferDraft._(
+      held.key,
+      held.keys,
+      held.from,
+      next,
+      held.pointer,
+    );
     _state.moved = true;
-    _say(ReorderEvent.move, held.key, next);
+    _say(ReorderEvent.move, held.key, next, held.keys.length);
     return true;
   }
 
@@ -240,6 +321,8 @@ class TransferController with ControllerNotifications {
     final held = draft;
     if (held == null || _state.settling) return false;
     final to = _listWith(held.lists, held.key)!;
+    final moving = held.keys.toSet();
+    final before = value;
     final accepted = _state.drop(
       changed: !_same(held.lists, value),
       controlled: controlled,
@@ -252,6 +335,11 @@ class TransferController with ControllerNotifications {
           to,
           held.lists[to]!.indexOf(held.key),
           input,
+          moved: [
+            for (final entry in before.entries)
+              for (final key in entry.value)
+                if (moving.contains(key)) (key: key, from: entry.key),
+          ],
         ),
       ),
       cancel: cancel,
@@ -261,6 +349,7 @@ class TransferController with ControllerNotifications {
       accepted ? ReorderEvent.drop : ReorderEvent.cancel,
       held.key,
       accepted ? held.lists : value,
+      held.keys.length,
     );
     return accepted;
   }
@@ -269,14 +358,14 @@ class TransferController with ControllerNotifications {
     final held = draft;
     if (held == null) return false;
     _state.clear();
-    _say(ReorderEvent.cancel, held.key, value);
+    _say(ReorderEvent.cancel, held.key, value, held.keys.length);
     return true;
   }
 
   bool move(String key, String list, int index) {
     final from = _listWith(value, key);
-    if (from == null || !_allowed(key, from, list)) return false;
-    final next = _transfer(value, key, from, list, index);
+    if (from == null || !_takes(value, list, [key])) return false;
+    final next = _transfer(value, [key], list, index);
     if (identical(next, value) ||
         !_commit(
           TransferChange(
@@ -290,7 +379,7 @@ class TransferController with ControllerNotifications {
           ),
         ))
       return false;
-    _say(ReorderEvent.drop, key, next);
+    _say(ReorderEvent.drop, key, next, 1);
     return true;
   }
 
@@ -307,7 +396,8 @@ class TransferController with ControllerNotifications {
     if (held == null) return !modified && activate && grab(key);
     if (held.pointer || _state.settling) return true;
     final list = _listWith(lists, held.key)!;
-    final index = lists[list]!.indexOf(held.key);
+    // The block's place among the other items in its list.
+    final index = lists[list]!.indexOf(held.keys.first);
     switch (pressed) {
       case 'Tab':
         cancel();

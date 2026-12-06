@@ -63,6 +63,8 @@ class _TransferState extends State<SdkTransferBoard> {
   void Function()? grabbedFocus;
   bool tabbing = false;
   TransferMessage? heard;
+  String? watching;
+  void Function()? unwatchFocus;
   late final drag = DomDragSession(move: move, end: end, thresholded: true);
 
   @override
@@ -74,6 +76,7 @@ class _TransferState extends State<SdkTransferBoard> {
 
   void changed() {
     if (!mounted) return;
+    if (watching != null && c.draft?.key != watching) stopWatchingFocus();
     if (kIsWeb) {
       final event = c.message;
       if (event != null && event != heard) {
@@ -110,6 +113,27 @@ class _TransferState extends State<SdkTransferBoard> {
     setState(() {});
   }
 
+  /// A keyboard move goes back when focus lands outside its item, as Tab does.
+  void watchFocus(String key) {
+    unwatchFocus?.call();
+    final el = row(key);
+    if (el == null) return;
+    watching = key;
+    unwatchFocus = watchDragFocus(el, () => row(key), () {
+      unwatchFocus = watching = null;
+      final draft = c.draft;
+      if (draft?.key != key || draft!.pointer) return;
+      // Focus stays where it went.
+      grabbedFocus = null;
+      c.cancel();
+    });
+  }
+
+  void stopWatchingFocus() {
+    unwatchFocus?.call();
+    unwatchFocus = watching = null;
+  }
+
   bool isHandle(String key, web.Element? target) {
     final node = row(key);
     if (node == null || target?.closest('[data-transfer-item]') != node)
@@ -127,6 +151,7 @@ class _TransferState extends State<SdkTransferBoard> {
         (component.handleSelector == null || !isHandle(key, target)))
       return;
     tabbing = e.key == 'Tab';
+    final held = c.draft != null;
     try {
       final handled = InputSource.run(
         e,
@@ -138,7 +163,10 @@ class _TransferState extends State<SdkTransferBoard> {
         ),
       );
       if (handled) {
-        e.preventDefault();
+        if (c.draft case final draft? when !held && !draft.pointer) {
+          watchFocus(draft.key);
+        }
+        if (!keepsBrowserDefault(e, held: held)) e.preventDefault();
         e.stopPropagation();
       }
     } finally {
@@ -164,10 +192,24 @@ class _TransferState extends State<SdkTransferBoard> {
     if (preview == null) {
       if (!isDrag(pointer.x - origin.x, pointer.y - origin.y)) return false;
       final el = row(key);
-      if (el == null || !c.grab(key, pointer: true)) return false;
-      preview = bindDragPreview(el, origin);
-      preview!.element.removeAttribute('data-moving');
-      preview!.element.removeAttribute('data-dragging');
+      if (el == null) return false;
+      final before = el.getBoundingClientRect();
+      if (!c.grab(key, pointer: true)) return false;
+      // A gathered group can move the item before the copy is taken, so the
+      // copy starts from where the item is now and stays under the pointer.
+      final now = row(key) ?? el, after = now.getBoundingClientRect();
+      preview = bindDragPreview(now, (
+        x: origin.x + after.left - before.left,
+        y: origin.y + after.top - before.top,
+      ));
+      final copy = preview!.element
+        ..removeAttribute('data-moving')
+        ..removeAttribute('data-dragging');
+      final count = c.draft?.keys.length ?? 1;
+      if (count > 1) {
+        copy.setAttribute('data-drag-count', '$count');
+        copy.style.setProperty('--drag-count', '$count');
+      }
       if (component.autoScroll)
         scroll = SdkDragAutoScroller(
           ignore: () => row(key),
@@ -197,9 +239,10 @@ class _TransferState extends State<SdkTransferBoard> {
           entry.key: bounds(el),
     }, pointer);
     if (to == null || !c.lists.containsKey(to)) return;
+    final moving = c.draft!.keys.toSet();
     final boxes = [
       for (final other in c.lists[to]!)
-        if (other != key)
+        if (!moving.contains(other))
           if (row(other) case final el?) bounds(el),
     ];
     c.moveTo(to, reorderDropIndex(boxes, pointer, ReorderOrientation.vertical));
@@ -230,6 +273,7 @@ class _TransferState extends State<SdkTransferBoard> {
     super.didUpdateComponent(old);
     if (old.controller == c) return;
     old.controller.removeListener(changed);
+    stopWatchingFocus();
     if (kIsWeb) drag.cancel();
     old.controller.cancel();
     grabbedFocus = null;
@@ -240,6 +284,7 @@ class _TransferState extends State<SdkTransferBoard> {
   @override
   void dispose() {
     c.removeListener(changed);
+    stopWatchingFocus();
     if (kIsWeb) drag.dispose();
     c.cancel();
     super.dispose();
@@ -253,8 +298,8 @@ class _TransferState extends State<SdkTransferBoard> {
       'tabindex': c.disabled?.call(key) == true ? '-1' : '0',
       if (c.disabled?.call(key) == true) 'aria-disabled': 'true',
       if (component.itemLabel != null) 'aria-label': component.itemLabel!(key),
-      if (c.draft?.key == key) 'data-moving': '',
-      if (c.draft?.key == key && c.draft!.pointer) 'data-dragging': '',
+      if (c.moving(key)) 'data-moving': '',
+      if (c.dragging(key)) 'data-dragging': '',
       if (component.handleSelector == null) 'style': 'touch-action:none',
     },
     events: {

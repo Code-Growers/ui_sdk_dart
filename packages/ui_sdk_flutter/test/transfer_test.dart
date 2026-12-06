@@ -88,4 +88,90 @@ void main() {
       },
     );
   }
+
+  for (final pointer in [false, true]) {
+    testWidgets(
+      'a group gathers under the card picked up and crosses lists as one block (pointer=$pointer)',
+      (tester) async {
+        final changes = <TransferChange>[];
+        final c = TransferController(
+          initial: {
+            'todo': ['a', 'b', 'c'],
+            'doing': ['d'],
+          },
+          group: (key) => ['a', 'c'].contains(key) ? ['a', 'c'] : [key],
+          onChange: changes.add,
+        );
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xff333333),
+            onGenerateRoute: (_) => PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => Center(
+                child: SdkTransferBoard(
+                  controller: c,
+                  label: 'Board',
+                  itemBuilder: (key) => SizedBox(
+                    width: 140,
+                    height: 40,
+                    child: Text('Card $key'),
+                  ),
+                  listBuilder: (list, rows) => SizedBox(
+                    key: ValueKey(list),
+                    width: 150,
+                    height: 200,
+                    child: Column(children: rows),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (pointer) {
+          final g = await tester.startGesture(
+            tester.getCenter(find.text('Card a')),
+          );
+          await g.moveBy(const Offset(10, 0));
+          await tester.pump();
+          expect(c.draft?.keys, ['a', 'c']);
+          expect(c.dragging('c'), isTrue);
+          final doing = tester.getRect(find.byKey(const ValueKey('doing')));
+          await g.moveTo(Offset(doing.center.dx, doing.top + 60));
+          await tester.pump();
+          expect(c.lists, {
+            'todo': ['b'],
+            'doing': ['d', 'a', 'c'],
+          });
+          await g.up();
+        } else {
+          Focus.of(tester.element(find.text('Card a'))).requestFocus();
+          await tester.pump();
+          await tester.sendKeyEvent(LogicalKeyboardKey.space);
+          await tester.pump();
+          expect(c.lists['todo'], ['a', 'c', 'b']);
+          expect(
+            find.bySemanticsLabel('Picked up 2 items, todo, position 1 of 3.'),
+            findsOneWidget,
+          );
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pump();
+          expect(c.lists, {
+            'todo': ['b'],
+            'doing': ['d', 'a', 'c'],
+          });
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        }
+        await tester.pumpAndSettle();
+        final change = changes.single;
+        expect(change.to, 'doing');
+        expect(change.index, 1);
+        expect(change.moved, [
+          (key: 'a', from: 'todo'),
+          (key: 'c', from: 'todo'),
+        ]);
+        expect(c.value['doing'], ['d', 'a', 'c']);
+      },
+    );
+  }
 }

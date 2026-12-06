@@ -1,3 +1,4 @@
+import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 import 'focusable_descendants.dart';
@@ -33,3 +34,38 @@ void Function()? keepDragFocus(
     );
   };
 }
+
+/// Watches focus while the keyboard holds a sortable item. Focus landing
+/// outside the item calls [leave] once, as Tab does. Returns the cleanup.
+void Function() watchDragFocus(
+  web.HTMLElement item,
+  web.HTMLElement? Function() findItem,
+  void Function() leave,
+) {
+  final doc = item.ownerDocument;
+  if (doc == null) return () {};
+  late final web.EventListener listener;
+  var active = true;
+  void stop() {
+    if (!active) return;
+    active = false;
+    doc.removeEventListener('focusin', listener, true.toJS);
+  }
+
+  listener = ((web.Event event) {
+    final node = findItem();
+    if (node != null && event.composedPath().toDart.contains(node)) return;
+    stop();
+    leave();
+  }).toJS;
+  doc.addEventListener('focusin', listener, true.toJS);
+  return stop;
+}
+
+/// Whether a key a held sortable item swallows keeps its browser default.
+/// A modified key that only the page's shortcuts would hear, like an undo,
+/// stops propagating but still reaches the browser.
+bool keepsBrowserDefault(web.KeyboardEvent event, {required bool held}) =>
+    held &&
+    (event.altKey || event.ctrlKey || event.metaKey) &&
+    !const {' ', 'Enter', 'Escape', 'Tab'}.contains(event.key);

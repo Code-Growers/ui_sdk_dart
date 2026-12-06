@@ -1,9 +1,10 @@
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart'
-    show FieldOutsideSlot, fieldOutsideAttrs;
+    show FieldOutsideSlot, SdkDevtools, fieldOutsideAttrs;
 import 'package:universal_web/web.dart' as web;
 
 import 'part_styles.dart';
+import 'slot_checks.dart';
 
 /// Renders a primitive part during SSR and binds its element after mounting.
 /// [bind] may return a cleanup for observers, event listeners or measurements.
@@ -32,8 +33,17 @@ class SdkDomPart extends StatefulComponent {
     this.events = const {},
     this.children = const [],
     this.bind,
+    this.focus,
+    this.component,
   });
   final String slot, tag;
+
+  /// How the part takes focus, checked in development once it binds:
+  /// `native`, `roving`, `tab-stop` or `active-descendant`.
+  final String? focus;
+
+  /// The component that renders the part, naming it in development warnings.
+  final String? component;
 
   /// The DOM styling name when it differs from the primitive's logical slot.
   final String? dataSlot;
@@ -70,6 +80,12 @@ class _DomPartState extends State<SdkDomPart> {
       if (slot == 'backdrop' || slot.endsWith('-backdrop'))
         ensureBackdropStyle(node);
       cleanup = component.bind?.call(node);
+      if (SdkDevtools.enabled) {
+        final name = component.component ?? 'part';
+        checkRenderedRole(node, slot, component: name);
+        checkElementFocus(node, component.focus, slot, component: name);
+        if (slot == 'trigger') checkName(node, 'The trigger', component: name);
+      }
     }
   }
 

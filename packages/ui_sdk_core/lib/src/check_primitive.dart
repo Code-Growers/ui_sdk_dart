@@ -3,6 +3,7 @@ import 'dart:async';
 import 'agent_string_list.dart';
 import 'check_control.dart';
 import 'controller.dart';
+import 'debug_log.dart';
 import 'observation.dart';
 import 'primitive.dart';
 import 'primitive_schema.dart';

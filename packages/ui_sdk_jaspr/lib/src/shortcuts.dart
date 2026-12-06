@@ -93,16 +93,52 @@ class _ShortcutHost extends State<SdkShortcutHost> {
 /// dialog or drawer opened only through its controller. A server renders the
 /// neutral names, and the client shows its own platform's once it renders.
 /// Screen readers skip it; give the control `aria-keyshortcuts` instead.
+///
+/// Without [keys] it shows the shortcut it inherits from the nearest
+/// [SdkShortcutScope], like the one a dialog or popover trigger gives its
+/// content; its own [keys] win over the inherited ones. A [child] is the
+/// author's own content, which it shows in place of the keys.
 class SdkShortcutKeys extends StatelessComponent {
-  const SdkShortcutKeys(this.keys, {super.key, this.slot = 'shortcut'});
-  final String keys;
+  const SdkShortcutKeys(
+    this.keys, {
+    super.key,
+    this.slot = 'shortcut',
+    this.child,
+  });
+
+  /// A part that shows the shortcut it inherits.
+  const SdkShortcutKeys.inherited({super.key, this.slot = 'shortcut'})
+    : keys = null,
+      child = null;
+  final String? keys;
   final String slot;
+  final Component? child;
 
   @override
-  Component build(BuildContext context) => span(
-    attributes: {'data-slot': slot, 'aria-hidden': 'true'},
-    [if (keys.isNotEmpty) .text(formatShortcut(keys, apple: appleShortcuts))],
-  );
+  Component build(BuildContext context) {
+    final keys = this.keys ?? SdkShortcutScope.of(context) ?? '';
+    return span(
+      attributes: {'data-slot': slot, 'aria-hidden': 'true'},
+      [
+        if (child case final own?)
+          own
+        else if (keys.isNotEmpty)
+          .text(formatShortcut(keys, apple: appleShortcuts)),
+      ],
+    );
+  }
+}
+
+/// Gives the [SdkShortcutKeys] parts under it a shortcut to inherit.
+class SdkShortcutScope extends InheritedComponent {
+  const SdkShortcutScope({super.key, required this.keys, required super.child});
+  final String? keys;
+
+  static String? of(BuildContext context) =>
+      context.dependOnInheritedComponentOfExactType<SdkShortcutScope>()?.keys;
+
+  @override
+  bool updateShouldNotify(SdkShortcutScope old) => keys != old.keys;
 }
 
 /// Whether a mounted host can claim this key when it reaches the document.

@@ -3,8 +3,22 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 /// HTML attributes for a disclosure that may be revealed by page search.
-Map<String, String> hiddenAttrs(bool shown, bool findable) =>
-    shown ? const {} : {'hidden': findable ? 'until-found' : ''};
+Map<String, String> hiddenAttrs(bool shown, bool findable) {
+  if (!shown && !findable) ensureHiddenGuard();
+  return shown ? const {} : {'hidden': findable ? 'until-found' : ''};
+}
+
+/// Writes, once, the rule that keeps a hidden part hidden against author CSS
+/// that sets its `display`, as upstream does for kept, hidden parts.
+void ensureHiddenGuard() {
+  if (!kIsWeb || web.document.getElementById('ui-sdk-hidden') != null) return;
+  final style = web.document.createElement('style')
+    ..id = 'ui-sdk-hidden'
+    ..textContent =
+        '@layer ui-sdk { :where([data-slot][hidden]:not([hidden="until-found"])) '
+        '{ display: none !important } }';
+  (web.document.head ?? web.document.documentElement)?.append(style);
+}
 
 @JS('Reflect.has')
 external bool _hasProperty(JSObject target, String property);

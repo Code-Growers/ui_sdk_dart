@@ -10,6 +10,8 @@ class SdkCheckboxGroupOptions {
     this.required = false,
     this.name,
     this.form,
+    this.id,
+    this.debug = false,
   }) : value = null,
        defaultValue = null,
        onValueChange = null,
@@ -27,6 +29,8 @@ class SdkCheckboxGroupOptions {
     this.required = false,
     this.name,
     this.form,
+    this.id,
+    this.debug = false,
   }) : controller = null;
 
   final CheckboxGroupController? controller;
@@ -43,6 +47,12 @@ class SdkCheckboxGroupOptions {
 
   /// The grouped checkboxes' native input name and form owner.
   final String? name, form;
+
+  /// Names the group in [debug] lines.
+  final String? id;
+
+  /// Prints each value change, like `checkbox-group#g value: a (imperative)`.
+  final bool debug;
 }
 
 typedef CheckboxGroupState = ({
@@ -225,10 +235,17 @@ class CheckboxGroupApi {
 
   bool _write(Iterable<String> next, CheckReason reason) {
     final ids = next.toSet();
-    return controller.setValue({
+    final before = value;
+    final changed = controller.setValue({
       ...allValues.where(ids.contains),
       ...ids,
     }, reason: reason);
+    final options = _context.options;
+    // A controlled group logs the value once its owner passes it back.
+    if (changed && options.debug && !identical(before, value)) {
+      debugLog('checkbox-group', options.id, 'value', value, reason.name);
+    }
+    return changed;
   }
 
   /// Takes the values the browser restored from the form state it saved, one
@@ -294,6 +311,23 @@ class CheckboxGroupApi {
 
   void _join(CheckApi<Object?> member) {
     if (!_context.mounted) return;
+    // Checkboxes check by value, so two with the same one, like two without
+    // one, check and uncheck together.
+    assert(() {
+      final value = member._groupValue;
+      if (!member._parent &&
+          _members.any(
+            (m) =>
+                !identical(m, member) && !m._parent && m._groupValue == value,
+          )) {
+        // ignore: avoid_print
+        print(
+          'checkbox-group: two checkboxes in a group share the value '
+          '"$value". Give each its own `value`.',
+        );
+      }
+      return true;
+    }());
     _members.add(member);
     _membersChanged();
   }

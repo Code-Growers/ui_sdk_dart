@@ -7,6 +7,7 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 import 'accordion_observation.dart';
+import 'dev_events.dart';
 import 'dom_part.dart';
 import 'shortcuts.dart' show appleShortcuts, shortcutPress;
 import 'resizable.dart' show browserResizableStorage;
@@ -18,6 +19,8 @@ import 'dom_tree.dart'
 import 'input_event.dart' show isComposingInput, isKeyEvent;
 import 'observation_names.dart'
     show
+        agentMarkWarning,
+        checkAgentMarks,
         disabledObservationChoice,
         visibleObservationChoice,
         nativeAccessibleName,
@@ -90,6 +93,7 @@ class SdkObservationScope extends InheritedComponent {
       };
       placement.surroundingHidden = () {
         final node = root();
+        checkAgentMarks(node, agentMarkWarning);
         return node != null &&
             (composedClosest(node, '[data-agent-hidden]') != null ||
                 !_shownOnPage(node));
@@ -349,6 +353,7 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   @override
   void initState() {
     super.initState();
+    installDevEventChecks();
     attach();
   }
 

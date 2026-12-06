@@ -5,6 +5,8 @@ import 'number_range.dart';
 import 'number_input.dart' show NumberFormEvent;
 import 'change_request.dart';
 import 'controller.dart';
+import 'change_source.dart';
+import 'devtools.dart';
 
 enum SliderReason {
   trackPress,
@@ -275,8 +277,24 @@ class SliderController with ControllerNotifications {
     return move(index, target, reason);
   }
 
-  void commit(int index, SliderReason reason) =>
-      onCommit?.call(SliderChange(values, reason, index));
+  /// Names this slider to the devtools.
+  String? devId;
+
+  void commit(int index, SliderReason reason) {
+    final change = SliderChange(values, reason, index);
+    onCommit?.call(change);
+    SdkDevtools.emit(
+      DevEvent(
+        type: 'commit',
+        component: 'slider',
+        id: devId,
+        key: 'value',
+        value: values,
+        reason: devReason(reason),
+        source: currentChangeSource,
+      ),
+    );
+  }
 }
 
 /// Shared pointer interaction, including thumb choice when two handles overlap.

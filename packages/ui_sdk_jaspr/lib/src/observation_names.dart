@@ -217,6 +217,66 @@ String? primitiveObservationName(Map<String, Set<web.HTMLElement>> parts) {
   return resolve(shownOnly: true) ?? resolve(shownOnly: false);
 }
 
+const _agentMarks = [
+  'data-agent-confirm',
+  'data-agent-hidden',
+  'data-agent-secret',
+  'data-agent-native',
+];
+final _markChecked = Expando<bool>('agentMarks');
+
+/// How many single-character edits turn [a] into [b].
+int _editDistance(String a, String b) {
+  var row = List<int>.generate(b.length + 1, (i) => i);
+  for (var i = 1; i <= a.length; i++) {
+    final next = [i];
+    for (var j = 1; j <= b.length; j++) {
+      final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+      next.add(
+        [
+          row[j] + 1,
+          next[j - 1] + 1,
+          row[j - 1] + cost,
+        ].reduce((x, y) => x < y ? x : y),
+      );
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+/// In development, warns once per element about a misspelled agent mark,
+/// like `data-agent-confim`, on [node] or its ancestors. Only near misses
+/// warn: an app may use `data-agent-*` for its own data.
+void checkAgentMarks(web.Element? node, [void Function(String)? warn]) {
+  var debug = false;
+  assert(debug = true);
+  if (!debug) return;
+  for (
+    web.Element? el = node;
+    el != null && _markChecked[el] != true;
+    el = el.parentElement
+  ) {
+    _markChecked[el] = true;
+    final names = el.getAttributeNames().toDart.map((n) => n.toDart);
+    for (final name in names) {
+      if (!name.startsWith('data-agent-') || _agentMarks.contains(name))
+        continue;
+      final near = _agentMarks
+          .where((mark) => _editDistance(name, mark) <= 2)
+          .firstOrNull;
+      if (near != null)
+        (warn ?? print)(
+          "ui-sdk: $name isn't an agent mark, so it does nothing. "
+          'Did you mean $near?',
+        );
+    }
+  }
+}
+
+/// Receives development warnings about agent marks; tests replace it.
+void Function(String) agentMarkWarning = print;
+
 bool observationSecret(web.HTMLElement? node) => node == null
     ? kIsWeb
     : composedClosest(node, '[data-agent-secret]') != null;

@@ -47,7 +47,10 @@ void main() {
       () {
         final reasons = <SuggestionReason>[];
         final c = ComboboxController(
-          const [SelectOption('apple', 'Apple'), SelectOption('banana', 'Banana')],
+          const [
+            SelectOption('apple', 'Apple'),
+            SelectOption('banana', 'Banana'),
+          ],
           controlledOpen: true,
           onQueryChange: (change) => reasons.add(change.reason),
         );
@@ -65,6 +68,24 @@ void main() {
         ]);
       },
     );
+  });
+
+  group("a controller's event", () {
+    // Dart hands the renderer event to a controller call through
+    // withChangeEvent rather than an `{ event }` argument.
+    test('reaches onOpenChange, which still hears imperative', () {
+      final changes = <PopupOpenChange<PopupReason, Object?>>[];
+      final c = PopoverController<Object?, Object?>(onOpenChange: changes.add);
+      final event = Object();
+      withChangeEvent(event, () => c.open());
+      expect(changes.last.value, isTrue);
+      expect(changes.last.reason, PopupReason.imperative);
+      expect(changes.last.event, same(event));
+      withChangeEvent(event, () => c.toggle());
+      expect(changes.last.value, isFalse);
+      expect(changes.last.reason, PopupReason.imperative);
+      expect(changes.last.event, same(event));
+    });
   });
 
   group('drift the shared steps removed', () {

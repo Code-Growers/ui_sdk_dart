@@ -989,9 +989,14 @@ class SdkDialogTrigger<P, R> extends StatefulComponent {
     this.shortcut,
     this.disabled = false,
     this.focusableWhenDisabled = false,
+    this.child,
   });
   final String id, dialogId, label;
   final String? shortcut;
+
+  /// The trigger's content in place of [label]. An [SdkShortcutKeys.inherited]
+  /// part in it shows [shortcut].
+  final Component? child;
   final P? payload;
   final bool disabled, focusableWhenDisabled;
   final DialogController<P, R> controller;
@@ -1102,7 +1107,12 @@ class _DialogTrigger<P, R> extends State<SdkDialogTrigger<P, R>> {
                 );
             },
           },
-          [.text(w.label)],
+          [
+            SdkShortcutScope(
+              keys: w.shortcut,
+              child: w.child ?? .text(w.label),
+            ),
+          ],
         );
       },
     );

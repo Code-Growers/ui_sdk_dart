@@ -134,6 +134,27 @@ class GaugeView {
       formatted;
   double? get percent =>
       reading.fraction == null ? null : reading.fraction! * 100;
+
+  /// Views that show the same are equal, so options handed over again
+  /// unchanged, with new inline formatters, tell no subscriber.
+  @override
+  bool operator ==(Object other) =>
+      other is GaugeView &&
+      other.options.kind == options.kind &&
+      other.reading.value == reading.value &&
+      other.reading.min == reading.min &&
+      other.reading.max == reading.max &&
+      other.options.locale == options.locale &&
+      (other.options.valueLabel == null) == (options.valueLabel == null) &&
+      (other.options.formattedValueLabel == null) ==
+          (options.formattedValueLabel == null) &&
+      other.formatted == formatted &&
+      other.spoken == spoken;
+
+  @override
+  int get hashCode =>
+      Object.hash(options.kind, reading.value, reading.min, reading.max);
+
   String _number(double n) => n.toString().replaceFirst(RegExp(r'\.0$'), '');
   String? get width => percent == null
       ? null

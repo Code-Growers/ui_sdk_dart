@@ -39,7 +39,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | an aborted signal closes the dialog with reason imperative, and resolves once | COVERED | core/dialog_upstream_test 'a cancelled signal closes the dialog once with reason imperative' (reasons [imperative, imperative], source programmatic) |
 | typed results: an already aborted signal never opens | COVERED | core/dialog_upstream_test 'an already cancelled signal never opens' |
 | typed results: aborting after the close does nothing | COVERED | core/dialog_upstream_test 'cancelling after the close does nothing' |
-| a Close action going pending and failing logs, like a change | N/A | upstream `debug: true` logs through `console.debug`; Dart dialogs have no debug-logging option |
+| a Close action going pending and failing logs, like a change | PORTED | up/dialog_test 'debug' group (same name). lib: `DialogController.debugId` logs `dialog#<id> pending: true/false (action)` and `error: ... (action)` while asserts are on, as upstream `debug: true` |
 
 ## dialog-custom-slot
 | Case | Class | Citation / reason |
@@ -166,7 +166,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 ## popup
 | Case | Class | Citation / reason |
 |---|---|---|
-| modal: true and false mean all or none of the three effects | N/A | internal `modalTriple`; Dart exposes `modal`/`trapFocus` options, effects tested in jaspr/dialog_browser_test |
+| modal: true and false mean all or none of the three effects | PORTED | jaspr/na_a_gaps_browser_test (same name): a modal `SdkPopover` makes the page inert, locks scroll, traps focus and takes the outside press; a non-modal one does none |
 | pointer only consumes the outside press, like a menu's default | PORTED | jaspr/popups_verify_browser_test same name (a `PopupModality.pointer` select consumes the press and leaves the page uninert, unlocked and with no `:modal`) |
 | modal: trap-focus only traps Tab, and leaves the page usable | COVERED | jaspr/dialog_browser_test 'focus-only dialog wraps Tab, updates live and delivers outside presses' |
 | openers (6 cases: imperative, Enter, screen reader click, pointerdown, touch, scripted click) | PORTED | jaspr/popup_gaps_browser_test group 'openers' (6 tests). Core `popupOpenerOf` maps a detail-0 click's `ChangeSource.virtual` to `PopupOpener.keyboard` as upstream `openerOf` does; only a touch open focuses the panel |
@@ -177,7 +177,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | focus after an outside press: mouse press on empty space returns focus once the press is over | PORTED | jaspr/popup_gaps_browser_test 'a mouse press on empty space returns focus once the press is over' |
 | focus after an outside press: a tap returns focus at once | PORTED | jaspr/popup_gaps_browser_test 'a tap returns focus at once, since it dismisses on click' |
 | focus after an outside press: a consumed press never reached its target, so focus returns | PORTED | jaspr/popup_gaps_browser_test 'a consumed press never reached its target, so focus returns' |
-| focus return chain: takes the first candidate that exists and is usable | N/A | internal `firstUsable`; fallback behavior covered by jaspr/popup_return_focus_browser_test 'closing a $kind with a disabled trigger focuses the next control' |
+| focus return chain: takes the first candidate that exists and is usable | COVERED | internal `firstUsable`; the fallback it drives is checked by jaspr/popup_return_focus_browser_test 'closing a $kind with a disabled trigger focuses the next control' |
 | stops at the first usable candidate without looking further | COVERED | jaspr/dialog_browser_test 'dialog presses toggle the owning trigger and return focus to a new owner' (a usable trigger takes focus back, nothing after it is tried); the laziness itself (later candidates never evaluated) is internal to upstream `firstUsable` and not observable |
 | scrollbar presses (4 cases) | PORTED | jaspr/popup_gaps_browser_test group 'scrollbar presses' (new Jaspr `scrollbar_press.dart`; dialog and popover outside presses ignore scrollbar presses) |
 | scroll lock: a classic scrollbar keeps its gutter | PORTED | jaspr/popup_gaps_browser_test 'a classic scrollbar keeps its gutter, so the page doesn't shift' |
@@ -198,10 +198,10 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | dialog stays asleep across trigger, backdrop and content | PORTED | jaspr/popups_verify_browser_test same name |
 | alert-dialog stays asleep across trigger, backdrop and content | PORTED | jaspr/popups_verify_browser_test same name |
 | drawer stays asleep across trigger, backdrop, viewport and content | PORTED | jaspr/popups_verify_browser_test same name |
-| a dialog or popover that may present as a sheet starts awake | N/A | same |
-| parts render through a wake that changes state | N/A | same |
+| a dialog or popover that may present as a sheet starts awake | N/A | Upstream primitives build lazily (asleep until a part needs them); Dart controllers and parts are built eagerly, so there is no sleep/wake state to observe |
+| parts render through a wake that changes state | N/A | Same: no lazy asleep/wake construction in Dart |
 | a tooltip's shortcut that arrives after its trigger binds takes the platform's names | PORTED | jaspr/popup_gaps_browser_test 'a tooltip's shortcut that arrives after its trigger binds takes the platform's names' |
-| a shortcut part inherits its trigger's shortcut while asleep | N/A | Dart keeps the shortcut on options; trigger props have none |
+| a shortcut part inherits its trigger's shortcut while asleep | PORTED | jaspr/na_a_gaps_browser_test (same name). lib: `SdkDialogTrigger(child:)` gives its content its `shortcut` through `SdkShortcutScope`, which `SdkShortcutKeys.inherited()` shows while the dialog is closed |
 | hovering or focusing a closed dialog, alert-dialog, drawer, click popover or standalone menu keeps it asleep | PORTED | jaspr/popups_verify_browser_test same name (hover and focus open none of them) |
 | popover with openOnHover enabled after mount wakes and attaches hover listeners | PORTED | up/popup-asleep |
 | closed collapsible stays asleep until pressed or its panel mounts | PORTED | jaspr/popups_verify_browser_test same name (closed trigger, no panel unless kept mounted, a press opens it) |
@@ -219,7 +219,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | a close the owner canceled leaves nothing for a later close to report | PORTED | up/popup-controller |
 | a close the owner applies later keeps its reason and return value | PORTED | up/popup-controller |
 | a combobox closed by its prop alone reverts its text as imperative | PORTED | up/popup-controller |
-| a controller's event reaches onOpenChange, which still hears imperative | N/A | Dart change details carry no DOM event (ChangeSource instead) |
+| a controller's event reaches onOpenChange, which still hears imperative | PORTED | up/popup_controller_test "a controller's event" 'reaches onOpenChange, which still hears imperative': an event handed to `open`/`toggle` through `withChangeEvent` reaches `PopupOpenChange.event` with reason imperative |
 | onOpenChange hears what closed a popover reported | PORTED | up/popup-controller |
 | a tooltip trigger taking over drops the anchor a controller passed | PORTED | up/popup-controller |
 | an open given an aborted signal leaves a pending hover open alone | PORTED | up/popup-controller |
@@ -254,7 +254,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | Case | Class | Citation / reason |
 |---|---|---|
 | Enter in a command search with nothing highlighted submits no form | PORTED | jaspr/popup_gaps_browser_test 'Enter in a command search with nothing highlighted submits no form' |
-| a popover rendered inside a form, %s | N/A | development `console.warn` about nested forms; the SDK has no development-warning channel |
+| a popover rendered inside a form, %s | PORTED | jaspr/na_a_gaps_browser_test (same name), both cases. lib: Jaspr `SdkPopover` prints a development warning (asserts on) when its content renders inside a form and holds a form |
 
 ## popup-payload
 | Case | Class | Citation / reason |
@@ -437,10 +437,10 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 |---|---|---|
 | change details: say why, carry extra context and cancel once | PORTED | up/alignment |
 | controllers: expose only the component's methods | N/A | JS controller object shape |
-| warn once when both a value and a default value are passed | N/A | upstream `definePrimitive` warns through `console.warn` over its untyped option map; Dart primitives take typed option classes with no generic value/defaultValue pairing and the SDK has no development-warning channel |
-| warn once when a controlled value becomes undefined | N/A | same |
-| stay quiet for a value that arrives later, like a bound variable that starts empty | N/A | same |
-| stay quiet for a value that stays controlled | N/A | same |
+| warn once when both a value and a default value are passed | PORTED | up/alignment_test 'controlled and uncontrolled warnings' (same name). lib: `PrimitiveDefinition(controlled:)` checks value/default pairs while asserts are on; tabs uses it |
+| warn once when a controlled value becomes undefined | PORTED | up/alignment_test (same name) |
+| stay quiet for a value that arrives later, like a bound variable that starts empty | PORTED | up/alignment_test (same name) |
+| stay quiet for a value that stays controlled | PORTED | up/alignment_test (same name) |
 | only remove what they wrote, so an author's own attributes stay | N/A | tests upstream `applyAttrs` writing imperatively over author markup; Jaspr renders each element's attributes declaratively from its component, with no shared author element to write into |
 | state is boolean presence attributes | N/A | JS attribute ownership in part binding; Jaspr renders declaratively (popover and hover-card triggers now carry `data-open`/`data-closed`, see popups_verify_browser_test) |
 | data menus: checkbox items report through the item and the menu | PORTED | up/alignment |
@@ -523,9 +523,9 @@ Counts are table rows. Some rows group several upstream cases (test.each expansi
 
 | Classification | Rows |
 |---|---|
-| PORTED | 229 |
-| COVERED | 48 |
-| N/A | 35 |
+| PORTED | 238 |
+| COVERED | 49 |
+| N/A | 25 |
 | GAP-RENDERER | 0 |
 | GAP | 0 |
 | **Total** | **312** |

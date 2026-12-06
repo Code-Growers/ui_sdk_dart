@@ -125,6 +125,11 @@ class ButtonAction {
       }
     } catch (e) {
       error = e;
+      assert(() {
+        // ignore: avoid_print
+        print('ui-sdk: an action failed: $e');
+        return true;
+      }());
       if (!pending) changed();
     } finally {
       _running = false;

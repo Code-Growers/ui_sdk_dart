@@ -1,4 +1,5 @@
 import 'controller.dart';
+import 'devtools.dart';
 import 'primitive_schema.dart';
 import 'observation.dart';
 import 'observed_value.dart';
@@ -149,6 +150,7 @@ class PrimitiveDefinition<O, S, A, P> {
     this.canReplaceSecretSelection,
     this.bindings,
     this.keyOf,
+    this.controlled,
     PrimitiveSchema? schema,
   }) : _schema = schema;
   final PrimitiveSchema? _schema;
@@ -158,6 +160,13 @@ class PrimitiveDefinition<O, S, A, P> {
 
   /// Overrides how a keyed slot identifies its item, using this mount's API.
   final String Function(A api, Object? value)? keyOf;
+
+  /// The controlled options and their defaults, by name, like
+  /// `{'value': (options.value, options.defaultValue)}`. In development
+  /// (with asserts on) a mount warns once per name when it gets both from the
+  /// start, and once when a controlled value becomes null. A value that
+  /// arrives later, like a bound variable that starts empty, is fine.
+  final Map<String, (Object?, Object?)> Function(O options)? controlled;
   final Map<String, AgentMethod> Function(O options, A api)? agentActions;
   final Iterable<AgentItem> Function(O options, A api)? agentItems;
 
@@ -216,6 +225,22 @@ class PrimitiveContext<O, S> with ControllerNotifications {
   final _optionListeners = <void Function(O)>{};
   O get options => _options;
   S get state => _state;
+
+  /// Set while new options are handed over: like upstream's `setOptions`,
+  /// subscribers then hear only a state that differs once they're in.
+  bool _handing = false;
+  bool _told = false;
+  final _views = _SlotViews();
+
+  @override
+  void notifyListeners() {
+    if (_handing) {
+      _told = true;
+    } else {
+      super.notifyListeners();
+    }
+  }
+
   bool get mounted => !_disposed;
 
   bool _formDisabled = false;
@@ -392,15 +417,41 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
       confirm: confirm,
     );
     context.onDispose(() => context._control?.detach());
+    _checkControlled(options);
     try {
       api = definition.api(context);
-      parts = definition.parts(context, api);
+      final outer = _SlotViews.building;
+      _SlotViews.building = context._views;
+      try {
+        parts = definition.parts(context, api);
+      } finally {
+        _SlotViews.building = outer;
+      }
       _bindings = definition.bindings?.call(api) ?? const {};
     } catch (_) {
       context._dispose();
       rethrow;
     }
+    _devInstance('create');
   }
+
+  void _devInstance(String action) {
+    if (!SdkDevtools.enabled) return;
+    String? id;
+    try {
+      final value = (context.options as dynamic).id;
+      if (value is String) id = value;
+    } catch (_) {}
+    SdkDevtools.emit(
+      DevEvent(
+        type: 'instance',
+        component: definition.name,
+        id: id,
+        action: action,
+      ),
+    );
+  }
+
   final PrimitiveDefinition<O, S, A, P> definition;
   final PrimitiveContext<O, S> context;
   late final A api;
@@ -419,10 +470,15 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
     if (!context.mounted) throw StateError('The primitive is disposed.');
     if (!_features.add(feature)) return false;
     for (final MapEntry(key: name, value: view) in feature.slots.entries) {
-      _featureSlots.putIfAbsent(
-        name,
-        () => PrimitiveSlot((props) => view(context.state, props)),
-      );
+      _featureSlots.putIfAbsent(name, () {
+        final outer = _SlotViews.building;
+        _SlotViews.building = context._views;
+        try {
+          return PrimitiveSlot((props) => view(context.state, props));
+        } finally {
+          _SlotViews.building = outer;
+        }
+      });
     }
     _featureBindings.addAll(feature.bindings?.call(api) ?? const {});
     feature.extend?.call(api);
@@ -584,18 +640,79 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
     };
   }
 
+  final _controlledWas = <String, bool>{};
+  final _controlledWarned = <String>{};
+  void _checkControlled(O options) {
+    final read = definition.controlled;
+    if (read == null) return;
+    assert(() {
+      void once(String key, String message) {
+        if (!_controlledWarned.add(key)) return;
+        // ignore: avoid_print
+        print('${definition.name}: $message');
+      }
+
+      for (final MapEntry(key: name, value: (value, fallback)) in read(
+        options,
+      ).entries) {
+        final isControlled = value != null;
+        final fallbackName =
+            'default${name[0].toUpperCase()}${name.substring(1)}';
+        if (isControlled &&
+            !_controlledWas.containsKey(name) &&
+            fallback != null) {
+          once('$name+', 'got `$name` and `$fallbackName`. Pass one.');
+        }
+        if (_controlledWas[name] == true && !isControlled) {
+          once(
+            name,
+            'stopped controlling `$name`: it was passed and is now null, so '
+            'the component keeps its last value.',
+          );
+        }
+        _controlledWas[name] = isControlled;
+      }
+      return true;
+    }());
+  }
+
   void updateOptions(O next) {
     if (!context.mounted) throw StateError('The primitive is disposed.');
     final sync = definition.sync;
     final state = sync == null ? context.state : sync(next, context.state);
+    final before = context.state;
     context._options = next;
-    context.setState(state);
-    for (final listener in context._optionListeners.toList()) {
-      if (context._optionListeners.contains(listener)) listener(next);
+    _checkControlled(next);
+    // Options handed over unchanged tell no subscriber. The renderer that
+    // hands them over renders them itself.
+    final outer = context._handing;
+    final toldBefore = context._told;
+    context._handing = true;
+    context._told = false;
+    try {
+      context.setState(state);
+      for (final listener in context._optionListeners.toList()) {
+        if (context._optionListeners.contains(listener)) listener(next);
+      }
+    } finally {
+      context._handing = outer;
     }
+    final told = context._told;
+    context._told = toldBefore || told;
+    if (outer || !context.mounted) return;
+    // Like upstream, a new state tells subscribers. Options a primitive
+    // shows outside its state tell them only when a slot read since the last
+    // options now shows something else.
+    if (!_sameView(context.state, before) || told && context._views.changed()) {
+      context.notifyListeners();
+    }
+    context._views.forget();
   }
 
-  void dispose() => context._dispose();
+  void dispose() {
+    if (!context._disposed) _devInstance('destroy');
+    context._dispose();
+  }
 }
 
 /// Slots and api that a primitive takes on only once an instance uses it, like
@@ -613,6 +730,76 @@ class PrimitiveFeature<S, A> {
 /// Reusable slot with typed per-part properties and a derived render value.
 /// Reading it has no side effects. Renderers can safely resolve it during SSR.
 class PrimitiveSlot<Props, View> {
-  const PrimitiveSlot(this.resolve);
-  final View Function(Props props) resolve;
+  PrimitiveSlot(this._resolve) : _views = _SlotViews.building;
+  final View Function(Props props) _resolve;
+  final _SlotViews? _views;
+
+  View Function(Props props) get resolve => _read;
+
+  Object? _again(Object? props) => _resolve(props as Props);
+
+  View _read(Props props) {
+    final view = _resolve(props);
+    _views?.record(this, props, view);
+    return view;
+  }
+}
+
+/// What each slot of one instance showed since options last came, so an
+/// update can tell whether those options change anything a renderer shows.
+class _SlotViews {
+  static _SlotViews? building;
+  static const _limit = 256;
+  final _shown = <PrimitiveSlot<dynamic, dynamic>, Map<Object?, Object?>>{};
+  bool _overflow = false;
+
+  void record(
+    PrimitiveSlot<dynamic, dynamic> slot,
+    Object? props,
+    Object? view,
+  ) {
+    final seen = _shown[slot] ??= {};
+    if (seen.length >= _limit && !seen.containsKey(props)) {
+      _overflow = true;
+      return;
+    }
+    seen[props] = view;
+  }
+
+  void forget() {
+    _shown.clear();
+    _overflow = false;
+  }
+
+  /// Whether nothing read is known to look the same now. Forgets the reads.
+  bool changed() {
+    try {
+      if (_overflow || _shown.isEmpty) return true;
+      for (final MapEntry(key: slot, value: seen) in _shown.entries) {
+        for (final MapEntry(key: props, value: view) in seen.entries) {
+          final Object? now;
+          try {
+            now = slot._again(props);
+          } catch (_) {
+            return true;
+          }
+          if (!_sameView(view, now)) return true;
+        }
+      }
+      return false;
+    } finally {
+      _shown.clear();
+      _overflow = false;
+    }
+  }
+}
+
+/// Views are records, lists and values. Functions in them, like a part's
+/// handlers, are how it acts, not what it shows: a new closure counts as the
+/// same, the way upstream treats a callback written inline. A value that
+/// prints only its type might hide a change, so it counts as one.
+bool _sameView(Object? a, Object? b) {
+  if (a == b) return true;
+  final text = '$a';
+  return text == '$b' && !text.contains('Instance of ');
 }

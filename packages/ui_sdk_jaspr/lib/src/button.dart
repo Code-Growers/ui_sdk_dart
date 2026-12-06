@@ -3,6 +3,7 @@ import 'dom_observation.dart'
     show nativeAccessibleName, nativeObservationSections;
 import 'dom_tree.dart' show composedClosest;
 import 'primitive.dart' show SdkObservationScope;
+import 'slot_checks.dart';
 
 import 'package:universal_web/web.dart' as web;
 
@@ -52,6 +53,7 @@ class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
   ObservationRegistry? registry;
   Future<void>? activation;
   bool agentActivation = false;
+  bool focusChecked = false;
 
   String? accessibleLabel(web.HTMLElement? control) {
     if (component.observationLabel case final label?) return label;
@@ -148,6 +150,31 @@ class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
       context.binding.addPostFrameCallback(bindObservation);
     } else {
       observation.dispose();
+    }
+    if (SdkDevtools.enabled) {
+      final native = w.tag == 'button';
+      final custom =
+          !native && !(w.tag == 'a' && w.attributes.containsKey('href'));
+      checkAppAttributes(
+        'button',
+        {if (custom) 'role': 'button'},
+        w.attributes,
+        component: 'button',
+        implicitRole: native ? 'button' : null,
+      );
+      if (kIsWeb && !focusChecked) {
+        focusChecked = true;
+        context.binding.addPostFrameCallback(() {
+          if (element.node.currentNode case final node?) {
+            checkElementFocus(
+              node,
+              native ? 'native' : 'tab-stop',
+              'button',
+              component: 'button',
+            );
+          }
+        });
+      }
     }
     return span([
       element.render(

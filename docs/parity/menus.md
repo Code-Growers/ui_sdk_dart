@@ -128,12 +128,12 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 ### navigation-menu-fields.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
-| keys in a text field inside a panel move its caret, not focus | N/A | Dart navigation panels render only NavigationLink anchors and nested menus, so a panel cannot contain authored fields (see Gaps, feature note). |
-| keys in a text field inside a focusable shadow host move its caret, not focus | N/A | Same, and there is no shadow DOM content. |
-| arrow keys on a contenteditable="False" tab stop inside a panel still move to the next link | N/A | Same: no authored panel content. |
-| every panel key on a checkbox or button input does what it does on a link | N/A | Same |
-| arrow keys on a checkbox or button input inside a panel still move to the next link | N/A | Same |
-| Tab while an input method composes in a field inside the viewport stays in the field | N/A | Same: no fields in panels. The Jaspr viewport Tab handler does check `isComposing` but not keyCode 229. |
+| keys in a text field inside a panel move its caret, not focus | PORTED | jaspr/na_a_gaps_browser_test (same name). lib: Jaspr `SdkNavigationMenu(panelContent:)` renders authored panel content, and a panel keydown handler (upstream `panelKeydown`) steps Arrow/Home/End through the panel's tab stops, except in text fields, contenteditable and links |
+| keys in a text field inside a focusable shadow host move its caret, not focus | PORTED | jaspr/na_a_gaps_browser_test (same name): the handler reads the field from the composed path |
+| arrow keys on a contenteditable="False" tab stop inside a panel still move to the next link | PORTED | jaspr/na_a_gaps_browser_test (same name) |
+| every panel key on a checkbox or button input does what it does on a link | PORTED | jaspr/na_a_gaps_browser_test (same name) |
+| arrow keys on a checkbox or button input inside a panel still move to the next link | PORTED | jaspr/na_a_gaps_browser_test (same name) |
+| Tab while an input method composes in a field inside the viewport stays in the field | PORTED | jaspr/na_a_gaps_browser_test (same name). lib: the Jaspr viewport Tab handler now also skips keyCode 229 |
 
 ### navigation-menu-hidden-items.test.ts
 | Case | Class | Citation / reason |
@@ -239,11 +239,11 @@ Both cases PORTED in shortcut-repeat_test.dart (a held key runs only a shortcut 
 | Case | Class | Citation / reason |
 |---|---|---|
 | shows the keys with neutral names until the client binds, hidden from screen readers | PORTED | jaspr shortcut_slot_server_test.dart (same name): server render shows `Ctrl+K` with aria-hidden for `SdkShortcutKeys` and the popover shortcut. lib: new exported `SdkShortcutKeys` Shortcut part |
-| a part's own shortcut wins over the one it inherits | N/A | Dart shortcut slots are keyed by item id and take no inherited or overriding `shortcut` prop. |
+| a part's own shortcut wins over the one it inherits | PORTED | jaspr/na_a_gaps_browser_test (same name). lib: new `SdkShortcutScope`; `SdkShortcutKeys.inherited()` shows the inherited shortcut and explicit keys win |
 | shows nothing without keys | COVERED | upstream/shortcuts_test.dart 'a shortcut with no keys formats as nothing' (`formatShortcut('')`) |
 | switches to the client's platform a microtask after it binds | PORTED | jaspr menu_gaps_browser_test (same name): with an Apple `navigator.platform` the client renders the Apple glyphs. Jaspr renders the platform on the client's first build, not a microtask later |
 | an empty element shows the keys itself, follows the platform, and clears them when it unbinds | PORTED | jaspr menu_gaps_browser_test (same name): `SdkShortcutKeys` renders the keys, follows the platform and leaves nothing when removed |
-| an element with content of its own keeps it | N/A | Dart renderers never write text into an authored element. They render keys or the author's content. |
+| an element with content of its own keeps it | PORTED | jaspr/na_a_gaps_browser_test (same name). lib: `SdkShortcutKeys(child:)` shows the author's content in place of the keys |
 | a dialog's Shortcut part switches to the client's platform | PORTED | jaspr menu_gaps_browser_test (same name): `SdkShortcutKeys` in a controller-opened `SdkDialog` |
 | a drawer's Shortcut part switches to the client's platform | PORTED | jaspr menu_gaps_browser_test (same name): `SdkShortcutKeys` in an `SdkDrawer` |
 | a popover's Shortcut part switches to the client's platform | PORTED | jaspr menu_gaps_browser_test (same name): `SdkShortcutKeys` in an `SdkPopover` |
@@ -255,7 +255,7 @@ Both cases PORTED in shortcut-repeat_test.dart (a held key runs only a shortcut 
 | Case | Class | Citation / reason |
 |---|---|---|
 | the root is a horizontal toolbar by default | PORTED | toolbar_test.dart |
-| an unknown orientation is horizontal | N/A | `ToolbarOrientation` is a Dart enum, so an unknown string cannot reach it. |
+| an unknown orientation is horizontal | N/A | Separator orientation is the Dart enum `SeparatorOrientation`, and its options are typed (the schema's string `orientation` is never parsed into separator options), so an unknown string cannot reach it |
 | a new orientation or disabled option reaches the parts | PORTED | toolbar_test.dart |
 | separators run across the toolbar | PORTED | toolbar_test.dart |
 | a disabled button stays focusable with aria-disabled | PORTED | toolbar_test.dart |
@@ -332,7 +332,7 @@ All 5 cases N/A (parts that bind together write the store once, a microtask late
 |---|---|---|
 | a combobox's page keys stop at the ends, and its arrows still wrap | PORTED | page_keys_test.dart (also core combobox_test 'suggestion editor page and boundary keys act on an open list') |
 | a listbox's page keys move a page, and stop at the ends | PORTED | page_keys_test.dart |
-| a listbox leaves its page keys to a scroll picker | N/A | Dart has no scroll-picker binding. |
+| a listbox leaves its page keys to a scroll picker | PORTED | jaspr/na_a_gaps_browser_test (same name): `bindScrollPicker` on an `SdkListbox` (Jaspr listbox defers PageUp/PageDown via `pagedElsewhere`) |
 
 ### move-key-step.test.ts
 | Alt with an arrow nudges by a step below 1 and lands on that grid | PORTED | move_key_step_test.dart (MoveController step 0.5) |
@@ -342,10 +342,10 @@ All 5 cases N/A (parts that bind together write the store once, a microtask late
 | Section | PORTED | COVERED | N/A | GAP | GAP-RENDERER | Total |
 |---|---|---|---|---|---|---|
 | Menu family + typeahead | 45 | 5 | 12 | 0 | 0 | 62 |
-| Menubar, navigation menu, link triggers, tab stop | 28 | 4 | 7 | 0 | 0 | 39 |
-| Trigger menu, shortcuts | 47 | 5 | 4 | 0 | 0 | 56 |
-| Toolbar, roving, tabs, shared keys | 48 | 3 | 9 | 0 | 0 | 60 |
-| **Total** | **168** | **17** | **32** | **0** | **0** | **217** |
+| Menubar, navigation menu, link triggers, tab stop | 34 | 4 | 1 | 0 | 0 | 39 |
+| Trigger menu, shortcuts | 49 | 5 | 2 | 0 | 0 | 56 |
+| Toolbar, roving, tabs, shared keys | 49 | 3 | 8 | 0 | 0 | 60 |
+| **Total** | **177** | **17** | **23** | **0** | **0** | **217** |
 
 ## Lib changes (all in owned files)
 

@@ -1,4 +1,5 @@
 export 'src/drag_pointer.dart';
+export 'src/dev_events.dart' show installDevEventChecks;
 export 'src/findable.dart';
 export 'src/presence.dart' show animateIn, animateOut;
 export 'src/panel_binding.dart';
@@ -43,7 +44,8 @@ import 'src/dom_observation.dart'
 import 'src/primitive.dart';
 export 'src/virtual_list.dart';
 export 'src/matched_text.dart';
-export 'src/shortcuts.dart' show SdkShortcutHost, SdkShortcutKeys;
+export 'src/shortcuts.dart'
+    show SdkShortcutHost, SdkShortcutKeys, SdkShortcutScope;
 export 'src/env.dart';
 export "src/toggle_group.dart";
 export "src/image_cropper.dart";

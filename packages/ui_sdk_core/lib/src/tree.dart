@@ -131,6 +131,17 @@ class TreeController with ControllerNotifications {
     _expanded = _ordered(expanded).where((v) => _items[v]!.branch).toSet();
     _checks = _expandChecks(_ordered(checked));
     _refreshChecks();
+    assert(() {
+      if (checkable && mode != TreeMode.none) {
+        // ignore: avoid_print
+        print(
+          'tree: has checkboxes and a selection, so items are both checked '
+          'and selected. Pass `mode: TreeMode.none` unless both mean '
+          'something.',
+        );
+      }
+      return true;
+    }());
     if (current == '') throw ArgumentError.value(current, 'current');
     if (!controlledExpansion &&
         current != null &&

@@ -1,3 +1,4 @@
+import 'debug_log.dart';
 import 'primitive.dart';
 import 'primitive_schema.dart';
 import 'toast.dart';
@@ -12,6 +13,8 @@ class SdkToastRegionOptions {
     this.shortcut = 'F6',
     this.pendingAnnouncement = 'Loading',
     this.label = 'Notifications',
+    this.id,
+    this.debug = false,
   });
 
   /// The queue the region shows.
@@ -26,6 +29,13 @@ class SdkToastRegionOptions {
   /// Moves focus to the region and back. Null disables it.
   final String? shortcut;
   final String pendingAnnouncement, label;
+
+  /// Names the region in [debug] lines.
+  final String? id;
+
+  /// Prints each toast action's pending and error changes, like
+  /// `toast#r pending: true (action)`.
+  final bool debug;
 }
 
 typedef ToastRegionState = ({
@@ -117,7 +127,30 @@ class ToastRegionApi {
   SdkToastRegionOptions get options => _context.options;
   Toaster get toaster => options.toaster;
 
+  final _loggedPending = <String>{};
+  final _loggedErrors = <String, Object>{};
+
+  void _log() {
+    final ids = {
+      ..._loggedPending,
+      ..._loggedErrors.keys,
+      for (final t in toaster.entries) t.id,
+    };
+    for (final id in ids) {
+      final pending = toaster.pending(id), error = toaster.error(id);
+      if (options.debug && pending != _loggedPending.contains(id)) {
+        debugLog('toast', options.id, 'pending', pending, 'action');
+      }
+      if (options.debug && error != _loggedErrors[id]) {
+        debugLog('toast', options.id, 'error', error, 'action');
+      }
+      pending ? _loggedPending.add(id) : _loggedPending.remove(id);
+      error == null ? _loggedErrors.remove(id) : _loggedErrors[id] = error;
+    }
+  }
+
   void _sync() {
+    _log();
     if (!_context.setState([for (final t in region.visible) t.id])) {
       _context.notifyListeners();
     }

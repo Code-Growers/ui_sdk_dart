@@ -394,11 +394,33 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     apply();
   }
 
+  bool _warnedNestedForm = false;
+
+  /// In development (with asserts on), warns once when the content renders
+  /// inside a form and holds a form of its own, which nests forms, as
+  /// upstream does.
+  void _warnNestedForm(web.HTMLElement el) {
+    assert(() {
+      if (!_warnedNestedForm &&
+          el.parentElement?.closest('form') != null &&
+          el.querySelector('form') != null) {
+        _warnedNestedForm = true;
+        // ignore: avoid_print
+        print(
+          'popover "${component.id}": The content renders inside a form, '
+          'which nests forms. Pass `container` to render it elsewhere.',
+        );
+      }
+      return true;
+    }());
+  }
+
   void apply() {
     if (!mounted || !kIsWeb) return;
     final el = panel;
     focusTrap.update(c.isOpen && (modal || component.trapFocus) ? el : null);
     if (el == null) return;
+    _warnNestedForm(el);
     ensurePopoverResetStyle(el);
     scrollLock.update(modal && (c.isOpen || exiting), modal: el);
     if (!exiting) modalLayer.finishExit();

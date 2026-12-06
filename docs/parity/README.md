@@ -11,13 +11,13 @@ Every case in upstream `packages/core/test` (at the revision pinned in
 
 | Group | Ported | Covered | N/A | Gap | Renderer gap |
 | --- | --- | --- | --- | --- | --- |
-| [Popups](popups.md) (rows) | 229 | 48 | 35 | 0 | 0 |
-| [Menus and navigation](menus.md) | 168 | 17 | 32 | 0 | 0 |
-| [Choice lists](choice.md) | 316 | 37 | 33 | 0 | 0 |
-| [Forms and inputs](forms.md) | 555 | 94 | 19 | 0 | 0 |
-| [Structure, media and gestures](structure.md) | 477 | 84 | 38 | 0 | 0 |
-| [Agent observation and infrastructure](infra.md) | 428 | 191 | 217 | 0 | 0 |
-| **Total** | **2173** | **471** | **374** | **0** | **0** |
+| [Popups](popups.md) (rows) | 238 | 49 | 25 | 0 | 0 |
+| [Menus and navigation](menus.md) | 177 | 17 | 23 | 0 | 0 |
+| [Choice lists](choice.md) | 318 | 37 | 31 | 0 | 0 |
+| [Forms and inputs](forms.md) | 560 | 94 | 14 | 0 | 0 |
+| [Structure, media and gestures](structure.md) | 487 | 84 | 28 | 0 | 0 |
+| [Agent observation and infrastructure](infra.md) | 476 | 191 | 169 | 0 | 0 |
+| **Total** | **2256** | **472** | **290** | **0** | **0** |
 
 Public exports: [exports.md](exports.md) matches each upstream core export with no same-named Dart symbol to its Dart counterpart.
 

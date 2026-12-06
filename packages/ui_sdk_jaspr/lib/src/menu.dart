@@ -853,7 +853,9 @@ class _Menu extends State<SdkMenu> {
   Map<String, String?> externalAttributes() => {
     'aria-haspopup': 'menu',
     'aria-expanded': (c.open && activeId == triggerId).toString(),
-    'aria-controls': c.open ? popupId(sheet ? c.path.length : 0) : null,
+    'aria-controls': c.open || exiting
+        ? popupId(sheet ? c.path.length : 0)
+        : null,
     'data-menu-trigger': component.id,
   };
 
@@ -979,7 +981,10 @@ class _Menu extends State<SdkMenu> {
                   apple: appleShortcuts,
                 ),
               'aria-expanded': (c.open && activeId == triggerId).toString(),
-              if (c.open) 'aria-controls': popupId(sheet ? c.path.length : 0),
+              // Still the content's controller while an animated close
+              // keeps it in the page, as upstream's mounted content.
+              if (c.open || exiting)
+                'aria-controls': popupId(sheet ? c.path.length : 0),
               // A native button is a tab stop of its own.
               if (component.triggerTabIndex != 0)
                 'tabindex': '${component.triggerTabIndex}',

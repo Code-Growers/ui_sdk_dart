@@ -4,16 +4,16 @@ Upstream: `packages/core/test` at the pinned revision. Dart ports are in `packag
 
 ## Counts
 
-Total: 599 cases in 47 files. PORTED 477, COVERED 84, N/A 38, GAP 0, GAP-RENDERER 0.
+Total: 599 cases in 47 files. PORTED 487, COVERED 84, N/A 28, GAP 0, GAP-RENDERER 0.
 
 | File | PORTED | COVERED | N/A | GAP | GAP-RENDERER |
 |---|---|---|---|---|---|
-| accordion | 25 | 0 | 2 | 0 | 0 |
+| accordion | 27 | 0 | 0 | 0 | 0 |
 | collapsible | 11 | 0 | 0 | 0 | 0 |
-| details | 4 | 3 | 6 | 0 | 0 |
+| details | 6 | 3 | 4 | 0 | 0 |
 | carousel | 23 | 6 | 2 | 0 | 0 |
 | carousel-snap | 1 | 0 | 0 | 0 | 0 |
-| tree | 23 | 9 | 2 | 0 | 0 |
+| tree | 24 | 9 | 1 | 0 | 0 |
 | tree-checked | 9 | 0 | 0 | 0 | 0 |
 | tree-collection | 8 | 0 | 2 | 0 | 0 |
 | tree-reorder | 14 | 1 | 1 | 0 | 0 |
@@ -27,13 +27,13 @@ Total: 599 cases in 47 files. PORTED 477, COVERED 84, N/A 38, GAP 0, GAP-RENDERE
 | image-cropper-zoom-repeat | 1 | 0 | 0 | 0 | 0 |
 | image | 7 | 0 | 0 | 0 | 0 |
 | avatar | 0 | 3 | 0 | 0 | 0 |
-| button | 8 | 0 | 6 | 0 | 0 |
+| button | 12 | 0 | 2 | 0 | 0 |
 | busy-click | 2 | 0 | 0 | 0 | 0 |
 | meter | 9 | 0 | 0 | 0 | 0 |
 | gauge | 11 | 0 | 0 | 0 | 0 |
 | gauge-value-hidden | 1 | 0 | 0 | 0 | 0 |
 | pagination | 31 | 0 | 1 | 0 | 0 |
-| toast | 28 | 2 | 3 | 0 | 0 |
+| toast | 29 | 2 | 2 | 0 | 0 |
 | toast-height | 0 | 0 | 1 | 0 | 0 |
 | toast-swipe | 5 | 0 | 0 | 0 | 0 |
 | drag-helpers | 9 | 2 | 0 | 0 | 0 |
@@ -97,8 +97,8 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 |---|---|---|---|
 | 13 | single mode keeps one item open | PORTED | test/upstream/accordion_test.dart |
 | 21 | multiple mode adds and removes items in order | PORTED | test/upstream/accordion_test.dart |
-| 31 | arrays with the same items are the same value | N/A | Upstream `sameValue` JS helper for array identity; the Dart equivalent behavior (equal list is not a change) is ported as "a controlled value passed as a new array each time doesn't render again". |
-| 39 | a store doesn't render again for an equal array | N/A | Upstream framework-neutral `createStore` notification; Dart controllers notify through ChangeNotifier, and the equal-list case is ported in "a controlled value passed as a new array each time doesn't render again". |
+| 31 | arrays with the same items are the same value | PORTED | test/upstream/accordion_na_test.dart :: arrays with the same items are the same value (an equal list is no change, a reordered one is) |
+| 39 | a store doesn't render again for an equal array | PORTED | test/upstream/accordion_na_test.dart :: a store doesn't render again for an equal array (the instance context is Dart's store) |
 | 51 | values with spaces still make valid id references | PORTED | ui_sdk_jaspr/test/accordion_gaps_browser_test.dart |
 | 62 | open items render expanded, others collapsed and hidden | PORTED | test/upstream/accordion_test.dart |
 | 82 | closed panels kept mounted are hidden, or hidden until found | PORTED | test/upstream/accordion_test.dart |
@@ -149,9 +149,9 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 59 | an event a script dispatched is programmatic | PORTED | ui_sdk_jaspr/test/input_source_gaps_browser_test.dart (`classify` of an untrusted event, plus a dispatched click through `InputSource.ofEvent` taking the ambient source) |
 | 65 | controllers, removed items and resets are programmatic, whatever the event | COVERED | ui_sdk_core/test/collapsible_test.dart "change details preserve controller events, cancellation, and source"; ui_sdk_core/test/dialog_upstream_test.dart "a pending open resolves with reason unmount when the dialog leaves" (unmount is programmatic); `ValueChange` sets programmatic for imperative reasons |
 | 77 | a change without an event takes the source of the change that caused it | COVERED | ui_sdk_core/test/dialog_test.dart "controlled close keeps the input source through acknowledgement and nested dismissal"; ui_sdk_core/test/menu_test.dart "an item and its menu action share the initiating source" |
-| 90 | closing a menu with a key closes its open submenu with the same source | N/A | Dart submenus are depth levels of one `SdkMenuController` with a single `onOpenChange`; there is no separate submenu instance to report its own source. |
+| 90 | closing a menu with a key closes its open submenu with the same source | PORTED | test/upstream/details_na_test.dart :: closing a menu with a key closes its open submenu with the same source (onSubmenuClose runs in the closing change's source) |
 | 110 | a change's source comes from its reason and its event | COVERED | ui_sdk_core/test/collapsible_test.dart "change details preserve controller events, cancellation, and source"; ui_sdk_core/test/toggle_group_test.dart "standalone toggle reports the event and source before the owner can veto" |
-| 117 | isDismissal groups the reasons that dismiss a layer | N/A | Upstream's string-reason `isDismissal` helper; Dart reasons are per-component enums with no shared dismissal grouping. |
+| 117 | isDismissal groups the reasons that dismiss a layer | PORTED | test/upstream/details_na_test.dart :: isDismissal groups the reasons that dismiss a layer |
 | 141 | checking the reason narrows the event | N/A | TypeScript type-level narrowing (expectTypeOf); Dart's typed change classes are checked by the compiler. |
 | 157 | extra fields survive the union, like a dialog's returnValue | N/A | TypeScript type-level check. |
 | 169 | a string reason keeps the loose shape | N/A | TypeScript type-level check. |
@@ -228,7 +228,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 616 | a branch shows mixed while only some of it is checked | PORTED | test/upstream/tree_test.dart |
 | 636 | Space checks the focused item, and checking a branch checks what's in it | PORTED | test/upstream/tree_test.dart |
 | 654 | disabled items keep their check | PORTED | test/upstream/tree_test.dart |
-| 675 | development builds warn when checkboxes and a selection are both on | N/A | Development console.warn; Dart has no development warning channel. |
+| 675 | development builds warn when checkboxes and a selection are both on | PORTED | test/upstream/tree_na_test.dart :: development builds warn when checkboxes and a selection are both on (debug-build print in TreeController) |
 | 688 | items learn their place among their siblings once they're in the page | COVERED | ui_sdk_jaspr/test/tree_browser_test.dart "virtual rows retain hierarchy and End focuses the last leaf" (aria-level, aria-posinset, aria-setsize); ported "data gives every item its level and place among its siblings" covers the `TreeWindow` rows |
 | 698 | a branch with no children loads them, then expands | PORTED | test/upstream/tree_test.dart |
 | 720 | a failed load marks the branch, and the next expand tries again | PORTED | test/upstream/tree_test.dart |
@@ -236,7 +236,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 759 | a key that moves past the rendered rows reports the row, and focus lands once it renders | COVERED | ui_sdk_flutter/test/tree_test.dart "virtual tree moves its window to the keyboard target"; ui_sdk_jaspr/test/tree_browser_test.dart "virtual rows retain hierarchy and End focuses the last leaf" |
 | 786 | expands, collapses, reveals and focuses from outside | PORTED | test/upstream/tree_test.dart |
 | 804 | focuses the item once a controlled tree's expanded value comes back | COVERED | ui_sdk_core/test/tree_test.dart "reveal waits for a controlled expansion and lands only on the latest requested item"; ui_sdk_jaspr/test/tree_browser_test.dart "controlled reveal focuses a nested row from outside the tree (virtual=$virtual)" |
-| 827 | every item part hears the changes that touch it | N/A | Upstream's per-part subscription bookkeeping (`expectNoMissedUpdates`); Dart parts resolve from the controller on every notification. |
+| 827 | every item part hears the changes that touch it | N/A | Guards upstream's per-part `selects` subscriptions (`expectNoMissedUpdates`); Dart has no per-part subscriptions: one instance notification reaches every part. |
 
 ### tree-checked.test.ts
 
@@ -303,7 +303,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 157 | the axis follows a range changed in place | PORTED | test/upstream/waterfall_test.dart |
 | 172 | the visible rows follow the expanded spans | PORTED | test/upstream/waterfall_test.dart |
 | 188 | the controller expands, collapses and selects | PORTED | test/upstream/waterfall_test.dart |
-| 218 | selecting, expanding and moving the stop reach the rows they change | N/A | Upstream's per-part subscription bookkeeping (`expectNoMissedUpdates` counts notified parts); Dart parts resolve from the controller on every notification. |
+| 218 | selecting, expanding and moving the stop reach the rows they change | N/A | Guards upstream's per-part `selects` subscriptions (`expectNoMissedUpdates`); Dart has no per-part subscriptions: one instance notification reaches every part. |
 
 ### timeline.test.ts
 
@@ -392,7 +392,7 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
-| 81 | no part misses a change | N/A | Upstream's per-part subscription bookkeeping (`expectNoMissedUpdates`); Dart parts resolve from the controller on every notification. |
+| 81 | no part misses a change | N/A | Guards upstream's per-part `selects` subscriptions (`expectNoMissedUpdates`); Dart has no per-part subscriptions: one instance notification reaches every part. |
 | 186 | a hover reads which handles are disabled again | COVERED | Handle bounds account for a disabled handle beyond: ported resizable "a disabled handle stops the cascade either way, so the panels past it keep their sizes" and ui_sdk_core/test/resizable_test.dart "a drag redistributes from the nearest panel until a locked separator". Upstream's re-read on hover belongs to its document hover tracker, which Dart has no counterpart for. |
 | 214 | a move works out which handles are locked once, not once per handle | N/A | Counts getter reads per move, an upstream performance property of its props objects; no Dart counterpart. |
 
@@ -484,13 +484,13 @@ New in this pass: `cropImage` did not exist. Core `lib/src/image_crop.dart` adds
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
-| 19 | debug logs the pending and error changes a press makes | N/A | console.debug logging of state changes; Dart has no debug option. |
-| 36 | without debug, a press logs nothing | N/A | console.debug logging; see above. |
+| 19 | debug logs the pending and error changes a press makes | PORTED | test/upstream/button_na_test.dart :: debug logs the pending and error changes a press makes (new SdkButtonOptions id/debug) |
+| 36 | without debug, a press logs nothing | PORTED | test/upstream/button_na_test.dart :: without debug, a press logs nothing |
 | 44 | the next press clears the last error, and a success keeps it clear | PORTED | test/upstream/button_test.dart |
 | 66 | a handler that throws sets the error without going pending | PORTED | test/upstream/button_test.dart |
-| 81 | a failed action warns with the error in development, thrown or rejected | N/A | Development console.warn on a failed action; Dart has no development warning channel. |
-| 102 | a failed action keeps its error in strict mode instead of throwing | N/A | Upstream `__UI_SDK_STRICT__` global; Dart has no strict mode. Keeping the error instead of throwing is ported in "a handler that throws sets the error without going pending" and "the next press clears the last error...". |
-| 130 | a successful action warns nothing | N/A | console.warn; see above. |
+| 81 | a failed action warns with the error in development, thrown or rejected | PORTED | test/upstream/button_na_test.dart :: a failed action warns with the error in development, thrown or rejected (debug-build print in ButtonAction.press) |
+| 102 | a failed action keeps its error in strict mode instead of throwing | N/A | Upstream `__UI_SDK_STRICT__` global turns the development warning into a throw; Dart has no strict flag and never throws. Keeping the error is ported in "a handler that throws sets the error without going pending". |
+| 130 | a successful action warns nothing | PORTED | test/upstream/button_na_test.dart :: a successful action warns nothing |
 | 150 | says nothing before a second, then Loading once | PORTED | test/upstream/button_test.dart |
 | 163 | an action that settles within a second says nothing | PORTED | test/upstream/button_test.dart |
 | 172 | a button that leaves the page while pending says nothing | PORTED | test/upstream/button_test.dart |
@@ -614,7 +614,7 @@ New in this pass: `cropImage` did not exist. Core `lib/src/image_crop.dart` adds
 | 426 | without an alert dialog of yours, the overlay host renders one and it answers | PORTED | test/upstream/toast_test.dart |
 | 445 | questions the host renders wait for the one before | COVERED | ui_sdk_core/test/confirm_test.dart "concurrent questions receive their own answer and unmount drains the queue"; ui_sdk_jaspr/test/dialog_browser_test.dart "confirm host focuses Cancel and advances the question queue"; ui_sdk_flutter/test/dialog_test.dart "confirm host queues two questions and honors cancel" |
 | 466 | a press that succeeds leaves no entry, and a failed one goes with its toast | PORTED | test/upstream/toast_test.dart |
-| 503 | an action going pending and failing logs, like a change | N/A | Upstream console.debug logging; Dart has no debug log option. |
+| 503 | an action going pending and failing logs, like a change | PORTED | test/upstream/toast_na_test.dart :: an action going pending and failing logs, like a change (new SdkToastRegionOptions id/debug) |
 | 528 | a second copy of core finds the shared toast's internals | N/A | JS module duplication (two copies of core sharing internals through a global symbol); no Dart counterpart. |
 
 ### toast-height.test.ts
@@ -873,7 +873,7 @@ New in this pass: `cropImage` did not exist. Core `lib/src/image_crop.dart` adds
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
-| 10 | Enter and Space press a button rendered as an SVG element | N/A | Jaspr renders the button primitive as an element whose keys it handles itself, with no SVG host binding. Dart has no bind-to-any-element API for an SVG <g>. |
+| 10 | Enter and Space press a button rendered as an SVG element | N/A | Upstream binds the button part to an existing SVG <g>. Jaspr's SdkButton renders its own element (any HTML `tag`) inside an HTML span with its live region, so it can't be an SVG element, and Dart has no API to bind a part to an existing element. |
 
 ### press-keeps-focus.test.ts
 

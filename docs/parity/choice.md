@@ -44,7 +44,7 @@ Upstream's `selects` cases drive every change through each primitive and fail on
 | Case | Class | Citation / reason |
 | --- | --- | --- |
 | menu items: no part misses a change | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
-| menu items: the trigger drops aria-controls once an animated close unmounts the content | N/A | Was N/A in the grouped row: upstream's animated unmount runs through `finishExit` on the part subscription harness; Dart renderers drop the content with the popup state they rebuild from |
+| menu items: the trigger drops aria-controls once an animated close unmounts the content | PORTED | jaspr/na_a_gaps_browser_test (same name). lib: Jaspr `menu.dart` keeps the trigger's `aria-controls` while an animated close keeps the content in the page (`exiting`), and drops it once the exit finishes, as upstream ties it to the content being mounted |
 | listbox items select on the highlight: select | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
 | listbox items select on the highlight: combobox | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
 | listbox items select on the highlight: autocomplete | N/A | Counts which parts hear each change through upstream's per-part `selects` subscriptions and checks none missed one. Dart slot views are resolved from current controller state on every rebuild, so there is no per-part subscription to miss or over-notify |
@@ -206,9 +206,9 @@ All 28 are PORTED.
 | typeahead skips disabled items | PORTED | |
 | typeahead from a disabled item finds the next match after it | PORTED | upstream/list_data_test.dart: `filterListData`, `flattenListData` and `ListNavigator` (with `skipDisabled`) over `ListEntry` data with separators and groups |
 | moves only through items that match the query | PORTED | |
-| labels come from data without anything mounted | N/A | Dart labels always come from option data. There is no mounted-item registry or `labelOf`. |
-| a remembered item made again with the same label keeps its new value | N/A | Upstream engine label cache (`remember`) has no Dart counterpart |
-| a remembered item's new label or keywords reach the filter | N/A | Same (`labelsVersion`) |
+| labels come from data without anything mounted | N/A | Tests the listbox engine's label registry (`labelOf`/`remember`), which upstream needs to learn labels of items declared as adapter children that never mounted. Dart list items are always `SelectOption` data with their label, so no registry or `labelOf` exists to test |
+| a remembered item made again with the same label keeps its new value | N/A | Same registry: `remember` re-learning an unmounted child item's value. Dart options are data, never learned from unmounted children |
+| a remembered item's new label or keywords reach the filter | N/A | Same registry: `labelsVersion` bumps when a learned child item's label or keywords change. Dart filters the `SelectOption` data directly, with no learned-label cache to version |
 | 10,000 items: moving and filtering stay well under a frame | PORTED | |
 | a select opens, chooses an item and closes with reasons | PORTED | |
 | a multiple select toggles values and stays open | PORTED | |
@@ -273,7 +273,7 @@ All 28 are PORTED.
 | Case | Class | Citation / reason |
 | --- | --- | --- |
 | show instead of the items while the query is empty, and the items once it isn't | COVERED | core/combobox_test.dart 'select and suggestions search option keywords without replacing their labels' (emptyItems vs search) |
-| labels come from both, whatever shows | N/A | Upstream engine `labelOf` |
+| labels come from both, whatever shows | N/A | Same registry (`labelOf` across the shown and empty-state lists). Dart labels are read from the option data of either list |
 | a combobox shows them while its input is empty, not while it shows the chosen label | PORTED | upstream/listbox_rows_test.dart |
 | select all × 3 (selects matching then clears; covers only matches and keeps other selections; indeterminate and maxSelected-disabled) | PORTED | upstream/listbox-rows_test.dart |
 | joins with commas without maxLabels, and counts the rest… | PORTED | `selectValueLabel` |
@@ -352,7 +352,7 @@ All 28 are PORTED.
 | the order holds through small scrolls both ways and a run of matches | PORTED | jaspr/virtual_find_gaps_browser_test.dart, same fix. A match leaves its stand-in next to the row instead of inside it |
 | without the option, connect adds no layers, and nothing loads | PORTED | jaspr/virtual_find_gaps_browser_test.dart |
 | refresh keeps the stand-ins and changes only the text that changed… | PORTED | jaspr/virtual_find_gaps_browser_test.dart: keyed stand-ins keep their element and text node through a rebuild; `replaceKeys` with a new count rebuilds them |
-| disconnecting removes the layers | N/A | Imperative connect/disconnect. Jaspr stand-ins are component children and leave with the list. |
+| disconnecting removes the layers | PORTED | jaspr/na_a_gaps_browser_test (same name): Jaspr stand-ins are `SdkVirtualList` children, so turning `findable` off is the disconnect; the page then holds no `[data-findable]`/`[data-findable-found]` stand-ins |
 | findableText: rendered rows show their text through their slots, and every row's text is in the page once | PORTED | jaspr/virtual_find_gaps_browser_test.dart. SdkVirtualList renders the row text itself, so there is no `findableText` slot API; rows render the text and have no stand-in |
 | findableText: a match moves the matched text into the row's slots on the next frame | PORTED | jaspr/virtual_find_gaps_browser_test.dart: the matched text node stays in its stand-in, over the row |
 | findableText: a ref that runs again with the same element keeps its text where it is | PORTED | jaspr/virtual_find_gaps_browser_test.dart: a rebuild makes no child mutation in a row's slot |
@@ -416,9 +416,9 @@ All 28 are PORTED.
 
 | Classification | Count |
 | --- | --- |
-| PORTED | 316 |
+| PORTED | 318 |
 | COVERED | 37 |
-| N/A | 33 |
+| N/A | 31 |
 | GAP (core/model) | 0 |
 | GAP-RENDERER | 0 |
 | **Total** | **386** (40 upstream files) |

@@ -191,6 +191,7 @@ class PopoverApi {
         // Release timers of an owned controller. A caller owns the others.
         if (old?.controller == null) previousController?.unmount();
         _controller = supplied ?? _create(options, wasOpen);
+        _controller.devId ??= options.id;
         if (controller case final TooltipController<Object?> tooltip) {
           tooltip.joinGroup();
         }

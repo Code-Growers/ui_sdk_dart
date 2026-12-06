@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
@@ -187,6 +189,84 @@ void main() {
       expect(scrollToShow(0, 300, 100, 80), 0);
       expect(scrollToShow(0, 300, 280, 80), 60);
       expect(scrollToShow(200, 300, 100, 80), 100);
+    });
+  });
+  group('controlled and uncontrolled warnings', () {
+    final thing =
+        PrimitiveDefinition<
+          ({String? value, String? defaultValue}),
+          String,
+          Object?,
+          Object?
+        >(
+          name: 'thing',
+          schema: const PrimitiveSchema({}, {}),
+          controlled: (options) => {
+            'value': (options.value, options.defaultValue),
+          },
+          initial: (options) => options.defaultValue ?? '',
+          api: (_) => null,
+          parts: (_, _) => null,
+        );
+
+    List<String> warnings(void Function() run) {
+      final lines = <String>[];
+      runZoned(
+        run,
+        zoneSpecification: ZoneSpecification(
+          print: (_, _, _, line) => lines.add(line),
+        ),
+      );
+      return lines;
+    }
+
+    test('warn once when both a value and a default value are passed', () {
+      final lines = warnings(() {
+        final instance = thing.create((value: 'x', defaultValue: 'y'));
+        instance.updateOptions((value: 'x', defaultValue: 'y'));
+      });
+      expect(lines, hasLength(1));
+      expect(lines.single, contains('`value` and `defaultValue`. Pass one.'));
+    });
+
+    test('warn once when a controlled value becomes undefined', () {
+      final lines = warnings(() {
+        final instance = thing.create((value: 'x', defaultValue: null));
+        instance.updateOptions((value: null, defaultValue: null));
+        instance.updateOptions((value: 'x', defaultValue: null));
+        instance.updateOptions((value: null, defaultValue: null));
+      });
+      expect(lines, hasLength(1));
+      expect(lines.single, contains('stopped controlling `value`'));
+    });
+
+    test(
+      'stay quiet for a value that arrives later, like a bound variable that starts empty',
+      () {
+        final lines = warnings(() {
+          final instance = thing.create((value: null, defaultValue: null));
+          instance.updateOptions((value: 'x', defaultValue: null));
+          instance.updateOptions((value: 'y', defaultValue: null));
+        });
+        expect(lines, isEmpty);
+      },
+    );
+
+    test('stay quiet for a value that stays controlled', () {
+      final lines = warnings(() {
+        final instance = thing.create((value: 'x', defaultValue: null));
+        instance.updateOptions((value: 'y', defaultValue: null));
+      });
+      expect(lines, isEmpty);
+    });
+
+    test('tabs warn when given both a value and a default value', () {
+      final lines = warnings(
+        () => tabsPrimitive.create(
+          const SdkTabsOptions.declarative(value: 'a', defaultValue: 'b'),
+        ),
+      );
+      expect(lines.single, contains('tabs: got `value` and `defaultValue`'));
     });
   });
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'controller.dart';
+import 'devtools.dart';
 import 'change_source.dart' show resolveChangeSource;
 import 'action.dart'
     show PopupOpenSignal, popupResultFuture, popupSessionResult, awaitsAction;
@@ -115,6 +116,10 @@ class DialogController<P, R> with ControllerNotifications {
   }
 
   final bool _controlled;
+
+  /// Names this popup to the devtools and in development warnings.
+  String? devId;
+  final _expectation = ControlledExpectation();
   Completer<PopupResult<R>>? _requestedSession;
   ({P? payload, AnchorBox? anchor})? _beforeRequest;
   int _unmountRevision = 0;
@@ -136,6 +141,7 @@ class DialogController<P, R> with ControllerNotifications {
   /// inside onOpenChange commits only after the callback has had a chance to veto.
   void syncOpen(bool value) {
     if (!_controlled) return;
+    _expectation.heard('open', value);
     if (_changing) {
       _ownerUpdate = value;
       return;
@@ -209,8 +215,52 @@ class DialogController<P, R> with ControllerNotifications {
         if (revision != _unmountRevision) return false;
         if (!update.cancelled) _payload = openingPayload;
       }
+      final preventedBefore = SdkDevtools.wasPrevented(change.event);
+      if (_controlled) {
+        _expectation.expect(
+          component: observationComponent,
+          id: devId,
+          key: 'open',
+          value: value,
+          reason: devReason(reason),
+          source: change.source,
+          current: () => isOpen,
+        );
+      }
       if (onOpenChange case final callback?) {
         withChangeSource(change.source, () => callback(change));
+      }
+      if (SdkDevtools.enabled) {
+        SdkDevtools.checkEvent(
+          devReason(reason),
+          change.event,
+          component: observationComponent,
+          id: devId,
+        );
+        SdkDevtools.checkPrevented(
+          'onOpenChange',
+          preventedBefore,
+          change.event,
+          change.cancelled,
+          component: observationComponent,
+          id: devId,
+        );
+        SdkDevtools.emit(
+          DevEvent(
+            type: 'change',
+            component: observationComponent,
+            id: devId,
+            key: 'open',
+            value: value,
+            reason: devReason(reason),
+            source: change.source,
+            canceled: change.cancelled,
+            controlled: _controlled,
+          ),
+        );
+        if (change.cancelled || revision != _unmountRevision) {
+          _expectation.cancel('open');
+        }
       }
       if (value &&
           change.cancelled &&
@@ -249,6 +299,20 @@ class DialogController<P, R> with ControllerNotifications {
   Object? actionError(String key) => _actionErrors[key];
   Timer? _announcement;
   bool announcePending = false;
+
+  /// Logs this popup's action changes under this id while asserts are on,
+  /// like `dialog#d pending: true (action)`, as upstream's `debug: true`.
+  String? debugId;
+  void _debug(String change) {
+    assert(() {
+      if (debugId case final id?) {
+        // ignore: avoid_print
+        print('$observationComponent#$id $change');
+      }
+      return true;
+    }());
+  }
+
   Future<bool> pressClose({
     R? value,
     String key = 'close',
@@ -260,6 +324,8 @@ class DialogController<P, R> with ControllerNotifications {
       return close(value: value, reason: PopupReason.closePress);
     _pendingAction = key;
     _actionErrors.remove(key);
+    _debug('pending: true (action)');
+    Object? failed;
     try {
       final result = action();
       if (result is Future<void> && awaitsAction(result)) {
@@ -275,6 +341,7 @@ class DialogController<P, R> with ControllerNotifications {
       if (_session != session) return false;
       return close(value: value, reason: PopupReason.action);
     } catch (error) {
+      failed = error;
       if (_session == session) _actionErrors[key] = error;
       return false;
     } finally {
@@ -282,6 +349,8 @@ class DialogController<P, R> with ControllerNotifications {
         _pendingAction = null;
         _announcement?.cancel();
         announcePending = false;
+        _debug('pending: false (action)');
+        if (failed != null) _debug('error: $failed (action)');
         notifyListeners();
       }
     }
@@ -626,6 +695,7 @@ class DialogController<P, R> with ControllerNotifications {
 
   void unmount() {
     _unmountRevision++;
+    _expectation.forget();
     syncTriggerPresentation(modal: true);
     bindParent(null);
     _cancelOpen(PopupReason.unmount);

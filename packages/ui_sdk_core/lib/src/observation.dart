@@ -466,6 +466,10 @@ enum AgentStatus {
 
   /// The control is behind an open modal popup. Nothing changed.
   covered,
+
+  /// The call's `cancel` completed: a step waiting on `allow` stopped, or the
+  /// call never ran. Later steps didn't run.
+  cancelled,
 }
 
 class AgentResult {
@@ -1051,14 +1055,57 @@ class ObservationRegistry {
   /// A step whose component isn't on the page looks behind closed places, like
   /// other tabs and closed sections, asking [allow] before each look, and
   /// opens the one place that holds it. A completed [cancel] stops looking.
+  ///
+  /// When [cancel] completes, a step waiting on [allow] fails as
+  /// [AgentStatus.cancelled] and later steps don't run; a call still waiting
+  /// for its turn settles at once and never runs, and one whose [cancel]
+  /// already completed runs no step.
   Future<AgentResult> act(
     Iterable<AgentStep> steps, {
     FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
     Future<void>? cancel,
   }) {
     final list = steps.toList();
-    return _serial(() => _act(list, allow: allow, cancel: cancel));
+    if (cancel == null) return _serial(() => _act(list, allow: allow));
+    final stop = Completer<void>();
+    final settled = Completer<AgentResult>();
+    var started = false;
+    void cancelled() {
+      if (stop.isCompleted) return;
+      stop.complete();
+      if (!started && !settled.isCompleted)
+        settled.complete(_cancelledCall(list));
+    }
+
+    cancel.then<void>((_) => cancelled(), onError: (Object _) => cancelled());
+    _serial(() async {
+      // A cancel that had already completed reaches [cancelled] first.
+      await null;
+      if (stop.isCompleted) return _cancelledCall(list);
+      started = true;
+      return _act(list, allow: allow, cancel: stop.future);
+    }).then(
+      (result) {
+        if (!settled.isCompleted) settled.complete(result);
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!settled.isCompleted) settled.completeError(error, stack);
+      },
+    );
+    return settled.future;
   }
+
+  static AgentResult _cancelledCall(List<AgentStep> steps) => AgentResult(
+    AgentStatus.cancelled,
+    0,
+    message: steps.isEmpty
+        ? null
+        : '${steps.first.action} on ${steps.first.ref} was cancelled.',
+  );
+
+  /// The cancel of the running [act], which a step waiting on `allow` races.
+  Future<void>? _callCancel;
+  bool _callCancelled = false;
 
   /// Like [query], and reads what closed places hold too: each closed tab,
   /// section, page and collapsible opens in turn, asking [allow] first, and
@@ -1094,8 +1141,32 @@ class ObservationRegistry {
     FutureOr<bool> Function(AgentComponent control, AgentStep step)? allow,
     Future<void>? cancel,
   }) async {
+    // A step without a ref or an action fails before any step runs.
+    for (final (index, step) in steps.indexed) {
+      if (step.ref.trim().isEmpty)
+        return AgentResult(
+          AgentStatus.invalidArgument,
+          0,
+          message:
+              "steps[$index] needs a ref: a component's ref from snapshot, "
+              'or its label. No step ran.',
+        );
+      if (step.action.trim().isEmpty)
+        return AgentResult(
+          AgentStatus.invalidArgument,
+          0,
+          message:
+              'steps[$index], on "${step.ref}", needs an action, like '
+              '"press". No step ran.',
+        );
+    }
     var completed = 0;
     final look = _Look(allow, cancel);
+    _callCancel = cancel;
+    _callCancelled = false;
+    cancel?.then<void>((_) {
+      if (identical(_callCancel, cancel)) _callCancelled = true;
+    });
     final appeared = <AgentComponent>[], gone = <AgentComponent>[];
     final reports = <AgentStepReport>[];
     final touched = <String>{};
@@ -1106,7 +1177,7 @@ class ObservationRegistry {
         final rest = steps.length - completed - 1;
         message =
             '$message${completed > 0 ? ' The steps before this one stay done.' : ''}'
-            '${rest > 0 && status != AgentStatus.confirmationTimedOut ? ' Send it again with the ${rest == 1 ? 'step' : '$rest steps'} after it, ${rest + 1} steps in one call.' : ''}';
+            '${rest > 0 && status != AgentStatus.confirmationTimedOut && status != AgentStatus.cancelled ? ' Send it again with the ${rest == 1 ? 'step' : '$rest steps'} after it, ${rest + 1} steps in one call.' : ''}';
       }
       final values = _values(start, touched);
       _shownInCall = null;
@@ -1122,6 +1193,11 @@ class ObservationRegistry {
     }
 
     for (var step in steps) {
+      if (_callCancelled && identical(_callCancel, cancel))
+        return result(
+          AgentStatus.cancelled,
+          '${step.action} on ${step.ref} was cancelled.',
+        );
       var declared = false;
       if (_paths[step.ref] case final paths? when _canReveal(step.ref)) {
         declared = true;
@@ -2054,9 +2130,20 @@ class ObservationRegistry {
     final decision = allow(control._snapshot()._withConfirm(confirm), step);
     if (decision is! Future<bool>) return answer(decision);
     final timeout = confirmationTimeout;
-    return (timeout == null ? decision : decision.timeout(timeout)).then(
+    var waiting = timeout == null ? decision : decision.timeout(timeout);
+    // The call's cancel ends a step waiting on a person.
+    if (_callCancel case final stop?)
+      waiting = Future.any([
+        waiting,
+        stop.then<bool>((_) => throw const _Cancelled()),
+      ]);
+    return waiting.then(
       answer,
       onError: (Object error) {
+        if (error is _Cancelled) {
+          _stepMessage = '${step.action} on ${control.ref} was cancelled.';
+          return AgentStatus.cancelled;
+        }
         if (error is! TimeoutException) throw error;
         _stepMessage =
             'No answer to ${step.action} on ${control.ref} in '
@@ -2276,6 +2363,50 @@ class ObservationRegistry {
     }
     if (!identical(typed, step.arguments))
       step = AgentStep(step.ref, step.action, typed);
+    if (step.action == 'setValue' && step.arguments.isNotEmpty) {
+      final first = step.arguments.first;
+      final rest = step.arguments.skip(1);
+      final held = (control._read?.call() ?? const {})['value'];
+      String quoted(Object? value) => value is String ? '"$value"' : '$value';
+      if (first is num &&
+          (held is String || held is List<String>) &&
+          const {'string', 'list'}.contains(
+            primitiveSchemas[control.component]?.options['value']?.kind,
+          )) {
+        // A component whose values are text holds a number as its text.
+        step = AgentStep(step.ref, step.action, [_numberText(first), ...rest]);
+      } else if (first is String &&
+          (held is num || held is List<num>) &&
+          const {
+            'slider',
+            'number-input',
+            'rating',
+          }.contains(control.component)) {
+        // A numeric one takes the number text starts with, like "90 days".
+        final number = _leadingNumber(first);
+        if (number == null) {
+          _stepMessage = '${control.component} ${control.ref} takes a number.';
+          return AgentStatus.invalidArgument;
+        }
+        step = AgentStep(step.ref, step.action, [
+          held is List ? [number] : number,
+          ...rest,
+        ]);
+      }
+      if (control.component == 'file-input' && first is! List) {
+        _stepMessage = 'setValue on $name takes files, not ${quoted(first)}.';
+        return AgentStatus.invalidArgument;
+      }
+    }
+    if (step.action == 'addFiles' &&
+        control.component == 'file-input' &&
+        step.arguments.firstOrNull is! List) {
+      final first = step.arguments.firstOrNull;
+      _stepMessage =
+          'addFiles on $name takes files, not '
+          '${first is String ? '"$first"' : '$first'}.';
+      return AgentStatus.invalidArgument;
+    }
     if (control.component == 'command' &&
         step.action == 'run' &&
         control._items != null) {
@@ -2802,6 +2933,31 @@ class _Place {
   final String action;
   final String? holderLabel;
   String get label => place.label ?? holderLabel ?? holder.component;
+}
+
+/// A number as an agent writes it: 94107, not 94107.0.
+String _numberText(num value) =>
+    value is double && value.isFinite && value == value.truncateToDouble()
+    ? value.toInt().toString()
+    : value.toString();
+
+/// The number [text] starts with, like 90 in "90 days", or null when it has
+/// none or goes on in grouped digits, like "1,499.5", which would read as the
+/// first group.
+num? _leadingNumber(String text) {
+  final match = RegExp(
+    r'^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?',
+    caseSensitive: false,
+  ).firstMatch(text.trim());
+  if (match == null) return null;
+  final rest = text.trim().substring(match.end);
+  if (RegExp(r"^[\s,.']*\d").hasMatch(rest)) return null;
+  return num.tryParse(match[0]!.replaceFirst(RegExp(r'\.$'), ''));
+}
+
+/// The call's cancel completed while a step waited on `allow`.
+class _Cancelled implements Exception {
+  const _Cancelled();
 }
 
 /// A look that can't go on, like one whose `allow` nobody answered.

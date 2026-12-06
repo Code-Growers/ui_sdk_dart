@@ -4,7 +4,7 @@ Upstream: packages/core/test/*.test.ts (pinned checkout). Dart: packages/ui_sdk_
 
 ## Counts
 
-Total 668 upstream cases: PORTED 555, COVERED 94, N/A 19, GAP 0, GAP-RENDERER 0.
+Total 668 upstream cases: PORTED 560, COVERED 94, N/A 14, GAP 0, GAP-RENDERER 0.
 
 | file | PORTED | COVERED | N/A | GAP | GAP-RENDERER | total |
 |---|---|---|---|---|---|---|
@@ -19,16 +19,16 @@ Total 668 upstream cases: PORTED 555, COVERED 94, N/A 19, GAP 0, GAP-RENDERER 0.
 | number-input-wheel | 0 | 1 | 0 | 0 | 0 | 1 |
 | otp-input | 29 | 0 | 0 | 0 | 0 | 29 |
 | token-input | 4 | 1 | 1 | 0 | 0 | 6 |
-| token-input-model | 22 | 1 | 1 | 0 | 0 | 24 |
+| token-input-model | 23 | 1 | 0 | 0 | 0 | 24 |
 | field | 11 | 0 | 0 | 0 | 0 | 11 |
 | field-control-name | 3 | 0 | 0 | 0 | 0 | 3 |
 | fieldset | 1 | 0 | 0 | 0 | 0 | 1 |
 | fieldset-live | 2 | 2 | 0 | 0 | 0 | 4 |
 | form-read-only | 2 | 0 | 0 | 0 | 0 | 2 |
-| forms | 26 | 0 | 1 | 0 | 0 | 27 |
+| forms | 27 | 0 | 0 | 0 | 0 | 27 |
 | label | 3 | 1 | 0 | 0 | 0 | 4 |
 | labels-locale | 1 | 0 | 0 | 0 | 0 | 1 |
-| checkbox | 4 | 0 | 1 | 0 | 0 | 5 |
+| checkbox | 5 | 0 | 0 | 0 | 0 | 5 |
 | check-pattern | 62 | 0 | 0 | 0 | 0 | 62 |
 | radio | 1 | 0 | 0 | 0 | 0 | 1 |
 | switch | 4 | 0 | 0 | 0 | 0 | 4 |
@@ -39,9 +39,9 @@ Total 668 upstream cases: PORTED 555, COVERED 94, N/A 19, GAP 0, GAP-RENDERER 0.
 | rating | 5 | 1 | 0 | 0 | 0 | 6 |
 | color | 30 | 0 | 0 | 0 | 0 | 30 |
 | color-picker | 19 | 2 | 1 | 0 | 0 | 22 |
-| file-input | 16 | 1 | 1 | 0 | 0 | 18 |
+| file-input | 17 | 1 | 0 | 0 | 0 | 18 |
 | files | 20 | 0 | 0 | 0 | 0 | 20 |
-| date | 24 | 20 | 3 | 0 | 0 | 47 |
+| date | 25 | 20 | 2 | 0 | 0 | 47 |
 | date-input | 27 | 10 | 0 | 0 | 0 | 37 |
 | date-picker | 20 | 7 | 0 | 0 | 0 | 27 |
 | calendar | 39 | 12 | 1 | 0 | 0 | 52 |
@@ -150,7 +150,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | read-only still lets the toggle show the password | PORTED | test/upstream/password_input_test.dart |
 | the value is a text field's, controlled or not | PORTED | test/upstream/password_input_test.dart |
 | a toggle press without an event shows the password | PORTED | test/upstream/password_input_test.dart |
-| a field removed while it has focus blurs without its element | N/A | DOM focusout handler with no element; typed Dart parts have no handlers |
+| a field removed while it has focus blurs without its element | N/A | Tests upstream's password control focusout handler called with no element (caps-lock reset, selection memory). Dart's password input has no focusout handler or caps-lock state, so there is no handler to call without its element. |
 
 ### number
 
@@ -276,7 +276,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | typing within the delay joins one entry | PORTED | test/upstream/token_input_model_test.dart (createUndoStack behavior through TokenInputController's history) |
 | a pause starts a new entry | PORTED | test/upstream/token_input_model_test.dart |
 | redo walks forward, and a new edit drops what was undone | PORTED | test/upstream/token_input_model_test.dart |
-| options given as a getter apply when they change after creation | N/A | JS options getter; Dart's historyLimit is a constructor value |
+| options given as a getter apply when they change after creation | PORTED | test/upstream/token_input_model_na_test.dart :: options given as a getter apply when they change after creation (UndoStack reads its options function on every edit) |
 | map rewrites every entry without adding one | COVERED | ui_sdk_core/test/token_input_test.dart 'settlement rewrites undo entries and rejects only the original token' (settlement rewrites stored entries) |
 | normalizing merges strings, drops empty ones and gives tokens ids | PORTED | test/upstream/token_input_model_test.dart |
 | a repeated id stays with the first token, and the next gets a new one | PORTED | test/upstream/token_input_model_test.dart |
@@ -351,7 +351,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | required radios without a name still validate as one group | PORTED | test/upstream/forms_test.dart, after a fix in radio_group_primitive.dart (required unnamed radios share a generated name) |
 | children follow the group's value, and a parent follows the children | PORTED | test/upstream/forms_test.dart |
 | a parent checks every value, then none | PORTED | test/upstream/forms_test.dart |
-| two checkboxes that share a value, like two without one, warn in development | N/A | development console.warn |
+| two checkboxes that share a value, like two without one, warn in development | PORTED | test/upstream/checkbox_na_test.dart :: two checkboxes that share a value, like two without one, warn in development (debug-build print from CheckboxGroupApi._join) |
 | renders its state as ARIA and data attributes | PORTED | test/upstream/forms_test.dart |
 | an indeterminate checkbox becomes checked, then toggles | PORTED | test/upstream/forms_test.dart |
 | disabled and read-only checkboxes don't change | PORTED | test/upstream/forms_test.dart |
@@ -396,7 +396,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | case | class | citation / reason |
 |---|---|---|
 | focus goes to the first enabled checkbox in the document, not the first to join | PORTED | ui_sdk_jaspr/test/checkbox_gaps_browser_test.dart (core `CheckboxGroupApi.bindMemberOrder`; Jaspr orders the bound checkboxes by document position) |
-| logs under its own name, not a checkbox's | N/A | console debug logging |
+| logs under its own name, not a checkbox's | PORTED | test/upstream/checkbox_na_test.dart :: logs under its own name, not a checkbox's (new SdkCheckboxGroupOptions id/debug) |
 | a child's press reaches its own callback after the group's | PORTED | test/upstream/checkbox_test.dart |
 | a required group counts only the checked checkboxes that submit, not disabled or missing ones | PORTED | test/upstream/checkbox_test.dart |
 | a checkbox whose value changes counts under its new value | PORTED | test/upstream/checkbox_test.dart |
@@ -549,7 +549,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 
 | case | class | citation / reason |
 |---|---|---|
-| no part misses a change | N/A | upstream's selector-based part subscriptions (expectNoMissedUpdates counts per-part notifications); Dart parts re-resolve from the instance on each notification |
+| no part misses a change | N/A | Guards upstream's per-part `selects` subscriptions (a wrong selector hides a change from one part). Dart has no per-part subscriptions: one instance notification reaches every part, so no part can be skipped. |
 
 ### rating
 
@@ -643,7 +643,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | the input carries the rules, and a folder picker allows several files | PORTED | test/upstream/file_input_test.dart (accept is a string in Dart, not a list; aria-hidden/tabindex are renderer attributes) |
 | one item takes Tab into the list: the first, until another is focused | PORTED | test/upstream/file_input_test.dart |
 | a remove button is named after its file | PORTED | test/upstream/file_input_test.dart |
-| file keys stay the same for a file and differ between files | N/A | upstream fileKey derives a key from a JS File object; Dart items are keyed by SdkFile.relativePath/handle supplied by the app |
+| file keys stay the same for a file and differ between files | PORTED | test/upstream/file_input_na_test.dart :: file keys stay the same for a file and differ between files |
 | describes what changed | PORTED | test/upstream/file_input_test.dart (through FileInputController.message) |
 | a disabled fieldset disables the trigger, wherever the trigger sits | PORTED | test/upstream/file_input_test.dart |
 
@@ -678,8 +678,8 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 |---|---|---|
 | a real date is an ISO date, and an impossible one isn't | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
 | dates split into their parts and back | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
-| a Date gives the year, month and day its user saw, in any time zone | N/A | JS Date/time-zone conversion; Dart uses civil DateTime values |
-| anything with a year, month and day converts, like a Temporal.PlainDate | N/A | Temporal duck typing is JS-specific |
+| a Date gives the year, month and day its user saw, in any time zone | N/A | Tests upstream's internal toISODate coercion of a JS Date in the local time zone; Dart date APIs take ISO date strings only (isoDate(year, month, day) builds one), with no Date/DateTime coercion path. |
+| anything with a year, month and day converts, like a Temporal.PlainDate | N/A | Structural duck typing of a Temporal.PlainDate-like object in toISODate; Dart date values are typed ISO strings, so an arbitrary object can't be passed. |
 | months have their lengths, with February 29 in leap years only | COVERED | ui_sdk_core/test/calendar_test.dart 'month navigation clamps leap years and respects the first weekday' |
 | adding days crosses months, years and daylight saving changes | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
 | adding months keeps the day where it can | COVERED | ui_sdk_core/test/calendar_test.dart 'month navigation clamps leap years and respects the first weekday' |
@@ -696,7 +696,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | without fixed weeks, a grid has only the weeks the month touches | PORTED | test/upstream/date_test.dart (`iso_date.dart`: string ISO date helpers) |
 | follows the locale's region | COVERED | ui_sdk_core/test/calendar_test.dart 'week starts follow the region, likely script region and explicit overrides' |
 | a tag's -u-fw- extension wins | COVERED | ui_sdk_core/test/calendar_test.dart 'week starts follow the region, likely script region and explicit overrides' |
-| engines without week info fall back to CLDR's regions | N/A | Intl.Locale weekInfo engine fallback is JS-specific; Dart uses its own CLDR table |
+| engines without week info fall back to CLDR's regions | PORTED | test/upstream/date_na_test.dart :: engines without week info fall back to CLDR's regions (Dart always uses the CLDR table) |
 | a tag Intl rejects starts weeks on Monday | PORTED | test/upstream/date_test.dart (`parseDate` / `DateTextFormat`) |
 | a date's label is its long form in the locale | COVERED | ui_sdk_core/test/date_text_test.dart 'accessible dates use contextual month names, eras and locale digits' |
 | labels never move a day, whatever the runtime's time zone | COVERED | ui_sdk_core/test/calendar_test.dart 'day labels retain language, calendar era and digit overrides' (Dart dates are civil, no TZ shift) |
@@ -849,7 +849,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a controller can't select on a disabled or read-only calendar | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | disabled leaves no tab stop and picks nothing; read only focuses but picks nothing | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | a value of the wrong shape for its mode reads as nothing selected | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
-| days hear only the changes that can affect them | N/A | upstream checks per-part change subscriptions (selects); Dart slots are pure resolve functions with no per-part listeners, renderers rebuild from the instance listener |
+| days hear only the changes that can affect them | N/A | Checks that upstream's per-part `selects` narrow which days are notified (a render optimization); Dart has no per-part subscriptions, every part re-resolves on the instance notification. |
 | the month and year selects offer the months and years, with those past min and max disabled | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | the year select labels a year below 100 as that year | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | picking a month or a year turns the calendar there, kept between min and max | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |

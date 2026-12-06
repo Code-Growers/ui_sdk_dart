@@ -40,6 +40,7 @@ class SdkNavigationMenu extends StatefulComponent {
     this.sharedViewport = false,
     this.hiddenUntilFound = false,
     this.followHover = false,
+    this.panelContent,
   });
   final String id, label;
   final String? container;
@@ -55,6 +56,11 @@ class SdkNavigationMenu extends StatefulComponent {
   final void Function(bool)? onOpenChangeComplete;
   final bool Function(String id)? keepPanelMounted, mirrorLinkIcon;
   final Component? Function(String id)? linkIcon;
+
+  /// The author's own content in an item's panel, after its links, like a
+  /// search field. Arrow, Home and End keys on its tab stops move focus
+  /// through the panel as on a link; in a text field they move the caret.
+  final Component? Function(String id)? panelContent;
   @override
   State<SdkNavigationMenu> createState() => _Navigation();
 }
@@ -102,6 +108,8 @@ class _Navigation extends State<SdkNavigationMenu> {
     if (event.key != 'Tab' ||
         event.defaultPrevented ||
         event.isComposing ||
+        // An input method's keydown, which some browsers send instead.
+        event.keyCode == 229 ||
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
@@ -236,6 +244,61 @@ class _Navigation extends State<SdkNavigationMenu> {
       watchPopupViewport(layout, active: false);
     }
     super.dispose();
+  }
+
+  // Fields keep the keys that move their caret or value. The browser decides
+  // what's editable, since contenteditable inherits.
+  static const fields =
+      'input:not([type="checkbox"], [type="button"], [type="submit"], '
+      '[type="reset"], [type="image"]), textarea, select';
+
+  /// Arrow, Home and End keys on the author's tab stops in a panel step
+  /// through the panel's tab stops, as upstream's `panelKeydown`. Links keep
+  /// their own handler, and a nested menu's panel its own keys.
+  void panelKeydown(web.Event event) {
+    if (!isKeyEvent(event) || event.defaultPrevented) return;
+    final e = event as web.KeyboardEvent;
+    if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+    final scope = e.currentTarget as web.HTMLElement;
+    final target = e.target as web.HTMLElement;
+    // A field in a shadow root retargets the event to its host, so the
+    // path's first element is the field.
+    final origin = target.shadowRoot != null
+        ? e.composedPath().toDart.firstOrNull
+        : target;
+    final field = origin != null && origin.isA<web.HTMLElement>()
+        ? origin as web.HTMLElement
+        : target;
+    if (field.isContentEditable || field.matches(fields)) return;
+    if (target.closest('[data-slot="navigation-menu-link"]') != null) return;
+    const slot = '[data-slot="navigation-menu-content"]';
+    if (target.closest(slot) != scope.closest(slot)) return;
+    final rtl = web.window.getComputedStyle(scope).direction == 'rtl';
+    final key = e.key;
+    final Object? step =
+        key == 'ArrowDown' || key == (rtl ? 'ArrowLeft' : 'ArrowRight')
+        ? 1
+        : key == 'ArrowUp' || key == (rtl ? 'ArrowRight' : 'ArrowLeft')
+        ? -1
+        : key == 'Home'
+        ? 'first'
+        : key == 'End'
+        ? 'last'
+        : null;
+    if (step == null) return;
+    final stops = popupTabStops(scope);
+    final index = stops.indexWhere(
+      (stop) => stop == target || stop.contains(target),
+    );
+    if (index < 0) return;
+    e.preventDefault();
+    final next = switch (step) {
+      'first' => 0,
+      'last' => stops.length - 1,
+      final int by => (index + by).clamp(0, stops.length - 1),
+      _ => index,
+    };
+    stops[next].focus();
   }
 
   Map<String, void Function(web.Event)> events(String key) => {
@@ -386,12 +449,14 @@ class _Navigation extends State<SdkNavigationMenu> {
         'pointerenter': (_) => c.cancelHover(),
         'pointerleave': (_) => c.leave(),
         'focusout': focusOut,
+        'keydown': panelKeydown,
       },
       [
         if (i.links.isNotEmpty)
           ul([
             for (final l in i.links) li([link(l)]),
           ]),
+        ?component.panelContent?.call(i.id),
         if (i.submenu case final child?)
           SdkNavigationMenu(
             id: '${id(i.id)}-nested',

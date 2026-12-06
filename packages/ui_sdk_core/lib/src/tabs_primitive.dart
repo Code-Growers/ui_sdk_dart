@@ -494,6 +494,7 @@ final tabsPrimitive =
     PrimitiveDefinition<SdkTabsOptions, String?, TabsApi, TabsParts>(
       name: 'tabs',
       schema: primitiveSchemas['tabs']!,
+      controlled: (options) => {'value': (options.value, options.defaultValue)},
       initial: (options) =>
           options.controller?.selected ?? options.value ?? options.defaultValue,
       api: TabsApi._,

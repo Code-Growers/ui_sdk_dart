@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'action.dart';
 import 'avatar.dart';
+import 'debug_log.dart';
+import 'change_source.dart';
+import 'devtools.dart';
 import 'primitive.dart';
 import 'primitive_schema.dart';
 
@@ -160,7 +163,15 @@ class SdkButtonOptions {
     this.focusableWhenDisabled = false,
     this.type = SdkButtonType.button,
     this.pendingAnnouncement = 'Loading',
+    this.id,
+    this.debug = false,
   });
+
+  /// Names the button in [debug] lines.
+  final String? id;
+
+  /// Prints each pending and error change a press makes.
+  final bool debug;
 
   /// Runs on a press. A returned future holds the button pending.
   final FutureOr<void> Function()? action;
@@ -204,8 +215,36 @@ class ButtonApi {
     return action.press(run, changed: _changed);
   }
 
+  bool _loggedPending = false;
+  Object? _loggedError;
+
   void _changed() {
     if (!_context.mounted) return;
+    void dev(String key, Object? value) => SdkDevtools.emit(
+      DevEvent(
+        type: 'change',
+        component: 'button',
+        id: options.id,
+        key: key,
+        value: value,
+        reason: 'action',
+        source: currentChangeSource,
+      ),
+    );
+    if (action.pending != _loggedPending) {
+      if (options.debug) {
+        debugLog('button', options.id, 'pending', action.pending, 'action');
+      }
+      dev('pending', action.pending);
+    }
+    if (action.error != _loggedError) {
+      if (options.debug) {
+        debugLog('button', options.id, 'error', action.error, 'action');
+      }
+      dev('error', action.error);
+    }
+    _loggedPending = action.pending;
+    _loggedError = action.error;
     _announcements.update('press', action.pending, _changed);
     if (!_context.setState(action.pending)) _context.notifyListeners();
   }

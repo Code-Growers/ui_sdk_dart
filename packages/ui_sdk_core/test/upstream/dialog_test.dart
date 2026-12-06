@@ -397,4 +397,27 @@ void main() {
       },
     );
   });
+  group('debug', () {
+    test(
+      'a Close action going pending and failing logs, like a change',
+      () async {
+        final lines = <String>[];
+        await runZoned(
+          () async {
+            final c = DialogController<void, void>(initialOpen: true)
+              ..debugId = 'd';
+            await c.pressClose(action: () => Future<void>.error('offline'));
+          },
+          zoneSpecification: ZoneSpecification(
+            print: (_, _, _, line) => lines.add(line),
+          ),
+        );
+        expect(lines.where((line) => !line.contains(' open:')), [
+          contains('dialog#d pending: true (action'),
+          contains('dialog#d pending: false (action'),
+          contains('dialog#d error: offline (action'),
+        ]);
+      },
+    );
+  });
 }

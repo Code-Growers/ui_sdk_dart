@@ -214,13 +214,23 @@ class PopupKeyboardViewport {
   bool _deferred = false;
   final void Function() changed;
   void Function()? _stop;
-  ({int inset, int height, int availableHeight, int availableWidth})? _size;
+  ({
+    int inset,
+    int width,
+    int height,
+    int top,
+    int availableHeight,
+    int availableWidth,
+  })?
+  _size;
 
   int get inset => _size?.inset ?? 0;
   bool get covered => inset > 0;
   String get css => switch (_size) {
     final s? =>
-      '--keyboard-inset:${s.inset}px;--visual-viewport-height:${s.height}px;',
+      '--keyboard-inset:${s.inset}px;--visual-viewport-width:${s.width}px;'
+          '--visual-viewport-height:${s.height}px;'
+          '--visual-viewport-top:${s.top}px;',
     null => '',
   };
 
@@ -293,7 +303,9 @@ class PopupKeyboardViewport {
       final inset = _inset(view, size, 0);
       final next = (
         inset: inset,
+        width: size.width.round(),
         height: size.height.round(),
+        top: size.offsetTop.round(),
         availableHeight: math.max(0, size.layoutHeight - inset),
         availableWidth: size.layoutWidth,
       );

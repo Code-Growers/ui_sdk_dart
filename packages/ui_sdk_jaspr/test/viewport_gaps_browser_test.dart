@@ -266,7 +266,7 @@ void main() {
       layout = web.window.innerHeight;
     });
     tearDown(() {
-      for (final key in ['height', 'offsetTop', 'scale']) {
+      for (final key in ['width', 'height', 'offsetTop', 'scale']) {
         _remove(visual, key.toJS);
       }
       // The window's own innerHeight can't be deleted back to the browser's.
@@ -290,7 +290,10 @@ void main() {
       for (final tracked in [dialog, region]) {
         expect(
           tracked.css,
-          '--keyboard-inset:300px;--visual-viewport-height:${layout - 300}px;',
+          '--keyboard-inset:300px;'
+          '--visual-viewport-width:${visual.width.round()}px;'
+          '--visual-viewport-height:${layout - 300}px;'
+          '--visual-viewport-top:0px;',
         );
         expect(tracked.covered, true);
       }
@@ -300,6 +303,31 @@ void main() {
       expect(region.inset, 0);
       expect(region.covered, false);
       region.dispose();
+    });
+
+    // Port of upstream viewport.test.ts "writes the visual viewport's width
+    // and top on a pinch-zoomed page until the cleanup".
+    test("writes the visual viewport's width and top on a pinch-zoomed page until the cleanup", () {
+      cover(0);
+      final tracked = PopupKeyboardViewport(() {})..update(true);
+      _property(visual, 'width', 200);
+      _property(visual, 'height', 400);
+      _property(visual, 'offsetTop', 300);
+      _property(visual, 'scale', 2);
+      visual.dispatchEvent(web.Event('resize'));
+      String? read(String name) =>
+          RegExp('--visual-viewport-$name:([^;]*);')
+              .firstMatch(tracked.css)
+              ?.group(1);
+      expect(
+        [
+          for (final name in ['width', 'height', 'top']) read(name),
+        ],
+        ['200px', '400px', '300px'],
+      );
+      tracked.dispose();
+      expect(tracked.css, '');
+      _remove(visual, 'width'.toJS);
     });
 
     test(

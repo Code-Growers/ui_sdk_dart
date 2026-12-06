@@ -1,6 +1,7 @@
 @TestOn('browser')
 library;
 
+import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
@@ -202,5 +203,53 @@ void main() {
       input.blur();
       expect(c.isOpen, isFalse);
     });
+  }
+
+  // Ported from combobox-popup-input.test.ts.
+  for (final inPopup in [true, false]) {
+    testClient(
+      'deleting the text of an input ${inPopup ? 'in' : 'outside'} the popup '
+      '${inPopup ? 'keeps' : 'clears'} the selection after focus leaves',
+      (tester) async {
+        final c = ComboboxController(
+          const [SelectOption('jp', 'Japan'), SelectOption('de', 'Germany')],
+          initial: ['jp'],
+        );
+        tester.pumpComponent(
+          div([
+            SdkCombobox(
+              id: 'country',
+              label: 'Country',
+              triggerLabel: inPopup ? 'Country' : null,
+              inputInPopup: inPopup,
+              controller: c,
+            ),
+            button(id: 'away', []),
+          ]),
+        );
+        await pumpEventQueue();
+        if (inPopup) {
+          (web.document.getElementById('country-trigger') as web.HTMLElement)
+              .click();
+          await pumpEventQueue();
+        }
+        final input =
+            web.document.getElementById('country-input') as web.HTMLInputElement
+              ..focus();
+        void type(String text) => input
+          ..value = text
+          ..dispatchEvent(
+            web.InputEvent('input', web.InputEventInit(bubbles: true)),
+          );
+        if (inPopup) type('ger');
+        type('');
+        await pumpEventQueue();
+        expect(c.formValue, inPopup ? 'jp' : isNull);
+        (web.document.getElementById('away') as web.HTMLElement).focus();
+        await pumpEventQueue();
+        expect(c.isOpen, isFalse);
+        expect(c.formValue, inPopup ? 'jp' : isNull);
+      },
+    );
   }
 }

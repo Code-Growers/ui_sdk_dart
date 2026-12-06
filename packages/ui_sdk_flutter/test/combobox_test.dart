@@ -7,6 +7,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  // Ported from combobox-popup-input.test.ts.
+  testWidgets('deleting the search in a popup keeps the selection', (
+    tester,
+  ) async {
+    final changes = <List<String>>[];
+    final c = ComboboxController(
+      const [SelectOption('jp', 'Japan'), SelectOption('de', 'Germany')],
+      initial: ['jp'],
+      onChange: (change) => changes.add(change.value),
+    );
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xff333333),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => Align(
+            child: SdkCombobox(
+              controller: c,
+              label: 'Country',
+              triggerLabel: 'Country',
+              inputInPopup: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Japan'));
+    await tester.pumpAndSettle();
+    expect(c.isOpen, true);
+    final field = find.byType(EditableText);
+    await tester.enterText(field, 'ger');
+    await tester.pumpAndSettle();
+    await tester.enterText(field, '');
+    await tester.pumpAndSettle();
+    expect(c.formValue, 'jp');
+    c.dismiss(reason: SuggestionReason.focusOut);
+    await tester.pumpAndSettle();
+    expect(c.formValue, 'jp');
+    expect(changes, isEmpty);
+    expect(find.text('Japan'), findsOneWidget);
+  });
+
   for (final presentation in [
     PopupPresentation.popover,
     PopupPresentation.sheet,

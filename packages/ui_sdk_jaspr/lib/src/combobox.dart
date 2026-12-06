@@ -263,7 +263,11 @@ class SdkCombobox extends StatelessComponent {
             );
             _syncCompletion(c, input);
           } else {
-            c.edit(input.value, composing: isDeferredListInput(e));
+            (c as ComboboxController).edit(
+              input.value,
+              composing: isDeferredListInput(e),
+              searching: popupEditor,
+            );
             if (input.value != c.query) input.value = c.query;
           }
         },

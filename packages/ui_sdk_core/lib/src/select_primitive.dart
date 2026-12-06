@@ -38,7 +38,9 @@ class SdkSelectOptions {
        required = false,
        dismissible = true,
        onDismissAttempt = null,
-       valueToLabel = null;
+       valueToLabel = null,
+       selectAllLabel = null,
+       groupSelectAllLabel = null;
 
   /// Non-null [value], [open] or [query] give ownership of that state to the
   /// caller.
@@ -69,6 +71,8 @@ class SdkSelectOptions {
     this.dismissible = true,
     this.onDismissAttempt,
     this.valueToLabel,
+    this.selectAllLabel,
+    this.groupSelectAllLabel,
   }) : controller = null;
 
   /// Prefixes the trigger, list and option ids.
@@ -97,6 +101,14 @@ class SdkSelectOptions {
   /// The label of a value outside [items], upstream's `itemToLabel` for a
   /// value whose item isn't in the list.
   final String Function(String value)? valueToLabel;
+
+  /// With [multiple], adds a select-all row for the whole list, rendered by
+  /// the select-all part, with this label.
+  final String? selectAllLabel;
+
+  /// With [multiple], adds a select-all row to each named group, with the
+  /// label this returns for the group.
+  final String Function(String group)? groupSelectAllLabel;
 }
 
 /// The trigger. Report keys with [key]; a handled key returns true.
@@ -165,6 +177,7 @@ typedef SelectParts = ({
   PrimitiveSlot<void, ({bool open})> arrow,
   PrimitiveSlot<void, SelectScrollArrowState> scrollUpArrow,
   PrimitiveSlot<void, SelectScrollArrowState> scrollDownArrow,
+  PrimitiveSlot<String, ListSelectAllState> selectAll,
   PrimitiveSlot<void, SelectFormState> formInput,
   PrimitiveSlot<void, SelectFormState> valueInput,
 });
@@ -188,7 +201,10 @@ class SelectApi {
           old.readOnly != options.readOnly ||
           old.required != options.required ||
           old.dismissible != options.dismissible ||
-          old.filter != options.filter) {
+          old.filter != options.filter ||
+          old.selectAllLabel != options.selectAllLabel ||
+          (old.groupSelectAllLabel == null) !=
+              (options.groupSelectAllLabel == null)) {
         _create(keep: old != null);
       } else {
         // A list edited in place arrives as the same object, so compare the
@@ -311,6 +327,10 @@ class SelectApi {
         filter: o.filter,
         dismissible: o.dismissible,
         valueToLabel: o.valueToLabel,
+        selectAllLabel: o.selectAllLabel,
+        groupSelectAllLabel: o.groupSelectAllLabel == null
+            ? null
+            : (group) => _context.options.groupSelectAllLabel!(group),
         onChange: (change) => _context.options.onValueChange?.call(change),
         onOpenChange: (change) => _context.options.onOpenChange?.call(change),
         onQueryChange: (change) => _context.options.onQueryChange?.call(change),
@@ -395,6 +415,30 @@ class SelectApi {
       },
       highlight: () {
         if (_context.mounted && !itemDisabled) c.highlight(value);
+      },
+    );
+  }
+
+  ListSelectAllState _selectAll(String key) {
+    final c = _controller;
+    final row = c.listRows
+        .whereType<SelectAllOption>()
+        .where((o) => o.value == key)
+        .firstOrNull;
+    final blocked = disabled || (row?.disabled ?? true);
+    return (
+      id: optionId(key),
+      label: row?.label ?? '',
+      group: row?.group,
+      checked: row?.checked ?? false,
+      indeterminate: row?.indeterminate ?? false,
+      active: c.active == key,
+      disabled: blocked,
+      press: () {
+        if (_context.mounted && !blocked) c.choose(key);
+      },
+      highlight: () {
+        if (_context.mounted && !blocked) c.highlight(key);
       },
     );
   }
@@ -556,6 +600,7 @@ final selectPrimitive =
           (_) =>
               (direction: 1, listId: api.listId, open: api.controller.isOpen),
         ),
+        selectAll: PrimitiveSlot<String, ListSelectAllState>(api._selectAll),
         formInput: PrimitiveSlot<void, SelectFormState>((_) => api._form()),
         valueInput: PrimitiveSlot<void, SelectFormState>((_) => api._form()),
       ),

@@ -82,4 +82,66 @@ void main() {
       AgentStatus.refused,
     );
   });
+
+  test('select-all parts cover the whole list and each named group', () {
+    final instance = selectPrimitive.create(
+      SdkSelectOptions.declarative(
+        id: 'fruit',
+        items: const [
+          SelectOption('a', 'Apple', group: 'Red'),
+          SelectOption('c', 'Cherry', group: 'Red', disabled: true),
+          SelectOption('b', 'Banana', group: 'Yellow'),
+        ],
+        multiple: true,
+        defaultOpen: true,
+        selectAllLabel: 'All',
+        groupSelectAllLabel: (group) => 'All $group',
+      ),
+    );
+    addTearDown(instance.dispose);
+    final parts = instance.parts;
+    final keys = [
+      for (final row in parts.viewport.resolve(null).rows)
+        if (row is SelectAllOption) row.value,
+    ];
+    expect(keys, hasLength(3));
+    final [all, red, yellow] = [
+      for (final key in keys) parts.selectAll.resolve(key),
+    ];
+    expect((all.label, all.group), ('All', null));
+    expect((red.label, red.group), ('All Red', 'Red'));
+    expect((yellow.label, yellow.group), ('All Yellow', 'Yellow'));
+    expect(all.id, 'fruit-option-${Uri.encodeComponent(keys.first)}');
+    red.press();
+    expect(instance.context.state, ['a']);
+    expect(parts.selectAll.resolve(keys[1]).checked, isTrue);
+    final whole = parts.selectAll.resolve(keys.first);
+    expect((whole.checked, whole.indeterminate), (false, true));
+    whole.highlight();
+    expect(parts.selectAll.resolve(keys.first).active, isTrue);
+    expect(parts.trigger.resolve(null).activeId, whole.id);
+    whole.press();
+    expect(instance.context.state, ['a', 'b']);
+    expect(instance.api.controller.isOpen, isTrue, reason: 'It stays open.');
+    parts.selectAll.resolve(keys.first).press();
+    expect(instance.context.state, isEmpty);
+  });
+
+  test('a disabled select keeps its select-all part from choosing', () {
+    final instance = selectPrimitive.create(
+      const SdkSelectOptions.declarative(
+        id: 'fruit',
+        items: items,
+        multiple: true,
+        disabled: true,
+        selectAllLabel: 'All',
+      ),
+    );
+    addTearDown(instance.dispose);
+    final key = instance.api.controller.listRows.first.value;
+    final all = instance.parts.selectAll.resolve(key);
+    expect(all.disabled, isTrue);
+    all.press();
+    expect(instance.context.state, isEmpty);
+  });
 }

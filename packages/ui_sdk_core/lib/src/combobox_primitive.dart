@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'item_icons.dart';
 import 'group_labels.dart';
 import 'async_options.dart';
@@ -42,7 +44,12 @@ class SdkComboboxOptions {
        disabled = false,
        readOnly = false,
        dismissible = true,
-       onDismissAttempt = null;
+       onDismissAttempt = null,
+       selectAllLabel = null,
+       groupSelectAllLabel = null,
+       onCreate = null,
+       createLabel = null,
+       createMinLength = 1;
 
   /// Non-null [value], [query] or [open] give ownership of that state to the
   /// caller.
@@ -76,6 +83,11 @@ class SdkComboboxOptions {
     this.form,
     this.dismissible = true,
     this.onDismissAttempt,
+    this.selectAllLabel,
+    this.groupSelectAllLabel,
+    this.onCreate,
+    this.createLabel,
+    this.createMinLength = 1,
   }) : controller = null;
 
   /// Prefixes the input, list and option ids.
@@ -102,6 +114,23 @@ class SdkComboboxOptions {
   final void Function(String? value, int index)? onHighlight;
   final bool loop, disabled, readOnly, required, dismissible;
   final void Function(SuggestionReason reason)? onDismissAttempt;
+
+  /// With [multiple], adds a select-all row for the whole list, rendered by
+  /// the select-all part, with this label.
+  final String? selectAllLabel;
+
+  /// With [multiple], adds a select-all row to each named group, with the
+  /// label this returns for the group.
+  final String Function(String group)? groupSelectAllLabel;
+
+  /// Offers the create part for text that matches no item, at least
+  /// [createMinLength] characters long. The owner adds and selects the new
+  /// item here; a Future keeps the part pending until it completes.
+  final FutureOr<void> Function(String query)? onCreate;
+
+  /// The create part's label for the text, `Create “text”` by default.
+  final String Function(String query)? createLabel;
+  final int createMinLength;
 }
 
 class SdkAutocompleteOptions {
@@ -229,6 +258,66 @@ typedef SuggestionsFormState = ({
 typedef _Press = ({bool open, void Function() press});
 typedef _Status = ({AsyncOptionsStatus status, Object? error});
 
+/// The option that creates an item from the input's text. It's [present]
+/// while the controller offers it: the trimmed [query] matches no item's
+/// label and is long enough. [pending] while `onCreate`'s Future runs, which
+/// keeps [press] from asking again, and [error] holds why the last one
+/// failed. [label] is the text to show.
+typedef ComboboxCreateState = ({
+  String id,
+  bool present,
+  String query,
+  String label,
+  bool active,
+  bool pending,
+  Object? error,
+  void Function() press,
+  void Function() highlight,
+});
+
+/// The toolbar of chips around the input of a multiple combobox, named by
+/// the label part while one is bound ([labelledBy]). A press on its empty
+/// space focuses the input.
+typedef ComboboxChipsState = ({
+  String id,
+  String? labelledBy,
+  bool disabled,
+  bool readOnly,
+});
+
+/// A chip for one selected [value]: a group named by its [label]. It's
+/// [disabled] while the combobox is disabled or read-only, and [hidden] once
+/// it collapses past the chips that fit. [remove] unselects it. [key]
+/// handles a key pressed on the chip: the arrows move between the visible
+/// chips through [focus], Delete or Backspace remove it and move to a
+/// neighbour, and Escape moves to the input. [focus] receives null for the
+/// input. A handled key returns true.
+typedef ComboboxChipState = ({
+  String id,
+  String value,
+  String label,
+  bool disabled,
+  bool hidden,
+  void Function() remove,
+  bool Function(
+    String key, {
+    required bool rtl,
+    required void Function(String? value) focus,
+  })
+  key,
+});
+
+/// How many chips don't fit ([count]) and their [labels], once some
+/// collapse. It's [hidden] while every chip fits. A renderer that measures
+/// the chips reports how many fit with [fit], typically from
+/// [comboboxChipsThatFit], or null once all fit again.
+typedef ComboboxChipsOverflowState = ({
+  int count,
+  List<String> labels,
+  bool hidden,
+  void Function(int? visible) fit,
+});
+
 typedef ComboboxParts = ({
   PrimitiveSlot<void, ({bool open, bool disabled, bool multiple})> root,
   PrimitiveSlot<void, ({String id, String control})> label,
@@ -253,6 +342,12 @@ typedef ComboboxParts = ({
   PrimitiveSlot<void, ({bool open})> arrow,
   PrimitiveSlot<void, SuggestionsFormState> formInput,
   PrimitiveSlot<void, SuggestionsFormState> valueInput,
+  PrimitiveSlot<String, ListSelectAllState> selectAll,
+  PrimitiveSlot<void, ComboboxCreateState> create,
+  PrimitiveSlot<void, ComboboxChipsState> chips,
+  PrimitiveSlot<String, ComboboxChipState> chip,
+  PrimitiveSlot<String, ({bool disabled, void Function() press})> chipRemove,
+  PrimitiveSlot<void, ComboboxChipsOverflowState> chipsOverflow,
 });
 
 typedef AutocompleteParts = ({
@@ -505,7 +600,12 @@ class ComboboxApi
       old.loop != next.loop ||
       old.disabled != next.disabled ||
       old.readOnly != next.readOnly ||
-      old.dismissible != next.dismissible;
+      old.dismissible != next.dismissible ||
+      old.selectAllLabel != next.selectAllLabel ||
+      (old.groupSelectAllLabel == null) != (next.groupSelectAllLabel == null) ||
+      (old.onCreate == null) != (next.onCreate == null) ||
+      (old.createLabel == null) != (next.createLabel == null) ||
+      old.createMinLength != next.createMinLength;
 
   @override
   void _sync(SdkComboboxOptions old, SdkComboboxOptions next) {
@@ -547,6 +647,18 @@ class ComboboxApi
       filter: o.filter,
       disabled: o.disabled,
       readOnly: o.readOnly,
+      selectAllLabel: o.selectAllLabel,
+      groupSelectAllLabel: o.groupSelectAllLabel == null
+          ? null
+          : (group) => _context.options.groupSelectAllLabel!(group),
+      onCreate: o.onCreate == null
+          ? null
+          : (query) => _context.options.onCreate?.call(query),
+      createLabel: o.createLabel == null
+          ? null
+          : (query) =>
+                _context.options.createLabel?.call(query) ?? 'Create “$query”',
+      createMinLength: o.createMinLength,
       onChange: (change) => _context.options.onValueChange?.call(change),
       onQueryChange: (change) => _context.options.onQueryChange?.call(change),
       onOpenChange: (change) => _context.options.onOpenChange?.call(change),
@@ -567,6 +679,145 @@ class ComboboxApi
     required: options.required,
     disabled: disabled,
   );
+
+  /// Disabled or read-only: the selection can't change.
+  bool get _locked => disabled || _controller.readOnly;
+
+  var _labels = 0;
+  int? _visibleChips;
+
+  PrimitivePartBinding _countLabel(Map<String, Object?> _) {
+    void notify() {
+      if (_context.mounted) _context.notifyListeners();
+    }
+
+    _labels++;
+    Future.microtask(notify);
+    var bound = true;
+    return (
+      update: (_) {},
+      dispose: () {
+        if (!bound) return;
+        bound = false;
+        _labels--;
+        Future.microtask(notify);
+      },
+    );
+  }
+
+  void _fitChips(int? visible) {
+    if (!_context.mounted || visible == _visibleChips) return;
+    _visibleChips = visible;
+    _context.notifyListeners();
+  }
+
+  ListSelectAllState _selectAll(String key) {
+    final c = _controller;
+    final row = c.listRows
+        .whereType<SelectAllOption>()
+        .where((o) => o.value == key)
+        .firstOrNull;
+    final blocked = disabled || row == null || c.blocked(row);
+    return (
+      id: optionId(key),
+      label: row?.label ?? '',
+      group: row?.group,
+      checked: row?.checked ?? false,
+      indeterminate: row?.indeterminate ?? false,
+      active: c.active == key,
+      disabled: blocked,
+      press: () {
+        if (_context.mounted && !blocked) c.choose(key);
+      },
+      highlight: () {
+        if (_context.mounted && !blocked) c.hover(key);
+      },
+    );
+  }
+
+  ComboboxCreateState _create() {
+    final c = _controller;
+    final row = c.createOption;
+    return (
+      id: optionId(row?.value ?? '__create__'),
+      present: row != null,
+      query: row?.query ?? c.query.trim(),
+      label: row?.label ?? '',
+      active: row != null && c.active == row.value,
+      pending: c.createPending,
+      error: c.createError,
+      press: () {
+        if (_context.mounted && !disabled) c.create();
+      },
+      highlight: () {
+        if (_context.mounted && row != null && !c.createPending) {
+          c.hover(row.value);
+        }
+      },
+    );
+  }
+
+  ComboboxChipsState _chips() => (
+    id: '$id-chips',
+    labelledBy: _labels > 0 ? '$id-label' : null,
+    disabled: disabled,
+    readOnly: _controller.readOnly,
+  );
+
+  int get _chipsShown {
+    final count = _controller.selected.length;
+    return (_visibleChips ?? count).clamp(0, count);
+  }
+
+  ComboboxChipState _chip(String value) {
+    final c = _controller;
+    final locked = _locked;
+    return (
+      id: '$id-chip-${Uri.encodeComponent(value)}',
+      value: value,
+      label:
+          c.selectedOptions.where((o) => o.value == value).firstOrNull?.label ??
+          value,
+      disabled: locked,
+      hidden: c.selected.indexOf(value) >= _chipsShown,
+      remove: () {
+        if (_context.mounted && !locked) c.remove(value);
+      },
+      key: (key, {required rtl, required focus}) =>
+          _context.mounted &&
+          !(_controller.readOnly && (key == 'Backspace' || key == 'Delete')) &&
+          c.handleChipKey(
+            value,
+            key,
+            rtl: rtl,
+            focus: focus,
+            visibleCount: _visibleChips,
+          ),
+    );
+  }
+
+  ({bool disabled, void Function() press}) _chipRemove(String value) {
+    final locked = _locked;
+    return (
+      disabled: locked,
+      press: () {
+        if (_context.mounted && !locked) _controller.remove(value);
+      },
+    );
+  }
+
+  ComboboxChipsOverflowState _chipsOverflow() {
+    final labels = [
+      for (final option in _controller.selectedOptions.skip(_chipsShown))
+        option.label,
+    ];
+    return (
+      count: labels.length,
+      labels: List.unmodifiable(labels),
+      hidden: labels.isEmpty,
+      fit: _fitChips,
+    );
+  }
 }
 
 class AutocompleteApi
@@ -667,7 +918,10 @@ final comboboxPrimitive =
       agentItems: (_, api) => api._controller.agentItems,
       // Whether its list is open, which an agent opens to read its options.
       agentState: (_, api) => {'open': api.controller.isOpen},
-      bindings: (api) => {'group-label': api._groupLabels.bind},
+      bindings: (api) => {
+        'group-label': api._groupLabels.bind,
+        'label': api._countLabel,
+      },
       parts: (_, api) => (
         root: PrimitiveSlot<void, ({bool open, bool disabled, bool multiple})>(
           (_) => (
@@ -714,6 +968,12 @@ final comboboxPrimitive =
         arrow: PrimitiveSlot((_) => (open: api.controller.isOpen)),
         formInput: PrimitiveSlot((_) => api._form()),
         valueInput: PrimitiveSlot((_) => api._form()),
+        selectAll: PrimitiveSlot(api._selectAll),
+        create: PrimitiveSlot((_) => api._create()),
+        chips: PrimitiveSlot((_) => api._chips()),
+        chip: PrimitiveSlot(api._chip),
+        chipRemove: PrimitiveSlot(api._chipRemove),
+        chipsOverflow: PrimitiveSlot((_) => api._chipsOverflow()),
       ),
     );
 

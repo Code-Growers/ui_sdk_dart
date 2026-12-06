@@ -119,6 +119,26 @@ class SelectAllOption extends SelectOption {
         ];
 }
 
+/// The select-all part of a multiple Select or Combobox: the row whose key a
+/// [SelectAllOption] in the list carries. [group] names the group it covers,
+/// or is null for the whole list. It reads as [checked] once every enabled
+/// item it covers is selected and [indeterminate] while only some are, like a
+/// checkbox over the items. It's [disabled] while nothing it covers can be
+/// chosen, or while choosing them all would pass `maxSelected`. [press]
+/// selects the items it covers, or unselects them once they all are, keeping
+/// the rest of the selection.
+typedef ListSelectAllState = ({
+  String id,
+  String label,
+  String? group,
+  bool checked,
+  bool indeterminate,
+  bool active,
+  bool disabled,
+  void Function() press,
+  void Function() highlight,
+});
+
 List<SelectOption> buildSelectRows(
   List<SelectOption> matches, {
   required List<String> selected,

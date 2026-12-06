@@ -98,16 +98,25 @@ bool isPopupFormSubmitter(web.Event event) {
 /// A form with method="dialog" asks the nearest popup to close. Intercept
 /// native submission so a controlled or vetoed close keeps the same surface.
 /// Nonempty submitter values are returned when [R] accepts a string.
+///
+/// A submit a handler on the form prevents leaves the popup open, like a
+/// native `<dialog>`. One a handler only stops never reaches the popup, so it
+/// is handed to it once the submit has finished, as natively.
 void submitPopupForm<R>(web.Event event, void Function(R? value) close) {
-  final target = event.target;
+  _watchStoppedSubmits();
+  final late = _late;
+  final target = late?.form ?? event.target;
   if (target == null || !target.isA<web.HTMLFormElement>()) return;
   final form = target as web.HTMLFormElement;
-  final submitter = event.isA<web.SubmitEvent>()
+  final submitter = late != null
+      ? late.submitter
+      : event.isA<web.SubmitEvent>()
       ? (event as web.SubmitEvent).submitter
       : null;
-  if (!_dialogMethod(form, submitter) ||
-      composedClosest(form, 'dialog,[popover],[data-slot=menu-content]') !=
-          event.currentTarget)
+  if (late == null) _seenSubmit = event;
+  if (event.defaultPrevented ||
+      !_dialogMethod(form, submitter) ||
+      composedClosest(form, _popupSelector) != event.currentTarget)
     return;
   event.preventDefault();
   String? value;
@@ -117,6 +126,48 @@ void submitPopupForm<R>(web.Event event, void Function(R? value) close) {
     value = (submitter as web.HTMLInputElement).value;
   }
   close(value != null && value.isNotEmpty && value is R ? value as R : null);
+}
+
+const _popupSelector = 'dialog,[popover],[data-slot=menu-content]';
+
+web.Event? _seenSubmit;
+({web.HTMLFormElement form, web.HTMLElement? submitter})? _late;
+var _watching = false;
+
+// A submit a handler stops before it reaches its popup. A `<dialog>` closes
+// natively with the submitter's value; any other popup hears it here, once
+// the submit has finished.
+void _watchStoppedSubmits() {
+  if (_watching || !kIsWeb) return;
+  _watching = true;
+  web.document.addEventListener(
+    'submit',
+    ((web.Event event) {
+      final target = event.target;
+      if (target == null || !target.isA<web.HTMLFormElement>()) return;
+      final form = target as web.HTMLFormElement;
+      final submitter = event.isA<web.SubmitEvent>()
+          ? (event as web.SubmitEvent).submitter
+          : null;
+      web.window.setTimeout(
+        (() {
+          if (identical(_seenSubmit, event) || event.defaultPrevented) return;
+          if (!_dialogMethod(form, submitter)) return;
+          final popup = composedClosest(form, _popupSelector);
+          if (popup == null || popup.isA<web.HTMLDialogElement>()) return;
+          final again = web.Event('submit', web.EventInit(cancelable: true));
+          _late = (form: form, submitter: submitter);
+          try {
+            popup.dispatchEvent(again);
+          } finally {
+            _late = null;
+          }
+        }).toJS,
+        0.toJS,
+      );
+    }).toJS,
+    true.toJS,
+  );
 }
 
 web.Element? _shadowHost(web.Node node) {

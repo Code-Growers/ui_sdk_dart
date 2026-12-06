@@ -946,8 +946,17 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               backdropDown = false;
             },
             'close': (_) {
-              if (c.isOpen && element?.open == false) {
-                if (!c.close(reason: PopupReason.closePress)) applyNative();
+              final native = element;
+              if (c.isOpen && native?.open == false) {
+                // A `method="dialog"` form a handler stopped closed it
+                // natively, with its submitter's value.
+                final value = native!.returnValue;
+                native.returnValue = '';
+                if (!c.close(
+                  value: value.isNotEmpty && value is R ? value as R : null,
+                  reason: PopupReason.closePress,
+                ))
+                  applyNative();
               }
             },
           },

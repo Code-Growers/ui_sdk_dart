@@ -360,4 +360,134 @@ void main() {
       },
     );
   });
+
+  // Ports of the upstream position spec cases for a popup whose content
+  // grows past the room it was given while open.
+  group('position: outgrowing its room', () {
+    // 58px of room below the anchor and 588px above.
+    const viewport = (x: 0.0, y: 0.0, width: 800.0, height: 700.0);
+    const anchor = (x: 300.0, y: 600.0, width: 100.0, height: 30.0);
+    String rows(int count) => '<div style="height:28px"></div>' * count;
+    web.HTMLElement nearBottom(String style, String content) =>
+        _add(
+              '<div id="grow-popup" style="position:fixed;left:0;top:0;margin:0;'
+              'box-sizing:border-box;width:200px;overflow-y:auto;padding:0;border:0;'
+              '$style">$content</div>',
+            ).querySelector('#grow-popup')!
+            as web.HTMLElement;
+    ({String? side, double height}) place(
+      web.HTMLElement popup, {
+      AnchorBox at = anchor,
+    }) {
+      positionPopup(
+        popup,
+        at,
+        side: PopupSide.bottom,
+        align: PopupAlign.start,
+        gap: 4,
+        padding: 8,
+        rtl: false,
+        viewport: viewport,
+      );
+      return (
+        side: popup.getAttribute('data-side'),
+        height: popup.getBoundingClientRect().height,
+      );
+    }
+
+    test(
+      'a popup that outgrows the room it was given flips as it would open',
+      () {
+        const style = 'max-height:var(--available-height)';
+        final popup = nearBottom(style, rows(1));
+        expect(place(popup), (side: 'bottom', height: 28));
+        popup.insertAdjacentHTML('beforeend', rows(9).toJS);
+        place(popup);
+        final grown = place(popup);
+        expect(grown, (side: 'top', height: 280));
+        expect(popup.getBoundingClientRect().bottom, closeTo(596, 1));
+        // The same as a popup that opens with that content.
+        popup.parentElement!.remove();
+        expect(place(nearBottom(style, rows(10))), grown);
+      },
+    );
+
+    test(
+      'a popup that exactly fills the room it was given flips when it grows',
+      () {
+        final popup = nearBottom(
+          'max-height:var(--available-height)',
+          '<div style="height:58px"></div>',
+        );
+        expect(place(popup), (side: 'bottom', height: 58));
+        popup.insertAdjacentHTML('beforeend', rows(5).toJS);
+        place(popup);
+        expect(place(popup), (side: 'top', height: 198));
+      },
+    );
+
+    test('a popup capped by its own styles to the room below stays below', () {
+      final popup = nearBottom(
+        'max-height:min(var(--available-height), 58px)',
+        rows(10),
+      );
+      // Placed as it opens: the first pass writes the room its cap reads.
+      place(popup);
+      expect(place(popup), (side: 'bottom', height: 58));
+      var flips = 0;
+      String? last;
+      for (var frame = 0; frame < 30; frame++) {
+        final placed = place(
+          popup,
+          at: (x: 300, y: 600 - (frame % 2) * .4, width: 100, height: 30),
+        );
+        if (last != null && placed.side != last) flips++;
+        last = placed.side;
+      }
+      expect(flips, 0);
+      expect(place(popup), (side: 'bottom', height: 58));
+    });
+
+    testClient('an open popover flips as its capped content grows', (
+      tester,
+    ) async {
+      _css(
+        '#grow-trigger{position:fixed;left:100px;bottom:60px}'
+        '#grow{max-height:var(--available-height);overflow-y:auto;'
+        'box-sizing:border-box;padding:0;border:0}',
+      );
+      final c = PopoverController<void, void>();
+      tester.pumpComponent(
+        SdkPopover<void, void>(
+          id: 'grow',
+          label: 'Rows',
+          trigger: 'Rows',
+          controller: c,
+          content: (_) => div(id: 'grow-rows', [
+            div(attributes: {'style': 'height:28px'}, []),
+          ]),
+        ),
+      );
+      c.open();
+      for (var i = 0; i < 4; i++) {
+        await pumpEventQueue();
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+      }
+      final panel = web.document.getElementById('grow')!;
+      expect(panel.getAttribute('data-side'), 'bottom');
+      web.document
+          .getElementById('grow-rows')!
+          .insertAdjacentHTML('beforeend', rows(12).toJS);
+      for (var i = 0; i < 6; i++) {
+        await pumpEventQueue();
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+      }
+      expect(panel.getAttribute('data-side'), 'top');
+      final trigger = web.document.getElementById('grow-trigger')!;
+      expect(
+        panel.getBoundingClientRect().bottom,
+        lessThanOrEqualTo(trigger.getBoundingClientRect().top),
+      );
+    });
+  });
 }

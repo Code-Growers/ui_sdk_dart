@@ -173,8 +173,8 @@ BrowserPopupPlacement positionPopup(
     rtl: rtl,
   );
   final vertical = _vertical(side);
-  final width = box.width * box.scaleX, height = box.height * box.scaleY;
-  final placement = placePopupDetails(
+  var width = box.width * box.scaleX, height = box.height * box.scaleY;
+  PopupPlacementDetails place(double width, double height) => placePopupDetails(
     anchor,
     width: width,
     height: height,
@@ -187,6 +187,37 @@ BrowserPopupPlacement positionPopup(
     rtl: rtl,
     inside: _inside[element] == key,
   );
+  var placement = place(width, height);
+  // A popup capped by the room it was given always fits it, so it's measured
+  // with the other side's room. Uncapped, a cap of its own, like `max-height:
+  // min(var(--available-height), 20rem)`, would make it swap sides.
+  final placedVertical = _vertical(placement.side);
+  final room = placedVertical ? '--available-height' : '--available-width';
+  final given = element.style.getPropertyValue(room);
+  final givenLength = double.tryParse(given.replaceFirst('px', ''));
+  final length = placedVertical ? box.height : box.width;
+  if (givenLength != null && length >= givenLength - 1) {
+    final larger = placedVertical
+        ? place(width, height + 1)
+        : place(width + 1, height);
+    if (larger.side != placement.side) {
+      final scale = placedVertical ? box.scaleY : box.scaleX;
+      final available = placedVertical
+          ? larger.availableHeight
+          : larger.availableWidth;
+      element.style.setProperty(room, '${available / scale}px');
+      final measured = _measurePopup(element, style);
+      element.style.setProperty(room, given);
+      final grownWidth = placedVertical ? width : measured.width * scale;
+      final grownHeight = placedVertical ? measured.height * scale : height;
+      final flipped = place(grownWidth, grownHeight);
+      if (flipped.side != placement.side) {
+        width = grownWidth;
+        height = grownHeight;
+        placement = flipped;
+      }
+    }
+  }
   _inside[element] = placement.inside ? key : null;
 
   final ratio = web.window.devicePixelRatio;

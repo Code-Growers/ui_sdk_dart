@@ -273,6 +273,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   }
 
   web.ResizeObserver? resize;
+  // Content that grows inside a popup capped by its room leaves its box the
+  // same size, so it's placed again as the content changes.
+  web.MutationObserver? grow;
   late final anchorWatch = PopupAnchorWatch(
     position,
     () => c.close(reason: PopupReason.anchorHidden),
@@ -388,6 +391,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         true) {
       shown = false;
       resize?.disconnect();
+      grow?.disconnect();
       anchorWatch.clear();
       _openPopovers.remove(this);
     }
@@ -442,6 +446,21 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         }).toJS,
       );
       resize!.observe(el);
+      grow =
+          web.MutationObserver(
+            (() {
+              if (el.scrollHeight > el.clientHeight ||
+                  el.scrollWidth > el.clientWidth)
+                position();
+            }).toJS,
+          )..observe(
+            el,
+            web.MutationObserverInit(
+              childList: true,
+              subtree: true,
+              characterData: true,
+            ),
+          );
       observedAnchor = trigger;
       position();
       final selector = component.initialFocusSelector;
@@ -472,6 +491,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       shown = false;
       _openPopovers.remove(this);
       resize?.disconnect();
+      grow?.disconnect();
       resize = null;
       anchorWatch.clear();
       final shouldRestore = restore;
@@ -758,6 +778,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       if (wasModal) modalLayer.release();
       shown = false;
       resize?.disconnect();
+      grow?.disconnect();
       resize = null;
       _openPopovers.remove(this);
     }
@@ -796,6 +817,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     stopBridge();
     _openPopovers.remove(this);
     resize?.disconnect();
+    grow?.disconnect();
     c.removeListener(update);
     _hoverPeers.remove(c);
     unmountPopupController(c);

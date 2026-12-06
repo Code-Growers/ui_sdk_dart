@@ -278,7 +278,12 @@ class TriggerMenuController with ControllerNotifications {
       });
     } else {
       editor!.addListener(_refresh);
-      _disconnectEditor = () => editor.removeListener(_refresh);
+      // The editor's submit shortcut waits while the menu is open.
+      final release = editor.holdSubmit(() => open);
+      _disconnectEditor = () {
+        editor.removeListener(_refresh);
+        release();
+      };
     }
     _refresh(
       approved: controlledOpen != null,

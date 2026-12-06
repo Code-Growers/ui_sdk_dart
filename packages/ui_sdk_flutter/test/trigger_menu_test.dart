@@ -127,4 +127,55 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     c.dispose();
   });
+
+  testWidgets(
+    "a token editor's Ctrl+Enter submit waits while its trigger menu is open",
+    (tester) async {
+      final e = TokenInputController();
+      final c = TriggerMenuController(e, const [
+        TriggerDefinition(
+          '@',
+          items: [SelectOption('ada', 'Ada'), SelectOption('alan', 'Alan')],
+        ),
+      ]);
+      final submitted = <String>[];
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          builder: (_, __) => Center(
+            child: SdkTriggerMenu(
+              label: 'Message',
+              controller: c,
+              editorBuilder: (_) => SdkTokenInput(
+                label: 'Message',
+                controller: e,
+                submitShortcut: 'ctrl+enter',
+                onSubmit: () => submitted.add(e.label),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.enterText(find.byType(EditableText), 'Hi @a');
+      await tester.pump();
+      expect(c.open, isTrue);
+      Future<void> controlEnter() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+      }
+
+      await controlEnter();
+      expect(submitted, isEmpty);
+      expect(c.open, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(c.open, isFalse);
+      await controlEnter();
+      expect(submitted, ['Hi @a']);
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+    },
+  );
 }

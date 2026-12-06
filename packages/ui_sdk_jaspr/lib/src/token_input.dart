@@ -349,6 +349,8 @@ class _TokenEditor extends State<SdkTokenInput>
                   !e.isComposing &&
                   !e.repeat &&
                   component.onSubmit != null &&
+                  // An open suggestion menu on this editor takes the key.
+                  !c.submitHeld &&
                   matchesShortcut(
                     shortcutPress(e),
                     component.submitShortcut,

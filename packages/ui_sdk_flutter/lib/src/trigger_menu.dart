@@ -99,6 +99,11 @@ class SdkTriggerMenu extends StatelessWidget {
               const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
                   c.move(-1),
               const SingleActivator(LogicalKeyboardKey.escape): c.dismiss,
+              // An editor's Ctrl or Cmd+Enter submit waits until it closes.
+              const SingleActivator(LogicalKeyboardKey.enter, control: true):
+                  () {},
+              const SingleActivator(LogicalKeyboardKey.enter, meta: true):
+                  () {},
               if (c.active != null || c.argument != null) ...{
                 const SingleActivator(LogicalKeyboardKey.enter): () =>
                     c.choose(),

@@ -269,6 +269,18 @@ class TokenInputController with ControllerNotifications {
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
 
+  final _submitHolds = <bool Function()>[];
+
+  /// Holds the editor's submit shortcut while [hold] returns true, like while
+  /// a suggestion menu on this editor is open. Returns the call that removes it.
+  void Function() holdSubmit(bool Function() hold) {
+    _submitHolds.add(hold);
+    return () => _submitHolds.remove(hold);
+  }
+
+  /// Whether the submit shortcut waits, like for an open suggestion menu.
+  bool get submitHeld => _submitHolds.any((hold) => hold());
+
   final void Function(ValueChange<List<TokenInputSegment>, TokenChangeReason>)?
   onChange;
   final List<TokenInputSegment> _initial;

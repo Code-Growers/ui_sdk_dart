@@ -270,4 +270,67 @@ void main() {
       expect(c.editor.value.whereType<InputToken>(), isEmpty);
     },
   );
+
+  testClient(
+    "a token editor's Ctrl+Enter submit waits while its trigger menu is open",
+    (tester) async {
+      final editor = TokenInputController();
+      final c = TriggerMenuController(editor, const [
+        TriggerDefinition(
+          '@',
+          items: [SelectOption('ada', 'Ada'), SelectOption('alan', 'Alan')],
+        ),
+      ]);
+      final submitted = <String>[];
+      final page = <bool>[];
+      final listener = ((web.KeyboardEvent e) {
+        if (e.key == 'Enter') page.add(e.defaultPrevented);
+      }).toJS;
+      web.document.addEventListener('keydown', listener);
+      addTearDown(() => web.document.removeEventListener('keydown', listener));
+      tester.pumpComponent(
+        SdkTriggerMenu(
+          id: 'composer',
+          label: 'Message',
+          controller: c,
+          editorBuilder: (attributes) => SdkTokenInput(
+            id: attributes['id']!,
+            label: 'Message',
+            controller: editor,
+            attributes: attributes,
+            submitShortcut: 'ctrl+enter',
+            onSubmit: () => submitted.add(editor.label),
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      final field = web.document.getElementById('composer') as web.HTMLElement;
+      field.focus();
+      editor.insert([const TokenText('Hi @a')]);
+      await pumpEventQueue();
+      expect(c.open, isTrue);
+      void press(String key, {bool ctrl = false}) => field.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: key,
+            ctrlKey: ctrl,
+            bubbles: true,
+            cancelable: true,
+          ),
+        ),
+      );
+      press('Enter', ctrl: true);
+      await pumpEventQueue();
+      expect(submitted, isEmpty);
+      expect(page, [true]);
+      expect(c.open, isTrue);
+      press('Escape');
+      await pumpEventQueue();
+      expect(c.open, isFalse);
+      press('Enter', ctrl: true);
+      await pumpEventQueue();
+      expect(submitted, ['Hi @a']);
+    },
+  );
 }

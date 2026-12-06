@@ -28,6 +28,8 @@ class PersistentOverlay {
     };
   }
 
+  /// Puts the persistent entries back in front in [host], as SDK modal
+  /// routes do when they open.
   static void raise(OverlayState host) {
     final entries = _overlays[host] ?? const <OverlayEntry>{};
     // Those kept on top go last, so they stay above the others.

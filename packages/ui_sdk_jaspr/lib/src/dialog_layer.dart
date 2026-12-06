@@ -64,6 +64,16 @@ class PopupFocusOrder {
   }
 }
 
+/// Keeps [element] live over every layer, like a toast region over a modal
+/// dialog: modal layers don't make it inert, whether they opened before or
+/// after, and it stays in front of them. With [onTop] it also stays above the
+/// other persistent layers. Returns a function that undoes it. Upstream's
+/// `bindPersistentLayer`.
+void Function() bindPersistentLayer(
+  web.HTMLElement element, {
+  bool onTop = false,
+}) => DialogLayer.keepPersistent(element, onTop: onTop);
+
 /// Native modal dialogs make everything outside their subtree inert. When a
 /// consumer exempts external controls, use the popover top layer and isolate
 /// the remaining branches without moving any renderer-owned elements.

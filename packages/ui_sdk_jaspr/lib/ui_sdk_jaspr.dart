@@ -72,6 +72,7 @@ export 'src/avatar.dart';
 export 'src/separator.dart';
 export 'src/primitive.dart' hide enclosingParts;
 export 'src/dom_part.dart';
+export 'src/dialog_layer.dart' show bindPersistentLayer;
 export 'src/dialog_part.dart';
 export 'src/drawer_part.dart';
 export 'src/menu_part.dart';

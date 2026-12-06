@@ -12,6 +12,7 @@ export 'src/resize.dart';
 export 'src/move.dart';
 export 'src/canvas_viewport.dart';
 export 'src/overlay_host.dart';
+export 'src/persistent_overlay.dart' show PersistentOverlay;
 import 'src/disclosure_panel.dart';
 import 'src/primitive.dart';
 import 'src/observation_choices.dart';

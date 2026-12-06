@@ -24,6 +24,31 @@ void main() {
   });
 
   testClient(
+    'a range previews to the focused day once the pointer leaves the days',
+    (tester) async {
+      final c = CalendarController(
+        mode: CalendarMode.range,
+        today: DateTime.utc(2026, 10, 16),
+      );
+      tester.pumpComponent(SdkCalendar(id: 'leave', controller: c));
+      await pumpEventQueue();
+      web.HTMLElement day(String iso) =>
+          web.document.getElementById('leave-$iso') as web.HTMLElement;
+      day('2026-10-16').click();
+      day('2026-10-19').dispatchEvent(web.PointerEvent('pointerenter'));
+      await pumpEventQueue();
+      expect(day('2026-10-19').hasAttribute('data-preview'), isTrue);
+      web.document
+          .querySelector('#leave [role=grid]')!
+          .dispatchEvent(web.PointerEvent('pointerleave'));
+      await pumpEventQueue();
+      final previewed = web.document.querySelectorAll('#leave [data-preview]');
+      expect(previewed.length, 1);
+      expect(day('2026-10-16').hasAttribute('data-preview'), isTrue);
+    },
+  );
+
+  testClient(
     'range heading crosses a Japanese era and each month keeps its own grid name',
     (tester) async {
       final c = CalendarController(

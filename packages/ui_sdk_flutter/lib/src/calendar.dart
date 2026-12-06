@@ -155,30 +155,34 @@ class _CalendarState extends State<SdkCalendar> {
 
   Widget grid(int index) {
     final month = c.monthAt(index), dates = c.gridAt(index);
+    final table = Table(
+      children: [
+        TableRow(
+          children: [
+            for (var i = 0; i < 7; i++)
+              Text(
+                widget.labels.weekdays[(c.weekStartsOn + i) % 7],
+                semanticsLabel: widget.labels.weekdayName(
+                  (c.weekStartsOn + i) % 7,
+                ),
+              ),
+          ],
+        ),
+        for (var i = 0; i < dates.length; i += 7)
+          TableRow(
+            children: [
+              for (final day in dates.skip(i).take(7)) cell(day, month),
+            ],
+          ),
+      ],
+    );
     return Semantics(
       container: true,
       label: widget.labels.gridMonth(month),
-      child: Table(
-        children: [
-          TableRow(
-            children: [
-              for (var i = 0; i < 7; i++)
-                Text(
-                  widget.labels.weekdays[(c.weekStartsOn + i) % 7],
-                  semanticsLabel: widget.labels.weekdayName(
-                    (c.weekStartsOn + i) % 7,
-                  ),
-                ),
-            ],
-          ),
-          for (var i = 0; i < dates.length; i += 7)
-            TableRow(
-              children: [
-                for (final day in dates.skip(i).take(7)) cell(day, month),
-              ],
-            ),
-        ],
-      ),
+      // Off the days, a range being picked previews to the focused day.
+      child: c.mode == CalendarMode.range
+          ? MouseRegion(onExit: (_) => c.previewFocused(), child: table)
+          : table,
     );
   }
 

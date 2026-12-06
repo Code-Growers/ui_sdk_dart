@@ -499,6 +499,22 @@ void main() {
       },
     );
 
+    test(
+      'a range previews to the focused day once the pointer leaves the days',
+      () {
+        final calendar = mount(mode: CalendarMode.range);
+        expect(calendar.day('2026-10-16').press(), isTrue);
+        calendar.day('2026-10-19').hover();
+        expect(calendar.day('2026-10-19').preview, isTrue);
+        calendar.parts.grid.resolve(0).leave();
+        final previewed = [
+          for (final date in calendar.visible.single)
+            if (calendar.day(isoDay(date), offset: 0).preview) isoDay(date),
+        ];
+        expect(previewed, ['2026-10-16']);
+      },
+    );
+
     test('pressing a day of the next month selects it and turns to it', () {
       final calendar = mount(defaultMonth: m('2026-09'));
       calendar.outside('2026-10-01').press();

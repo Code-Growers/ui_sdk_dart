@@ -839,6 +839,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a press or Enter selects one date | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | multiple mode toggles dates and keeps them sorted | COVERED | ui_sdk_core/test/calendar_test.dart 'multiple toggles once per civil day and keeps values sorted' |
 | a range previews as the end moves, changes once both ends are picked, and Escape drops its start | COVERED | ui_sdk_core/test/calendar_primitive_test.dart 'range days preview, cancel and report their range position' |
+| a range previews to the focused day once the pointer leaves the days | PORTED | test/upstream/calendar_test.dart (new `CalendarGridState.leave` and `CalendarController.previewFocused`); Jaspr calendar_browser_test and Flutter calendar_test 'a range previews to the focused day once the pointer leaves the days' |
 | a range keeps to minDays, maxDays and unavailable dates, keeping its start through an end they refuse | COVERED | ui_sdk_core/test/calendar_test.dart 'range preserves anchor across forbidden dates and vetoes' |
 | while a range is picked, the days that can't end it read as disabled | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |
 | a range ends before its start, which then becomes its end, and previews that way | PORTED | ui_sdk_core/test/upstream/calendar_test.dart |

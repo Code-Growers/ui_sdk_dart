@@ -60,8 +60,12 @@ class _DrawerBodySurfaceState extends State<DrawerBodySurface> {
           !touch &&
               (child is SdkActionControl ||
                   child is FocusableActionDetector ||
+                  // A roving item, like a list's option or a menu item,
+                  // takes its press on tap up.
                   child is GestureDetector &&
-                      (child.onTap != null || child.onTapDown != null))) {
+                      (child.onTap != null ||
+                          child.onTapDown != null ||
+                          child.onTapUp != null))) {
         allowed = false;
         return;
       }

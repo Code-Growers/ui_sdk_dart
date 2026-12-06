@@ -45,6 +45,18 @@ bool send(
   return e.defaultPrevented;
 }
 
+const _rovingRoles = [
+  'checkbox',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'radio',
+  'switch',
+  'tab',
+  'treeitem',
+];
+
 void main() {
   for (final device in ['mouse', 'pen']) {
     testClient(
@@ -69,6 +81,14 @@ void main() {
               div(id: 'no-drag', attributes: {'data-drawer-no-drag': ''}, []),
               div(id: 'focusable', attributes: {'tabindex': '0'}, []),
               div(id: 'slider', attributes: {'role': 'slider'}, []),
+              for (final role in _rovingRoles)
+                div(
+                  id: role,
+                  attributes: {'role': role, 'tabindex': '-1'},
+                  [
+                    span(id: '$role-text', [.text(role)]),
+                  ],
+                ),
             ]),
           ),
         );
@@ -114,6 +134,9 @@ void main() {
           'no-drag',
           'focusable',
           'slider',
+          // A roving item, like a menu item or an option, still takes the
+          // press.
+          for (final role in _rovingRoles) '$role-text',
         ]) {
           final el = doc.getElementById(id)!;
           pointer('pointerdown', el, 200);

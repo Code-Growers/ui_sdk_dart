@@ -98,8 +98,12 @@ class SheetBodyDrag {
     }
   }
 
+  // A roving item has tabindex="-1", so its role is what marks it a control.
   static const _controls =
-      'a[href],button,label,summary,[role=button],[role=link],[role=slider],[tabindex]:not([tabindex="-1"])';
+      'a[href],button,label,summary,[tabindex]:not([tabindex="-1"]),'
+      '[role=button],[role=checkbox],[role=link],[role=menuitem],'
+      '[role=menuitemcheckbox],[role=menuitemradio],[role=option],'
+      '[role=radio],[role=slider],[role=switch],[role=tab],[role=treeitem]';
   static const _ignored =
       'input,textarea,select,[contenteditable]:not([contenteditable=false]),[data-drawer-no-drag],[data-slot=drawer-handle]';
 

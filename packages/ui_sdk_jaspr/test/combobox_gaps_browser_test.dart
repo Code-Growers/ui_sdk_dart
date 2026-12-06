@@ -89,4 +89,118 @@ void main() {
     expect(chip.getAttribute('role'), 'group');
     expect(chip.getAttribute('aria-label'), 'Performance');
   });
+
+  // Ported from list-touch-press-blur.test.ts: some touch browsers, like iOS
+  // in-app webviews, blur the field at the end of a tap on an item, before
+  // the tap's click.
+  final touchViews = <String, SuggestionsController Function()>{
+    'Autocomplete': () => AutocompleteController(_items, initialOpen: true),
+    'Combobox': () => ComboboxController(_items, initialOpen: true),
+  };
+  for (final MapEntry(key: name, value: create) in touchViews.entries) {
+    Future<(SuggestionsController, web.HTMLInputElement, web.Element)> shown(
+      ClientTester tester,
+    ) async {
+      final c = create();
+      tester.pumpComponent(
+        SdkCombobox(id: 'fw', label: 'Framework', controller: c),
+      );
+      await pumpEventQueue();
+      field().focus();
+      await pumpEventQueue();
+      expect(c.isOpen, isTrue);
+      return (c, field(), web.document.getElementById('fw-option-astro')!);
+    }
+
+    void press(String type, web.Element target, String kind) =>
+        target.dispatchEvent(
+          web.PointerEvent(
+            type,
+            web.PointerEventInit(
+              bubbles: true,
+              cancelable: true,
+              pointerId: 1,
+              pointerType: kind,
+              isPrimary: true,
+            ),
+          ),
+        );
+    Future<void> wait() => Future<void>.delayed(Duration.zero);
+
+    testClient(
+      '$name: a tap on an item chooses it when the field loses focus before its click',
+      (tester) async {
+        final (c, input, astro) = await shown(tester);
+        press('pointerdown', astro, 'touch');
+        input.blur();
+        await wait();
+        expect(c.isOpen, isTrue);
+        astro.dispatchEvent(
+          web.MouseEvent('click', web.MouseEventInit(bubbles: true, detail: 1)),
+        );
+        await wait();
+        expect(c.query, 'Astro');
+      },
+    );
+
+    testClient(
+      "$name: a touch press that turns into a scroll closes the list once it's canceled, choosing nothing",
+      (tester) async {
+        final (c, input, astro) = await shown(tester);
+        press('pointerdown', astro, 'touch');
+        input.blur();
+        expect(c.isOpen, isTrue);
+        press('pointercancel', astro, 'touch');
+        await wait();
+        await pumpEventQueue();
+        expect(c.isOpen, isFalse);
+        expect(c.query, '');
+      },
+    );
+
+    testClient(
+      '$name: focus that comes back to the field during a touch press keeps the list open',
+      (tester) async {
+        final (c, input, astro) = await shown(tester);
+        press('pointerdown', astro, 'touch');
+        input.blur();
+        input.focus();
+        press('pointercancel', astro, 'touch');
+        await wait();
+        await pumpEventQueue();
+        expect(c.isOpen, isTrue);
+      },
+    );
+
+    testClient(
+      '$name: focus lost during a touch press that never ends closes the list a moment later',
+      (tester) async {
+        final (c, input, astro) = await shown(tester);
+        press('pointerdown', astro, 'touch');
+        input.blur();
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        expect(c.isOpen, isTrue);
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+        expect(c.isOpen, isFalse);
+      },
+    );
+
+    testClient(
+      '$name: focus lost during a mouse press closes the list at once',
+      (tester) async {
+        final (c, input, astro) = await shown(tester);
+        press('pointerdown', astro, 'mouse');
+        input.blur();
+        expect(c.isOpen, isFalse);
+      },
+    );
+
+    testClient('$name: focus lost with no press closes the list at once', (
+      tester,
+    ) async {
+      final (c, input, _) = await shown(tester);
+      input.blur();
+      expect(c.isOpen, isFalse);
+    });
+  }
 }

@@ -180,7 +180,6 @@ class PopoverApi {
                   old.openOnHover != options.openOnHover ||
                   old.delay != options.delay ||
                   old.closeDelay != options.closeDelay ||
-                  old.disabled != options.disabled ||
                   old.toggleable != options.toggleable ||
                   old.closeOnPress != options.closeOnPress ||
                   old.shortcut != options.shortcut);
@@ -197,6 +196,11 @@ class PopoverApi {
         }
         detach = _context.listenTo(controller, sync);
       } else if (supplied == null) {
+        // Disabled while open, the popup keeps how it opened, so one the
+        // pointer opened still closes once the pointer leaves.
+        if (controller case final HoverPopupController<Object?> hover) {
+          hover.disabled = options.disabled;
+        }
         if (options.open case final open?) controller.syncOpen(open);
       }
       sync();

@@ -419,6 +419,67 @@ void main() {
       await pumpEventQueue();
       expect(web.document.activeElement, trigger);
     });
+    testClient(
+      'closing returns focus to the button that opened it, though a field '
+      'took focus as it mounted (drawer=$drawer)',
+      (tester) async {
+        final c = DrawerController<void, void>();
+        Component content(void _) =>
+            input(id: 'goal', attributes: {'autofocus': ''});
+        tester.pumpComponent(
+          div([
+            button(id: 'from-state', onClick: () => c.open(), [
+              .text('Open from state'),
+            ]),
+            drawer
+                ? SdkDrawer<void, void>(
+                    id: 'goals',
+                    title: 'Goals',
+                    controller: c,
+                    content: content,
+                  )
+                : SdkDialog<void, void>(
+                    id: 'goals',
+                    title: 'Goals',
+                    controller: c,
+                    content: content,
+                  ),
+          ]),
+        );
+        await pumpEventQueue();
+        final opener =
+            web.document.getElementById('from-state') as web.HTMLElement;
+        opener
+          ..focus()
+          ..click();
+        await pumpEventQueue();
+        expect(web.document.activeElement?.id, 'goal');
+        web.document.activeElement!.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(
+              key: 'Escape',
+              bubbles: true,
+              cancelable: true,
+            ),
+          ),
+        );
+        await pumpEventQueue();
+        expect(c.isOpen, isFalse);
+        expect(web.document.activeElement, opener);
+        opener
+          ..focus()
+          ..click();
+        await pumpEventQueue();
+        expect(web.document.activeElement?.id, 'goal');
+        (web.document.querySelector(
+          '#goals [data-dialog-close]',
+        ) as web.HTMLElement).click();
+        await pumpEventQueue();
+        expect(c.isOpen, isFalse);
+        expect(web.document.activeElement, opener);
+      },
+    );
     for (final returnFocus in [true, false]) {
       testClient(
         'dialog focus targets work on close and unmount (drawer=$drawer, return=$returnFocus)',

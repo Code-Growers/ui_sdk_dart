@@ -251,11 +251,17 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | placementOptions takes the props over the component's defaults | N/A | internal merge; Dart options have constructor defaults |
 | ownsEvent leaves a nested part's events to it | N/A | internal helper |
 
+## popup-hidden-entering
+| Case | Class | Citation / reason |
+|---|---|---|
+| content bound while hidden opens like content that binds open | COVERED | jaspr/choice_popup_browser_test 'opening a select positions its panel without probing animations (initially open: $initiallyOpen)', both ways: the panel opens visible and aligned to its trigger with no `getAnimations` read either way |
+
 ## popup-in-form
 | Case | Class | Citation / reason |
 |---|---|---|
 | Enter in a command search with nothing highlighted submits no form | PORTED | jaspr/popup_gaps_browser_test 'Enter in a command search with nothing highlighted submits no form' |
 | a popover rendered inside a form, %s | PORTED | jaspr/na_a_gaps_browser_test (same name), both cases. lib: Jaspr `SdkPopover` prints a development warning (asserts on) when its content renders inside a form and holds a form |
+| a dialog rendered inside a form says its fields belong to that form | PORTED | jaspr/na_a_gaps_browser_test (same name). lib: Jaspr `SdkDialog` (and `SdkDrawer`, which renders one) prints a development warning once (asserts on) when the dialog renders inside a form: "its fields belong to that form and Enter in one can submit it", without the popover's "nests forms" wording |
 | a method dialog form %s (closes the dialog; whose submit is prevented leaves the dialog open) | COVERED | jaspr/popup_form_submit_browser_test 'a method dialog form $name' (both cases, plus the same in a popover) |
 | a method dialog form whose submit a handler stops still closes the dialog | COVERED | jaspr/popup_form_submit_browser_test 'a method dialog form whose submit a handler stops still closes the dialog' |
 
@@ -433,6 +439,16 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | a modal makes a carousel's slides inert, and leaves a status region live | PORTED | jaspr/create_popup_gaps_browser_test "a modal makes a carousel's slides inert, and leaves a status region live". Like upstream `applyInert`, page live regions (`aria-live` except carousel content, `status`, `alert`, `log`, `output`) outside popups stay live: their presence switches the modal to the popover layer, inerting siblings instead of using native `showModal` |
 | a modal makes a quiet output and a calendar's heading inert | COVERED | jaspr/create_popup_gaps_browser_test "a modal makes a quiet output and a calendar's heading inert" |
 
+## modal-page-inert
+| Case | Class | Citation / reason |
+|---|---|---|
+| an inert the page writes while a modal is open stays after it closes | PORTED | jaspr/modal_page_inert_browser_test (same name): `DialogLayer` isolating the page with `inert` |
+| the page's inert stays when another modal releases last | PORTED | jaspr/modal_page_inert_browser_test (same name): `DialogLayer` isolating the page with `inert` (two layers) |
+| without a write from the page, the modal gives its inert back | PORTED | jaspr/modal_page_inert_browser_test (same name): `DialogLayer` isolating the page with `inert` |
+| an inert the page clears while a modal is open stays cleared | PORTED | jaspr/modal_page_inert_browser_test (same name): `DialogLayer` isolating the page with `inert` |
+| an exit animation on a held element isn't taken for the page's write | PORTED | jaspr/modal_page_inert_browser_test (same name): `DialogLayer` isolating the page with `inert`, with Jaspr `animateOut` on the held element |
+| a modal doesn't release an element that was inert when it opened | PORTED | jaspr/modal_page_inert_browser_test (same name): `DialogLayer` isolating the page with `inert` (two layers) |
+
 ## anchoring
 | Case | Class | Citation / reason |
 |---|---|---|
@@ -449,6 +465,7 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | warn once when a controlled value becomes undefined | PORTED | up/alignment_test (same name) |
 | stay quiet for a value that arrives later, like a bound variable that starts empty | PORTED | up/alignment_test (same name) |
 | stay quiet for a value that stays controlled | PORTED | up/alignment_test (same name) |
+| stay quiet for a form control's value and the default a reset returns to | PORTED | up/alignment_test (same name). Dart warns only for the keys a primitive lists in `controlled:`; a form control leaves out the value it pairs with its reset default (the checkbox lists none), while another key such as `open` still warns |
 | only remove what they wrote, so an author's own attributes stay | N/A | tests upstream `applyAttrs` writing imperatively over author markup; Jaspr renders each element's attributes declaratively from its component, with no shared author element to write into |
 | state is boolean presence attributes | N/A | JS attribute ownership in part binding; Jaspr renders declaratively (popover and hover-card triggers now carry `data-open`/`data-closed`, see popups_verify_browser_test) |
 | data menus: checkbox items report through the item and the menu | PORTED | up/alignment |
@@ -490,6 +507,11 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 |---|---|---|
 | an "auto" popup opens as its default where the window has no matchMedia | COVERED | core/popover_test 'automatic presentation falls back to popover on the server' |
 
+## matches-sheet
+| Case | Class | Citation / reason |
+|---|---|---|
+| on %s, it answers as "auto" presents | COVERED | jaspr/choice_popup_browser_test 'auto presentation samples the sheet query on each open' (`matchesSheet()` true on a small touch screen and false otherwise, and the popup's `data-presentation` follows it: sheet, or popover for the combobox); both cases. core/popover_test 'automatic presentation falls back to popover on the server' |
+
 ## scroll-lock-gutter
 | Case | Class | Citation / reason |
 |---|---|---|
@@ -518,6 +540,14 @@ One row per upstream `test`/`test.each` definition (expansions noted). Classific
 | an enter leaves an element alone while a transition of its own runs | PORTED | jaspr/popup_motion_gaps_browser_test 'an enter leaves an element alone while a transition of its own runs' |
 | an enter lets a transition inside ease back from where its exit left it | PORTED | jaspr/popup_motion_gaps_browser_test 'an enter lets a transition inside ease back from where its exit left it' |
 
+## without-get-animations
+| Case | Class | Citation / reason |
+|---|---|---|
+| an exit ends at once | N/A | Guards a DOM without `Element.getAnimations`, i.e. jsdom (the upstream changeset says so). Jaspr's motion code (`presence.dart` `_whenFinished`, `panel_binding.dart`, toasts) runs only in a real browser, and every browser Jaspr targets has `getAnimations`; Dart has no jsdom-like test DOM |
+| an enter ends and drops its starting style | N/A | Guards a DOM without `Element.getAnimations`, i.e. jsdom (the upstream changeset says so). Jaspr's motion code (`presence.dart` `_whenFinished`, `panel_binding.dart`, toasts) runs only in a real browser, and every browser Jaspr targets has `getAnimations`; Dart has no jsdom-like test DOM |
+| a panel that mounts open skips its animations on the first frame | N/A | Guards a DOM without `Element.getAnimations`, i.e. jsdom (the upstream changeset says so). Jaspr's motion code (`presence.dart` `_whenFinished`, `panel_binding.dart`, toasts) runs only in a real browser, and every browser Jaspr targets has `getAnimations`; Dart has no jsdom-like test DOM |
+| a toast binds without throwing | N/A | Guards a DOM without `Element.getAnimations`, i.e. jsdom (the upstream changeset says so). Jaspr's motion code (`presence.dart` `_whenFinished`, `panel_binding.dart`, toasts) runs only in a real browser, and every browser Jaspr targets has `getAnimations`; Dart has no jsdom-like test DOM |
+
 ## disabled-during-delay
 | Case | Class | Citation / reason |
 |---|---|---|
@@ -545,12 +575,12 @@ Counts are table rows. Some rows group several upstream cases (test.each expansi
 
 | Classification | Rows |
 |---|---|
-| PORTED | 243 |
-| COVERED | 58 |
-| N/A | 25 |
+| PORTED | 251 |
+| COVERED | 60 |
+| N/A | 29 |
 | GAP-RENDERER | 0 |
 | GAP | 0 |
-| **Total** | **321** |
+| **Total** | **340** |
 
 Test status: every port in `packages/ui_sdk_core/test/upstream/` for this group passes. Full `dart test` in ui_sdk_core passes (1922 passed, 21 skipped; skips include this group's GAP cases). `dart analyze` in ui_sdk_core shows one warning, in `image_cropper.dart`, which belongs to another group. `dart analyze` in ui_sdk_jaspr is clean. `flutter test` in ui_sdk_flutter had one failure, `button_test.dart` 'a scoped agent awaits button actions and cannot press a pending button'. Run on its own, it times out after 10 minutes. It uses no dialog, popover, drawer or tooltip, and none of this group's changes touch buttons or agents. Other groups are editing lib files in parallel, so it is probably theirs, but that is not confirmed.
 

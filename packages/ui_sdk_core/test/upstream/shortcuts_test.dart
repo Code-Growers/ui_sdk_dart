@@ -253,6 +253,24 @@ void main() {
   });
 
   group('formatting shortcuts', () {
+    test(
+      'Apple platforms order modifiers as Control, Option, Shift, Command',
+      () {
+        expect(plain(formatShortcut('mod+shift+o', apple: true)), '⇧⌘O');
+        expect(plain(formatShortcut('shift+mod+o', apple: true)), '⇧⌘O');
+        expect(plain(formatShortcut('mod+alt+i', apple: true)), '⌥⌘I');
+        expect(plain(formatShortcut('mod+ctrl+f', apple: true)), '⌃⌘F');
+        expect(
+          plain(formatShortcut('shift+alt+ctrl+mod+k', apple: true)),
+          '⌃⌥⇧⌘K',
+        );
+        expect(
+          plain(formatShortcut('mod+shift+o', apple: false)),
+          'Ctrl+Shift+O',
+        );
+      },
+    );
+
     test('Apple platforms show glyphs', () {
       String f(String s) => plain(formatShortcut(s, apple: true));
       // Dart follows upstream 21919d1 (after the pin): Apple modifier order,

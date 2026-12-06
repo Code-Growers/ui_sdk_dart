@@ -70,6 +70,11 @@ Key: COVERED = an existing Dart test checks it. PORTED = new Dart VM test. N/A =
 | a finger that moves off to scroll doesn't open the menu | PORTED | jaspr menu_gaps_browser_test (same name): a move past the hold tolerance cancels it |
 | a mouse press held on a context area leaves it to right-click | PORTED | jaspr menu_gaps_browser_test (same name) |
 
+### menu-content-own-label.test.ts
+| Case | Class | Citation / reason |
+|---|---|---|
+| menu content: %s | COVERED | jaspr menu_browser_test 'panel labels override the opener and follow live edits': without its own name the panel is `aria-labelledby` its trigger; an `aria-label` written on the panel replaces it (no `aria-labelledby`), and removing it brings the trigger back. Both cases |
+
 ### menu-pending.test.ts
 All 6 cases PORTED in menu_pending_test.dart: stays pending, and the menu open, until it resolves · a rejection keeps the menu open and puts the reason in the item's error · resolving after the menu closed and reopened leaves it open · a prevented onSelect keeps the menu open after it resolves · closes the menu at once, since the popup's open() isn't a wait · waits for both, and a late rejection keeps the menu open.
 
@@ -165,6 +170,16 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 | the viewport opens at its content's size once the parts inside it have bound | PORTED | jaspr navigation_menu_gaps_browser_test (same name): a link icon makes the content taller, and every `--viewport-height` written is that size. Jaspr builds a content and its parts in one build and measures after it, so there is no later bind to wait for |
 | the viewport opens at the size of the content opened last in the same task | PORTED | jaspr navigation_menu_gaps_browser_test (same name): Jaspr measures after the build, so only the last content opened in a task is measured |
 
+### navigation-menu-link-value.test.ts
+| Case | Class | Citation / reason |
+|---|---|---|
+| setValue with %j opens nothing and returns false | PORTED | up/navigation_menu_link_value_test (same name), for "pricing" and "careers"; `NavigationMenuController.setValue` takes a `String?`, so the number case is the agent row's |
+| an agent's setValue with %j fails and opens nothing | PORTED | up/navigation_menu_link_value_test (same name), all three values |
+| an agent's query lists only the items that open a panel | PORTED | up/navigation_menu_link_value_test (same name) |
+| an agent still opens an item with a panel | PORTED | up/navigation_menu_link_value_test (same name) |
+| an agent's press on a top-level link no longer opens its item | PORTED | up/navigation_menu_link_value_test (same name) |
+| setValue opens nothing in a menu of links only | PORTED | up/navigation_menu_link_value_test (same name) |
+
 ### navigation-menu-pending-focus.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|
@@ -247,6 +262,7 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 | shifted digits match by physical key | PORTED | shortcuts_test.dart |
 | other keys match by name, with aliases | PORTED | shortcuts_test.dart |
 | modifiers must match exactly | PORTED | shortcuts_test.dart |
+| Apple platforms order modifiers as Control, Option, Shift, Command | PORTED | shortcuts_test.dart |
 | Apple platforms show glyphs | PORTED | shortcuts_test.dart |
 | other platforms show readable names | PORTED | shortcuts_test.dart |
 | the text is isolated left to right, so right-to-left layouts don't reorder it | PORTED | shortcuts_test.dart |
@@ -261,6 +277,21 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 | list() describes what would run now, formatted for the platform | PORTED | shortcuts_test.dart |
 | registering the same keys twice in one scope warns | PORTED | shortcuts_test.dart |
 | the same keys registered with a condition don't warn, since the condition picks one | PORTED | shortcuts_test.dart |
+
+### shortcut-keys.test.ts
+| Case | Class | Citation / reason |
+|---|---|---|
+| one registration runs for each of its shortcuts | PORTED | up/shortcut_keys_test (same name) |
+| a hint shows the first of several shortcuts, and aria-keyshortcuts lists them all | PORTED | up/shortcut_keys_test (same name) (the registered binding's keys give `Delete Backspace`; Dart has no `list()` entry type, the hint and ARIA text come from `formatShortcut`/`ariaKeyshortcuts`) |
+| of several shortcuts, only the ones with Command, Control or Option run in a text field | PORTED | up/shortcut_keys_test (same name); in the DOM, jaspr shortcuts_browser_test 'shortcut alternatives respect editor policy for each key' |
+| allowInInput false keeps a shortcut with Control out of text fields | PORTED | up/shortcut_keys_test (same name); also jaspr 'shortcut alternatives respect editor policy for each key' |
+| allowInInput modifier is the default: Control runs in a text field and a plain key doesn't | PORTED | up/shortcut_keys_test (same name) (Dart's default `allowInInput: null` is upstream's "modifier") |
+| the same shortcut in two registrations warns, in whichever place each lists it | PORTED | up/shortcut_keys_test (same name) |
+
+### text-field-shadow-root.test.ts
+| Case | Class | Citation / reason |
+|---|---|---|
+| a field focused inside a shadow root reads its caret | COVERED | jaspr trigger_menu_browser_test 'plain Trigger Menu restores the caret inside a shadow root' (a field focused inside a shadow root: the trigger reads the text before its caret and opens, and choosing restores the caret) |
 
 ### shortcut-escape-layer.test.ts
 | Escape goes to an open layer before a page shortcut that listened first | PORTED | jaspr menu_gaps_browser_test (same name): a page `escape` shortcut mounted before an open popover; Escape closes the popover only, then runs the shortcut |
@@ -370,15 +401,15 @@ All 5 cases N/A (parts that bind together write the store once, a microtask late
 ### move-key-step.test.ts
 | Alt with an arrow nudges by a step below 1 and lands on that grid | PORTED | move_key_step_test.dart (MoveController step 0.5) |
 
-## Counts (234 cases)
+## Counts (249 cases)
 
 | Section | PORTED | COVERED | N/A | GAP | GAP-RENDERER | Total |
 |---|---|---|---|---|---|---|
-| Menu family + typeahead | 53 | 5 | 11 | 0 | 0 | 69 |
-| Menubar, navigation menu, link triggers, tab stop | 36 | 4 | 1 | 0 | 0 | 41 |
-| Trigger menu, shortcuts | 57 | 5 | 2 | 0 | 0 | 64 |
+| Menu family + typeahead | 53 | 6 | 11 | 0 | 0 | 70 |
+| Menubar, navigation menu, link triggers, tab stop | 42 | 4 | 1 | 0 | 0 | 47 |
+| Trigger menu, shortcuts | 64 | 6 | 2 | 0 | 0 | 72 |
 | Toolbar, roving, tabs, shared keys | 49 | 3 | 8 | 0 | 0 | 60 |
-| **Total** | **195** | **17** | **22** | **0** | **0** | **234** |
+| **Total** | **208** | **19** | **22** | **0** | **0** | **249** |
 
 ## Lib changes (all in owned files)
 

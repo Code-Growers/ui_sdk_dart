@@ -260,6 +260,64 @@ void main() {
       expect(lines, isEmpty);
     });
 
+    test(
+      "stay quiet for a form control's value and the default a reset returns to",
+      () {
+        // A form control pairs its value with the default a reset returns
+        // to, so it leaves the value out of `controlled`; other keys, like
+        // `open`, still warn.
+        final field =
+            PrimitiveDefinition<
+              ({
+                String? value,
+                String? defaultValue,
+                bool? open,
+                bool? defaultOpen,
+                String? form,
+              }),
+              String,
+              Object?,
+              Object?
+            >(
+              name: 'field-thing',
+              schema: const PrimitiveSchema({}, {}),
+              controlled: (options) => {
+                'open': (options.open, options.defaultOpen),
+              },
+              initial: (options) => options.defaultValue ?? '',
+              api: (_) => null,
+              parts: (_, _) => null,
+            );
+        final quiet = warnings(() {
+          field.create((
+            value: 'x',
+            defaultValue: 'y',
+            open: null,
+            defaultOpen: null,
+            form: null,
+          ));
+          checkboxPrimitive.create(
+            const SdkCheckboxOptions.declarative(
+              checked: CheckState.unchecked,
+              defaultChecked: CheckState.checked,
+            ),
+          );
+        });
+        expect(quiet, isEmpty);
+        final lines = warnings(
+          () => field.create((
+            value: null,
+            defaultValue: null,
+            open: true,
+            defaultOpen: false,
+            form: null,
+          )),
+        );
+        expect(lines, hasLength(1));
+        expect(lines.single, contains('`open` and `defaultOpen`. Pass one.'));
+      },
+    );
+
     test('tabs warn when given both a value and a default value', () {
       final lines = warnings(
         () => tabsPrimitive.create(

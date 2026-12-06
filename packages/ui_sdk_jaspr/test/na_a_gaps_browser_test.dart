@@ -165,6 +165,84 @@ void main() {
     });
   }
 
+  testClient(
+    'a dialog rendered inside a form says its fields belong to that form',
+    (tester) async {
+      final lines = await _printed(() async {
+        tester.pumpComponent(
+          form([
+            SdkDialog<void, void>(
+              id: 'edit',
+              title: 'Edit',
+              trigger: 'Edit',
+              controller: DialogController<void, void>(initialOpen: true),
+              content: (_) => input(),
+            ),
+          ]),
+        );
+        await _settle();
+      });
+      expect(
+        lines.where((line) => line.contains('its fields belong to that form')),
+        hasLength(1),
+      );
+      expect(lines.any((line) => line.contains('nests forms')), isFalse);
+    },
+  );
+
+  // A method="dialog" form: `prevent` calls preventDefault on its submit,
+  // `stop` only stops it before it reaches the dialog.
+  for (final (name, prevent, stop, changes) in [
+    ('closes the dialog', false, false, [false]),
+    ('whose submit is prevented leaves the dialog open', true, false, <bool>[]),
+    (
+      'whose submit a handler stops still closes the dialog',
+      false,
+      true,
+      [false],
+    ),
+  ]) {
+    testClient('a method dialog form $name', (tester) async {
+      final changes0 = <bool>[];
+      final c = DialogController<String, void>(
+        initialOpen: true,
+        onOpenChange: (change) => changes0.add(change.value),
+      );
+      tester.pumpComponent(
+        SdkDialog<String, void>(
+          id: 'method-dialog',
+          title: 'Save',
+          controller: c,
+          content: (_) => form(
+            id: 'method-form',
+            attributes: {'method': 'dialog'},
+            [
+              button(
+                id: 'method-save',
+                attributes: {'value': 'save'},
+                [.text('Save')],
+              ),
+            ],
+          ),
+        ),
+      );
+      await _settle();
+      final formEl =
+          web.document.getElementById('method-form') as web.HTMLFormElement;
+      formEl.addEventListener(
+        'submit',
+        ((web.Event event) {
+          if (prevent) event.preventDefault();
+          if (stop) event.stopPropagation();
+        }).toJS,
+      );
+      formEl.requestSubmit(_el('method-save'));
+      await _settle();
+      expect(changes0, changes);
+      expect(c.isOpen, changes.isEmpty);
+    });
+  }
+
   // popup.test.ts: modalTriple(true) and modalTriple(false), seen through
   // their three effects.
   testClient('modal: true and false mean all or none of the three effects', (

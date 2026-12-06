@@ -368,6 +368,25 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     }
   }
 
+  bool _warnedInsideForm = false;
+
+  /// In development (with asserts on), warns once when the dialog renders
+  /// inside a form: its fields belong to that form, as upstream says.
+  void _warnInsideForm(web.HTMLElement el) {
+    assert(() {
+      if (!_warnedInsideForm && el.parentElement?.closest('form') != null) {
+        _warnedInsideForm = true;
+        // ignore: avoid_print
+        print(
+          'dialog "${component.id}": The content renders inside a form, so '
+          'its fields belong to that form and Enter in one can submit it. '
+          'Pass `container` to render it elsewhere.',
+        );
+      }
+      return true;
+    }());
+  }
+
   void applyNative({bool returnFocus = true}) {
     if (!mounted || !kIsWeb) return;
     final el = element;
@@ -377,6 +396,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           : null,
     );
     if (el == null) return;
+    _warnInsideForm(el);
     if (!exiting || c.isOpen) layer.finishExit();
     scrollLock.update(
       (c.isOpen || exiting) && (component.modal || c.alert),

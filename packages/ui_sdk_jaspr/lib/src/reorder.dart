@@ -82,6 +82,10 @@ abstract class _SortableList<
   final String Function(M message, String label)? message;
 
   /// Restricts drag initiation to descendants matching this CSS selector.
+  ///
+  /// Screen readers don't always send keys to a handle: NVDA's browse mode
+  /// and VoiceOver's VO+Space turn Space into a click. Pair a handle with
+  /// Move up and Move down buttons that call the controller's `move`.
   final String? handleSelector;
   final bool preview, autoScroll;
   final ViewportPadding? Function(web.Element scroller)? scrollInset;

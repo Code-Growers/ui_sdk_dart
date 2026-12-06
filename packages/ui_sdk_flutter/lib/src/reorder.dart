@@ -10,7 +10,9 @@ import 'drag_preview.dart';
 import 'observation_choices.dart';
 
 /// Render a reorderable column, row or wrapping grid. Supply [itemWithHandle]
-/// to limit pointer and keyboard pickup to a handle within each row.
+/// to limit pointer and keyboard pickup to a handle within each row. Screen
+/// readers don't always send keys to a handle, so pair it with Move up and
+/// Move down buttons that call the controller's `move`.
 class SdkReorderList extends _SortableList<ReorderMessage, ReorderController> {
   const SdkReorderList({
     super.key,

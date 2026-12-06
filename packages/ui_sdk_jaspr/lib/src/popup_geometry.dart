@@ -233,15 +233,18 @@ BrowserPopupPlacement positionPopup(
     PopupAlign.end => _vertical(edge) && rtl ? 0.0 : 1.0,
     PopupAlign.center => .5,
   };
+  // The popup grows out of its anchor's edge, across the side offset; inside
+  // its anchor that edge is past it, so it grows from its own.
+  final inside = placement.inside;
   final originX = switch (edge) {
     PopupSide.top ||
     PopupSide.bottom => anchor.x + anchor.width * cross - placement.x,
-    PopupSide.left => width,
-    _ => 0.0,
+    PopupSide.left => inside ? width : anchor.x - placement.x,
+    _ => inside ? 0.0 : anchor.x + anchor.width - placement.x,
   };
   final originY = switch (edge) {
-    PopupSide.top => height,
-    PopupSide.bottom => 0.0,
+    PopupSide.top => inside ? height : anchor.y - placement.y,
+    PopupSide.bottom => inside ? 0.0 : anchor.y + anchor.height - placement.y,
     _ => anchor.y + anchor.height * cross - placement.y,
   };
   element.style

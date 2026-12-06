@@ -364,6 +364,70 @@ void main() {
     );
   });
 
+  group('position: transform origin', () {
+    // The origin in screen pixels: the popup's corner plus `--transform-origin`.
+    List<double> origin(web.HTMLElement popup) {
+      final box = popup.getBoundingClientRect();
+      final parts = popup.style
+          .getPropertyValue('--transform-origin')
+          .split(' ')
+          .map((part) => double.parse(part.replaceFirst('px', '')))
+          .toList();
+      return [box.left + parts[0], box.top + parts[1]];
+    }
+
+    test("a popup grows out of its anchor's edge, across its side offset, on "
+        'every side', () {
+      const anchor = (x: 300.0, y: 300.0, width: 80.0, height: 30.0);
+      const viewport = (x: 0.0, y: 0.0, width: 800.0, height: 700.0);
+      final edges = <PopupSide, List<double> Function(double)>{
+        PopupSide.top: (along) => [300 + 80 * along, 300],
+        PopupSide.right: (along) => [380, 300 + 30 * along],
+        PopupSide.bottom: (along) => [300 + 80 * along, 330],
+        PopupSide.left: (along) => [300, 300 + 30 * along],
+      };
+      const alignments = {
+        PopupAlign.start: 0.0,
+        PopupAlign.center: .5,
+        PopupAlign.end: 1.0,
+      };
+      for (final MapEntry(key: side, value: edge) in edges.entries) {
+        for (final MapEntry(key: align, value: along) in alignments.entries) {
+          final popup = _popup('width:40px;height:20px');
+          positionPopup(
+            popup,
+            anchor,
+            side: side,
+            align: align,
+            gap: 10,
+            rtl: false,
+            viewport: viewport,
+          );
+          expect(origin(popup), edge(along), reason: '$side $align');
+          popup.parentElement!.remove();
+        }
+      }
+    });
+
+    test('a popup inside its anchor grows from its own edge', () {
+      const viewport = (x: 0.0, y: 0.0, width: 400.0, height: 300.0);
+      const anchor = (x: 0.0, y: 0.0, width: 400.0, height: 300.0);
+      final popup = _popup('width:100px;height:50px');
+      positionPopup(
+        popup,
+        anchor,
+        side: PopupSide.bottom,
+        align: PopupAlign.start,
+        gap: 10,
+        rtl: false,
+        viewport: viewport,
+      );
+      expect(popup.hasAttribute('data-inside'), isTrue);
+      // Its top edge, not the anchor's bottom edge 300px below.
+      expect(origin(popup)[1], popup.getBoundingClientRect().top);
+    });
+  });
+
   // Ports of the upstream position spec cases for a popup whose content
   // grows past the room it was given while open.
   group('position: outgrowing its room', () {

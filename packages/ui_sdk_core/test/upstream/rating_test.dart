@@ -43,6 +43,39 @@ void main() {
       expect(i.api.value, 4);
     });
 
+    for (final (step, score) in [
+      (1.0, 4.5),
+      (1.0, -1.0),
+      (.5, 4.3),
+      (1.0, 6.0),
+      (1.0, double.nan),
+    ]) {
+      test(
+        'with a step of $step, setValue refuses $score, which no star has',
+        () {
+          final i = rating(
+            SdkRatingOptions.declarative(defaultValue: 3, step: step),
+          );
+          expect(i.api.setValue(score), isFalse);
+          expect(i.api.value, 3);
+        },
+      );
+    }
+
+    test('setValue takes a third of a star with a step of 1/3', () {
+      final i = rating(const SdkRatingOptions.declarative(step: 1 / 3));
+      expect(i.api.setValue(.3333), isTrue);
+      expect(i.api.value, .3333);
+      expect(i.api.setValue(2 / 3), isTrue);
+      expect(i.api.value, .6667);
+    });
+
+    test('setValue takes a half star with a step of 0.5', () {
+      final i = rating(const SdkRatingOptions.declarative(step: .5));
+      expect(i.api.setValue(4.5), isTrue);
+      expect(i.api.value, 4.5);
+    });
+
     test('pressing the checked star clears a deselectable rating', () {
       final i = rating(
         const SdkRatingOptions.declarative(defaultValue: 3, deselectable: true),

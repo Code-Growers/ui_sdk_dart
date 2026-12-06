@@ -424,9 +424,18 @@ class TokenInputController with ControllerNotifications {
     );
   }
 
-  /// Replaces the whole value. Returns whether it changed.
-  bool setValue(Iterable<TokenInputSegment> segments) =>
-      replace(0, length, segments);
+  /// Replaces the whole value. Returns whether it changed. Writing the value
+  /// the editor holds leaves the caret where it is, and writing back an edit
+  /// the owner canceled keeps that edit's caret.
+  bool setValue(Iterable<TokenInputSegment> segments) {
+    final next = _normalize(segments);
+    if (_sameValue(next, _value)) return false;
+    final cancelled = _cancelledEdit;
+    final selection = cancelled != null && _sameValue(next, cancelled.value)
+        ? (cancelled.start, cancelled.end)
+        : null;
+    return replace(0, length, next, selection: selection);
+  }
 
   /// Empties the value. Returns whether it changed.
   bool clear() => replace(0, length, const []);

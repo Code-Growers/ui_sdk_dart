@@ -91,4 +91,68 @@ void main() {
       },
     );
   });
+
+  group('setValue', () {
+    test('writing the value the editor holds leaves the caret where it is', () {
+      final c = TokenInputController(initial: const [TokenText('Plan now')]);
+      c.select(2, 2);
+      expect(c.setValue(c.value), isFalse);
+      expect(c.setValue(const [TokenText('Plan now')]), isFalse);
+      expect((c.start, c.end), (2, 2));
+      expect(c.setValue(const [TokenText('Plan later')]), isTrue);
+      expect((c.start, c.end), (10, 10));
+    });
+
+    test("writing back an edit the owner canceled keeps the edit's caret", () {
+      final c = TokenInputController(
+        initial: const [TokenText('Plan now')],
+        onChange: (change) {
+          if (change.reason == TokenChangeReason.input) change.cancel();
+        },
+      );
+      expect(
+        c.replace(
+          0,
+          c.length,
+          const [TokenText('PlXan now')],
+          reason: TokenChangeReason.input,
+          selection: (3, 3),
+        ),
+        isFalse,
+      );
+      expect(c.text, 'Plan now');
+      expect(c.setValue(const [TokenText('PlXan now')]), isTrue);
+      expect(c.text, 'PlXan now');
+      expect((c.start, c.end), (3, 3));
+      expect(c.setValue(const [TokenText('Plan later')]), isTrue);
+      expect((c.start, c.end), (10, 10));
+    });
+
+    // Dart's controller takes typed segments, so upstream's malformed values
+    // don't compile there; the untyped agent actions take the same values and
+    // refuse them before anything changes.
+    for (final (method, value) in <(String, Object?)>[
+      (
+        'setValue',
+        [
+          {'type': 'mention', 'value': 'ada'},
+        ],
+      ),
+      ('setValue', [3]),
+      ('insert', {'type': 'mention', 'value': 'ada'}),
+      ('insert', 3),
+      ('insert', null),
+    ]) {
+      test('$method with $value throws before the value changes', () {
+        final seen = <Object?>[];
+        final c = TokenInputController(
+          initial: const [TokenText('Ask ')],
+          onChange: (change) => seen.add(change.value),
+        );
+        expect(c.agentActions()[method]!([value]), isFalse);
+        expect(c.text, 'Ask ');
+        expect(seen, isEmpty);
+      });
+    }
+  });
 }

@@ -4,7 +4,7 @@ Upstream: packages/core/test/*.test.ts (pinned checkout). Dart: packages/ui_sdk_
 
 ## Counts
 
-Total 687 upstream cases: PORTED 575, COVERED 98, N/A 14, GAP 0, GAP-RENDERER 0.
+Total 697 upstream cases: PORTED 581, COVERED 102, N/A 14, GAP 0, GAP-RENDERER 0.
 
 | file | PORTED | COVERED | N/A | GAP | GAP-RENDERER | total |
 |---|---|---|---|---|---|---|
@@ -19,7 +19,7 @@ Total 687 upstream cases: PORTED 575, COVERED 98, N/A 14, GAP 0, GAP-RENDERER 0.
 | number-input-press | 3 | 0 | 0 | 0 | 0 | 3 |
 | number-input-wheel | 0 | 1 | 0 | 0 | 0 | 1 |
 | otp-input | 29 | 0 | 0 | 0 | 0 | 29 |
-| token-input | 4 | 1 | 1 | 0 | 0 | 6 |
+| token-input | 7 | 1 | 1 | 0 | 0 | 9 |
 | token-input-model | 23 | 1 | 0 | 0 | 0 | 24 |
 | token-input-insert-announce | 2 | 0 | 0 | 0 | 0 | 2 |
 | field | 11 | 1 | 0 | 0 | 0 | 12 |
@@ -28,6 +28,7 @@ Total 687 upstream cases: PORTED 575, COVERED 98, N/A 14, GAP 0, GAP-RENDERER 0.
 | fieldset-live | 2 | 2 | 0 | 0 | 0 | 4 |
 | form-read-only | 2 | 0 | 0 | 0 | 0 | 2 |
 | forms | 27 | 0 | 0 | 0 | 0 | 27 |
+| forms-template-document | 0 | 2 | 0 | 0 | 0 | 2 |
 | label | 3 | 1 | 0 | 0 | 0 | 4 |
 | labels-locale | 1 | 0 | 0 | 0 | 0 | 1 |
 | checkbox | 7 | 2 | 0 | 0 | 0 | 9 |
@@ -38,7 +39,7 @@ Total 687 upstream cases: PORTED 575, COVERED 98, N/A 14, GAP 0, GAP-RENDERER 0.
 | segmented-control | 3 | 0 | 0 | 0 | 0 | 3 |
 | slider | 12 | 3 | 2 | 0 | 0 | 17 |
 | slider-selects | 0 | 0 | 1 | 0 | 0 | 1 |
-| rating | 5 | 1 | 0 | 0 | 0 | 6 |
+| rating | 8 | 1 | 0 | 0 | 0 | 9 |
 | color | 30 | 0 | 0 | 0 | 0 | 30 |
 | color-picker | 20 | 2 | 1 | 0 | 0 | 23 |
 | file-input | 17 | 1 | 0 | 0 | 0 | 18 |
@@ -46,6 +47,7 @@ Total 687 upstream cases: PORTED 575, COVERED 98, N/A 14, GAP 0, GAP-RENDERER 0.
 | date | 27 | 20 | 2 | 0 | 0 | 49 |
 | date-input | 27 | 10 | 0 | 0 | 0 | 37 |
 | date-picker | 24 | 7 | 0 | 0 | 0 | 31 |
+| parse-date-eras | 0 | 2 | 0 | 0 | 0 | 2 |
 | calendar | 40 | 12 | 1 | 0 | 0 | 53 |
 | scroll-picker | 16 | 0 | 0 | 0 | 0 | 16 |
 | reset-disabled | 3 | 0 | 0 | 0 | 0 | 3 |
@@ -278,6 +280,9 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a token that fails to load leaves a supplied token with the id it would have generated | PORTED | test/upstream/token_input_test.dart |
 | a loading token inserted with an id the value has settles itself, not the other token | PORTED | test/upstream/token_input_test.dart |
 | a loading token settles itself when onValueChange replaces the value as it's inserted | PORTED | test/upstream/token_input_test.dart |
+| writing the value the editor holds leaves the caret where it is | PORTED | test/upstream/token_input_test.dart (after a fix: `TokenInputController.setValue` of the held value changes nothing and no longer moves the caret to the end) |
+| writing back an edit the owner canceled keeps the edit's caret | PORTED | test/upstream/token_input_test.dart (after a fix: `setValue` of the value an owner canceled takes that edit's caret, as `syncValue` already did; also ui_sdk_core/test/token_input_test.dart 'an owner can restore a vetoed edit with its intended caret' for a controlled owner) |
+| %s with %j throws before the value changes | PORTED | test/upstream/token_input_test.dart (5 cases; Dart's controller takes typed segments, so these values don't compile there; the untyped agent `setValue` and `insert` take the same values and refuse them before the value changes or `onChange` runs) |
 
 ### token-input-model
 
@@ -393,6 +398,13 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a disabled group changes nothing | PORTED | test/upstream/forms_test.dart |
 | a required group validates through one unnamed input | PORTED | test/upstream/forms_test.dart |
 | a reset returns to the default value | PORTED | test/upstream/forms_test.dart |
+
+### forms-template-document
+
+| case | class | citation / reason |
+|---|---|---|
+| a text control bound in a template hears a reset of its form once it's in the page | COVERED | ui_sdk_jaspr/test/check_browser_test.dart 'controls bound in a template follow the form that adopts their nodes' (an SdkInput bound inside a template's inert document resets with the form that adopts it, and hears nothing once unmounted) |
+| a hidden input bound in a template hears a reset of its form once it's in the page | COVERED | ui_sdk_jaspr/test/check_browser_test.dart 'controls bound in a template follow the form that adopts their nodes' (the SdkCheckbox's hidden proxy input resets once with the adopting form, and not after unmounting) |
 
 ### label
 
@@ -582,6 +594,9 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | stars fill up to the score, with a partial star for a fraction | PORTED | test/upstream/rating_test.dart |
 | radios are named by their score and split their star | PORTED | test/upstream/rating_test.dart (the inset/width style is renderer work) |
 | the controller reads and writes numbers | PORTED | test/upstream/rating_test.dart |
+| with a step of %s, setValue refuses %s, which no star has | PORTED | test/upstream/rating_test.dart (5 cases: 4.5, -1, 4.3 at 0.5, 6, NaN) |
+| setValue takes a third of a star with a step of 1/3 | PORTED | test/upstream/rating_test.dart |
+| setValue takes a half star with a step of 0.5 | PORTED | test/upstream/rating_test.dart |
 | pressing the checked star clears a deselectable rating | PORTED | test/upstream/rating_test.dart (also rating_primitive_test 'half-star scores press, preview, rove and deselect') |
 | a read-only rating is an image named by its score | COVERED | ui_sdk_core/test/rating_primitive_test.dart 'a read-only rating shows an average between scores' (label '3.7 stars'); role=img and inert are renderer attributes |
 
@@ -826,6 +841,13 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | with nothing selected, an open after $bound moves shows today's month within the bounds (2 cases) | PORTED | test/upstream/date_picker_test.dart, after a fix in date_picker.dart and date_picker_primitive.dart (an empty open went back to the month a rebuilt picker was browsing, not `defaultMonth` or today's month within the new bounds) |
 | a date it holds that people can't pick is invalid and blocks its form | PORTED | test/upstream/date_picker_test.dart, after a fix in date_picker.dart (`invalid(index)` only reported rejected text; `validDraft` already blocked the form); Jaspr date_gaps_browser_test 'a date it holds $name is invalid and blocks its form' |
 | a range marks the end it holds that people can't pick | PORTED | test/upstream/date_picker_test.dart |
+
+### parse-date-eras
+
+| case | class | citation / reason |
+|---|---|---|
+| reads a year in its era or a month in letters: %s %s | COVERED | ui_sdk_core/test/date_text_test.dart 'typed dates follow local field order, digits, names and calendar years' (all 10 upstream rows: Japanese era years, ROC, Buddhist, Arabic ROC, Hawaiian month letters) |
+| refuses a date outside its era: %s %s | COVERED | ui_sdk_core/test/date_text_test.dart 'invalid calendar dates, era boundaries and ambiguous month names stay invalid' (平成31年5月1日 and 民國前1/10/16) |
 
 ### calendar
 

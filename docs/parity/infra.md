@@ -1303,6 +1303,7 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | 115 | a controller's methods can be called before it attaches and once it detaches, and return nothing | N/A | JS controller Proxy can exist detached; a Dart controller is the state object and is always usable |
 | 127 | a method called before its controller attaches warns once in development, and reads never do | N/A | JS detached-Proxy warning; a Dart controller is never detached |
 | 146 | a controller that isn't attached is never taken for a promise, a ref or a React element | N/A | JS duck typing (then/current/$$typeof) on a Proxy; no Dart counterpart |
+| 160 | a controller's subscribers hear its instance attach, change and leave, and the next one too | PORTED | ui_sdk_core/test/upstream/carousel_test.dart (`CarouselController.subscribe`; a detached Dart controller still answers `canPrevious`, where upstream's returns undefined) |
 
 ## controller-writes
 

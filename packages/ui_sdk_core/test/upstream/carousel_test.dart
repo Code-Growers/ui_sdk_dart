@@ -304,4 +304,45 @@ void main() {
     expect(controller.canPrevious, isFalse);
     expect(controller.progress, 0);
   });
+
+  test("the root's state says whether there's a previous and a next page", () {
+    final instance = carouselPrimitive.create(
+      SdkCarouselOptions(
+        id: 'c',
+        controller: CarouselController(slideCount: 3),
+      ),
+    );
+    addTearDown(instance.dispose);
+    final root = instance.parts.root.resolve;
+    expect((root(null).canPrevious, root(null).canNext), (false, true));
+    instance.api.controller.step(1, reason: CarouselReason.imperative);
+    expect(root(null).canPrevious, isTrue);
+  });
+
+  // Upstream's controller-swap.test.ts: Dart's `subscribe` is the
+  // controller's own, and a detached Dart controller still answers.
+  test("a controller's subscribers hear its instance attach, change and "
+      'leave, and the next one too', () {
+    final controller = CarouselController(slideCount: 3);
+    var calls = 0;
+    final stop = controller.subscribe(() => calls++);
+    final first = carouselPrimitive.create(
+      SdkCarouselOptions(id: 'first', controller: controller),
+    )..api.attach();
+    expect(calls, 1);
+    controller.step(1, reason: CarouselReason.imperative);
+    expect(calls, 2);
+    expect(controller.canPrevious, isTrue);
+    first.dispose();
+    expect(calls, 3);
+    final second = carouselPrimitive.create(
+      SdkCarouselOptions(id: 'second', controller: controller),
+    )..api.attach();
+    addTearDown(second.dispose);
+    second.api.controller.step(1, reason: CarouselReason.imperative);
+    expect(calls, 5);
+    stop();
+    second.api.controller.step(-1, reason: CarouselReason.imperative);
+    expect(calls, 5);
+  });
 }

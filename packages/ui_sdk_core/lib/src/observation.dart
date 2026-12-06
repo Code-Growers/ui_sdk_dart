@@ -2629,9 +2629,11 @@ class ObservationRegistry {
     // A set already at its goal, like a clear of an empty field, did as
     // asked. So did an action that puts a component in a state it's already
     // in, like an open. Any other that changes nothing, like an increment at
-    // the max or an app's own action, moved nothing.
+    // the max or an app's own action, moved nothing. A list that refuses a
+    // choice it holds, like one now hidden or private, still refuses it.
     final already =
         !control.secret &&
+        (accepted || !listy) &&
         setKey != null &&
         (reader != null || was.containsKey(setKey)) &&
         sameObservedValue(wasHeld, reading()) &&

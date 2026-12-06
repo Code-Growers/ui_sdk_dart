@@ -551,18 +551,22 @@ class TriggerMenuController with ControllerNotifications {
       _external;
 
   // A level with no items and no loader gets its results from the owner
-  // through [syncOptions], so it has nothing of its own to stop matching.
-  // Once a view binds item or empty parts, the rows it renders decide.
+  // through [syncOptions], so it has nothing of its own to stop matching
+  // until the owner reports some. Once a view binds item or empty parts,
+  // the rows it renders decide.
   bool get _external {
     final rule = _match?.rule;
     return rule != null &&
         rule.items.isEmpty &&
         rule.load == null &&
-        (!_rowsBound || _itemParts > 0);
+        (_itemParts > 0 || !_rowsBound && !_ownerSynced);
   }
 
   int _emptyParts = 0, _itemParts = 0;
   bool _rowsBound = false;
+
+  // Whether the owner reported results for the current match's level.
+  bool _ownerSynced = false;
 
   /// Counts a rendered item row, for a trigger whose rows the view renders
   /// itself. The menu closes once its last row unmounts. Returns the call that
@@ -737,6 +741,7 @@ class TriggerMenuController with ControllerNotifications {
         old?.start == m.start &&
         _listedArgument == level;
     _listedArgument = level;
+    if (!sameLevel) _ownerSynced = false;
     error = null;
     loading = load != null;
 
@@ -819,6 +824,7 @@ class TriggerMenuController with ControllerNotifications {
   }) {
     if (_disposed || !identical(match, request) || _loader(request) != null)
       return false;
+    _ownerSynced = true;
     _show(options);
     loading = status == AsyncOptionsStatus.loading;
     error = status == AsyncOptionsStatus.error ? failure ?? status : null;

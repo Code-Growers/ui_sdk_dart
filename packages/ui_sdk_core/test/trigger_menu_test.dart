@@ -22,6 +22,23 @@ void main() {
   });
 
   test(
+    "a trigger whose rows the owner supplies closes once the owner reports idle with nothing matching",
+    () {
+      final editor = TokenInputController();
+      final c = TriggerMenuController(editor, const [TriggerDefinition('@')]);
+      editor.insert([const TokenText('@zed')]);
+      expect(c.open, isTrue);
+      c.syncOptions(c.match!, const [], status: AsyncOptionsStatus.loading);
+      expect(c.open, isTrue);
+      c.syncOptions(c.match!, const [], status: AsyncOptionsStatus.idle);
+      expect(c.open, isFalse);
+      c.syncOptions(c.match!, const [SelectOption('zed', 'Zed')]);
+      expect(c.open, isTrue);
+      c.dispose();
+    },
+  );
+
+  test(
     'remote results stay visible while a query in the same level loads',
     () async {
       final queries = <String, Completer<List<SelectOption>>>{};

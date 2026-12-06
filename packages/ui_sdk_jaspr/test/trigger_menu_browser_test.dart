@@ -466,4 +466,39 @@ void main() {
       },
     );
   });
+
+  for (final empty in [true, false])
+    testClient(
+      empty
+          ? 'the empty row shows once the owner reports idle with nothing matching'
+          : 'the menu closes once the owner reports idle with nothing matching',
+      (tester) async {
+        final editor = TokenInputController();
+        final c = TriggerMenuController(editor, const [TriggerDefinition('@')]);
+        addTearDown(c.dispose);
+        tester.pumpComponent(
+          SdkTriggerMenu(
+            id: 'people',
+            label: 'Message',
+            controller: c,
+            emptyLabel: empty ? 'No one found' : null,
+          ),
+        );
+        await pumpEventQueue();
+        editor.insert([const TokenText('@zed')]);
+        c.syncOptions(c.match!, const [], status: AsyncOptionsStatus.loading);
+        await pumpEventQueue();
+        web.Element? row(String slot) => web.document.querySelector(
+          '#people-suggestions-panel [data-slot=$slot]',
+        );
+        expect(c.open, isTrue);
+        expect(row('trigger-menu-status')?.textContent, 'Loading');
+        c.syncOptions(c.match!, const [], status: AsyncOptionsStatus.idle);
+        await pumpEventQueue();
+        expect(c.open, empty);
+        expect(row('trigger-menu-status'), isNull);
+        if (empty)
+          expect(row('trigger-menu-empty')?.textContent, 'No one found');
+      },
+    );
 }

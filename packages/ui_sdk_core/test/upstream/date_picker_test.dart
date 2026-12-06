@@ -403,4 +403,33 @@ void main() {
     picker.parts.trigger.resolve(null).press();
     expect(picker.parts.root.resolve(null).open, isFalse);
   });
+
+  for (final (bound, bounds, month) in [
+    ('min', (min: d('2027-03-15'), max: null), d('2027-03-01')),
+    ('max', (min: null, max: d('2026-07-20')), d('2026-07-01')),
+  ]) {
+    test(
+      "with nothing selected, an open after $bound moves shows today's month "
+      'within the bounds',
+      () {
+        final picker = mount();
+        picker.updateOptions(
+          SdkDatePickerOptions.declarative(
+            id: 'd',
+            today: _today,
+            min: bounds.min,
+            max: bounds.max,
+          ),
+        );
+        expect(picker.api.setOpen(true), isTrue);
+        expect(picker.c.calendar.month, month);
+        expect(picker.api.setOpen(false), isTrue);
+        picker.updateOptions(
+          SdkDatePickerOptions.declarative(id: 'd', today: _today),
+        );
+        expect(picker.api.setOpen(true), isTrue);
+        expect(picker.c.calendar.month, d('2026-10-01'));
+      },
+    );
+  }
 }

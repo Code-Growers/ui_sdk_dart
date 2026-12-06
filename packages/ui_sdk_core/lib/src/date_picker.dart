@@ -116,13 +116,15 @@ class DatePickerController with ControllerNotifications {
       },
     )..addListener(_calendarChanged);
     _lastValue = _initial = calendar.value;
-    _initialMonth = calendar.month;
+    _initialMonth = initialMonth;
     _texts = List.filled(range ? 2 : 1, '');
     _errors = List.filled(_texts.length, false);
     _sync();
     if (_open) _prepareCalendar();
   }
-  late final DateTime _initialMonth;
+  // With nothing selected, an open goes back to the month the picker started
+  // on, else to today's within the bounds.
+  late final DateTime? _initialMonth;
   late final CalendarController calendar;
   DateTextFormat _textFormat;
   DateTextFormat get textFormat => _textFormat;
@@ -269,7 +271,7 @@ class DatePickerController with ControllerNotifications {
   void _prepareCalendar() {
     final selected = value.firstOrNull;
     if (selected == null) {
-      calendar.setMonth(_initialMonth);
+      calendar.setMonth(_initialMonth ?? calendar.today);
     } else if (!calendar.showsMonth(selected)) {
       calendar.focus(selected);
     }

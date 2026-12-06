@@ -276,11 +276,13 @@ class DatePickerApi {
 
   DatePickerController _build({required bool keep}) {
     final o = options;
-    return DatePickerController(
+    final built = DatePickerController(
       range: o.range,
       today: o.today,
       timeZone: o.timeZone,
-      initialMonth: keep ? _controller.calendar.month : o.defaultMonth,
+      // An empty open still goes back to `defaultMonth`, or to today's
+      // month within the new bounds, wherever the old one was browsing.
+      initialMonth: o.defaultMonth,
       controlled: o.value != null,
       onMonthChange: (change) => _context.options.onMonthChange?.call(change),
       controlledOpen: o.open,
@@ -310,6 +312,8 @@ class DatePickerApi {
       onChange: (change) => _context.options.onValueChange?.call(change),
       onOpenChange: (change) => _context.options.onOpenChange?.call(change),
     );
+    if (keep) built.calendar.syncMonth(_controller.calendar.month);
+    return built;
   }
 
   void _use(DatePickerController next) {

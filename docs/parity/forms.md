@@ -812,6 +812,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a form reset puts the default value back | PORTED | test/upstream/date-picker_test.dart |
 | a disabled fieldset disables it | PORTED | test/upstream/date-picker_test.dart |
 | a field a framework rendered before its root read the page's language keeps its date | PORTED | ui_sdk_jaspr/test/date_gaps_browser_test.dart |
+| with nothing selected, an open after $bound moves shows today's month within the bounds (2 cases) | PORTED | test/upstream/date_picker_test.dart, after a fix in date_picker.dart and date_picker_primitive.dart (an empty open went back to the month a rebuilt picker was browsing, not `defaultMonth` or today's month within the new bounds) |
 
 ### calendar
 

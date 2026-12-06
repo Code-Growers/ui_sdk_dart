@@ -191,15 +191,20 @@ class _Picker extends State<SdkColorPicker> {
               };
               if (axis != null && !c.disabled && !c.readOnly) {
                 e.preventDefault();
+                // A held key commits once, when it comes up.
+                c.holdKey();
                 c.channel(
                   axis,
                   c.channelValue(axis) +
                       c.step(axis) *
                           (e.shiftKey ? 10 : 1) *
                           (['ArrowUp', 'ArrowRight'].contains(e.key) ? 1 : -1),
+                  finish: false,
                 );
               }
             },
+            'keyup': (_) => c.releaseKey(),
+            'focusout': (_) => c.releaseKey(),
           },
           [
             span(
@@ -238,7 +243,21 @@ class _Picker extends State<SdkColorPicker> {
                   );
                   el.value = '${c.channelValue(axis)}';
                 },
-                'change': (_) => c.commit(ColorReason.drag),
+                // A native range changes on each key repeat; a held key
+                // commits once, when it comes up.
+                'keydown': (e) {
+                  if (isKeyEvent(e) &&
+                      _rangeKeys.contains((e as web.KeyboardEvent).key) &&
+                      !c.disabled &&
+                      !c.readOnly) {
+                    c.holdKey();
+                  }
+                },
+                'change': (_) {
+                  if (!c.keyHeld) c.commit(ColorReason.drag);
+                },
+                'keyup': (_) => c.releaseKey(),
+                'blur': (_) => c.releaseKey(),
               },
             ),
           ]),
@@ -295,3 +314,14 @@ class _Picker extends State<SdkColorPicker> {
     );
   }
 }
+
+const _rangeKeys = {
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+};

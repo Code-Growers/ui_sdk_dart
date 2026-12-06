@@ -635,6 +635,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a swatch outside the gamut is selected once chosen | PORTED | up/color_picker_test: swatches compare in the gamut, as upstream |
 | a canceled change leaves the value and the parts as they were | PORTED | test/upstream/color_picker_test.dart |
 | disabled and read-only pickers don't change | PORTED | test/upstream/color_picker_test.dart |
+| a held key on a thumb commits once, when it comes up or focus leaves | PORTED | test/upstream/color_picker_test.dart, after a fix in color_picker.dart and color_picker_primitive.dart (each keydown committed; key steps now commit on the new `keyUp`, through `ColorPickerController.holdKey`/`releaseKey`); Jaspr color_picker_browser_test 'a held key on the area or a slider commits once, when it comes up or focus leaves' (area keys and native range repeats). Flutter's channel sliders already commit on key up through SdkSlider |
 | a drag on the area or a slider stops once the picker turns read-only | PORTED | ui_sdk_jaspr/test/color_picker_gaps_browser_test.dart (a Dart controller's readOnly is fixed, so the picker turns read-only by taking a read-only controller; the drag ends and commits once with the old one) |
 
 ### file-input

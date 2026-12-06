@@ -641,6 +641,37 @@ void main() {
   );
 
   testClient(
+    "a group that leaves the page during its exit doesn't come back with its item",
+    (tester) async {
+      final files = treeFromPaths(['docs/a.md']);
+      final tree = TreeController(files, expanded: ['docs']);
+      final css = web.HTMLStyleElement()
+        ..textContent = """
+      @keyframes leaving-exit { from {opacity:1} to {opacity:0} }
+      [data-slot=tree-group][data-ending-style] { animation:leaving-exit 10s linear }
+    """;
+      web.document.head!.append(css);
+      addTearDown(() => css.remove());
+      tester.pumpComponent(
+        SdkTree(id: 'leaving', label: 'Files', controller: tree),
+      );
+      await pumpEventQueue();
+      tree.setExpanded([]);
+      await pumpEventQueue();
+      expect(web.document.querySelector('#leaving [role=group]'), isNotNull);
+      tree.replaceItems([]);
+      await pumpEventQueue();
+      tree.replaceItems(files);
+      await pumpEventQueue();
+      expect(
+        web.document.querySelectorAll('#leaving [role=treeitem]').length,
+        1,
+      );
+      expect(web.document.querySelector('#leaving [role=group]'), isNull);
+    },
+  );
+
+  testClient(
     'a vetoed fragment match keeps the tree branch hidden and findable',
     (tester) async {
       final original = web.window.location.href;

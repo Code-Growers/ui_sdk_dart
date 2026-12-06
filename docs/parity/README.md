@@ -19,7 +19,7 @@ Every case in upstream `packages/core/test` (at the revision pinned in
 | [Agent observation and infrastructure](infra.md) | 511 | 203 | 172 | 0 | 0 |
 | **Total** | **2420** | **521** | **292** | **0** | **0** |
 
-Rows group related cases, so a title-by-title match finds 191 upstream titles with no row of their own at `f59feea`. All 191 are accounted for: 181 are Dart tests under the same title, counted in a grouped row (such as "placement (12 cases)"), and the other 10 have rows under a shortened title.
+Rows group related cases, so a title-by-title match finds 191 upstream titles with no row of their own at `5afb362`. All 191 are accounted for: 181 are Dart tests under the same title, counted in a grouped row (such as "placement (12 cases)"), and the other 10 have rows under a shortened title.
 
 Public exports: [exports.md](exports.md) matches each upstream core export with no same-named Dart symbol to its Dart counterpart.
 

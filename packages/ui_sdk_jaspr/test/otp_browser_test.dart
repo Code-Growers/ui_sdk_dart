@@ -493,4 +493,24 @@ void main() {
       }
     },
   );
+
+  testClient(
+    "the browser's selection color is hidden over the slots from the first render",
+    (tester) async {
+      tester.pumpComponent(
+        SdkOtpInput(
+          id: 'hidden-code',
+          label: 'Code',
+          controller: OtpController(initial: '12'),
+        ),
+      );
+      final input =
+          web.document.getElementById('hidden-code') as web.HTMLInputElement;
+      // The editor draws nothing, so neither its selection nor autofill
+      // colors show over the slots; nothing waits for it to bind.
+      expect(web.window.getComputedStyle(input).opacity, '0');
+      input.select();
+      expect(web.window.getComputedStyle(input).opacity, '0');
+    },
+  );
 }

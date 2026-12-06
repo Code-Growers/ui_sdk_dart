@@ -704,6 +704,8 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | ranges read as one phrase, with the same spaces on every ICU | COVERED | ui_sdk_core/test/calendar_test.dart 'interval headings share fields and preserve distinct era and year names' |
 | month names stand alone, as a heading or a select shows them | COVERED | ui_sdk_core/test/calendar_test.dart 'period choices use standalone months and the era on January 1' |
 | weekday names start on the day asked for | COVERED | ui_sdk_core/test/calendar_test.dart 'two-letter weekdays preserve whole characters and distinct headings' |
+| two-letter weekday names fall back to short ones where they'd repeat | PORTED | test/upstream/date_test.dart (`DateTextFormat.weekdayNames(CalendarWeekdayFormat.twoLetter)`; the list starts on Sunday) |
+| two-letter weekday names cut between whole characters | PORTED | test/upstream/date_test.dart |
 | today is the date in the time zone asked for | COVERED | ui_sdk_core/test/calendar_test.dart 'today uses the requested zone across midnight and DST' |
 | each locale's numeric order and separator | COVERED | ui_sdk_core/test/date_text_test.dart 'numeric display and field hints use the same local grammar' |
 | placeholders use the locale's own letters where its script has capitals | COVERED | ui_sdk_core/test/date_text_test.dart 'numeric display and field hints use the same local grammar' |

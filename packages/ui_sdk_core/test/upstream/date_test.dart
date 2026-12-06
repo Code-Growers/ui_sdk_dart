@@ -224,4 +224,39 @@ void main() {
       expect(read('2026-01-05', 'zu-ZA'), '2026-01-05');
     });
   });
+
+  // Upstream's weekdayNames(locale, width, weekStartsOn) is
+  // DateTextFormat.weekdayNames, whose list always starts on Sunday.
+  group('names and labels', () {
+    const twoLetter = CalendarWeekdayFormat.twoLetter;
+    test(
+      "two-letter weekday names fall back to short ones where they'd repeat",
+      () {
+        expect(DateTextFormat('en-US').weekdayNames(twoLetter), [
+          'Su',
+          'Mo',
+          'Tu',
+          'We',
+          'Th',
+          'Fr',
+          'Sa',
+        ]);
+        expect(DateTextFormat('de-DE').weekdayNames(twoLetter)[1], 'Mo');
+        final ar = DateTextFormat('ar');
+        expect(
+          ar.weekdayNames(twoLetter),
+          ar.weekdayNames(CalendarNameFormat.short),
+        );
+      },
+    );
+
+    test('two-letter weekday names cut between whole characters', () {
+      final ml = DateTextFormat('ml');
+      final short = ml.weekdayNames(CalendarNameFormat.short);
+      for (final (day, name) in ml.weekdayNames(twoLetter).indexed) {
+        expect(short[day].startsWith(name), isTrue);
+        expect(name.endsWith('്'), isFalse);
+      }
+    });
+  });
 }

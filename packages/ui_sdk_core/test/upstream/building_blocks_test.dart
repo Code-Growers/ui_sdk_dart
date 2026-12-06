@@ -402,5 +402,37 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(list.focused, 'other');
     });
+
+    // Like a framework binding a part again in one update: its cleanup runs,
+    // then it binds again, with focus still inside.
+    _List rebound() {
+      final list = _List()
+        ..add('fallback')
+        ..add('a', parent: 'fallback');
+      list.focus('a');
+      list.unbind['a']!();
+      list.unbind['a'] = list.recovery.bind('a', 'a', list.props['a']!);
+      return list;
+    }
+
+    test('a part bound again with focus inside keeps focus', () async {
+      final list = rebound();
+      await Future<void>.delayed(Duration.zero);
+      expect(list.focused, 'a');
+    });
+
+    test(
+      'a part bound again with focus inside sends focus to the fallback when '
+      'it leaves',
+      () async {
+        final list = rebound();
+        await Future<void>.delayed(Duration.zero);
+        expect(list.focused, 'a');
+        list.remove('a');
+        list.unbind['a']!();
+        await Future<void>.delayed(Duration.zero);
+        expect(list.focused, 'fallback');
+      },
+    );
   });
 }

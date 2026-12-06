@@ -75,6 +75,18 @@ class FocusRecovery<P, E extends Object> {
   /// Tracks a bound part. Returns its cleanup, which runs as the part leaves.
   void Function() bind(E element, String key, P props) {
     _bound.add(element);
+    // Bound with focus already inside, like a part bound again in the same
+    // update, it holds focus.
+    final active = activeElement();
+    if (contains(element, active) &&
+        !_bound.any(
+          (other) =>
+              other != element &&
+              contains(element, other) &&
+              contains(other, active),
+        )) {
+      _holder = element;
+    }
     return () {
       _bound.remove(element);
       final active = activeElement();
@@ -85,6 +97,9 @@ class FocusRecovery<P, E extends Object> {
       final lost = LostFocus<P, E>(key, props, element);
       scheduleMicrotask(() {
         final now = activeElement();
+        // Bound again meanwhile with focus still inside, like a row whose
+        // value changed: it keeps focus.
+        if (_bound.contains(element) && contains(element, now)) return;
         // Something else took focus meanwhile, like a dialog the removal opened.
         if (now != null && _connected(now) && !contains(element, now)) return;
         final target = fallback(lost);

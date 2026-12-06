@@ -543,8 +543,11 @@ Offset popupArrowOffset(
         PopupSide.top => Offset(across, panel.height - arrow.height / 2),
         PopupSide.bottom => Offset(across, -arrow.height / 2),
         PopupSide.left ||
-        PopupSide.start => Offset(panel.width - arrow.width / 2, across),
-        PopupSide.right || PopupSide.end => Offset(-arrow.width / 2, across),
+        PopupSide.start ||
+        PopupSide.inlineStart => Offset(panel.width - arrow.width / 2, across),
+        PopupSide.right ||
+        PopupSide.end ||
+        PopupSide.inlineEnd => Offset(-arrow.width / 2, across),
       };
 }
 

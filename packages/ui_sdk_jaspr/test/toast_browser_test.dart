@@ -176,4 +176,37 @@ void main() {
       expect(older.isConnected, false);
     },
   );
+
+  // Port of the upstream toast spec "a closing toast doesn't wait for a paused
+  // animation inside it".
+  testClient("a closing toast doesn't wait for a paused animation inside it", (
+    tester,
+  ) async {
+    final style = web.HTMLStyleElement()
+      ..textContent =
+          '@keyframes countdown { to { opacity: 0.5 } } '
+          '#paused-toasts [data-slot=toast-root] > * '
+          '{ animation: countdown 20s linear paused }';
+    web.document.head!.append(style);
+    addTearDown(() => style.remove());
+    final queue = Toaster();
+    tester.pumpComponent(SdkToastRegion(id: 'paused-toasts', toaster: queue));
+    queue.show('Saved', persistent: true);
+    await pumpEventQueue();
+    final root = web.document.querySelector(
+      '#paused-toasts [data-slot=toast-root]',
+    )!;
+    expect(
+      root
+          .getAnimations(web.GetAnimationsOptions(subtree: true))
+          .toDart
+          .any((a) => a.playState == 'paused'),
+      isTrue,
+    );
+    queue.dismissAll();
+    for (var i = 0; root.isConnected && i < 50; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(root.isConnected, isFalse);
+  });
 }

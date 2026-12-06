@@ -5,6 +5,7 @@ import 'client_render.dart';
 import 'dart:async' show scheduleMicrotask;
 
 import 'pointer_position.dart';
+import 'dialog_back.dart' show PopupBack;
 import 'input_source.dart';
 import 'dom_observation.dart'
     show nativeObservationSections, popupObservationRow;
@@ -18,7 +19,7 @@ import 'dialog_layer.dart';
 import 'dom_tree.dart';
 import 'portal.dart';
 import 'document_scroll_lock.dart';
-import 'part_styles.dart' show ensurePopoverResetStyle;
+import 'part_styles.dart' show ensureHiddenPartsStyle, ensurePopoverResetStyle;
 import 'viewport.dart'
     show PopupKeyboardViewport, focusSheetFieldOnTouch, isIOS;
 import 'primitive.dart' show SdkObservationScope;
@@ -255,6 +256,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     if (!open) {
       final el = panel;
       if (exiting && !modal && el != null && el.matches(':popover-open')) {
+        // The rebuild renders `hidden` a frame later, and until then a class
+        // that sets display shows the content out of the top layer.
+        el.toggleAttribute('hidden', true);
         el.hidePopover();
       }
       exiting = false;
@@ -273,6 +277,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   }
 
   web.ResizeObserver? resize;
+  // Content that grows inside a popup capped by its room leaves its box the
+  // same size, so it's placed again as the content changes.
+  web.MutationObserver? grow;
   late final anchorWatch = PopupAnchorWatch(
     position,
     () => c.close(reason: PopupReason.anchorHidden),
@@ -388,6 +395,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         true) {
       shown = false;
       resize?.disconnect();
+      grow?.disconnect();
       anchorWatch.clear();
       _openPopovers.remove(this);
     }
@@ -415,10 +423,19 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     }());
   }
 
+  // Android's back gesture closes an open popover, not a tooltip or a
+  // preview card.
+  final back = PopupBack();
+
   void apply() {
     if (!mounted || !kIsWeb) return;
     final el = panel;
+    ensureHiddenPartsStyle(el);
     focusTrap.update(c.isOpen && (modal || component.trapFocus) ? el : null);
+    back.update(
+      c.isOpen && !component._isTooltip && component._href == null ? el : null,
+      (e) => InputSource.run(e, () => c.close(reason: PopupReason.back)),
+    );
     if (el == null) return;
     _warnNestedForm(el);
     ensurePopoverResetStyle(el);
@@ -430,6 +447,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     }
     if (c.isOpen && !shown) {
       shown = true;
+      // A close may have hidden it ahead of the render that would.
+      el.removeAttribute('hidden');
       _openPopovers.add(this);
       if (modal) {
         modalLayer.show(el as web.HTMLDialogElement, const []);
@@ -442,6 +461,21 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         }).toJS,
       );
       resize!.observe(el);
+      grow =
+          web.MutationObserver(
+            (() {
+              if (el.scrollHeight > el.clientHeight ||
+                  el.scrollWidth > el.clientWidth)
+                position();
+            }).toJS,
+          )..observe(
+            el,
+            web.MutationObserverInit(
+              childList: true,
+              subtree: true,
+              characterData: true,
+            ),
+          );
       observedAnchor = trigger;
       position();
       final selector = component.initialFocusSelector;
@@ -472,12 +506,14 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       shown = false;
       _openPopovers.remove(this);
       resize?.disconnect();
+      grow?.disconnect();
       resize = null;
       anchorWatch.clear();
       final shouldRestore = restore;
       if (modal) {
         modalLayer.close(el as web.HTMLDialogElement, animate: exiting);
       } else if (!exiting) {
+        el.toggleAttribute('hidden', true);
         el.hidePopover();
       }
       final version = revision, owner = c;
@@ -758,6 +794,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       if (wasModal) modalLayer.release();
       shown = false;
       resize?.disconnect();
+      grow?.disconnect();
       resize = null;
       _openPopovers.remove(this);
     }
@@ -769,6 +806,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
 
   @override
   void dispose() {
+    back.update(null, (_) {});
     if (kIsWeb && c.isOpen && shown && component.returnFocus) {
       PopupFocusOrder.restoreOnUnmount(
         panel,
@@ -796,6 +834,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     stopBridge();
     _openPopovers.remove(this);
     resize?.disconnect();
+    grow?.disconnect();
     c.removeListener(update);
     _hoverPeers.remove(c);
     unmountPopupController(c);
@@ -1055,6 +1094,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
             if (modal) 'aria-modal': 'true',
             if (modal && (shown || modalLayer.showingExit)) 'open': '',
             if (c.isOpen) 'data-open': '' else 'data-closed': '',
+            // Closed content stays hidden when a class sets its display.
+            if (!c.isOpen && !exiting && !shown) 'hidden': '',
             if (exiting) 'inert': '',
             if (!modal || modalLayer.usesPopover) 'popover': 'manual',
             'tabindex': '-1',

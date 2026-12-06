@@ -87,9 +87,62 @@ void main() {
         card.unmount();
       });
     });
+
+    test(
+      'a tooltip disabled while the pointer has it open closes once the pointer leaves',
+      () {
+        fakeAsync((async) {
+          final instance = tooltipPrimitive.create(
+            const SdkPopoverOptions.declarative(id: 't', delay: Duration.zero),
+          );
+          addTearDown(instance.dispose);
+          PopoverTriggerState trigger() =>
+              instance.parts.trigger.resolve(const PopoverTriggerProps('a'));
+          trigger().enter();
+          async.flushMicrotasks();
+          expect(instance.api.isOpen, isTrue);
+          instance.updateOptions(
+            const SdkPopoverOptions.declarative(
+              id: 't',
+              delay: Duration.zero,
+              disabled: true,
+            ),
+          );
+          trigger().leave();
+          async.elapse(const Duration(seconds: 1));
+          expect(instance.api.isOpen, isFalse);
+        });
+      },
+    );
   });
 
   group('hover card', () {
+    test(
+      'a card disabled while the pointer has it open closes once the pointer leaves',
+      () {
+        fakeAsync((async) {
+          final instance = hoverCardPrimitive.create(
+            const SdkPopoverOptions.declarative(id: 'h', delay: Duration.zero),
+          );
+          addTearDown(instance.dispose);
+          PopoverTriggerState trigger() =>
+              instance.parts.trigger.resolve(const PopoverTriggerProps('a'));
+          trigger().enter();
+          async.flushMicrotasks();
+          expect(instance.api.isOpen, isTrue);
+          instance.updateOptions(
+            const SdkPopoverOptions.declarative(
+              id: 'h',
+              delay: Duration.zero,
+              disabled: true,
+            ),
+          );
+          trigger().leave();
+          async.elapse(const Duration(seconds: 1));
+          expect(instance.api.isOpen, isFalse);
+        });
+      },
+    );
     test(
       'an open waiting for its delay never fires once the card has left the page',
       () {

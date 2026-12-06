@@ -376,6 +376,7 @@ class _PickerState extends State<SdkDatePicker> {
               PopupReason.escapeKey => DatePopupReason.escapeKey,
               PopupReason.swipe => DatePopupReason.swipe,
               PopupReason.anchorHidden => DatePopupReason.anchorHidden,
+              PopupReason.back => DatePopupReason.back,
               _ => DatePopupReason.outsidePress,
             },
           ),

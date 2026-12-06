@@ -6,6 +6,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/src/modal_touch_guard.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -131,6 +132,55 @@ void main() {
         'contain',
       );
       drawer.close();
+    },
+  );
+
+  // Port of upstream scroll-lock-tap.test.ts "on iOS, a modal in a shadow root
+  // scrolls by touch and its wobbling taps click": the guard reads the touched
+  // element through the shadow boundary, not the host.
+  test(
+    'a modal in a shadow root scrolls by touch and its wobbling taps click',
+    () {
+      final host = web.document.createElement('div');
+      web.document.body!.append(host);
+      addTearDown(() => host.remove());
+      final root = host.attachShadow(web.ShadowRootInit(mode: 'open'));
+      final dialog = web.document.createElement('dialog') as web.HTMLElement;
+      root.append(dialog);
+      final scroller = web.document.createElement('div') as web.HTMLElement
+        ..setAttribute('style', 'height:40px;overflow-y:auto');
+      dialog.append(scroller);
+      final text = web.document.createElement('p') as web.HTMLElement
+        ..setAttribute('style', 'height:160px;margin:0');
+      scroller.append(text);
+      final close = web.document.createElement('button') as web.HTMLElement;
+      dialog.append(close);
+      var clicks = 0;
+      close.addEventListener('click', ((web.Event _) => clicks++).toJS);
+      (dialog as web.HTMLDialogElement).show();
+      final guard = ModalTouchGuard()..update(dialog);
+      addTearDown(() => guard.update(null));
+      bool send(web.Element target, String type, int y) {
+        final e = web.Event(
+          type,
+          web.EventInit(bubbles: true, cancelable: true, composed: true),
+        );
+        final point = {'clientX': 10, 'clientY': y}.jsify();
+        final touches = JSObject()
+          ..setProperty('length'.toJS, (type == 'touchend' ? 0 : 1).toJS)
+          ..setProperty('item'.toJS, ((int i) => point).toJS);
+        e.setProperty('touches'.toJS, touches);
+        target.dispatchEvent(e);
+        return e.defaultPrevented;
+      }
+
+      send(text, 'touchstart', 10);
+      expect(send(text, 'touchmove', 40), isFalse);
+      send(text, 'touchend', 40);
+      send(close, 'touchstart', 10);
+      send(close, 'touchmove', 12);
+      expect(send(close, 'touchend', 12), isTrue);
+      expect(clicks, 1);
     },
   );
 }

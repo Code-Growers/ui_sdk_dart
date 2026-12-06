@@ -35,17 +35,26 @@ bool dismissSheetDrag(double distance, double height, {double velocity = 0}) =>
     distance > 0 &&
     (distance >= (height / 3).clamp(24, 120) || velocity >= 700);
 
+/// A side of the anchor. [start] and [end] are logical: left and right,
+/// swapped in right-to-left layouts. [inlineStart] and [inlineEnd] are the
+/// same sides, as CSS logical values name them.
 enum PopupSide {
   top,
   right,
   bottom,
   left,
   start,
-  end;
+  end,
+  inlineStart,
+  inlineEnd;
+
+  /// Whether this side follows the writing direction.
+  bool get isLogical =>
+      this == start || this == end || this == inlineStart || this == inlineEnd;
 
   PopupSide physical(bool rtl) => switch (this) {
-    start => rtl ? right : left,
-    end => rtl ? left : right,
+    start || inlineStart => rtl ? right : left,
+    end || inlineEnd => rtl ? left : right,
     _ => this,
   };
 }
@@ -172,14 +181,19 @@ PopupPlacementDetails placePopupDetails(
     PopupSide.top => anchor.y - gap - minY,
     PopupSide.right => maxX - (anchor.x + anchor.width + gap),
     PopupSide.bottom => maxY - (anchor.y + anchor.height + gap),
-    PopupSide.left || PopupSide.start => anchor.x - gap - minX,
-    PopupSide.end => maxX - (anchor.x + anchor.width + gap),
+    PopupSide.left ||
+    PopupSide.start ||
+    PopupSide.inlineStart => anchor.x - gap - minX,
+    PopupSide.end ||
+    PopupSide.inlineEnd => maxX - (anchor.x + anchor.width + gap),
   };
   final opposite = switch (side) {
     PopupSide.top => PopupSide.bottom,
-    PopupSide.right || PopupSide.end => PopupSide.left,
+    PopupSide.right || PopupSide.end || PopupSide.inlineEnd => PopupSide.left,
     PopupSide.bottom => PopupSide.top,
-    PopupSide.left || PopupSide.start => PopupSide.right,
+    PopupSide.left ||
+    PopupSide.start ||
+    PopupSide.inlineStart => PopupSide.right,
   };
   final length = vertical ? height : width;
   if (flip && room(side) < length && room(opposite) > room(side))

@@ -212,7 +212,10 @@ class SdkCalendar extends StatefulComponent {
             ),
             span(
               id: '$id-heading',
-              attributes: {'aria-live': 'polite'},
+              attributes: {
+                'data-slot': 'calendar-heading',
+                'aria-live': 'polite',
+              },
               [.text(labels.heading(c.month, c.monthAt(c.months - 1)))],
             ),
             button(

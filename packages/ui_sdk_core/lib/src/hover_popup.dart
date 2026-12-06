@@ -50,7 +50,10 @@ sealed class HoverPopupController<P> extends PopoverController<P, String> {
     super.initialOpen,
     super.onPayloadChange,
   }) : super(openOnHover: true);
-  final bool disabled;
+
+  /// Whether the triggers are ignored. It can change while the popup is open:
+  /// one the pointer opened still closes once the pointer leaves.
+  bool disabled;
 
   @override
   bool get pressTakesOver => false;

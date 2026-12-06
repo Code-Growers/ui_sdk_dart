@@ -509,6 +509,7 @@ class SdkCombobox extends StatelessComponent {
                   PopupReason.anchorHidden => SuggestionReason.anchorHidden,
                   PopupReason.outsidePress => SuggestionReason.outsidePress,
                   PopupReason.swipe => SuggestionReason.swipe,
+                  PopupReason.back => SuggestionReason.back,
                   _ => SuggestionReason.dismiss,
                 },
               ),

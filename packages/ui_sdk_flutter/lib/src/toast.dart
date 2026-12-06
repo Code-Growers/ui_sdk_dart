@@ -78,7 +78,11 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
         );
       },
     );
-    releasePlacement = PersistentOverlay.attach(host, placedEntry!);
+    releasePlacement = PersistentOverlay.attach(
+      host,
+      placedEntry!,
+      onTop: true,
+    );
   }
 
   final observation = ValueObservationBinding<List<String>>();

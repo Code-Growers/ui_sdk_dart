@@ -109,6 +109,56 @@ void main() {
     );
 
     testClient(
+      'a resting sheet that transitions its own size follows it without sliding',
+      (tester) async {
+        final c = DrawerController<void, void>();
+        var height = '200px';
+        late void Function(void Function()) update;
+        tester.pumpComponent(
+          SdkDrawer<void, void>(
+            id: 'sheet',
+            title: 'Files',
+            controller: c,
+            driver: DrawerDriver.pointer,
+            handle: false,
+            defaultParts: false,
+            content: (_) => StatefulBuilder(
+              builder: (_, setState) {
+                update = setState;
+                return div(
+                  id: 'body',
+                  attributes: {
+                    'style': 'height:$height;transition:height 1s linear',
+                  },
+                  [],
+                );
+              },
+            ),
+          ),
+        );
+        c.open();
+        await settle();
+        final panel = el('sheet');
+        final before = c.extent;
+        update(() => height = '400px');
+        await pumpEventQueue();
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        final midway = c.extent;
+        expect(midway, greaterThan(before + 1));
+        expect(midway, lessThan(before + 199));
+        expect(c.motion, isNull, reason: 'It follows each frame.');
+        expect(sliding(panel), isFalse, reason: 'No slide of its own.');
+        final rect = panel.getBoundingClientRect();
+        expect(rect.height, closeTo(c.extent, 2));
+        expect(rect.bottom, closeTo(web.window.innerHeight, 1));
+        await Future<void>.delayed(const Duration(milliseconds: 1000));
+        await settle();
+        expect(c.extent, closeTo(before + 200, 1));
+        expect(panel.getBoundingClientRect().height, closeTo(c.extent, 1));
+      },
+    );
+
+    testClient(
       'a resting sheet whose snap point goes as its content shrinks settles on the one left',
       (tester) async {
         const half = DrawerSnap.pixels(300), content = DrawerSnap.content();

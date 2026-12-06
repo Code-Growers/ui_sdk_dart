@@ -147,4 +147,79 @@ void main() {
     expect(panel.getAttribute('aria-modal'), 'true');
     expect(web.document.activeElement?.id, 'close');
   });
+
+  // Port of upstream final-focus-same-change.test.ts (Vue and Angular): a
+  // parent that sets the content's final focus and closes it through `open`
+  // in one change gets that final focus, not the one the content had.
+  for (final handoff in [false, true]) {
+    testClient(
+      'a close through open uses the final focus set in the same change '
+      '(${handoff ? 'elsewhere' : 'trigger'})',
+      (tester) async {
+        var open = false, elsewhere = false;
+        late void Function(void Function()) update;
+        tester.pumpComponent(
+          StatefulBuilder(
+            builder: (_, setState) {
+              update = setState;
+              return SdkPrimitive(
+                definition: dialogPrimitive,
+                options: SdkDialogOptions.declarative(
+                  id: 'same',
+                  open: open,
+                  onOpenChange: (change) => setState(() => open = change.value),
+                ),
+                builder: (instance) => div([
+                  SdkDomPart(
+                    slot: 'trigger',
+                    tag: 'button',
+                    id: 'same-open',
+                    attributes: {'type': 'button'},
+                    children: [Component.text('Open')],
+                  ),
+                  button(id: 'same-elsewhere', [Component.text('Elsewhere')]),
+                  SdkDialogPart(
+                    finalFocusSelector: elsewhere
+                        ? '#same-elsewhere'
+                        : '#same-open',
+                    children: [
+                      button(
+                        id: 'same-close',
+                        events: {
+                          'click': (_) => update(() {
+                            elsewhere = handoff;
+                            open = false;
+                          }),
+                        },
+                        [Component.text('Close')],
+                      ),
+                    ],
+                  ),
+                ]),
+              );
+            },
+          ),
+        );
+        await pumpEventQueue();
+        web.HTMLElement el(String id) =>
+            web.document.getElementById(id) as web.HTMLElement;
+        el('same-open').focus();
+        update(() => open = true);
+        await pumpEventQueue();
+        expect((el('same') as web.HTMLDialogElement).open, isTrue);
+        el('same-close')
+          ..focus()
+          ..click();
+        for (var i = 0; i < 4; i++) {
+          await pumpEventQueue();
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+        }
+        expect((el('same') as web.HTMLDialogElement).open, isFalse);
+        expect(
+          web.document.activeElement?.id,
+          handoff ? 'same-elsewhere' : 'same-open',
+        );
+      },
+    );
+  }
 }

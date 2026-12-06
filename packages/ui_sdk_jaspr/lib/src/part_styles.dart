@@ -1,21 +1,14 @@
 import 'package:universal_web/web.dart' as web;
 
+import 'layer_styles.dart';
+
 void ensureHiddenPartsStyle(web.Element? element) {
   if (element == null) return;
-  _installStyle(element, 'data-ui-sdk-hidden', '''
-@layer ui-sdk {
-  :where([data-slot][hidden]:not([hidden="until-found"])) { display: none !important }
-}
-''');
+  _installStyle(element, 'data-ui-sdk-hidden', hiddenPartsRule);
 }
 
 void ensureMirrorStyle(web.Element element) {
-  _installStyle(element, 'data-ui-sdk-mirror', '''
-@layer ui-sdk {
-  :where([data-mirror][aria-hidden]) { display: inline-block }
-  :where([data-mirror][aria-hidden]:dir(rtl)) { scale: -1 1 }
-}
-''');
+  _installStyle(element, 'data-ui-sdk-mirror', mirrorRule);
 }
 
 void ensureSliderEdgeStyle(web.Element element) {

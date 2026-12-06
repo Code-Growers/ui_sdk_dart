@@ -856,4 +856,56 @@ void main() {
       expect(inert(status), isFalse);
     },
   );
+
+  testClient("a modal makes a quiet output and a calendar's heading inert", (
+    tester,
+  ) async {
+    final view = DialogController<void, void>();
+    tester.pumpComponent(
+      div([
+        SdkCalendar(id: 'month', controller: CalendarController()),
+        SdkDialog<void, void>(
+          id: 'quiet-view',
+          title: 'View',
+          controller: view,
+          content: (_) => button([.text('Go')]),
+        ),
+      ]),
+    );
+    await _settle();
+    final quiet = web.document.body!.appendChild(
+      web.document.createElement('output')
+        ..setAttribute('role', 'status')
+        ..setAttribute('aria-live', 'off')
+        ..textContent = '50',
+    ) as web.HTMLElement;
+    final heading = web.document.body!.appendChild(
+      web.document.createElement('h2')
+        ..setAttribute('data-slot', 'calendar-heading')
+        ..setAttribute('aria-live', 'polite')
+        ..textContent = 'May',
+    ) as web.HTMLElement;
+    // A live status region keeps the page on explicit inert, so the quiet
+    // regions are checked against the live-region rule rather than the
+    // browser's own modal.
+    final status = web.document.body!.appendChild(
+      web.document.createElement('div')..setAttribute('role', 'status'),
+    ) as web.HTMLElement;
+    addTearDown(() {
+      quiet.remove();
+      heading.remove();
+      status.remove();
+    });
+    view.open();
+    await _settle();
+    bool inert(web.Element? node) => node?.closest('[inert]') != null;
+    expect(inert(quiet), isTrue);
+    expect(inert(heading), isTrue);
+    expect(inert(status), isFalse);
+    final own = web.document.querySelector(
+      '#month [data-slot=calendar-heading]',
+    );
+    expect(own?.getAttribute('aria-live'), 'polite');
+    expect(inert(own), isTrue);
+  });
 }

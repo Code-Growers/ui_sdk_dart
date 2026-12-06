@@ -72,6 +72,66 @@ Component _plain(
 ]);
 
 void main() {
+  // Ports of the upstream dialog.nested-popups spec: a backdrop press that
+  // closes a menu, or a modal popover, open inside the dialog closes only it.
+  group('nested popups take the backdrop press', () {
+    for (final (name, menu) in [('a menu', true), ('a modal popover', false)]) {
+      testClient(
+        'pressing the backdrop with $name open in the dialog closes only it',
+        (tester) async {
+          final c = DialogController<void, void>(initialOpen: true);
+          final options = SdkMenuController(const [MenuEntry('one', 'One')]);
+          final details = PopoverController<void, void>();
+          tester.pumpComponent(
+            SdkDialog<void, void>(
+              id: 'd',
+              title: 'Profile settings',
+              controller: c,
+              content: (_) => div([
+                if (menu)
+                  SdkMenu(id: 'options', label: 'Options', controller: options)
+                else
+                  SdkPopover<void, void>(
+                    id: 'details',
+                    label: 'Profile details',
+                    trigger: 'Details',
+                    modal: true,
+                    controller: details,
+                    content: (_) => button([.text('Fine')]),
+                  ),
+              ]),
+            ),
+          );
+          await pumpEventQueue();
+          if (menu) {
+            options.show();
+          } else {
+            details.open();
+          }
+          await pumpEventQueue();
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+          bool popupOpen() => menu ? options.open : details.isOpen;
+          expect(popupOpen(), isTrue);
+          void backdrop() {
+            final hit = web.document.elementFromPoint(5, 5)!;
+            _press(hit, 5, 5);
+          }
+
+          backdrop();
+          await pumpEventQueue();
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+          expect(popupOpen(), isFalse);
+          expect(c.isOpen, isTrue);
+          if (menu) {
+            backdrop();
+            await pumpEventQueue();
+            expect(c.isOpen, isFalse);
+          }
+        },
+      );
+    }
+  });
+
   group('::backdrop presses', () {
     testClient('a press outside the box landed on the backdrop', (
       tester,

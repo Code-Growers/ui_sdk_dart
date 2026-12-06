@@ -29,4 +29,4 @@ final parts = formatNumberToParts(0.125, locale: 'de', options: percent, step: 0
 
 Browsers use their built-in range formatter when available. The Dart VM uses CLDR range separators, approximation signs, and plural forms. Both platforms preserve both signs when the endpoints are negative.
 
-The port follows Vercel UI SDK revision `3fe7192`. See the [coverage audit](https://github.com/Code-Growers/ui_sdk_dart/blob/main/COVERAGE.md) for renderer behavior and open parity work.
+The port follows Vercel UI SDK revision `f59feea`. See the [coverage audit](https://github.com/Code-Growers/ui_sdk_dart/blob/main/COVERAGE.md) for renderer behavior and open parity work.

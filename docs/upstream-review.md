@@ -168,3 +168,19 @@ This section covers the 102 commits from `aba5a0e` through `f59feea` (December 6
 | `d445999`, `2fe525f` | A change and its revert. |
 | `8285d34`, `e7ce9eb`, `b965f27`, `9aeb961` | Package versions, documentation and docs tests. |
 | `d32b9a6`, `f112fbe`, `6e882cb`, `f59feea`, `c31e8e9`, `7f18680`, `8db9d46`, `ae454f2`, `7424bdd`, `cf1cbe3`, `d9110d7`, `f3c4647`, `87a6562`, `916dfba`, `90e3e98`, `301c02a` | Svelte, Vue and Angular adapters. |
+
+## Upstream main through 5afb362
+
+This section covers the 7 commits from `f59feea` through `5afb362` (December 6, 2026). [Upstream comparison](https://github.com/vercel-labs/ui/compare/f59feeae7bce840df045dd9ea57f2fa475986001...5afb3628d100420b117820a93b904d4a0212ab7f)
+
+### Covered in Dart
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `fc21eb1` | A Jaspr popup's `--transform-origin` sits on its anchor's edge across the side offset, on every side and alignment; a popup placed inside its anchor grows from its own edge. Chrome verifies all four sides with each alignment and the inside case. Flutter popups have no transform origin. |
+| `99999a5` | Closing a dialog or drawer opened from a page button returns focus to that button by Escape and by its close button, though a field in it took focus as it mounted. Jaspr records the opener before the dialog shows, and a Flutter modal route returns focus to what had it. Chrome and Flutter tests cover both. |
+| `1b96213` | Page content moved into an open Jaspr modal is freed from the inert the modal gave it, keeps an inert the page wrote, and goes inert again when moved back out. The layer's body observer isolates the page again after each move. The two upstream modal-page-inert cases are ported to Chrome, and Chrome also verifies a moved button takes a click inside an open `SdkDialog`. |
+| `49a1ba0` | While an open modal covers the page, an agent step's name means what a person can reach: "Delete" names the dialog's Delete, not the rows behind it. A name only the covered page fits fails with the covered message naming what is open. A press whose name fits a Button and an open popup that lists it uses the Button. Messages list at most 30 components a name fits and count the rest. Core tests and Chrome tests, with and without a live region on the page, cover it. |
+| `9e16606` | Escape from a Jaspr menu goes to a dialog that opened after the menu, like an alert dialog an item's action opened, and the menu keeps waiting for the action. Focus moving into that dialog no longer closes the menu while its item's action runs. Chrome verifies the open-change order. Flutter routes keys to the focused dialog, so the menu never hears that Escape. |
+| `55837ba` | A mouse press on a roving item, like a menu item, option, radio, tab or tree item with `tabindex="-1"`, doesn't drag a Jaspr sheet, and the item still takes the click. Flutter drawer bodies leave a mouse press on a tap-up item, like a list's option, to the item. Chrome and Flutter tests cover both. |
+| `5afb362` | A tap that catches a drawer while its spring settles lets it go on to where it was heading, and a drag past the slop still moves or dismisses it. `DrawerController.resumeDrag` ends such a catch from the handle, the Jaspr body and the Flutter body. Dart opens a drawer and moves it between snap points with the renderer's transition, so only a release's settle can be caught, and a fading drawer under reduced motion already rests at its full size. Two gesture machine cases are ported, with Chrome and Flutter tests. |

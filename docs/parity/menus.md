@@ -163,7 +163,7 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 | Case | Class | Citation / reason |
 |---|---|---|
 | the viewport opens at its content's size once the parts inside it have bound | PORTED | jaspr navigation_menu_gaps_browser_test (same name): a link icon makes the content taller, and every `--viewport-height` written is that size. Jaspr builds a content and its parts in one build and measures after it, so there is no later bind to wait for |
-| the viewport opens at the size of the content opened last in the same task | COVERED | jaspr navigation_menu_gaps_browser_test 'a menu opened again after a close opens the viewport at its content size'. Jaspr measures once per frame, after the build, so a value set twice in one task is measured once at the last content |
+| the viewport opens at the size of the content opened last in the same task | PORTED | jaspr navigation_menu_gaps_browser_test (same name): Jaspr measures after the build, so only the last content opened in a task is measured |
 
 ### navigation-menu-pending-focus.test.ts
 | Case | Class | Citation / reason |

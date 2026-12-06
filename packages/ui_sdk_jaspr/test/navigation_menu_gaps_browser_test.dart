@@ -427,6 +427,17 @@ void main() {
     );
 
     testClient(
+      'the viewport opens at the size of the content opened last in the same task',
+      (tester) async {
+        final (:menu, :heights) = await render(tester);
+        menu.setValue('learn');
+        menu.setValue('about');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(heights(), ['120px']);
+      },
+    );
+
+    testClient(
       'a menu opened again after a close opens the viewport at its content size',
       (tester) async {
         final (:menu, :heights) = await render(tester);

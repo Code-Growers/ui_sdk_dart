@@ -185,5 +185,55 @@ void main() {
       await pumpEventQueue();
       expect(asked, 1);
     });
+
+    List<SelectOption> page(String query, int length) => [
+      for (var i = 0; i < length; i++) SelectOption('$query $i', '$query $i'),
+    ];
+
+    test(
+      'a new search whose first page is as long as the last ask asks again in a combobox',
+      () async {
+        var asked = 0;
+        void more() => asked++;
+        final c = ComboboxController(
+          page('the', 12),
+          filter: SuggestionFilter.none,
+        )..syncStatus(AsyncOptionsStatus.idle, loadMore: more);
+        c.show();
+        c.setQuery('the');
+        c.move(1, edge: true);
+        await pumpEventQueue();
+        c.replaceOptions(page('the', 22));
+        c.setQuery('for');
+        c.replaceOptions(page('for', 12));
+        c.move(1, edge: true);
+        await pumpEventQueue();
+        expect(asked, 2);
+      },
+    );
+
+    test(
+      'a new search whose first page is as long as the last ask asks again in a command',
+      () async {
+        var asked = 0;
+        List<CommandItem> items(String query, int length) => [
+          for (var i = 0; i < length; i++)
+            CommandItem('$query $i', '$query $i'),
+        ];
+        final c = CommandController(
+          items('the', 12),
+          filter: CommandFilter.none,
+        )..syncOptionStatus(AsyncOptionsStatus.idle, onLoadMore: () => asked++);
+        c.search('the');
+        c.loadMore();
+        await pumpEventQueue();
+        c.replaceItems(items('the', 22));
+        c.search('for');
+        c.replaceItems(items('for', 12));
+        c.loadMore();
+        await pumpEventQueue();
+        expect(asked, 2);
+      },
+    );
   });
 }

@@ -8,12 +8,12 @@ Classes: COVERED (existing Dart test, cited), PORTED (new passing test in packag
 
 ## Counts
 
-Total cases: 839
+Total cases: 840
 
 | Class | Count |
 | --- | --- |
 | COVERED | 191 |
-| PORTED | 479 |
+| PORTED | 480 |
 | N/A | 169 |
 | GAP | 0 |
 | GAP-RENDERER | 0 |
@@ -67,6 +67,7 @@ Total cases: 839
 | leaks | 1 | 1 | 0 | 0 | 0 | 0 |
 | destroy | 5 | 0 | 2 | 3 | 0 | 0 |
 | follow-after-destroy | 1 | 0 | 1 | 0 | 0 | 0 |
+| follow-sync-copy | 1 | 0 | 1 | 0 | 0 | 0 |
 | after-mount | 1 | 0 | 0 | 1 | 0 | 0 |
 | asleep | 5 | 0 | 0 | 5 | 0 | 0 |
 | building-blocks | 30 | 9 | 19 | 2 | 0 | 0 |
@@ -861,6 +862,12 @@ GAP-RENDERER (DOM behavior with no Jaspr/Flutter test): accessible-name details 
 | Line | Case | Class | Citation / reason |
 | --- | --- | --- | --- |
 | 6 | a destroyed instance keeps what its framework last delivered, without asking again | PORTED | ui_sdk_core/test/upstream/follow_after_destroy_test.dart :: a destroyed instance keeps what its framework last delivered, without asking again |
+
+## follow-sync-copy
+
+| Line | Case | Class | Citation / reason |
+| --- | --- | --- | --- |
+| 4 | a followed option that sync copies, read by a listener that writes, settles | PORTED | ui_sdk_core/test/upstream/follow_sync_copy_test.dart :: a followed option that sync copies, read by a listener that writes, settles (Dart runs `sync` once per `updateOptions`, not on every read, so the copy can't loop) |
 
 ## after-mount
 

@@ -19,7 +19,7 @@ import 'dialog_layer.dart';
 import 'dom_tree.dart';
 import 'portal.dart';
 import 'document_scroll_lock.dart';
-import 'part_styles.dart' show ensurePopoverResetStyle;
+import 'part_styles.dart' show ensureHiddenPartsStyle, ensurePopoverResetStyle;
 import 'viewport.dart'
     show PopupKeyboardViewport, focusSheetFieldOnTouch, isIOS;
 import 'primitive.dart' show SdkObservationScope;
@@ -256,6 +256,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     if (!open) {
       final el = panel;
       if (exiting && !modal && el != null && el.matches(':popover-open')) {
+        // The rebuild renders `hidden` a frame later, and until then a class
+        // that sets display shows the content out of the top layer.
+        el.toggleAttribute('hidden', true);
         el.hidePopover();
       }
       exiting = false;
@@ -427,6 +430,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   void apply() {
     if (!mounted || !kIsWeb) return;
     final el = panel;
+    ensureHiddenPartsStyle(el);
     focusTrap.update(c.isOpen && (modal || component.trapFocus) ? el : null);
     back.update(
       c.isOpen && !component._isTooltip && component._href == null ? el : null,
@@ -443,6 +447,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     }
     if (c.isOpen && !shown) {
       shown = true;
+      // A close may have hidden it ahead of the render that would.
+      el.removeAttribute('hidden');
       _openPopovers.add(this);
       if (modal) {
         modalLayer.show(el as web.HTMLDialogElement, const []);
@@ -507,6 +513,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       if (modal) {
         modalLayer.close(el as web.HTMLDialogElement, animate: exiting);
       } else if (!exiting) {
+        el.toggleAttribute('hidden', true);
         el.hidePopover();
       }
       final version = revision, owner = c;
@@ -1087,6 +1094,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
             if (modal) 'aria-modal': 'true',
             if (modal && (shown || modalLayer.showingExit)) 'open': '',
             if (c.isOpen) 'data-open': '' else 'data-closed': '',
+            // Closed content stays hidden when a class sets its display.
+            if (!c.isOpen && !exiting && !shown) 'hidden': '',
             if (exiting) 'inert': '',
             if (!modal || modalLayer.usesPopover) 'popover': 'manual',
             'tabindex': '-1',

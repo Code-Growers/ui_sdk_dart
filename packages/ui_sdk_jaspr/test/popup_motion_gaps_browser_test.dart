@@ -1,9 +1,12 @@
 @TestOn('browser')
 library;
 
+import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart' show Component;
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/src/layout_box.dart' show layoutAxis;
 import 'package:ui_sdk_jaspr/src/popup_geometry.dart'
@@ -489,5 +492,85 @@ void main() {
         lessThanOrEqualTo(trigger.getBoundingClientRect().top),
       );
     });
+  });
+
+  // Ports of the upstream popover and tooltip specs "a class that sets
+  // display doesn't show the popup again as its exit animation ends".
+  group('exit out of the top layer', () {
+    for (final tooltip in [false, true]) {
+      final kind = tooltip ? 'tooltip' : 'popover';
+      testClient(
+        "a class that sets display doesn't show the $kind again as its exit animation ends",
+        (tester) async {
+          _css(
+            '@keyframes fade-out { to { opacity: 0 } } '
+            '#shown-out { display: flex } '
+            '#shown-out[data-ending-style], #shown-out[data-closed] '
+            '{ animation: fade-out 200ms }',
+          );
+          // Each popup that still shows once the code that took it out of the
+          // top layer has run, where the next frame paints it.
+          final shown = <String>[];
+          final proto = globalContext
+              .getProperty<JSObject>('HTMLElement'.toJS)
+              .getProperty<JSObject>('prototype'.toJS);
+          final hide = proto.getProperty<JSFunction>('hidePopover'.toJS);
+          proto.setProperty(
+            'hidePopover'.toJS,
+            ((web.HTMLElement self) {
+              hide.callAsFunction(self);
+              scheduleMicrotask(() {
+                if (!self.matches(':popover-open') &&
+                    self.checkVisibility(
+                      web.CheckVisibilityOptions(opacityProperty: true),
+                    )) {
+                  shown.add(self.id);
+                }
+              });
+            }).toJSCaptureThis,
+          );
+          addTearDown(() => proto.setProperty('hidePopover'.toJS, hide));
+          final Component popup;
+          final void Function() open, close;
+          if (tooltip) {
+            final c = TooltipController<void>(delay: Duration.zero);
+            popup = SdkTooltip<void>(
+              id: 'shown-out',
+              trigger: 'Save',
+              message: 'Save the file',
+              controller: c,
+            );
+            open = () => c.open();
+            close = () => c.close();
+          } else {
+            final c = PopoverController<void, void>();
+            popup = SdkPopover<void, void>(
+              id: 'shown-out',
+              label: 'Details',
+              trigger: 'Details',
+              controller: c,
+              content: (_) => span([.text('Body')]),
+            );
+            open = () => c.open();
+            close = () => c.close();
+          }
+          tester.pumpComponent(popup);
+          open();
+          for (var i = 0; i < 3; i++) {
+            await pumpEventQueue();
+            await Future<void>.delayed(const Duration(milliseconds: 16));
+          }
+          final panel = web.document.getElementById('shown-out')!;
+          expect(panel.matches(':popover-open'), isTrue);
+          close();
+          for (var i = 0; i < 30; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 16));
+          }
+          final now = web.document.getElementById('shown-out');
+          expect(now == null || !now.checkVisibility(), isTrue);
+          expect(shown, isEmpty);
+        },
+      );
+    }
   });
 }

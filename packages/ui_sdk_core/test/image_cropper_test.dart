@@ -45,6 +45,26 @@ void main() {
       expect(controller.crop, initial);
     }
   });
+  test('an agent zoom to the level the cropper shows says so', () async {
+    final controller = ImageCropperController(width: 240, height: 160);
+    final registry = ObservationRegistry();
+    final binding = ValueObservationBinding<Object?>();
+    controller.bindObservation(binding, registry, label: 'Image');
+    addTearDown(binding.dispose);
+    final zoomed = await registry.act([
+      AgentStep('Image', 'setZoom', [2.5]),
+    ]);
+    expect(zoomed.ok, isTrue, reason: zoomed.message);
+    expect(zoomed.steps.single.result, isNull);
+    final again = await registry.act([
+      AgentStep('Image', 'setZoom', [2.5]),
+    ]);
+    expect(again.ok, isTrue, reason: again.message);
+    expect(
+      again.steps.single.result,
+      matches(RegExp(r'^Image \(c\d+\) is already zoom 2\.5, so nothing')),
+    );
+  });
   test('slider and wheel bursts commit independently', () async {
     final commits = <CropReason>[];
     final c = ImageCropperController(

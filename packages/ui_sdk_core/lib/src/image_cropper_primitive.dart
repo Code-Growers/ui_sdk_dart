@@ -270,6 +270,7 @@ final imageCropperPrimitive =
       observedKey: 'crop',
       restore: (api, crop) => crop != null && api.setCrop(crop),
       agentActions: (_, api) => api._agentActions(),
+      agentReads: (api) => {'zoom': () => api.controller.zoom},
       parts: (_, api) => (
         root: PrimitiveSlot(
           (_) => (

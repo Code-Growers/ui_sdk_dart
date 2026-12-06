@@ -228,6 +228,97 @@ void main() {
         expect(price.api.value, 9);
       },
     );
+
+    test(
+      'a set to the value a field already holds passes and says so',
+      () async {
+        mount(
+          numberInputPrimitive,
+          const SdkNumberInputOptions.declarative(defaultValue: 50),
+          'Volume',
+        );
+        final outcome = await registry.act([
+          AgentStep('Volume', 'setValue', [50]),
+        ]);
+        expect(outcome.ok, isTrue, reason: outcome.message);
+        expect(
+          outcome.steps.single.result,
+          matches(
+            RegExp(r'^Volume \(c\d+\) is already 50, so nothing changed\.$'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'a zoom to the level a cropper already shows passes and says so',
+      () async {
+        mount(
+          imageCropperPrimitive,
+          const SdkImageCropperOptions.declarative(
+            id: 'avatar',
+            src: 'photo.png',
+            width: 400,
+            height: 300,
+          ),
+          'Avatar',
+        );
+        final zoomed = await registry.act([
+          AgentStep('Avatar', 'setZoom', [1.5]),
+        ]);
+        expect(zoomed.ok, isTrue, reason: zoomed.message);
+        final again = await registry.act([
+          AgentStep('Avatar', 'setZoom', [1.5]),
+        ]);
+        expect(again.ok, isTrue, reason: again.message);
+        expect(
+          again.steps.single.result,
+          matches(
+            RegExp(
+              r'^Avatar \(c\d+\) is already zoom 1\.5, so nothing changed\.$',
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      "an app's own action that answers false and changes nothing fails",
+      () async {
+        final counter =
+            PrimitiveDefinition<void, int, void Function(int), void>(
+              name: 'counter',
+              observedKey: 'count',
+              initial: (_) => 0,
+              api: (context) =>
+                  (count) => context.setState(count),
+              agentActions: (_, api) => {
+                'bump': (args) {
+                  if (args.firstOrNull != 1) return false;
+                  api(1);
+                  return true;
+                },
+              },
+              parts: (_, _) {},
+            );
+        mount(counter, null, 'Counter');
+        final stuck = await registry.act([
+          AgentStep('Counter', 'bump', [99]),
+        ]);
+        expect(
+          stuck.message,
+          matches(
+            RegExp(
+              r'^bump on Counter \(c\d+\) changed nothing: it is still 0\.',
+            ),
+          ),
+        );
+        final moved = await registry.act([
+          AgentStep('Counter', 'bump', [1]),
+        ]);
+        expect(moved.ok, isTrue, reason: moved.message);
+      },
+    );
   });
 
   group('agent-toggle-value', () {

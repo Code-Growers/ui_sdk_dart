@@ -335,4 +335,110 @@ void main() {
     expect(box('width'), '60px');
     expect(box('left'), isNot(home));
   });
+
+  // navigation-menu-viewport.test.ts and
+  // react/test/navigation-menu-controlled-reopen.test.tsx
+  group('the viewport opens at its content size', () {
+    // A link icon changes its content's size, as upstream's icon part does
+    // once it binds.
+    Future<({NavigationMenuController menu, List<String> Function() heights})>
+    render(ClientTester tester) async {
+      final style = web.document.createElement('style')
+        ..textContent =
+            '[data-slot=navigation-menu-content] {height:40px}'
+            '[data-slot=navigation-menu-content]:has([data-has-icon]) {height:120px}';
+      web.document.head!.appendChild(style);
+      addTearDown(() => style.remove());
+      final c = NavigationMenuController(const [
+        NavigationItem(
+          'learn',
+          'Learn',
+          links: [NavigationLink('docs', 'Docs', '#docs')],
+        ),
+        NavigationItem(
+          'about',
+          'About',
+          links: [NavigationLink('team', 'Team', '#team')],
+        ),
+      ]);
+      tester.pumpComponent(
+        SdkNavigationMenu(
+          id: 'main',
+          label: 'Main',
+          controller: c,
+          sharedViewport: true,
+          linkIcon: (id) => id == 'team' ? const Component.text('*') : null,
+        ),
+      );
+      await pumpEventQueue();
+      final viewport = _el('main-viewport');
+      // Each record holds the style before its write, so the styles after
+      // each write are the next record's old value and, last, the current one.
+      final before = <String?>[];
+      void collect(JSArray<web.MutationRecord> records) {
+        for (final record in records.toDart) {
+          before.add(record.oldValue);
+        }
+      }
+
+      final observer = web.MutationObserver(
+        ((
+          JSArray<web.MutationRecord> records,
+          web.MutationObserver _,
+        ) => collect(records)).toJS,
+      );
+      observer.observe(
+        viewport,
+        web.MutationObserverInit(
+          attributes: true,
+          attributeOldValue: true,
+          attributeFilter: ['style'.toJS].toJS,
+        ),
+      );
+      addTearDown(() => observer.disconnect());
+      final height = RegExp(r'--viewport-height:\s*([^;]+)');
+      return (
+        menu: c,
+        heights: () {
+          collect(observer.takeRecords());
+          final written = <String>[];
+          for (final style in [
+            ...before.skip(1),
+            viewport.getAttribute('style'),
+          ]) {
+            final value = height.firstMatch(style ?? '')?.group(1)?.trim();
+            if (value != null && value != written.lastOrNull) {
+              written.add(value);
+            }
+          }
+          return written;
+        },
+      );
+    }
+
+    testClient(
+      "the viewport opens at its content's size once the parts inside it have bound",
+      (tester) async {
+        final (:menu, :heights) = await render(tester);
+        menu.setValue('about');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(heights(), ['120px']);
+      },
+    );
+
+    testClient(
+      'a menu opened again after a close opens the viewport at its content size',
+      (tester) async {
+        final (:menu, :heights) = await render(tester);
+        menu.setValue('about');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        menu.setValue(null);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        menu.setValue('about');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        // Every size written, whether opening or closed, is the content's.
+        expect(heights(), ['120px']);
+      },
+    );
+  });
 }

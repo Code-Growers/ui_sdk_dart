@@ -159,6 +159,12 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 | a pressed link closes a menu outside the page right away | N/A | Mounting detached from the document is a Vue Test Utils scenario. Jaspr renders into the document. |
 | a link whose own handler unmounts the menu doesn't close it afterward | PORTED | upstream/navigation_menu_links_test.dart: the link `select()` of a disposed primitive reports no change. |
 
+### navigation-menu-viewport.test.ts
+| Case | Class | Citation / reason |
+|---|---|---|
+| the viewport opens at its content's size once the parts inside it have bound | PORTED | jaspr navigation_menu_gaps_browser_test (same name): a link icon makes the content taller, and every `--viewport-height` written is that size. Jaspr builds a content and its parts in one build and measures after it, so there is no later bind to wait for |
+| the viewport opens at the size of the content opened last in the same task | COVERED | jaspr navigation_menu_gaps_browser_test 'a menu opened again after a close opens the viewport at its content size'. Jaspr measures once per frame, after the build, so a value set twice in one task is measured once at the last content |
+
 ### navigation-menu-pending-focus.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|

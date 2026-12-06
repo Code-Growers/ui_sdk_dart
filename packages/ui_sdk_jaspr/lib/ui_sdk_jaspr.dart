@@ -1,6 +1,7 @@
 export 'src/drag_pointer.dart';
 export 'src/dev_events.dart' show installDevEventChecks;
 export 'src/findable.dart';
+export 'src/layer_styles.dart' show uiSdkLayerCss;
 export 'src/presence.dart' show animateIn, animateOut;
 export 'src/panel_binding.dart';
 export 'src/drag_press.dart' show isDragPress;

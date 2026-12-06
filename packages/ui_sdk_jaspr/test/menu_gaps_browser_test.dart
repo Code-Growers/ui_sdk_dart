@@ -563,6 +563,130 @@ void main() {
       });
     }
   });
+
+  // menu-item-key-click.test.ts
+  group('menu-item-key-click', () {
+    Future<
+      ({
+        SdkMenuController menu,
+        List<String> actions,
+        List<ChangeSource> sources,
+      })
+    >
+    open(ClientTester tester, List<MenuEntry> entries) async {
+      final actions = <String>[];
+      final sources = <ChangeSource>[];
+      final c = SdkMenuController(
+        entries,
+        onActionWithDetails: (id, details) {
+          actions.add(id);
+          sources.add(details.source);
+        },
+      );
+      tester.pumpComponent(SdkMenu(id: 'edit', label: 'Edit', controller: c));
+      await pumpEventQueue();
+      _el('edit-trigger').click();
+      await pumpEventQueue();
+      return (menu: c, actions: actions, sources: sources);
+    }
+
+    web.Element panel() => web.document.activeElement!;
+
+    List<String> clicksOn(String id) {
+      final clicks = <String>[];
+      _el(
+        'edit-entry-$id',
+      ).addEventListener('click', ((web.Event e) => clicks.add(e.type)).toJS);
+      return clicks;
+    }
+
+    for (final key in ['Enter', ' ']) {
+      testClient(
+        '${key == ' ' ? 'Space' : key} clicks the item, which runs its click handler and onSelect once each',
+        (tester) async {
+          final selections = <ActionSelection<MenuReason>>[];
+          final m = await open(tester, [
+            MenuEntry('copy', 'Copy', onSelect: selections.add),
+            const MenuEntry('paste', 'Paste'),
+          ]);
+          final clicks = clicksOn('copy');
+          await pumpEventQueue();
+          expect(m.menu.active, 'copy');
+          withChangeSource(ChangeSource.keyboard, () => _key(panel(), key));
+          await pumpEventQueue();
+          expect(clicks, ['click']);
+          expect(selections, hasLength(1));
+          expect(
+            (selections.single.details.input.event as web.Event).type,
+            'click',
+          );
+          expect(m.actions, ['copy']);
+          expect(m.sources, [ChangeSource.keyboard]);
+          expect(m.menu.open, isFalse);
+        },
+      );
+    }
+
+    testClient(
+      "a click handler that prevents the default skips the item's action, as for a pointer",
+      (tester) async {
+        final m = await open(tester, [const MenuEntry('copy', 'Copy')]);
+        _el('edit-entry-copy').addEventListener(
+          'click',
+          ((web.Event e) => e.preventDefault()).toJS,
+          true.toJS,
+        );
+        _key(panel(), 'Enter');
+        await pumpEventQueue();
+        expect(m.actions, isEmpty);
+      },
+    );
+
+    testClient(
+      'onSelect that prevents the default keeps the menu open after Enter',
+      (tester) async {
+        final m = await open(tester, [
+          MenuEntry(
+            'copy',
+            'Copy',
+            onSelect: (selection) => selection.cancel(),
+          ),
+        ]);
+        _key(panel(), 'Enter');
+        await pumpEventQueue();
+        expect(m.menu.open, isTrue);
+      },
+    );
+
+    testClient('Enter on a disabled item clicks nothing', (tester) async {
+      final m = await open(tester, [
+        const MenuEntry('copy', 'Copy', disabled: true),
+        const MenuEntry('paste', 'Paste'),
+      ]);
+      final clicks = clicksOn('copy');
+      // A disabled item can hold the highlight, as the menu pattern asks.
+      m.menu.highlight('copy');
+      _key(panel(), 'Enter');
+      await pumpEventQueue();
+      expect(clicks, isEmpty);
+      expect(m.menu.open, isTrue);
+    });
+
+    testClient('Space that continues a typeahead search clicks nothing', (
+      tester,
+    ) async {
+      final m = await open(tester, [
+        const MenuEntry('as', 'Save as'),
+        const MenuEntry('all', 'Save all'),
+      ]);
+      for (final key in ['s', 'a', 'v', 'e', ' ']) {
+        _key(panel(), key);
+      }
+      await pumpEventQueue();
+      expect(m.actions, isEmpty);
+      expect(m.menu.open, isTrue);
+    });
+  });
 }
 
 @JS('Object.defineProperty')

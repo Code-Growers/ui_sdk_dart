@@ -755,6 +755,22 @@ class _Menu extends State<SdkMenu> {
     super.dispose();
   }
 
+  // Items activate through a click, as buttons and links do for Enter and
+  // Space, so the item's own click handlers run for keys too and one that
+  // prevents the default skips its action. The click reports the key.
+  void activateItem(web.KeyboardEvent event) {
+    final id = c.active;
+    final el = id == null
+        ? null
+        : web.document.getElementById(entryId(id)) as web.HTMLElement?;
+    if (el == null || el.getAttribute('aria-haspopup') == 'menu') {
+      c.choose(null, InputSource.actionInput(event));
+      return;
+    }
+    if (el.getAttribute('aria-disabled') == 'true') return;
+    InputSource.run(event, () => el.click());
+  }
+
   void key(web.Event event) {
     // A keydown with no key, like the one autofill sends, isn't a key.
     if (!isKeyEvent(event)) return;
@@ -784,8 +800,7 @@ class _Menu extends State<SdkMenu> {
         }
       case 'Enter':
       case ' ':
-        if (e.key != ' ' || !c.type(' '))
-          c.choose(null, InputSource.actionInput(e));
+        if (e.key != ' ' || !c.type(' ')) activateItem(e);
       case 'Tab':
         dismiss(MenuReason.focusOut);
         return;
@@ -1273,6 +1288,8 @@ class _Menu extends State<SdkMenu> {
             pointer.leave(depth, id, popupPointerPosition(e));
         },
         'click': (event) => InputSource.run(event, () {
+          // A click handler of the app's that prevents the default skips it.
+          if (event.defaultPrevented) return;
           if (!isPopupFormSubmitter(event) && c.address(depth, e.id))
             c.choose(e.id, InputSource.actionInput(event));
         }),

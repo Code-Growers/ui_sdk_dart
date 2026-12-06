@@ -35,6 +35,16 @@ Key: COVERED = an existing Dart test checks it. PORTED = new Dart VM test. N/A =
 | choosing the selected radio item keeps a menu open by default | PORTED | menu_headless_test.dart |
 | a disabled root trigger is a disabled button that never opens the menu | COVERED | jaspr menu_browser_test 'disabled triggers may receive focus without opening a menu': `:disabled` by default, click and ArrowDown don't open. Not asserted there: `data-disabled` without `aria-disabled` in the non-focusable mode. |
 
+### menu-item-key-click.test.ts
+| Case | Class | Citation / reason |
+|---|---|---|
+| Enter clicks the item, which runs its click handler and onSelect once each | PORTED | jaspr menu_gaps_browser_test 'menu-item-key-click' (same name): Enter clicks the highlighted item, its `onSelect` hears the click, the action hears `keyboard` |
+| Space clicks the item, which runs its click handler and onSelect once each | PORTED | jaspr menu_gaps_browser_test (same name) |
+| a click handler that prevents the default skips the item's action, as for a pointer | PORTED | jaspr menu_gaps_browser_test (same name): the item's click handler now skips a prevented click |
+| onSelect that prevents the default keeps the menu open after Enter | PORTED | jaspr menu_gaps_browser_test (same name) |
+| Enter on a disabled item clicks nothing | PORTED | jaspr menu_gaps_browser_test (same name) |
+| Space that continues a typeahead search clicks nothing | PORTED | jaspr menu_gaps_browser_test (same name) |
+
 ### menu-lifecycle.test.ts
 | Case | Class | Citation / reason |
 |---|---|---|

@@ -81,6 +81,17 @@ ShortcutPress shortcutPress(KeyEvent event) {
     >= 0x70004 && <= 0x7001d =>
       "Key${String.fromCharCode(65 + usage - 0x70004)}",
     >= 0x7001e && <= 0x70027 => "Digit${(usage - 0x7001d) % 10}",
+    0x7002d => 'Minus',
+    0x7002e => 'Equal',
+    0x7002f => 'BracketLeft',
+    0x70030 => 'BracketRight',
+    0x70031 => 'Backslash',
+    0x70033 => 'Semicolon',
+    0x70034 => 'Quote',
+    0x70035 => 'Backquote',
+    0x70036 => 'Comma',
+    0x70037 => 'Period',
+    0x70038 => 'Slash',
     _ => "",
   };
   return ShortcutPress(

@@ -209,6 +209,7 @@ All 9 cases PORTED in typeahead_test.dart: matches ignoring case and accents · 
 | letters match the typed key, case-insensitively | PORTED | shortcuts_test.dart |
 | the same keys parsed for one platform still match the other's | PORTED | shortcuts_test.dart |
 | Option shortcuts on a Mac match by physical key | PORTED | shortcuts_test.dart |
+| punctuation with Option or Shift matches by physical key | PORTED | shortcuts_test.dart; Flutter shortcut_test 'punctuation held with Option matches by physical key…' (Flutter now reports punctuation `code`s) |
 | other alphabets match by physical key | PORTED | shortcuts_test.dart |
 | a Latin letter matches by what it types, so other layouts keep their letters | PORTED | shortcuts_test.dart |
 | shifted digits match by physical key | PORTED | shortcuts_test.dart |

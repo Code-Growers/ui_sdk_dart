@@ -105,6 +105,53 @@ void main() {
       );
     });
 
+    test('punctuation with Option or Shift matches by physical key', () {
+      bool pressed(ShortcutPress press, String shortcut, [bool apple = true]) =>
+          matchesShortcut(press, shortcut, apple: apple);
+      expect(pressed(key('≤', code: 'Comma', alt: true), 'alt+,'), isTrue);
+      expect(pressed(key('≥', code: 'Period', alt: true), 'alt+.'), isTrue);
+      expect(pressed(key('÷', code: 'Slash', alt: true), 'alt+/'), isTrue);
+      expect(
+        pressed(key('<', code: 'Comma', shift: true), 'shift+,', false),
+        isTrue,
+      );
+      expect(
+        pressed(key('>', code: 'Period', shift: true), 'shift+.', false),
+        isTrue,
+      );
+      expect(
+        pressed(
+          key('<', code: 'Comma', meta: true, shift: true),
+          'mod+shift+,',
+        ),
+        isTrue,
+      );
+      expect(
+        pressed(key('≤', code: 'Comma', meta: true, alt: true), 'mod+alt+,'),
+        isTrue,
+      );
+      expect(
+        pressed(key('¯', code: 'Comma', alt: true, shift: true), 'alt+,'),
+        isFalse,
+      );
+      expect(
+        pressed(key('Dead', code: 'Backquote', alt: true), 'alt+`'),
+        isTrue,
+      );
+      expect(
+        pressed(key('_', code: 'Slash', shift: true), 'shift+/', false),
+        isFalse,
+      );
+      expect(pressed(key('<', code: 'Comma', shift: true), '<'), isTrue);
+      expect(pressed(key('<', code: 'Comma', shift: true), ','), isFalse);
+      expect(pressed(key(';', code: 'Comma'), ','), isFalse);
+      expect(pressed(key('w', code: 'Comma', alt: true), 'alt+,'), isFalse);
+      expect(
+        pressed(key('<', code: 'IntlBackslash'), 'shift+,', false),
+        isFalse,
+      );
+    });
+
     test('other alphabets match by physical key', () {
       expect(
         matchesShortcut(

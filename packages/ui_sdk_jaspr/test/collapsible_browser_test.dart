@@ -344,9 +344,13 @@ void main() {
     },
   );
 
+  // A paused animation the exit starts doesn't hold it, as upstream's
+  // "a paused animation inside doesn't hold the exit".
   for (final paused in [false, true]) {
     testClient(
-      'a child exit holds its panel until completion or its deadline (paused=$paused)',
+      paused
+          ? "a paused child exit doesn't hold its panel"
+          : 'a child exit holds its panel until completion',
       (tester) async {
         final collapse = CollapsibleController();
         final changes = <bool>[];
@@ -374,22 +378,21 @@ void main() {
         );
         await pumpEventQueue();
         collapse.close();
-        await pumpEventQueue();
-        final panel = web.document.getElementById('child-motion')!;
-        expect(panel.hasAttribute('inert'), true);
-        expect(changes, isEmpty);
-        final animation = panel
-            .querySelector('.leaving')!
-            .getAnimations()
-            .toDart
-            .single;
         if (paused) {
-          expect(animation.playState, 'paused');
-          for (var i = 0; i < 80 && changes.isEmpty; i++) {
-            await Future<void>.delayed(const Duration(milliseconds: 25));
+          for (var i = 0; i < 4 && changes.isEmpty; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 16));
           }
         } else {
-          animation.finish();
+          await pumpEventQueue();
+          final panel = web.document.getElementById('child-motion')!;
+          expect(panel.hasAttribute('inert'), true);
+          expect(changes, isEmpty);
+          panel
+              .querySelector('.leaving')!
+              .getAnimations()
+              .toDart
+              .single
+              .finish();
         }
         await pumpEventQueue();
         expect(web.document.getElementById('child-motion'), isNull);

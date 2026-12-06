@@ -548,6 +548,7 @@ GAP: needs a change outside the owned files, a missing feature, or a case not po
 | a press picks the nearest thumb, and the side of a stack | PORTED | test/upstream/slider_test.dart (SliderDrag picks the thumb; the stack side is decided on first movement) |
 | positions are percentages of the range | PORTED | test/upstream/slider_test.dart (fraction; upstream's 4-decimal rounding of its style string is renderer formatting) |
 | renders a thumb's value and its neighbour bounds on its input | PORTED | test/upstream/slider_test.dart (thumb inset style string is Jaspr's; covered by slider_browser_test '$direction slider with ${alignment.name} thumb alignment') |
+| edge alignment keeps the thumb inside the track at both ends | COVERED | ui_sdk_jaspr/test/slider_browser_test.dart '$direction slider with ${alignment.name} thumb alignment' (the thumb's inline style is Jaspr's; the test measures the edge thumb at both ends, vertical and right to left, and a press landing under the pointer); Flutter slider_test.dart the same name |
 | formats the value text in the locale | COVERED | ui_sdk_core/test/slider_test.dart 'slider number formats honor currency, locale and explicit precision'; Jaspr 'currency range formats its output and each thumb' |
 | shows as many decimals as the step, so small steps never read as 0 | COVERED | ui_sdk_core/test/number_input_test.dart 'default number and slider readouts show fine steps and preserve incoming fractions' |
 | submits a range as start/end | PORTED | test/upstream/slider_test.dart |

@@ -21,9 +21,21 @@ void activateCustomButtonKey(
       (event.key == ' ' && !down)) {
     withChangeSource(
       event.isTrusted ? ChangeSource.keyboard : currentChangeSource,
-      () => node.click(),
+      () => clickElement(node),
     );
   }
+}
+
+/// Clicks [node], which may be an SVG element: those have no `click()`, so
+/// they get a dispatched click instead.
+void clickElement(web.Element node) {
+  if (node.isA<web.HTMLElement>()) return (node as web.HTMLElement).click();
+  node.dispatchEvent(
+    web.MouseEvent(
+      'click',
+      web.MouseEventInit(bubbles: true, cancelable: true, composed: true),
+    ),
+  );
 }
 
 ChangeSource buttonActivationSource(

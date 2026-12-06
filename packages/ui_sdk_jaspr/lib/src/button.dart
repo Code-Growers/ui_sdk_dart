@@ -29,6 +29,7 @@ class SdkButton extends StatefulComponent {
     this.observationLabel,
     this.offLimits = false,
     this.confirm,
+    this.svg = false,
   });
   final FutureOr<void> Function()? action;
   final Component Function(ButtonAction) builder;
@@ -39,6 +40,11 @@ class SdkButton extends StatefulComponent {
   final String pendingAnnouncement;
   final String? observationLabel, confirm;
   final bool offLimits;
+
+  /// Renders the button as an SVG element ([tag] like `g`) inside an `<svg>`,
+  /// as upstream binds its button part to one: no HTML wrapper and no live
+  /// region, which an SVG can't hold, and Enter and Space still press it.
+  final bool svg;
   @override
   State<SdkButton> createState() => _ButtonState();
 }
@@ -104,7 +110,7 @@ class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
         activation = null;
         agentActivation = true;
         try {
-          control.click();
+          clickElement(control);
         } finally {
           agentActivation = false;
         }
@@ -176,30 +182,32 @@ class _ButtonState extends State<SdkButton> with FieldsetState<SdkButton> {
         });
       }
     }
-    return span([
-      element.render(
-        tag: w.tag,
-        type: w.type,
-        disabled: disabled,
-        focusableWhenDisabled: w.focusableWhenDisabled,
-        pending: action.pending,
-        attributes: {
-          ...w.attributes,
-          'data-slot': 'button',
-          if (action.error != null) 'data-error': '',
-        },
-        activate: (_) {
-          if (w.action case final run?) {
-            Future<void> press() => action.press(run, changed: refresh);
-            if (agentActivation) {
-              activation = withChangeSource(ChangeSource.agent, press);
-            } else {
-              unawaited(press());
-            }
+    final control = element.render(
+      tag: w.tag,
+      type: w.type,
+      disabled: disabled,
+      focusableWhenDisabled: w.focusableWhenDisabled,
+      pending: action.pending,
+      attributes: {
+        ...w.attributes,
+        'data-slot': 'button',
+        if (action.error != null) 'data-error': '',
+      },
+      activate: (_) {
+        if (w.action case final run?) {
+          Future<void> press() => action.press(run, changed: refresh);
+          if (agentActivation) {
+            activation = withChangeSource(ChangeSource.agent, press);
+          } else {
+            unawaited(press());
           }
-        },
-        child: w.builder(action),
-      ),
+        }
+      },
+      child: w.builder(action),
+    );
+    if (w.svg) return control;
+    return span([
+      control,
       span(
         attributes: {
           'role': 'status',

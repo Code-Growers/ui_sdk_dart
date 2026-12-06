@@ -4,7 +4,7 @@ Upstream: `packages/core/test` at the pinned revision. Dart ports are in `packag
 
 ## Counts
 
-Total: 599 cases in 47 files. PORTED 487, COVERED 84, N/A 28, GAP 0, GAP-RENDERER 0.
+Total: 599 cases in 47 files. PORTED 491, COVERED 84, N/A 24, GAP 0, GAP-RENDERER 0.
 
 | File | PORTED | COVERED | N/A | GAP | GAP-RENDERER |
 |---|---|---|---|---|---|
@@ -20,14 +20,14 @@ Total: 599 cases in 47 files. PORTED 487, COVERED 84, N/A 28, GAP 0, GAP-RENDERE
 | waterfall | 11 | 0 | 1 | 0 | 0 |
 | timeline | 7 | 3 | 1 | 0 | 0 |
 | resizable | 40 | 0 | 1 | 0 | 0 |
-| resizable-props | 13 | 0 | 3 | 0 | 0 |
+| resizable-props | 15 | 0 | 1 | 0 | 0 |
 | resizable-selects | 0 | 1 | 2 | 0 | 0 |
 | scroll-area | 27 | 0 | 0 | 0 | 0 |
 | image-cropper | 19 | 0 | 0 | 0 | 0 |
 | image-cropper-zoom-repeat | 1 | 0 | 0 | 0 | 0 |
 | image | 7 | 0 | 0 | 0 | 0 |
 | avatar | 0 | 3 | 0 | 0 | 0 |
-| button | 12 | 0 | 2 | 0 | 0 |
+| button | 13 | 0 | 1 | 0 | 0 |
 | busy-click | 2 | 0 | 0 | 0 | 0 |
 | meter | 9 | 0 | 0 | 0 | 0 |
 | gauge | 11 | 0 | 0 | 0 | 0 |
@@ -50,7 +50,7 @@ Total: 599 cases in 47 files. PORTED 487, COVERED 84, N/A 28, GAP 0, GAP-RENDERE
 | orientation | 0 | 0 | 2 | 0 | 0 |
 | grid-cell-moved | 2 | 0 | 0 | 0 | 0 |
 | grid-focus-ctrl-ends | 3 | 0 | 0 | 0 | 0 |
-| svg-button-keys | 0 | 0 | 1 | 0 | 0 |
+| svg-button-keys | 1 | 0 | 0 | 0 | 0 |
 | press-keeps-focus | 5 | 0 | 0 | 0 | 0 |
 | pointer-kind | 4 | 0 | 0 | 0 | 0 |
 | tap-target | 2 | 0 | 0 | 0 | 0 |
@@ -384,8 +384,8 @@ Verification: `dart test` (ui_sdk_core): all 1987 pass, ~21 skipped. `dart analy
 | 281 | a render that keeps a panel's size props measures nothing | PORTED | test/upstream/resizable-props_test.dart |
 | 313 | disabling a group as its drag ends on new bounds commits and saves once | PORTED | test/upstream/resizable-props_test.dart |
 | 334 | a handle disabled mid-drag stops following the pointer, like a disabled group | PORTED | ui_sdk_core/test/upstream/resizable_props_test.dart; ui_sdk_jaspr/test/resizable_gaps_browser_test.dart. New `ResizableController.setHandleDisabled`; disabling the moving handle ends the run and commits once, and `drag()` re-checks `locked` |
-| 377 | a group disabled mid-drag gives the page back its cursor, text selection and iframes | N/A | Upstream writes a page-wide drag stylesheet (cursor, user-select, iframe pointer-events); the Jaspr handle uses pointer capture with handle-local `user-select:none` and cursor and writes no page-wide sheet. Ending the drag when the group is disabled is part of the 334 gap. |
-| 432 | a touch drag resizes without writing the page's cursor and selection styles | N/A | Same design difference as above: Jaspr writes no page-wide cursor or selection styles for any pointer type. |
+| 377 | a group disabled mid-drag gives the page back its cursor, text selection and iframes | PORTED | packages/ui_sdk_jaspr/test/resizable_drag_styles_gaps_browser_test.dart :: same name. SdkResizable now writes upstream's page-wide drag style (cursor, `user-select:none`, iframe `pointer-events:none`) during a mouse or pen drag and removes it at drag end, controller swap (a disabled group) or dispose. |
+| 432 | a touch drag resizes without writing the page's cursor and selection styles | PORTED | packages/ui_sdk_jaspr/test/resizable_drag_styles_gaps_browser_test.dart :: same name. A touch drag skips the page-wide style. |
 | 482 | a press outside every group measures no handle | N/A | Upstream listens for presses on the document; the Jaspr handle listens on its own element, so an outside press never reaches it. |
 
 ### resizable-selects.test.ts
@@ -489,7 +489,7 @@ New in this pass: `cropImage` did not exist. Core `lib/src/image_crop.dart` adds
 | 44 | the next press clears the last error, and a success keeps it clear | PORTED | test/upstream/button_test.dart |
 | 66 | a handler that throws sets the error without going pending | PORTED | test/upstream/button_test.dart |
 | 81 | a failed action warns with the error in development, thrown or rejected | PORTED | test/upstream/button_na_test.dart :: a failed action warns with the error in development, thrown or rejected (debug-build print in ButtonAction.press) |
-| 102 | a failed action keeps its error in strict mode instead of throwing | N/A | Upstream `__UI_SDK_STRICT__` global turns the development warning into a throw; Dart has no strict flag and never throws. Keeping the error is ported in "a handler that throws sets the error without going pending". |
+| 102 | a failed action keeps its error in strict mode instead of throwing | PORTED | packages/ui_sdk_core/test/upstream/button_test.dart :: same name, with `SdkDevtools.strict` on. The failure message is a development print, never a strict-mode throw, like upstream's `note`. |
 | 130 | a successful action warns nothing | PORTED | test/upstream/button_na_test.dart :: a successful action warns nothing |
 | 150 | says nothing before a second, then Loading once | PORTED | test/upstream/button_test.dart |
 | 163 | an action that settles within a second says nothing | PORTED | test/upstream/button_test.dart |
@@ -873,7 +873,7 @@ New in this pass: `cropImage` did not exist. Core `lib/src/image_crop.dart` adds
 
 | Line | Case | Class | Citation / reason |
 |---|---|---|---|
-| 10 | Enter and Space press a button rendered as an SVG element | N/A | Upstream binds the button part to an existing SVG <g>. Jaspr's SdkButton renders its own element (any HTML `tag`) inside an HTML span with its live region, so it can't be an SVG element, and Dart has no API to bind a part to an existing element. |
+| 10 | Enter and Space press a button rendered as an SVG element | PORTED | packages/ui_sdk_jaspr/test/svg_button_gaps_browser_test.dart :: same name. `SdkButton(svg: true, tag: 'g')` renders the SVG element itself (role=button, tabindex) with no HTML wrapper or live region; key presses dispatch a click since SVG elements have no `click()`. |
 
 ### press-keeps-focus.test.ts
 

@@ -43,6 +43,29 @@ void main() {
     });
   });
 
+  test(
+    'a failed action keeps its error in strict mode instead of throwing',
+    () async {
+      SdkDevtools.strict = true;
+      SdkDevtools.output = (_) {};
+      addTearDown(() {
+        SdkDevtools.strict = false;
+        SdkDevtools.output = null;
+      });
+      final thrown = create(SdkButtonOptions(action: () => throw 'broken'));
+      addTearDown(thrown.dispose);
+      thrown.api.press();
+      final rejected = create(
+        SdkButtonOptions(action: () => Future.error('Offline')),
+      );
+      addTearDown(rejected.dispose);
+      await rejected.api.press();
+      expect(thrown.parts.root.resolve(null).error, 'broken');
+      final root = rejected.parts.root.resolve(null);
+      expect((root.pending, root.error), (false, 'Offline'));
+    },
+  );
+
   group('pending announcement', () {
     ({
       PrimitiveInstance<SdkButtonOptions, bool, ButtonApi, ButtonParts>

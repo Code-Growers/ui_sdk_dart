@@ -15,9 +15,9 @@ Every case in upstream `packages/core/test` (at the revision pinned in
 | [Menus and navigation](menus.md) | 177 | 17 | 23 | 0 | 0 |
 | [Choice lists](choice.md) | 318 | 37 | 31 | 0 | 0 |
 | [Forms and inputs](forms.md) | 560 | 94 | 14 | 0 | 0 |
-| [Structure, media and gestures](structure.md) | 487 | 84 | 28 | 0 | 0 |
+| [Structure, media and gestures](structure.md) | 491 | 84 | 24 | 0 | 0 |
 | [Agent observation and infrastructure](infra.md) | 476 | 191 | 169 | 0 | 0 |
-| **Total** | **2256** | **472** | **290** | **0** | **0** |
+| **Total** | **2260** | **472** | **286** | **0** | **0** |
 
 Public exports: [exports.md](exports.md) matches each upstream core export with no same-named Dart symbol to its Dart counterpart.
 

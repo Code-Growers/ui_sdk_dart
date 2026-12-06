@@ -52,7 +52,33 @@ class _ResizableState extends State<SdkResizable> {
         event.storageArea == web.window.localStorage)
       c.refreshSavedLayout();
   }).toJS;
-  void update() => setState(() {});
+  void update() {
+    if (c.dragging == null) setPageStyle(null);
+    setState(() {});
+  }
+
+  /// The page-wide drag styles, like upstream's adopted sheet: the handle's
+  /// cursor everywhere, no text selection and no iframe taking the moves
+  /// while a mouse or pen drag runs. A touch drag writes none, as it shows
+  /// no cursor and its pointer is captured. Null removes them.
+  static web.HTMLStyleElement? _pageStyle;
+  bool _styled = false;
+  void setPageStyle(String? cursor) {
+    if (!kIsWeb || (cursor == null && !_styled)) return;
+    _styled = cursor != null;
+    if (cursor == null) {
+      _pageStyle?.remove();
+      _pageStyle = null;
+      return;
+    }
+    final style = _pageStyle ??=
+        (web.document.createElement('style') as web.HTMLStyleElement)
+          ..setAttribute('data-ui-sdk', 'resizable');
+    style.textContent =
+        '*,*::before,*::after{cursor:$cursor!important;user-select:none!important;-webkit-user-select:none!important}iframe{pointer-events:none!important}';
+    if (!style.isConnected) web.document.head!.append(style);
+  }
+
   void measure() {
     final r = root;
     if (r == null) return;
@@ -97,6 +123,7 @@ class _ResizableState extends State<SdkResizable> {
       old.controller.removeListener(update);
       old.controller.end();
       pointer = null;
+      setPageStyle(null);
       if (rendersOnClient(context)) c.addListener(update);
     }
     if (kIsWeb) context.binding.addPostFrameCallback(observe);
@@ -109,6 +136,7 @@ class _ResizableState extends State<SdkResizable> {
     if (kIsWeb) web.window.removeEventListener('storage', storageChanged);
     c.removeListener(update);
     c.end();
+    setPageStyle(null);
     super.dispose();
   }
 
@@ -116,6 +144,7 @@ class _ResizableState extends State<SdkResizable> {
     if (pointer != (event as web.PointerEvent).pointerId) return;
     pointer = null;
     c.end();
+    setPageStyle(null);
   }
 
   Component handle(int i) {
@@ -147,6 +176,8 @@ class _ResizableState extends State<SdkResizable> {
           final el = e.currentTarget as web.HTMLElement;
           el.focus();
           capturePointer(el, e.pointerId);
+          if (e.pointerType != 'touch')
+            setPageStyle(c.vertical ? 'row-resize' : 'col-resize');
           e.preventDefault();
         },
         'pointermove': (event) {

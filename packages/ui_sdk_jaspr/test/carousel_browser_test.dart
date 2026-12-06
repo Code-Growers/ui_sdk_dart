@@ -1376,4 +1376,48 @@ void main() {
       expect(c.pageCount, 4);
     },
   );
+
+  testClient(
+    'a centered loop with slides under half the viewport wide starts on the first slide',
+    (tester) async {
+      final changes = <int>[];
+      final c = CarouselController(
+        slideCount: 6,
+        loop: true,
+        align: CarouselAlign.center,
+        variableSize: true,
+        onPageChange: (change) => changes.add(change.value),
+      );
+      tester.pumpComponent(
+        div(
+          attributes: {'style': 'width:500px'},
+          [
+            SdkCarousel(
+              id: 'centered',
+              label: 'Slides',
+              controller: c,
+              showPlay: false,
+              slideExtent: (_) => 200,
+              slideBuilder: (i) => div([.text('Slide $i')]),
+            ),
+          ],
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      final view = web.document
+          .getElementById('centered-viewport')!
+          .getBoundingClientRect();
+      final first = web.document
+          .getElementById('centered-slide-0')!
+          .getBoundingClientRect();
+      expect(c.page, 0);
+      expect(changes, isEmpty);
+      expect(first.left, greaterThanOrEqualTo(view.left - .5));
+      expect(first.right, lessThanOrEqualTo(view.right + .5));
+      expect(
+        (first.left + first.width / 2) - (view.left + view.width / 2),
+        closeTo(0, 1),
+      );
+    },
+  );
 }

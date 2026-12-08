@@ -11,7 +11,7 @@ import 'package:universal_web/web.dart' as web;
 /// Supplies native button keyboard activation to a custom focusable element.
 void activateCustomButtonKey(
   web.KeyboardEvent event,
-  web.HTMLElement node,
+  web.Element node,
   bool down,
 ) {
   if (event.target != node || (event.key != 'Enter' && event.key != ' ')) {
@@ -103,7 +103,13 @@ class ButtonElementBinding {
       id: id,
       tag: tag,
       attributes: {
-        ...attributes,
+        for (final entry in attributes.entries)
+          if (entry.key != 'type' ||
+              native ||
+              tag == 'input' ||
+              tag.contains('-') ||
+              !const {'button', 'submit', 'reset'}.contains(entry.value))
+            entry.key: entry.value,
         if (native) 'type': type.name,
         if (native && disabled && !focusableWhenDisabled) 'disabled': '',
         if (custom) 'role': 'button',

@@ -153,6 +153,7 @@ typedef MenuParts = ({
   PrimitiveSlot<MenuTriggerProps, MenuTriggerState> trigger,
   PrimitiveSlot<void, MenuContentState> content,
   PrimitiveSlot<void, ({int depth})> viewport,
+  PrimitiveSlot<void, ({bool open})> arrow,
   PrimitiveSlot<String, MenuItemState> item,
   PrimitiveSlot<ItemIconProps, ItemIconState> itemIcon,
   PrimitiveSlot<String, ({String id, String? labelledBy})> group,
@@ -442,6 +443,9 @@ final menuPrimitive =
         ),
         viewport: PrimitiveSlot<void, ({int depth})>(
           (_) => (depth: api.controller.path.length),
+        ),
+        arrow: PrimitiveSlot<void, ({bool open})>(
+          (_) => (open: api.controller.open),
         ),
         item: PrimitiveSlot<String, MenuItemState>(api._item),
         itemIcon: PrimitiveSlot<ItemIconProps, ItemIconState>(

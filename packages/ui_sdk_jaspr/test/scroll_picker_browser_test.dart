@@ -1,8 +1,11 @@
 @TestOn('browser')
 library;
 
+import 'dart:js_interop_unsafe';
+
 import 'package:test/test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
+import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 // Ported from upstream packages/core/test/scroll-picker.test.ts
@@ -48,6 +51,29 @@ void layOut(web.HTMLElement list, {String height = '180px'}) {
 
 void main() {
   tearDown(() => web.document.body!.textContent = '');
+
+  test(
+    'a dropped smooth scroll is completed at the requested option',
+    () async {
+      final list = render();
+      layOut(list);
+      final unbind = bindScrollPicker(list);
+      addTearDown(unbind);
+      final object = list as JSObject;
+      final native = object['scrollTo']! as JSFunction;
+      object['scrollTo'] = ((web.ScrollToOptions options) {
+        if (options.behavior != 'smooth') {
+          native.callAsFunction(object, options);
+        }
+      }).toJS;
+      expect(list.scrollTop, 36);
+      final options = optionsOf(list);
+      options[1].setAttribute('aria-selected', 'false');
+      options[2].setAttribute('aria-selected', 'true');
+      await Future<void>.delayed(const Duration(milliseconds: 320));
+      expect(list.scrollTop, 72);
+    },
+  );
 
   test(
     "writes each option's offset from the center, and removes it on cleanup",

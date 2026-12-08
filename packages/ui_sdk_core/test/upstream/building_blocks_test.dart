@@ -242,6 +242,21 @@ void main() {
       },
     );
 
+    test(
+      'a later row takes focus after the stop returned to a mounted row',
+      () async {
+        final list = abc(pages: {'b': 'd'});
+        list.focus('b');
+        list.press('PageDown');
+        await tick();
+        await tick();
+        expect(list.stops(), ['b']);
+        list.add('d');
+        expect(list.focused, 'd');
+        expect(list.stops(), ['d']);
+      },
+    );
+
     test("focus on an item that isn't rendered yet waits for it", () async {
       final list = abc();
       list.roving.focus('d');

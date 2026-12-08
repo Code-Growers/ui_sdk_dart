@@ -4,6 +4,32 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('toast progress follows pauses, updates and the closing countdown', () {
+    fakeAsync((time) {
+      final toaster = Toaster();
+      final region = ToastRegionController(toaster, now: () => time.elapsed)
+        ..attach();
+      toaster.show('Saved', id: 'save', duration: const Duration(seconds: 4));
+      time.elapse(const Duration(seconds: 1));
+      expect(region.progress('save')?.fraction, .75);
+      region.pause('hover');
+      time.elapse(const Duration(seconds: 2));
+      expect(region.progress('save')?.fraction, .75);
+      expect(region.progress('save')?.paused, isTrue);
+      region.resume('hover');
+      time.elapse(const Duration(seconds: 1));
+      expect(region.progress('save')?.fraction, .5);
+      toaster.show('Updated', id: 'save', duration: const Duration(seconds: 2));
+      expect(region.progress('save')?.fraction, 1);
+      time.elapse(const Duration(seconds: 2));
+      expect(region.progress('save')?.fraction, 0);
+      expect(region.progress('save')?.paused, isTrue);
+      region.finishExit(region.items.single.toast);
+      expect(region.progress('save'), isNull);
+      region.dispose();
+    });
+  });
+
   test(
     'leaving entries retain their index and pending announcements wait one second',
     () => fakeAsync((time) {

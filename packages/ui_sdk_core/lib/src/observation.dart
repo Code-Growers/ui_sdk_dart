@@ -194,6 +194,7 @@ class AgentStepReport {
     this.step,
     this.ref, {
     this.result,
+    this.warning,
     Iterable<AgentChange> changes = const [],
     Iterable<String> gone = const [],
   }) : changes = List.unmodifiable(changes),
@@ -206,6 +207,9 @@ class AgentStepReport {
   /// What it says it did, like `Pressed "Remove".`, when there's more to it
   /// than its changes.
   final Object? result;
+
+  /// An ambiguity resolved by preferring an item's exact value.
+  final String? warning;
   final List<AgentChange> changes;
 
   /// The components that left the page with it, by ref and name, ten at
@@ -273,6 +277,17 @@ class AgentComponent {
   /// The last entry of a listing cut short, whose ref and component are
   /// "more": how many were left out.
   final int more;
+
+  bool get _listable =>
+      label?.trim().isNotEmpty == true ||
+      state.isNotEmpty ||
+      actions.isNotEmpty ||
+      confirm != null ||
+      placeholder != null ||
+      items.isNotEmpty ||
+      moreItems > 0 ||
+      text.isNotEmpty ||
+      buttons.isNotEmpty;
 
   AgentComponent _offPage(List<String> sections) => AgentComponent(
     ref,
@@ -1027,7 +1042,7 @@ class ObservationRegistry {
             );
           }
         }
-        results.add(found);
+        if (found._listable) results.add(found);
       }
     }
     // What left the page, by its name or kind too.
@@ -1226,6 +1241,7 @@ class ObservationRegistry {
         if (!paths.contains(reveal)) return result(AgentStatus.unavailable);
       }
       _stepMessage = null;
+      _stepWarning = null;
       _stepResult = null;
       _stepRef = null;
       _stepWas = null;
@@ -1274,12 +1290,10 @@ class ObservationRegistry {
       final ref = _stepRef;
       if (status != AgentStatus.completed) {
         final outline = _guessed ? await _outline(look) : '';
-        final message = _stepMessage;
+        final message = [_stepMessage, _stepWarning].nonNulls.join(" ");
         return result(
           status,
-          message == null && outline.isEmpty
-              ? null
-              : '${message ?? ''}$outline',
+          message.isEmpty && outline.isEmpty ? null : '$message$outline',
         );
       }
       if (ref != null) {
@@ -1290,6 +1304,7 @@ class ObservationRegistry {
             completed,
             ref,
             result: _stepResult,
+            warning: _stepWarning,
             changes: changes,
             gone: left,
           ),
@@ -2150,7 +2165,7 @@ class ObservationRegistry {
     return actions;
   }
 
-  String? _stepMessage;
+  String? _stepMessage, _stepWarning;
 
   /// What the step that ran says it did, like `Pressed "Remove".`.
   Object? _stepResult;
@@ -2384,7 +2399,14 @@ class ObservationRegistry {
 
   static List<String> _chosenOf(Object? value) => switch (value) {
     String() => [value],
-    Iterable() => [...value.whereType<String>()],
+    num() when value.isFinite => [_numberText(value)],
+    Iterable() => [
+      for (final item in value)
+        if (item is String)
+          item
+        else if (item is num && item.isFinite)
+          _numberText(item),
+    ],
     _ => const [],
   };
 
@@ -2461,6 +2483,7 @@ class ObservationRegistry {
     if (!identical(typed, step.arguments)) {
       step = AgentStep(step.ref, step.action, typed);
     }
+    final requestedItems = _chosenOf(step.arguments.firstOrNull);
     if (step.action == 'setValue' && step.arguments.isNotEmpty) {
       final first = step.arguments.first;
       final rest = step.arguments.skip(1);
@@ -2474,14 +2497,26 @@ class ObservationRegistry {
         // A component whose values are text holds a number as its text.
         step = AgentStep(step.ref, step.action, [_numberText(first), ...rest]);
       } else if (first is String &&
-          (held is num || held is List<num>) &&
+          (held == null || held is num || held is List<num>) &&
           const {
             'slider',
             'number-input',
             'rating',
           }.contains(control.component)) {
-        // A numeric one takes the number text starts with, like "90 days".
-        final number = _leadingNumber(first);
+        final items = control._items?.call() ?? const <AgentItem>[];
+        final text = first.trim();
+        final exact = items.where((item) => item.value == text).firstOrNull;
+        final labels = items
+            .where((item) => _foldAgentText(item.label) == _foldAgentText(text))
+            .toList();
+        // A numeric field can also take text that starts with a number.
+        final number = exact != null
+            ? num.tryParse(exact.value)
+            : labels.length == 1
+            ? num.tryParse(labels.single.value)
+            : labels.isEmpty
+            ? _leadingNumber(first)
+            : null;
         if (number == null) {
           _stepMessage = '${control.component} ${control.ref} takes a number.';
           return AgentStatus.invalidArgument;
@@ -2542,6 +2577,15 @@ class ObservationRegistry {
         : action == 'setChecked'
         ? 'checked'
         : 'value';
+    if (listy &&
+        action.startsWith('set') &&
+        action.length > 3 &&
+        step.arguments.length > 1 &&
+        (state[action[3].toLowerCase() + action.substring(4)] is List ||
+            action == 'setValue' && state['value'] is List)) {
+      _stepMessage = '$action on $name takes one argument, a list of items.';
+      return AgentStatus.invalidArgument;
+    }
     final held = _chosenOf(state[heldKey]);
     final chosen = _chosenOf(step.arguments.firstOrNull);
     final unheld = [
@@ -2579,9 +2623,13 @@ class ObservationRegistry {
         }
 
         final first = step.arguments.first;
-        final mapped = first is String
-            ? valueOf(first)
-            : [for (final value in first as Iterable) valueOf('$value')];
+        final mapped = switch (first) {
+          String() => valueOf(first),
+          Iterable() => [
+            for (final value in first) value is String ? valueOf(value) : value,
+          ],
+          _ => first,
+        };
         step = AgentStep(step.ref, step.action, [
           mapped,
           ...step.arguments.skip(1),
@@ -2604,6 +2652,36 @@ class ObservationRegistry {
           }
         }
       }
+    }
+    if (listy &&
+        !control.secret &&
+        const {
+          'setValue',
+          'setChecked',
+          'setExpanded',
+          'select',
+          'choose',
+        }.contains(action)) {
+      final marked = _markedItems(control);
+      final warnings = <String>[];
+      for (final target in requestedItems) {
+        final exact = marked.where((item) => item.value == target).firstOrNull;
+        if (exact == null) continue;
+        final folded = _foldAgentText(target);
+        final other = marked
+            .where(
+              (item) =>
+                  item.value != target && _foldAgentText(item.label) == folded,
+            )
+            .firstOrNull;
+        if (other != null) {
+          warnings.add(
+            '"$target" is the value of "${exact.label}", which this step chose, '
+            'and the label of the item with value ${other.value}.',
+          );
+        }
+      }
+      if (warnings.isNotEmpty) _stepWarning = warnings.join(' ');
     }
     // An item a person can't choose, like a disabled one, refuses the step.
     String? blocked() {
@@ -3656,8 +3734,7 @@ class SdkHistory with ControllerNotifications {
   }) {
     _stop = registry.observe(
       (event) {
-        if (_restoring == (event.ref, event.key) &&
-            event.source == ChangeSource.agent) {
+        if (_restoring == (event.ref, event.key, event.source)) {
           return;
         }
         if (_position < _entries.length) {
@@ -3700,7 +3777,7 @@ class SdkHistory with ControllerNotifications {
   late final void Function() _stop;
   int _position = 0;
   bool _disposed = false, _asking = false;
-  (String, String)? _restoring;
+  (String, String, ChangeSource)? _restoring;
   int get position => _position;
   List<ObservedChange> get entries => List.unmodifiable(_entries);
 
@@ -3744,7 +3821,12 @@ class SdkHistory with ControllerNotifications {
         .previous;
   }
 
-  bool _restore(ObservedChange change, Object? expected, Object? next) {
+  bool _restore(
+    ObservedChange change,
+    Object? expected,
+    Object? next, {
+    ChangeSource? source,
+  }) {
     final control = registry.lookup(change.ref);
     if (change.redacted ||
         control == null ||
@@ -3754,10 +3836,11 @@ class SdkHistory with ControllerNotifications {
       return false;
     }
     final before = _position;
-    _restoring = (change.ref, change.key);
+    final caller = source ?? currentChangeSource;
+    _restoring = (change.ref, change.key, caller);
     try {
-      return withChangeSource(
-            ChangeSource.agent,
+      return withRestorationSource(
+            caller,
             () => control._restore(change.key, expected, next),
           ) &&
           before == _position &&
@@ -3832,6 +3915,7 @@ class SdkHistory with ControllerNotifications {
     }
     final failed = <ObservedChange>[];
     final upTo = _position;
+    final caller = currentChangeSource;
     var restored = false;
     _asking = true;
     try {
@@ -3839,7 +3923,7 @@ class SdkHistory with ControllerNotifications {
         final expected = _valueAt(change, _position);
         final next = _valueAt(change, _position, omit: source);
         if (!await _allowed(change, next) ||
-            !_restore(change, expected, next)) {
+            !_restore(change, expected, next, source: caller)) {
           failed.add(change);
           continue;
         }
@@ -3876,6 +3960,7 @@ class SdkHistory with ControllerNotifications {
       return [_entries[target < from ? at - 1 : at]];
     }
     if (_disposed || _restoring != null || _asking) return const [];
+    final caller = currentChangeSource;
     _asking = true;
     try {
       while (_position != target) {
@@ -3890,7 +3975,7 @@ class SdkHistory with ControllerNotifications {
           continue;
         }
         if (!await _allowed(change, value) ||
-            !_restore(change, expected, value)) {
+            !_restore(change, expected, value, source: caller)) {
           return [change];
         }
         // A person's edit while it asked starts a new end: the restore

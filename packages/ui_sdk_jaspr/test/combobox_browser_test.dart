@@ -14,6 +14,54 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  for (final popupEditor in [false, true]) {
+    testClient(
+      'a combobox field names the entry control and its list (popup=$popupEditor)',
+      (tester) async {
+        final c = ComboboxController(const [SelectOption('a', 'Almond')]);
+        tester.pumpComponent(
+          SdkField(
+            id: 'nuts',
+            label: 'Destination',
+            description: 'Where the order goes',
+            invalid: true,
+            builder: (field) => SdkCombobox(
+              id: field.id,
+              label: 'Search destinations',
+              inputInPopup: popupEditor,
+              controller: c,
+            ),
+          ),
+        );
+        await pumpEventQueue();
+        final doc = web.document;
+        final control = doc.getElementById(
+          popupEditor ? 'nuts-trigger' : 'nuts-input',
+        ) as web.HTMLElement;
+        expect(control.getAttribute('aria-labelledby'), contains('nuts-label'));
+        expect(control.getAttribute('aria-describedby'), 'nuts-description');
+        expect(control.getAttribute('aria-invalid'), 'true');
+        (doc.getElementById('nuts-label') as web.HTMLElement).click();
+        expect(doc.activeElement, control);
+        expect(c.isOpen, isFalse);
+        c.show();
+        await pumpEventQueue();
+        final editor = doc.getElementById('nuts-input') as web.HTMLElement;
+        if (popupEditor) {
+          expect(editor.getAttribute('aria-labelledby'), isNull);
+          expect(editor.getAttribute('aria-describedby'), isNull);
+        }
+        editor.setAttribute('aria-label', 'Renamed');
+        editor.removeAttribute('aria-labelledby');
+        await pumpEventQueue();
+        expect(
+          doc.getElementById('nuts-list')!.getAttribute('aria-label'),
+          'Renamed',
+        );
+      },
+    );
+  }
+
   for (final presentation in [
     PopupPresentation.popover,
     PopupPresentation.sheet,

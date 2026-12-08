@@ -10,6 +10,89 @@ import 'package:universal_web/web.dart' as web;
 
 void main() {
   testClient(
+    'segmented controls follow their toolbar without selecting on arrow keys',
+    (tester) async {
+      final toolbar = ToolbarController([]);
+      final segments = RadioController<String>(['one', 'two'], initial: 'one');
+      tester.pumpComponent(
+        SdkToolbar(
+          id: 'mode',
+          label: 'Mode',
+          controller: toolbar,
+          child: div([
+            const SdkToolbarMember(item: ToolbarItem.button('paste', 'Paste')),
+            SdkSegmentedControl(
+              id: 'segments',
+              label: 'Display',
+              controller: segments,
+              itemBuilder: (value, _) => span([.text(value)]),
+            ),
+          ]),
+        ),
+      );
+      await pumpEventQueue();
+      final first =
+          web.document.getElementById('mode-paste') as web.HTMLElement;
+      final one =
+          web.document.getElementById('segments-radio-0') as web.HTMLElement;
+      final two =
+          web.document.getElementById('segments-radio-1') as web.HTMLElement;
+      first.focus();
+      void key(web.HTMLElement el, String key) {
+        el.dispatchEvent(
+          web.KeyboardEvent(
+            'keydown',
+            web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+          ),
+        );
+      }
+
+      key(first, 'ArrowRight');
+      expect(web.document.activeElement, one);
+      key(one, 'ArrowRight');
+      expect(web.document.activeElement, two);
+      expect(segments.value, 'one');
+      two.click();
+      expect(segments.value, 'two');
+      await pumpEventQueue();
+      expect(two.tabIndex, 0);
+      expect(one.tabIndex, -1);
+    },
+  );
+
+  testClient('an authored button role handles Enter and Space', (tester) async {
+    var clicks = 0;
+    tester.pumpComponent(
+      SdkDomPart(
+        slot: 'trigger',
+        tag: 'div',
+        attributes: const {'role': 'button', 'tabindex': '0'},
+        events: {'click': (_) => clicks++},
+        children: [.text('Open')],
+      ),
+    );
+    await pumpEventQueue();
+    final button = web.document.querySelector(
+      '[data-slot=trigger][role=button]',
+    )!;
+    bool key(String type, String key) {
+      final event = web.KeyboardEvent(
+        type,
+        web.KeyboardEventInit(key: key, bubbles: true, cancelable: true),
+      );
+      button.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    expect(key('keydown', 'Enter'), isTrue);
+    expect(clicks, 1);
+    expect(key('keydown', ' '), isTrue);
+    expect(clicks, 1);
+    key('keyup', ' ');
+    expect(clicks, 2);
+  });
+
+  testClient(
     'composed toggles share the toolbar tab stop and arrow keys while the group keeps selection',
     (tester) async {
       final toolbar = ToolbarController([]);

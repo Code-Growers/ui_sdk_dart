@@ -184,3 +184,50 @@ This section covers the 7 commits from `f59feea` through `5afb362` (December 6, 
 | `9e16606` | Escape from a Jaspr menu goes to a dialog that opened after the menu, like an alert dialog an item's action opened, and the menu keeps waiting for the action. Focus moving into that dialog no longer closes the menu while its item's action runs. Chrome verifies the open-change order. Flutter routes keys to the focused dialog, so the menu never hears that Escape. |
 | `55837ba` | A mouse press on a roving item, like a menu item, option, radio, tab or tree item with `tabindex="-1"`, doesn't drag a Jaspr sheet, and the item still takes the click. Flutter drawer bodies leave a mouse press on a tap-up item, like a list's option, to the item. Chrome and Flutter tests cover both. |
 | `5afb362` | A tap that catches a drawer while its spring settles lets it go on to where it was heading, and a drag past the slop still moves or dismisses it. `DrawerController.resumeDrag` ends such a catch from the handle, the Jaspr body and the Flutter body. Dart opens a drawer and moves it between snap points with the renderer's transition, so only a release's settle can be caught, and a fading drawer under reduced motion already rests at its full size. Two gesture machine cases are ported, with Chrome and Flutter tests. |
+
+## Upstream review through c0159a7
+
+The review covers 76 commits on upstream `main`, from `5afb3628d100420b117820a93b904d4a0212ab7f` through `c0159a7b85296523d00d1b33225af871ec8062c1` (December 8, 2026). The upstream core beta.24 tag is at `8285d3442736d1a6d26a31c2f34d5672a5e254be`, before this range. The generated catalogue and Dart schemas are pinned at the reviewed revision. [Upstream comparison](https://github.com/vercel-labs/ui/compare/5afb3628d100420b117820a93b904d4a0212ab7f...c0159a7b85296523d00d1b33225af871ec8062c1)
+
+### Ported in this review
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `cc6b514b`, `c615d15f` | Jaspr attributes keyboard context menus to keyboard input. Select observes release in the trigger’s document, Menu uses the trigger’s window, and shortcut hosts and Trigger Menu use their anchors’ documents. Chrome verifies shortcut isolation across documents. |
+| `85f85890` | Typed dialog hosts accept `DialogViewportProps(placed: true, keepMounted: true)`. Jaspr uses a native top-layer viewport around the authored content and hides it on close. Flutter scrolls within the route or overlay and moves the retained subtree offstage on close. Browser and Flutter tests verify state survives closing and reopening. |
+| `ec55c6af`, `e46ab9d1` | Core exposes the Menu arrow slot. Existing positioned arrow builders render arrows on popovers and leave them out of sheets. The Jaspr Menu sheet also skips calling the arrow builder. |
+| `82f88262` | A timed toast exposes a progress slot and pause state. Jaspr and Flutter accept a decorative progress builder. Progress follows the same countdown as dismissal, including pauses, updates and exit. |
+| `e9dd5471`, `39a8b845` | Reorder and Transfer expose a synchronous `step` hook. Reorder, Transfer and Tree reordering keep the dropped order visible for up to a second during a controlled save. A second gesture starts from the preview, and an acknowledgment of the first drop leaves the newer preview in place. |
+| `7c659986`, `3afbcab7` | Agent list setters reject extra arguments. Labels resolve to original values, including numeric values, and an exact key still wins if it is also another item’s label. The step reports the ambiguity. |
+| `92e72b4a`, `3e5593a0`, `71786c7d` | Jaspr clears announcements after seven seconds, cancels captured drags on window blur and refreshes injected styles when the CSP nonce appears late. |
+| `551f0d46` | Roving focus keeps a pending move after its mounted tab stop returns, so a late item can still take focus if focus stayed put. |
+| `4f7198c4` | A Jaspr scroll area kept around a live region stays out of the tab order while the modal owns its descendant’s inert state. |
+| `7c69b086`, `318b39bb` | Jaspr popovers preserve page scroll when an editor takes focus during opening. Popovers, dialogs, menus and choice popups recover focus when their focused content disappears or becomes unavailable. Chrome verifies recovery for Popover, Dialog, Menu and Select. |
+| `527002e9`, `0bd6b25e` | Jaspr batches virtual row measurements in an animation frame. First measurements above a newly visited window of estimated rows preserve its pixel offset. Re-measuring a known row above the viewport still adjusts the scroll position. |
+| `95cc074b`, `1a84633b`, `f1f23587` | Jaspr pins its hidden file and token form inputs at the start of their containing block, reports an open keyboard when the viewport has panned, and drops button-only type values from non-button tags that cannot use them. Physical iOS keyboard timing remains part of the device audit. |
+| `855ceed5`, `63621ef6` | Confirmations accept a `PopupOpenSignal` in the queue and both renderer helpers. History restores a value with the caller's change source. |
+| `186f7483`, `a804a0a6`, `f3ca99f1` | Agent listings skip unnamed controls with no state or actions. Both trigger-menu APIs offer an agent choice while open, and insertion focuses an editor when it needs a caret. Jaspr leaves rich text paste in editable fields when the clipboard also carries a screenshot. |
+
+### Existing Dart paths and upstream-specific work
+
+| Upstream | Scope |
+| --- | --- |
+| `37417f09`, `7f0ffe63`, `26349672` | Jaspr suppresses Autocomplete's focus-open handler during a trigger press, follows visible descendants of a `display: contents` primitive and routes Escape to the nonmodal dialog containing the focus. |
+| `56be3619`, `664a8211`, `f3ba865e`, `79f96378` | Upstream optimizes JavaScript imports, selector reads, or rebinding. Dart uses renderer-specific sheet loading and widget lifecycles. |
+| `5b6fc411`, `c91dccd0`, `56d5e78a`, `b4dcb3b1`, `bcbf3788`, `1142a203`, `372e6a07`, `603a56f0`, `240df491`, `f14f42c7` | React, Solid and Vue ownership, type exports, placement and hydration. |
+| `e5c58051`, `d4659a2f`, `159c29e7`, `c1cb63c8`, `664ebd98`, `70f1d937`, `6872287d`, `c0159a7b` | Upstream docs, test harness and CI. |
+| `77a4cfeb`, `784a5265`, `c0b36d01` | Upstream JavaScript agent tool descriptions, bundled `web.css` theme and examples of authoring rating slot roles. |
+| `1b874abe`, `9cf1ceba` | Upstream token-label and native form-control server styles. Dart emits its own form controls and styles. |
+
+### Additional verified behavior
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `93e2f064` | Jaspr uses the logical anchor for a triggerless popover. A popover portalled outside a parent dialog joins the allowed modal content for its lifetime. |
+| `d75b312e`, `0129097e`, `57c49f91`, `6eb12cca` | A combobox's inline editor or popup trigger is its field control. The open list follows live naming changes, and a control's authored name takes precedence over its field label. The typed Field control accepts a label and additional description IDs. |
+| `551c8f6a`, `2d80edd8`, `48900d3f` | A wrapped toggle shares its actual toolbar stop, and segmented controls can join a toolbar while retaining their selection. The typed segmented control accepts a toolbar. In Jaspr, Enter and Space activate authored parts with a button role. |
+| `1ae34751`, `31ae32e2`, `7f5637b7`, `062acee5` | Jaspr restores only the hidden state a panel binding took away, batches measurements of newly shown content and applies closing and ending attributes together. |
+| `ebf289e4`, `f035f76b`, `efdd0ce5` | A script can move a scroll-snap sheet without dismissing it. Reduced-motion scroll-snap sheets fade at their snap point, wait for their first animation frame and take a short settle between open snap points. Pointer-drawer outlet motion starts on the first frame. |
+| `a56d760f`, `71415321` | In Jaspr, wheel scrolling catches a settling Carousel and snaps again after the wheel rests. A Scroll Picker writes its target position when smooth scrolling stops short. |
+| `16bca200` | A submenu that vetoes Escape continues to receive it. A controlled submenu that accepts Escape and stays open passes the next press to the parent. |
+| `03a8e669` | An outer tooltip or hover card regains hover when the pointer leaves a nested trigger for the outer trigger. |

@@ -5,6 +5,7 @@ import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
 import 'popup_return_focus.dart';
 import 'popup_focus_target.dart';
+import 'keep_focus.dart';
 import 'input_source.dart';
 import 'dialog_back.dart' show PopupBack;
 import 'choice_indicator.dart';
@@ -268,6 +269,12 @@ class _MenuTriggerPressBinding {
 }
 
 class _Menu extends State<SdkMenu> {
+  late final focusRecovery = PopupFocusRecovery(
+    () => c.open,
+    (panel) =>
+        panel.querySelector('[role^=menuitem]:not([aria-disabled=true])')
+            as web.HTMLElement?,
+  );
   final input = InputSource();
   final triggerPress = _MenuTriggerPressBinding();
   late MenuPointer pointer;
@@ -403,6 +410,7 @@ class _Menu extends State<SdkMenu> {
   }
 
   void beginTransition(bool open, {String? restoreId}) {
+    if (!open) focusRecovery.update(null);
     final version = ++revision;
     final preserveMovedFocus = c.closeReason == MenuReason.item;
     exiting = false;
@@ -535,6 +543,9 @@ class _Menu extends State<SdkMenu> {
 
   void position() {
     if (!mounted || !c.open) return;
+    focusRecovery.update(
+      web.document.getElementById(popupId(c.path.length)) as web.HTMLElement?,
+    );
     panels.forEach(returnPath.bind);
     final layer =
         web.document.getElementById(layerId) as web.HTMLDialogElement?;
@@ -768,6 +779,7 @@ class _Menu extends State<SdkMenu> {
 
   @override
   void dispose() {
+    focusRecovery.update(null);
     back.update(null, (_) {});
     if (kIsWeb &&
         c.open &&
@@ -840,7 +852,7 @@ class _Menu extends State<SdkMenu> {
         // A dialog opened above, like an alert an item opened before focus
         // moved into it, takes the key once it reaches the window.
         if (escapesDialogAbove(openOrder, e.target)) return;
-        if (!c.back()) c.setOpen(false, reason: MenuReason.escape);
+        c.escape();
       case 'ArrowLeft':
       case 'ArrowRight':
         if ((e.key == 'ArrowLeft') == rtl) {
@@ -1245,15 +1257,16 @@ class _Menu extends State<SdkMenu> {
         },
     },
     [
-      if (component.arrowBuilder?.call(depth) case final arrow? when !sheet)
-        span(
-          attributes: {
-            'data-slot': 'menu-arrow',
-            'aria-hidden': 'true',
-            'style': 'position:absolute;pointer-events:none',
-          },
-          [arrow],
-        ),
+      if (!sheet)
+        if (component.arrowBuilder?.call(depth) case final arrow?)
+          span(
+            attributes: {
+              'data-slot': 'menu-arrow',
+              'aria-hidden': 'true',
+              'style': 'position:absolute;pointer-events:none',
+            },
+            [arrow],
+          ),
       if (sheet && depth > 0)
         button(
           type: ButtonType.button,

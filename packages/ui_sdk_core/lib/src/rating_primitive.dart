@@ -314,6 +314,14 @@ final ratingPrimitive =
             value == null ? null : api._score(value),
           ),
       agentActions: (_, api) => api._actions(),
+      agentItems: (_, api) => [
+        for (final score in api.controller.scores)
+          AgentItem(
+            ratingFormValue(score),
+            api.label(score),
+            disabled: api.disabled,
+          ),
+      ],
       parts: (context, api) => (
         root: PrimitiveSlot<void, RatingRootState>(
           (_) => (

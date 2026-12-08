@@ -116,9 +116,11 @@ void main() {
       c.grab('item');
       c.moveTo('two', 0);
       c.drop();
-      expect(c.draft, isNotNull);
+      expect(c.draft, isNull);
       expect(c.drop(), false);
       await Future<void>.delayed(Duration.zero);
+      expect(c.lists['two'], ['item']);
+      await Future<void>.delayed(const Duration(seconds: 1));
       expect(c.lists, initial);
       c.grab('item');
       c.moveTo('two', 0);

@@ -15,6 +15,171 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'a triggerless popover stays interactive in an external container',
+    (tester) async {
+      final parent = DialogController<void, void>();
+      final child = PopoverController<void, void>();
+      var presses = 0;
+      tester.pumpComponent(
+        div([
+          div(id: 'nested-container', []),
+          SdkDialog<void, void>(
+            id: 'parent',
+            title: 'Parent',
+            controller: parent,
+            content: (_) => div([
+              button(id: 'open-child', onClick: () => child.open(), [
+                .text('More'),
+              ]),
+              SdkPopover<void, void>(
+                id: 'child',
+                label: 'Options',
+                trigger: '',
+                authored: true,
+                controller: child,
+                container: '#nested-container',
+                content: (_) => button(
+                  id: 'child-action',
+                  onClick: () => presses++,
+                  [.text('Archive')],
+                ),
+              ),
+            ]),
+          ),
+        ]),
+      );
+      parent.open();
+      await pumpEventQueue();
+      (web.document.getElementById('open-child') as web.HTMLElement).click();
+      await pumpEventQueue();
+      final popup = web.document.getElementById('child')!;
+      expect(popup.closest('#nested-container'), isNotNull);
+      expect(popup.closest('[inert]'), isNull);
+      final action =
+          web.document.getElementById('child-action') as web.HTMLElement;
+      action.focus();
+      expect(web.document.activeElement, action);
+      action.click();
+      expect(presses, 1);
+      expect(parent.isOpen && child.isOpen, isTrue);
+      action.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true),
+        ),
+      );
+      expect(child.isOpen, isFalse);
+      expect(parent.isOpen, isTrue);
+    },
+  );
+
+  testClient('a nested tooltip restores its enclosing hover trigger', (
+    tester,
+  ) async {
+    final outer = TooltipController<void>(
+      delay: Duration.zero,
+      closeDelay: Duration.zero,
+    );
+    final inner = TooltipController<void>(
+      delay: Duration.zero,
+      closeDelay: Duration.zero,
+    );
+    tester.pumpComponent(
+      div([
+        SdkTooltip<void>(
+          id: 'outer',
+          trigger: '',
+          message: 'Outer',
+          externalTrigger: 'outer-anchor',
+          controller: outer,
+        ),
+        SdkTooltip<void>(
+          id: 'inner',
+          trigger: '',
+          message: 'Inner',
+          externalTrigger: 'inner-anchor',
+          controller: inner,
+        ),
+        SdkPopoverTrigger<void, String>(
+          id: 'outer-anchor',
+          href: '#outer',
+          popoverId: 'outer',
+          controller: outer,
+          child: SdkPopoverTrigger<void, String>(
+            id: 'inner-anchor',
+            href: '#inner',
+            popoverId: 'inner',
+            controller: inner,
+            child: span([.text('Inner')]),
+          ),
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    final outside = web.document.getElementById('outer-anchor')!;
+    final inside = web.document.getElementById('inner-anchor')!;
+    void point(web.Element el, String type, [web.Element? related]) {
+      el.dispatchEvent(
+        web.PointerEvent(
+          type,
+          web.PointerEventInit(pointerType: 'mouse', relatedTarget: related),
+        ),
+      );
+    }
+
+    point(outside, 'pointerenter');
+    await pumpEventQueue();
+    expect(outer.isOpen, isTrue);
+    point(inside, 'pointerenter', outside);
+    await pumpEventQueue();
+    expect(outer.isOpen, isFalse);
+    expect(inner.isOpen, isTrue);
+    point(inside, 'pointerleave', outside);
+    await pumpEventQueue();
+    expect(inner.isOpen, isFalse);
+    expect(outer.isOpen, isTrue);
+  });
+
+  testClient('an open popover recovers focus when its focused content leaves', (
+    tester,
+  ) async {
+    final c = PopoverController<void, void>();
+    var show = true;
+    late void Function() remove;
+    tester.pumpComponent(
+      SdkPopover<void, void>(
+        id: 'preview',
+        label: 'Preview',
+        trigger: 'Open',
+        controller: c,
+        initialFocusSelector: '#first',
+        content: (_) => StatefulBuilder(
+          builder: (_, setState) {
+            remove = () => setState(() => show = false);
+            return div([
+              if (show)
+                button(key: const ValueKey('first'), id: 'first', [
+                  .text('First'),
+                ]),
+              button(key: const ValueKey('second'), id: 'second', [
+                .text('Second'),
+              ]),
+            ]);
+          },
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    (web.document.getElementById('preview-trigger') as web.HTMLElement).click();
+    await pumpEventQueue();
+    expect(web.document.activeElement?.id, 'first');
+    remove();
+    await pumpEventQueue();
+    expect(c.isOpen, isTrue);
+    expect(web.document.activeElement?.id, 'second');
+  });
+
   for (final resolve in [false, true]) {
     testClient(
       'popover focuses shadow controls from an element or lookup (lookup=$resolve)',

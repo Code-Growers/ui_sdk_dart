@@ -1,5 +1,11 @@
 import 'primitive.dart';
 import 'observation_choices.dart';
+import 'toolbar.dart'
+    show
+        JoinedToolbar,
+        JoinedToolbarMember,
+        joinedToolbar,
+        toolbarGroupDisabled;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
@@ -44,6 +50,28 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
   final observation = ValueObservationBinding<T?>();
 
   final nodes = <T, FocusNode>{};
+  JoinedToolbar? toolbar;
+  bool toolbarDisabled = false;
+  final joined = <T, String>{};
+  static int nextGroup = 0;
+  late final group = ++nextGroup;
+  int nextMember = 0;
+
+  void syncToolbar() {
+    final next = widget.observationComponent == 'segmented-control'
+        ? joinedToolbar(context)
+        : null;
+    for (final value in joined.keys.toList()) {
+      if (!identical(next, toolbar) ||
+          !widget.controller.items.contains(value)) {
+        toolbar?.leave(joined.remove(value)!);
+      }
+    }
+    toolbar = next;
+    toolbarDisabled =
+        next != null && (next.disabled || toolbarGroupDisabled(context));
+  }
+
   int request = 0;
   final field = GlobalKey<FormFieldState<T>>();
   bool resetting = false;
@@ -86,6 +114,9 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
 
   @override
   void dispose() {
+    for (final member in joined.values) {
+      toolbar?.leave(member);
+    }
     observation.dispose();
     widget.controller.removeListener(handleFocus);
     for (final n in nodes.values) {
@@ -133,7 +164,22 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
   Widget item(T value) {
     final c = widget.controller, node = nodes.putIfAbsent(value, FocusNode.new);
     final checked = c.value == value,
-        enabled = c.enabled(value) && !SdkFieldSet.disabledOf(context);
+        enabled =
+            c.enabled(value) &&
+            !SdkFieldSet.disabledOf(context) &&
+            !toolbarDisabled;
+    final joint = toolbar;
+    final member = joint == null
+        ? null
+        : joined.putIfAbsent(value, () => 'sdk-segment:$group:${++nextMember}');
+    final entry = member == null
+        ? null
+        : ToolbarItem.button(
+            member,
+            widget.itemLabel?.call(value) ?? value.toString(),
+            disabled: !enabled,
+          );
+    if (entry != null) joint!.join(member!, entry, node.requestFocus);
     void press() {
       node.requestFocus();
       c.press(value);
@@ -143,7 +189,7 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
     final indicator = checked || widget.keepIndicatorMounted
         ? widget.indicatorBuilder?.call(value, checked)
         : null;
-    return Semantics(
+    final control = Semantics(
       checked: checked,
       inMutuallyExclusiveGroup: true,
       enabled: enabled,
@@ -153,8 +199,11 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
       child: Focus(
         focusNode: node,
         canRequestFocus: enabled,
-        skipTraversal: value != c.tabStop,
-        onFocusChange: (_) {
+        skipTraversal: member == null
+            ? value != c.tabStop
+            : !joint!.tabStop(member),
+        onFocusChange: (focused) {
+          if (focused && member != null) joint!.didFocus(member);
           if (mounted) setState(() {});
         },
         onKeyEvent: (_, event) {
@@ -168,6 +217,28 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
             return KeyEventResult.ignored;
           }
           final rtl = Directionality.of(context) == TextDirection.rtl;
+          if (member != null) {
+            final movement = switch (key) {
+              LogicalKeyboardKey.home => 'Home',
+              LogicalKeyboardKey.end => 'End',
+              LogicalKeyboardKey.arrowUp => 'ArrowUp',
+              LogicalKeyboardKey.arrowDown => 'ArrowDown',
+              LogicalKeyboardKey.arrowLeft => 'ArrowLeft',
+              LogicalKeyboardKey.arrowRight => 'ArrowRight',
+              _ => null,
+            };
+            return movement != null &&
+                    joint!.move(
+                      member,
+                      movement,
+                      rtl: rtl,
+                      modified:
+                          HardwareKeyboard.instance.isControlPressed ||
+                          HardwareKeyboard.instance.isMetaPressed,
+                    )
+                ? KeyEventResult.handled
+                : KeyEventResult.ignored;
+          }
           final delta = {
             LogicalKeyboardKey.home: -1,
             LogicalKeyboardKey.end: 1,
@@ -201,12 +272,17 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
         ),
       ),
     );
+    return entry == null
+        ? control
+        : JoinedToolbarMember(toolbar: joint!, item: entry, child: control);
   }
 
   @override
   Widget build(BuildContext context) {
+    syncToolbar();
     final m = widget.controller;
-    final disabled = m.disabled || SdkFieldSet.disabledOf(context);
+    final disabled =
+        m.disabled || SdkFieldSet.disabledOf(context) || toolbarDisabled;
     final label = widget.label.isEmpty
         ? SdkFieldSet.legendOf(context)
         : widget.label;

@@ -22,9 +22,22 @@ T withChangeSource<T>(ChangeSource source, T Function() run) {
   }
 }
 
+bool _restoring = false;
+
+/// Preserves the caller's source when history writes through imperative setters.
+T withRestorationSource<T>(ChangeSource source, T Function() run) {
+  final wasRestoring = _restoring;
+  _restoring = true;
+  try {
+    return withChangeSource(source, run);
+  } finally {
+    _restoring = wasRestoring;
+  }
+}
+
 ChangeSource resolveChangeSource({required bool programmatic}) {
   final cause = currentChangeSource;
-  return programmatic && cause != ChangeSource.agent
+  return programmatic && !_restoring && cause != ChangeSource.agent
       ? ChangeSource.programmatic
       : cause;
 }

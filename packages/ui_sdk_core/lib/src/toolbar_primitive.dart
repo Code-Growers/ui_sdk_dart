@@ -174,6 +174,15 @@ class ToolbarApi {
   bool get disabled =>
       _context.options.disabled || controller.disabled || _context.formDisabled;
 
+  Map<String, String> Function()? _readAliases;
+  Map<String, String> _aliases = const {};
+
+  /// Maps authored parts to the joined control sharing their rendered element.
+  void bindItemAliases(Map<String, String> Function() read) {
+    _readAliases = read;
+    _scheduleSync();
+  }
+
   /// The renderer supplies the mounted parts' ids in rendered order.
   void bindItemOrder(Iterable<String> Function() read) {
     if (_context.mounted) _order = read;
@@ -211,6 +220,18 @@ class ToolbarApi {
 
   /// Ids of the buttons that other components render through [join].
   Iterable<String> get joinedIds => _joined.keys;
+
+  /// The shared focus state of a joined control.
+  ToolbarItemState joinedItem(String id) => _item(id);
+
+  /// Observes toolbar availability and the shared tab stop.
+  void Function() watchJoinedItems(void Function() listener) {
+    _context.addListener(listener);
+    return () => _context.removeListener(listener);
+  }
+
+  /// Re-reads the order after a renderer places its joined controls.
+  void refreshJoinedOrder() => _scheduleSync();
 
   /// Gives a stop to a button that another component renders, such as a
   /// toggle. Calling it again updates the button. The renderer includes the
@@ -263,12 +284,13 @@ class ToolbarApi {
 
   void _sync() {
     if (!_context.mounted) return;
-    final ordered = <String>[
+    final aliases = _aliases = _readAliases?.call() ?? const <String, String>{};
+    final ordered = <String>{
       for (final id in _order?.call() ?? const <String>[])
-        if (_items.containsKey(id)) id,
-    ];
-    final seen = ordered.toSet();
-    ordered.addAll(_items.keys.where(seen.add));
+        if (_items.containsKey(id)) aliases[id] ?? id,
+      for (final id in _items.keys)
+        if (!aliases.containsKey(id)) id,
+    };
     (_layout ??= ToolbarComposition(controller)).sync(
       [for (final id in ordered) _items[id]!.item],
       groupDisabled: {
@@ -292,6 +314,7 @@ class ToolbarApi {
   }
 
   ToolbarItemState _item(String id) {
+    id = _aliases[id] ?? id;
     final part = _items[id];
     final disabled =
         this.disabled ||
@@ -331,7 +354,7 @@ class ToolbarApi {
   void focus([String? id]) {
     if (!_context.mounted) return;
     _sync();
-    final target = id ?? _tabStop;
+    final target = id == null ? _tabStop : _aliases[id] ?? id;
     if (target != null && _items.containsKey(target)) controller.focus(target);
   }
 }

@@ -4,6 +4,42 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('Escape passes an acknowledged but held submenu to its parent', () {
+    final requests = <SubmenuCloseReason>[];
+    var veto = true;
+    final controller = SdkMenuController(
+      const [MenuEntry('sub', 'Options', kind: MenuEntryKind.submenu)],
+      initialOpen: true,
+      keepsSubmenuOpen: (_) => true,
+      onSubmenuClose: (_, change) {
+        requests.add(change.reason);
+        if (veto) change.cancel();
+      },
+    );
+    addTearDown(controller.dispose);
+    controller.enter('sub');
+    expect(controller.escape(), isFalse);
+    expect(controller.escape(), isFalse);
+    expect(controller.path, ['sub']);
+    veto = false;
+    expect(controller.escape(), isTrue);
+    expect(controller.path, ['sub']);
+    expect(controller.escape(), isTrue);
+    expect(controller.open, isFalse);
+    expect(requests, [
+      SubmenuCloseReason.escape,
+      SubmenuCloseReason.escape,
+      SubmenuCloseReason.escape,
+      SubmenuCloseReason.parentClose,
+    ]);
+
+    controller.setOpen(true);
+    controller.enter('sub');
+    expect(controller.escape(), isTrue);
+    expect(controller.syncSubmenuClosed('sub'), isTrue);
+    expect(controller.open, isTrue);
+    expect(controller.path, isEmpty);
+  });
   test('an item and its menu action share the initiating source', () async {
     final selections = <ActionSelection<MenuReason>>[];
     final actions = <ActionDetails>[];

@@ -1,3 +1,5 @@
+import 'dialog_layer.dart';
+
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
@@ -6,6 +8,10 @@ class FocusableDescendants {
   FocusableDescendants(this.onChange);
   final void Function() onChange;
   bool get hasTabStop => _child != null;
+
+  /// A modal blocks the descendants and the viewport's own implicit tab stop.
+  bool get blockedByModal => _blockedByModal;
+  bool _blockedByModal = false;
 
   web.MutationObserver? _observer;
   web.HTMLElement? _child;
@@ -17,7 +23,9 @@ class FocusableDescendants {
     final inert = node.closest('[inert]');
     return node.tabIndex >= 0 &&
         !node.matches(':disabled') &&
-        (inert == root || !root.contains(inert));
+        (inert == root ||
+            !root.contains(inert) ||
+            inert != null && DialogLayer.ownsInert(inert));
   }
 
   web.HTMLElement? findFocusable(web.Element subtree, web.HTMLElement root) {
@@ -40,8 +48,12 @@ class FocusableDescendants {
   }
 
   void updateFocusable(web.HTMLElement? next) {
-    final changed = (next == null) != (_child == null);
+    final inert = next?.closest('[inert]');
+    final blocked = inert != null && DialogLayer.ownsInert(inert);
+    final changed =
+        (next == null) != (_child == null) || blocked != _blockedByModal;
     _child = next;
+    _blockedByModal = blocked;
     if (changed) onChange();
   }
 
@@ -57,6 +69,8 @@ class FocusableDescendants {
                   !child.matches(focusables) ||
                   !takesFocus(child, root)) {
                 updateFocusable(findFocusable(root, root));
+              } else {
+                updateFocusable(child);
               }
               return;
             }
@@ -108,5 +122,6 @@ class FocusableDescendants {
     _observer?.disconnect();
     _observer = null;
     _child = null;
+    _blockedByModal = false;
   }
 }

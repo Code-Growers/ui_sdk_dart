@@ -23,6 +23,117 @@ external JSObject _defineEventProperty(
 );
 
 void main() {
+  testClient('a reduced-motion scroll drawer fades and settles between snaps', (
+    tester,
+  ) async {
+    final window = web.window as JSObject;
+    final match = window['matchMedia']! as JSFunction;
+    window['matchMedia'] =
+        ((JSString query) => query.toDart == '(prefers-reduced-motion: reduce)'
+                ? {'matches': true}.jsify()
+                : match.callAsFunction(window, query))
+            .toJS;
+    addTearDown(() => window['matchMedia'] = match);
+    const low = DrawerSnap.pixels(120), high = DrawerSnap.pixels(280);
+    final controller = DrawerController<void, void>(points: [low, high]);
+    final completed = <bool>[];
+    tester.pumpComponent(
+      SdkDrawer<void, void>(
+        id: 'reduced-drawer',
+        title: 'Preview',
+        driver: DrawerDriver.scrollSnap,
+        controller: controller,
+        onOpenChangeComplete: completed.add,
+        content: (_) => div([]),
+      ),
+    );
+    await pumpEventQueue();
+    controller.open();
+    await pumpEventQueue();
+    final panel = web.document.getElementById('reduced-drawer')!;
+    final viewport =
+        panel.querySelector('[data-slot=drawer-viewport]') as web.HTMLElement;
+    expect(panel.getAnimations().toDart, isNotEmpty);
+    expect(viewport.scrollTop, closeTo(120, 1));
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    expect(completed, [true]);
+    controller.setSnap(high);
+    await pumpEventQueue();
+    expect(viewport.scrollTop, lessThan(280));
+    await Future<void>.delayed(const Duration(milliseconds: 260));
+    expect(viewport.scrollTop, closeTo(280, 1));
+    controller.close();
+    await pumpEventQueue();
+    expect(panel.getAnimations().toDart, isNotEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    expect(completed, [true, false]);
+  });
+
+  testClient('a dialog retains focus when an editor becomes disabled', (
+    tester,
+  ) async {
+    final controller = DialogController<void, void>();
+    tester.pumpComponent(
+      SdkDialog<void, void>(
+        id: 'editor-recovery',
+        title: 'Editors',
+        controller: controller,
+        initialFocusSelector: '#first-editor',
+        content: (_) =>
+            div([input(id: 'first-editor'), input(id: 'second-editor')]),
+      ),
+    );
+    controller.open();
+    await pumpEventQueue();
+    final focused = web.document.activeElement as web.HTMLInputElement;
+    expect(focused.id, 'first-editor');
+    focused.disabled = true;
+    await pumpEventQueue();
+    expect(web.document.activeElement?.id, 'second-editor');
+    expect(controller.isOpen, isTrue);
+  });
+
+  testClient('a dialog viewport scrolls tall content over the page', (
+    tester,
+  ) async {
+    final c = DialogController<void, void>();
+    tester.pumpComponent(
+      SdkDialog<void, void>(
+        id: 'preview-viewport',
+        title: 'Preview',
+        controller: c,
+        scrollViewport: true,
+        focusPanelOnOpen: true,
+        content: (_) =>
+            div(id: 'long-content', attributes: {'style': 'height:200vh'}, []),
+      ),
+    );
+    await pumpEventQueue();
+    c.open();
+    await pumpEventQueue();
+    final viewport = web.document.getElementById(
+      'preview-viewport',
+    ) as web.HTMLDialogElement;
+    expect(viewport.getAttribute('data-slot'), 'dialog-viewport');
+    expect(viewport.querySelector('[data-viewport] #long-content'), isNotNull);
+    expect(viewport.scrollHeight, greaterThan(viewport.clientHeight));
+    viewport.scrollTop = 100;
+    expect(viewport.scrollTop, 100);
+    final content = web.document.getElementById('long-content')!;
+    void press(web.Element element) {
+      for (final type in ['pointerdown', 'click']) {
+        element.dispatchEvent(
+          web.MouseEvent(type, web.MouseEventInit(bubbles: true)),
+        );
+      }
+    }
+
+    press(content);
+    expect(c.isOpen, isTrue);
+    press(viewport);
+    expect(c.isOpen, isFalse);
+  });
+
   testClient(
     'pointer drawer handle applies mouse and touch travel only beyond the configured slop',
     (tester) async {
@@ -1528,6 +1639,13 @@ void main() {
           expect(c.isOpen, isTrue);
           expect(c.snap, low);
           expect(host.scrollTop, 100);
+          scroll(2);
+          host.dispatchEvent(web.Event('scrollend'));
+          expect(c.isOpen, isTrue);
+          expect(host.scrollTop, 100);
+          host.dispatchEvent(
+            web.WheelEvent('wheel', web.WheelEventInit(deltaY: -10)),
+          );
           scroll(2);
           host.dispatchEvent(web.Event('scrollend'));
           expect(c.isOpen, isFalse);

@@ -302,6 +302,14 @@ T? focusAfterClose<T>(List<T> toasts, T closing, T? fallback) {
   return rest[index.clamp(0, rest.length - 1)];
 }
 
+/// The countdown of a timed toast. [fraction] is the portion still remaining.
+typedef ToastProgressState = ({
+  Duration duration,
+  Duration remaining,
+  double fraction,
+  bool paused,
+});
+
 class ToastRegionController with ControllerNotifications {
   ToastRegionController(
     this.toaster, {
@@ -323,6 +331,30 @@ class ToastRegionController with ControllerNotifications {
   List<ToastRegionItem> _items = const [];
   List<ToastRegionItem> get items => _items;
   Timer? _announcementTimer;
+
+  /// A persistent toast has no countdown. Exiting toasts keep their last sample.
+  ToastProgressState? progress(String id) {
+    final row = _items.where((item) => item.toast.id == id).firstOrNull;
+    final duration = row?.toast.duration;
+    if (row == null || duration == null) return null;
+    final timer = _timers[id];
+    final start = timer?.started;
+    var remaining = timer?.remaining ?? duration;
+    if (start != null) remaining -= _now() - start;
+    if (remaining.isNegative) remaining = Duration.zero;
+    return (
+      duration: duration,
+      remaining: remaining,
+      fraction: duration <= Duration.zero
+          ? 0
+          : (remaining.inMicroseconds / duration.inMicroseconds).clamp(
+              0.0,
+              1.0,
+            ),
+      paused: row.leaving || start == null,
+    );
+  }
+
   bool _announcePending = false;
   bool get announcePending => _announcePending;
   void _refreshItems() {
@@ -339,6 +371,7 @@ class ToastRegionController with ControllerNotifications {
   void finishExit(ToastEntry entry) {
     if (!_items.any((r) => r.leaving && identical(r.toast, entry))) return;
     _items = List.unmodifiable(_items.where((r) => !identical(r.toast, entry)));
+    if (toaster.entry(entry.id) == null) _timers.remove(entry.id);
     notifyListeners();
   }
 
@@ -424,7 +457,9 @@ class ToastRegionController with ControllerNotifications {
     _pendingStatus();
     final now = _now(), ids = visible.map((t) => t.id).toSet();
     _timers.removeWhere((id, timer) {
-      final toast = toaster.entry(id);
+      final toast =
+          toaster.entry(id) ??
+          _items.where((row) => row.toast.id == id).firstOrNull?.toast;
       if (toast == null ||
           toast.duration == null ||
           toast.version != timer.version) {
@@ -455,6 +490,7 @@ class ToastRegionController with ControllerNotifications {
       timer.timer = Timer(timer.remaining, () {
         timer.started = null;
         timer.timer = null;
+        timer.remaining = Duration.zero;
         if (!toaster.dismiss(t.id, reason: ToastDismissReason.timeout) &&
             identical(_timers[t.id], timer)) {
           timer.remaining = duration;

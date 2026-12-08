@@ -26,3 +26,11 @@ bool isDeferredListInput(web.Event event) =>
       (event as web.InputEvent).data ?? '',
       android: web.window.navigator.userAgent.contains('Android'),
     );
+
+/// Whether a wheel event scrolls the given axis, including Shift+wheel.
+bool wheelOnAxis(web.WheelEvent event, {required bool vertical}) {
+  final shifted = event.shiftKey && event.deltaX == 0;
+  return vertical
+      ? !shifted && event.deltaY != 0
+      : (shifted ? event.deltaY : event.deltaX) != 0;
+}

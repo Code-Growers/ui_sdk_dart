@@ -24,6 +24,17 @@ class PopupOpenSignal {
     }
   }
 
+  /// Listens while a caller is waiting to start an opening.
+  void Function() onCancel(void Function() listener) {
+    if (_cancelled) {
+      listener();
+      return () {};
+    }
+    final key = Object();
+    _requests[key] = Zone.current.bindCallbackGuarded(listener);
+    return () => _requests.remove(key);
+  }
+
   void _watch<T>(Completer<T> session, void Function() requestClose) {
     if (_cancelled || session.isCompleted || _requests.containsKey(session)) {
       return;

@@ -3,6 +3,42 @@ import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
   test(
+    'an agent chooses numeric items by label and warns on exact keys',
+    () async {
+      final radio = RadioController<int>([2, 9]);
+      final registry = ObservationRegistry();
+      final binding = ValueObservationBinding<int?>();
+      addTearDown(binding.dispose);
+      radio.bindObservation(
+        binding,
+        registry,
+        component: 'radio',
+        label: 'Numbered choices',
+        locked: () => false,
+        choices: () => const [
+          MapEntry(2, AgentItem('2', 'Two')),
+          MapEntry(9, AgentItem('9', '2')),
+        ],
+      );
+      final named = await registry.act([
+        AgentStep('Numbered choices', 'setValue', ['Two']),
+      ]);
+      expect(named.status, AgentStatus.completed);
+      expect(radio.value, 2);
+      radio.setValue(9);
+      final numeric = await registry.act([
+        AgentStep('Numbered choices', 'setValue', [2]),
+      ]);
+      expect(numeric.status, AgentStatus.completed);
+      expect(radio.value, 2);
+      expect(
+        numeric.steps.single.warning,
+        contains('label of the item with value 9'),
+      );
+    },
+  );
+
+  test(
     'a unique label resolves the original object even when serialized keys collide',
     () async {
       final first = Object(), second = Object();

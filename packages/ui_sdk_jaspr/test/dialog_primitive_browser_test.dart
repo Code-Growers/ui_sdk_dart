@@ -64,6 +64,42 @@ Component _dialog(DialogParts parts, {required bool describe}) {
 }
 
 void main() {
+  testClient('a placed viewport keeps its closed content mounted', (
+    tester,
+  ) async {
+    final controller = SdkDialogController();
+    tester.pumpComponent(
+      SdkPrimitive(
+        definition: dialogPrimitive,
+        options: SdkDialogOptions(
+          id: 'retained-viewport',
+          controller: controller,
+        ),
+        builder: (_) => const SdkDialogPart(
+          label: 'Preview',
+          viewport: DialogViewportProps(placed: true, keepMounted: true),
+          viewportAttributes: {'data-preview': ''},
+          children: [Component.element(tag: 'input', id: 'retained-field')],
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    final viewport = web.document.getElementById('retained-viewport')!;
+    final field =
+        web.document.getElementById('retained-field') as web.HTMLInputElement;
+    expect(viewport.hasAttribute('data-preview'), isTrue);
+    expect(viewport.hasAttribute('hidden'), isTrue);
+    field.value = 'Draft';
+    controller.open();
+    await pumpEventQueue();
+    expect(viewport.hasAttribute('hidden'), isFalse);
+    controller.close();
+    await pumpEventQueue();
+    expect(viewport.hasAttribute('hidden'), isTrue);
+    expect(web.document.getElementById('retained-field'), same(field));
+    expect(field.value, 'Draft');
+  });
+
   testClient(
     'an authored dialog opens, labels, traps, dismisses and returns focus',
     (tester) async {

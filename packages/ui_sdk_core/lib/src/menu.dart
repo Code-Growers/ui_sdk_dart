@@ -66,9 +66,8 @@ class MenuRadioGroup extends MenuEntry {
   bool get _controlled => controlled || value != null;
 }
 
-/// Why an open submenu would close: a sibling of its trigger was highlighted
-/// or opened, or its parent menu is closing.
-enum SubmenuCloseReason { submenuSwitch, parentClose }
+/// Why an open submenu would close.
+enum SubmenuCloseReason { submenuSwitch, parentClose, escape }
 
 enum MenuReason {
   trigger,
@@ -122,6 +121,7 @@ class SdkMenuController with ControllerNotifications {
     this.onRadioChange,
     this.hoverDelay = const Duration(milliseconds: 100),
     this.onSubmenuClose,
+    this.keepsSubmenuOpen,
   }) : _itemShortcuts = itemShortcuts,
        _controlled = controlledOpen != null,
        _open = controlledOpen ?? initialOpen {
@@ -198,7 +198,7 @@ class SdkMenuController with ControllerNotifications {
         level,
       ).where((item) => item.id == _path[depth]).firstOrNull;
       if (page == null || page.disabled || page.kind != MenuEntryKind.submenu) {
-        _path.removeRange(depth, _path.length);
+        _removeSubmenus(depth);
         break;
       }
       level = page.children;
@@ -468,14 +468,21 @@ class SdkMenuController with ControllerNotifications {
   final void Function(String submenu, ValueChange<bool, SubmenuCloseReason>)?
   onSubmenuClose;
 
+  /// Reads a controlled submenu's open value after a close request. Return
+  /// true while the owner holds it open, and call [syncSubmenuClosed] when the
+  /// owner applies the close.
+  final bool Function(String submenu)? keepsSubmenuOpen;
+
+  final _escapeAsked = <String>{};
+
   // Whether the submenus from [depth] down let themselves close, deepest
   // first.
   bool _submenusClose(int depth, SubmenuCloseReason reason) {
     final ask = onSubmenuClose;
     if (ask == null) return true;
-    for (var i = _path.length - 1; i >= depth; i--) {
+    for (final submenu in _path.skip(depth).toList().reversed) {
       final change = ValueChange(false, reason);
-      ask(_path[i], change);
+      ask(submenu, change);
       if (change.cancelled) return false;
     }
     return true;
@@ -557,7 +564,7 @@ class SdkMenuController with ControllerNotifications {
     if (depth == _path.length) return true;
     if (!_submenusClose(depth, SubmenuCloseReason.submenuSwitch)) return false;
     _timer?.cancel();
-    _path.removeRange(depth, _path.length);
+    _removeSubmenus(depth);
     _typeahead.reset();
     _active = id;
     notifyListeners();
@@ -768,6 +775,7 @@ class SdkMenuController with ControllerNotifications {
     _open = value;
     if (!value) _triggerRevision++;
     _path.clear();
+    _escapeAsked.clear();
     _typeahead.reset();
     _active = null;
     if (value) _requestFocus(focus);
@@ -839,6 +847,7 @@ class SdkMenuController with ControllerNotifications {
     final e = _enabled.where((e) => e.id == id).firstOrNull;
     if (!open || e?.kind != MenuEntryKind.submenu) return false;
     _timer?.cancel();
+    _escapeAsked.remove(id);
     _path.add(id);
     _typeahead.reset();
     _active = _focusable.firstOrNull?.id;
@@ -846,14 +855,45 @@ class SdkMenuController with ControllerNotifications {
     return true;
   }
 
-  bool back() {
-    if (_path.isEmpty) return false;
+  /// Gives the deepest submenu the first Escape. A controlled submenu that
+  /// accepted a close and stayed open passes the next Escape to its parent.
+  bool escape() {
+    for (final submenu in _path.toList().reversed) {
+      if (_escapeAsked.contains(submenu)) continue;
+      final change = ValueChange(false, SubmenuCloseReason.escape);
+      onSubmenuClose?.call(submenu, change);
+      if (change.cancelled) return false;
+      if (_path.contains(submenu)) {
+        if (keepsSubmenuOpen?.call(submenu) == true) {
+          _escapeAsked.add(submenu);
+        } else {
+          syncSubmenuClosed(submenu);
+        }
+      }
+      return true;
+    }
+    return setOpen(false, reason: MenuReason.escape);
+  }
+
+  /// Applies a controlled submenu close without issuing another request.
+  bool syncSubmenuClosed(String submenu) {
+    final depth = _path.indexOf(submenu);
+    if (depth < 0) return false;
     _timer?.cancel();
-    _active = _path.removeLast();
+    _removeSubmenus(depth);
+    _active = submenu;
     _typeahead.reset();
     notifyListeners();
     return true;
   }
+
+  void _removeSubmenus(int depth) {
+    if (depth >= _path.length) return;
+    _escapeAsked.removeAll(_path.skip(depth));
+    _path.removeRange(depth, _path.length);
+  }
+
+  bool back() => _path.isNotEmpty && syncSubmenuClosed(_path.last);
 
   void bindObservation(
     ValueObservationBinding<bool> binding,

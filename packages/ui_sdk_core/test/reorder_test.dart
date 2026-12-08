@@ -39,7 +39,7 @@ void main() {
   );
 
   test(
-    'controlled drops retain the draft until acknowledgment, veto or next task',
+    'controlled drops retain the preview until acknowledgment, veto or timeout',
     () async {
       var veto = false;
       late ReorderController c;
@@ -64,6 +64,9 @@ void main() {
       c.moveTo(1);
       c.drop();
       await Future<void>.delayed(Duration.zero);
+      expect(c.draft, isNull);
+      expect(c.order, ['a', 'b']);
+      await Future<void>.delayed(const Duration(seconds: 1));
       expect(c.order, ['b', 'a']);
       veto = true;
       c.grab('b');
@@ -73,6 +76,48 @@ void main() {
       expect(c.order, ['b', 'a']);
     },
   );
+
+  test('a second drop starts from the preview while the first saves', () {
+    final writes = <List<String>>[];
+    final previews = <List<String>>[];
+    late ReorderController c;
+    c = ReorderController(
+      initial: ['a', 'b', 'c'],
+      controlled: true,
+      onChange: (change) => writes.add(change.value),
+      step: (commit) {
+        commit();
+        previews.add(c.order);
+      },
+    );
+    addTearDown(c.dispose);
+
+    c.grab('a');
+    c.moveTo(2);
+    expect(c.drop(), true);
+    expect(c.draft, isNull);
+    c.grab('b');
+    c.moveTo(1);
+    expect(c.drop(), true);
+    expect(c.order, ['c', 'b', 'a']);
+
+    expect(writes, [
+      ['b', 'c', 'a'],
+      ['c', 'b', 'a'],
+    ]);
+    c.syncOrder(writes.first);
+    expect(c.order, writes.last);
+    c.syncOrder(writes.last);
+    expect(c.value, writes.last);
+    expect(previews, [
+      ['a', 'b', 'c'],
+      ['b', 'c', 'a'],
+      ['b', 'c', 'a'],
+      ['b', 'c', 'a'],
+      ['c', 'b', 'a'],
+      ['c', 'b', 'a'],
+    ]);
+  });
 
   test('owner changes rebase a held block in the new source order', () {
     final c = ReorderController(

@@ -36,6 +36,16 @@ class PanelBinding {
 /// lets page search reveal its content. Call the returned function on unmount.
 void Function() bindPanel(web.HTMLElement element, PanelBinding panel) {
   final view = element.ownerDocument?.defaultView ?? web.window;
+  bool openedHidden = false;
+  void restoreHidden() {
+    if (openedHidden &&
+        !panel.isOpen() &&
+        !panel.isExiting() &&
+        !element.hasAttribute('hidden')) {
+      element.setAttribute('hidden', panel.isFindable() ? 'until-found' : '');
+    }
+  }
+
   final findable = bindFindable(
     element,
     shown: () => panel.isOpen() || panel.isExiting(),
@@ -56,6 +66,7 @@ void Function() bindPanel(web.HTMLElement element, PanelBinding panel) {
       panel.size(element, height, width ?? height);
 
   void open() {
+    openedHidden = false;
     final how = panel.opening();
     switch (how) {
       case PanelOpening.mount:
@@ -69,6 +80,7 @@ void Function() bindPanel(web.HTMLElement element, PanelBinding panel) {
         size('auto');
         panel.settled(true);
       case PanelOpening.animate:
+        openedHidden = element.hasAttribute('hidden');
         element.removeAttribute('hidden');
         element.removeAttribute('data-closed');
         element.setAttribute('data-open', '');
@@ -76,7 +88,7 @@ void Function() bindPanel(web.HTMLElement element, PanelBinding panel) {
           stop = null;
           size('auto');
           panel.settled(true);
-        });
+        }, openedHidden);
         size('${element.scrollHeight}px', '${element.scrollWidth}px');
     }
   }
@@ -90,6 +102,7 @@ void Function() bindPanel(web.HTMLElement element, PanelBinding panel) {
     if (revision != current) return;
     if (!panel.isExiting()) {
       size('0px');
+      restoreHidden();
       panel.settled(false);
       return;
     }
@@ -105,6 +118,7 @@ void Function() bindPanel(web.HTMLElement element, PanelBinding panel) {
         completed = true;
         size('0px');
         panel.exited();
+        restoreHidden();
         panel.settled(false);
       });
       // A synchronous completion can reopen or unbind the panel.

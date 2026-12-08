@@ -15,6 +15,46 @@ import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient(
+    'a select keeps focus in the list when its option becomes disabled',
+    (tester) async {
+      final control = SelectController(const [
+        SelectOption('a', 'Almond'),
+        SelectOption('b', 'Brazil'),
+      ]);
+      tester.pumpComponent(
+        SdkSelect(
+          id: 'keep-select-focus',
+          label: 'Nuts',
+          placeholder: 'Choose',
+          virtualFocus: false,
+          controller: control,
+        ),
+      );
+      await pumpEventQueue();
+      final trigger = web.document.getElementById('keep-select-focus-trigger')!;
+      trigger.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: 'ArrowDown',
+            bubbles: true,
+            cancelable: true,
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      final list = web.document.getElementById('keep-select-focus-list')!;
+      final active = web.document.activeElement!;
+      expect(active.getAttribute('role'), 'option');
+      active.setAttribute('aria-disabled', 'true');
+      await pumpEventQueue();
+      expect(list.contains(web.document.activeElement), isTrue);
+      expect(web.document.activeElement, isNot(active));
+      expect(control.isOpen, isTrue);
+    },
+  );
+
   for (final combo in [false, true]) {
     testClient(
       'filtered select-all rows expose mixed state and submit covered values (combobox=$combo)',

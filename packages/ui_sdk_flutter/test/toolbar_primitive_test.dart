@@ -215,7 +215,11 @@ void main() {
                         SdkPrimitivePart(
                           slot: 'group',
                           properties: const {'disabled': true},
-                          builder: (_) => toggle('wrap'),
+                          builder: (_) => SdkPrimitivePart(
+                            slot: 'button',
+                            properties: const {'id': 'wrap-slot'},
+                            builder: (_) => toggle('wrap'),
+                          ),
                         ),
                         const _Item('button', 'more'),
                       ],

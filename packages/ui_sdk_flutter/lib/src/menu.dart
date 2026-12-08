@@ -535,7 +535,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     } else if (k == LogicalKeyboardKey.home || k == LogicalKeyboardKey.end) {
       c.edge(k == LogicalKeyboardKey.end);
     } else if (k == LogicalKeyboardKey.escape) {
-      if (!c.back()) c.setOpen(false, reason: MenuReason.escape);
+      c.escape();
     } else if (k ==
         (rtl ? LogicalKeyboardKey.arrowLeft : LogicalKeyboardKey.arrowRight)) {
       if (!c.enter(c.active ?? '')) return KeyEventResult.ignored;

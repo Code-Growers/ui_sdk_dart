@@ -61,6 +61,7 @@ typedef ToastState = ({
   int index,
   bool leaving,
   bool pending,
+  bool paused,
   Object? error,
   void Function() finishExit,
   bool Function(ToastDismissReason reason) dismiss,
@@ -86,6 +87,7 @@ typedef ToastRegionParts = ({
   PrimitiveSlot<String, ToastState> root,
   PrimitiveSlot<String, ToastTextState> title,
   PrimitiveSlot<String, ToastTextState> description,
+  PrimitiveSlot<String, ToastProgressState?> progress,
   PrimitiveSlot<String, ToastActionState> action,
   PrimitiveSlot<String, ToastActionState> close,
 });
@@ -180,6 +182,7 @@ class ToastRegionApi {
       index: item?.index ?? 0,
       leaving: item?.leaving ?? false,
       pending: toaster.pending(id),
+      paused: item?.leaving != true && region.progress(id)?.paused == true,
       error: toaster.error(id),
       finishExit: () => region.finishExit(toast),
       dismiss: (reason) =>
@@ -273,6 +276,9 @@ final toastRegionPrimitive =
         ),
         description: PrimitiveSlot<String, ToastTextState>(
           (id) => (id: '$id-description', text: api._entry(id)?.description),
+        ),
+        progress: PrimitiveSlot<String, ToastProgressState?>(
+          (id) => api.region.progress(id),
         ),
         action: PrimitiveSlot<String, ToastActionState>(
           (id) => api._action(id, cancel: false),

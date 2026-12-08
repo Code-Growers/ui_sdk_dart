@@ -886,8 +886,13 @@ class TriggerMenuController with ControllerNotifications {
 
   bool insert(TokenInputSegment content) {
     if (_disposed) return false;
-    final m = match, at = editorSelection?.end;
-    if (at == null) return false;
+    var at = editorSelection?.end;
+    if (at == null) {
+      editorAdapter?.focus?.call();
+      at = editorSelection?.end;
+    }
+    if (at == null || _disposed) return false;
+    final m = match;
     final inserted = _write(
       m?.start ?? at,
       at,
@@ -922,7 +927,9 @@ class TriggerMenuController with ControllerNotifications {
           _disposed ||
           editorAdapter?.isReadOnly?.call() == true ||
           editorLocked?.call() == true,
+      items: agentChoices,
       extraActions: () => {
+        if (open) 'choose': chooseFromAgent,
         'insert': (args) {
           if (args.length != 1) return false;
           final value = args.single;
@@ -960,6 +967,23 @@ class TriggerMenuController with ControllerNotifications {
       enabled[loop ? i % enabled.length : i.clamp(0, enabled.length - 1)].value,
     );
     notifyListeners();
+  }
+
+  /// The items an agent may choose in the open menu.
+  Iterable<AgentItem> agentChoices() sync* {
+    if (!open) return;
+    for (final item in items) {
+      yield AgentItem(item.value, item.label, disabled: item.disabled);
+    }
+  }
+
+  /// Resolves an agent's item by value or by its unambiguous label.
+  bool chooseFromAgent(List<Object?> args) {
+    if (args case [final String target] when open) {
+      final item = AgentItem.resolve(agentChoices(), target);
+      return item != null && !item.disabled && choose(item.value);
+    }
+    return false;
   }
 
   bool choose([String? key]) => accept(key: key);

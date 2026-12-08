@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const revision = '5afb3628d100420b117820a93b904d4a0212ab7f';
+const revision = 'c0159a7b85296523d00d1b33225af871ec8062c1';
 if (!process.argv[2]) throw new Error('Pass the path to the upstream checkout.');
 const root = resolve(process.argv[2]);
 const head = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], {encoding: 'utf8'}).trim();
@@ -16,6 +16,7 @@ const {exports: entries} = JSON.parse(readFileSync(resolve(directory, 'package.j
 // primitive its name starts with.
 const features = Object.entries(await import(pathToFileURL(resolve(directory, entries['./renderer'])).href))
   .filter(([, value]) => value?.slots);
+const featureOwners = {toastProgress: 'toastRegion'};
 const claimed = new Set();
 const schemas = new Map();
 const rows = [];
@@ -28,7 +29,9 @@ for (const [entry, source] of Object.entries(entries)) {
       helpers.push([entry.slice(2),name]);
       continue;
     }
-    const own = features.filter(([feature]) => feature.startsWith(name) && /^[A-Z]/.test(feature.slice(name.length)));
+    const own = features.filter(([feature]) => feature in featureOwners
+      ? featureOwners[feature] === name
+      : feature.startsWith(name) && /^[A-Z]/.test(feature.slice(name.length)));
     for (const [feature] of own) {
       if (claimed.has(feature)) throw Error(feature + ' matches more than one primitive');
       claimed.add(feature);

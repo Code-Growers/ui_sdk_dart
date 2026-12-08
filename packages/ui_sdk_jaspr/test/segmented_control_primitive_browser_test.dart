@@ -59,6 +59,71 @@ class _Segment extends StatelessComponent {
 }
 
 void main() {
+  testClient('typed segments share focus order with authored toolbar buttons', (
+    tester,
+  ) async {
+    tester.pumpComponent(
+      SdkPrimitive(
+        definition: toolbarPrimitive,
+        options: const SdkToolbarOptions.declarative(),
+        builder: (toolbar) {
+          Component item(String id) => SdkPrimitivePart(
+            slot: 'button',
+            properties: {'id': id},
+            builder: (_) {
+              final view = toolbar.parts.button.resolve(id);
+              return button(
+                id: id,
+                attributes: {'tabindex': view.tabStop ? '0' : '-1'},
+                events: {
+                  'focus': (_) => view.didFocus(),
+                  'keydown': (event) {
+                    if (view.navigate((event as web.KeyboardEvent).key)) {
+                      event.preventDefault();
+                    }
+                  },
+                },
+                [.text(id)],
+              );
+            },
+          );
+          return div([
+            item('before'),
+            SdkPrimitive(
+              definition: segmentedControlPrimitive,
+              options: SdkSegmentedControlOptions.declarative(
+                defaultValue: 'list',
+                toolbar: toolbar.api,
+              ),
+              builder: (_) => div(const [_Segment('list'), _Segment('grid')]),
+            ),
+            item('after'),
+          ]);
+        },
+      ),
+    );
+    await pumpEventQueue();
+    (web.document.getElementById('before') as web.HTMLElement).focus();
+    for (final id in ['list', 'grid', 'after']) {
+      web.document.activeElement!.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: 'ArrowRight',
+            bubbles: true,
+            cancelable: true,
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(web.document.activeElement?.id, id);
+    }
+    expect(
+      web.document.getElementById('list')?.getAttribute('aria-checked'),
+      'true',
+    );
+  });
+
   testClient(
     'authored segments rove, submit, reset and follow their fieldset',
     (tester) async {

@@ -10,7 +10,10 @@ void main() {
     test(
       'clears now when the value already changed, like an uncontrolled store',
       () {
-        final draft = DraftMove<List<String>>()..current = ['b', 'a'];
+        final draft = DraftMove<String, String>(
+          (draft) => draft,
+          (a, b) => a == b,
+        )..current = 'ba';
         expect(
           draft.drop(
             changed: true,
@@ -27,7 +30,10 @@ void main() {
 
     test('keeps the draft until a controlled value arrives', () {
       fakeAsync((time) {
-        final draft = DraftMove<List<String>>()..current = ['b', 'a'];
+        final draft = DraftMove<String, String>(
+          (draft) => draft,
+          (a, b) => a == b,
+        )..current = 'ba';
         draft.drop(
           changed: true,
           controlled: true,
@@ -35,20 +41,24 @@ void main() {
           cancel: () {},
           refresh: () {},
         );
-        expect(draft.current, ['b', 'a']);
-        // The owner passes the new value back.
-        draft.clear();
+        expect(draft.current, isNull);
+        expect(draft.shown('ab'), 'ba');
+        draft.ownerUpdated('ba', () {});
+        expect(draft.shown('ab'), 'ab');
         expect(draft.current, isNull);
         time.flushTimers();
       });
     });
 
     test(
-      'clears a task later when the parent keeps the old value, and only once',
+      'clears a second later when the parent keeps the old value, and only once',
       () {
         fakeAsync((time) {
           var refreshes = 0;
-          final draft = DraftMove<List<String>>()..current = ['b', 'a'];
+          final draft = DraftMove<String, String>(
+            (draft) => draft,
+            (a, b) => a == b,
+          )..current = 'ba';
           draft.drop(
             changed: true,
             controlled: true,
@@ -58,7 +68,11 @@ void main() {
           );
           expect(refreshes, 0);
           time.elapse(Duration.zero);
-          expect((refreshes, draft.current), (1, null));
+          expect(refreshes, 0);
+          expect(draft.shown('ab'), 'ba');
+          time.elapse(const Duration(seconds: 1));
+          expect(refreshes, 1);
+          expect(draft.shown('ab'), 'ab');
           time.elapse(const Duration(seconds: 1));
           expect(refreshes, 1);
         });

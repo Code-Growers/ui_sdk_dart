@@ -5,6 +5,7 @@ import 'observation.dart';
 import 'primitive.dart';
 import 'primitive_schema.dart';
 import 'radio.dart';
+import 'toolbar.dart';
 
 class SdkRadioGroupOptions {
   /// Renders [controller]'s selection, availability and looping. Its items
@@ -69,6 +70,7 @@ typedef RadioState = ({
   bool required,
   bool Function([Object? event]) press,
   bool Function(String key, {bool rtl}) navigate,
+  void Function() didFocus,
 });
 typedef RadioInputState = ({
   bool checked,
@@ -131,14 +133,18 @@ class RadioGroupApi {
     }
 
     bind(_context.options);
+    _syncToolbar();
+    _context.addListener(_syncToolbar);
     _context.onOptions(bind);
     _context.onDispose(() {
+      _context.removeListener(_syncToolbar);
       detach?.call();
       _items.clear();
       _order = null;
       _focus = null;
       _pressed = null;
       _label = null;
+      _leaveToolbar();
     });
   }
 
@@ -155,10 +161,61 @@ class RadioGroupApi {
   void Function(String value)? _focus;
   void Function(String value)? _pressed;
   String? Function(String value)? _label;
+  final _toolbarIds = <String, String>{};
+  ToolbarApi? _toolbar;
+  void Function()? _detachToolbar;
+  static var _toolbarSerial = 0;
+
+  String? toolbarItemId(String value) => _toolbarIds[value];
+  ToolbarApi? get toolbar => _toolbar;
+
+  void _leaveToolbar() {
+    _detachToolbar?.call();
+    _detachToolbar = null;
+    for (final id in _toolbarIds.values) {
+      _toolbar?.leave(id);
+    }
+    _toolbarIds.clear();
+    _toolbar = null;
+  }
+
+  void _syncToolbar() {
+    final options = _context.options;
+    final next = options is SdkSegmentedControlOptions ? options.toolbar : null;
+    if (!identical(next, _toolbar)) {
+      _leaveToolbar();
+      _toolbar = next;
+      _detachToolbar = next?.watchJoinedItems(_context.notifyListeners);
+    }
+    if (next == null) return;
+    for (final value in _toolbarIds.keys.toList()) {
+      if (!_items.containsKey(value)) next.leave(_toolbarIds.remove(value)!);
+    }
+    for (final value in _items.keys) {
+      final id = _toolbarIds.putIfAbsent(
+        value,
+        () => 'segmented-control-${_toolbarSerial++}',
+      );
+      next.join(
+        id,
+        focus: () => _focus?.call(value),
+        disabled: !isEnabled(value),
+        focusableWhenDisabled: false,
+      );
+    }
+  }
+
+  ToolbarItemState? _toolbarItem(String value) {
+    final id = _toolbarIds[value];
+    return id == null ? null : _toolbar?.joinedItem(id);
+  }
 
   String? get value => controller.value;
   bool get disabled =>
-      _context.options.disabled || controller.disabled || _context.formDisabled;
+      _context.options.disabled ||
+      controller.disabled ||
+      _context.formDisabled ||
+      _toolbar?.disabled == true;
   bool get readOnly => _context.options.readOnly || controller.readOnly;
   bool get required => _context.options.required;
   bool get _loop => _context.options.controller == null
@@ -246,7 +303,11 @@ class RadioGroupApi {
       _context.mounted && controller.restore(saved.isEmpty ? null : saved);
 
   bool _select(String target, RadioReason reason) {
-    if (readOnly || !isEnabled(target)) return false;
+    if (readOnly ||
+        !isEnabled(target) ||
+        _toolbarItem(target)?.disabled == true) {
+      return false;
+    }
     final changed = controller.setValue(target, reason: reason);
     if (changed) _pressed?.call(target);
     return changed;
@@ -257,6 +318,9 @@ class RadioGroupApi {
 
   bool _navigate(String from, String key, {bool rtl = false}) {
     if (!_context.mounted) return false;
+    if (_toolbarItem(from) case final item?) {
+      return item.navigate(key, rtl: rtl);
+    }
     final delta = switch (key) {
       'Home' || 'ArrowUp' => -1,
       'End' || 'ArrowDown' => 1,
@@ -336,15 +400,21 @@ class RadioGroupApi {
     );
   }
 
-  RadioState _root(String item) => (
-    checked: value == item,
-    disabled: !isEnabled(item),
-    tabStop: !_context.formDisabled && tabStop == item,
-    readOnly: readOnly,
-    required: required,
-    press: ([_]) => _press(item),
-    navigate: (key, {rtl = false}) => _navigate(item, key, rtl: rtl),
-  );
+  RadioState _root(String item) {
+    final joined = _toolbarItem(item);
+    return (
+      checked: value == item,
+      disabled: !isEnabled(item) || joined?.disabled == true,
+      tabStop: _toolbar == null
+          ? !_context.formDisabled && tabStop == item
+          : joined?.tabStop == true,
+      readOnly: readOnly,
+      required: required,
+      press: ([_]) => _press(item),
+      navigate: (key, {rtl = false}) => _navigate(item, key, rtl: rtl),
+      didFocus: () => _toolbarItem(item)?.didFocus(),
+    );
+  }
 
   static var _unnamed = 0;
   String? _requiredName;
@@ -437,6 +507,7 @@ class SdkSegmentedControlOptions extends SdkRadioGroupOptions {
     super.name,
     super.form,
     this.orientation = SegmentedControlOrientation.horizontal,
+    this.toolbar,
   });
 
   /// Creates a segmented control for each mount. A non-null [value] gives
@@ -452,11 +523,13 @@ class SdkSegmentedControlOptions extends SdkRadioGroupOptions {
     super.form,
     super.loop,
     this.orientation = SegmentedControlOrientation.horizontal,
+    this.toolbar,
   }) : super.declarative();
 
   /// The layout direction, for `aria-orientation` and the indicator. Arrow
   /// keys on both axes move the selection.
   final SegmentedControlOrientation orientation;
+  final ToolbarApi? toolbar;
 }
 
 /// A segmented control's layout direction.

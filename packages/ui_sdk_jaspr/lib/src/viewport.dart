@@ -225,11 +225,12 @@ class PopupKeyboardViewport {
     int top,
     int availableHeight,
     int availableWidth,
+    bool keyboardOpen,
   })?
   _size;
 
   int get inset => _size?.inset ?? 0;
-  bool get covered => inset > 0;
+  bool get covered => _size?.keyboardOpen ?? false;
   String get css => switch (_size) {
     final s? =>
       '--keyboard-inset:${s.inset}px;--visual-viewport-width:${s.width}px;'
@@ -300,12 +301,14 @@ class PopupKeyboardViewport {
             early.layoutHeight - early.offsetTop - early.height <= 1
         ? early
         : null;
-    _stop = _KeyboardViewport.follow(view, (size, _, event) {
+    _stop = _KeyboardViewport.follow(view, (size, keyboard, event) {
       if (event == 'focusin' || event == 'focusout') {
         if (event == 'focusin' && sheet?.call() != null) _afterLayout();
-        return;
       }
-      final inset = _inset(view, size, 0);
+      final previous = _size;
+      final focusChange = event == 'focusin' || event == 'focusout';
+      if (focusChange && previous == null) return;
+      final inset = focusChange ? previous!.inset : _inset(view, size, 0);
       final next = (
         inset: inset,
         width: size.width.round(),
@@ -313,8 +316,9 @@ class PopupKeyboardViewport {
         top: size.offsetTop.round(),
         availableHeight: math.max(0, size.layoutHeight - inset),
         availableWidth: size.layoutWidth,
+        keyboardOpen: keyboard > 0 || inset > 0,
       );
-      final panel = sheet?.call(), previous = _size;
+      final panel = sheet?.call();
       final insetChanged = previous != null && previous.inset != next.inset;
       if (panel != null && insetChanged) {
         if (previous.height != next.height) {
@@ -460,7 +464,10 @@ void Function() bindViewport(
       write('--visual-viewport-width', state.width);
       write('--visual-viewport-height', state.height);
       write('--visual-viewport-top', state.offsetTop);
-      element.toggleAttribute('data-keyboard', keyboard > 0);
+      element.toggleAttribute(
+        'data-keyboard',
+        keyboard > 0 || _inset(view, size, 0) > 0,
+      );
       if (state == previous) return;
       previous = state;
       onChange?.call(state);
@@ -543,7 +550,6 @@ void Function() bindAvoidKeyboard(web.HTMLElement element) {
   }
 
   void update() {
-    element.toggleAttribute('data-keyboard', keyboard > 0);
     final next = keyboard > 0 ? covered() : 0;
     if (next == lifted) return;
     lifted = next;
@@ -569,8 +575,12 @@ void Function() bindAvoidKeyboard(web.HTMLElement element) {
   }
 
   final scrolled = ((web.Event _) => scroll()).toJS;
-  final stop = _KeyboardViewport.follow(view, (_, height, event) {
+  final stop = _KeyboardViewport.follow(view, (size, height, event) {
     keyboard = height;
+    element.toggleAttribute(
+      'data-keyboard',
+      height > 0 || _inset(view, size, 0) > 0,
+    );
     if (event == 'scroll') {
       scroll();
     } else {

@@ -3,6 +3,26 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('confirmation signals withdraw queued and open questions', () async {
+    final queue = ConfirmQueue<String>();
+    final openSignal = PopupOpenSignal();
+    final queuedSignal = PopupOpenSignal();
+    final current = queue('first', openSignal);
+    final queued = queue('second', queuedSignal);
+    final next = queue('next');
+
+    queuedSignal.cancel();
+    expect(await queued, isFalse);
+    expect(queue.controller.payload, 'first');
+    openSignal.cancel();
+    expect(await current, isFalse);
+    await Future<void>.delayed(Duration.zero);
+    expect(queue.controller.payload, 'next');
+    queue.controller.close(value: 'confirm');
+    expect(await next, isTrue);
+    expect(await queue('cancelled before enqueue', openSignal), isFalse);
+  });
+
   test(
     'nested stack notifications follow the deepest open branch and its owner',
     () async {

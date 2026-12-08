@@ -12,6 +12,46 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('shortcut hosts dispatch only in their anchor document', (
+    tester,
+  ) async {
+    web.HTMLIFrameElement? frame() =>
+        web.document.getElementById('shortcut-frame') as web.HTMLIFrameElement?;
+    var pageCalls = 0, frameCalls = 0;
+    final page = SdkShortcutRegistry()
+      ..register(ShortcutBinding('j', () => pageCalls++));
+    final local = SdkShortcutRegistry()
+      ..register(ShortcutBinding('j', () => frameCalls++));
+    tester.pumpComponent(
+      div([
+        const Component.element(tag: 'iframe', id: 'shortcut-frame'),
+        SdkShortcutHost(registry: page),
+        SdkShortcutHost(
+          registry: local,
+          anchors: () => [?frame()?.contentDocument?.body],
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    void send(web.Element target) {
+      target.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(key: 'j', bubbles: true, cancelable: true),
+        ),
+      );
+    }
+
+    final document = frame()!.contentDocument!;
+    final inner = document.createElement('button');
+    document.body!.appendChild(inner);
+    expect(inner.isConnected, isTrue);
+    send(inner);
+    expect((pageCalls, frameCalls), (0, 1));
+    send(web.document.body!);
+    expect((pageCalls, frameCalls), (1, 1));
+  });
+
   testClient(
     'modified Enter in command search yields to an eligible item or page shortcut',
     (tester) async {

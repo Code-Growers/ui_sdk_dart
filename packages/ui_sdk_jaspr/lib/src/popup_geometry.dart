@@ -269,8 +269,12 @@ BrowserPopupPlacement positionPopup(
   return BrowserPopupPlacement(placement, box.scaleX, box.scaleY);
 }
 
-void watchPopupViewport(JSFunction callback, {required bool active}) {
-  final view = web.window.visualViewport;
+void watchPopupViewport(
+  JSFunction callback, {
+  required bool active,
+  web.Window? window,
+}) {
+  final view = (window ?? web.window).visualViewport;
   for (final type in const ['scroll', 'resize']) {
     if (active) {
       view?.addEventListener(type, callback);

@@ -299,6 +299,7 @@ class _SelectState extends State<SdkSelect> {
   }).toJS;
 
   ({int id, double x, double y, double time, bool opening})? _pointer;
+  web.Window? _pointerWindow;
   bool _consumeTriggerClick = false;
   String? _consumeOptionClick;
   Timer? _clickExpiry;
@@ -306,9 +307,11 @@ class _SelectState extends State<SdkSelect> {
   void stopPointer() {
     if (_pointer == null) return;
     _pointer = null;
-    web.window.removeEventListener('pointerup', pointerUp, true.toJS);
-    web.window.removeEventListener('pointercancel', pointerCancel, true.toJS);
-    web.window.removeEventListener('blur', pointerBlur);
+    final view = _pointerWindow;
+    _pointerWindow = null;
+    view?.removeEventListener('pointerup', pointerUp, true.toJS);
+    view?.removeEventListener('pointercancel', pointerCancel, true.toJS);
+    view?.removeEventListener('blur', pointerBlur);
   }
 
   void expireClicks() {
@@ -335,12 +338,18 @@ class _SelectState extends State<SdkSelect> {
     if (down == null || up.pointerId != down.id) return;
     stopPointer();
     final target = up.composedPath().toDart.firstOrNull;
-    final trigger = web.document.getElementById('${component.id}-trigger');
-    if (target == null || !target.isA<web.Element>() || trigger == null) {
+    if (target == null || !target.isA<web.Element>()) {
       _consumeTriggerClick = false;
       return;
     }
     final element = target as web.Element;
+    final trigger = element.ownerDocument?.getElementById(
+      '${component.id}-trigger',
+    );
+    if (trigger == null) {
+      _consumeTriggerClick = false;
+      return;
+    }
     _consumeTriggerClick = trigger.contains(element);
     expireClicks();
     final c = component.controller;
@@ -378,9 +387,12 @@ class _SelectState extends State<SdkSelect> {
       time: event.timeStamp,
       opening: opening,
     );
-    web.window.addEventListener('pointerup', pointerUp, true.toJS);
-    web.window.addEventListener('pointercancel', pointerCancel, true.toJS);
-    web.window.addEventListener('blur', pointerBlur);
+    final view =
+        (event.currentTarget as web.Element).ownerDocument?.defaultView;
+    _pointerWindow = view;
+    view?.addEventListener('pointerup', pointerUp, true.toJS);
+    view?.addEventListener('pointercancel', pointerCancel, true.toJS);
+    view?.addEventListener('blur', pointerBlur);
     update(
       opening
           ? () => c.open(reason: PopupReason.triggerPress)

@@ -52,6 +52,28 @@ class FieldControl {
   );
 }
 
+/// The field's authored label and validation on a composite control.
+class SdkFieldScope extends InheritedComponent {
+  const SdkFieldScope({
+    required this.controlId,
+    required this.attributes,
+    required super.child,
+  });
+
+  final String controlId;
+  final Map<String, String> attributes;
+
+  static SdkFieldScope? of(BuildContext context, String controlId) {
+    final field = context
+        .dependOnInheritedComponentOfExactType<SdkFieldScope>();
+    return field?.controlId == controlId ? field : null;
+  }
+
+  @override
+  bool updateShouldNotify(SdkFieldScope old) =>
+      old.controlId != controlId || old.attributes != attributes;
+}
+
 class SdkField extends StatefulComponent {
   const SdkField({
     super.key,
@@ -267,22 +289,29 @@ class _FieldState extends State<SdkField> {
           controlId: id,
           child: Component.text(f.label),
         ),
-        f.builder(
-          FieldControl(
-            id: id,
-            name: f.name,
-            disabled: f.disabled,
-            required: f.required,
-            attributes: {
-              if (ids.isNotEmpty) 'aria-describedby': ids,
-              if (invalid) 'aria-invalid': 'true',
-            },
-            reveal: reveal,
-            update: update,
-            reset: () => setState(() {
-              revealed = false;
-              message = '';
-            }),
+        SdkFieldScope(
+          controlId: id,
+          attributes: {
+            if (ids.isNotEmpty) 'aria-describedby': ids,
+            if (invalid) 'aria-invalid': 'true',
+          },
+          child: f.builder(
+            FieldControl(
+              id: id,
+              name: f.name,
+              disabled: f.disabled,
+              required: f.required,
+              attributes: {
+                if (ids.isNotEmpty) 'aria-describedby': ids,
+                if (invalid) 'aria-invalid': 'true',
+              },
+              reveal: reveal,
+              update: update,
+              reset: () => setState(() {
+                revealed = false;
+                message = '';
+              }),
+            ),
           ),
         ),
         if (f.description case final text?)

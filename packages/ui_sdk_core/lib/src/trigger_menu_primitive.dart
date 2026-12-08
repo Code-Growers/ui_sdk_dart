@@ -245,19 +245,13 @@ final triggerMenuPrimitive =
       initial: (options) => options.controller?.open ?? options.open ?? false,
       api: TriggerMenuApi._,
       observedKey: 'open',
+      agentItems: (_, api) => api.controller.agentChoices(),
       agentActions: (_, api) => {
         'close': (args) =>
             args.isEmpty &&
             (!api.controller.open ||
                 api.setOpen(false) && !api.controller.open),
-        'choose': (args) {
-          if (args.length != 1 || !api.controller.open) return false;
-          final item = api.controller.items
-              .where((o) => o.value == args.single || o.label == args.single)
-              .firstOrNull;
-          if (item == null || item.disabled) return false;
-          return api.controller.choose(item.value);
-        },
+        if (api.controller.open) 'choose': api.controller.chooseFromAgent,
       },
       bindings: (api) => {
         'group-label': api._groupLabels.bind,

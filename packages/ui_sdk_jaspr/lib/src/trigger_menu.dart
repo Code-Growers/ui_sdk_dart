@@ -483,15 +483,18 @@ class _CaretPopupState extends State<_CaretPopup> {
                   : web.document.getElementById(panelId)))
           as web.HTMLElement?;
   List<Component>? exiting;
-  bool watching = false;
+  web.Document? watching;
   web.ResizeObserver? observer;
   late final anchorWatch = PopupAnchorWatch(
     position,
     () => component.onAnchorHidden(),
   );
   web.DOMRect? caret(web.HTMLElement editor) {
+    final document = editor.ownerDocument;
+    final window = document?.defaultView;
+    if (document == null || window == null) return null;
     if (editor.tagName != 'INPUT') {
-      final selection = web.window.getSelection();
+      final selection = window.getSelection();
       if (selection == null ||
           selection.rangeCount == 0 ||
           !editor.contains(selection.focusNode)) {
@@ -503,8 +506,8 @@ class _CaretPopupState extends State<_CaretPopup> {
     }
     final field = editor as web.HTMLInputElement;
     final box = field.getBoundingClientRect(),
-        css = web.window.getComputedStyle(field);
-    final mirror = web.document.createElement('div') as web.HTMLElement;
+        css = window.getComputedStyle(field);
+    final mirror = document.createElement('div') as web.HTMLElement;
     mirror.style.cssText =
         'position:fixed;visibility:hidden;pointer-events:none;white-space:pre;left:${box.left - field.scrollLeft}px;top:${box.top}px';
     for (final prop in [
@@ -521,13 +524,11 @@ class _CaretPopupState extends State<_CaretPopup> {
       mirror.style.setProperty(prop, css.getPropertyValue(prop));
     }
     final pos = field.selectionEnd ?? 0;
-    mirror.appendChild(
-      web.document.createTextNode(field.value.substring(0, pos)),
-    );
-    final marker = web.document.createElement('span')..textContent = '​';
+    mirror.appendChild(document.createTextNode(field.value.substring(0, pos)));
+    final marker = document.createElement('span')..textContent = '​';
     mirror.appendChild(marker);
-    mirror.appendChild(web.document.createTextNode(field.value.substring(pos)));
-    web.document.body?.appendChild(mirror);
+    mirror.appendChild(document.createTextNode(field.value.substring(pos)));
+    document.body?.appendChild(mirror);
     try {
       return marker.getBoundingClientRect();
     } finally {
@@ -562,7 +563,11 @@ class _CaretPopupState extends State<_CaretPopup> {
       gap: component.gap,
       alignOffset: component.alignOffset,
       padding: component.padding,
-      rtl: web.window.getComputedStyle(editor).direction == 'rtl',
+      rtl:
+          editor.ownerDocument?.defaultView
+              ?.getComputedStyle(editor)
+              .direction ==
+          'rtl',
     );
     applyPopupArrow(
       el,
@@ -589,23 +594,26 @@ class _CaretPopupState extends State<_CaretPopup> {
     }
   }).toJS;
   void watch(bool value) {
-    if (value == watching) return;
-    watching = value;
-    if (value) {
-      web.document.addEventListener('pointerdown', outside, true.toJS);
-      web.document.addEventListener('selectionchange', update);
-      web.document.addEventListener('scroll', update, true.toJS);
-      web.window.addEventListener('resize', update);
-      watchPopupViewport(update, active: true);
-    } else {
+    final next = value ? component.editor()?.ownerDocument : null;
+    final previous = watching;
+    if (next == previous) return;
+    watching = next;
+    if (previous != null) {
       observer?.disconnect();
       observer = null;
       anchorWatch.clear();
-      web.document.removeEventListener('pointerdown', outside, true.toJS);
-      web.document.removeEventListener('selectionchange', update);
-      web.document.removeEventListener('scroll', update, true.toJS);
-      web.window.removeEventListener('resize', update);
-      watchPopupViewport(update, active: false);
+      previous.removeEventListener('pointerdown', outside, true.toJS);
+      previous.removeEventListener('selectionchange', update);
+      previous.removeEventListener('scroll', update, true.toJS);
+      previous.defaultView?.removeEventListener('resize', update);
+      watchPopupViewport(update, active: false, window: previous.defaultView);
+    }
+    if (next != null) {
+      next.addEventListener('pointerdown', outside, true.toJS);
+      next.addEventListener('selectionchange', update);
+      next.addEventListener('scroll', update, true.toJS);
+      next.defaultView?.addEventListener('resize', update);
+      watchPopupViewport(update, active: true, window: next.defaultView);
     }
   }
 
@@ -633,7 +641,11 @@ class _CaretPopupState extends State<_CaretPopup> {
   @override
   Component build(BuildContext context) {
     if (kIsWeb && component.open) {
-      context.binding.addPostFrameCallback(position);
+      context.binding.addPostFrameCallback(() {
+        if (!mounted) return;
+        watch(component.open);
+        position();
+      });
     }
     return SdkPortal(
       container: component.container,

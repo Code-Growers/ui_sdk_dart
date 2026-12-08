@@ -21,6 +21,21 @@ void main() {
 
     var control = parts.control.resolve(null);
     expect(control.describedBy, 'email-description');
+    final named = parts.control.resolve(
+      const FieldControlProps(
+        id: 'editor',
+        label: 'Work email',
+        describedBy: 'email-description app-hint',
+      ),
+    );
+    expect(named.id, 'editor');
+    expect(named.label, 'Work email');
+    expect(named.describedBy, 'email-description app-hint');
+    expect(named.labelledBy, isNull);
+    final mountedControl = instance.mountPart('control')
+      ..update(const {}, const {'id': 'editor'}, const {});
+    expect(parts.label.resolve(null).controlId, 'editor');
+    mountedControl.dispose();
     expect(control.invalid, isFalse);
     expect(parts.label.resolve(null), (id: 'email-label', controlId: 'email'));
 

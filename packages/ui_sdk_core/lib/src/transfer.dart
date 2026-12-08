@@ -108,6 +108,7 @@ class TransferController with ControllerNotifications {
     this.disabled,
     this.controlled = false,
     this.onChange,
+    this.step,
   }) : _value = _snapshot(initial);
 
   final Iterable<String> Function()? order;
@@ -122,13 +123,21 @@ class TransferController with ControllerNotifications {
   final Iterable<String> Function(String key)? group;
   final bool Function(String key)? disabled;
   final bool controlled;
+
+  /// Wraps a pickup, preview move, drop or cancellation. Call its commit
+  /// synchronously, once. Owner updates and imperative moves run separately.
+  final void Function(void Function() commit)? step;
   final void Function(TransferChange change)? onChange;
-  final _state = DraftMove<TransferDraft>();
+  late final _state = DraftMove<TransferDraft, TransferLists>(
+    (draft) => draft.lists,
+    _same,
+    step: step,
+  );
   final _request = ChangeRequest();
   TransferLists _value;
   TransferLists get value => _value;
   TransferDraft? get draft => _state.current;
-  TransferLists get lists => draft?.lists ?? value;
+  TransferLists get lists => draft?.lists ?? _state.shown(value);
   TransferMessage? _message;
   TransferMessage? get message => _message;
 
@@ -215,33 +224,40 @@ class TransferController with ControllerNotifications {
         return;
       }
       _value = next;
+      _state.ownerUpdated(next, _previewExpired);
       _rebase();
       notifyListeners();
     });
   }
 
+  void _previewExpired() {
+    _rebase();
+    notifyListeners();
+  }
+
   void _rebase() {
     final held = draft;
     if (held == null) return;
-    final from = _listWith(value, held.key);
+    final base = _state.shown(value);
+    final from = _listWith(base, held.key);
     if (_state.settling || from == null) {
-      _state.clear();
+      _state.clearActive();
       return;
     }
     final moving = held.keys.toSet();
     final keys = List<String>.unmodifiable(
-      value.values.expand((items) => items).where(moving.contains),
+      base.values.expand((items) => items).where(moving.contains),
     );
-    var next = _gathered(value, from, held.key, keys);
+    var next = _gathered(base, from, held.key, keys);
     if (_state.moved) {
       final to = _listWith(held.lists, held.key)!;
-      final target = value[to];
-      if (target == null || !_takes(value, to, keys)) {
-        _state.clear();
+      final target = base[to];
+      if (target == null || !_takes(base, to, keys)) {
+        _state.clearActive();
         return;
       }
       final before = held.lists[to]!.takeWhile((k) => k != held.keys.first);
-      next = _transfer(value, keys, to, before.where(target.contains).length);
+      next = _transfer(base, keys, to, before.where(target.contains).length);
     }
     _state.current = TransferDraft._(held.key, keys, from, next, held.pointer);
   }
@@ -267,7 +283,7 @@ class TransferController with ControllerNotifications {
   bool dragging(String key) => draft?.pointer == true && moving(key);
 
   bool grab(String key, {bool pointer = false}) {
-    final current = value;
+    final current = _state.shown(value);
     final from = _listWith(current, key);
     if (draft != null || from == null || disabled?.call(key) == true) {
       return false;
@@ -285,8 +301,10 @@ class TransferController with ControllerNotifications {
           ),
     );
     final shown = _gathered(current, from, key, keys);
-    _state.current = TransferDraft._(key, keys, from, shown, pointer);
-    _say(ReorderEvent.grab, key, shown, keys.length);
+    _state.inStep(() {
+      _state.current = TransferDraft._(key, keys, from, shown, pointer);
+      _say(ReorderEvent.grab, key, shown, keys.length);
+    });
     return true;
   }
 
@@ -297,15 +315,17 @@ class TransferController with ControllerNotifications {
     }
     final next = _transfer(lists, held.keys, list, index);
     if (identical(lists, next)) return false;
-    _state.current = TransferDraft._(
-      held.key,
-      held.keys,
-      held.from,
-      next,
-      held.pointer,
-    );
-    _state.moved = true;
-    _say(ReorderEvent.move, held.key, next, held.keys.length);
+    _state.inStep(() {
+      _state.current = TransferDraft._(
+        held.key,
+        held.keys,
+        held.from,
+        next,
+        held.pointer,
+      );
+      _state.moved = true;
+      _say(ReorderEvent.move, held.key, next, held.keys.length);
+    });
     return true;
   }
 
@@ -327,43 +347,53 @@ class TransferController with ControllerNotifications {
     if (held == null || _state.settling) return false;
     final to = _listWith(held.lists, held.key)!;
     final moving = held.keys.toSet();
-    final before = value;
-    final accepted = _state.drop(
-      changed: !_same(held.lists, value),
-      controlled: controlled,
-      commit: () => _commit(
-        TransferChange(
-          held.lists,
-          held.pointer ? ReorderReason.drag : ReorderReason.moveKey,
-          held.key,
-          held.from,
-          to,
-          held.lists[to]!.indexOf(held.key),
-          input,
-          moved: [
-            for (final entry in before.entries)
-              for (final key in entry.value)
-                if (moving.contains(key)) (key: key, from: entry.key),
-          ],
+    final before = _state.shown(value);
+    late bool accepted;
+    _state.inStep(() {
+      accepted = _state.drop(
+        changed: !_same(held.lists, before),
+        controlled: controlled,
+        commit: () => _commit(
+          TransferChange(
+            held.lists,
+            held.pointer ? ReorderReason.drag : ReorderReason.moveKey,
+            held.key,
+            held.from,
+            to,
+            held.lists[to]!.indexOf(held.key),
+            input,
+            moved: [
+              for (final entry in before.entries)
+                for (final key in entry.value)
+                  if (moving.contains(key)) (key: key, from: entry.key),
+            ],
+          ),
         ),
-      ),
-      cancel: cancel,
-      refresh: notifyListeners,
-    );
-    _say(
-      accepted ? ReorderEvent.drop : ReorderEvent.cancel,
-      held.key,
-      accepted ? held.lists : value,
-      held.keys.length,
-    );
+        cancel: cancel,
+        refresh: _previewExpired,
+      );
+      _say(
+        accepted ? ReorderEvent.drop : ReorderEvent.cancel,
+        held.key,
+        accepted ? held.lists : _state.shown(value),
+        held.keys.length,
+      );
+    });
     return accepted;
   }
 
   bool cancel() {
     final held = draft;
     if (held == null) return false;
-    _state.clear();
-    _say(ReorderEvent.cancel, held.key, value, held.keys.length);
+    _state.inStep(() {
+      _state.clearActive();
+      _say(
+        ReorderEvent.cancel,
+        held.key,
+        _state.shown(value),
+        held.keys.length,
+      );
+    });
     return true;
   }
 

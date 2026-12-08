@@ -159,6 +159,7 @@ class ReorderController extends SortableController<ReorderMessage> {
     this.group,
     this.disabled,
     this.onChange,
+    this.step,
     this.controlled = false,
   }) : _value = _order(initial);
 
@@ -167,10 +168,19 @@ class ReorderController extends SortableController<ReorderMessage> {
   final bool Function(String key)? disabled;
   final void Function(ReorderChange change)? onChange;
   final bool controlled;
+
+  /// Wraps a pickup, preview move, drop or cancellation. Call its commit
+  /// synchronously, once. Owner updates and imperative moves run separately.
+  final void Function(void Function() commit)? step;
   List<String> _value;
   List<String> get value => _value;
-  List<String> get order => _moveState.current?.order ?? _value;
-  final _moveState = DraftMove<ReorderDraft>();
+  List<String> get order =>
+      _moveState.current?.order ?? _moveState.shown(_value);
+  late final _moveState = DraftMove<ReorderDraft, List<String>>(
+    (draft) => draft.order,
+    _same,
+    step: step,
+  );
   ReorderDraft? get draft => _moveState.current;
   ReorderMessage? _message;
   ReorderMessage? get message => _message;
@@ -192,51 +202,61 @@ class ReorderController extends SortableController<ReorderMessage> {
     _request.sync(() {
       if (_same(_value, next)) return;
       _value = next;
+      _moveState.ownerUpdated(next, _previewExpired);
       _rebase();
       notifyListeners();
     });
   }
 
+  void _previewExpired() {
+    _rebase();
+    notifyListeners();
+  }
+
   void _rebase() {
     final current = _moveState.current;
     if (current == null) return;
-    if (_moveState.settling || !_value.contains(current.key)) {
-      _moveState.clear();
+    final base = _moveState.shown(_value);
+    if (_moveState.settling || !base.contains(current.key)) {
+      _moveState.clearActive();
       return;
     }
     final moving = current.keys.toSet();
-    final keys = List<String>.unmodifiable(_value.where(moving.contains));
-    final membership = _value.toSet();
+    final keys = List<String>.unmodifiable(base.where(moving.contains));
+    final membership = base.toSet();
     final index = _moveState.moved
         ? current.order
               .takeWhile((v) => v != current.keys.first)
               .where(membership.contains)
               .length
-        : _before(_value, current.key, moving);
+        : _before(base, current.key, moving);
     _moveState.current = ReorderDraft._(
       current.key,
       keys,
-      _move(_value, keys, index),
+      _move(base, keys, index),
       current.pointer,
     );
   }
 
   bool grab(String key, {bool pointer = false}) {
+    final base = _moveState.shown(_value);
     if (_moveState.current != null ||
-        !_value.contains(key) ||
+        !base.contains(key) ||
         disabled?.call(key) == true) {
       return false;
     }
     final groupKeys = group?.call(key).toSet() ?? {};
     final keys = List<String>.unmodifiable(
-      _value.where(
+      base.where(
         (v) => v == key || groupKeys.contains(v) && disabled?.call(v) != true,
       ),
     );
-    final index = _before(_value, key, keys.toSet());
-    final shown = _move(_value, keys, index);
-    _moveState.current = ReorderDraft._(key, keys, shown, pointer);
-    _say(ReorderEvent.grab, key, keys.length, shown);
+    final index = _before(base, key, keys.toSet());
+    final shown = _move(base, keys, index);
+    _moveState.inStep(() {
+      _moveState.current = ReorderDraft._(key, keys, shown, pointer);
+      _say(ReorderEvent.grab, key, keys.length, shown);
+    });
     return true;
   }
 
@@ -245,14 +265,16 @@ class ReorderController extends SortableController<ReorderMessage> {
     if (current == null || _moveState.settling) return false;
     final next = _move(current.order, current.keys, index);
     if (identical(current.order, next)) return false;
-    _moveState.moved = true;
-    _moveState.current = ReorderDraft._(
-      current.key,
-      current.keys,
-      next,
-      current.pointer,
-    );
-    _say(ReorderEvent.move, current.key, current.keys.length, next);
+    _moveState.inStep(() {
+      _moveState.moved = true;
+      _moveState.current = ReorderDraft._(
+        current.key,
+        current.keys,
+        next,
+        current.pointer,
+      );
+      _say(ReorderEvent.move, current.key, current.keys.length, next);
+    });
     return true;
   }
 
@@ -287,36 +309,46 @@ class ReorderController extends SortableController<ReorderMessage> {
     );
   }
 
-  /// A controlled drop keeps the preview until the owner responds or the next event turn.
+  /// A controlled drop keeps the preview until the owner responds or one second passes.
   bool drop({ActionInput input = const ActionInput()}) {
     final current = _moveState.current;
     if (current == null || _moveState.settling) return false;
-    final changed = !_same(current.order, _value);
-    final accepted = _moveState.drop(
-      changed: changed,
-      controlled: controlled,
-      commit: () => _commit(
-        current.order,
-        current.pointer ? ReorderReason.drag : ReorderReason.moveKey,
-        input,
-      ),
-      cancel: cancel,
-      refresh: notifyListeners,
-    );
-    _say(
-      accepted ? ReorderEvent.drop : ReorderEvent.cancel,
-      current.key,
-      current.keys.length,
-      accepted ? current.order : _value,
-    );
+    final changed = !_same(current.order, _moveState.shown(_value));
+    late bool accepted;
+    _moveState.inStep(() {
+      accepted = _moveState.drop(
+        changed: changed,
+        controlled: controlled,
+        commit: () => _commit(
+          current.order,
+          current.pointer ? ReorderReason.drag : ReorderReason.moveKey,
+          input,
+        ),
+        cancel: cancel,
+        refresh: _previewExpired,
+      );
+      _say(
+        accepted ? ReorderEvent.drop : ReorderEvent.cancel,
+        current.key,
+        current.keys.length,
+        accepted ? current.order : _moveState.shown(_value),
+      );
+    });
     return accepted;
   }
 
   bool cancel() {
     final current = _moveState.current;
     if (current == null) return false;
-    _moveState.clear();
-    _say(ReorderEvent.cancel, current.key, current.keys.length, _value);
+    _moveState.inStep(() {
+      _moveState.clearActive();
+      _say(
+        ReorderEvent.cancel,
+        current.key,
+        current.keys.length,
+        _moveState.shown(_value),
+      );
+    });
     return true;
   }
 

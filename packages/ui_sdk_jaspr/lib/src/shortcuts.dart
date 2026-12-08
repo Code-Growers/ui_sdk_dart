@@ -29,6 +29,7 @@ class SdkShortcutHost extends StatefulComponent {
 class _ShortcutHost extends State<SdkShortcutHost> {
   final owner = GlobalNodeKey<web.HTMLElement>();
   static final _hosts = <_ShortcutHost>[];
+  static final _documents = <web.Document>{};
   // Escape goes to an open layer first, even one that listened after a page
   // shortcut: page shortcuts hear it only once it reaches the window.
   static final keydown = ((web.KeyboardEvent event) {
@@ -42,12 +43,13 @@ class _ShortcutHost extends State<SdkShortcutHost> {
   static void dispatch(web.KeyboardEvent event) {
     if (event.defaultPrevented || event.isComposing) return;
     final press = shortcutPress(event);
+    final document = eventDocument(event);
     for (final host in _hosts.toList().reversed) {
       if (host.component.registry.dispatch(
         press,
         apple: appleShortcuts,
         source: InputSource.ofEvent(event),
-        available: host.available,
+        available: () => host.available(document),
       )) {
         event.preventDefault();
         return;
@@ -55,37 +57,69 @@ class _ShortcutHost extends State<SdkShortcutHost> {
     }
   }
 
-  bool available() {
-    final anchors =
-        component.anchors?.call() ?? [?owner.currentNode?.parentElement];
-    return anchors.any(shortcutAnchorActive);
+  static web.Document eventDocument(web.KeyboardEvent event) {
+    final target = event.composedPath().toDart.firstOrNull ?? event.target;
+    if (target == null) return web.document;
+    final node = _ShortcutTarget(target as JSObject);
+    if (node.nodeType == 9) return target as web.Document;
+    return node.ownerDocument ?? web.document;
+  }
+
+  Iterable<web.Element> get anchors =>
+      component.anchors?.call() ?? [?owner.currentNode?.parentElement];
+
+  bool available(web.Document document) => anchors.any(
+    (anchor) =>
+        anchor.ownerDocument == document && shortcutAnchorActive(anchor),
+  );
+
+  static void _syncDocuments() {
+    final next = {
+      for (final host in _hosts)
+        for (final anchor in host.anchors) ?anchor.ownerDocument,
+    };
+    for (final document in _documents.difference(next)) {
+      document.removeEventListener('keydown', keydown);
+      document.defaultView?.removeEventListener('keydown', escape);
+      _documents.remove(document);
+    }
+    for (final document in next.difference(_documents)) {
+      document.addEventListener('keydown', keydown);
+      document.defaultView?.addEventListener('keydown', escape);
+      _documents.add(document);
+    }
   }
 
   @override
   void initState() {
     super.initState();
-    if (!kIsWeb) return;
-    if (_hosts.isEmpty) {
-      web.document.addEventListener('keydown', keydown);
-      web.window.addEventListener('keydown', escape);
-    }
-    _hosts.add(this);
+    if (kIsWeb) _hosts.add(this);
   }
 
   @override
   void dispose() {
-    if (kIsWeb && _hosts.remove(this) && _hosts.isEmpty) {
-      web.document.removeEventListener('keydown', keydown);
-      web.window.removeEventListener('keydown', escape);
-    }
+    if (kIsWeb && _hosts.remove(this)) _syncDocuments();
     super.dispose();
   }
 
   @override
-  Component build(BuildContext context) => Component.fragment([
-    span(key: owner, attributes: {'hidden': ''}, []),
-    ?component.child,
-  ]);
+  Component build(BuildContext context) {
+    if (kIsWeb) {
+      context.binding.addPostFrameCallback(() {
+        if (mounted) _syncDocuments();
+      });
+    }
+    return Component.fragment([
+      span(key: owner, attributes: {'hidden': ''}, []),
+      ?component.child,
+    ]);
+  }
+}
+
+// DOM objects from another document may have a different JS constructor.
+extension type _ShortcutTarget(JSObject _) implements JSObject {
+  external int? get nodeType;
+  external web.Document? get ownerDocument;
 }
 
 /// A Shortcut part: the keys of [keys] as people read them, like `⌘K` on
@@ -145,21 +179,23 @@ class SdkShortcutScope extends InheritedComponent {
 bool hasPageShortcut(web.KeyboardEvent event) {
   if (event.defaultPrevented) return false;
   final press = shortcutPress(event);
+  final document = _ShortcutHost.eventDocument(event);
   return _ShortcutHost._hosts.toList().reversed.any(
     (host) =>
         host.component.registry.match(
           press,
           apple: appleShortcuts,
-          available: host.available,
+          available: () => host.available(document),
         ) !=
         null,
   );
 }
 
 bool shortcutAnchorActive(web.Element anchor) {
+  final document = anchor.ownerDocument;
   final modal =
-      web.document.activeElement?.closest(':modal') ??
-      web.document.querySelector(':modal');
+      document?.activeElement?.closest(':modal') ??
+      document?.querySelector(':modal');
   return anchor.isConnected &&
       composedClosest(anchor, 'dialog:not([open]),[inert],[hidden]') == null &&
       (modal == null || composedClosest(anchor, ':modal') == modal);
@@ -170,7 +206,7 @@ ShortcutPress shortcutPress(web.KeyboardEvent event) {
   final target = event.composedPath().toDart.firstOrNull ?? event.target;
   final editor =
       target != null &&
-      target.isA<web.HTMLElement>() &&
+      _ShortcutTarget(target as JSObject).nodeType == 1 &&
       isTypingTarget(target as web.HTMLElement);
   return ShortcutPress(
     event.key,
@@ -188,7 +224,7 @@ ShortcutPress shortcutPress(web.KeyboardEvent event) {
 
 bool isTypingTarget(web.HTMLElement el) {
   if (el.isContentEditable || el.matches('textarea,select')) return true;
-  if (!el.isA<web.HTMLInputElement>()) return false;
+  if (el.localName != 'input') return false;
   return !const {
     'button',
     'checkbox',

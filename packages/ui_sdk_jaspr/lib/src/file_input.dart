@@ -198,10 +198,40 @@ class _FileState extends State<SdkFileInput> {
         (target as web.Element).matches('input[type=file]');
   }
 
+  static const _editablePasteTarget =
+      'textarea:not([readonly]), input:not([readonly]):is('
+      ':not([type]), [type=text], [type=search], [type=email], '
+      '[type=url], [type=tel], [type=password], [type=number]), '
+      '[contenteditable]:not([contenteditable=false])';
+  static final _imageUrl = RegExp(r'^[a-z][\w+.-]*:\S+$', caseSensitive: false);
+  static const _htmlWrappers =
+      r'(?:\s|<!--(?:[^-]|-(?!->))*-->|</?(?:html|head|body|meta)\b[^>]*>)*';
+  static final _loneImage = RegExp(
+    '^$_htmlWrappers'
+    r'<img\b[^>]*>'
+    '$_htmlWrappers'
+    r'$',
+    caseSensitive: false,
+  );
+
+  bool pastesText(web.ClipboardEvent event, web.DataTransfer data) {
+    final target = event.target;
+    if (target == null ||
+        !target.isA<web.Element>() ||
+        (target as web.Element).closest(_editablePasteTarget) == null) {
+      return false;
+    }
+    final text = data.getData('text/plain').trim();
+    final html = data.getData('text/html').trim();
+    return text.isNotEmpty &&
+        html.isNotEmpty &&
+        (!_imageUrl.hasMatch(text) || !_loneImage.hasMatch(html));
+  }
+
   void paste(web.ClipboardEvent e) {
     if (e.defaultPrevented || disabled) return;
     final data = e.clipboardData;
-    if (data == null) return;
+    if (data == null || pastesText(e, data)) return;
     final files = _files(data.files);
     if (files.isEmpty) {
       for (var i = 0; i < data.items.length; i++) {
@@ -411,8 +441,7 @@ class _FileState extends State<SdkFileInput> {
           attributes: {
             'aria-label': w.label,
             'tabindex': '-1',
-            'style':
-                'position:absolute;width:1px;height:1px;clip-path:inset(50%)',
+            'style': 'position:absolute;inset:0;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%)',
             if (c.multiple) 'multiple': '',
             if (c.directory) 'webkitdirectory': '',
             if (c.required) 'required': '',

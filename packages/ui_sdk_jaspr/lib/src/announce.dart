@@ -70,6 +70,11 @@ void announce(
   _pending.remove(region)?.cancel();
   _pending[region] = Timer(const Duration(milliseconds: 100), () {
     _pending.remove(region);
-    if (region.isConnected) region.textContent = text;
+    if (!region.isConnected) return;
+    region.textContent = text;
+    _pending[region] = Timer(const Duration(seconds: 7), () {
+      _pending.remove(region);
+      region.textContent = '';
+    });
   });
 }

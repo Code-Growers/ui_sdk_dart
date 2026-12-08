@@ -47,6 +47,30 @@ void main() {
     );
   }
 
+  test(
+    'history reports the caller source without recording its own restore',
+    () {
+      final (:history, :instance, refuse: _) = checkedByAgent();
+      final sources = <ChangeSource>[];
+      final stop = history.registry.observe(
+        (change) => sources.add(change.source),
+      );
+      addTearDown(stop);
+
+      expect(
+        withChangeSource(ChangeSource.keyboard, () => history.seek(0)),
+        true,
+      );
+      expect(instance.api.checked, CheckState.unchecked);
+      expect(sources, [ChangeSource.keyboard]);
+      expect(history.entries, hasLength(1));
+
+      expect(history.seek(1), true);
+      expect(sources, [ChangeSource.keyboard, ChangeSource.programmatic]);
+      expect(history.entries, hasLength(1));
+    },
+  );
+
   test('undo puts back what the agent changed', () {
     final (:instance, :history, refuse: _) = checkedByAgent();
     expect(history.undoSource(ChangeSource.agent), isEmpty);

@@ -51,6 +51,9 @@ class SdkDialog<P, R> extends StatefulWidget {
     this.finalFocus,
     this.onOpenChangeComplete,
     this.defaultParts = true,
+    this.scrollViewport = false,
+    this.placedViewport = false,
+    this.keepMounted = false,
     this.observe = true,
   }) : modal = modal ?? !trapFocus;
   final ValueChanged<bool>? onOpenChangeComplete;
@@ -58,6 +61,15 @@ class SdkDialog<P, R> extends StatefulWidget {
   /// Whether the panel shows its own title, description and close button.
   /// A typed dialog renders authored parts instead.
   final bool defaultParts;
+
+  /// Scrolls tall content in a viewport that covers the available window.
+  final bool scrollViewport;
+
+  /// Uses the authored viewport in dialog and sheet presentations.
+  final bool placedViewport;
+
+  /// Retains the authored content while the dialog is closed.
+  final bool keepMounted;
 
   /// Whether this widget reports the dialog to agents itself.
   final bool observe;
@@ -94,14 +106,33 @@ class SdkDialog<P, R> extends StatefulWidget {
 }
 
 class _DialogAlignment extends StatelessWidget {
-  const _DialogAlignment({required this.alignment, required this.child});
+  const _DialogAlignment({
+    required this.alignment,
+    required this.child,
+    this.scrollViewport = false,
+  });
   final AlignmentGeometry alignment;
   final Widget child;
+  final bool scrollViewport;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: Align(alignment: alignment, child: child),
+    child: scrollViewport
+        ? LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              hitTestBehavior: HitTestBehavior.deferToChild,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Align(
+                  alignment: alignment,
+                  heightFactor: 1,
+                  child: child,
+                ),
+              ),
+            ),
+          )
+        : Align(alignment: alignment, child: child),
   );
 }
 
@@ -119,6 +150,9 @@ class _ParentDialog extends InheritedWidget {
 
 class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   final observation = ValueObservationBinding<bool>();
+  final retainedContentKey = GlobalKey();
+  bool retainedInLayer = false;
+  P? retainedPayload;
 
   RawDialogRoute<void>? route;
   OverlayEntry? nonmodal;
@@ -182,6 +216,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     traversalEdgeBehavior: TraversalEdgeBehavior.parentScope,
   );
   bool sheet = false;
+  bool get hasScrollViewport =>
+      !c.alert && (widget.placedViewport || widget.scrollViewport && !sheet);
   bool? completedOpen;
   int transition = 0;
   void complete(bool open, int revision) {
@@ -202,6 +238,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   int? closeOrder;
   bool hadFocusOnClose = false;
   void schedule() {
+    if (widget.keepMounted && c.isOpen) retainedPayload = c.payload;
     if (wasOpen != c.isOpen) {
       wasOpen = c.isOpen;
       if (wasOpen) {
@@ -213,6 +250,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         );
         opener = null;
       } else {
+        retainInLayer(false);
         hadFocusOnClose = widget.modal || c.alert || contentFocus.hasFocus;
         returnPath.close();
         closeOrder = c.closedByOwner ? PopupFocusOrder.current : null;
@@ -235,6 +273,23 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   }
 
   int? visibleSession;
+
+  Widget content(P? payload) {
+    final child = _ParentDialog(
+      controller: c,
+      raisePersistent: raisePersistent,
+      child: widget.content(payload),
+    );
+    return widget.keepMounted
+        ? KeyedSubtree(key: retainedContentKey, child: child)
+        : child;
+  }
+
+  void retainInLayer(bool visible) {
+    if (!widget.keepMounted || retainedInLayer == visible) return;
+    setState(() => retainedInLayer = visible);
+  }
+
   Widget Function(BuildContext) createPanel(int session) {
     Widget? lastFrame;
     final focusPanel =
@@ -248,6 +303,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       controller: c,
       builder: () {
         if (!c.isOpen || c.sessionNumber != session) {
+          if (widget.keepMounted) return const SizedBox.shrink();
           return ExcludeFocus(
             child: ExcludeSemantics(
               child: IgnorePointer(child: lastFrame ?? const SizedBox.shrink()),
@@ -306,12 +362,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               if (widget.defaultParts) Text(widget.title),
               if (widget.description case final text? when widget.defaultParts)
                 Text(text),
-              if (c.isOpen)
-                _ParentDialog(
-                  controller: c,
-                  raisePersistent: raisePersistent,
-                  child: widget.content(c.payload),
-                ),
+              if (c.isOpen) content(c.payload),
               if (widget.defaultParts)
                 SdkActionControl(
                   autofocus:
@@ -351,6 +402,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (c.isOpen && visibleSession != c.sessionNumber) removeRoute();
     if (!c.isOpen) {
       removePersistent();
+      retainInLayer(false);
       final old = route;
       if (old != null || nonmodal != null) {
         final revision = ++transition;
@@ -407,6 +459,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (route != null || nonmodal != null) return;
     final revision = ++transition;
     visibleSession = c.sessionNumber;
+    retainInLayer(true);
     final requestedFocus = widget.initialFocus;
     if (requestedFocus != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -435,6 +488,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           onBack: () => c.close(reason: PopupReason.back),
           child: _DialogAlignment(
             alignment: sheet ? Alignment.bottomCenter : widget.alignment,
+            scrollViewport: hasScrollViewport,
             child: TapRegion(
               groupId: c,
               onTapOutside: (event) {
@@ -512,6 +566,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               ),
               _DialogAlignment(
                 alignment: sheet ? Alignment.bottomCenter : widget.alignment,
+                scrollViewport: hasScrollViewport,
                 child: SafeArea(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -607,6 +662,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         c.isOpen) {
       schedule();
     }
+    if (old.keepMounted != widget.keepMounted) {
+      retainedInLayer =
+          widget.keepMounted && (route != null || nonmodal != null);
+      nonmodal?.markNeedsBuild();
+    }
     if (old.persistentContent != widget.persistentContent && c.isOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !c.isOpen) return;
@@ -668,7 +728,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         disabled: () => SdkFieldSet.disabledOf(context),
       );
     }
-    return widget.trigger == null
+    final trigger = widget.trigger == null
         ? const SizedBox.shrink()
         : SdkDialogTrigger(
             key: primaryKey,
@@ -677,6 +737,27 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             payload: widget.payload,
             shortcut: widget.triggerShortcut,
           );
+    if (!widget.keepMounted || retainedInLayer) return trigger;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        trigger,
+        Positioned.fill(
+          child: Offstage(
+            child: TickerMode(
+              enabled: false,
+              child: ExcludeFocus(
+                child: OverflowBox(
+                  maxWidth: MediaQuery.sizeOf(context).width,
+                  maxHeight: MediaQuery.sizeOf(context).height,
+                  child: content(retainedPayload),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -809,12 +890,16 @@ class _ConfirmScope extends InheritedWidget {
   bool updateShouldNotify(_ConfirmScope old) => queue != old.queue;
 }
 
-Future<bool> sdkConfirm(BuildContext context, ConfirmOptions options) {
+Future<bool> sdkConfirm(
+  BuildContext context,
+  ConfirmOptions options, {
+  PopupOpenSignal? signal,
+}) {
   final scope = context.dependOnInheritedWidgetOfExactType<_ConfirmScope>();
   if (scope == null) {
     throw StateError('Mount SdkConfirmHost above the requesting control.');
   }
-  return scope.queue(options);
+  return scope.queue(options, signal);
 }
 
 class _ConfirmHost extends State<SdkConfirmHost> {

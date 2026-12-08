@@ -779,14 +779,24 @@ class ConfirmQueue<P> {
   }
 
   late final DialogController<P, String> controller;
-  final _pending = <({P? payload, Completer<bool> answer})>[];
+  final _pending =
+      <({P? payload, PopupOpenSignal? signal, Completer<bool> answer})>[];
   bool _running = false;
 
-  Future<bool> call([P? payload]) {
+  /// Cancelling [signal] withdraws a queued question or closes an open one.
+  Future<bool> call([P? payload, PopupOpenSignal? signal]) {
+    if (signal?.cancelled == true) return Future.value(false);
     final answer = Completer<bool>();
-    _pending.add((payload: payload, answer: answer));
+    final request = (payload: payload, signal: signal, answer: answer);
+    _pending.add(request);
+    final unlisten = signal?.onCancel(() {
+      _pending.remove(request);
+      if (!answer.isCompleted) answer.complete(false);
+    });
     if (!_running) unawaited(_drain());
-    return answer.future;
+    return unlisten == null
+        ? answer.future
+        : answer.future.whenComplete(unlisten);
   }
 
   Future<void> _drain() async {
@@ -795,10 +805,17 @@ class ConfirmQueue<P> {
       while (_pending.isNotEmpty) {
         final request = _pending.removeAt(0);
         try {
-          final result = await controller.open(payload: request.payload);
-          request.answer.complete(result?.value == 'confirm');
+          final result = await controller.open(
+            payload: request.payload,
+            signal: request.signal,
+          );
+          if (!request.answer.isCompleted) {
+            request.answer.complete(result?.value == 'confirm');
+          }
         } catch (error, stack) {
-          request.answer.completeError(error, stack);
+          if (!request.answer.isCompleted) {
+            request.answer.completeError(error, stack);
+          }
         }
       }
     } finally {

@@ -99,6 +99,8 @@ class InputSource {
       height: pointer?.height ?? 0,
       pressure: pointer?.pressure,
       detail: mouse?.detail ?? 0,
+      button: mouse?.button,
+      ctrlKey: mouse?.ctrlKey ?? false,
       fromKeyTarget:
           target != null &&
           target.isA<web.Node>() &&
@@ -122,10 +124,20 @@ class InputSource {
     num height = 0,
     num? pressure,
     int detail = 0,
+    int? button,
+    bool ctrlKey = false,
     bool fromKeyTarget = false,
   }) {
     if (!isTrusted) return ChangeSource.programmatic;
-    if (type.startsWith('key')) return ChangeSource.keyboard;
+    if (type.startsWith('key') ||
+        (type == 'contextmenu' &&
+            button != null &&
+            button != 2 &&
+            !ctrlKey &&
+            pointerType != 'touch' &&
+            pointerType != 'pen')) {
+      return ChangeSource.keyboard;
+    }
     if (type.startsWith('touch')) return ChangeSource.touch;
     if (type == 'click' && (mouse || pointerType != null)) {
       if (detail > 0) return _lastPointer;

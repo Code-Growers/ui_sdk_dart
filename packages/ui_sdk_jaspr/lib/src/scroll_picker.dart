@@ -1,4 +1,4 @@
-import 'input_event.dart' show isKeyEvent;
+import 'input_event.dart' show isKeyEvent, wheelOnAxis;
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -325,7 +325,10 @@ class _ScrollPicker {
   void onRest() {
     restTimer?.cancel();
     restTimer = null;
-    if (target != null) return arrive();
+    if (target case final destination?) {
+      if ((scroll() - destination).abs() >= 1) writeScroll(destination);
+      return arrive();
+    }
     if (!scrolling || (drag?.moved ?? false)) return;
     // The browser's scroll can end before the page hears the finger lift.
     if (touching) {
@@ -362,6 +365,7 @@ class _ScrollPicker {
   }
 
   void onPointerDown(web.PointerEvent event) {
+    interrupt();
     if (event.pointerType == 'touch' || event.button != 0 || drag != null) {
       return;
     }
@@ -371,7 +375,6 @@ class _ScrollPicker {
             event.offsetY > list.clientHeight)) {
       return;
     }
-    interrupt();
     final started = drag = _Drag(event.pointerId, along(event), scroll());
     tracker
       ..reset()
@@ -559,7 +562,14 @@ class _ScrollPicker {
       _on(list, 'scroll', ((web.Event e) => onScroll(e)).toJS, passive: true),
       if (supportsScrollEnd)
         _on(list, 'scrollend', ((web.Event _) => onScrollEnd()).toJS),
-      _on(list, 'wheel', ((web.Event _) => interrupt()).toJS, passive: true),
+      _on(
+        list,
+        'wheel',
+        ((web.WheelEvent event) {
+          if (wheelOnAxis(event, vertical: vertical)) interrupt();
+        }).toJS,
+        passive: true,
+      ),
       _on(
         list,
         'touchstart',

@@ -27,6 +27,7 @@ class SdkToastRegion extends StatefulWidget {
     this.expanded = false,
     this.placed = false,
     this.onNavigate,
+    this.progressBuilder,
   });
   final Toaster toaster;
   final String label, closeLabel;
@@ -39,6 +40,9 @@ class SdkToastRegion extends StatefulWidget {
   final LogicalKeyboardKey? shortcut;
   final String? shortcutKeys;
   final ValueChanged<String>? onNavigate;
+
+  /// Builds a decorative countdown from the remaining fraction in [0, 1].
+  final Widget Function(ToastEntry toast, double fraction)? progressBuilder;
   @override
   State<SdkToastRegion> createState() => _Region();
 }
@@ -215,6 +219,8 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
             },
       child: Text(a.label),
     );
+    final progress = region.progress(t.id);
+    final progressBuilder = w.progressBuilder;
     return Focus(
       key: ValueKey(t.id),
       focusNode: nodes.putIfAbsent(t.id, FocusNode.new),
@@ -282,6 +288,23 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
+                if (progress != null && progressBuilder != null)
+                  ExcludeSemantics(
+                    child: IgnorePointer(
+                      child: TweenAnimationBuilder<double>(
+                        key: ValueKey(progress),
+                        duration: progress.paused
+                            ? Duration.zero
+                            : progress.remaining,
+                        tween: Tween(
+                          begin: progress.fraction,
+                          end: progress.paused ? progress.fraction : 0,
+                        ),
+                        builder: (_, fraction, _) =>
+                            progressBuilder(t, fraction),
+                      ),
+                    ),
+                  ),
                 Wrap(
                   children: [
                     if (t.action != null) action(t.action!, false),

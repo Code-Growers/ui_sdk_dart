@@ -886,6 +886,44 @@ void main() {
     expect(view.style.scrollSnapType, 'x mandatory');
   });
 
+  testClient('a wheel catches a spring and settles with the scroll reason', (
+    tester,
+  ) async {
+    final reasons = <CarouselReason>[];
+    final controller = CarouselController(
+      slideCount: 5,
+      onPageChange: (change) => reasons.add(change.reason),
+    );
+    tester.pumpComponent(
+      div(
+        attributes: {'style': 'width:200px'},
+        [
+          SdkCarousel(
+            id: 'wheel-spring',
+            label: 'Slides',
+            controller: controller,
+            slideBuilder: (i) => .text('Slide $i'),
+          ),
+        ],
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    final viewport =
+        web.document.getElementById('wheel-spring-viewport') as web.HTMLElement;
+    controller.go(4);
+    await pumpEventQueue();
+    viewport.dispatchEvent(
+      web.WheelEvent('wheel', web.WheelEventInit(deltaX: 120, bubbles: true)),
+    );
+    viewport.scrollLeft = 205;
+    viewport.dispatchEvent(web.Event('scroll'));
+    viewport.dispatchEvent(web.Event('scrollend'));
+    expect(controller.page, 4);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(controller.page, 1);
+    expect(reasons.last, CarouselReason.scroll);
+  });
+
   testClient(
     'programmatic motion passes through intermediate offsets, retargets, and honors reduced motion',
     (tester) async {

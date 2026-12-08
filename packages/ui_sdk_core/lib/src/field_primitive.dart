@@ -43,6 +43,12 @@ class FieldPartProps {
   final bool? visible;
 }
 
+/// Overrides the control's id and accessible name and adds description ids.
+class FieldControlProps {
+  const FieldControlProps({this.id, this.describedBy, this.label});
+  final String? id, describedBy, label;
+}
+
 typedef FieldRootState = ({
   bool disabled,
   bool required,
@@ -63,6 +69,8 @@ typedef FieldControlState = ({
   bool required,
   bool invalid,
   String? describedBy,
+  String? label,
+  String? labelledBy,
   void Function(String message, Set<FieldValidity> flags) reveal,
   void Function(String message, Set<FieldValidity> flags) update,
   void Function() reset,
@@ -73,7 +81,7 @@ typedef FieldParts = ({
   PrimitiveSlot<void, FieldLabelState> label,
   PrimitiveSlot<FieldPartProps?, FieldTextState> description,
   PrimitiveSlot<FieldPartProps?, FieldTextState> error,
-  PrimitiveSlot<void, FieldControlState> control,
+  PrimitiveSlot<FieldControlProps?, FieldControlState> control,
 });
 
 class _Registered {
@@ -151,10 +159,12 @@ class FieldApi {
   bool _external;
   final _descriptions = <_Registered>[];
   final _errors = <_Registered>[];
+  final _controls = <Object, String?>{};
   bool _focused = false;
 
   SdkFieldOptions get options => _context.options;
   String get id => options.id;
+  String get controlId => _controls.values.lastOrNull ?? id;
   FieldValidation get validation => _context.state;
   bool get disabled => options.disabled || _context.formDisabled;
   bool get invalid =>
@@ -272,6 +282,27 @@ class FieldApi {
       visible: !error || _shows(_Registered(id, props?.match, props?.visible)),
     );
   }
+
+  PrimitivePartBinding _bindControl(Map<String, Object?> props) {
+    final control = Object();
+    void changed() => scheduleMicrotask(() {
+      if (_context.mounted) _context.notifyListeners();
+    });
+    _controls[control] = props['id'] as String?;
+    changed();
+    return (
+      update: (next) {
+        final id = next['id'] as String?;
+        if (_controls[control] == id) return;
+        _controls[control] = id;
+        changed();
+      },
+      dispose: () {
+        _controls.remove(control);
+        changed();
+      },
+    );
+  }
 }
 
 final fieldPrimitive =
@@ -281,6 +312,7 @@ final fieldPrimitive =
       initial: (_) => (message: '', revealed: false, flags: const {}),
       api: FieldApi._,
       bindings: (api) => {
+        'control': api._bindControl,
         'description': (props) =>
             api._register(api._descriptions, props, '${api.id}-description'),
         'error': (props) =>
@@ -301,7 +333,7 @@ final fieldPrimitive =
           ),
         ),
         label: PrimitiveSlot<void, FieldLabelState>(
-          (_) => (id: '${api.id}-label', controlId: api.id),
+          (_) => (id: '${api.id}-label', controlId: api.controlId),
         ),
         description: PrimitiveSlot<FieldPartProps?, FieldTextState>(
           (props) => api._text(props, '${api.id}-description', false),
@@ -309,14 +341,18 @@ final fieldPrimitive =
         error: PrimitiveSlot<FieldPartProps?, FieldTextState>(
           (props) => api._text(props, '${api.id}-error', true),
         ),
-        control: PrimitiveSlot<void, FieldControlState>(
-          (_) => (
-            id: api.id,
+        control: PrimitiveSlot<FieldControlProps?, FieldControlState>(
+          (props) => (
+            id: props?.id ?? api.controlId,
             name: api.options.name,
             disabled: api.disabled,
             required: api.options.required,
             invalid: api.invalid,
-            describedBy: api.describedBy,
+            describedBy: _descriptionIds([props?.describedBy, api.describedBy]),
+            label: props?.label,
+            labelledBy: props?.label?.trim().isNotEmpty == true
+                ? null
+                : '${api.id}-label',
             reveal: api.reveal,
             update: api.update,
             reset: api.reset,
@@ -324,6 +360,14 @@ final fieldPrimitive =
         ),
       ),
     );
+
+String? _descriptionIds(Iterable<String?> values) {
+  final ids = {
+    for (final value in values.nonNulls)
+      ...value.split(RegExp(r'\s+')).where((id) => id.isNotEmpty),
+  };
+  return ids.isEmpty ? null : ids.join(' ');
+}
 
 class SdkFieldSetOptions {
   const SdkFieldSetOptions({required this.id, this.disabled = false});

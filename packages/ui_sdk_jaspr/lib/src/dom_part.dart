@@ -1,3 +1,6 @@
+import 'button_element.dart' show activateCustomButtonKey;
+import 'input_event.dart' show isKeyEvent;
+
 import 'package:jaspr/jaspr.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart'
     show FieldOutsideSlot, SdkDevtools, fieldOutsideAttrs;
@@ -102,6 +105,23 @@ class _DomPartState extends State<SdkDomPart> {
     super.dispose();
   }
 
+  void buttonKey(web.Event event, {required bool down}) {
+    component.events[event.type]?.call(event);
+    if (event.defaultPrevented || !isKeyEvent(event)) return;
+    final key = event as web.KeyboardEvent;
+    final node = this.key.currentNode;
+    if (key.isComposing ||
+        node == null ||
+        node.matches(
+          'button,input,textarea,select,:disabled,[aria-disabled=true]',
+        ) ||
+        node.matches('[contenteditable]:not([contenteditable=false])') ||
+        (key.key == 'Enter' && node.matches('a[href]'))) {
+      return;
+    }
+    activateCustomButtonKey(key, node, down);
+  }
+
   @override
   Component build(BuildContext context) {
     if (kIsWeb) context.binding.addPostFrameCallback(sync);
@@ -117,7 +137,13 @@ class _DomPartState extends State<SdkDomPart> {
             when outside.name == component.slot)
           ...fieldOutsideAttrs(outside),
       },
-      events: component.events,
+      events: component.attributes['role'] == 'button'
+          ? {
+              ...component.events,
+              'keydown': (event) => buttonKey(event, down: true),
+              'keyup': (event) => buttonKey(event, down: false),
+            }
+          : component.events,
       children: component.children,
     );
   }

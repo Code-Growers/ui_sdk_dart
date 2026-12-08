@@ -13,6 +13,28 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('a menu retains focus when its focused item disappears', (
+    tester,
+  ) async {
+    final menu = SdkMenuController(const [
+      MenuEntry('one', 'One'),
+      MenuEntry('two', 'Two'),
+    ]);
+    tester.pumpComponent(
+      SdkMenu(id: 'keep-menu-focus', label: 'Options', controller: menu),
+    );
+    await pumpEventQueue();
+    menu.setOpen(true);
+    await pumpEventQueue();
+    final panel = web.document.getElementById('keep-menu-focus-popup')!;
+    final first = panel.querySelector('[role=menuitem]') as web.HTMLElement;
+    first.focus();
+    first.remove();
+    await pumpEventQueue();
+    expect(panel.contains(web.document.activeElement), isTrue);
+    expect(menu.open, isTrue);
+  });
+
   for (final modal in [false, true]) {
     for (final animated in [false, true]) {
       testClient(

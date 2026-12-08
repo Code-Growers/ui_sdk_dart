@@ -60,6 +60,7 @@ class RovingFocus<P, E extends Object> {
     this.focusable,
     this.preferred,
     this.move,
+    this.reveal,
     this.reportsBlur = false,
   });
 
@@ -85,6 +86,9 @@ class RovingFocus<P, E extends Object> {
   final bool Function(RovingEntry<P, E> item)? focusable;
   final bool Function(RovingEntry<P, E> item)? preferred;
   final String? Function(RovingKey key, RovingMoveContext<P, E> context)? move;
+
+  /// Requests the rendering of a target that cannot take focus yet.
+  final void Function(String key)? reveal;
 
   final _order = <RovingEntry<P, E>>[];
   String? _remembered, _stop;
@@ -149,12 +153,13 @@ class RovingFocus<P, E extends Object> {
       // The item with the stop may render again as a new element, or the
       // same one under a new key: focus follows it there if it binds by the
       // next task, unless a move already sends focus elsewhere.
-      if (had && _pending == null && hadStop) {
+      if (had && (_pending == null || _pending!.late) && hadStop) {
+        final waiting = _pending;
         final wait = _pending = _PendingMove<E>(key, element, left: true);
         _stop = key;
         Timer.run(() {
           if (!identical(_pending, wait)) return;
-          _pending = null;
+          _pending = waiting;
           if (_stop == wait.key) _stop = null;
         });
       }
@@ -176,6 +181,17 @@ class RovingFocus<P, E extends Object> {
   void blurred(String key) {
     final item = _order.where((item) => item.key == key).firstOrNull;
     if (item != null && _holder == item.element) _holder = null;
+    final pending = _pending;
+    final active = activeElement?.call();
+    if (pending != null &&
+        active != null &&
+        active != pending.from &&
+        !_order.any(
+          (item) => item.key == pending.key && item.element == active,
+        )) {
+      _pending = null;
+      if (_stop == pending.key) _stop = null;
+    }
   }
 
   /// Moves the stop to an item as if focus had landed on it, for an item
@@ -191,14 +207,20 @@ class RovingFocus<P, E extends Object> {
   void _focusPending() {
     final pending = _pending;
     if (pending == null) return;
-    final item = _order.where((item) => item.key == pending.key).firstOrNull;
-    if (item == null || !_focusable(item)) return;
     final active = activeElement?.call();
+    final item = _order.where((item) => item.key == pending.key).firstOrNull;
     final untouched = active == null || active == pending.from;
-    if (!untouched || focusElement(item.element)) {
-      _pending = null;
-      if (_stop == pending.key) _stop = null;
+    if (untouched) {
+      if (item == null || !_focusable(item) || !focusElement(item.element)) {
+        return;
+      }
+      if (!identical(_pending, pending)) return;
+      if (remembers) _remembered = pending.key;
+    } else if (active == item?.element && remembers) {
+      _remembered = pending.key;
     }
+    _pending = null;
+    if (_stop == pending.key) _stop = null;
   }
 
   void _moveTo(String key, E? from) {
@@ -211,16 +233,14 @@ class RovingFocus<P, E extends Object> {
     }
     final move = _PendingMove<E>(key, from);
     _pending = move;
-    final before = _remembered;
-    if (remembers) _remembered = key;
     _stop = key;
-    // A renderer renders a key press's update before the next task, so an
-    // item that can't take focus by then never will: the rules take over.
+    reveal?.call(key);
+    // Keep an available tab stop if the target takes longer to render.
     Timer.run(() {
+      if (!identical(_pending, move)) return;
       _focusPending();
       if (!identical(_pending, move)) return;
-      _pending = null;
-      if (_remembered == key) _remembered = before;
+      move.late = true;
       if (_stop == key) _stop = null;
     });
   }
@@ -245,7 +265,12 @@ class RovingFocus<P, E extends Object> {
     if (custom != null) {
       final to = custom(press, (from: from, items: list, rtl: rtl));
       if (to == null) return null;
-      if (to != from.key) _moveTo(to, element);
+      if (to != from.key) {
+        _moveTo(to, element);
+      } else {
+        _pending = null;
+        _stop = null;
+      }
       return (key: to, from: from.key, shift: press.shift);
     }
     if (press.control || press.meta) return null;
@@ -274,7 +299,12 @@ class RovingFocus<P, E extends Object> {
       next = (index + (step as int)).clamp(0, count - 1);
     }
     final to = list[next];
-    if (to != from) _moveTo(to.key, element);
+    if (to != from) {
+      _moveTo(to.key, element);
+    } else {
+      _pending = null;
+      _stop = null;
+    }
     return (key: to.key, from: from.key, shift: press.shift);
   }
 }
@@ -286,4 +316,5 @@ class _PendingMove<E> {
 
   /// Whether the move waits for the item that left with focus.
   final bool left;
+  bool late = false;
 }

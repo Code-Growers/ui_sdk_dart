@@ -10,6 +10,7 @@ import 'dom_observation.dart'
         visibleObservationChoice,
         disabledObservationChoice;
 import 'fieldset_state.dart';
+import 'toolbar.dart' show JoinedToolbar, joinedToolbar, toolbarGroupDisabled;
 
 import 'package:jaspr/dom.dart' as dom show label;
 import 'package:jaspr/dom.dart';
@@ -71,6 +72,28 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
 
   final observation = ValueObservationBinding<T?>();
 
+  JoinedToolbar? toolbar;
+  bool toolbarDisabled = false;
+  final joined = <String>{};
+
+  String toolbarValue(T value) => 'sdk-segment:${itemId(value)}';
+
+  void syncToolbar(BuildContext context) {
+    final next = component.observationComponent == 'segmented-control'
+        ? joinedToolbar(context)
+        : null;
+    final keep = identical(next, toolbar)
+        ? controller.items.map(toolbarValue).toSet()
+        : const <String>{};
+    for (final value in joined.difference(keep)) {
+      toolbar?.leave(value);
+      joined.remove(value);
+    }
+    toolbar = next;
+    toolbarDisabled =
+        next != null && (next.disabled || toolbarGroupDisabled(context));
+  }
+
   RadioController<T> get controller => component.controller;
   int request = 0;
   void refresh() {
@@ -119,6 +142,9 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
 
   @override
   void dispose() {
+    for (final value in joined) {
+      toolbar?.leave(value);
+    }
     observation.dispose();
     controller.removeListener(refresh);
     if (kIsWeb) web.document.removeEventListener('reset', reset, true.toJS);
@@ -172,7 +198,22 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
 
   Component item(T value) {
     final checked = controller.value == value;
-    final disabled = !controller.enabled(value) || fieldsetDisabled;
+    final disabled =
+        !controller.enabled(value) || fieldsetDisabled || toolbarDisabled;
+    final member = toolbar == null ? null : toolbarValue(value);
+    if (member != null) {
+      joined.add(member);
+      toolbar!.join(
+        member,
+        ToolbarItem.button(
+          member,
+          component.itemLabel?.call(value) ?? value.toString(),
+          disabled: disabled,
+        ),
+        () => (web.document.getElementById(itemId(value)) as web.HTMLElement?)
+            ?.focus(),
+      );
+    }
     final radio = component.observationComponent == 'radio';
     return dom.label(
       attributes: {
@@ -199,7 +240,7 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
           name: component.name,
           value: component.serialize?.call(value) ?? value.toString(),
           checked: checked,
-          disabled: !controller.enabled(value),
+          disabled: disabled,
           attributes: {
             ...component.inputAttributes,
             if (radio) 'data-slot': 'radio-input',
@@ -207,9 +248,13 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
             if (component.required) 'required': '',
             if (component.itemLabel != null)
               'aria-label': component.itemLabel!(value),
-            'tabindex': controller.tabStop == value ? '0' : '-1',
+            if (member != null) 'data-toolbar-member': member,
+            'tabindex': member == null
+                ? (controller.tabStop == value ? '0' : '-1')
+                : '${toolbar!.tabIndex(member, disabled)}',
           },
           events: {
+            if (member != null) 'focus': (_) => toolbar!.didFocus(member),
             'click': (e) {
               final changed = controller.press(value);
               if (!changed || controller.value != value) {
@@ -230,6 +275,10 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
               if (!isKeyEvent(e)) return;
               final event = e as web.KeyboardEvent;
               if (event.altKey || event.defaultPrevented || event.isComposing) {
+                return;
+              }
+              if (member != null) {
+                if (toolbar!.key(member, event)) event.preventDefault();
                 return;
               }
               final rtl =
@@ -273,13 +322,15 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
 
   @override
   Component build(BuildContext context) {
+    syncToolbar(context);
     final m = component.controller;
     m.bindObservation(
       observation,
       SdkObservationScope.of(context, placement: observation),
       component: component.observationComponent,
       choices: observedChoices,
-      locked: () => m.disabled || m.readOnly || fieldsetDisabled,
+      locked: () =>
+          m.disabled || m.readOnly || fieldsetDisabled || toolbarDisabled,
       label: component.label,
       resolveLabel: () =>
           observationRootName(root.currentNode, component.label),

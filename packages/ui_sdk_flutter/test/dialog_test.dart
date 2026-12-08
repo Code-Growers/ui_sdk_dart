@@ -7,6 +7,94 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
 
 void main() {
+  testWidgets('a retained viewport preserves its content across close', (
+    tester,
+  ) async {
+    final controller = DialogController<void, void>();
+    final editorController = TextEditingController(), editorFocus = FocusNode();
+    addTearDown(editorController.dispose);
+    addTearDown(editorFocus.dispose);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => Center(
+            child: SdkDialog<void, void>(
+              title: 'Preview',
+              trigger: 'Open',
+              controller: controller,
+              scrollViewport: true,
+              keepMounted: true,
+              content: (_) => SizedBox(
+                width: 140,
+                child: EditableText(
+                  controller: editorController,
+                  focusNode: editorFocus,
+                  style: const TextStyle(color: Color(0xff000000)),
+                  cursorColor: const Color(0xff000000),
+                  backgroundCursorColor: const Color(0xff000000),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final editor = find.byType(EditableText);
+    expect(editor, findsNothing);
+    final before = tester.state(find.byType(EditableText, skipOffstage: false));
+    controller.open();
+    await tester.pumpAndSettle();
+    expect(tester.state(editor), same(before));
+    controller.close();
+    await tester.pumpAndSettle();
+    expect(editor, findsNothing);
+    expect(
+      tester.state(find.byType(EditableText, skipOffstage: false)),
+      same(before),
+    );
+    controller.open();
+    await tester.pumpAndSettle();
+    expect(tester.state(editor), same(before));
+  });
+
+  testWidgets('a dialog viewport scrolls tall content', (tester) async {
+    final c = DialogController<void, void>();
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xffffffff),
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, _, _) => SdkDialog<void, void>(
+            title: 'Preview',
+            controller: c,
+            scrollViewport: true,
+            content: (_) => const SizedBox(
+              width: 200,
+              height: 1400,
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Text('End'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    c.open();
+    await tester.pumpAndSettle();
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
+    expect(scroll.position.pixels, greaterThan(0));
+    c.close();
+    await tester.pumpAndSettle();
+    expect(find.byType(SingleChildScrollView), findsNothing);
+  });
+
   for (final family in ['dialog', 'nonmodal dialog', 'drawer']) {
     testWidgets('$family can skip focus return on close and removal', (
       tester,

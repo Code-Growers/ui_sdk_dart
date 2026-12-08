@@ -13,6 +13,7 @@ import 'observation_names.dart'
     show observationRootName, primitiveObservationName;
 import 'popup_geometry.dart';
 import 'popup_focus.dart';
+import 'keep_focus.dart';
 import 'popup_focus_target.dart';
 import 'popup_return_focus.dart';
 import 'dialog_layer.dart';
@@ -218,6 +219,53 @@ class SdkHoverCard<P> extends SdkPopover<P, String> {
 
 final _openPopovers = <Object>[];
 
+typedef _HoveredAnchor = ({
+  Object owner,
+  void Function() enter,
+  void Function() cover,
+});
+final _hoveredAnchors = Expando<_HoveredAnchor>();
+
+void _enterHoverAnchor(
+  web.PointerEvent event,
+  Object owner, {
+  required void Function() enter,
+  required void Function() cover,
+}) {
+  final anchor = event.currentTarget as web.Element;
+  _hoveredAnchors[anchor] = (owner: owner, enter: enter, cover: cover);
+  for (
+    var parent = composedParent(anchor);
+    parent != null;
+    parent = composedParent(parent)
+  ) {
+    final ancestor = _hoveredAnchors[parent];
+    if (ancestor != null && ancestor.owner != owner) ancestor.cover();
+  }
+  enter();
+}
+
+void _leaveHoverAnchor(web.PointerEvent event) {
+  final anchor = event.currentTarget as web.Element;
+  final leaving = _hoveredAnchors[anchor];
+  _hoveredAnchors[anchor] = null;
+  final into = event.relatedTarget;
+  if (leaving == null || into == null || !into.isA<web.Element>()) return;
+  for (
+    var parent = composedParent(anchor);
+    parent != null;
+    parent = composedParent(parent)
+  ) {
+    final ancestor = _hoveredAnchors[parent];
+    if (ancestor != null &&
+        ancestor.owner != leaving.owner &&
+        parent.contains(into as web.Element)) {
+      ancestor.enter();
+      return;
+    }
+  }
+}
+
 final _hoverPeers = PopupHoverPeers<web.HTMLElement>();
 
 class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
@@ -280,15 +328,48 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   // Content that grows inside a popup capped by its room leaves its box the
   // same size, so it's placed again as the content changes.
   web.MutationObserver? grow;
+  late final focusRecovery = PopupFocusRecovery(
+    () => c.isOpen && top,
+    (_) => firstStop,
+  );
+  final openingScroll = <web.Element, (double, double)>{};
+
+  void rememberOpeningScroll(web.Element? start) {
+    for (var node = start; node != null; node = composedParent(node)) {
+      final box = node;
+      openingScroll.putIfAbsent(box, () => (box.scrollLeft, box.scrollTop));
+    }
+  }
+
   late final anchorWatch = PopupAnchorWatch(
     position,
     () => c.close(reason: PopupReason.anchorHidden),
   );
   web.HTMLElement? observedAnchor;
+  void Function()? releaseNestedLayer;
+  web.HTMLElement? get authoredAnchor => trigger ?? observationRoot.currentNode;
+
+  void syncNestedLayer(web.HTMLElement panel) {
+    final anchor = authoredAnchor;
+    final wantsLayer =
+        c.isOpen &&
+        !modal &&
+        anchor != null &&
+        DialogLayer.allowsInteraction(anchor) &&
+        !DialogLayer.allowsInteraction(panel);
+    if (wantsLayer) {
+      releaseNestedLayer ??= DialogLayer.keepPersistent(panel);
+    } else if (releaseNestedLayer != null &&
+        (!c.isOpen || !DialogLayer.allowsInteraction(anchor))) {
+      releaseNestedLayer?.call();
+      releaseNestedLayer = null;
+    }
+  }
+
   bool get top =>
       c.isOpen &&
       _openPopovers.lastOrNull == this &&
-      (modal ? modalLayer.top : DialogLayer.allowsInteraction(trigger));
+      (modal ? modalLayer.top : DialogLayer.allowsInteraction(authoredAnchor));
   bool inside(web.EventTarget? target) =>
       target != null &&
       (panel?.contains(target as web.Node) == true ||
@@ -432,6 +513,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   void apply() {
     if (!mounted || !kIsWeb) return;
     final el = panel;
+    focusRecovery.update(c.isOpen && !component._isTooltip ? el : null);
     ensureHiddenPartsStyle(el);
     focusTrap.update(c.isOpen && (modal || component.trapFocus) ? el : null);
     back.update(
@@ -442,6 +524,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     _warnNestedForm(el);
     ensurePopoverResetStyle(el);
     scrollLock.update(modal && (c.isOpen || exiting), modal: el);
+    syncNestedLayer(el);
     if (!exiting) modalLayer.finishExit();
     if (c.isOpen) {
       returnPath.bind(el);
@@ -465,7 +548,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       resize!.observe(el);
       grow =
           web.MutationObserver(
-            (() {
+            ((JSArray<web.MutationRecord> _) {
               if (el.scrollHeight > el.clientHeight ||
                   el.scrollWidth > el.clientWidth) {
                 position();
@@ -493,17 +576,30 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
             (selector == null
                 ? firstStop
                 : el.querySelector(selector) as web.HTMLElement?);
-        (target ?? el).focus();
+        (target ?? el).focus(web.FocusOptions(preventScroll: true));
         final active = el.ownerDocument!.activeElement;
         if (c.isOpen &&
             active != null &&
             !el.contains(active) &&
             deepFocusedElement(active) != target) {
-          el.focus();
+          el.focus(web.FocusOptions(preventScroll: true));
         }
       } else if (focus == PopoverFocus.content) {
-        el.focus();
+        el.focus(web.FocusOptions(preventScroll: true));
       }
+      final active = el.ownerDocument?.activeElement;
+      if (active != null && el.contains(active)) {
+        for (final entry in openingScroll.entries) {
+          final (left, top) = entry.value;
+          final box = entry.key;
+          if (box.scrollLeft != left || box.scrollTop != top) {
+            box.scrollTo(
+              web.ScrollToOptions(left: left, top: top, behavior: 'instant'),
+            );
+          }
+        }
+      }
+      openingScroll.clear();
     } else if (!c.isOpen && shown) {
       stopBridge();
       shown = false;
@@ -572,6 +668,15 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   void captureOpeningFocus() {
     capturedSession = c.sessionNumber;
     openingOwner = c.activeTrigger;
+    openingScroll.clear();
+    if (!component._isTooltip && !shown) {
+      final doc = trigger?.ownerDocument ?? web.document;
+      rememberOpeningScroll(trigger ?? observationRoot.currentNode);
+      rememberOpeningScroll(doc.scrollingElement);
+      if (component.container case final selector?) {
+        rememberOpeningScroll(doc.querySelector(selector));
+      }
+    }
     final reason = c.openingReason;
     final imperative = reason == null || reason == PopupReason.imperative;
     focusOrigin = imperative || reason == PopupReason.shortcut
@@ -617,6 +722,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         }
       } else {
         if (kIsWeb) returnPath.close();
+        openingScroll.clear();
         focusTrap.update(null);
         focusOrder = c.closedByOwner ? PopupFocusOrder.current : null;
         dragStart = null;
@@ -662,14 +768,17 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   }).toJS;
   late final focusOut = ((web.Event event) {
     tabbing = false;
-    if (!top || DialogLayer.isPersistent(event.target)) return;
+    if (!top) return;
     if (inside(event.target)) {
-      if (c case final HoverPopupController<P> hover
-          when panel?.contains(event.target as web.Node?) == true) {
-        hover.focusContent();
+      final target = event.target;
+      if (target != null &&
+          target.isA<web.HTMLElement>() &&
+          panel?.contains(target as web.HTMLElement) == true) {
+        if (c case final HoverPopupController<P> hover) hover.focusContent();
       }
       return;
     }
+    if (DialogLayer.isPersistent(event.target)) return;
     if (modal || component.trapFocus) {
       (firstStop ?? panel)?.focus();
     } else {
@@ -814,6 +923,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
 
   @override
   void dispose() {
+    focusRecovery.update(null);
     back.update(null, (_) {});
     if (kIsWeb && c.isOpen && shown && component.returnFocus) {
       PopupFocusOrder.restoreOnUnmount(
@@ -843,6 +953,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     _openPopovers.remove(this);
     resize?.disconnect();
     grow?.disconnect();
+    releaseNestedLayer?.call();
     c.removeListener(update);
     _hoverPeers.remove(c);
     unmountPopupController(c);
@@ -890,12 +1001,27 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
         // An app that canceled the hover keeps the popup closed.
         if (e.defaultPrevented) return;
         stopBridge();
-        if (!w.disabled && (e as web.PointerEvent).pointerType != 'touch') {
-          InputSource.run(e, () => c.enterFrom(id, payload: w.payload));
+        final pointer = e as web.PointerEvent;
+        if (!w.disabled && pointer.pointerType != 'touch') {
+          InputSource.run(e, () {
+            if (c is HoverPopupController<P>) {
+              _enterHoverAnchor(
+                pointer,
+                c,
+                enter: () => c.enterFrom(id, payload: w.payload),
+                cover: () => c.close(reason: PopupReason.triggerHover),
+              );
+            } else {
+              c.enterFrom(id, payload: w.payload);
+            }
+          });
         }
       },
-      'pointerleave': (e) =>
-          InputSource.run(e, () => startBridge(e as web.PointerEvent, panel)),
+      'pointerleave': (e) => InputSource.run(e, () {
+        final pointer = e as web.PointerEvent;
+        startBridge(pointer, panel);
+        if (c is HoverPopupController<P>) _leaveHoverAnchor(pointer);
+      }),
       if (w._href != null)
         'keydown': (event) {
           // A keydown with no key, like the one autofill sends, isn't a key.
@@ -1368,16 +1494,28 @@ class SdkPopoverTrigger<P, R> extends StatelessComponent {
           if (!disabled &&
               !event.defaultPrevented &&
               (event as web.PointerEvent).pointerType != 'touch') {
-            InputSource.run(
-              event,
-              () => controller.enterFrom(id, payload: payload),
-            );
+            InputSource.run(event, () {
+              if (controller is HoverPopupController<P>) {
+                _enterHoverAnchor(
+                  event,
+                  controller,
+                  enter: () => controller.enterFrom(id, payload: payload),
+                  cover: () =>
+                      controller.close(reason: PopupReason.triggerHover),
+                );
+              } else {
+                controller.enterFrom(id, payload: payload);
+              }
+            });
           }
         },
         'pointerleave': (event) {
-          if (controller.activeTrigger == id) {
-            InputSource.run(event, controller.leave);
-          }
+          InputSource.run(event, () {
+            if (controller.activeTrigger == id) controller.leave();
+            if (controller is HoverPopupController<P>) {
+              _leaveHoverAnchor(event as web.PointerEvent);
+            }
+          });
         },
         'focus': (event) {
           if (controller case final HoverPopupController<P> hover

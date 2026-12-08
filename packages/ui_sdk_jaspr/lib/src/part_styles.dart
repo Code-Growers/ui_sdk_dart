@@ -7,6 +7,23 @@ void ensureHiddenPartsStyle(web.Element? element) {
   _installStyle(element, 'data-ui-sdk-hidden', hiddenPartsRule);
 }
 
+void ensureToastProgressStyle(web.Element element) {
+  _installStyle(element, 'data-ui-sdk-toast-progress', '''
+@layer ui-sdk {
+  :where([data-slot="toast-progress"]) {
+    pointer-events: none;
+    transform-origin: left center;
+    transform: scaleX(var(--toast-fraction));
+  }
+  :where([data-slot="toast-progress"]:dir(rtl)) { transform-origin: right center }
+  :where([data-slot="toast-progress"]:not([data-paused])) {
+    animation: ui-sdk-toast-countdown var(--toast-remaining) linear forwards;
+  }
+  @keyframes ui-sdk-toast-countdown { to { transform: scaleX(0) } }
+}
+''');
+}
+
 void ensureMirrorStyle(web.Element element) {
   _installStyle(element, 'data-ui-sdk-mirror', mirrorRule);
 }
@@ -82,20 +99,31 @@ void _installStyle(web.Element element, String marker, String css) {
   final doc = element.ownerDocument;
   if (doc == null) return;
   final web.Node container;
+  final web.Element? existing;
   if (tree.nodeType == 11) {
     final fragment = tree as web.DocumentFragment;
-    if (fragment.querySelector('style[$marker]') != null) return;
+    existing = fragment.querySelector('style[$marker]');
     container = fragment;
   } else {
     final head = doc.head;
-    if (head == null || head.querySelector('style[$marker]') != null) return;
+    if (head == null) return;
+    existing = head.querySelector('style[$marker]');
     container = head;
   }
-  final style = doc.createElement('style') as web.HTMLStyleElement;
   final nonceProvider =
-      doc.querySelector('script[nonce], style[nonce]') as web.HTMLElement?;
-  if (nonceProvider != null) style.nonce = nonceProvider.nonce;
+      (doc.head?.querySelector('meta[property="csp-nonce"]') ??
+              doc.querySelector('script[nonce], style[nonce]'))
+          as web.HTMLElement?;
+  final nonce = nonceProvider?.nonce ?? '';
+  final previous = existing as web.HTMLStyleElement?;
+  if (previous != null && (nonce.isEmpty || previous.nonce == nonce)) return;
+  final style = doc.createElement('style') as web.HTMLStyleElement;
+  if (nonce.isNotEmpty) style.nonce = nonce;
   style.setAttribute(marker, '');
   style.textContent = css;
-  container.appendChild(style);
+  if (previous != null) {
+    previous.replaceWith(style);
+  } else {
+    container.appendChild(style);
+  }
 }

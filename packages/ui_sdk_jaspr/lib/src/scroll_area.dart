@@ -348,13 +348,14 @@ class _Area extends State<SdkScrollArea> {
     final scrollable = ScrollAreaAxis.values.any(
       (axis) => c.metrics(axis).overflows,
     );
-    final tabIndex =
-        w.viewportTabIndex ??
-        (!scrollable
-            ? -1
-            : !focusables.hasTabStop
-            ? 0
-            : null);
+    final tabIndex = focusables.blockedByModal
+        ? -1
+        : w.viewportTabIndex ??
+              (!scrollable
+                  ? -1
+                  : !focusables.hasTabStop
+                  ? 0
+                  : null);
     return div(
       id: w.id,
       attributes: {

@@ -123,7 +123,20 @@ typedef DialogCloseState = ({
   Object? error,
   void Function() press,
 });
-typedef DialogViewportState = ({bool open});
+
+/// A custom viewport wraps the content. [keepMounted] retains its children
+/// while the dialog is closed.
+class DialogViewportProps {
+  const DialogViewportProps({this.placed = false, this.keepMounted = false});
+  final bool placed, keepMounted;
+}
+
+typedef DialogViewportState = ({
+  bool open,
+  bool present,
+  bool hidden,
+  PopupPresentation presentation,
+});
 
 typedef DialogParts = ({
   PrimitiveSlot<DialogTriggerProps, DialogTriggerState> trigger,
@@ -132,7 +145,7 @@ typedef DialogParts = ({
   PrimitiveSlot<void, DialogTextState> title,
   PrimitiveSlot<void, DialogTextState> description,
   PrimitiveSlot<DialogCloseProps, DialogCloseState> close,
-  PrimitiveSlot<void, DialogViewportState> viewport,
+  PrimitiveSlot<DialogViewportProps?, DialogViewportState> viewport,
 });
 
 class DialogApi {
@@ -326,7 +339,20 @@ DialogParts _dialogParts(PrimitiveContext<Object?, bool> _, DialogApi api) => (
     (_) => (id: '${api.id}-description'),
   ),
   close: PrimitiveSlot<DialogCloseProps, DialogCloseState>(api._close),
-  viewport: PrimitiveSlot<void, DialogViewportState>((_) => (open: api.isOpen)),
+  viewport: PrimitiveSlot<DialogViewportProps?, DialogViewportState>((props) {
+    final presentation = api is DrawerApi
+        ? PopupPresentation.sheet
+        : api.options.presentation;
+    final placed = props?.placed == true;
+    return (
+      open: api.isOpen,
+      present: placed
+          ? api.isOpen || props!.keepMounted
+          : presentation == PopupPresentation.sheet,
+      hidden: placed && !api.isOpen,
+      presentation: presentation,
+    );
+  }),
 );
 
 final dialogPrimitive = _dialog<SdkDialogOptions, DialogApi, DialogParts>(
@@ -429,7 +455,7 @@ typedef DrawerParts = ({
   PrimitiveSlot<void, DialogTextState> title,
   PrimitiveSlot<void, DialogTextState> description,
   PrimitiveSlot<DialogCloseProps, DialogCloseState> close,
-  PrimitiveSlot<void, DialogViewportState> viewport,
+  PrimitiveSlot<DialogViewportProps?, DialogViewportState> viewport,
   PrimitiveSlot<void, ({void Function() press})> shortcut,
   PrimitiveSlot<void, DrawerHandleState> handle,
   PrimitiveSlot<void, DrawerOutletState> outlet,

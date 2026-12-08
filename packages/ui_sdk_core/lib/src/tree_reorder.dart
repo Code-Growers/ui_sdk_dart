@@ -228,9 +228,12 @@ class TreeReorderController extends SortableController<TreeReorderMessage> {
   final bool controlled;
   List<TreeReorderRow> _value;
   List<TreeReorderRow> get value => _value;
-  final _state = DraftMove<TreeReorderDraft>();
+  final _state = DraftMove<TreeReorderDraft, List<TreeReorderRow>>(
+    (draft) => draft.rows,
+    _same,
+  );
   TreeReorderDraft? get draft => _state.current;
-  List<TreeReorderRow> get rows => draft?.rows ?? value;
+  List<TreeReorderRow> get rows => draft?.rows ?? _state.shown(value);
   final _request = ChangeRequest();
   TreeReorderMessage? _message;
   TreeReorderMessage? get message => _message;
@@ -261,24 +264,31 @@ class TreeReorderController extends SortableController<TreeReorderMessage> {
     _request.sync(() {
       if (_same(value, next)) return;
       _value = next;
+      _state.ownerUpdated(next, _previewExpired);
       _rebase();
       notifyListeners();
     });
   }
 
+  void _previewExpired() {
+    _rebase();
+    notifyListeners();
+  }
+
   void _rebase() {
     final held = draft;
     if (held == null) return;
-    final index = _index(value, held.key);
+    final base = _state.shown(value);
+    final index = _index(base, held.key);
     if (_state.settling || index < 0) {
-      _state.clear();
+      _state.clearActive();
       return;
     }
-    final keys = _keys(value, index);
-    var next = value;
+    final keys = _keys(base, index);
+    var next = base;
     if (_state.moved) {
       final at = _index(held.rows, held.key), moving = keys.toSet();
-      final rest = value.where((r) => !moving.contains(r.key)).toList();
+      final rest = base.where((r) => !moving.contains(r.key)).toList();
       final siblings = rest.map((r) => r.key).toSet()..removeAll(held.keys);
       final anchor =
           _anchor(held.rows, at, rest) ??
@@ -291,7 +301,7 @@ class TreeReorderController extends SortableController<TreeReorderMessage> {
             depth: held.rows[at].depth,
           );
       next = _place(
-        value,
+        base,
         held.key,
         anchor.before,
         anchor.depth,
@@ -324,16 +334,12 @@ class TreeReorderController extends SortableController<TreeReorderMessage> {
   }
 
   bool grab(String key, {bool pointer = false}) {
-    final index = _index(value, key);
+    final base = _state.shown(value);
+    final index = _index(base, key);
     if (draft != null || index < 0 || disabled?.call(key) == true) return false;
-    _aim = value[index].depth;
-    _state.current = TreeReorderDraft._(
-      key,
-      _keys(value, index),
-      value,
-      pointer,
-    );
-    _say(ReorderEvent.grab, key, value);
+    _aim = base[index].depth;
+    _state.current = TreeReorderDraft._(key, _keys(base, index), base, pointer);
+    _say(ReorderEvent.grab, key, base);
     return true;
   }
 
@@ -400,7 +406,7 @@ class TreeReorderController extends SortableController<TreeReorderMessage> {
     final held = draft;
     if (held == null || _state.settling) return false;
     final accepted = _state.drop(
-      changed: !_same(value, held.rows),
+      changed: !_same(_state.shown(value), held.rows),
       controlled: controlled,
       commit: () => _commit(
         held.rows,
@@ -409,12 +415,12 @@ class TreeReorderController extends SortableController<TreeReorderMessage> {
         input,
       ),
       cancel: cancel,
-      refresh: notifyListeners,
+      refresh: _previewExpired,
     );
     _say(
       accepted ? ReorderEvent.drop : ReorderEvent.cancel,
       held.key,
-      accepted ? held.rows : value,
+      accepted ? held.rows : _state.shown(value),
     );
     return accepted;
   }
@@ -422,8 +428,8 @@ class TreeReorderController extends SortableController<TreeReorderMessage> {
   bool cancel() {
     final held = draft;
     if (held == null) return false;
-    _state.clear();
-    _say(ReorderEvent.cancel, held.key, value);
+    _state.clearActive();
+    _say(ReorderEvent.cancel, held.key, _state.shown(value));
     return true;
   }
 

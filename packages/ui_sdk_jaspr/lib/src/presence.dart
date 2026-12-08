@@ -102,10 +102,89 @@ void finishOpeningMotion(web.HTMLElement panel) {
   }
 }
 
+final _starting =
+    <web.HTMLElement, bool Function(web.CSSTransition) Function()>{};
+
+/// Finishes transitions from freshly shown panels together before the next
+/// frame. A descendant that changed after the starting write keeps its motion.
+void Function() _queueStartingTransitions(web.HTMLElement panel) {
+  final changed = <web.Node>{};
+  void record(Iterable<web.MutationRecord> records) {
+    for (final record in records) {
+      if (record.type == 'attributes') {
+        changed.add(record.target);
+      } else {
+        for (var index = 0; index < record.addedNodes.length; index++) {
+          if (record.addedNodes.item(index) case final node?) changed.add(node);
+        }
+      }
+    }
+  }
+
+  final observer =
+      web.MutationObserver(
+        ((JSArray<web.MutationRecord> records) => record(records.toDart)).toJS,
+      )..observe(
+        panel,
+        web.MutationObserverInit(
+          attributes: true,
+          childList: true,
+          subtree: true,
+        ),
+      );
+  if (_starting.isEmpty) {
+    scheduleMicrotask(() {
+      final entries = _starting.entries.toList();
+      _starting.clear();
+      // Read every panel's effects first. Finishing an effect writes styles.
+      final transitions = <web.Animation>[];
+      for (final entry in entries) {
+        final applies = entry.value();
+        for (final animation
+            in entry.key
+                .getAnimations(web.GetAnimationsOptions(subtree: true))
+                .toDart) {
+          if (animation.isA<web.CSSTransition>() &&
+              applies(animation as web.CSSTransition)) {
+            transitions.add(animation);
+          }
+        }
+      }
+      for (final animation in transitions) {
+        try {
+          animation.finish();
+        } catch (_) {
+          // A transition with no playback rate can't finish here.
+        }
+      }
+    });
+  }
+  _starting[panel] = () {
+    record(observer.takeRecords().toDart);
+    observer.disconnect();
+    return (transition) {
+      final target = (transition.effect as web.KeyframeEffect?)?.target;
+      for (
+        web.Node? node = target;
+        node != null && node != panel;
+        node = node.parentNode
+      ) {
+        if (changed.contains(node)) return false;
+      }
+      return true;
+    };
+  };
+  return () {
+    observer.disconnect();
+    _starting.remove(panel);
+  };
+}
+
 void Function() paintStartingStyle(
   web.HTMLElement panel,
-  void Function() painted,
-) {
+  void Function() painted, {
+  bool freshlyShown = false,
+}) {
   _pendingReset[panel]?.call();
   final before = <(web.Element?, String)>{};
   bool panelWasMoving = false;
@@ -119,16 +198,22 @@ void Function() paintStartingStyle(
     (transition.effect as web.KeyframeEffect?)?.target,
     transition.transitionProperty,
   );
-  for (final transition in transitions()) {
-    final key = property(transition);
-    before.add(key);
-    if (key.$1 == panel) panelWasMoving = true;
-  }
-  panel.setAttribute('data-starting-style', '');
-  if (!panelWasMoving) {
-    // Jump to the starting style while leaving existing child transitions alone.
+  void Function()? cancelBatch;
+  if (freshlyShown) {
+    panel.setAttribute('data-starting-style', '');
+    cancelBatch = _queueStartingTransitions(panel);
+  } else {
     for (final transition in transitions()) {
-      if (!before.contains(property(transition))) transition.finish();
+      final key = property(transition);
+      before.add(key);
+      if (key.$1 == panel) panelWasMoving = true;
+    }
+    panel.setAttribute('data-starting-style', '');
+    if (!panelWasMoving) {
+      // Jump to the starting style while leaving existing child transitions alone.
+      for (final transition in transitions()) {
+        if (!before.contains(property(transition))) transition.finish();
+      }
     }
   }
 
@@ -147,6 +232,7 @@ void Function() paintStartingStyle(
   return () {
     if (!pending) return;
     pending = false;
+    cancelBatch?.call();
     view.cancelAnimationFrame(frame);
     timer?.cancel();
     panel.removeAttribute('data-starting-style');
@@ -269,11 +355,15 @@ void Function() _waitForAnimations(
 
 /// Paints the element's starting style for one frame. The optional callback
 /// runs after its entrance motion and that of its descendants have finished.
-void Function() animateIn(web.HTMLElement element, [void Function()? done]) {
+void Function() animateIn(
+  web.HTMLElement element, [
+  void Function()? done,
+  bool freshlyShown = false,
+]) {
   void Function()? stopWaiting;
   final cancelFrame = paintStartingStyle(element, () {
     if (done != null) stopWaiting = _whenFinished(element, done);
-  });
+  }, freshlyShown: freshlyShown);
   return () {
     cancelFrame();
     stopWaiting?.call();

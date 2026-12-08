@@ -279,11 +279,15 @@ void main() {
                       slot: 'group',
                       properties: const {'disabled': true},
                       builder: (_) => div(id: 'locked', [
-                        SdkToggle(
-                          id: 'wrap',
-                          label: 'Wrap',
-                          onChanged: wrapped.add,
-                          child: const Component.text('Wrap'),
+                        SdkPrimitivePart(
+                          slot: 'button',
+                          properties: const {'id': 'wrap-slot'},
+                          builder: (_) => SdkToggle(
+                            id: 'wrap',
+                            label: 'Wrap',
+                            onChanged: wrapped.add,
+                            child: const Component.text('Wrap'),
+                          ),
                         ),
                       ]),
                     ),

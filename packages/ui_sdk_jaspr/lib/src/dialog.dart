@@ -13,6 +13,7 @@ import 'portal.dart';
 import 'dialog_layer.dart';
 import 'dialog_back.dart';
 import 'popup_focus.dart';
+import 'keep_focus.dart';
 import 'popup_focus_target.dart';
 import 'popup_return_focus.dart';
 import 'dom_tree.dart';
@@ -70,6 +71,9 @@ class SdkDialog<P, R> extends StatefulComponent {
     this.persistentElements = const [],
     this.resolvePersistentElements,
     this.defaultParts = true,
+    this.scrollViewport = false,
+    this.placedViewport = false,
+    this.viewportAttributes = const {},
     this.observe = true,
     this.describedBy,
   }) : modal = modal ?? !trapFocus;
@@ -77,6 +81,15 @@ class SdkDialog<P, R> extends StatefulComponent {
   /// Whether the panel renders its own title, description and close button.
   /// A typed dialog renders authored parts instead.
   final bool defaultParts;
+
+  /// Scrolls tall content in a viewport that covers the available window.
+  final bool scrollViewport;
+
+  /// Uses the authored viewport in dialog and sheet presentations.
+  final bool placedViewport;
+
+  /// Attributes for the full-window scroll viewport.
+  final Map<String, String> viewportAttributes;
 
   /// Whether this component reports the dialog to agents itself.
   final bool observe;
@@ -133,6 +146,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   final input = InputSource();
   final scrollLock = DocumentScrollLock();
   final focusTrap = PopupFocusTrap();
+  late final focusRecovery = PopupFocusRecovery(
+    () => c.isOpen && (!(component.modal || c.alert) || layer.top),
+    (panel) => popupTabStops(panel).firstOrNull,
+  );
   late final keyboard = PopupKeyboardViewport(
     () => setState(() {}),
     sheet: () => sheet && c.isOpen ? element : null,
@@ -150,11 +167,61 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   int? focusOrder;
   Object? lastOwner;
 
+  web.Animation? drawerFade;
+
+  Future<void> fadeScrollDrawer(
+    web.HTMLDialogElement el, {
+    required bool open,
+  }) async {
+    drawerFade?.cancel();
+    final fade = drawerFade = el.animate(
+      {
+            'opacity': open ? [0, 1] : [1, 0],
+          }.jsify()!
+          as JSObject,
+      {'duration': 150, 'fill': 'both', 'easing': 'ease-out'}.jsify()!,
+    );
+    try {
+      if (open) {
+        fade.pause();
+        fade.currentTime = 0.toJS;
+        final firstFrame = Completer<void>();
+        web.window.requestAnimationFrame(
+          ((num _) {
+            if (identical(drawerFade, fade)) fade.play();
+            firstFrame.complete();
+          }).toJS,
+        );
+        await firstFrame.future;
+      }
+      if (identical(drawerFade, fade)) await fade.finished.toDart;
+    } catch (_) {
+      // Reopening, closing, or removing the drawer cancels the previous fade.
+    } finally {
+      if (open && identical(drawerFade, fade)) {
+        fade.cancel();
+        drawerFade = null;
+      }
+    }
+  }
+
+  bool get fadeDrawer =>
+      component.dialogAttributes['data-driver'] == 'scroll-snap' &&
+      web.window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   Future<void> opened(int revision) async {
     if (!mounted || transition != revision || !c.isOpen) return;
     applyNative();
     final el = element;
-    if (el != null) await waitForElementMotion(el);
+    if (el != null) {
+      if (fadeDrawer) {
+        await fadeScrollDrawer(el, open: true);
+      } else {
+        drawerFade?.cancel();
+        drawerFade = null;
+        await waitForElementMotion(el);
+      }
+    }
     if (mounted && transition == revision && c.isOpen) {
       component.onOpenChangeComplete?.call(true);
     }
@@ -162,6 +229,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   void closing(int revision) {
     focusTrap.update(null);
+    focusRecovery.update(null);
     final el = element;
     final active = web.document.activeElement;
     final returnFocus =
@@ -171,16 +239,19 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         active == web.document.body ||
         el?.contains(active) == true;
     Future<void>? motion;
+    final fade = el != null && fadeDrawer;
     if (el != null) {
       el.removeAttribute('data-open');
       el.setAttribute('data-closed', '');
-      motion = waitForExitMotion(el);
+      el.setAttribute('data-ending-style', '');
+      motion = fade ? fadeScrollDrawer(el, open: false) : waitForExitMotion(el);
       exiting = motion != null;
     }
     void finish() {
       if (!mounted || transition != revision || c.isOpen) return;
       disarmBackdropGuard();
       exiting = false;
+      el?.removeAttribute('data-ending-style');
       applyNative(returnFocus: returnFocus);
       setState(() {});
       component.onOpenChangeComplete?.call(false);
@@ -190,7 +261,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       el.setAttribute('inert', '');
       applyNative(returnFocus: returnFocus);
       // Changing the native open state can restart CSS animations.
-      motion = waitForExitMotion(el) ?? motion;
+      if (!fade) motion = waitForExitMotion(el) ?? motion;
       motion.then((_) => finish());
     } else {
       finish();
@@ -420,6 +491,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           ? el
           : null,
     );
+    focusRecovery.update(c.isOpen ? el : null);
     if (el == null) return;
     _warnInsideForm(el);
     if (!exiting || c.isOpen) layer.finishExit();
@@ -604,6 +676,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       if (c.isOpen) {
         prepareOpening();
         exiting = false;
+        element?.removeAttribute('data-ending-style');
         presentation();
         context.binding.addPostFrameCallback(() => opened(revision));
       } else {
@@ -683,7 +756,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     }
     returnPath.close();
     focusTrap.update(null);
+    focusRecovery.update(null);
     keyboard.dispose();
+    drawerFade?.cancel();
+    drawerFade = null;
     if (kIsWeb) input.dispose();
     if (kIsWeb) layer.release();
     if (kIsWeb) disarmBackdropGuard();
@@ -753,12 +829,18 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
   bool outside(web.MouseEvent e) {
     if (e.target != e.currentTarget) return false;
+    if (hasScrollViewport) return true;
     final b = element!.getBoundingClientRect();
     return e.viewportX < b.left ||
         e.viewportX > b.right ||
         e.viewportY < b.top ||
         e.viewportY > b.bottom;
   }
+
+  bool get hasScrollViewport =>
+      !c.alert &&
+      component.dialogAttributes['data-slot'] != 'drawer-content' &&
+      (component.placedViewport || component.scrollViewport && !sheet);
 
   @override
   Component build(BuildContext context) {
@@ -771,6 +853,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
     if (c.isOpen || !exiting) lastOwner = c.openingTrigger;
     final sheetSurface =
         sheet || component.dialogAttributes['data-slot'] == 'drawer-content';
+    final scrollViewport = hasScrollViewport;
     final id = component.id;
     final depth = c.stackDepth;
     web.NodeList triggers() => popupTriggers('data-dialog-trigger', id);
@@ -924,6 +1007,11 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           id: id,
           attributes: {
             ...component.dialogAttributes,
+            if (scrollViewport) ...component.viewportAttributes,
+            if (scrollViewport) ...{
+              'data-slot': 'dialog-viewport',
+              if (!c.isOpen && !exiting) 'hidden': '',
+            },
             // Let the native opening focus the panel before it considers editors.
             if (c.isOpen && focusPanel) 'autofocus': '',
             if (!c.alert) 'data-presentation': sheet ? 'sheet' : 'dialog',
@@ -931,8 +1019,17 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             if (depth > 0) 'data-nested-open': '',
             if (keyboard.covered) 'data-keyboard': '',
             'style': [
-              if (component.dialogAttributes['style'] case final style?) style,
-              if (sheet) 'position:fixed;inset:auto 0 var(--keyboard-inset,0px);margin:0;width:100%;max-width:100%;max-height:var(--visual-viewport-height,100dvh);box-sizing:border-box',
+              if (!scrollViewport)
+                if (component.dialogAttributes['style'] case final style?)
+                  style,
+              if (scrollViewport)
+                'position:fixed;inset:0;margin:0;padding:0;width:100%;height:100%;'
+                    'max-width:none;max-height:none;box-sizing:border-box;'
+                    'background:transparent;border:0;overflow:auto;overscroll-behavior:contain',
+              if (scrollViewport)
+                if (component.viewportAttributes['style'] case final style?)
+                  style,
+              if (sheet && !scrollViewport) 'position:fixed;inset:auto 0 var(--keyboard-inset,0px);margin:0;width:100%;max-width:100%;max-height:var(--visual-viewport-height,100dvh);box-sizing:border-box',
               '--dialog-stack:$depth',
               if (sheetSurface)
                 keyboard.sheetCss
@@ -942,7 +1039,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
 
             // Preserve the browser-owned attribute when Jaspr patches a resized modal.
             if (c.isOpen) 'data-open': '' else 'data-closed': '',
-            if (exiting) 'inert': '',
+            if (exiting) ...{'inert': '', 'data-ending-style': ''},
             if (layer.usesPopover) 'popover': 'manual',
             if (kIsWeb && (c.isOpen || exiting) && element?.open == true)
               'open': '',
@@ -1011,7 +1108,27 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
               }
             },
           },
-          children: component.panelBuilder?.call(parts) ?? parts,
+          children: scrollViewport
+              ? [
+                  div(
+                    attributes: {
+                      'data-slot':
+                          component.dialogAttributes['data-slot'] ??
+                          'dialog-content',
+                      'data-viewport': '',
+                      'style': [
+                        if (sheet)
+                          'position:absolute;inset:auto 0 var(--keyboard-inset,0px);'
+                              'max-height:var(--visual-viewport-height,100dvh);overflow:auto',
+                        if (component.dialogAttributes['style']
+                            case final style?)
+                          style,
+                      ].join(';'),
+                    },
+                    component.panelBuilder?.call(parts) ?? parts,
+                  ),
+                ]
+              : component.panelBuilder?.call(parts) ?? parts,
         ),
       ),
     ]);
@@ -1218,12 +1335,16 @@ class _ConfirmScope extends InheritedComponent {
   bool updateShouldNotify(_ConfirmScope old) => queue != old.queue;
 }
 
-Future<bool> sdkConfirm(BuildContext context, ConfirmOptions options) {
+Future<bool> sdkConfirm(
+  BuildContext context,
+  ConfirmOptions options, {
+  PopupOpenSignal? signal,
+}) {
   final scope = context.dependOnInheritedComponentOfExactType<_ConfirmScope>();
   if (scope == null) {
     throw StateError('Mount SdkConfirmHost above the requesting control.');
   }
-  return scope.queue(options);
+  return scope.queue(options, signal);
 }
 
 class _ConfirmHost extends State<SdkConfirmHost> {

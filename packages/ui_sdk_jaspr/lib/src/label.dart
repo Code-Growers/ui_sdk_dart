@@ -70,7 +70,7 @@ class _LabelTree {
             ? -1
             : 1,
       );
-      final ids = control.hasAttribute('aria-label')
+      final ids = control.getAttribute('aria-label')?.trim().isNotEmpty == true
           ? ''
           : owned.map((l) => l.id).join(' ');
       if (ids.isEmpty) {
@@ -125,7 +125,9 @@ class _Label extends State<SdkLabel> {
     final isSliderGroup =
         root.getAttribute('data-slot') == 'slider-root' &&
         root.querySelectorAll('input[type=range]').length > 1;
-    final target = isSliderGroup || root.matches(_controls)
+    final target = root.hasAttribute('data-suggestions')
+        ? root.querySelector('[data-field-control]')
+        : isSliderGroup || root.matches(_controls)
         ? root
         : root.querySelector(_controls);
     if (target == null || target == label.control && target == root) {
@@ -194,6 +196,8 @@ class _Label extends State<SdkLabel> {
     )) {
       target.focus();
       target.click();
+    } else if (target.matches('[data-field-control]')) {
+      target.focus();
     } else if (target.matches('button:not([role]),[role="radiogroup"]')) {
       target.click();
     } else if (target.matches(

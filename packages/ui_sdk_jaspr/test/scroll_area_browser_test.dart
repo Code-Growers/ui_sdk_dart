@@ -7,6 +7,48 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('a scroller around a live region stays out of a modal tab order', (
+    tester,
+  ) async {
+    final dialog = DialogController<void, void>();
+    tester.pumpComponent(
+      div([
+        SdkScrollArea(
+          id: 'updates',
+          label: 'Updates',
+          controller: ScrollAreaController(),
+          height: 100,
+          content: div(
+            attributes: {'style': 'height:150px'},
+            [
+              button(id: 'behind', [.text('Read')]),
+              div(attributes: {'role': 'status'}, [.text('Updated')]),
+            ],
+          ),
+        ),
+        SdkDialog<void, void>(
+          id: 'review',
+          title: 'Review',
+          controller: dialog,
+          content: (_) => div([]),
+        ),
+      ]),
+    );
+    await pumpEventQueue();
+    final viewport = web.document.querySelector(
+      '#updates [data-slot=scroll-area-viewport]',
+    )!;
+    final behind = web.document.getElementById('behind')!;
+    expect(viewport.getAttribute('tabindex'), isNull);
+    dialog.open();
+    await pumpEventQueue();
+    expect(behind.closest('[inert]'), isNotNull);
+    expect(viewport.getAttribute('tabindex'), '-1');
+    dialog.close();
+    await pumpEventQueue();
+    expect(viewport.getAttribute('tabindex'), isNull);
+  });
+
   testClient(
     'a held track press stops paging once the thumb reaches the pointer',
     (tester) async {

@@ -187,6 +187,11 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
       };
     } else if (instance.api case ToolbarApi api) {
       api.bindItemOrder(() => _toolbarOrder(api));
+      api.bindItemAliases(() {
+        final aliases = <String, String>{};
+        _toolbarOrder(api, aliases);
+        return aliases;
+      });
       api.bindFocusHandler((id) {
         for (final part in renderedParts('input')) {
           if (part.props['id'] != id) continue;
@@ -445,28 +450,59 @@ class _PrimitiveState<O, S, A, P> extends State<SdkPrimitive<O, S, A, P>> {
   }
 
   /// Authored toolbar parts and joined controls, such as toggles, in tree order.
-  List<String> _toolbarOrder(ToolbarApi api) {
+  List<String> _toolbarOrder(ToolbarApi api, [Map<String, String>? aliases]) {
     final ids = <String>[];
-    void collect(Element element, bool nested) {
+    void collect(
+      Element element,
+      bool nested,
+      RadioGroupApi? segments,
+      String? wrapper,
+    ) {
       final child = element.widget;
       if (child is Offstage && child.offstage) return;
       if (child is JoinedToolbarMember && child.toolbar.joins(api)) {
         ids.add(child.item.value);
+        if (wrapper != null) {
+          aliases?.putIfAbsent(wrapper, () => child.item.value);
+        }
         return;
       }
+      if (child is Focus && child.canRequestFocus) wrapper = null;
       if (!nested &&
           child is SdkPrimitivePart &&
           _toolbarSlots.contains(child.slot) &&
           element is StatefulElement) {
         final props = (element.state as _PrimitivePartState).renderedProps;
-        if (props?['id'] case final String id) ids.add(id);
+        if (props?['id'] case final String id) {
+          ids.add(id);
+          wrapper = id;
+        }
+      }
+      if (segments != null &&
+          child is SdkPrimitivePart &&
+          child.slot == segments.itemSlot &&
+          element is StatefulElement) {
+        final props = (element.state as _PrimitivePartState).renderedProps;
+        if (props?['value'] case final String value) {
+          if (segments.toolbarItemId(value) case final id?) ids.add(id);
+        }
+      }
+      if (element is StatefulElement && element.state is _PrimitiveState) {
+        final inner = (element.state as _PrimitiveState).instance.api;
+        segments = inner is RadioGroupApi && inner.toolbar == api
+            ? inner
+            : null;
       }
       // A nested primitive, such as a toggle group, can contain joined toggles.
       final inner = nested || child is SdkPrimitive;
-      element.visitChildElements((next) => collect(next, inner));
+      element.visitChildElements(
+        (next) => collect(next, inner, segments, wrapper),
+      );
     }
 
-    context.visitChildElements((element) => collect(element, false));
+    context.visitChildElements(
+      (element) => collect(element, false, null, null),
+    );
     return ids;
   }
 

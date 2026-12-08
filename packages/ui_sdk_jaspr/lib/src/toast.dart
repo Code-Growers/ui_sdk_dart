@@ -1,5 +1,6 @@
 import 'input_event.dart' show isKeyEvent;
 import 'client_render.dart';
+import 'part_styles.dart' show ensureToastProgressStyle;
 
 import 'dart:async';
 
@@ -33,6 +34,7 @@ class SdkToastRegion extends StatefulComponent {
     this.shortcut = 'F6',
     this.expanded = false,
     this.placed = false,
+    this.progressBuilder,
   });
   final Toaster toaster;
   final String id, label, closeLabel, pendingAnnouncement;
@@ -41,6 +43,9 @@ class SdkToastRegion extends StatefulComponent {
   final ToastSide side;
   final ToastAlign align;
   final bool expanded, placed;
+
+  /// Builds the visual countdown bar of a timed toast.
+  final Component Function(ToastEntry toast)? progressBuilder;
   @override
   State<SdkToastRegion> createState() => _Region();
 }
@@ -54,6 +59,7 @@ class _Region extends State<SdkToastRegion> {
     if (!mounted) return;
     final element = root as web.HTMLElement?;
     if (element == null) return;
+    if (component.progressBuilder != null) ensureToastProgressStyle(element);
     if (component.placed && region.items.isNotEmpty) {
       if (!element.matches(':popover-open')) element.showPopover();
       releaseLayer ??= DialogLayer.keepPersistent(element, onTop: true);
@@ -299,6 +305,8 @@ class _Region extends State<SdkToastRegion> {
         c = w.toaster,
         id = itemId(t.id),
         pending = c.pending(t.id);
+    final progress = region.progress(t.id);
+    final progressBuilder = w.progressBuilder;
     Component action(ToastAction a, bool cancel) {
       final link = a.href != null;
       return Component.element(
@@ -339,7 +347,14 @@ class _Region extends State<SdkToastRegion> {
         'aria-labelledby': '$id-title',
         if (t.description != null) 'aria-describedby': '$id-description',
         if (index == 0) 'data-front': '',
-        if (t.dismissible) 'style': 'touch-action:none',
+        if (!leaving && progress?.paused == true) 'data-paused': '',
+        if (progress != null)
+          'style': [
+            if (t.dismissible) 'touch-action:none',
+            '--toast-duration:${progress.duration.inMicroseconds / 1000}ms',
+          ].join(';')
+        else if (t.dismissible)
+          'style': 'touch-action:none',
       },
       events: {
         'keydown': (event) {
@@ -451,6 +466,20 @@ class _Region extends State<SdkToastRegion> {
               div(id: '$id-description', [.text(t.description!)]),
           ],
         ),
+        if (progressBuilder != null && progress != null)
+          div(
+            key: ValueKey(progress),
+            attributes: {
+              'data-slot': 'toast-progress',
+              'aria-hidden': 'true',
+              if (progress.paused) 'data-paused': '',
+              'style': [
+                '--toast-fraction:${progress.fraction}',
+                '--toast-remaining:${progress.remaining.inMicroseconds / 1000}ms',
+              ].join(';'),
+            },
+            [progressBuilder(t)],
+          ),
         if (t.action case final a?) action(a, false),
         if (t.dismissible && t.cancel != null) action(t.cancel!, true),
         if (t.dismissible && t.cancel == null)

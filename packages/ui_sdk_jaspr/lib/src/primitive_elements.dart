@@ -107,7 +107,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
   void _bindToolbar(ToolbarApi api) {
     final owner = instance.context;
     // Buttons, links and inputs share one roving order across their slots.
-    List<BoundDomPart> items() {
+    List<BoundDomPart> items([Map<String, String>? aliases]) {
       final byElement = <web.HTMLElement, BoundDomPart>{
         for (final slot in const ['button', 'link', 'input'])
           for (final part in elements(owner, slot)) part.el: part,
@@ -120,6 +120,10 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
           final el = nodes.item(i) as web.HTMLElement;
           final id = el.getAttribute('data-toolbar-member');
           if (id != null && joined.contains(id)) {
+            final authored = byElement[el];
+            if (aliases != null && authored != null && authored.key != id) {
+              aliases[authored.key] = id;
+            }
             byElement[el] = (el: el, key: id, props: const {});
           }
         }
@@ -128,6 +132,11 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     }
 
     api.bindItemOrder(() => items().map((part) => part.key));
+    api.bindItemAliases(() {
+      final aliases = <String, String>{};
+      items(aliases);
+      return aliases;
+    });
     api.bindFocusHandler((id) {
       final el = items().where((part) => part.key == id).firstOrNull?.el;
       if (el == null) return;
@@ -956,7 +965,9 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
 
   void _bindField(FieldApi api) {
     final owner = instance.context;
-    web.Element? control() => web.document.getElementById(api.id);
+    web.Element? control() =>
+        elements(owner, 'control').firstOrNull?.el ??
+        web.document.getElementById(api.controlId);
     (String, Set<FieldValidity>) read() {
       final el = control();
       final (web.ValidityState? v, String message) = switch (el) {
@@ -1484,6 +1495,20 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
           (part.el as web.HTMLInputElement).checked = api.value == part.key;
         }
       }
+      if (items == 'item') {
+        var changed = false;
+        for (final part in elements(owner, items)) {
+          final id = api.toolbarItemId(part.key);
+          if (part.el.getAttribute('data-toolbar-member') == id) continue;
+          if (id == null) {
+            part.el.removeAttribute('data-toolbar-member');
+          } else {
+            part.el.setAttribute('data-toolbar-member', id);
+          }
+          changed = true;
+        }
+        if (changed) api.toolbar?.refreshJoinedOrder();
+      }
     }
 
     api.bindItemOrder(() => elements(owner, items).map((part) => part.key));
@@ -1508,6 +1533,20 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     owner.addListener(changed);
     changed();
 
+    final focus = ((web.Event event) {
+      if (api.toolbar case final toolbar?) {
+        final target = event.composedPath().toDart.firstOrNull;
+        for (final part in elements(owner, items)) {
+          if (api.toolbarItemId(part.key) case final id?
+              when part.el == target) {
+            toolbar.joinedItem(id).didFocus();
+            break;
+          }
+        }
+      }
+    }).toJS;
+    if (items == 'item') web.document.addEventListener('focusin', focus);
+
     final reset = ((web.Event e) {
       final form = inputs().firstOrNull?.form;
       if (form == null || e.target != form) return;
@@ -1523,6 +1562,7 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     owner.onDispose(() {
       owner.removeListener(changed);
       web.document.removeEventListener('reset', reset, true.toJS);
+      if (items == 'item') web.document.removeEventListener('focusin', focus);
     });
     _bindRenderedRoot(slot: api.groupSlot);
   }
@@ -1691,7 +1731,11 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     final found = <web.HTMLElement, List<BoundDomPart>>{};
     web.HTMLElement? renderedRoot(Element element) {
       final child = element.component;
-      if (child is SdkPrimitive) return null;
+      if (child is SdkPrimitive &&
+          (instance.api is! ToolbarApi ||
+              child.definition != togglePrimitive)) {
+        return null;
+      }
       if (child is DomComponent &&
           child.attributes?.containsKey('data-portal-source') != true &&
           element is RenderObjectElement) {

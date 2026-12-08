@@ -40,6 +40,7 @@ class Virtualizer with ControllerNotifications {
   double _offset = 0, _viewport = 0;
   String? _found, _focused;
   int _scrollRequest = 0;
+  bool _landedOnEstimates = false;
   String? get focusedKey => _focused;
   int get scrollRequest => _scrollRequest;
   double get offset => _offset;
@@ -51,6 +52,7 @@ class Virtualizer with ControllerNotifications {
 
   void scrollToIndex(int index, {VirtualAlign align = VirtualAlign.auto}) {
     _offset = offsetFor(index, align: align);
+    _landedOnEstimates = _unmeasuredViewport();
     _scrollRequest++;
     _update(layoutChanged: true);
   }
@@ -73,6 +75,7 @@ class Virtualizer with ControllerNotifications {
     _starts = starts;
     _keep.removeWhere((key) => !indexes.containsKey(key));
     _measured.removeWhere((key, _) => !indexes.containsKey(key));
+    _landedOnEstimates = false;
     if (!indexes.containsKey(_found)) _found = null;
     _update(layoutChanged: true);
   }
@@ -101,10 +104,13 @@ class Virtualizer with ControllerNotifications {
           size == _measured[entry.key]) {
         continue;
       }
+      final firstMeasurement = !_measured.containsKey(entry.key);
       _measured[entry.key] = size;
       final delta = size - (_starts[index + 1] - _starts[index]);
       if (delta == 0) continue;
-      if (_viewport > 0 && _starts[index] + scrollMargin < _offset) {
+      if (_viewport > 0 &&
+          _starts[index] + scrollMargin < _offset &&
+          !(_landedOnEstimates && firstMeasurement)) {
         anchorShift += delta;
       }
       deltas[index] = delta;
@@ -134,9 +140,25 @@ class Virtualizer with ControllerNotifications {
       throw ArgumentError('Invalid viewport');
     }
     if (_offset == offset && _viewport == extent) return;
+    final moved = _viewport > 0 && _offset != offset;
     _offset = offset;
     _viewport = extent;
+    if (moved) _landedOnEstimates = _unmeasuredViewport();
     _update();
+  }
+
+  bool _unmeasuredViewport() {
+    if (_keys.isEmpty || _viewport == 0) return false;
+    final start = _at(math.max(0, _offset - scrollMargin));
+    final end = _offset + _viewport - scrollMargin;
+    for (
+      var index = start;
+      index < _keys.length && _starts[index] < end;
+      index++
+    ) {
+      if (_measured.containsKey(_keys[index])) return false;
+    }
+    return true;
   }
 
   void keep(Iterable<String> keys) {
@@ -172,6 +194,7 @@ class Virtualizer with ControllerNotifications {
     final offset = offsetFor(index, align: VirtualAlign.center);
     _found = _keys[index];
     _offset = offset;
+    _landedOnEstimates = _unmeasuredViewport();
     _scrollRequest++;
     _update(layoutChanged: true);
     return offset;

@@ -175,6 +175,9 @@ class DialogLayer {
   bool get top => _stack.lastOrNull == this;
 
   /// Nonmodal descendants of the frontmost dialog can still handle document events.
+  /// Whether this layer manager is holding an element inert for an open modal.
+  static bool ownsInert(web.Element element) => _inert.containsKey(element);
+
   static bool allowsInteraction(web.Element? anchor) {
     final top = _stack.lastOrNull?._element;
     return top == null || top.contains(anchor) || isPersistent(anchor);
@@ -479,6 +482,11 @@ class _InertOwnership {
     // Include page writes made in the same task as the modal close.
     note(observer.takeRecords());
     observer.disconnect();
-    if (!wrote || readded) element.removeAttribute('inert');
+    if (!wrote || readded) {
+      element.removeAttribute('inert');
+    } else if (element.hasAttribute('inert')) {
+      // Reassert app-owned inertness so a surrounding tab stop can recalculate.
+      element.setAttribute('inert', '');
+    }
   }
 }

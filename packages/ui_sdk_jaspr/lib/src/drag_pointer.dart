@@ -81,6 +81,7 @@ class _PointerDrag {
     doc.addEventListener('pointermove', move);
     doc.addEventListener('pointerup', release);
     doc.addEventListener('pointercancel', release);
+    view.addEventListener('blur', blur);
     if (started && cancelOnEscape) {
       doc.addEventListener('keydown', escape, true.toJS);
     }
@@ -173,6 +174,8 @@ class _PointerDrag {
     end(last, true);
   }).toJS;
 
+  late final blur = ((web.Event _) => end(last, true)).toJS;
+
   void end(web.PointerEvent event, bool cancelled) {
     final pending = frame;
     if (pending != null) view.cancelAnimationFrame(pending);
@@ -194,6 +197,7 @@ class _PointerDrag {
     doc.removeEventListener('pointermove', move);
     doc.removeEventListener('pointerup', release);
     doc.removeEventListener('pointercancel', release);
+    view.removeEventListener('blur', blur);
     doc.removeEventListener('keydown', escape, true.toJS);
     if (element.hasPointerCapture(down.pointerId)) {
       element.releasePointerCapture(down.pointerId);

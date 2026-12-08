@@ -36,6 +36,9 @@ class _VirtualListState extends State<SdkVirtualList> {
   Virtualizer get c => component.controller;
   web.ResizeObserver? sizes;
   final observed = <web.HTMLElement>{};
+  final pendingMeasurements = <web.HTMLElement>{};
+  int? measurementFrame;
+  web.Window? measurementView;
   bool get rtl =>
       component.horizontal && node.currentNode?.matches(':dir(rtl)') == true;
   int request = 0;
@@ -99,20 +102,31 @@ class _VirtualListState extends State<SdkVirtualList> {
     sizes ??= web.ResizeObserver(
       ((JSArray<web.ResizeObserverEntry> entries, web.ResizeObserver _) {
         if (!mounted) return;
-        final measured = <String, double>{};
-        for (final entry in entries.toDart) {
-          final row = entry.target as web.HTMLElement;
-          if (row == node.currentNode) {
-            viewport();
-            continue;
-          }
-          final key = row.getAttribute('data-virtual-key');
-          if (key != null && observed.contains(row)) {
-            final rect = row.getBoundingClientRect();
-            measured[key] = component.horizontal ? rect.width : rect.height;
-          }
-        }
-        c.measure(measured);
+        pendingMeasurements.addAll(
+          entries.toDart.map((entry) => entry.target as web.HTMLElement),
+        );
+        final view = node.currentNode?.ownerDocument?.defaultView;
+        if (view == null || measurementFrame != null) return;
+        measurementView = view;
+        measurementFrame = view.requestAnimationFrame(
+          ((num _) {
+            measurementFrame = null;
+            measurementView = null;
+            if (!mounted) return;
+            final rows = pendingMeasurements.intersection(observed);
+            pendingMeasurements.clear();
+            if (rows.remove(node.currentNode)) viewport();
+            final measured = <String, double>{};
+            for (final row in rows) {
+              final key = row.getAttribute('data-virtual-key');
+              if (key != null) {
+                final rect = row.getBoundingClientRect();
+                measured[key] = component.horizontal ? rect.width : rect.height;
+              }
+            }
+            c.measure(measured);
+          }).toJS,
+        );
       }).toJS,
     );
     final children = el.querySelectorAll(
@@ -141,11 +155,21 @@ class _VirtualListState extends State<SdkVirtualList> {
     if (rendersOnClient(context)) c.addListener(refresh);
   }
 
+  void clearMeasurements() {
+    if (measurementFrame case final frame?) {
+      measurementView?.cancelAnimationFrame(frame);
+    }
+    measurementFrame = null;
+    measurementView = null;
+    pendingMeasurements.clear();
+  }
+
   @override
   void didUpdateComponent(SdkVirtualList old) {
     super.didUpdateComponent(old);
     if (old.controller != c || old.horizontal != component.horizontal) {
       sizes?.disconnect();
+      clearMeasurements();
       observed.clear();
       old.controller.removeListener(refresh);
       if (rendersOnClient(context)) c.addListener(refresh);
@@ -156,6 +180,7 @@ class _VirtualListState extends State<SdkVirtualList> {
   void dispose() {
     c.removeListener(refresh);
     sizes?.disconnect();
+    clearMeasurements();
     super.dispose();
   }
 

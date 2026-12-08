@@ -22,6 +22,9 @@ class SdkDialogPart extends StatelessComponent {
     this.finalFocusSelector,
     this.finalFocusTarget,
     this.focusPanelOnOpen = false,
+    this.scrollViewport = false,
+    this.viewport,
+    this.viewportAttributes = const {},
     this.resolvePersistentElements,
   });
 
@@ -36,6 +39,13 @@ class SdkDialogPart extends StatelessComponent {
   final String? initialFocusSelector, finalFocusSelector;
   final PopupFocusTarget? initialFocusTarget, finalFocusTarget;
   final bool focusPanelOnOpen;
+
+  /// Scrolls tall content in a viewport that covers the available window.
+  final bool scrollViewport;
+
+  /// Places the native viewport around the authored content.
+  final DialogViewportProps? viewport;
+  final Map<String, String> viewportAttributes;
   final Iterable<web.Element> Function()? resolvePersistentElements;
 
   @override
@@ -52,7 +62,9 @@ class SdkDialogPart extends StatelessComponent {
       modal: options.modal,
       trapFocus: options.trapFocus,
       presentation: options.presentation,
-      keepMounted: options.keepMounted,
+      keepMounted:
+          options.keepMounted ||
+          viewport?.placed == true && viewport!.keepMounted,
       returnFocus: options.returnFocus,
       persistentElements: options.persistentElements,
       resolvePersistentElements: resolvePersistentElements,
@@ -66,6 +78,9 @@ class SdkDialogPart extends StatelessComponent {
       dialogAttributes: {'data-slot': 'content', ...attributes},
       describedBy: content.describedBy,
       defaultParts: false,
+      scrollViewport: scrollViewport,
+      placedViewport: viewport?.placed == true,
+      viewportAttributes: viewportAttributes,
       observe: false,
       content: (_) => Component.fragment(children),
     );

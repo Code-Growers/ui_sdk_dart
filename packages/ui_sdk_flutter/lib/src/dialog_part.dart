@@ -18,6 +18,8 @@ class SdkDialogPart extends StatelessWidget {
     this.initialFocus,
     this.finalFocus,
     this.focusPanelOnOpen = false,
+    this.scrollViewport = false,
+    this.viewport,
   });
 
   /// The panel's authored parts. It is built in the dialog's own layer.
@@ -29,6 +31,12 @@ class SdkDialogPart extends StatelessWidget {
   final Widget Function(BuildContext, Widget)? frame;
   final FocusNode? initialFocus, finalFocus;
   final bool focusPanelOnOpen;
+
+  /// Scrolls tall content in a viewport that covers the available window.
+  final bool scrollViewport;
+
+  /// Places the scroll viewport around the authored content.
+  final DialogViewportProps? viewport;
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +58,11 @@ class SdkDialogPart extends StatelessWidget {
       finalFocus: finalFocus,
       focusPanelOnOpen: focusPanelOnOpen,
       defaultParts: false,
+      scrollViewport: scrollViewport,
+      placedViewport: viewport?.placed == true,
+      keepMounted:
+          options.keepMounted ||
+          viewport?.placed == true && viewport!.keepMounted,
       observe: false,
       content: (_) => carryPrimitiveScope(context, definition, child),
     );

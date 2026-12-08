@@ -435,7 +435,7 @@ class _TokenEditor extends State<SdkTokenInput>
   }
 
   static const visuallyHidden =
-      'position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;pointer-events:none';
+      'position:absolute;inset:0;margin:-1px;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;pointer-events:none';
 
   Component token(InputToken token, bool selected) => span(
     key: ValueKey(token.id),

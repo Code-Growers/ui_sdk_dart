@@ -1,7 +1,7 @@
 // Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
 // i, p, s...), so short parameter names here shadow them on purpose.
 // ignore_for_file: avoid_types_as_parameter_names
-import 'input_event.dart' show isKeyEvent;
+import 'input_event.dart' show isKeyEvent, wheelOnAxis;
 import 'client_render.dart';
 import 'pointer_position.dart';
 import 'part_styles.dart';
@@ -71,7 +71,32 @@ class _Carousel extends State<SdkCarousel> {
     CarouselPause.hidden,
     web.document.hidden,
   )).toJS;
+  static const restTimeout = Duration(milliseconds: 120);
   Timer? settled;
+  double? wheelAt;
+  bool wheelCaughtSpring = false;
+
+  bool get wheelTurning {
+    final at = wheelAt;
+    return at != null &&
+        web.window.performance.now() - at < restTimeout.inMilliseconds;
+  }
+
+  void wheel(web.WheelEvent event) {
+    if (c.disabled || !c.drag || !wheelOnAxis(event, vertical: c.vertical)) {
+      return;
+    }
+    if (!touching) touched = false;
+    wheelAt = web.window.performance.now();
+    if (spring.moving) {
+      wheelCaughtSpring = caughtSpring = true;
+      stopSpring();
+      scrolled = true;
+    }
+    settled?.cancel();
+    settled = Timer(restTimeout, onRest);
+  }
+
   bool supportsScrollEnd = false,
       touching = false,
       touched = false,
@@ -81,6 +106,8 @@ class _Carousel extends State<SdkCarousel> {
   void cancelSettlement() {
     settled?.cancel();
     touched = scrolled = restMissed = false;
+    wheelAt = null;
+    wheelCaughtSpring = false;
   }
 
   int pageRevision = 0;
@@ -607,9 +634,9 @@ class _Carousel extends State<SdkCarousel> {
     if (viewport case final v?) writeProgress(v);
     if (!c.drag || c.disabled || spring.moving || pointerDrag.dragging) return;
     scrolled = true;
-    if (!supportsScrollEnd) {
+    if (!supportsScrollEnd || wheelAt != null) {
       settled?.cancel();
-      settled = Timer(const Duration(milliseconds: 120), onRest);
+      settled = Timer(restTimeout, onRest);
     }
   }
 
@@ -639,7 +666,12 @@ class _Carousel extends State<SdkCarousel> {
       restMissed = true;
       return;
     }
-    final reason = touched || caughtSpring
+    if (wheelTurning) {
+      settled?.cancel();
+      settled = Timer(restTimeout, onRest);
+      return;
+    }
+    final reason = touched || caughtSpring && !wheelCaughtSpring
         ? CarouselReason.swipe
         : CarouselReason.scroll;
     cancelSettlement();
@@ -926,9 +958,7 @@ class _Carousel extends State<SdkCarousel> {
                   'dragstart': (event) {
                     if (pointerDrag.pressed) event.preventDefault();
                   },
-                  'wheel': (_) {
-                    if (!touching) touched = false;
-                  },
+                  'wheel': (event) => wheel(event as web.WheelEvent),
                   'scroll': (_) => scroll(),
                   'scrollend': (_) {
                     if (supportsScrollEnd) onRest();

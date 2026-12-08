@@ -1,7 +1,7 @@
 // Jaspr's HTML elements are lowercase classes (label, form, option, a, b,
 // i, p, s...), so short parameter names here shadow them on purpose.
 // ignore_for_file: avoid_types_as_parameter_names
-import 'input_event.dart' show isKeyEvent;
+import 'input_event.dart' show isKeyEvent, wheelOnAxis;
 import 'client_render.dart';
 import 'pointer_position.dart';
 import 'drag_session.dart';
@@ -563,10 +563,10 @@ class _DrawerOutlet extends State<SdkDrawerOutlet> {
       seek(c.extent);
       return;
     }
-    final start = web.window.performance.now();
+    double? start;
     void tick(double timestamp) {
       if (!mounted || motion != next) return;
-      final elapsed = timestamp - start;
+      final elapsed = timestamp - (start ??= timestamp);
       if (elapsed >= next.duration.inMilliseconds) {
         frame = null;
         seek(c.extent);
@@ -701,21 +701,38 @@ class _ScrollSheetState extends State<_ScrollSheet> {
   final key = GlobalNodeKey<web.HTMLElement>();
   final surface = GlobalNodeKey<web.HTMLElement>();
   final scrollAreas = SheetScrollAreas();
-  Timer? idle;
+  Timer? idle, gestureIdle;
+  bool gesture = false, scrolledByGesture = false;
   DrawerController get c => component.controller;
   double get minimum => c.dismissible ? 0 : c.resolve(c.ordered.first);
   bool moving = false, touching = false, restMissed = false;
   bool supportsScrollEnd = false;
+  int? settleFrame;
+  double? alignedSnap;
 
   void touchStart() {
+    stopAlignment();
     touching = true;
     restMissed = false;
     idle?.cancel();
+    gestureIdle?.cancel();
+  }
+
+  void markGesture() {
+    stopAlignment();
+    gesture = true;
+    gestureIdle?.cancel();
+    if (!touching) {
+      gestureIdle = Timer(const Duration(milliseconds: 120), () {
+        gesture = false;
+      });
+    }
   }
 
   void touchEnd(web.TouchEvent event) {
     if (!touching || event.touches.length != 0) return;
     touching = false;
+    if (gesture) markGesture();
     final host = key.currentNode;
     if (!c.dismissible && host != null && host.scrollTop < -2) {
       c.close(reason: PopupReason.swipe);
@@ -731,22 +748,66 @@ class _ScrollSheetState extends State<_ScrollSheet> {
 
   // Browsers round some scroll positions to device pixels.
   bool near(double a, double b) => (a - b).abs() < 1;
-  void align() {
+  void stopAlignment() {
+    if (settleFrame case final frame?) {
+      web.window.cancelAnimationFrame(frame);
+      settleFrame = null;
+      key.currentNode?.style.removeProperty('scroll-snap-type');
+    }
+  }
+
+  void align({bool animate = true}) {
     if (!mounted || !c.isOpen || moving) return;
     final host = key.currentNode;
     if (host == null) return;
     final desired = c.resolve(c.snap) - minimum;
-    if (!near(host.scrollTop, desired)) host.scrollTop = desired;
+    final previous = alignedSnap;
+    if (settleFrame != null && previous == desired) return;
+    alignedSnap = desired;
+    stopAlignment();
+    final from = host.scrollTop;
+    if (near(from, desired)) return;
+    final reduced = web.window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (!animate ||
+        previous == null ||
+        previous == desired ||
+        !reduced.matches) {
+      host.scrollTop = desired;
+      return;
+    }
+    // Keep snap enabled for native gestures. Temporarily suspend it while
+    // following the short reduced-motion settle between two open stops.
+    host.style.setProperty('scroll-snap-type', 'none');
+    double? start;
+    void tick(double timestamp) {
+      if (!mounted || !c.isOpen || key.currentNode != host) {
+        stopAlignment();
+        return;
+      }
+      final elapsed = timestamp - (start ??= timestamp);
+      final t = (elapsed / 200).clamp(0, 1);
+      final inverse = 1 - t;
+      host.scrollTop =
+          from + (desired - from) * (1 - inverse * inverse * inverse);
+      if (t == 1) {
+        stopAlignment();
+      } else {
+        settleFrame = web.window.requestAnimationFrame(tick.toJS);
+      }
+    }
+
+    settleFrame = web.window.requestAnimationFrame(tick.toJS);
   }
 
   void scroll() {
     final host = key.currentNode;
-    if (!c.isOpen || host == null) return;
+    if (!c.isOpen || host == null || settleFrame != null) return;
     final extent = minimum + host.scrollTop;
     if (!moving) {
       if (near(c.extent, extent)) return;
       moving = true;
     }
+    scrolledByGesture |= touching || gesture;
     c.trackScrollExtent(extent);
     idle?.cancel();
     if (!supportsScrollEnd && !touching) waitForRest();
@@ -760,23 +821,39 @@ class _ScrollSheetState extends State<_ScrollSheet> {
     }
     idle?.cancel();
     moving = false;
-    c.settleScrollExtent(minimum + (key.currentNode?.scrollTop ?? 0));
-    align();
+    final extent = minimum + (key.currentNode?.scrollTop ?? 0);
+    final first = c.resolve(c.ordered.first);
+    final rejected = !scrolledByGesture && extent < first - 1;
+    if (rejected) {
+      c.cancelScrollTracking();
+    } else {
+      c.settleScrollExtent(extent);
+    }
+    scrolledByGesture = false;
+    gesture = false;
+    gestureIdle?.cancel();
+    align(animate: !rejected);
   }
 
   @override
   void didUpdateComponent(_ScrollSheet old) {
     super.didUpdateComponent(old);
     if (old.controller != c) {
+      stopAlignment();
+      alignedSnap = null;
       idle?.cancel();
       touching = moving = restMissed = false;
+      gestureIdle?.cancel();
+      gesture = scrolledByGesture = false;
       old.controller.cancelScrollTracking();
     }
   }
 
   @override
   void dispose() {
+    stopAlignment();
     idle?.cancel();
+    gestureIdle?.cancel();
     c.cancelScrollTracking();
     scrollAreas.dispose();
     super.dispose();
@@ -793,7 +870,11 @@ class _ScrollSheetState extends State<_ScrollSheet> {
           supportsScrollEnd = hasDomProperty(host, 'onscrollend');
         }
         if (!c.isOpen) {
+          stopAlignment();
+          alignedSnap = null;
           idle?.cancel();
+          gestureIdle?.cancel();
+          gesture = scrolledByGesture = false;
           touching = moving = restMissed = false;
           c.cancelScrollTracking();
         }
@@ -814,6 +895,12 @@ class _ScrollSheetState extends State<_ScrollSheet> {
       },
       events: {
         'touchstart': (_) => touchStart(),
+        'touchmove': (_) => markGesture(),
+        'wheel': (event) {
+          if (wheelOnAxis(event as web.WheelEvent, vertical: true)) {
+            markGesture();
+          }
+        },
         'touchend': (e) => touchEnd(e as web.TouchEvent),
         'touchcancel': (e) => touchEnd(e as web.TouchEvent),
         'scroll': (_) => scroll(),

@@ -3,6 +3,7 @@
 // ignore_for_file: avoid_types_as_parameter_names
 import 'client_render.dart';
 import 'announce.dart';
+import 'field.dart' show SdkFieldScope;
 import 'dom_observation.dart' show nativeObservationSections, observationSecret;
 
 import 'dart:async';
@@ -125,6 +126,8 @@ class SdkCombobox extends StatelessComponent {
   Component build(BuildContext context) {
     final c = controller;
     final popupEditor = inputInPopup && c is ComboboxController;
+    final field = SdkFieldScope.of(context, id);
+    final fieldLabel = field == null ? null : '$id-label';
     final anchorId = popupEditor ? '$id-trigger' : '$id-input';
     web.HTMLElement? getTrigger() =>
         web.document.getElementById('$id-trigger') as web.HTMLElement?;
@@ -230,11 +233,14 @@ class SdkCombobox extends StatelessComponent {
       disabled: c.disabled,
       attributes: {
         'role': 'combobox',
+        if (!mirror && !popupEditor) ...?field?.attributes,
+        if (!mirror && !popupEditor) 'data-field-control': '',
         if (compactChips && !mirror)
           'style':
               'flex:1 1 0;width:0;min-width:min(100%,${chipEditorMinWidth}px);box-sizing:border-box',
         'aria-label': label,
-        if (labelledBy != null) 'aria-labelledby': labelledBy!,
+        if (popupEditor ? labelledBy : labelledBy ?? fieldLabel case final ids?)
+          'aria-labelledby': ids,
         'aria-expanded': '${c.isOpen}',
         if (c.isOpen) 'aria-controls': '$id-list',
         'aria-autocomplete': c is AutocompleteController && c.inlineComplete
@@ -343,8 +349,15 @@ class SdkCombobox extends StatelessComponent {
         disabled: c.disabled,
         attributes: {
           if (!popupEditor) 'tabindex': '-1',
-          if (popupEditor) 'aria-label': triggerLabel ?? label,
-          if (popupEditor) 'aria-haspopup': 'listbox',
+          if (popupEditor) ...{
+            ...?field?.attributes,
+            'data-field-control': '',
+            if (triggerLabel != null || fieldLabel == null)
+              'aria-label': triggerLabel ?? label
+            else
+              'aria-labelledby': '$fieldLabel $id-trigger',
+            'aria-haspopup': 'listbox',
+          },
           'aria-expanded': '${c.isOpen}',
           if (c.isOpen) 'aria-controls': '$id-list',
           if (c.readOnly) 'data-readonly': '',
@@ -561,7 +574,8 @@ class SdkCombobox extends StatelessComponent {
                       'aria-busy': 'true',
                     // The list takes the name its field has.
                     'aria-label': label,
-                    if (labelledBy != null) 'aria-labelledby': labelledBy!,
+                    if (labelledBy ?? fieldLabel case final ids?)
+                      'aria-labelledby': ids,
                     if (!c.isOpen) 'hidden': '',
                     if (c.multiple) 'aria-multiselectable': 'true',
                   },
@@ -1014,6 +1028,40 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   final mirrorKey = GlobalNodeKey<web.HTMLInputElement>();
   (web.HTMLInputElement?, web.HTMLInputElement?, String, int?)? _completion;
   final observation = ValueObservationBinding<Object?>();
+  web.HTMLElement? namedControl;
+  web.MutationObserver? nameObserver;
+
+  void syncListName() {
+    if (!mounted) return;
+    final control = input ?? trigger;
+    if (control != namedControl) {
+      nameObserver?.disconnect();
+      namedControl = control;
+      if (control != null) {
+        nameObserver ??= web.MutationObserver(syncListName.toJS);
+        nameObserver!.observe(
+          control,
+          web.MutationObserverInit(
+            attributes: true,
+            attributeFilter: ['aria-label'.toJS, 'aria-labelledby'.toJS].toJS,
+          ),
+        );
+      }
+    }
+    final list = control?.ownerDocument?.getElementById('${component.id}-list');
+    if (control == null || list == null) return;
+    final label = control.getAttribute('aria-label') ?? component.label;
+    if (list.getAttribute('aria-label') != label) {
+      list.setAttribute('aria-label', label);
+    }
+    final ids = control.getAttribute('aria-labelledby');
+    if (ids == null) {
+      list.removeAttribute('aria-labelledby');
+    } else if (list.getAttribute('aria-labelledby') != ids) {
+      list.setAttribute('aria-labelledby', ids);
+    }
+  }
+
   bool wasOpen = false;
   bool focusOnOpen = false, returnToTrigger = false;
   web.HTMLElement? get trigger => kIsWeb && component.popupEditor
@@ -1110,6 +1158,7 @@ class _SuggestionFormState extends State<_SuggestionForm> {
     if (!mounted) return;
     final c = component.controller;
     bindLabelClicks(c is ComboboxController ? input?.ownerDocument : null);
+    syncListName();
     // The value's labels join in English on the server and in the first
     // client render, then in the page's language once a part binds.
     if (c is ComboboxController) {
@@ -1173,6 +1222,7 @@ class _SuggestionFormState extends State<_SuggestionForm> {
   @override
   void dispose() {
     observation.dispose();
+    nameObserver?.disconnect();
     labelTimer?.cancel();
     if (kIsWeb) bindLabelClicks(null);
     if (component.controller case final ComboboxController c) {

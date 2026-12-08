@@ -89,6 +89,24 @@ void main() {
     panel.remove();
   });
 
+  for (final startedHidden in [false, true]) {
+    test(
+      'a same-task close restores only hidden state owned by the opening ($startedHidden)',
+      () {
+        searchable = false;
+        if (startedHidden) panel.setAttribute('hidden', '');
+        bind();
+        open = true;
+        listener!();
+        expect(panel.hasAttribute('hidden'), isFalse);
+        open = false;
+        listener!();
+        expect(panel.hasAttribute('hidden'), startedHidden);
+        expect(settled, [false]);
+      },
+    );
+  }
+
   test(
     'a mounted closed panel handles search, owner updates, and focus return',
     () {

@@ -2,6 +2,7 @@ import 'input_event.dart' show isKeyEvent;
 import 'pointer_position.dart';
 import 'popup_return_focus.dart';
 import 'part_styles.dart';
+import 'keep_focus.dart';
 import 'list_option_reveal.dart';
 import 'popup_geometry.dart';
 import 'dialog_layer.dart';
@@ -308,10 +309,18 @@ class _ChoicePopup extends State<ChoicePopup> {
   double? swipeStart;
   // Android's back gesture closes an open list, as a popover or a sheet.
   final back = PopupBack();
+  late final focusRecovery = PopupFocusRecovery(
+    () => component.open,
+    (panel) =>
+        panel.querySelector('[role=listbox][tabindex],input')
+            as web.HTMLElement?,
+    ariaDisabledLosesFocus: true,
+  );
 
   void sync() {
     if (!mounted) return;
     final el = node.currentNode;
+    focusRecovery.update(component.open ? el : null);
     back.update(
       component.open ? el : null,
       (_) => component.onDismiss?.call(PopupReason.back),
@@ -412,6 +421,7 @@ class _ChoicePopup extends State<ChoicePopup> {
 
   @override
   void dispose() {
+    focusRecovery.update(null);
     back.update(null, (_) {});
     keyboard.dispose();
     scrollLock.release();

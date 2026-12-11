@@ -19,12 +19,12 @@ void main() {
           bridge.move((x: 30, y: 20), target, horizontal: true, onRest: rest),
           true,
         );
-        clock.elapse(const Duration(milliseconds: 220));
+        clock.elapse(const Duration(milliseconds: 80));
         expect(
           bridge.move((x: 40, y: 25), target, horizontal: true, onRest: rest),
           true,
         );
-        clock.elapse(const Duration(milliseconds: 299));
+        clock.elapse(const Duration(milliseconds: 99));
         expect(rests, 0);
         clock.elapse(const Duration(milliseconds: 1));
         expect(rests, 1);

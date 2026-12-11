@@ -47,7 +47,7 @@ Add UI SDK Dart to this Flutter app so agents can discover and operate its contr
 ## Install the preview
 
 ```sh
-dart pub add ui_sdk_core:^0.1.0-dev.6
+dart pub add ui_sdk_core:^0.1.0-dev.7
 ```
 
 ```dart
@@ -71,4 +71,4 @@ final parts = formatNumberToParts(0.125, locale: 'de', options: percent, step: 0
 
 Browsers use their built-in range formatter when available. The Dart VM uses CLDR range separators, approximation signs, and plural forms. Both platforms preserve both signs when the endpoints are negative.
 
-The port follows Vercel UI SDK revision `c0159a7`. See the [coverage audit](https://github.com/Code-Growers/ui_sdk_dart/blob/main/COVERAGE.md) for renderer behavior and open parity work.
+The port follows Vercel UI SDK revision `1237923`. See the [coverage audit](https://github.com/Code-Growers/ui_sdk_dart/blob/main/COVERAGE.md) for renderer behavior and open parity work.

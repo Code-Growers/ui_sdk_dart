@@ -1,3 +1,13 @@
+## 0.1.0-dev.7
+
+- Follow Vercel UI SDK at revision `1237923` (through `@ui-sdk/core@0.1.0-beta.25` and subsequent commits on `main`).
+- Add `previewOnHover` to `RatingController` and `SdkRatingOptions`.
+- Support `mixed` pressed state on `ToggleOptions`, `ToggleApi`, `ToggleController`, `ToggleRoot`, and `toggle` schema parsing.
+- Add `maxVisible` to `TriggerDefinition` to cap filtered items.
+- Reset non-collapsible Resizable handles to their starting layout position on double-click (`ResizeReason.handleReset`).
+- Restore `SdkHistory.undoSource` and `undoSourceAsync` keys newest-first, exclude agent look-behind peeks from history, check outgoing toggle confirmation in single-select toggle groups, and report `[start, end]` guidance for range date pickers.
+- Lower `PopupHoverBridge` default `restTimeout` to `100ms`, and include the prior `c0159a7` alignment (retained dialog viewports, timed toast progress, cancellable confirmations, controlled reorder previews, and Menu arrow slot).
+
 ## 0.1.0-dev.6
 
 - Follow Vercel UI SDK at revision `5afb362`. Every upstream core test case is classified: 2,420 are ported to Dart tests, 521 are covered by existing tests and 292 have no Dart counterpart.

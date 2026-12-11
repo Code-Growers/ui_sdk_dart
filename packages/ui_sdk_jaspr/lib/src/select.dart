@@ -4,6 +4,7 @@
 import 'client_render.dart';
 import 'pointer_position.dart';
 import 'popup_return_focus.dart';
+import 'popup_focus_target.dart';
 import 'select_scroll_arrow.dart';
 import 'part_styles.dart';
 import 'dom_observation.dart' show nativeObservationSections;
@@ -54,6 +55,12 @@ class SdkSelect extends StatefulComponent {
     this.clearLabel,
     this.keepClearMounted = false,
     this.virtualFocus = true,
+    this.initialFocus = PopoverFocus.auto,
+    this.initialFocusSelector,
+    this.initialFocusTarget,
+    this.finalFocusSelector,
+    this.finalFocusTarget,
+    this.returnFocus = true,
     required this.placeholder,
     required this.controller,
     this.observe = true,
@@ -86,6 +93,10 @@ class SdkSelect extends StatefulComponent {
   /// Keep focus on the trigger, or move it to the active option when open.
   /// Searchable selects always keep focus on their search input.
   final bool virtualFocus;
+  final PopoverFocus initialFocus;
+  final String? initialFocusSelector, finalFocusSelector;
+  final PopupFocusTarget? initialFocusTarget, finalFocusTarget;
+  final bool returnFocus;
   final int? maxLabels;
   final String? clearLabel;
   final String Function(int remaining)? getMoreLabel;
@@ -115,7 +126,10 @@ class _SelectState extends State<SdkSelect> {
   String? valueLocale;
   int? closeOrder;
   void restoreTrigger() {
+    if (!component.returnFocus) return;
     final order = closeOrder, owner = component.controller;
+    final selector = component.finalFocusSelector;
+    final finalTarget = component.finalFocusTarget;
     scheduleMicrotask(() {
       if (!mounted ||
           component.controller != owner ||
@@ -136,6 +150,10 @@ class _SelectState extends State<SdkSelect> {
       PopupFocusOrigin.restore(
         trigger: trigger,
         path: returnPath,
+        chosen: selector == null
+            ? null
+            : web.document.querySelector(selector) as web.HTMLElement?,
+        resolveChosen: finalTarget?.call,
         panel: web.document
             .getElementById('${component.id}-list')
             ?.closest('[data-slot=choice-popup]'),
@@ -210,12 +228,53 @@ class _SelectState extends State<SdkSelect> {
     ) as web.HTMLElement?;
   }
 
-  void scheduleOptionFocus() {
+  bool get hasChosenInitialFocus =>
+      component.initialFocus != PopoverFocus.auto ||
+      component.initialFocusSelector != null ||
+      component.initialFocusTarget != null;
+
+  web.HTMLElement? resolveInitialFocus() {
+    final panel =
+        web.document
+                .getElementById('${component.id}-list')
+                ?.closest('[data-slot=choice-popup]')
+            as web.HTMLElement?;
+    if (component.initialFocus == PopoverFocus.none) return null;
+    web.HTMLElement? chosen;
+    if (component.initialFocusTarget case final target?) {
+      chosen = target() ?? panel;
+    } else if (component.initialFocusSelector case final selector?) {
+      chosen = (panel?.querySelector(selector) as web.HTMLElement?) ?? panel;
+    } else if (component.initialFocus == PopoverFocus.content) {
+      chosen = panel;
+    } else if (realListFocus) {
+      return activeOption;
+    } else if (component.searchLabel != null) {
+      return web.document.getElementById('${component.id}-search')
+          as web.HTMLElement?;
+    }
+    if (chosen != null) {
+      // Enter chooses the highlighted item, so highlight follows an option
+      // chosen by initialFocus.
+      for (final option in component.controller.visible) {
+        final el = web.document.getElementById(optionId(option.value));
+        if (el != null && el.contains(chosen)) {
+          component.controller.highlight(option.value);
+          break;
+        }
+      }
+    }
+    return chosen;
+  }
+
+  void scheduleInitialFocus() {
     context.binding.addPostFrameCallback(
       () => scheduleMicrotask(() {
-        if (!mounted || !realListFocus || !component.controller.isOpen) return;
-        focusedOption = component.controller.active;
-        activeOption?.focus(web.FocusOptions(preventScroll: true));
+        if (!mounted || !component.controller.isOpen) return;
+        final target = resolveInitialFocus();
+        if (target == null) return;
+        if (realListFocus) focusedOption = component.controller.active;
+        target.focus(web.FocusOptions(preventScroll: true));
         final active = web.document.activeElement;
         listHasFocus = active != null && insidePanel(active);
       }),
@@ -258,18 +317,13 @@ class _SelectState extends State<SdkSelect> {
       listHasFocus = false;
     }
     if (kIsWeb && open) {
-      if (realListFocus &&
+      if (!wasOpen && hasChosenInitialFocus) {
+        scheduleInitialFocus();
+      } else if (realListFocus &&
           (!wasOpen || focusedOption != component.controller.active)) {
-        scheduleOptionFocus();
-      }
-      if (!wasOpen && component.searchLabel != null) {
-        context.binding.addPostFrameCallback(() {
-          if (mounted && component.controller.isOpen) {
-            (web.document.getElementById(
-              '${component.id}-search',
-            ) as web.HTMLElement?)?.focus();
-          }
-        });
+        scheduleInitialFocus();
+      } else if (!wasOpen && component.searchLabel != null) {
+        scheduleInitialFocus();
       }
     }
     wasOpen = open;
@@ -444,7 +498,9 @@ class _SelectState extends State<SdkSelect> {
     if (wasOpen) {
       if (kIsWeb) returnPath.open(preferBefore: true);
       resolvePresentation();
-      if (kIsWeb && realListFocus) scheduleOptionFocus();
+      if (kIsWeb && (realListFocus || hasChosenInitialFocus)) {
+        scheduleInitialFocus();
+      }
     }
     if (kIsWeb) {
       context.binding.addPostFrameCallback(() {
@@ -791,7 +847,9 @@ class _SelectState extends State<SdkSelect> {
           label: labeled ? component.label : triggerNamed,
           inputModality: c.isOpen ? inputModality : null,
           onPointerModality: pointerModality,
-          initialFocus: realListFocus ? () => activeOption : null,
+          initialFocus: hasChosenInitialFocus || realListFocus
+              ? resolveInitialFocus
+              : null,
           onKey: realListFocus ? null : keyboard,
           onDismiss: (reason) => c.dismiss(reason: reason),
           open: c.isOpen,

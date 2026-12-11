@@ -6,6 +6,7 @@ import 'client_render.dart';
 import 'popup_return_focus.dart';
 import 'popup_focus_target.dart';
 import 'keep_focus.dart';
+import 'focusable_descendants.dart';
 import 'input_source.dart';
 import 'dialog_back.dart' show PopupBack;
 import 'choice_indicator.dart';
@@ -495,7 +496,17 @@ class _Menu extends State<SdkMenu> {
         e.preventDefault();
         e.stopPropagation();
       }
-      InputSource.run(e, () => dismiss(MenuReason.outside));
+      // Pressing a focusable control leaves focus there; pressing blank space
+      // returns focus to the menu's trigger.
+      final pressedFocusable =
+          target != null &&
+          target.isA<web.Element>() &&
+          (target as web.Element).closest(FocusableDescendants.focusables) !=
+              null;
+      InputSource.run(
+        e,
+        () => dismiss(MenuReason.outside, restore: !pressedFocusable),
+      );
     }
   }).toJS;
   AnchorBox? point;
@@ -653,8 +664,8 @@ class _Menu extends State<SdkMenu> {
     }
   }
 
-  void dismiss(MenuReason reason) {
-    returnFocus = false;
+  void dismiss(MenuReason reason, {bool restore = false}) {
+    returnFocus = restore;
     c.setOpen(false, reason: reason);
     returnFocus = true;
   }

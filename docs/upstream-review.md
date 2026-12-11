@@ -231,3 +231,39 @@ The review covers 76 commits on upstream `main`, from `5afb3628d100420b117820a93
 | `a56d760f`, `71415321` | In Jaspr, wheel scrolling catches a settling Carousel and snaps again after the wheel rests. A Scroll Picker writes its target position when smooth scrolling stops short. |
 | `16bca200` | A submenu that vetoes Escape continues to receive it. A controlled submenu that accepts Escape and stays open passes the next press to the parent. |
 | `03a8e669` | An outer tooltip or hover card regains hover when the pointer leaves a nested trigger for the outer trigger. |
+
+## Upstream review through 1237923
+
+The review covers 47 commits on upstream `main`, from `c0159a7b85296523d00d1b33225af871ec8062c1` through `123792385d262fed6243714fc47d47025ed40097` (December 10, 2026). The upstream `@ui-sdk/core@0.1.0-beta.25` release sits at `7213cd402c7b42982bacd6d87ee654f97788a92f` within this range, followed by 9 default-branch commits through `12379238`. The generated catalogue and Dart schemas are pinned at the reviewed revision. [Upstream comparison](https://github.com/vercel-labs/ui/compare/c0159a7b85296523d00d1b33225af871ec8062c1...123792385d262fed6243714fc47d47025ed40097)
+
+### Ported in this review
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `7bbbbf35` | `RatingController` and `SdkRatingOptions` accept `previewOnHover` (default `true`). When `false`, pointer hover leaves the preview unchanged in core, Jaspr and Flutter. |
+| `c4d8976a` | `ToggleOptions`, `ToggleApi`, `ToggleController`, `SdkToggle` (Jaspr and Flutter) and `toggle` schema support a `mixed` pressed state (`aria-pressed="mixed"`, `data-mixed`, Flutter `Semantics(mixed: true)`). Pressing a mixed toggle requests `true`. |
+| `d35771fa` | `TriggerDefinition` accepts `maxVisible` to cap filtered items shown for a trigger. |
+| `6295f0ca` | Double-clicking a Resizable handle with no adjacent collapsible panel resets the handle to its starting layout position with `ResizeReason.handleReset`. `Enter` continues to toggle only collapsible panels. |
+| `c5672f8e` | `SdkSelect` in Jaspr and Flutter accepts `initialFocus`, `initialFocusSelector`/`initialFocusTarget` (`initialFocusNode` in Flutter), `finalFocusSelector`/`finalFocusTarget` (`finalFocus` in Flutter) and `returnFocus`. In Jaspr, focusing an option via `initialFocus` also highlights it. |
+| `11ee2cb0`, `cdfe1d69` | Jaspr `SdkCarousel` sets `--carousel-page-height` on the root to the tallest slide on the current page (once laid out) and clears it when disabled or cleaned up. Mouse drags on a looping carousel rotate the track through `CarouselLoopMotion` during the drag. |
+| `956a58b2`, `d59b98ea` | `SdkHistory.undoSource` and `undoSourceAsync` restore keys newest-first (matching `seek`). Agent look-behind peeks (`_behind`) exclude the peeked ref's open/restore from history while preserving changes made to other refs. |
+| `f7363784`, `fbf118ba` | Single-select toggle-group `toggle` agent actions check confirmation on the outgoing pressed toggle as well as the incoming one. Range date pickers report `takes [start, end]` in agent query notes and `setValue` argument validation. |
+| `b516330c`, `33332d40` | Jaspr `SdkLabel` skips `aria-hidden="true"` selects and textareas, falls back to `[data-slot="toggle-group"]` / `[data-slot="toggle"]` only when no other control is present, and activates non-native `role="button"` toggles without `aria-expanded`. |
+| `872a0bbd` | `PopupHoverBridge` default `restTimeout` is now 100 ms. |
+| `ea96a17d` | Jaspr `SdkToastRegion` keeps the stack hovered while a closing toast under the pointer finishes its exit, and only pauses/expands on keyboard or shortcut focus rather than pointer clicks. |
+| `72c07f85` | Jaspr `ButtonElementBinding` preserves an explicit `role="link"` on non-button parts without an `href`. |
+| `c34f0aff` | Jaspr `bindFindable` removes `hidden="until-found"` when a panel becomes shown again before the framework re-renders. |
+| `12379238` | Jaspr `SdkMenu` returns focus to its trigger when dismissed by an outside press on blank space, while leaving focus on a pressed focusable control. |
+| `fd7c17eb` | Jaspr hover-popup peer checks read shadow-root focus via `activeElementInTree`. |
+
+### Existing Dart paths and upstream-specific work
+
+| Upstream | Scope |
+| --- | --- |
+| `640cd8e7`, `c6d02cc4` | Jaspr `ChoicePopup` (`closingChildren`) and `SdkTriggerMenu` (`exiting`) already retain the filtered children while their popups animate out. |
+| `a4e55d97`, `e84e44f9` | `fieldPrimitive` already deduplicates `aria-describedby` IDs in a set; `SdkField` receives validation directly from its control or subtree. |
+| `09196a73`, `972c2e09`, `0a10d3ba` | Jaspr `SdkInputGroup` reads `InputController` directly; controlled inputs already separate `value` and reset defaults; `TriggerMenuController` listens to all `TokenInputController` commits including written-back canceled edits. |
+| `8c2b4eb5`, `b9eb6c01`, `387c19c0`, `3b12e0fd` | Jaspr `SdkDomPart` renders caller attributes directly without overwriting, `SdkLabel` already yields `aria-labelledby` to a non-blank `aria-label`, and `ChoicePopup` reveals highlighted options in a post-frame callback after render. |
+| `1261f736`, `c3710879`, `a160e08d`, `65e20537`, `83aa865a` | Upstream DOM hydration/parser checks, jsdom `CSS.supports` guard, JS document-listener/indicator-batching perf work, and JS framework `PartAttributesProvider`. |
+| `972e33b3`, `3ffdfc51`, `4fcc053c`, `d0797bf7` | Vue and Solid adapter fixes and performance optimizations. |
+| `2229d000`, `e2315e90`, `508ec72d`, `0cb6e94e`, `9fdbf776`, `9c3a1f84`, `65619ace`, `9ca93d71`, `171b6d74`, `7213cd40` | Upstream docs, skills, docs tests and beta.25 package versioning. |

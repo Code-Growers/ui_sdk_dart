@@ -4,7 +4,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const upstream = resolve(process.argv[2]);
 const revision = spawnSync('git', ['-C', upstream, 'rev-parse', 'HEAD'], {encoding:'utf8'}).stdout.trim();
-if (revision !== 'c0159a7b85296523d00d1b33225af871ec8062c1') throw Error('Expected the pinned upstream checkout');
+if (revision !== '123792385d262fed6243714fc47d47025ed40097') throw Error('Expected the pinned upstream checkout');
 const geometry = await import(pathToFileURL(resolve(upstream,'packages/core/src/components/image-cropper/image-cropper-geometry.ts')));
 const cases = [];
 for (const [width,height] of [[200,100],[97,143],[452,333]]) {

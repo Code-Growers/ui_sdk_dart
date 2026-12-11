@@ -1,4 +1,5 @@
 import 'input_event.dart' show isKeyEvent;
+import 'input_source.dart';
 import 'client_render.dart';
 import 'part_styles.dart' show ensureToastProgressStyle;
 
@@ -100,6 +101,7 @@ class _Region extends State<SdkToastRegion> {
   web.Element? get root => web.document.getElementById(component.id);
   String itemId(String id) => '${component.id}-${Uri.encodeComponent(id)}';
   void focusFirst() {
+    enteredByShortcut = true;
     if (region.visible.firstOrNull case final t?) {
       (web.document.getElementById(itemId(t.id)) as web.HTMLElement?)?.focus();
     }
@@ -185,11 +187,35 @@ class _Region extends State<SdkToastRegion> {
       region.resume('page');
     }
   }).toJS;
+  final input = InputSource();
+  String? pointedToast;
+  final closingUnderPointer = <String>{};
+  bool hovered = false, pointerLeft = false, enteredByShortcut = false;
+
+  void setHovered(bool next) {
+    if (hovered == next) return;
+    hovered = next;
+    if (next) {
+      region.pause('hover');
+    } else {
+      region.resume('hover');
+    }
+  }
+
+  void releasePointer(String id) {
+    if (closingUnderPointer.remove(id) &&
+        closingUnderPointer.isEmpty &&
+        pointerLeft) {
+      setHovered(false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     listen();
     if (kIsWeb) {
+      input.attach();
       web.document.addEventListener('keydown', shortcut);
       web.document.addEventListener('visibilitychange', visibility);
       web.window.addEventListener('blur', blur);
@@ -204,6 +230,7 @@ class _Region extends State<SdkToastRegion> {
     if (old.toaster != component.toaster) {
       region.dispose();
       exiting.clear();
+      closingUnderPointer.clear();
       heights.clear();
       listen();
     } else {
@@ -218,12 +245,14 @@ class _Region extends State<SdkToastRegion> {
     observation.dispose();
     region.dispose();
     if (kIsWeb) {
+      input.dispose();
       releaseSwipe();
       web.document.removeEventListener('keydown', shortcut);
       web.document.removeEventListener('visibilitychange', visibility);
       web.window.removeEventListener('blur', blur);
       web.window.removeEventListener('focus', focus);
     }
+    closingUnderPointer.clear();
     observer?.disconnect();
     super.dispose();
   }
@@ -275,19 +304,28 @@ class _Region extends State<SdkToastRegion> {
         if (!identical(exiting[t.id]?.entry, t)) {
           final token = Object();
           exiting[t.id] = (entry: t, token: token);
+          if (hovered && pointedToast == t.id) {
+            closingUnderPointer.add(t.id);
+          }
           (waitForExitMotion(el) ?? Future<void>.value()).then((_) {
             if (mounted && identical(exiting[t.id]?.token, token)) {
               region.finishExit(t);
+              releasePointer(t.id);
             }
           });
         }
       } else {
         exiting.remove(t.id);
+        releasePointer(t.id);
       }
     }
     final ids = region.items.map((r) => r.toast.id).toSet();
     heights.removeWhere((id, _) => !ids.contains(id));
     exiting.removeWhere((id, _) => !ids.contains(id));
+    for (final gone
+        in closingUnderPointer.where((id) => !ids.contains(id)).toList()) {
+      releasePointer(gone);
+    }
     for (final el in observed.difference(current)) {
       observer!.unobserve(el);
     }
@@ -366,6 +404,10 @@ class _Region extends State<SdkToastRegion> {
             e.stopPropagation();
             c.dismiss(t.id, reason: ToastDismissReason.escapeKey);
           }
+        },
+        'pointerenter': (_) => pointedToast = t.id,
+        'pointerleave': (_) {
+          if (pointedToast == t.id) pointedToast = null;
         },
         'pointerdown': (event) {
           final e = event as web.PointerEvent;
@@ -563,15 +605,26 @@ class _Region extends State<SdkToastRegion> {
         if (w.expanded || region.expanded) 'data-expanded': '',
       },
       events: {
-        'pointerenter': (_) => region.pause('hover'),
-        'pointerleave': (_) => region.resume('hover'),
+        'pointerenter': (_) {
+          pointerLeft = false;
+          setHovered(true);
+        },
+        'pointerleave': (_) {
+          pointerLeft = true;
+          if (closingUnderPointer.isEmpty) setHovered(false);
+        },
         'focusin': (_) => scheduleMicrotask(() {
           if (mounted && root?.contains(web.document.activeElement) == true) {
-            region.pause('focus');
+            // A pointer click on a button inside a toast shouldn't pin the
+            // stack open after the pointer leaves.
+            if (enteredByShortcut || input.focusFromKeyboard) {
+              region.pause('focus');
+            }
           }
         }),
         'focusout': (_) => scheduleMicrotask(() {
           if (mounted && root?.contains(web.document.activeElement) != true) {
+            enteredByShortcut = false;
             region.resume('focus');
           }
         }),

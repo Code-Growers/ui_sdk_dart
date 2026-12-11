@@ -694,7 +694,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
           final content = panel;
           return content != null &&
               (content.contains(next) ||
-                  content.contains(web.document.activeElement));
+                  content.contains(activeElementInTree(content)));
         },
       );
     }

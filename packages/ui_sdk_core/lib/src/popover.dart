@@ -504,7 +504,7 @@ typedef PointerPosition = ({double x, double y});
 
 /// Keeps a hover popup open while the pointer travels toward its facing edge.
 class PopupHoverBridge {
-  PopupHoverBridge({this.restTimeout = const Duration(milliseconds: 300)});
+  PopupHoverBridge({this.restTimeout = const Duration(milliseconds: 100)});
   final Duration restTimeout;
   Timer? _timer;
   PointerPosition? _origin, _last;

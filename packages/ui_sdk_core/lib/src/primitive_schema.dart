@@ -120,6 +120,8 @@ class SchemaField {
         return text.isEmpty || text == 'none' ? null : text;
       case 'checked':
         return text == 'indeterminate' ? text : text != 'false';
+      case 'pressed':
+        return text == 'mixed' ? text : text != 'false';
       case 'boolOrText':
         return text.isEmpty || text == 'true'
             ? true

@@ -5,7 +5,15 @@ import 'dart:math' as math;
 import 'change_request.dart';
 import 'controller.dart';
 
-enum ResizeReason { drag, stepKey, collapse, expand, resize, imperative }
+enum ResizeReason {
+  drag,
+  stepKey,
+  collapse,
+  expand,
+  handleReset,
+  resize,
+  imperative,
+}
 
 enum PanelUnit { percent, pixels, rem }
 
@@ -76,6 +84,7 @@ class ResizableController with ControllerNotifications {
     _validate(_panels);
     _rules = _resolve();
     _layout = _initial();
+    _started = List<double>.of(_layout);
     if (storage != null) bindStorage(storage);
   }
   final String? autoSaveId;
@@ -111,7 +120,10 @@ class ResizableController with ControllerNotifications {
   void refreshSavedLayout() {
     if (controlled || _start != null) return;
     final next = _storedLayout();
-    if (next != null && !_same(_layout, next)) syncLayout(next);
+    if (next != null && !_same(_layout, next)) {
+      syncLayout(next);
+      _started = List<double>.of(_layout);
+    }
   }
 
   void _commit(List<double> sizes, ResizeReason reason) {
@@ -194,6 +206,7 @@ class ResizableController with ControllerNotifications {
     if (controlled && layout != null) {
       // The owner's layout stays until it accepts one that fits the bounds.
       _layout = List.of(layout);
+      _started = List<double>.of(_layout);
       _changed = true;
       if (!_write(_fit(layout), ResizeReason.resize)) notifyListeners();
       return;
@@ -219,6 +232,7 @@ class ResizableController with ControllerNotifications {
     } else {
       _layout = _initial(useDefaults: false);
     }
+    _started = List<double>.of(_layout);
     _changed = true;
     notifyListeners();
   }
@@ -246,6 +260,7 @@ class ResizableController with ControllerNotifications {
       onCommit;
   late List<_Rule> _rules;
   late List<double> _layout;
+  late List<double> _started;
   final _remember = <int, double>{};
   double _space = 0, _rem = 16;
   List<double>? _start, _asked;
@@ -578,9 +593,7 @@ class ResizableController with ControllerNotifications {
     );
   }
 
-  bool toggle(int h) {
-    if (locked(h)) return false;
-    end();
+  bool _toggleCollapsible(int h) {
     final i = panels[h].collapsible ? h : h + 1;
     if (!panels[i].collapsible) return false;
     return isCollapsed(i)
@@ -591,6 +604,31 @@ class ResizableController with ControllerNotifications {
             true,
           )
         : _resizePanel(i, _rules[i].low, ResizeReason.collapse, true);
+  }
+
+  /// Collapses or expands an adjacent collapsible panel. When neither adjacent
+  /// panel is collapsible, resets the handle to where the layout started.
+  bool toggle(int h) {
+    if (locked(h)) return false;
+    end();
+    final i = panels[h].collapsible ? h : h + 1;
+    if (panels[i].collapsible) return _toggleCollapsible(h);
+    final start = _started.length == panels.length
+        ? _fit(_started)
+        : _initial(useDefaults: false);
+    final current = _current;
+    double at(List<double> sizes) {
+      var sum = 0.0;
+      for (var j = 0; j <= h; j++) {
+        sum += sizes[j];
+      }
+      return sum;
+    }
+
+    return _instant(
+      _move(current, h, at(start) - at(current), 1),
+      ResizeReason.handleReset,
+    );
   }
 
   bool beginDrag(int h) {
@@ -620,7 +658,8 @@ class ResizableController with ControllerNotifications {
   bool key(int h, String key, {bool shift = false, bool rtl = false}) {
     if (locked(h)) return false;
     if (key == 'Enter') {
-      toggle(h);
+      end();
+      _toggleCollapsible(h);
       return true;
     }
     final amount = shift ? largeStep : step;

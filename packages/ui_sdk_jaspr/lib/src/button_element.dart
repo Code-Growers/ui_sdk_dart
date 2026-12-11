@@ -97,7 +97,10 @@ class ButtonElementBinding {
     required void Function(web.Event event) activate,
   }) {
     final native = tag == 'button';
-    final custom = !native && !(tag == 'a' && attributes.containsKey('href'));
+    final link =
+        (tag == 'a' && attributes.containsKey('href')) ||
+        attributes['role'] == 'link';
+    final custom = !native && !link;
     return Component.element(
       key: node,
       id: id,

@@ -1,3 +1,12 @@
+## 0.1.0-dev.7
+
+- Follow Vercel UI SDK at revision `1237923` and `ui_sdk_core` `0.1.0-dev.7`.
+- Support `mixed` pressed state (`aria-pressed="mixed"`, `data-mixed`) on `SdkToggle`.
+- Add `initialFocus`, `initialFocusSelector`/`initialFocusTarget`, `finalFocusSelector`/`finalFocusTarget`, and `returnFocus` to `SdkSelect`.
+- Set `--carousel-page-height` on `SdkCarousel` and rotate looping tracks during mouse drags.
+- Keep `SdkToastRegion` hovered while a closing toast under the pointer finishes exiting and expand on focus only for keyboard/shortcut focus.
+- Return focus to `SdkMenu`'s trigger after an outside press on blank space, preserve explicit `role="link"` on button parts, unhide findable panels shown before re-render, and refine `SdkLabel` control discovery for hidden fields and toggles.
+
 ## 0.1.0-dev.6
 
 - Follow Vercel UI SDK at revision `5afb362` and the matching `ui_sdk_core` 0.1.0-dev.6.

@@ -12,6 +12,7 @@ class SdkRatingOptions {
     this.required = false,
     this.name,
     this.form,
+    this.previewOnHover = true,
     this.valueLabel = defaultRatingLabel,
   }) : value = null,
        defaultValue = null,
@@ -39,6 +40,7 @@ class SdkRatingOptions {
     this.name,
     this.form,
     this.loop = false,
+    this.previewOnHover = true,
     this.valueLabel = defaultRatingLabel,
   }) : controller = null;
 
@@ -47,7 +49,7 @@ class SdkRatingOptions {
   final void Function(ValueChange<double?, RadioReason>)? onValueChange;
   final int max;
   final double step;
-  final bool deselectable, disabled, readOnly, required, loop;
+  final bool deselectable, disabled, readOnly, required, loop, previewOnHover;
 
   /// The native inputs' name and form owner.
   final String? name, form;
@@ -154,6 +156,7 @@ class RatingApi {
             deselectable: options.deselectable,
             controlled: options.value != null,
             loop: options.loop,
+            previewOnHover: options.previewOnHover,
             onChange: (change) => _context.options.onValueChange?.call(change),
           );
           if (!options.readOnly) {
@@ -163,6 +166,8 @@ class RatingApi {
         request = controller.radio.focusRequest;
         detach = _context.listenTo(controller, sync);
       } else if (supplied == null) {
+        controller.previewOnHover = options.previewOnHover;
+        if (!options.previewOnHover) controller.preview(null);
         if (options.value case final value?) controller.syncValue(value);
         if (!options.readOnly) {
           controller.radio.setDefault(_score(options.defaultValue));
@@ -271,7 +276,9 @@ class RatingApi {
     press: ([_]) => _press(score),
     navigate: (key, {rtl = false}) => _navigate(score, key, rtl: rtl),
     hover: () {
-      if (!disabled) controller.preview(score);
+      if (!disabled && _context.options.previewOnHover) {
+        controller.preview(score);
+      }
     },
   );
 

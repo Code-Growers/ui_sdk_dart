@@ -125,6 +125,28 @@ class _Carousel extends State<SdkCarousel> {
         origin: loopMotion?.originPage,
       );
 
+  int writtenHeight = -1;
+
+  void writePageHeight() {
+    final root = web.document.getElementById(component.id) as web.HTMLElement?;
+    if (root == null) return;
+    if (c.disabled) {
+      if (writtenHeight != -1) {
+        root.style.removeProperty('--carousel-page-height');
+        writtenHeight = -1;
+      }
+      return;
+    }
+    var height = 0;
+    for (final i in c.slidesOnPage(c.page)) {
+      final h = slideNodes[i]?.offsetHeight ?? 0;
+      if (h > height) height = h;
+    }
+    if (height == 0 || height == writtenHeight) return;
+    writtenHeight = height;
+    root.style.setProperty('--carousel-page-height', '${height}px');
+  }
+
   void writeProgress(web.HTMLElement v) {
     final progress = scrollProgress(v);
     void write(web.HTMLElement? el, String name, double value) {
@@ -269,6 +291,7 @@ class _Carousel extends State<SdkCarousel> {
       maxScroll: (c.vertical ? v.scrollHeight : v.scrollWidth) - extent,
     );
     writeProgress(v);
+    writePageHeight();
   }
 
   late int page;
@@ -436,6 +459,7 @@ class _Carousel extends State<SdkCarousel> {
       }
       visibleCount = c.visibleSlideCount;
       page = c.page;
+      if (kIsWeb && changedPage) writePageHeight();
       cancelSettlement();
       if (kIsWeb && !freeScroll) {
         context.binding.addPostFrameCallback(() {
@@ -520,7 +544,14 @@ class _Carousel extends State<SdkCarousel> {
     inView = null;
     focusedSlide = null;
     intersection?.disconnect();
-    if (kIsWeb) web.document.removeEventListener('visibilitychange', hidden);
+    if (kIsWeb) {
+      web.document.removeEventListener('visibilitychange', hidden);
+      if (writtenHeight != -1) {
+        (web.document.getElementById(component.id) as web.HTMLElement?)?.style
+            .removeProperty('--carousel-page-height');
+        writtenHeight = -1;
+      }
+    }
   }
 
   @override

@@ -838,15 +838,15 @@ void main() {
       }
 
       cross();
-      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 80));
       expect(bar.open, 'File');
       edit.onExit!(
         PointerExitEvent(kind: PointerDeviceKind.mouse, position: edge),
       );
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 100));
       expect(bar.open, 'File');
       cross();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 100));
       expect(bar.open, 'Edit');
       expect(bar.entries.last.menu.active, isNull);
       await tester.pumpAndSettle();

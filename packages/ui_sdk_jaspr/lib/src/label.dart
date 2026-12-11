@@ -4,7 +4,8 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 const _controls =
-    '[data-slot="checkbox-group"],[data-slot="color-picker-root"],[data-slot="date-input-root"],[role="radiogroup"],[role="checkbox"],[role="switch"],[role="radio"],[role="combobox"],[role="slider"],[role="spinbutton"],[role="textbox"],[role="listbox"],[data-slot="file-input-trigger"],input:not([type="hidden"]):not([aria-hidden="true"]),select,textarea,button';
+    '[data-slot="checkbox-group"],[data-slot="color-picker-root"],[data-slot="date-input-root"],[role="radiogroup"],[role="checkbox"],[role="switch"],[role="radio"],[role="combobox"],[role="slider"],[role="spinbutton"],[role="textbox"],[role="listbox"],[data-slot="file-input-trigger"],input:not([type="hidden"]):not([aria-hidden="true"]),select:not([aria-hidden="true"]),textarea:not([aria-hidden="true"]),button:not([data-slot="toggle"])';
+const _toggles = '[data-slot="toggle-group"],[data-slot="toggle"]';
 const _interactive = 'a[href],button,input,select,textarea';
 final _trees = <web.Node, _LabelTree>{};
 int _serial = 0;
@@ -129,7 +130,8 @@ class _Label extends State<SdkLabel> {
         ? root.querySelector('[data-field-control]')
         : isSliderGroup || root.matches(_controls)
         ? root
-        : root.querySelector(_controls);
+        : root.querySelector(_controls) ??
+              (root.matches(_toggles) ? root : root.querySelector(_toggles));
     if (target == null || target == label.control && target == root) {
       return null;
     }
@@ -198,7 +200,9 @@ class _Label extends State<SdkLabel> {
       target.click();
     } else if (target.matches('[data-field-control]')) {
       target.focus();
-    } else if (target.matches('button:not([role]),[role="radiogroup"]')) {
+    } else if (target.matches('[role="radiogroup"]') ||
+        target.matches('button:not([role]),[role="button"]') &&
+            !target.hasAttribute('aria-expanded')) {
       target.click();
     } else if (target.matches(
       '[role="group"],[data-slot="color-picker-root"]',

@@ -334,6 +334,7 @@ class DatePickerController with ControllerNotifications {
       label: label,
       resolveSections: resolveSections,
       read: () => value.map(isoDay).toList(),
+      reads: () => {'mode': () => calendar.mode.name},
       locked: () =>
           calendar.disabled || calendar.readOnly || disabled?.call() == true,
       write: (values) {

@@ -340,6 +340,7 @@ final toggleGroupPrimitive =
               itemDisabled: api._blockedItems().contains,
             ),
       agentItems: (_, api) => api._choices(),
+      agentReads: (api) => {'multiple': () => api.controller.multiple},
       secretOptions: (options) => options.controller?.secret == true,
       canReplaceSecretSelection: (api) =>
           api._blockedItems().isEmpty &&

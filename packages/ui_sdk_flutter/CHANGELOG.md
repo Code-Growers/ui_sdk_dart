@@ -1,3 +1,10 @@
+## 0.1.0-dev.7
+
+- Follow Vercel UI SDK at revision `1237923` and `ui_sdk_core` `0.1.0-dev.7`.
+- Support `mixed` pressed state on `SdkToggle` and `GroupedToggleControl`.
+- Add `initialFocus`, `initialFocusNode`, `finalFocus`, and `returnFocus` to `SdkSelect`.
+- Include the prior `c0159a7` alignment (retained dialog viewports, timed toast progress, cancellable confirmations, and keyboard focus recovery).
+
 ## 0.1.0-dev.6
 
 - Follow Vercel UI SDK at revision `5afb362` and the matching `ui_sdk_core` 0.1.0-dev.6.

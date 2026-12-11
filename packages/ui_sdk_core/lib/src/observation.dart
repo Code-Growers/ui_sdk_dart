@@ -1033,7 +1033,14 @@ class ObservationRegistry {
         // open says how a step reaches them instead.
         if (within != null && found.items.isEmpty && found.moreItems == 0) {
           final methods = control._methods;
-          if (found.state['open'] == false &&
+          final mode =
+              found.state['mode'] ?? control._readers?.call()['mode']?.call();
+          if (mode == 'range') {
+            found = found._withNote(
+              "act's setValue takes [start, end], like "
+              '["2030-03-12", "2030-03-14"].',
+            );
+          } else if (found.state['open'] == false &&
               methods.containsKey('setOpen') &&
               methods.containsKey('setValue')) {
             found = found._withNote(
@@ -1697,7 +1704,25 @@ class ObservationRegistry {
   }
 
   /// Opens a place once `allow` lets it, and returns how it goes back.
-  Future<Future<void> Function()?> _enter(_Place place, _Look look) async {
+  String? _looking;
+
+  T _withLook<T>(String ref, T Function() run) {
+    final outer = _looking;
+    _looking = ref;
+    try {
+      return run();
+    } finally {
+      _looking = outer;
+    }
+  }
+
+  bool _isLooking(String ref) => _looking == ref;
+
+  Future<Future<void> Function()?> _enter(
+    _Place place,
+    _Look look, {
+    bool peeking = false,
+  }) async {
     final value = place.place.value;
     AgentPlace? closed(ObservedControl holder) => holder._places
         ?.call()
@@ -1742,13 +1767,24 @@ class ObservationRegistry {
     final places = holder._places?.call();
     if (places == null) return null;
     final saved = places.read();
+    final ref = holder.ref;
     bool shut() => sameObservedValue(places.read(), saved);
-    withChangeSource(ChangeSource.agent, () => places.open(value));
+    if (peeking) {
+      _withLook(
+        ref,
+        () => withChangeSource(ChangeSource.agent, () => places.open(value)),
+      );
+    } else {
+      withChangeSource(ChangeSource.agent, () => places.open(value));
+    }
     // A parent that holds the change, like controlled tabs, gets a moment.
     await _settle(look, shut);
     if (shut()) return null;
     return () async {
-      withChangeSource(ChangeSource.agent, () => places.restore(saved));
+      _withLook(
+        ref,
+        () => withChangeSource(ChangeSource.agent, () => places.restore(saved)),
+      );
       // The same wait going back, or the next place would go back to this one.
       await _settle(look, () => !shut());
     };
@@ -1788,7 +1824,7 @@ class ObservationRegistry {
           look.partial = true;
           break;
         }
-        final back = await _enter(place, look);
+        final back = await _enter(place, look, peeking: true);
         if (back == null) {
           look.partial = true;
           continue;
@@ -2542,6 +2578,17 @@ class ObservationRegistry {
           _stepMessage = 'setValue on $name takes a number.';
           return AgentStatus.invalidArgument;
         }
+      }
+      final mode =
+          (control._read?.call()['mode']) ??
+          control._readers?.call()['mode']?.call();
+      if (mode == 'range' &&
+          first != null &&
+          !(first is List && first.length == 2)) {
+        _stepMessage =
+            'setValue on $name takes [start, end], like '
+            '["2030-03-12", "2030-03-14"].';
+        return AgentStatus.invalidArgument;
       }
       if (control.component == 'file-input' && first is! List) {
         _stepMessage = 'setValue on $name takes files, not ${quoted(first)}.';
@@ -3557,10 +3604,13 @@ class ObservedControl {
     if (action.endsWith('All')) {
       named = {for (final item in items) item.value};
     } else {
+      final multiple =
+          _read?.call()['multiple'] ?? _readers?.call()['multiple']?.call();
+      final lets = action == 'toggle' && multiple == false;
       named = {
         for (final argument in step.arguments)
           ...ObservationRegistry._chosenOf(argument),
-        if (action == 'setValue' || action.startsWith('clear')) ...held,
+        if (action == 'setValue' || action.startsWith('clear') || lets) ...held,
       };
     }
     if (named.isEmpty) return null;
@@ -3734,6 +3784,7 @@ class SdkHistory with ControllerNotifications {
   }) {
     _stop = registry.observe(
       (event) {
+        if (registry._isLooking(event.ref)) return;
         if (_restoring == (event.ref, event.key, event.source)) {
           return;
         }
@@ -3854,9 +3905,10 @@ class SdkHistory with ControllerNotifications {
   /// later values survive. Refused or unavailable keys stay applied.
   List<ObservedChange> undoSource(ChangeSource source) {
     final keys = <(String, String), ObservedChange>{};
-    for (final event in _entries.take(_position)) {
+    for (var i = _position - 1; i >= 0; i--) {
+      final event = _entries[i];
       if (!event.reverted && event.source == source) {
-        keys[(event.ref, event.key)] = event;
+        keys.putIfAbsent((event.ref, event.key), () => event);
       }
     }
     if (_disposed || _restoring != null) return List.unmodifiable(keys.values);
@@ -3905,9 +3957,10 @@ class SdkHistory with ControllerNotifications {
   Future<List<ObservedChange>> undoSourceAsync(ChangeSource source) async {
     if (allow == null) return undoSource(source);
     final keys = <(String, String), ObservedChange>{};
-    for (final event in _entries.take(_position)) {
+    for (var i = _position - 1; i >= 0; i--) {
+      final event = _entries[i];
       if (!event.reverted && event.source == source) {
-        keys[(event.ref, event.key)] = event;
+        keys.putIfAbsent((event.ref, event.key), () => event);
       }
     }
     if (_disposed || _restoring != null || _asking) {

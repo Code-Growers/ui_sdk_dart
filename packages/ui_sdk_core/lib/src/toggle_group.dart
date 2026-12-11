@@ -218,6 +218,7 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
           : null,
       action: 'setValue',
       read: () => value,
+      reads: () => {'multiple': () => multiple},
       write: (next) => _setAgentValue(next, itemDisabled: itemDisabled),
       locked: () =>
           disabled ||

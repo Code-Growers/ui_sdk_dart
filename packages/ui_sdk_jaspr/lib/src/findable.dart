@@ -47,8 +47,13 @@ FindableBinding bindFindable(
   required void Function(web.Event) reveal,
 }) {
   void check() {
-    if (shown()) return;
     final hidden = element.getAttribute('hidden');
+    if (shown()) {
+      if (hidden == 'until-found') {
+        element.removeAttribute('hidden');
+      }
+      return;
+    }
     if (findable()) {
       if (hidden != 'until-found') {
         element.setAttribute('hidden', 'until-found');

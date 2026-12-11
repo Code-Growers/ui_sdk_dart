@@ -38,7 +38,17 @@ class _CarouselDrag {
       final v = viewport = view.viewport!;
       start = _axis(e);
       cross = _cross(e);
-      origin = (c.vertical ? v.scrollTop : v.scrollLeft.abs()) + overshoot;
+      final scroll =
+          (c.vertical ? v.scrollTop : v.scrollLeft.abs()) + overshoot;
+      if (c.rotatesTrack || c.rotatesMeasuredTrack) {
+        final existing = view.loopMotion;
+        final loop = existing != null && existing.matchesLayout
+            ? existing
+            : (view.loopMotion = CarouselLoopMotion(c, c.page));
+        origin = loop.fromViewport(scroll, view.extent);
+      } else {
+        origin = scroll;
+      }
       velocity
         ..reset()
         ..add(e.timeStamp, -start);
@@ -83,6 +93,10 @@ class _CarouselDrag {
       }
     }
     final wanted = origin + delta;
+    if (view.loopMotion != null) {
+      view.positionMotion(wanted);
+      return true;
+    }
     final bounded = wanted.clamp(0.0, _max(v));
     final excess = wanted - bounded;
     stretch(bounded + excess.sign * rubberBand(excess.abs(), view.extent));

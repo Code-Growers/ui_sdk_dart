@@ -85,6 +85,7 @@ class TriggerDefinition {
     this.maxLength = 50,
     this.allowSpaces = false,
     this.maxWords,
+    this.maxVisible,
     this.pattern,
     this.insert,
   });
@@ -92,7 +93,7 @@ class TriggerDefinition {
   final TriggerBoundary boundary;
   final int maxLength;
   final bool allowSpaces;
-  final int? maxWords;
+  final int? maxWords, maxVisible;
   final RegExp? pattern;
   final List<SelectOption> items;
   final FutureOr<List<SelectOption>> Function(String query)? load;
@@ -815,7 +816,10 @@ class TriggerMenuController with ControllerNotifications {
       argument == null ? m.rule.load : argument!.load;
 
   void _show(Iterable<SelectOption> values) {
-    _items = List.unmodifiable(values);
+    final limit = argument == null ? _match?.rule.maxVisible : null;
+    _items = List.unmodifiable(
+      limit == null ? values : values.take(math.max(0, limit)),
+    );
     _highlight(
       autoHighlight
           ? _items.where((o) => !o.disabled).firstOrNull?.value

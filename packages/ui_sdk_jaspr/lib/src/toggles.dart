@@ -19,6 +19,7 @@ class SdkToggle extends StatefulComponent {
   const SdkToggle({
     super.key,
     this.pressed,
+    this.mixed,
     this.value,
     this.label,
     this.onChanged,
@@ -27,6 +28,7 @@ class SdkToggle extends StatefulComponent {
     this.tag = 'button',
     this.attributes = const {},
     this.defaultPressed = false,
+    this.defaultMixed = false,
     this.disabled,
     this.focusableWhenDisabled = false,
     this.controller,
@@ -36,8 +38,8 @@ class SdkToggle extends StatefulComponent {
   final String tag;
   final Map<String, String> attributes;
   final String? value, label;
-  final bool? pressed, disabled;
-  final bool defaultPressed, focusableWhenDisabled;
+  final bool? pressed, mixed, disabled;
+  final bool defaultPressed, defaultMixed, focusableWhenDisabled;
   final void Function(bool)? onChanged;
   final void Function(ToggleChange)? onChange;
   final ToggleController? controller;
@@ -78,11 +80,13 @@ class _Toggle extends State<SdkToggle> {
         value: w.value ?? w.id,
         label: w.label,
         pressed: w.pressed,
+        mixed: w.mixed,
         defaultPressed: w.defaultPressed,
+        defaultMixed: w.defaultMixed,
         disabled:
             (w.disabled ??
                 (group == null &&
-                    w.pressed != null &&
+                    (w.pressed != null || w.mixed != null) &&
                     w.onChanged == null &&
                     w.onChange == null)) ||
             toolbar != null &&
@@ -166,8 +170,9 @@ class _Toggle extends State<SdkToggle> {
             if (instance.api.orientation?.name ?? toolbar?.orientation
                 case final direction?)
               'data-orientation': direction,
-            'aria-pressed': root.pressed.toString(),
+            'aria-pressed': root.mixed ? 'mixed' : root.pressed.toString(),
             if (root.pressed) 'data-pressed': '',
+            if (root.mixed) 'data-mixed': '',
           },
         );
       },

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const revision = 'c0159a7b85296523d00d1b33225af871ec8062c1';
+const revision = '123792385d262fed6243714fc47d47025ed40097';
 if (!process.argv[2]) throw new Error('Pass the path to the upstream checkout.');
 const root = resolve(process.argv[2]);
 const head = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], {encoding: 'utf8'}).trim();
@@ -64,7 +64,7 @@ for (const entry of [...new Set(helpers.map(([entry]) => entry))].sort()) {
 if (process.argv[3] === '--dart') {
   const custom = {
     snapPoints:'snapList', snapPoint:'snap', defaultSnapPoint:'snap', modalAbove:'snap',
-    shortcut:'shortcut', checked:'checked', defaultChecked:'checked', match:'boolOrText',
+    shortcut:'shortcut', checked:'checked', defaultChecked:'checked', pressed:'pressed', defaultPressed:'pressed', match:'boolOrText',
     autoHighlight:'autoHighlight', gamut:'gamut', capture:'boolOrText', pasteTarget:'string', pattern:'pattern',
     layout:'numberList', defaultLayout:'numberList', defaultSize:'size', minSize:'size', maxSize:'size',
     collapsedSize:'size', slidesPerPage:'autoNumber',

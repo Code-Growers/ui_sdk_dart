@@ -47,6 +47,10 @@ class SdkSelect extends StatefulWidget {
     this.clearLabel,
     this.keepClearMounted = false,
     this.virtualFocus = true,
+    this.initialFocus = PopoverFocus.auto,
+    this.initialFocusNode,
+    this.finalFocus,
+    this.returnFocus = true,
     required this.triggerBuilder,
     required this.optionBuilder,
     this.onChanged,
@@ -78,6 +82,9 @@ class SdkSelect extends StatefulWidget {
   /// When false, move focus to the active option in an open popup.
   /// Searchable selects always keep focus on their search input.
   final bool virtualFocus;
+  final PopoverFocus initialFocus;
+  final FocusNode? initialFocusNode, finalFocus;
+  final bool returnFocus;
   final int? maxLabels;
   final String? clearLabel;
   final String Function(int remaining)? getMoreLabel;
@@ -220,7 +227,19 @@ class _SelectState extends State<SdkSelect> {
         sheet = popupPresentsAsSheet(context, widget.presentation);
         PopupFocusOrder.opened();
         completeDisclosure(true);
-        if (realListFocus) {
+        if (widget.initialFocus == PopoverFocus.none) {
+          // Caller requested leaving focus untouched on open.
+        } else if (widget.initialFocusNode case final target?) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && c.isOpen) target.requestFocus();
+          });
+        } else if (widget.initialFocus == PopoverFocus.content) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && c.isOpen) {
+              (realListFocus ? optionScope : sheetFocus).requestFocus();
+            }
+          });
+        } else if (realListFocus) {
           scheduleOptionFocus();
         } else if (widget.searchLabel != null || modal) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -236,15 +255,16 @@ class _SelectState extends State<SdkSelect> {
         focusedOption = null;
         returnPath.close();
         final active = FocusManager.instance.primaryFocus;
-        if (searchFocus.hasFocus ||
-            sheetFocus.hasFocus ||
-            optionScope.hasFocus ||
-            !trigger.canRequestFocus &&
-                (active == null ||
-                    active == trigger ||
-                    active is FocusScopeNode)) {
+        if (widget.returnFocus &&
+            (searchFocus.hasFocus ||
+                sheetFocus.hasFocus ||
+                optionScope.hasFocus ||
+                !trigger.canRequestFocus &&
+                    (active == null ||
+                        active == trigger ||
+                        active is FocusScopeNode))) {
           returnPopupFocus(
-            [],
+            [widget.finalFocus],
             path: returnPath,
             exclude: optionScope,
             fallback: trigger,

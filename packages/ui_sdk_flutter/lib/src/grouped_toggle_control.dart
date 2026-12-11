@@ -10,6 +10,7 @@ class GroupedToggleControl extends StatelessWidget {
     required this.node,
     required this.tabStop,
     required this.pressed,
+    this.mixed = false,
     required this.disabled,
     required this.didFocus,
     required this.move,
@@ -17,7 +18,7 @@ class GroupedToggleControl extends StatelessWidget {
     required this.child,
   });
   final FocusNode node;
-  final bool tabStop, pressed, disabled;
+  final bool tabStop, pressed, mixed, disabled;
   final VoidCallback didFocus;
   final bool Function(String key, {bool rtl, bool modified}) move;
   final void Function(Object? event) activate;
@@ -36,7 +37,8 @@ class GroupedToggleControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    toggled: pressed,
+    toggled: mixed ? null : pressed,
+    mixed: mixed ? true : null,
     enabled: !disabled,
     onTap: disabled ? null : () => press(ChangeSource.virtual),
     child: Focus(

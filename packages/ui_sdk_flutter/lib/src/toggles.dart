@@ -19,19 +19,21 @@ class SdkToggle extends StatefulWidget {
   const SdkToggle({
     super.key,
     this.pressed,
+    this.mixed,
     this.value,
     this.label,
     this.onChanged,
     required this.child,
     this.defaultPressed = false,
+    this.defaultMixed = false,
     this.disabled,
     this.focusableWhenDisabled = false,
     this.controller,
     this.onChange,
   });
   final String? value, label;
-  final bool? pressed, disabled;
-  final bool defaultPressed, focusableWhenDisabled;
+  final bool? pressed, mixed, disabled;
+  final bool defaultPressed, defaultMixed, focusableWhenDisabled;
   final ValueChanged<bool>? onChanged;
   final void Function(ToggleChange)? onChange;
   final ToggleController? controller;
@@ -72,10 +74,12 @@ class _Toggle extends State<SdkToggle> {
         value: w.value,
         label: w.label,
         pressed: w.pressed,
+        mixed: w.mixed,
         defaultPressed: w.defaultPressed,
+        defaultMixed: w.defaultMixed,
         disabled:
             (w.disabled ??
-                (w.pressed != null &&
+                ((w.pressed != null || w.mixed != null) &&
                     w.onChange == null &&
                     w.onChanged == null)) ||
             toolbar != null &&
@@ -103,6 +107,7 @@ class _Toggle extends State<SdkToggle> {
               node: node,
               tabStop: toolbar.tabStop(toolbarValue),
               pressed: root.pressed,
+              mixed: root.mixed,
               disabled: root.disabled,
               didFocus: () {
                 instance.api.didFocus();
@@ -130,7 +135,8 @@ class _Toggle extends State<SdkToggle> {
         return SdkActionControl(
           focusNode: node,
           button: true,
-          toggled: root.pressed,
+          toggled: root.mixed ? null : root.pressed,
+          mixed: root.mixed ? true : null,
           focusableWhenDisabled: w.focusableWhenDisabled,
           activateWithInput: root.disabled
               ? null

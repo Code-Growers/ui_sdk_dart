@@ -422,6 +422,7 @@ final datePickerPrimitive =
       observedKey: 'value',
       restore: (api, value) => api._restore(value),
       agentActions: (_, api) => api._agentActions(),
+      agentReads: (api) => {'mode': () => api.controller.calendar.mode.name},
       parts: (_, api) => (
         root: PrimitiveSlot(
           (_) => (

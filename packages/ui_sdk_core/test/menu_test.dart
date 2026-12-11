@@ -441,14 +441,14 @@ void main() {
         const panel = (x: 100.0, y: 0.0, width: 50.0, height: 100.0);
         pointer.leave(0, 'page', (x: 0, y: 30));
         pointer.move(0, 'sibling', (x: 40, y: 40), childPanel: panel);
-        clock.elapse(const Duration(milliseconds: 299));
+        clock.elapse(const Duration(milliseconds: 99));
         expect(c.path, ['page']);
         pointer.enterPanel(1);
         clock.elapse(const Duration(milliseconds: 50));
         expect(c.path, ['page']);
         pointer.leave(0, 'page', (x: 0, y: 30));
         pointer.move(0, 'sibling', (x: 45, y: 40), childPanel: panel);
-        clock.elapse(const Duration(milliseconds: 300));
+        clock.elapse(const Duration(milliseconds: 100));
         expect(c.path, isEmpty);
         expect(c.active, 'sibling');
         pointer.move(0, 'page', (x: 45, y: 40));

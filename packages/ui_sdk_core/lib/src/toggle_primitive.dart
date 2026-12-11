@@ -17,10 +17,12 @@ class ToggleChange extends ValueChange<bool, PressReason> {
 class ToggleOptions {
   const ToggleOptions({
     this.pressed,
+    this.mixed,
     this.group,
     this.value,
     this.label,
     this.defaultPressed = false,
+    this.defaultMixed = false,
     this.disabled = false,
     this.onChange,
     this.controller,
@@ -30,14 +32,15 @@ class ToggleOptions {
   final String? value, label;
   final ToggleController? controller;
   final void Function()? onFocus;
-  final bool? pressed;
-  final bool defaultPressed, disabled;
+  final bool? pressed, mixed;
+  final bool defaultPressed, defaultMixed, disabled;
   final void Function(ToggleChange)? onChange;
 }
 
 class ToggleController {
   ToggleApi? _api;
   bool get isPressed => _api?.isPressed ?? false;
+  bool get isMixed => _api?.isMixed ?? false;
   bool setPressed(
     bool value, {
     PressReason reason = PressReason.imperative,
@@ -87,12 +90,31 @@ class ToggleApi {
         _declaredKey = options.value;
         _key = group == null ? null : options.value ?? group.createItemKey();
         if (group != null) {
+          _mixed = false;
           _membership = group.registerItem(item(), focus: focus);
           _unsubscribe = group.subscribe(groupChanged);
           groupChanged();
         }
       } else {
         syncMember();
+      }
+      if (group == null) {
+        final nextMixed =
+            options.mixed ??
+            (options.pressed != null
+                ? false
+                : (_initialized ? _mixed : options.defaultMixed));
+        _initialized = true;
+        if (nextMixed != _mixed) {
+          _mixed = nextMixed;
+          if (_mixed) {
+            if (!_context.setState(false)) _context.notifyListeners();
+          } else {
+            _context.notifyListeners();
+          }
+        }
+      } else {
+        _initialized = true;
       }
     }
 
@@ -113,8 +135,10 @@ class ToggleApi {
   ToggleGroupItemBinding? _membership;
   void Function()? _unsubscribe;
   String? _declaredKey, _key;
+  bool _mixed = false, _initialized = false;
   String? get groupValue => _key;
-  bool get isPressed => _context.state;
+  bool get isPressed => !_mixed && _context.state;
+  bool get isMixed => _mixed;
   int? get tabIndex =>
       _group == null ? null : (_group!.isTabStop(_key!) ? 0 : -1);
   ToggleGroupOrientation? get orientation => _group == null
@@ -155,15 +179,29 @@ class ToggleApi {
       return member.setPressed(next, reason: reason, event: event);
     }
     final options = _context.options;
+    final controlled = options.pressed != null || options.mixed != null;
     final change = ToggleChange(next, reason, event: event);
-    return withChangeSource(
-      change.source,
-      () => _context.changeWithDetails(
+    return withChangeSource(change.source, () {
+      if (_mixed && !next) {
+        options.onChange?.call(change);
+        if (!_context.mounted || change.cancelled) return false;
+        if (!controlled) {
+          _mixed = false;
+          _context.notifyListeners();
+        }
+        return true;
+      }
+      final changed = _context.changeWithDetails(
         change,
-        controlled: options.pressed != null,
+        controlled: controlled,
         onChange: options.onChange,
-      ),
-    );
+      );
+      if (changed && !controlled && _mixed) {
+        _mixed = false;
+        _context.notifyListeners();
+      }
+      return changed;
+    });
   }
 
   bool toggle({PressReason reason = PressReason.imperative, Object? event}) =>
@@ -174,6 +212,7 @@ class ToggleApi {
 
 typedef ToggleRoot = ({
   bool pressed,
+  bool mixed,
   bool disabled,
   bool Function([Object? event]) press,
 });
@@ -205,15 +244,22 @@ final togglePrimitive =
       observedKey: 'pressed',
       privateParent: (options) => options.group?.secret == true,
       initial: (options) => options.group == null
-          ? options.pressed ?? options.defaultPressed
+          ? (options.mixed == true ||
+                    (options.mixed == null &&
+                        options.pressed == null &&
+                        options.defaultMixed)
+                ? false
+                : options.pressed ?? options.defaultPressed)
           : options.value != null && options.group!.isPressed(options.value!),
-      sync: (options, previous) =>
-          options.group == null ? options.pressed ?? previous : previous,
+      sync: (options, previous) => options.group == null
+          ? (options.mixed == true ? false : options.pressed ?? previous)
+          : previous,
       api: ToggleApi.new,
       parts: (context, api) => (
         root: PrimitiveSlot<void, ToggleRoot>(
           (_) => (
-            pressed: context.state,
+            pressed: api.isPressed,
+            mixed: api.isMixed,
             disabled: api.disabled,
             press: api.press,
           ),

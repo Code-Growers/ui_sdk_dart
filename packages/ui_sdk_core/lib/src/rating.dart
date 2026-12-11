@@ -34,6 +34,7 @@ class RatingController with ControllerNotifications {
     bool deselectable = false,
     bool controlled = false,
     bool loop = false,
+    this.previewOnHover = true,
     void Function(ValueChange<double?, RadioReason>)? onChange,
   }) {
     if (max < 1 || !step.isFinite || step <= 0) {
@@ -65,6 +66,7 @@ class RatingController with ControllerNotifications {
   final int max;
   late final double step;
   final bool readOnly;
+  bool previewOnHover;
   late final RadioController<double> radio;
   List<double> get scores => radio.items;
   double? _average, _highlight;
@@ -114,6 +116,7 @@ class RatingController with ControllerNotifications {
   void preview(double? value) {
     if (readOnly ||
         radio.disabled ||
+        (value != null && !previewOnHover) ||
         _highlight == value ||
         value != null && !radio.items.contains(value)) {
       return;

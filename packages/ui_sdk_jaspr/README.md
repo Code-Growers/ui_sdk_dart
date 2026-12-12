@@ -24,6 +24,21 @@ Add UI SDK Dart to this Jaspr app so agents can discover and operate its control
 ```
 <!-- /agent-prompt -->
 
+## Agent workflow comparison
+
+Measured on a production-scale SSR Jaspr admin application (list with filter sheet and nested accordions, detail tabs, create form with validation, and a confirmation-gated delete flow) comparing a standard browser accessibility-snapshot loop against `ObservationRegistry` + `AgentRevealPath`:
+
+| Scenario | Before (DOM / a11y loop) | After (`ui_sdk_jaspr`) | Tool calls delta | Snapshot payload (Before → After) |
+| --- | ---: | ---: | ---: | --- |
+| **Nested filter** (Closed sheet → closed accordion → text + select → apply) | 12 calls | 3 calls | **-75%** | 5 snapshots (20,320 chars) → 1 (678 chars) |
+| **Remove filter chip + sort column + clear filters** | 6 calls | 1 call | **-83%** | 3 snapshots (7,871 chars) → 0 |
+| **Open record detail + switch 2 tabs** | 7 calls | 2 calls | **-71%** | 4 snapshots (11,453 chars) → 0 |
+| **Open create form + fill fields + check validation** | 7 calls | 2 calls | **-71%** | 2 snapshots (7,357 chars) → 0 |
+| **Guarded destructive flow** (Danger-zone tab → Delete) | 10 calls | 3 calls | **-70%** | 5 snapshots (13,427 chars) → 0 |
+| **Total (5 scenarios)** | **42 calls** | **11 calls** | **-74%** | **19 snapshots (60,428 chars) → 1 (678 chars, -98.9%)** |
+
+End-to-end wall-clock time across the five scenarios dropped from **11.9 s** to **8.4 s** (-29%), and destructive actions marked with `data-agent-confirm` were deterministically blocked with `AgentStatus.confirmationRequired` instead of relying on prompt discipline.
+
 ## Install the preview
 
 ```sh

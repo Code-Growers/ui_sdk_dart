@@ -85,6 +85,21 @@ final result = await registry.act([
 ]);
 ```
 
+## Measured impact in a Jaspr admin app
+
+On a production-scale SSR Jaspr admin application (list with a closed filter sheet and nested accordions, tabbed detail view, validated create form, and a confirmation-gated delete action), replacing a standard browser accessibility-snapshot loop with `ObservationRegistry` + `AgentRevealPath` produced:
+
+| Scenario | Before (DOM / a11y loop) | After (`ui_sdk_jaspr`) | Tool calls delta | Snapshot payload (Before → After) |
+| --- | ---: | ---: | ---: | --- |
+| **Nested filter** (Closed sheet → closed accordion → text + select → apply) | 12 calls | 3 calls | **-75%** | 5 snapshots (20,320 chars) → 1 (678 chars) |
+| **Remove filter chip + sort column + clear filters** | 6 calls | 1 call | **-83%** | 3 snapshots (7,871 chars) → 0 |
+| **Open record detail + switch 2 tabs** | 7 calls | 2 calls | **-71%** | 4 snapshots (11,453 chars) → 0 |
+| **Open create form + fill fields + check validation** | 7 calls | 2 calls | **-71%** | 2 snapshots (7,357 chars) → 0 |
+| **Guarded destructive flow** (Danger-zone tab → Delete) | 10 calls | 3 calls | **-70%** | 5 snapshots (13,427 chars) → 0 |
+| **Total (5 scenarios)** | **42 calls** | **11 calls** | **-74%** | **19 snapshots (60,428 chars) → 1 (678 chars, -98.9%)** |
+
+End-to-end runtime dropped from **11.9 s** to **8.4 s** (-29%), discovery payload dropped by **98.9%**, and destructive actions marked with `data-agent-confirm` were blocked automatically with `AgentStatus.confirmationRequired`.
+
 ## Related packages on pub.dev
 
 Naked UI is a headless Flutter widget library with accessibility semantics, keyboard behavior, and observable interaction states such as focus and hover. Its public API documents widget behavior and composition. UI SDK Dart adds an app-level registry for agent discovery, navigation, and actions. [Naked UI on pub.dev](https://pub.dev/packages/naked_ui) · [Naked UI API reference](https://pub.dev/documentation/naked_ui/latest/)

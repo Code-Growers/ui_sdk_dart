@@ -1,3 +1,8 @@
+## 0.1.0-dev.8
+
+- Add `agentTools` (`act`, `query`, `snapshot` JSON Schema definitions with annotations) and `AgentToolDispatcher` for transport-agnostic JSON-in / JSON-out agent tool execution.
+- Add `ui_sdk_core:ui_sdk_mcp`, a zero-dependency stdio MCP server bridging external MCP clients to a running Flutter/Dart app's VM Service.
+
 ## 0.1.0-dev.7
 
 - Follow Vercel UI SDK at revision `1237923` (through `@ui-sdk/core@0.1.0-beta.25` and subsequent commits on `main`).

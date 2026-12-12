@@ -1,3 +1,8 @@
+## 0.1.0-dev.8
+
+- Add `registerFlutterAgentTools(registry)` exposing `ext.ui_sdk.tools` and `ext.ui_sdk.call` over the Dart VM Service for external MCP clients and DevTools.
+- Bundle a Flutter DevTools extension tab (`extension/devtools/`) showing a live semantic overview of mounted controls, state, actions, tool schemas, and an interactive `act` runner.
+
 ## 0.1.0-dev.7
 
 - Follow Vercel UI SDK at revision `1237923` and `ui_sdk_core` `0.1.0-dev.7`.

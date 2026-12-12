@@ -1,3 +1,7 @@
+## 0.1.0-dev.8
+
+- Add `registerTools(registry, allow: ...)` to register `act`, `query`, and `snapshot` with the browser's WebMCP (`document.modelContext` / `navigator.modelContext`) API.
+
 ## 0.1.0-dev.7
 
 - Follow Vercel UI SDK at revision `1237923` and `ui_sdk_core` `0.1.0-dev.7`.

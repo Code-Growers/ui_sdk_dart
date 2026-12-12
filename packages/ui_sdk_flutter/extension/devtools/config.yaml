@@ -1,0 +1,4 @@
+name: ui_sdk_flutter
+issueTracker: https://github.com/Code-Growers/ui_sdk_dart/issues
+version: 0.1.0
+materialIconCodePoint: '0xe0b7'

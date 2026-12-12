@@ -42,7 +42,7 @@ End-to-end wall-clock time across the five scenarios dropped from **11.9 s** to 
 ## Install the preview
 
 ```sh
-dart pub add ui_sdk_jaspr:^0.1.0-dev.7
+dart pub add ui_sdk_jaspr:^0.1.0-dev.8
 ```
 
 ```dart

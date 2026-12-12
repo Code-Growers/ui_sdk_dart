@@ -1,4 +1,5 @@
 export 'src/drag_pointer.dart';
+export 'src/webmcp.dart';
 export 'src/dev_events.dart' show installDevEventChecks;
 export 'src/findable.dart';
 export 'src/layer_styles.dart' show uiSdkLayerCss;

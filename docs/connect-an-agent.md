@@ -35,4 +35,45 @@ The development version on `main` adds section-qualified targets for Jaspr nativ
 
 On Jaspr, connect the registry in the hydrated app and scope it to the current session. On Flutter, use the same calls through the widget scope. The app supplies the model connection and any browser or remote transport.
 
+## Tool layer, WebMCP, and MCP
+
+`ui_sdk_core` ships the three upstream JSON-Schema tool definitions (`agentTools`: `act`, `query`, `snapshot`) and `AgentToolDispatcher` for JSON-in / JSON-out execution across every transport:
+
+```dart
+final dispatcher = AgentToolDispatcher(
+  registry,
+  allow: (control, step) => askUserToApprove(control, step),
+);
+
+// Hand `dispatcher.tools.map((t) => t.toJson()).toList()` to your LLM SDK,
+// then forward each tool call:
+final result = await dispatcher.call(toolName, toolArgs);
+```
+
+### Jaspr (WebMCP)
+
+Call `registerTools` from `package:ui_sdk_jaspr/ui_sdk_jaspr.dart` to expose `act`, `query`, and `snapshot` to the browser's WebMCP (`document.modelContext` / `navigator.modelContext`) when available:
+
+```dart
+final unregister = registerTools(
+  registry,
+  allow: (control, step) => confirmStep(control, step),
+);
+```
+
+### Flutter (in-app LLM tools & external MCP)
+
+- **In-app assistant (production)**: pass `AgentToolDispatcher(registry, allow: ...)` directly to your Flutter LLM client's function-calling loop and use `SdkConfirmHost` for user approval.
+- **External MCP client (dev / QA / desktop)**: register the Dart VM Service extensions once when your app mounts:
+
+```dart
+final unregister = registerFlutterAgentTools(registry);
+```
+
+Then point any MCP client (OpenCode, Claude Code, Cursor, etc.) at the bundled stdio MCP bridge using the Flutter app's VM Service URI:
+
+```sh
+dart run ui_sdk_core:ui_sdk_mcp --uri http://127.0.0.1:54321/token=/
+```
+
 [Install with a coding agent](install-with-an-agent.md)

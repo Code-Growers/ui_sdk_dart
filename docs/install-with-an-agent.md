@@ -45,8 +45,8 @@ Add UI SDK Dart to this Flutter app so agents can discover and operate its contr
 The Dart skills CLI looks for skills in direct dependencies. Add `ui_sdk_core` as a direct dev dependency if your app only depends on a renderer. Use the Flutter command in Flutter projects.
 
 ```sh
-dart pub add --dev ui_sdk_core:^0.1.0-dev.7
-flutter pub add --dev ui_sdk_core:^0.1.0-dev.7
+dart pub add --dev ui_sdk_core:^0.1.0-dev.8
+flutter pub add --dev ui_sdk_core:^0.1.0-dev.8
 ```
 
 Install the bundled skill for Codex. Substitute the name of your agent when needed.

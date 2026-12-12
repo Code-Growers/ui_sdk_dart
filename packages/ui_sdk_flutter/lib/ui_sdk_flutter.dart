@@ -5,6 +5,7 @@
 /// paths and invoke the same actions users do.
 library;
 
+export 'src/agent_tools.dart';
 export 'src/spans.dart' show SdkSpanBoard, SdkSpanHandle;
 export 'src/area.dart' show SdkArea;
 export 'src/swipe_actions.dart' show SdkSwipeRow;

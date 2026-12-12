@@ -31,6 +31,7 @@ export 'src/css_color.dart';
 export 'src/shortcuts.dart';
 export 'src/input_hints.dart';
 export 'src/observation.dart';
+export 'src/agent_tools.dart';
 import 'src/controller.dart';
 import 'src/observation.dart';
 

@@ -1,5 +1,2 @@
-.dart_tool/
-build/
-pubspec_overrides.yaml
-pubspec.lock
-doc/api/
+!extension/devtools/build/
+!extension/devtools/build/**

@@ -1,5 +1,5 @@
 name: ui_sdk_flutter
-version: 0.1.0-dev.8
+version: 0.1.0-dev.9
 description: Agent-first UI for Flutter. Give agents scoped discovery, app-defined navigation, and typed widget actions.
 repository: https://github.com/Code-Growers/ui_sdk_dart/tree/main/packages/ui_sdk_flutter
 issue_tracker: https://github.com/Code-Growers/ui_sdk_dart/issues

@@ -1,3 +1,7 @@
+## 0.1.0-dev.9
+
+- Include `extension/devtools/build/index.html` in the published package archive via `.pubignore`.
+
 ## 0.1.0-dev.8
 
 - Add `registerFlutterAgentTools(registry)` exposing `ext.ui_sdk.tools` and `ext.ui_sdk.call` over the Dart VM Service for external MCP clients and DevTools.

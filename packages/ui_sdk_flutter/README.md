@@ -42,7 +42,7 @@ End-to-end wall-clock time across the five scenarios dropped from **58.0 s** to 
 ## Install the preview
 
 ```sh
-flutter pub add ui_sdk_flutter:^0.1.0-dev.8
+flutter pub add ui_sdk_flutter:^0.1.0-dev.9
 ```
 
 ```dart

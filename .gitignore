@@ -1,4 +1,5 @@
 .dart_tool/
 build/
+!packages/ui_sdk_flutter/extension/devtools/build/
 .flutter-plugins-dependencies
 .DS_Store

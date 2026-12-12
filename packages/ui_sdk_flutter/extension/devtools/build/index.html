@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>UI SDK — Semantic Overview</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #0f1115;
+        --surface: #171a21;
+        --border: #2a2f3a;
+        --text: #e6e9ef;
+        --muted: #9aa3b2;
+        --accent: #6ea8fe;
+        --ok: #3fb950;
+        --err: #f85149;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f8f9fb;
+          --surface: #ffffff;
+          --border: #d8dee9;
+          --text: #1b1f24;
+          --muted: #57606a;
+          --accent: #0969da;
+          --ok: #1a7f37;
+          --err: #cf222e;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 13px;
+        background: var(--bg);
+        color: var(--text);
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+      }
+      header {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+        flex-wrap: wrap;
+      }
+      header h1 {
+        font-size: 14px;
+        font-weight: 600;
+        margin: 0 8px 0 0;
+      }
+      input, button, select {
+        font: inherit;
+        color: var(--text);
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 5px 9px;
+      }
+      button {
+        cursor: pointer;
+        background: var(--surface);
+      }
+      button.primary {
+        background: var(--accent);
+        color: #fff;
+        border-color: transparent;
+      }
+      .status {
+        margin-left: auto;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .status.ok { color: var(--ok); }
+      .status.err { color: var(--err); }
+      main {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr;
+        flex: 1;
+        min-height: 0;
+      }
+      section {
+        overflow: auto;
+        padding: 12px 14px;
+      }
+      section + section {
+        border-left: 1px solid var(--border);
+      }
+      .card {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        padding: 10px 12px;
+        margin-bottom: 8px;
+      }
+      .card-head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .badge {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+      }
+      .badge.kind { color: var(--accent); border-color: var(--accent); }
+      .badge.confirm { color: var(--err); border-color: var(--err); }
+      .meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
+      pre {
+        margin: 6px 0 0;
+        padding: 8px;
+        border-radius: 6px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        overflow-x: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+      }
+      .actions {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-top: 8px;
+      }
+      .empty {
+        color: var(--muted);
+        padding: 24px 0;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>UI SDK Semantic Overview</h1>
+      <input id="filter" type="search" placeholder="Query components (text)..." />
+      <button id="refresh" class="primary">Snapshot</button>
+      <button id="queryBtn">Query</button>
+      <button id="toolsBtn">Schemas</button>
+      <span id="status" class="status">Connecting...</span>
+    </header>
+    <main>
+      <section>
+        <div id="list"></div>
+      </section>
+      <section>
+        <h2 style="font-size:13px;margin:0 0 8px;">Action Runner &amp; Output</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <input id="actRef" placeholder="ref or label" style="flex:1;min-width:120px;" />
+          <input id="actAction" placeholder="action (e.g. press, setValue)" style="flex:1;min-width:120px;" />
+          <input id="actArgs" placeholder='args JSON (e.g. ["Daily"])' style="flex:1;min-width:140px;" />
+          <button id="runAct" class="primary">Run act</button>
+        </div>
+        <pre id="output">Call registerFlutterAgentTools(registry) in your Flutter app to inspect mounted controls.</pre>
+      </section>
+    </main>
+    <script>
+      const statusEl = document.getElementById('status');
+      const listEl = document.getElementById('list');
+      const outputEl = document.getElementById('output');
+      const filterEl = document.getElementById('filter');
+      const actRefEl = document.getElementById('actRef');
+      const actActionEl = document.getElementById('actAction');
+      const actArgsEl = document.getElementById('actArgs');
+
+      let ws = null;
+      let nextId = 1;
+      let isolateId = null;
+      const pending = new Map();
+
+      function setStatus(text, kind = '') {
+        statusEl.textContent = text;
+        statusEl.className = 'status' + (kind ? ' ' + kind : '');
+      }
+
+      function toWsUri(raw) {
+        const url = new URL(raw);
+        if (url.protocol === 'http:') url.protocol = 'ws:';
+        if (url.protocol === 'https:') url.protocol = 'wss:';
+        if (!url.pathname.endsWith('/ws')) {
+          url.pathname = url.pathname.endsWith('/') ? url.pathname + 'ws' : url.pathname + '/ws';
+        }
+        return url.toString();
+      }
+
+      function rpc(method, params = {}) {
+        return new Promise((resolve, reject) => {
+          if (!ws || ws.readyState !== WebSocket.OPEN) {
+            return reject(new Error('Not connected to Dart VM Service.'));
+          }
+          const id = nextId++;
+          pending.set(id, { resolve, reject });
+          ws.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }));
+        });
+      }
+
+      async function resolveIsolate() {
+        if (isolateId) return isolateId;
+        const vm = await rpc('getVM');
+        for (const iso of vm.isolates || []) {
+          const info = await rpc('getIsolate', { isolateId: iso.id });
+          if ((info.extensionRPCs || []).includes('ext.ui_sdk.call')) {
+            isolateId = iso.id;
+            return isolateId;
+          }
+        }
+        if (vm.isolates && vm.isolates.length) {
+          isolateId = vm.isolates[0].id;
+          return isolateId;
+        }
+        throw new Error('No active Dart isolate found.');
+      }
+
+      async function callTool(name, args = {}) {
+        const id = await resolveIsolate();
+        const res = await rpc('ext.ui_sdk.call', {
+          isolateId: id,
+          name,
+          arguments: JSON.stringify(args),
+        });
+        return res.result !== undefined ? res.result : res;
+      }
+
+      function renderComponents(items) {
+        listEl.innerHTML = '';
+        if (!Array.isArray(items) || items.length === 0) {
+          listEl.innerHTML = '<div class="empty">No registered controls found.</div>';
+          return;
+        }
+        for (const item of items) {
+          const card = document.createElement('div');
+          card.className = 'card';
+          const head = document.createElement('div');
+          head.className = 'card-head';
+          if (item.ref) {
+            const ref = document.createElement('span');
+            ref.className = 'badge';
+            ref.textContent = item.ref;
+            head.appendChild(ref);
+          }
+          if (item.kind) {
+            const kind = document.createElement('span');
+            kind.className = 'badge kind';
+            kind.textContent = item.kind;
+            head.appendChild(kind);
+          }
+          if (item.label) {
+            const strong = document.createElement('strong');
+            strong.textContent = item.label;
+            head.appendChild(strong);
+          }
+          if (item.confirm) {
+            const conf = document.createElement('span');
+            conf.className = 'badge confirm';
+            conf.textContent = 'confirm: ' + item.confirm;
+            head.appendChild(conf);
+          }
+          card.appendChild(head);
+
+          const metaParts = [];
+          if (item.sections && item.sections.length) metaParts.push('section: ' + item.sections.join(' > '));
+          if (item.row) metaParts.push('row: ' + item.row);
+          if (item.offPage) metaParts.push('offPage');
+          if (metaParts.length) {
+            const meta = document.createElement('div');
+            meta.className = 'meta';
+            meta.textContent = metaParts.join(' · ');
+            card.appendChild(meta);
+          }
+
+          if (item.state || item.items || item.closed || item.note) {
+            const pre = document.createElement('pre');
+            const summary = {};
+            if (item.state) summary.state = item.state;
+            if (item.items) summary.items = item.items;
+            if (item.more) summary.more = item.more;
+            if (item.closed) summary.closed = item.closed;
+            if (item.note) summary.note = item.note;
+            pre.textContent = JSON.stringify(summary, null, 2);
+            card.appendChild(pre);
+          }
+
+          if (Array.isArray(item.actions) && item.actions.length) {
+            const row = document.createElement('div');
+            row.className = 'actions';
+            for (const action of item.actions) {
+              const btn = document.createElement('button');
+              btn.textContent = action;
+              btn.onclick = () => {
+                actRefEl.value = item.ref || item.label || '';
+                actActionEl.value = action;
+                actArgsEl.focus();
+              };
+              row.appendChild(btn);
+            }
+            card.appendChild(row);
+          }
+          listEl.appendChild(card);
+        }
+      }
+
+      async function loadSnapshot() {
+        try {
+          const data = await callTool('snapshot');
+          renderComponents(data);
+          outputEl.textContent = JSON.stringify(data, null, 2);
+          setStatus('Connected (' + (Array.isArray(data) ? data.length : 0) + ' entries)', 'ok');
+        } catch (err) {
+          setStatus(err.message, 'err');
+          outputEl.textContent = String(err);
+        }
+      }
+
+      document.getElementById('refresh').onclick = loadSnapshot;
+      document.getElementById('queryBtn').onclick = async () => {
+        try {
+          const text = filterEl.value.trim();
+          const data = await callTool('query', text ? { text } : { closed: true });
+          renderComponents(data);
+          outputEl.textContent = JSON.stringify(data, null, 2);
+        } catch (err) {
+          outputEl.textContent = String(err);
+        }
+      };
+      document.getElementById('toolsBtn').onclick = async () => {
+        try {
+          const id = await resolveIsolate();
+          const res = await rpc('ext.ui_sdk.tools', { isolateId: id });
+          outputEl.textContent = JSON.stringify(res, null, 2);
+        } catch (err) {
+          outputEl.textContent = String(err);
+        }
+      };
+      document.getElementById('runAct').onclick = async () => {
+        try {
+          const ref = actRefEl.value.trim();
+          const action = actActionEl.value.trim();
+          const rawArgs = actArgsEl.value.trim();
+          const args = rawArgs ? JSON.parse(rawArgs) : [];
+          const res = await callTool('act', { steps: [{ ref, action, args }] });
+          outputEl.textContent = JSON.stringify(res, null, 2);
+          await loadSnapshot();
+        } catch (err) {
+          outputEl.textContent = String(err);
+        }
+      };
+
+      const params = new URLSearchParams(location.search);
+      const uri = params.get('uri');
+      if (!uri) {
+        setStatus('No VM Service URI (?uri=...)', 'err');
+      } else {
+        ws = new WebSocket(toWsUri(uri));
+        ws.onopen = () => {
+          setStatus('Connected', 'ok');
+          loadSnapshot();
+        };
+        ws.onmessage = (event) => {
+          const msg = JSON.parse(event.data);
+          if (msg.id && pending.has(msg.id)) {
+            const { resolve, reject } = pending.get(msg.id);
+            pending.delete(msg.id);
+            if (msg.error) reject(new Error(JSON.stringify(msg.error)));
+            else resolve(msg.result);
+          }
+        };
+        ws.onclose = () => {
+          isolateId = null;
+          setStatus('Disconnected', 'err');
+        };
+        ws.onerror = () => setStatus('Connection error', 'err');
+      }
+    </script>
+  </body>
+</html>

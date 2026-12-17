@@ -7,6 +7,7 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 import 'accordion_observation.dart';
+import 'list_option_reveal.dart';
 import 'dev_events.dart';
 import 'dom_part.dart';
 import 'shortcuts.dart' show appleShortcuts, shortcutPress;

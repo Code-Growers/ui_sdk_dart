@@ -4,7 +4,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const upstream = resolve(process.argv[2]);
 const revision = spawnSync('git', ['-C', upstream, 'rev-parse', 'HEAD'], {encoding: 'utf8'}).stdout.trim();
-if (revision !== '123792385d262fed6243714fc47d47025ed40097') throw Error('Expected the pinned upstream checkout');
+if (revision !== 'de7f3e91abe2426ffb3738a09e53aa5c292dda30') throw Error('Expected the pinned upstream checkout');
 const {computePlacement} = await import(pathToFileURL(resolve(upstream,'packages/core/src/foundation/platform/position.ts')));
 const cases = [];
 const rectangles = [

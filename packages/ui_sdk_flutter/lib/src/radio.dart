@@ -161,6 +161,7 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
     return choices;
   }
 
+  T? focusedItem;
   Widget item(T value) {
     final c = widget.controller, node = nodes.putIfAbsent(value, FocusNode.new);
     final checked = c.value == value,
@@ -200,10 +201,15 @@ class _RadioState<T extends Object> extends State<SdkRadioGroup<T>> {
         focusNode: node,
         canRequestFocus: enabled,
         skipTraversal: member == null
-            ? value != c.tabStop
+            ? value != (focusedItem ?? c.tabStop)
             : !joint!.tabStop(member),
         onFocusChange: (focused) {
           if (focused && member != null) joint!.didFocus(member);
+          if (focused) {
+            focusedItem = value;
+          } else if (focusedItem == value) {
+            focusedItem = null;
+          }
           if (mounted) setState(() {});
         },
         onKeyEvent: (_, event) {

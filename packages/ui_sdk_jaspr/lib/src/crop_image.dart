@@ -112,6 +112,19 @@ class _Context implements CropCanvasContext {
   @override
   void clip() => _context.clip();
   @override
-  void drawImage(Object image, double x, double y) =>
-      _context.drawImage(image as web.CanvasImageSource, x, y);
+  void drawImage(Object image, double x, double y) {
+    final source = image as web.CanvasImageSource;
+    if (source.isA<web.HTMLImageElement>()) {
+      final element = source as web.HTMLImageElement;
+      _context.drawImage(
+        source,
+        x,
+        y,
+        element.naturalWidth,
+        element.naturalHeight,
+      );
+    } else {
+      _context.drawImage(source, x, y);
+    }
+  }
 }

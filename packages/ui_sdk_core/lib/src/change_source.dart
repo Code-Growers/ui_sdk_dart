@@ -12,11 +12,22 @@ ChangeSource get currentChangeSource =>
     Zone.current[_sourceKey] as ChangeSource? ??
     ChangeSource.programmatic;
 
-T withChangeSource<T>(ChangeSource source, T Function() run) {
+final _givenKey = Object();
+
+/// Attributes imperative controller calls to an explicit application source.
+/// Internal dispatch scopes keep their input modality but clear this override
+/// so a second controller changed from a callback remains programmatic.
+T withSource<T>(ChangeSource source, T Function() run) =>
+    _scope(source, run, given: true);
+
+T withChangeSource<T>(ChangeSource source, T Function() run) =>
+    _scope(source, run, given: false);
+
+T _scope<T>(ChangeSource source, T Function() run, {required bool given}) {
   final previous = _dispatchSource;
   _dispatchSource = source;
   try {
-    return runZoned(run, zoneValues: {_sourceKey: source});
+    return runZoned(run, zoneValues: {_sourceKey: source, _givenKey: given});
   } finally {
     _dispatchSource = previous;
   }
@@ -37,7 +48,10 @@ T withRestorationSource<T>(ChangeSource source, T Function() run) {
 
 ChangeSource resolveChangeSource({required bool programmatic}) {
   final cause = currentChangeSource;
-  return programmatic && !_restoring && cause != ChangeSource.agent
+  return programmatic &&
+          !_restoring &&
+          cause != ChangeSource.agent &&
+          Zone.current[_givenKey] != true
       ? ChangeSource.programmatic
       : cause;
 }

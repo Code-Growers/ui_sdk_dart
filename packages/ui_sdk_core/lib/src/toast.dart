@@ -178,8 +178,7 @@ class Toaster with ControllerNotifications {
     if (old == null) return false;
     if (!old.dismissible &&
         (reason == ToastDismissReason.swipe ||
-            reason == ToastDismissReason.escapeKey ||
-            reason == ToastDismissReason.closePress)) {
+            reason == ToastDismissReason.escapeKey)) {
       return false;
     }
     final event = ValueChange(id, reason);
@@ -200,10 +199,7 @@ class Toaster with ControllerNotifications {
 
   Future<bool> activate(String id, {bool cancel = false}) async {
     final old = entry(id), action = cancel ? old?.cancel : old?.action;
-    if (old == null ||
-        action == null ||
-        pending(id) ||
-        cancel && !old.dismissible) {
+    if (old == null || action == null || pending(id)) {
       return false;
     }
     final token = Object();
@@ -314,8 +310,12 @@ class ToastRegionController with ControllerNotifications {
   ToastRegionController(
     this.toaster, {
     int maxVisible = 3,
+    bool pauseOnHover = true,
+    bool pauseOnWindowBlur = true,
     Duration Function()? now,
-  }) : _maxVisible = maxVisible,
+  }) : _pauseOnHover = pauseOnHover,
+       _pauseOnWindowBlur = pauseOnWindowBlur,
+       _maxVisible = maxVisible,
        _now = now ?? _monotonic() {
     _refreshItems();
     toaster.addListener(_sync);
@@ -404,7 +404,24 @@ class ToastRegionController with ControllerNotifications {
   List<ToastEntry> get visible => toaster.entries
       .take(_maxVisible.clamp(0, toaster.entries.length))
       .toList(growable: false);
-  bool get paused => _pauses.isNotEmpty;
+  bool _pauseOnHover, _pauseOnWindowBlur;
+
+  // Keep the live reasons even when ignored. Hover still expands the stack
+  // and a settings change applies immediately, without another pointer event.
+  void updatePauses({required bool hover, required bool windowBlur}) {
+    final wasPaused = paused;
+    _pauseOnHover = hover;
+    _pauseOnWindowBlur = windowBlur;
+    if (wasPaused != paused) _sync();
+  }
+
+  bool get paused => _pauses.any(
+    (reason) => switch (reason) {
+      'hover' => _pauseOnHover,
+      'window' || 'app' => _pauseOnWindowBlur,
+      _ => true,
+    },
+  );
   bool get expanded => _pauses.contains('focus') || _pauses.contains('hover');
   void Function()? _detachRegion;
   void attach() {

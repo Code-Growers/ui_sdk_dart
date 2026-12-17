@@ -27,6 +27,7 @@ enum CarouselReason {
 
 enum CarouselPause { hover, hidden, offscreen, touch, drag }
 
+typedef CarouselScrollMargin = ({double start, double end});
 typedef CarouselSlideBox = ({double start, double size});
 
 /// A slide is in view when at least half the smaller of it and the viewport is visible.
@@ -82,6 +83,7 @@ List<CarouselPage> carouselPages(
   required double viewport,
   required double maxScroll,
   double paddingStart = 0,
+  List<CarouselScrollMargin>? margins,
   int? perPage = 1,
   CarouselAlign align = CarouselAlign.start,
   bool clampToTrack = true,
@@ -102,13 +104,19 @@ List<CarouselPage> carouselPages(
   final pages = <CarouselPage>[];
   for (final group in groups) {
     final first = slides[group.first], last = slides[group.last];
-    final spare = viewport - (last.start + last.size - first.start);
+    // Group leaders already represent the snap area for their entire page.
+    final margin = perPage == 1 && margins != null
+        ? margins[group.first]
+        : null;
+    final start = first.start - (margin?.start ?? 0);
+    final end = last.start + last.size + (margin?.end ?? 0);
+    final spare = viewport - (end - start);
     final shift = switch (align) {
       CarouselAlign.start => 0.0,
       CarouselAlign.center => spare / 2,
       CarouselAlign.end => spare,
     };
-    final natural = first.start - shift - paddingStart;
+    final natural = start - shift - paddingStart;
     final pos = clampToTrack
         ? natural.clamp(0.0, math.max(0.0, maxScroll))
         : natural;
@@ -272,12 +280,14 @@ class CarouselController with ControllerNotifications {
     List<CarouselSlideBox> slides, {
     required double viewport,
     required double maxScroll,
+    List<CarouselScrollMargin>? margins,
   }) {
     if (disabled || slides.length != visibleSlideCount || viewport <= 0) return;
     var next = carouselPages(
       slides,
       viewport: viewport,
       maxScroll: maxScroll,
+      margins: margins,
       perPage: autoGroup ? null : perPage,
       align: align,
     );
@@ -288,6 +298,7 @@ class CarouselController with ControllerNotifications {
         slides,
         viewport: viewport,
         maxScroll: maxScroll,
+        margins: margins,
         perPage: autoGroup ? null : perPage,
         align: align,
         clampToTrack: false,

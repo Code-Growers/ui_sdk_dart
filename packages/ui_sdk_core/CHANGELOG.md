@@ -1,3 +1,7 @@
+## 0.1.0-dev.10
+
+- Add `StepperController`, `stepperPrimitive`, explicit `withSource` attribution, the hue spectrum and configurable toast pauses. Correct highlight indices, selected labels, trigger spacing, carousel snap margins and scroll following.
+
 ## 0.1.0-dev.8
 
 - Add `agentTools` (`act`, `query`, `snapshot` JSON Schema definitions with annotations) and `AgentToolDispatcher` for transport-agnostic JSON-in / JSON-out agent tool execution.

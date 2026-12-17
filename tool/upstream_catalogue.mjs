@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const revision = '123792385d262fed6243714fc47d47025ed40097';
+const revision = 'de7f3e91abe2426ffb3738a09e53aa5c292dda30';
 if (!process.argv[2]) throw new Error('Pass the path to the upstream checkout.');
 const root = resolve(process.argv[2]);
 const head = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], {encoding: 'utf8'}).trim();

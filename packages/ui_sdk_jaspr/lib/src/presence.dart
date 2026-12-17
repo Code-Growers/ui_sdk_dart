@@ -13,7 +13,8 @@ bool startedBeforeThisFrame(web.Animation animation) {
   }
   final clock = animation.timeline?.currentTime;
   if (clock == null || !clock.isA<JSNumber>()) return true;
-  if ((start as JSNumber).toDartDouble >= (clock as JSNumber).toDartDouble) {
+  if ((start as JSNumber).toDartDouble + 2 >=
+      (clock as JSNumber).toDartDouble) {
     return false;
   }
   // Firefox rounds startTime and the timeline separately. Its first sample

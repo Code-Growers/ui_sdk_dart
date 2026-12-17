@@ -119,6 +119,7 @@ export "src/rating.dart";
 export "src/radio.dart";
 export "src/segmented_control.dart";
 export "src/slider.dart";
+export 'src/stepper.dart';
 
 export 'package:ui_sdk_core/ui_sdk_core.dart';
 

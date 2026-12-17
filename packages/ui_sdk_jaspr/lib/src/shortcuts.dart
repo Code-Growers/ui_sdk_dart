@@ -41,7 +41,11 @@ class _ShortcutHost extends State<SdkShortcutHost> {
     if (event.key == 'Escape') dispatch(event);
   }).toJS;
   static void dispatch(web.KeyboardEvent event) {
-    if (event.defaultPrevented || event.isComposing) return;
+    if (event.defaultPrevented ||
+        event.isComposing ||
+        _activatesControl(event)) {
+      return;
+    }
     final press = shortcutPress(event);
     final document = eventDocument(event);
     for (final host in _hosts.toList().reversed) {
@@ -175,9 +179,29 @@ class SdkShortcutScope extends InheritedComponent {
   bool updateShouldNotify(SdkShortcutScope old) => keys != old.keys;
 }
 
+bool _activatesControl(web.KeyboardEvent event) {
+  if (event.ctrlKey ||
+      event.altKey ||
+      event.metaKey ||
+      (event.key != 'Enter' && event.key != ' ')) {
+    return false;
+  }
+  final target = event.composedPath().toDart.firstOrNull ?? event.target;
+  if (target == null || _ShortcutTarget(target as JSObject).nodeType != 1) {
+    return false;
+  }
+  final el = target as web.Element;
+  return el.matches(
+        'button,summary,input:is([type=button],[type=submit],[type=reset],[type=image],[type=file],[type=color])',
+      ) ||
+      (event.key == 'Enter'
+          ? el.matches('a[href],area[href]')
+          : el.matches('input[type=checkbox],input[type=radio]'));
+}
+
 /// Whether a mounted host can claim this key when it reaches the document.
 bool hasPageShortcut(web.KeyboardEvent event) {
-  if (event.defaultPrevented) return false;
+  if (event.defaultPrevented || _activatesControl(event)) return false;
   final press = shortcutPress(event);
   final document = _ShortcutHost.eventDocument(event);
   return _ShortcutHost._hosts.toList().reversed.any(

@@ -238,7 +238,11 @@ class _Picker extends State<SdkColorPicker> {
                 'step': '${c.step(axis)}',
                 'aria-readonly': c.readOnly.toString(),
                 'data-channel': axis.name,
-                'style': '--color-slider-background:${c.channelGradient(axis)}',
+                'style': [
+                  '--color-slider-background:${c.channelGradient(axis)}',
+                  if (c.channelSpectrum(axis) case final spectrum?)
+                    '--color-slider-spectrum:$spectrum',
+                ].join(';'),
               },
               events: {
                 'input': (e) {

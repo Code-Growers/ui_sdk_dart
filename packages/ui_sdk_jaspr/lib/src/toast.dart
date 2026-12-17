@@ -34,6 +34,8 @@ class SdkToastRegion extends StatefulComponent {
     this.align = ToastAlign.end,
     this.shortcut = 'F6',
     this.expanded = false,
+    this.pauseOnHover = true,
+    this.pauseOnWindowBlur = true,
     this.placed = false,
     this.progressBuilder,
   });
@@ -41,6 +43,7 @@ class SdkToastRegion extends StatefulComponent {
   final String id, label, closeLabel, pendingAnnouncement;
   final String? shortcut;
   final int maxVisible;
+  final bool pauseOnHover, pauseOnWindowBlur;
   final ToastSide side;
   final ToastAlign align;
   final bool expanded, placed;
@@ -108,7 +111,11 @@ class _Region extends State<SdkToastRegion> {
   }
 
   void restore() {
-    if (previous?.isConnected == true) previous?.focus();
+    if (previous?.isConnected == true && previous != web.document.body) {
+      previous?.focus();
+    } else if (root?.contains(web.document.activeElement) == true) {
+      (web.document.activeElement as web.HTMLElement?)?.blur();
+    }
     previous = null;
   }
 
@@ -154,6 +161,8 @@ class _Region extends State<SdkToastRegion> {
     region = ToastRegionController(
       component.toaster,
       maxVisible: component.maxVisible,
+      pauseOnHover: component.pauseOnHover,
+      pauseOnWindowBlur: component.pauseOnWindowBlur,
     );
     shown = [for (final t in region.visible) t.id];
     if (kIsWeb) region.attach();
@@ -235,6 +244,10 @@ class _Region extends State<SdkToastRegion> {
       listen();
     } else {
       region.maxVisible = component.maxVisible;
+      region.updatePauses(
+        hover: component.pauseOnHover,
+        windowBlur: component.pauseOnWindowBlur,
+      );
     }
   }
 
@@ -523,7 +536,7 @@ class _Region extends State<SdkToastRegion> {
             [progressBuilder(t)],
           ),
         if (t.action case final a?) action(a, false),
-        if (t.dismissible && t.cancel != null) action(t.cancel!, true),
+        if (t.cancel != null) action(t.cancel!, true),
         if (t.dismissible && t.cancel == null)
           button(
             type: ButtonType.button,

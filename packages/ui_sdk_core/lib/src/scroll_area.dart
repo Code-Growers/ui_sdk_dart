@@ -217,8 +217,8 @@ class ScrollAreaController with ControllerNotifications {
     if (scrolled) {
       if (stickToEnd && delta != 0) {
         _following = _following
-            ? (main.after < 1 || delta >= 0)
-            : main.after < 1 && delta > 0;
+            ? (main.after <= 1 || delta >= 0)
+            : main.after <= 1 && delta > 0;
       }
       for (final a in ScrollAreaAxis.values) {
         if (metrics(a).offset == (a == ScrollAreaAxis.x ? oldX : oldY).offset) {

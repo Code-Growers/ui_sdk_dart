@@ -330,7 +330,7 @@ abstract class SuggestionsController with ControllerNotifications {
     _active = key;
     onHighlight?.call(
       key,
-      key == null ? -1 : listRows.indexWhere((o) => o.value == key),
+      key == null ? -1 : visible.indexWhere((o) => o.value == key),
     );
   }
 

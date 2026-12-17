@@ -9,6 +9,45 @@ import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
 void main() {
+  testClient(
+    'preset and clear bubble native events with the updated form value',
+    (tester) async {
+      final changes = <String>[];
+      final c = DatePickerController();
+      tester.pumpComponent(
+        form(
+          events: {
+            for (final name in ['input', 'change'])
+              name: (event) => changes.add(
+                '$name:${(event.target as web.HTMLInputElement).value}',
+              ),
+          },
+          [
+            SdkDatePicker(
+              id: 'delivery',
+              label: 'Delivery',
+              controller: c,
+              name: 'day',
+            ),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      c.applyPreset(DatePickerPreset('Today', [DateTime(2026, 12, 17)]));
+      await pumpEventQueue();
+      c.clear();
+      await pumpEventQueue();
+      c.setValue([DateTime(2026, 12, 18)]);
+      await pumpEventQueue();
+      expect(changes, [
+        'input:2026-12-17',
+        'change:2026-12-17',
+        'input:',
+        'change:',
+      ]);
+    },
+  );
+
   for (final retain in [false, true]) {
     testClient('date picker calendar lifetime follows keepMounted=$retain', (
       tester,

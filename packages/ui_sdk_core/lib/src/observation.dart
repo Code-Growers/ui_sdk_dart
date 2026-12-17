@@ -6,6 +6,7 @@ export 'change_source.dart'
         ChangeSource,
         currentChangeSource,
         withChangeSource,
+        withSource,
         currentChangeEvent,
         withChangeEvent;
 import 'primitive_schema.dart' show primitiveSchemas;

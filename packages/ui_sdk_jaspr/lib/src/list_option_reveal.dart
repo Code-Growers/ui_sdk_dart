@@ -1,6 +1,26 @@
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+/// A keyboard highlight in an inline list can still be outside the window
+/// after scrolling its own list. Leave automatic highlights alone.
+void revealInWindow(web.HTMLElement row, web.HTMLElement list) {
+  final doc = row.ownerDocument;
+  final active = doc?.activeElement;
+  final view = doc?.defaultView;
+  if (view == null || active == null) return;
+  final controls = active.getAttribute('aria-controls')?.split(RegExp(r'\s+'));
+  if (!list.contains(active) &&
+      (list.id.isEmpty || controls?.contains(list.id) != true)) {
+    return;
+  }
+  final box = row.getBoundingClientRect();
+  if (box.top < 0 || box.bottom > view.innerHeight) {
+    row.scrollIntoView(
+      web.ScrollIntoViewOptions(block: 'nearest', inline: 'nearest'),
+    );
+  }
+}
+
 /// Reveal a row in its nearest scrolling list ancestor, stopping at the list boundary.
 void revealListOption(
   web.HTMLElement row,

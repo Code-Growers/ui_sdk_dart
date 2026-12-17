@@ -1135,7 +1135,9 @@ void main() {
         final end = web.Event(native ? 'touchend' : 'touchcancel');
         end.setProperty('touches'.toJS, <JSObject>[].toJS);
         view.dispatchEvent(end);
-        await pumpEventQueue();
+        // A fling can start on lift even after a scrollend under the finger.
+        expect(c.page, 0);
+        await Future<void>.delayed(const Duration(milliseconds: 180));
         expect(c.page, 1);
         expect(completed, [1]);
         view.dispatchEvent(web.Event('scrollend'));

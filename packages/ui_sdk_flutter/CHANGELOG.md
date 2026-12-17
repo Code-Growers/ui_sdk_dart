@@ -1,3 +1,7 @@
+## 0.1.0-dev.10
+
+- Add `SdkStepper` with keyboard navigation and retained panels. Support independent hover and window blur pauses in `SdkToastRegion` and keep the radio tab stop on the focused item.
+
 ## 0.1.0-dev.9
 
 - Include `extension/devtools/build/index.html` in the published package archive via `.pubignore`.

@@ -1,3 +1,7 @@
+## 0.1.0-dev.10
+
+- Add `SdkStepper`, configurable toast pauses and `--color-slider-spectrum`. Update keyboard activation, date picker form events, carousel measurements, modal scroll locking and list and tab scrolling.
+
 ## 0.1.0-dev.8
 
 - Add `registerTools(registry, allow: ...)` to register `act`, `query`, and `snapshot` with the browser's WebMCP (`document.modelContext` / `navigator.modelContext`) API.

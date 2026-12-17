@@ -441,7 +441,7 @@ class _FileState extends State<SdkFileInput> {
           attributes: {
             'aria-label': w.label,
             'tabindex': '-1',
-            'style': 'position:absolute;inset:0;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%)',
+            'style': 'position:absolute;inset:0;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)',
             if (c.multiple) 'multiple': '',
             if (c.directory) 'webkitdirectory': '',
             if (c.required) 'required': '',

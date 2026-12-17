@@ -11,6 +11,49 @@ import 'package:universal_web/web.dart' as web;
 // untrusted events, so trusted ones are described to the pure
 // `InputSource.classify`, like upstream's stand-in events.
 void main() {
+  test(
+    'input tracking listens in each bound document until its last part leaves',
+    () {
+      final frame = web.HTMLIFrameElement();
+      web.document.body!.append(frame);
+      addTearDown(() => frame.remove());
+      final doc = frame.contentDocument!;
+      final main = InputSource()..attach();
+      final first = InputSource()..attach(doc);
+      final second = InputSource()..attach(doc);
+      addTearDown(main.dispose);
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+      void press() => doc.dispatchEvent(
+        web.KeyboardEvent('keydown', web.KeyboardEventInit(key: 'Tab')),
+      );
+      first.dispose();
+      press();
+      expect(main.focusFromKeyboard, true);
+      web.document.dispatchEvent(web.Event('pointerdown'));
+      expect(main.focusFromKeyboard, false);
+      second.dispose();
+      press();
+      expect(main.focusFromKeyboard, false);
+    },
+  );
+  test(
+    'a pressureless one-pixel mouse press is virtual only on touch screens',
+    () {
+      ChangeSource classify(bool touch) => InputSource.classify(
+        type: 'pointerdown',
+        mouse: true,
+        pointerType: 'mouse',
+        width: 1,
+        height: 1,
+        pressure: 0,
+        touchScreen: touch,
+      );
+      expect(classify(false), ChangeSource.mouse);
+      expect(classify(true), ChangeSource.virtual);
+    },
+  );
+
   test('keys are the keyboard, and pointers say which kind they are', () {
     expect(InputSource.classify(type: 'keydown'), ChangeSource.keyboard);
     expect(

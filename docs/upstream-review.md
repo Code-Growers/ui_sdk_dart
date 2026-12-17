@@ -267,3 +267,29 @@ The review covers 47 commits on upstream `main`, from `c0159a7b85296523d00d1b332
 | `1261f736`, `c3710879`, `a160e08d`, `65e20537`, `83aa865a` | Upstream DOM hydration/parser checks, jsdom `CSS.supports` guard, JS document-listener/indicator-batching perf work, and JS framework `PartAttributesProvider`. |
 | `972e33b3`, `3ffdfc51`, `4fcc053c`, `d0797bf7` | Vue and Solid adapter fixes and performance optimizations. |
 | `2229d000`, `e2315e90`, `508ec72d`, `0cb6e94e`, `9fdbf776`, `9c3a1f84`, `65619ace`, `9ca93d71`, `171b6d74`, `7213cd40` | Upstream docs, skills, docs tests and beta.25 package versioning. |
+
+## Upstream review through de7f3e9
+
+The December 17, 2026 snapshot covers [70 commits on main](https://github.com/vercel-labs/ui/compare/123792385d262fed6243714fc47d47025ed40097...de7f3e91abe2426ffb3738a09e53aa5c292dda30). The catalogue moved from `123792385d262fed6243714fc47d47025ed40097` to `de7f3e91abe2426ffb3738a09e53aa5c292dda30`. The latest upstream core release in that history remains `0.1.0-beta.25`.
+
+### Public API
+
+- [Stepper](../packages/ui_sdk_core/lib/src/stepper.dart) starts on the first step implicitly. A linear stepper can skip completed or disabled intermediate steps. Arrow keys move focus independently of selection, including onto unreachable steps. Both [Jaspr](../packages/ui_sdk_jaspr/lib/src/stepper.dart) and [Flutter](../packages/ui_sdk_flutter/lib/src/stepper.dart) expose `SdkStepper`. Provide a controller, a label, a panel builder for step content and an ID on Jaspr. Set `keepMounted` to retain inactive panels. The typed primitive also accepts declarative options.
+- Toast regions accept `pauseOnHover` and `pauseOnWindowBlur`, both true by default. Hover still expands the stack when countdowns continue. Hidden pages and keyboard focus still pause timers. A supplied close action works even when Escape and swipe dismissal are disabled.
+- `ColorPickerController.channelSpectrum` supplies the fully saturated hue track independently of the selected color. Jaspr publishes it as `--color-slider-spectrum` alongside the existing gradient.
+- `withSource` attributes imperative controller calls to an application-supplied source. Select and Combobox highlight indices count visible data rows. Pinned actions report -1. This matters for callers using the index to scroll a virtual list.
+
+### Interaction fixes
+
+| Area | Dart changes |
+| --- | --- |
+| Forms and choices | Refresh a closed Select's mapped label, consume one trailing space for default text trigger insertion and report pre-binding edits to a controlled input. Jaspr Date Picker dispatches bubbling input and change events from its named form proxy after a calendar, preset or clear action. |
+| Keyboard and focus | Preserve native button, link and input activation under page shortcuts. Move the radio tab stop with focus, return focus to a repositioned context menu and reveal selected tabs and keyboard highlights inside scrolling lists. Recognize zero-pressure desktop mouse presses. Track keyboard and pointer events in each document where a DOM part binds. |
+| Scrolling and motion | Account for single-slide scroll margins, hidden carousels, reordered children and flings after touch release. Keep following a rounded scroll end. Lock the body when it supplies viewport overflow and allow a two-millisecond timeline discrepancy for exit animations. |
+| Browser rendering | Draw image elements at their natural dimensions, remove negative margins from hidden controls and leave the toast region when F6 has no previous focus target. |
+
+### Existing behavior and limits
+
+Dart already resolves accordion labels and checks whether a requested section actually changed. Fuzzy matching iterates Unicode runes. Menu entries have explicit IDs and labels. List status components dispose their announcers, and Jaspr file drops do not use a page-wide drag flag. The [regression tests](../packages/ui_sdk_core/test/upstream/december_updates_test.dart) cover representative cases.
+
+The upstream framework bindings, nightly infrastructure, documentation and optional `web.css` theme are separate from these Dart packages. The catalogue tracks the reviewed public surface. The earlier case-by-case audit does not cover every new upstream test. Remaining browser checks include nested iframe and shadow-root focus, transitions between nested overlays, mid-exit unmounts and reduced-motion sheet backdrops. Physical-device fling timing and screen-reader output also remain unverified.

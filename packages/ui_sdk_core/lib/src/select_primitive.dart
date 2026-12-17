@@ -216,6 +216,7 @@ class SelectApi {
         if (!identical(old.emptyItems, options.emptyItems)) {
           _controller.replaceEmptyOptions(options.emptyItems);
         }
+        _controller.updateValueLabels(options.valueToLabel);
         if (options.value case final value?) _controller.syncValues(value);
         if (options.open case final open?) _controller.syncOpen(open);
         if (options.query case final query?) _controller.syncQuery(query);

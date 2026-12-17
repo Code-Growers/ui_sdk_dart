@@ -1406,6 +1406,23 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     ).where((part) => part.key == value).firstOrNull?.el;
     api.bindItemOrder(() => elements(owner, 'tab').map((part) => part.key));
     api.bindFocusHandler((value) => tab(value)?.focus());
+    web.HTMLElement? revealed;
+    void changed() => context.binding.addPostFrameCallback(() {
+      if (!owner.mounted) return;
+      final key = api.value;
+      final selected = key == null ? null : tab(key);
+      final list = elements(owner, 'list').firstOrNull?.el;
+      if (selected == null || list == null || selected == revealed) return;
+      revealed = selected;
+      revealListOption(
+        selected,
+        list,
+        horizontal: api.controller.orientation.name == 'horizontal',
+      );
+    });
+    owner.addListener(changed);
+    owner.onDispose(() => owner.removeListener(changed));
+    changed();
     api.bindItemLabels((value) {
       final el = tab(value);
       if (el == null) return null;

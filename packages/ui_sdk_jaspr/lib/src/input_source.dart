@@ -9,14 +9,15 @@ import 'package:universal_web/web.dart' as web;
 /// Keeps the last trusted input modality so subsequent editor and focus events
 /// can be attributed to the interaction that produced them.
 class InputSource {
-  static final _subscribers = <InputSource>{};
+  static final _documents = <web.Document, int>{};
+  web.Document? _document;
   static ChangeSource _lastPointer = ChangeSource.mouse;
   static web.Node? _keyTarget;
   static Timer? _forgetKey, _forgetPointer;
   static bool _keyboardFocus = false, _usingKeyboard = false;
   bool get focusFromKeyboard => _keyboardFocus;
   static final _blur = ((web.Event event) {
-    if (event.target == web.window) _keyboardFocus = false;
+    if (event.target == event.currentTarget) _keyboardFocus = false;
   }).toJS;
   static const _events = ['keydown', 'keyup', 'pointerdown', 'touchstart'];
   static final _remember = ((web.Event event) {
@@ -51,22 +52,38 @@ class InputSource {
     }
   }).toJS;
 
-  void attach() {
-    if (!_subscribers.add(this) || _subscribers.length > 1) return;
-    web.window.addEventListener('blur', _blur);
+  // The modality is shared, but each document needs its own capture listeners.
+  void attach([web.Document? document]) {
+    final doc = document ?? web.document;
+    if (_document == doc) return;
+    dispose();
+    _document = doc;
+    final count = _documents[doc] ?? 0;
+    _documents[doc] = count + 1;
+    if (count != 0) return;
+    doc.defaultView?.addEventListener('blur', _blur);
     for (final type in _events) {
-      web.document.addEventListener(type, _remember, true.toJS);
+      doc.addEventListener(type, _remember, true.toJS);
     }
   }
 
   void dispose() {
-    if (!_subscribers.remove(this) || _subscribers.isNotEmpty) return;
+    final doc = _document;
+    if (doc == null) return;
+    _document = null;
+    final count = _documents[doc]!;
+    if (count > 1) {
+      _documents[doc] = count - 1;
+      return;
+    }
+    _documents.remove(doc);
+    doc.defaultView?.removeEventListener('blur', _blur);
+    for (final type in _events) {
+      doc.removeEventListener(type, _remember, true.toJS);
+    }
+    if (_documents.isNotEmpty) return;
     _keyboardFocus = false;
     _usingKeyboard = false;
-    web.window.removeEventListener('blur', _blur);
-    for (final type in _events) {
-      web.document.removeEventListener(type, _remember, true.toJS);
-    }
     _forgetPointer?.cancel();
     _forgetPointer = null;
     _forgetKey?.cancel();
@@ -77,6 +94,7 @@ class InputSource {
 
   static ChangeSource _pointerSource(web.PointerEvent event) => _pointerKind(
     type: event.type,
+    touchScreen: web.window.navigator.maxTouchPoints > 0,
     pointerType: event.pointerType,
     width: event.width,
     height: event.height,
@@ -92,6 +110,7 @@ class InputSource {
     final target = event.target;
     return classify(
       type: event.type,
+      touchScreen: web.window.navigator.maxTouchPoints > 0,
       isTrusted: event.isTrusted,
       mouse: mouse != null,
       pointerType: pointer?.pointerType,
@@ -119,6 +138,7 @@ class InputSource {
     required String type,
     bool isTrusted = true,
     bool mouse = false,
+    bool touchScreen = false,
     String? pointerType,
     num width = 0,
     num height = 0,
@@ -146,6 +166,7 @@ class InputSource {
     if (pointerType != null && pointerType.isNotEmpty) {
       return _pointerKind(
         type: type,
+        touchScreen: touchScreen,
         pointerType: pointerType,
         width: width,
         height: height,
@@ -157,11 +178,12 @@ class InputSource {
     return _usingKeyboard ? ChangeSource.keyboard : _lastPointer;
   }
 
-  // A pointer with no size and no pressure, or a 1x1 mouse with neither
+  // A pointer with no size and no pressure, or a 1x1 mouse on a touch screen with neither
   // pressure nor clicks, is one a screen reader made up.
   static ChangeSource _pointerKind({
     required String type,
     required String pointerType,
+    required bool touchScreen,
     required num width,
     required num height,
     required num? pressure,
@@ -170,7 +192,8 @@ class InputSource {
     if (type != 'pointermove' &&
         pressure == 0 &&
         (width == 0 && height == 0 ||
-            pointerType == 'mouse' &&
+            touchScreen &&
+                pointerType == 'mouse' &&
                 width == 1 &&
                 height == 1 &&
                 detail == 0)) {

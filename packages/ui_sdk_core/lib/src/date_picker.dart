@@ -213,6 +213,15 @@ class DatePickerController with ControllerNotifications {
     }
   }
 
+  final _formListeners = <void Function()>{};
+
+  /// Accepted calendar, preset and clear actions need native form events.
+  /// A typed edit already produces its own events.
+  void Function() listenFormEvents(void Function() listener) {
+    _formListeners.add(listener);
+    return () => _formListeners.remove(listener);
+  }
+
   void _calendarChanged() {
     final language = calendar.effectiveLocale ?? 'en-US';
     if (_formatLocale != language) {
@@ -234,6 +243,13 @@ class DatePickerController with ControllerNotifications {
     _lastValue = value;
     _accepted = null;
     _sync();
+    if (reason == DatePickerReason.itemPress ||
+        reason == DatePickerReason.presetPress ||
+        reason == DatePickerReason.clearPress) {
+      for (final listener in _formListeners.toList()) {
+        if (_formListeners.contains(listener)) listener();
+      }
+    }
     if (wroteValue && _awaitingValue) {
       _awaitingValue = false;
       if (value.isNotEmpty) calendar.focus(value.first);

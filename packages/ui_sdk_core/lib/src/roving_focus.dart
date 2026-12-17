@@ -106,6 +106,14 @@ class RovingFocus<P, E extends Object> {
   /// The key of the item with the tab stop, as the group's rules put it.
   String? get stop {
     if (_stop != null) return _stop;
+    if (!remembers) {
+      final active = activeElement?.call() ?? _holder;
+      if (active != null) {
+        for (final item in _order) {
+          if (item.element == active && _focusable(item)) return item.key;
+        }
+      }
+    }
     String? firstFocusable, firstEnabled, firstPreferred;
     for (final item in _order) {
       if (!_focusable(item)) continue;

@@ -420,6 +420,11 @@ class SdkMenuController with ControllerNotifications {
     _activeTrigger = trigger;
     _anchor = anchor;
     _changePayload(payload, reason);
+    if (reason == MenuReason.contextTrigger) {
+      // A second right-click can move native focus back to the trigger.
+      _active = null;
+      _requestFocus(MenuFocus.popup);
+    }
     if (keepHovered && _hoverOpened) {
       _hoverOpened = false;
     }

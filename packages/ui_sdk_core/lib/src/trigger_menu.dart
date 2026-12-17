@@ -1043,9 +1043,9 @@ class TriggerMenuController with ControllerNotifications {
     onSelect?.call(selection);
     if (selection.cancelled || _disposed || !identical(match, m)) return false;
     final trigger = _continued ? '' : m.rule.trigger;
+    final custom = selection.replacement ?? m.rule.insert?.call(item, m);
     final token =
-        selection.replacement ??
-        m.rule.insert?.call(item, m) ??
+        custom ??
         (_textOnly
             ? TokenText(
                 '${['$trigger${item.label}', ...values.values].join(" ")} ',
@@ -1063,7 +1063,10 @@ class TriggerMenuController with ControllerNotifications {
         ? TokenText(token.label)
         : token;
     final pending = output is InputToken ? selection.resolution : null;
-    if (!_write(m.start, m.end, output, pending: pending)) return false;
+    final end = custom == null && _textOnly && _text.startsWith(' ', m.end)
+        ? m.end + 1
+        : m.end;
+    if (!_write(m.start, end, output, pending: pending)) return false;
     if (pending != null) _watchResolution(pending);
     _clearLevel();
     if (item is TriggerOption && item.after == TriggerAfter.continueChoosing) {

@@ -12,6 +12,35 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
 void main() {
+  testClient('plain activation stays with the focused button', (tester) async {
+    final calls = <String>[];
+    final registry = SdkShortcutRegistry()
+      ..register(ShortcutBinding('Enter', () => calls.add('plain')))
+      ..register(ShortcutBinding('Control+Enter', () => calls.add('modified')));
+    tester.pumpComponent(
+      SdkShortcutHost(
+        registry: registry,
+        child: button(id: 'save', [.text('Save')]),
+      ),
+    );
+    await pumpEventQueue();
+    final el = web.document.getElementById('save') as web.HTMLElement;
+    el.focus();
+    for (final ctrl in [false, true]) {
+      el.dispatchEvent(
+        web.KeyboardEvent(
+          'keydown',
+          web.KeyboardEventInit(
+            key: 'Enter',
+            ctrlKey: ctrl,
+            bubbles: true,
+            cancelable: true,
+          ),
+        ),
+      );
+    }
+    expect(calls, ['modified']);
+  });
   testClient('shortcut hosts dispatch only in their anchor document', (
     tester,
   ) async {

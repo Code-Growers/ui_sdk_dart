@@ -34,6 +34,19 @@ Component _control(
 );
 
 void main() {
+  test('controlled input and textarea report edits made before binding', () {
+    for (final element in <web.HTMLElement>[
+      web.HTMLInputElement()..value = 'Ada',
+      web.HTMLTextAreaElement()..value = 'Ada',
+    ]) {
+      final edits = <InputChange>[];
+      final c = InputController(controlled: true, onChange: edits.add);
+      readBackDefault(element, c);
+      expect(edits.single.value, 'Ada');
+      expect(edits.single.reason, InputReason.input);
+      expect(c.value, '');
+    }
+  });
   testClient('an authored password field edits, toggles, hides and resets', (
     tester,
   ) async {

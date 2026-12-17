@@ -339,8 +339,9 @@ class SelectController with ControllerNotifications {
     this.dismissible = true,
     this.onDismissAttempt,
     Iterable<String>? resetValues,
-    this.valueToLabel,
-  }) : _options = SelectOption.validatedList(items),
+    String Function(String value)? valueToLabel,
+  }) : _valueToLabel = valueToLabel,
+       _options = SelectOption.validatedList(items),
        _emptyItems = emptyItems == null
            ? null
            : SelectOption.validatedList(emptyItems),
@@ -557,7 +558,25 @@ class SelectController with ControllerNotifications {
 
   /// The label of a value outside the items, like a saved choice whose item
   /// hasn't loaded. Without it, a value has to be one of the options.
-  final String Function(String value)? valueToLabel;
+  String Function(String value)? get valueToLabel => _valueToLabel;
+  String Function(String value)? _valueToLabel;
+
+  /// Re-read labels after the owner updates, including when a stable callback
+  /// now reads a name that was previously unavailable.
+  void updateValueLabels(String Function(String)? mapper) {
+    _valueToLabel = mapper;
+    if (mapper == null) return;
+    final actual = _optionLookup();
+    var changed = false;
+    for (final key in _values) {
+      if (actual.containsKey(key)) continue;
+      final label = mapper(key);
+      if (label == _byValue[key]?.label) continue;
+      _byValue[key] = SelectOption(key, label);
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
 
   // An option for a value, made from [valueToLabel] when it isn't one of the
   // items. Kept like a value whose item left, so its label stays.
@@ -726,7 +745,7 @@ class SelectController with ControllerNotifications {
     _active = value;
     onHighlight?.call(
       value,
-      value == null ? -1 : listRows.indexWhere((o) => o.value == value),
+      value == null ? -1 : visible.indexWhere((o) => o.value == value),
     );
   }
 

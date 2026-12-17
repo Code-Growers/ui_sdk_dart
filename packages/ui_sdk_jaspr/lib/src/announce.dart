@@ -25,7 +25,7 @@ web.HTMLElement _region(web.Document doc, AnnouncePriority priority) {
     ..setAttribute('aria-live', priority.name)
     ..setAttribute('aria-atomic', 'true')
     ..setAttribute('data-ui-sdk-announcer', marker);
-  node.style.cssText = 'position:fixed;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+  node.style.cssText = 'position:fixed;width:1px;height:1px;margin:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
   host.append(node);
   return node;
 }

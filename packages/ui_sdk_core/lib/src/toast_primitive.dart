@@ -10,6 +10,8 @@ class SdkToastRegionOptions {
     this.align = ToastAlign.end,
     this.maxVisible = 3,
     this.expanded = false,
+    this.pauseOnHover = true,
+    this.pauseOnWindowBlur = true,
     this.shortcut = 'F6',
     this.pendingAnnouncement = 'Loading',
     this.label = 'Notifications',
@@ -22,6 +24,7 @@ class SdkToastRegionOptions {
   final ToastSide side;
   final ToastAlign align;
   final int maxVisible;
+  final bool pauseOnHover, pauseOnWindowBlur;
 
   /// Keeps the stack expanded, as hovering or focusing it does.
   final bool expanded;
@@ -104,12 +107,18 @@ class ToastRegionApi {
         final region = ToastRegionController(
           options.toaster,
           maxVisible: options.maxVisible,
+          pauseOnHover: options.pauseOnHover,
+          pauseOnWindowBlur: options.pauseOnWindowBlur,
         );
         _region = region;
         detach = _context.listenTo(region, _sync);
         if (_attached) region.attach();
       } else {
         region.maxVisible = options.maxVisible;
+        region.updatePauses(
+          hover: options.pauseOnHover,
+          windowBlur: options.pauseOnWindowBlur,
+        );
       }
       _sync();
     }

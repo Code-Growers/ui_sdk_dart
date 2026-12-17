@@ -264,6 +264,7 @@ class _ListboxState extends State<SdkListbox> {
                           node,
                           horizontal: component.horizontal,
                         );
+                        revealInWindow(item, node);
                       }
                     }
                   }

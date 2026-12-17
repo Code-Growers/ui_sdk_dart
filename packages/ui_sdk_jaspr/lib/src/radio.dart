@@ -151,6 +151,7 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
     super.dispose();
   }
 
+  T? focusedItem;
   String itemId(T item) =>
       '${component.id}-radio-${controller.items.indexOf(item)}';
   Iterable<MapEntry<T, AgentItem>> observedChoices() sync* {
@@ -250,11 +251,20 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
               'aria-label': component.itemLabel!(value),
             if (member != null) 'data-toolbar-member': member,
             'tabindex': member == null
-                ? (controller.tabStop == value ? '0' : '-1')
+                ? ((focusedItem ?? controller.tabStop) == value ? '0' : '-1')
                 : '${toolbar!.tabIndex(member, disabled)}',
           },
           events: {
-            if (member != null) 'focus': (_) => toolbar!.didFocus(member),
+            if (member != null)
+              'focus': (_) => toolbar!.didFocus(member)
+            else ...{
+              'focus': (_) => setState(() => focusedItem = value),
+              'blur': (_) {
+                if (mounted && focusedItem == value) {
+                  setState(() => focusedItem = null);
+                }
+              },
+            },
             'click': (e) {
               final changed = controller.press(value);
               if (!changed || controller.value != value) {

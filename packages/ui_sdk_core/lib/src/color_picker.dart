@@ -275,6 +275,33 @@ class ColorPickerController with ControllerNotifications {
           yAxis: (1 - y) * maximum(yAxis),
         });
 
+  /// The vivid hue track is independent of the current color and opacity.
+  String? channelSpectrum(
+    PickerChannel channel, {
+    String direction = 'to right',
+  }) {
+    if (channel != PickerChannel.hue || space == SdkColorSpace.srgb) {
+      return null;
+    }
+    String stop(double hue) {
+      if (space != SdkColorSpace.oklch) return 'hsl(${hue.toInt()} 100% 50%)';
+      var low = 0.0, high = 0.4;
+      SdkColor sample(double chroma) => SdkColor(space, [0.7, chroma, hue]);
+      while (high - low > 0.0005) {
+        final mid = (high + low) / 2;
+        if (sample(mid).inGamut()) {
+          low = mid;
+        } else {
+          high = mid;
+        }
+      }
+      return sample((low * 1000).floor() / 1000).format(space);
+    }
+
+    final stops = List.generate(13, (i) => stop(i * 30.0));
+    return 'linear-gradient($direction, ${stops.join(', ')})';
+  }
+
   /// A slider track for [channel]: a CSS gradient through its range with the
   /// other channels held, opaque except on the alpha track, which keeps its
   /// transparency. A renderer writes it as `--color-slider-background`.

@@ -110,6 +110,7 @@ void main() {
       selectPrimitive,
       separatorPrimitive,
       sliderPrimitive,
+      stepperPrimitive,
       switchPrimitive,
       tabsPrimitive,
       textareaPrimitive,

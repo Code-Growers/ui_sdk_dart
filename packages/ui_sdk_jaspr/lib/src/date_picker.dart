@@ -125,6 +125,30 @@ class _PickerState extends State<SdkDatePicker> {
     validity();
   }).toJS;
 
+  void Function()? stopFormEvents;
+  void listenForm() {
+    stopFormEvents?.call();
+    final owner = c;
+    stopFormEvents = owner.listenFormEvents(() {
+      scheduleMicrotask(() {
+        if (!mounted || owner != c) return;
+        final proxy =
+            web.document.getElementById('$id-value-0') ??
+            web.document.getElementById('$id-value-1');
+        if (proxy == null) return;
+        validity();
+        for (final name in ['input', 'change']) {
+          proxy.dispatchEvent(
+            web.Event(
+              name,
+              web.EventInit(bubbles: true, composed: name == 'input'),
+            ),
+          );
+        }
+      });
+    });
+  }
+
   void syncFocus() {
     validity();
     if (wasOpen == c.isOpen) return;
@@ -200,6 +224,7 @@ class _PickerState extends State<SdkDatePicker> {
     super.didUpdateComponent(old);
     if (old.controller != c) {
       old.controller.removeListener(syncFocus);
+      if (kIsWeb) listenForm();
       if (rendersOnClient(context)) c.addListener(syncFocus);
       if (kIsWeb) context.binding.addPostFrameCallback(readPageLocale);
       syncFocus();
@@ -230,6 +255,7 @@ class _PickerState extends State<SdkDatePicker> {
     super.initState();
     if (rendersOnClient(context)) c.addListener(syncFocus);
     if (kIsWeb) {
+      listenForm();
       web.document.addEventListener('pointerdown', outside, true.toJS);
       web.document.addEventListener('focusin', outside, true.toJS);
       web.document.addEventListener('reset', reset, true.toJS);
@@ -248,6 +274,7 @@ class _PickerState extends State<SdkDatePicker> {
       );
     }
     returnPath.close();
+    stopFormEvents?.call();
     c.removeListener(syncFocus);
     if (kIsWeb) {
       web.document.removeEventListener('pointerdown', outside, true.toJS);

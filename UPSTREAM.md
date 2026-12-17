@@ -1,6 +1,6 @@
 # Upstream public component catalogue
 
-Generated from the runtime exports of the pinned @ui-sdk/core package at `123792385d262fed6243714fc47d47025ed40097`. Each row lists one public primitive. Parentheses list the properties declared by a slot. Slots include those of the optional parts the renderer entry ships as features, like `tooltipArrow`. See [port coverage](COVERAGE.md) for implementation status.
+Generated from the runtime exports of the pinned @ui-sdk/core package at `de7f3e91abe2426ffb3738a09e53aa5c292dda30`. Each row lists one public primitive. Parentheses list the properties declared by a slot. Slots include those of the optional parts the renderer entry ships as features, like `tooltipArrow`. See [port coverage](COVERAGE.md) for implementation status.
 
 | Entry point | Primitive | Options | Slots |
 | --- | --- | --- | --- |
@@ -51,11 +51,12 @@ Generated from the runtime exports of the pinned @ui-sdk/core package at `123792
 | select | select | container, value, defaultValue, onValueChange, open, defaultOpen, onOpenChange, onOpenChangeComplete, multiple, items, emptyItems, query, defaultQuery, onQueryChange, filter, status, onLoadMore, announcement, placeholder, itemToValue, itemToLabel, isItemEqualToValue, onHighlight, loop, virtualFocus, modal, presentation, disabled, readOnly, required, name, form, autoComplete, controller, dismissible, onDismissAttempt | root · label · trigger(disabled, named) · value(placeholder, maxLabels, getMoreLabel, text) · content(side, align, sideOffset, alignOffset, collisionPadding, arrowPadding, container, anchor, alignItemWithTrigger, initialFocus, finalFocus, keepMounted) · viewport · item(label, disabled, index, value, group) · group(id) · group-label(id, group) · separator · scroll-up-arrow · scroll-down-arrow · form-input · value-input(value) · arrow · clear(keepMounted) · empty(stash) · item-icon(mirror, id, item) · value-icon · item-indicator(item, keepMounted, id) · item-text(text, write, id) · list · input · select-all · status |
 | separator | separator | orientation, decorative | root |
 | slider | slider | value, defaultValue, onValueChange, onValueCommit, min, max, step, largeStep, minStepsBetweenThumbs, orientation, thumbAlignment, disabled, readOnly, required, name, form, format, locale, controller, thumbInputId | root · control · track · indicator · thumb(index) · thumb-input(index) · value · input |
+| stepper | stepper | value, defaultValue, onValueChange, orientation, linear, loop, controller | root · list · item(value, disabled, completed) · trigger(value) · indicator(value) · separator(value) · title(value) · description(value) · panel(value, keepMounted) · previous · next |
 | switch | switchPrimitive | checked, defaultChecked, onCheckedChange, disabled, readOnly, required, name, value, form, controller | root · input · thumb |
 | tabs | tabs | value, defaultValue, onValueChange, orientation, activation, loop, hiddenUntilFound, controller | root · list · tab(value, disabled) · panel(value, keepMounted, hiddenUntilFound) · indicator(followHover) · tab-icon(mirror, id, item) |
 | time-input | timeInput | value, defaultValue, onValueChange, granularity, hourCycle, min, max, locale, disabled, readOnly, required, name, form, controller | root · segment(segment) · hidden-input |
 | timeline | timeline | orientation, loop, feed, busy, controller | root · item(value, status) · marker(value, status) · connector(value, status) · time(value, status) · title(value, status) · description(value, status) |
-| toast | toastRegion | toaster, side, align, maxVisible, expanded, shortcut, pendingAnnouncement, placed, label | region · list · root · title(id) · description(id) · action(id, toast, onAction, dismiss) · close(id, toast, action) · progress(id) |
+| toast | toastRegion | toaster, side, align, maxVisible, expanded, shortcut, pauseOnHover, pauseOnWindowBlur, pendingAnnouncement, placed, label | region · list · root · title(id) · description(id) · action(id, toast, onAction, dismiss) · close(id, toast, action) · progress(id) |
 | toggle | toggle | pressed, defaultPressed, onPressedChange, value, disabled, focusableWhenDisabled, controller, group, groupValue, toolbar | root · icon(mirror, id, item) |
 | toggle | toggleGroup | value, defaultValue, onValueChange, multiple, deselectable, disabled, orientation, loop, controller, toolbar | group |
 | token-input | tokenInput | value, defaultValue, onValueChange, onSubmit, submitShortcut, tokenDeletion, copy, codec, getTokenDescription, history, disabled, readOnly, required, name, form, controller | root · editor(placeholder) · token(token) · token-remove(token) · form-input |
@@ -103,6 +104,7 @@ Generated from the runtime exports of the pinned @ui-sdk/core package at `123792
 | segmented-control | createSegmentedControlController |
 | select | createSelectController |
 | slider | createSliderController |
+| stepper | createStepperController |
 | switch | createSwitchController |
 | tabs | createTabsController |
 | time-input | createTimeInputController |

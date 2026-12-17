@@ -206,6 +206,14 @@ void main() {
         reason: MenuReason.contextTrigger,
       );
       expect(c.anchor, isNull);
+      final previousFocus = c.focusRevision;
+      c.triggerFrom(
+        'context',
+        toggle: false,
+        reason: MenuReason.contextTrigger,
+      );
+      expect(c.focusRevision, previousFocus + 1);
+      expect(c.openingFocus, MenuFocus.popup);
       c.show(anchor: next, payload: 'next');
       c.triggerFrom(
         'context',

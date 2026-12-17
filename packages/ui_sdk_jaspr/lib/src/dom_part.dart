@@ -7,6 +7,7 @@ import 'package:ui_sdk_core/ui_sdk_core.dart'
 import 'package:universal_web/web.dart' as web;
 
 import 'part_styles.dart';
+import 'input_source.dart';
 import 'slot_checks.dart';
 
 /// Renders a primitive part during SSR and binds its element after mounting.
@@ -62,9 +63,11 @@ class SdkDomPart extends StatefulComponent {
 
 class _DomPartState extends State<SdkDomPart> {
   final key = GlobalNodeKey<web.Element>();
+  final input = InputSource();
   web.Element? bound;
   void Function()? cleanup;
   void detach() {
+    input.dispose();
     bound = null;
     final old = cleanup;
     cleanup = null;
@@ -78,6 +81,7 @@ class _DomPartState extends State<SdkDomPart> {
     detach();
     bound = node;
     if (node != null) {
+      input.attach(node.ownerDocument);
       ensureHiddenPartsStyle(node);
       final slot = component.slot;
       if (slot == 'backdrop' || slot.endsWith('-backdrop')) {

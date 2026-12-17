@@ -25,6 +25,8 @@ class SdkToastRegion extends StatefulWidget {
     this.shortcut = LogicalKeyboardKey.f6,
     this.shortcutKeys,
     this.expanded = false,
+    this.pauseOnHover = true,
+    this.pauseOnWindowBlur = true,
     this.placed = false,
     this.onNavigate,
     this.progressBuilder,
@@ -34,6 +36,7 @@ class SdkToastRegion extends StatefulWidget {
   final String pendingAnnouncement;
   final Duration exitDuration;
   final int maxVisible;
+  final bool pauseOnHover, pauseOnWindowBlur;
   final ToastSide side;
   final ToastAlign align;
   final bool expanded, placed;
@@ -109,7 +112,12 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
     region = ToastRegionController(
       widget.toaster,
       maxVisible: widget.maxVisible,
+      pauseOnHover: widget.pauseOnHover,
+      pauseOnWindowBlur: widget.pauseOnWindowBlur,
     );
+    if (WidgetsBinding.instance.lifecycleState case final state?) {
+      didChangeAppLifecycleState(state);
+    }
     region.attach();
     region.addListener(refresh);
   }
@@ -172,10 +180,16 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      region.resume('app');
+    if (state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive) {
+      if (state == AppLifecycleState.inactive) {
+        region.pause('app');
+      } else {
+        region.resume('app');
+      }
+      region.resume('page');
     } else {
-      region.pause('app');
+      region.pause('page');
     }
   }
 
@@ -189,6 +203,10 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
       listen();
     } else {
       region.maxVisible = widget.maxVisible;
+      region.updatePauses(
+        hover: widget.pauseOnHover,
+        windowBlur: widget.pauseOnWindowBlur,
+      );
     }
   }
 
@@ -308,8 +326,7 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
                 Wrap(
                   children: [
                     if (t.action != null) action(t.action!, false),
-                    if (t.dismissible && t.cancel != null)
-                      action(t.cancel!, true),
+                    if (t.cancel != null) action(t.cancel!, true),
                     if (t.dismissible && t.cancel == null)
                       SdkActionControl(
                         button: true,

@@ -42,7 +42,7 @@ End-to-end wall-clock time across the five scenarios dropped from **11.9 s** to 
 ## Install the preview
 
 ```sh
-dart pub add ui_sdk_jaspr:^0.1.0-dev.8
+dart pub add ui_sdk_jaspr:^0.1.0-dev.10
 ```
 
 ```dart
@@ -51,4 +51,4 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 
 See the [quickstart](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/get-started.md) for SDK requirements and Git setup. The [agent installation guide](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/install-with-an-agent.md) includes a setup prompt and instructions for the bundled skill. The [runtime guide](https://github.com/Code-Growers/ui_sdk_dart/blob/main/docs/connect-an-agent.md) shows discovery, a path into a closed view, and a typed action.
 
-The port follows Vercel UI SDK revision `1237923`. See the [coverage audit](https://github.com/Code-Growers/ui_sdk_dart/blob/main/COVERAGE.md) for renderer behavior and open parity work.
+The port follows Vercel UI SDK revision `de7f3e9`. See the [coverage audit](https://github.com/Code-Growers/ui_sdk_dart/blob/main/COVERAGE.md) for renderer behavior and open parity work.

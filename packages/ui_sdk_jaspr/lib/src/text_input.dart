@@ -63,7 +63,7 @@ class SdkInput extends StatefulComponent {
 /// [controller] takes what the bound [field] holds. A field with no text,
 /// even in its markup, never had the default, so it's written first.
 void readBackDefault(web.HTMLElement field, InputController controller) {
-  if (controller.controlled) return;
+  final String markup;
   final String value;
   if (field.isA<web.HTMLInputElement>()) {
     final input = field as web.HTMLInputElement;
@@ -71,17 +71,24 @@ void readBackDefault(web.HTMLElement field, InputController controller) {
     if (input.value.isEmpty && input.defaultValue.isEmpty) {
       input.value = controller.value;
     }
+    markup = input.defaultValue;
     value = input.value;
   } else if (field.isA<web.HTMLTextAreaElement>()) {
     final area = field as web.HTMLTextAreaElement;
     if (area.value.isEmpty && area.defaultValue.isEmpty) {
       area.value = controller.value;
     }
+    markup = area.defaultValue;
     value = area.value;
   } else {
     return;
   }
-  if (value != controller.value) controller.syncValue(value);
+  if (value == controller.value) return;
+  if (!controller.controlled) {
+    controller.syncValue(value);
+  } else if (value != markup && !field.matches(':disabled, [readonly]')) {
+    controller.setValue(value, reason: InputReason.input);
+  }
 }
 
 // A composed input group can clear a nested SDK editor through its controller,

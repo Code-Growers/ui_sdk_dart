@@ -234,7 +234,7 @@ class _Carousel extends State<SdkCarousel> {
       ..clear()
       ..addAll(current);
     if (v.getClientRects().length == 0) {
-      c.setSlidesWithoutLayout({});
+      // A hidden viewport has no new evidence about individual slides.
       return;
     }
     if (current.length != c.slideCount) return;
@@ -258,10 +258,30 @@ class _Carousel extends State<SdkCarousel> {
     }
     final origin = v.getBoundingClientRect();
     final scroll = c.vertical ? v.scrollTop : v.scrollLeft.abs();
+    double px(String value) =>
+        double.tryParse(value.replaceFirst('px', '')) ?? 0;
+    final margins = <CarouselScrollMargin>[];
     final measured = <CarouselSlideBox>[
       for (final el in shown)
         (() {
           final r = el.getBoundingClientRect();
+          final style = web.window.getComputedStyle(el);
+          margins.add((
+            start: px(
+              c.vertical
+                  ? style.scrollMarginTop
+                  : rtl
+                  ? style.scrollMarginRight
+                  : style.scrollMarginLeft,
+            ),
+            end: px(
+              c.vertical
+                  ? style.scrollMarginBottom
+                  : rtl
+                  ? style.scrollMarginLeft
+                  : style.scrollMarginRight,
+            ),
+          ));
           return (
             start:
                 scroll +
@@ -287,6 +307,7 @@ class _Carousel extends State<SdkCarousel> {
     }
     c.measure(
       c.loop ? natural : measured,
+      margins: margins,
       viewport: extent,
       maxScroll: (c.vertical ? v.scrollHeight : v.scrollWidth) - extent,
     );
@@ -568,6 +589,20 @@ class _Carousel extends State<SdkCarousel> {
   @override
   void didUpdateComponent(SdkCarousel old) {
     super.didUpdateComponent(old);
+    // Reordering same-size children does not trigger ResizeObserver.
+    if (kIsWeb && old.controller == c) {
+      context.binding.addPostFrameCallback(() {
+        if (!mounted || c.disabled || resize == null) return;
+        final before = c.layout;
+        measure();
+        if (before != c.layout &&
+            !touching &&
+            !pointerDrag.dragging &&
+            !spring.moving) {
+          position();
+        }
+      });
+    }
     if (old.controller != c) {
       cleanup();
       old.controller.removeListener(update);
@@ -665,8 +700,8 @@ class _Carousel extends State<SdkCarousel> {
     if (viewport case final v?) writeProgress(v);
     if (!c.drag || c.disabled || spring.moving || pointerDrag.dragging) return;
     scrolled = true;
+    settled?.cancel();
     if (!supportsScrollEnd || wheelAt != null) {
-      settled?.cancel();
       settled = Timer(restTimeout, onRest);
     }
   }
@@ -688,7 +723,11 @@ class _Carousel extends State<SdkCarousel> {
     if (!touching || event.touches.length != 0) return;
     touching = false;
     c.pause(CarouselPause.touch, false);
-    if (restMissed) onRest();
+    if (restMissed) {
+      // The browser may start a fling on lift after sending scrollend.
+      settled?.cancel();
+      settled = Timer(restTimeout, onRest);
+    }
   }
 
   void onRest() {

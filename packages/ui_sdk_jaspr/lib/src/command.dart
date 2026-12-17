@@ -1,4 +1,5 @@
 import 'input_event.dart';
+import 'list_option_reveal.dart';
 import 'shortcuts.dart' show SdkShortcutHost, appleShortcuts, hasPageShortcut;
 import 'list_results_status.dart';
 
@@ -165,6 +166,20 @@ class SdkCommand extends StatefulComponent {
                     )) {
                   e.preventDefault();
                   e.stopPropagation();
+                  final key = c.active;
+                  if (key != null && key != active?.value) {
+                    context.binding.addPostFrameCallback(() {
+                      if (c.active != key) return;
+                      final row = web.document.getElementById(
+                        itemId(key),
+                      ) as web.HTMLElement?;
+                      final root =
+                          web.document.getElementById(list) as web.HTMLElement?;
+                      if (row == null || root == null) return;
+                      revealListOption(row, root);
+                      revealInWindow(row, root);
+                    });
+                  }
                   final field = e.target as web.HTMLInputElement;
                   if (field.value != c.query) field.value = c.query;
                 }

@@ -9,6 +9,56 @@ const items = [
   SelectOption('c', 'Charlie'),
 ];
 void main() {
+  test('controlled autocomplete submits the choice before owner sync', () {
+    final submits = <String>[];
+    final c = AutocompleteController(
+      items,
+      controlledValue: 'Al',
+      submitOnSelect: true,
+      autoHighlight: true,
+      onSubmit: submits.add,
+    );
+    c.edit('Al');
+    c.choose('a');
+    expect(c.query, 'Al');
+    c.syncValue('Ch');
+    c.edit('Ch');
+    c.handleKey('Enter');
+    expect(submits, ['Alpha', 'Charlie']);
+  });
+
+  for (final controlled in [false, true]) {
+    test(
+      'reopening a single combobox restores all async options (controlled=$controlled)',
+      () async {
+        const cities = [
+          SelectOption('rome', 'Rome'),
+          SelectOption('milan', 'Milan'),
+        ];
+        final source = AsyncOptions<SelectOption>(
+          (query, _) =>
+              OptionsPage(cities.where((o) => o.label.startsWith(query))),
+          debounce: Duration.zero,
+        );
+        final c = ComboboxController(
+          const [],
+          controlledQuery: controlled ? 'Ro' : null,
+        )..bindSource(source);
+        addTearDown(c.dispose);
+        c.edit('Ro');
+        await Future<void>.delayed(Duration.zero);
+        expect(c.visible, [cities.first]);
+        expect(c.choose('rome'), isTrue);
+        if (controlled) c.syncQuery('Rome');
+        expect(source.query, isEmpty);
+        await Future<void>.delayed(Duration.zero);
+        c.show();
+        expect(c.query, 'Rome');
+        expect(c.visible, cities);
+      },
+    );
+  }
+
   test(
     'dismiss attempts, accepted closes and reverted text carry the cause',
     () {

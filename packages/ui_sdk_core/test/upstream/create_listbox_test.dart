@@ -541,6 +541,17 @@ void main() {
       },
     );
 
+    test('deferred focus restoration stops when the list unmounts', () async {
+      final r = render(const PickerOptions(), fruits);
+      await tick();
+      r.focus(r.options[3]);
+      r.type('an');
+      r.instance.dispose();
+      final active = r.activeElement;
+      await tick();
+      expect(r.activeElement, same(active));
+    });
+
     // Ported from upstream (#1946).
     final trees = [
       for (final value in ['ash', 'birch', 'cedar', 'elm', 'fir'])

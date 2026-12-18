@@ -344,6 +344,15 @@ Future<void> combobox(PatternContext context) async {
     );
   }
   final wasOpen = expanded();
+  final initialPopup = wasOpen
+      ? popupOf(box, ['listbox', 'grid', 'tree', 'dialog'])
+      : null;
+  // An inline list such as Command has no Escape key to close it.
+  final alwaysOpen =
+      initialPopup != null &&
+      isShown(initialPopup) &&
+      initialPopup.closest('[popover],dialog') ==
+          box.closest('[popover],dialog');
   await context.focus(box);
   if (!expanded()) await context.press('ArrowDown');
   if (!expanded()) {
@@ -371,6 +380,7 @@ Future<void> combobox(PatternContext context) async {
     );
   }
   if (kind == 'listbox') await _checkActiveOption(context, box, popup);
+  if (alwaysOpen) return;
   await context.press('Escape');
   if (expanded()) {
     context.problem(box, 'Escape should close its popup (APG combobox).');

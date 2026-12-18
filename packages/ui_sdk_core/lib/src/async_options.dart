@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'controller.dart';
+import 'suggestion_reason.dart';
 
 enum AsyncOptionsStatus { idle, loading, error }
 
@@ -69,7 +70,18 @@ class AsyncOptions<T> with ControllerNotifications {
     notifyListeners();
   }
 
-  void setQuery(String text, {bool composing = false}) {
+  /// Labels committed by a choice or dismissal restore the unfiltered list.
+  void setQuery(
+    String text, {
+    bool composing = false,
+    SuggestionReason? reason,
+  }) {
+    if (reason != null &&
+        reason != SuggestionReason.input &&
+        reason != SuggestionReason.imperative &&
+        reason != SuggestionReason.navigate) {
+      text = '';
+    }
     if (composing || text == query && status == AsyncOptionsStatus.loading) {
       return;
     }

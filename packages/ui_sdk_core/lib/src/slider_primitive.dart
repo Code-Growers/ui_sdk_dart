@@ -333,7 +333,7 @@ class SliderApi {
     if (drag == null) return;
     if (!editable) return _finishDrag();
     final before = drag.index;
-    drag.update(_target(x, y));
+    drag.updateFraction(_travel!.fractionAt(x, y));
     if (before != drag.index) {
       _focus?.call(drag.focusedIndex);
       _context.notifyListeners();

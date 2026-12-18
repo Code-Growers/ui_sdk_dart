@@ -1,8 +1,8 @@
 # Port coverage
 
-Component directories from [upstream revision de7f3e9](https://github.com/vercel-labs/ui/tree/de7f3e91abe2426ffb3738a09e53aa5c292dda30/packages/core/src/components). Partial means native implementations are available with open coverage items. Verified means the family-specific interactions, parts and accessibility contracts listed below have been checked for that renderer. Full parity requires checking the upstream options, parts, interaction cases and accessible output.
+Component directories from [upstream revision c6507be](https://github.com/vercel-labs/ui/tree/de7f3e91abe2426ffb3738a09e53aa5c292dda30/packages/core/src/components). Partial means native implementations are available with open coverage items. Verified means the family-specific interactions, parts and accessibility contracts listed below have been checked for that renderer. Full parity requires checking the upstream options, parts, interaction cases and accessible output.
 
-See the [upstream review](docs/upstream-review.md) for the upstream changes since the previous catalogue pin at `1237923`.
+See the [upstream review](docs/upstream-review.md) for the upstream changes since the previous catalogue pin at `de7f3e9`.
 
 | Family | Jaspr | Flutter |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ See the [upstream review](docs/upstream-review.md) for the upstream changes sinc
 
 The [upstream catalogue](UPSTREAM.md) lists each exported primitive, its options, slots and slot properties. A primitive's slots include those of the optional parts upstream ships as features from its renderer entry, like the tooltip arrow or a select's clear button. Regenerate it with `bun tool/upstream_catalogue.mjs /path/to/pinned/upstream > UPSTREAM.md`, and the Dart schemas by writing the `--dart` output to `packages/ui_sdk_core/lib/src/primitive_schema_data.dart` and formatting that file. Each feature slot has a typed part beside the primitive's own. Select and Combobox `selectAll` render the `select-all` rows that `selectAllLabel` and `groupSelectAllLabel` add. Combobox `create` renders the row `onCreate` offers, and `chips`, `chip`, `chipRemove` and `chipsOverflow` render the selected values. A renderer measures the chips with `comboboxChipsThatFit` and reports the count through the overflow part's `fit`. Menu `checkboxItem`, `radioGroup`, `radioItem` and `itemIndicator` read the `MenuEntry` of their kind, and `contextTrigger` opens the menu at the pointer with `MenuReason.contextTrigger`. The checkbox and toggle `groupValue` option only lets upstream renderers pass a group's controlled value before the group applies it; Dart members read their group synchronously. `upstream_parity_test.dart` checks every catalogue row against the Dart schemas, including each option, slot and slot property, and checks that every pinned primitive has a typed definition with authored slots.
 
-The [earlier audit](docs/parity/README.md) records 2,420 cases ported to `packages/ui_sdk_core/test/upstream/`, 521 covered by existing Dart, Jaspr browser or Flutter tests, and 292 with no Dart counterpart. Those totals exclude the December 17 additions listed in the upstream review.
+The [earlier audit](docs/parity/README.md) records 2,420 cases ported to `packages/ui_sdk_core/test/upstream/`, 521 covered by existing Dart, Jaspr browser or Flutter tests, and 292 with no Dart counterpart. Those totals exclude the December 17 and 18 additions listed in the upstream review.
 
 Select, Combobox, Autocomplete and Date Picker remove their closed panels by default. Set `keepMounted: true` to preserve the hidden panel and its state between openings. Combobox and Autocomplete accept a `triggerLabel` to render a button beside the editor. It keeps focus in the editor and reports `SuggestionReason.triggerPress` when toggled. Set `clearLabel` to show a Clear button when the field has text or a selection. Use `keepClearMounted` to keep that button present when the field is empty or read-only.
 
@@ -95,7 +95,7 @@ Both renderers expose an overlay host for imperative notifications, queued confi
 
 ## Behavior verification
 
-The [December 17 review](docs/upstream-review.md#upstream-review-through-de7f3e9) covers Stepper, Toast pause options, the hue spectrum and interaction fixes through the current pin.
+The [December 17 review](docs/upstream-review.md#upstream-review-through-de7f3e9) covers Stepper, Toast pause options, the hue spectrum and interaction fixes through `de7f3e9`. The [December 18 review](docs/upstream-review.md#upstream-review-through-c6507be) covers slider drag limits, controlled Autocomplete submission, async options, listbox focus and always-open combobox checks.
 
 The December 10 upstream review covers the previous pin. Highlights include rating `previewOnHover`, mixed toggle pressed state, trigger menu `maxVisible`, double-click handle reset in Resizable, Select `initialFocus` and `finalFocus`, Carousel `--carousel-page-height` and drag rotation, newest-first history undo, look-behind history exclusion, and toast/menu focus refinements. [Upstream review](docs/upstream-review.md#upstream-review-through-1237923)
 

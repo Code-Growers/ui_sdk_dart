@@ -297,7 +297,9 @@ class _SliderState extends State<SdkSlider>
         onPointerMove: (e) {
           if (pointer != e.pointer || !editable) return;
           final old = drag?.index;
-          drag?.update(target(e.localPosition));
+          drag?.updateFraction(
+            travel.fractionAt(e.localPosition.dx, e.localPosition.dy),
+          );
           if (old != drag?.index) {
             setState(() {});
             nodes[drag?.focusedIndex]?.requestFocus();

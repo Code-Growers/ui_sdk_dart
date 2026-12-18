@@ -293,3 +293,17 @@ The December 17, 2026 snapshot covers [70 commits on main](https://github.com/ve
 Dart already resolves accordion labels and checks whether a requested section actually changed. Fuzzy matching iterates Unicode runes. Menu entries have explicit IDs and labels. List status components dispose their announcers, and Jaspr file drops do not use a page-wide drag flag. The [regression tests](../packages/ui_sdk_core/test/upstream/december_updates_test.dart) cover representative cases.
 
 The upstream framework bindings, nightly infrastructure, documentation and optional `web.css` theme are separate from these Dart packages. The catalogue tracks the reviewed public surface. The earlier case-by-case audit does not cover every new upstream test. Remaining browser checks include nested iframe and shadow-root focus, transitions between nested overlays, mid-exit unmounts and reduced-motion sheet backdrops. Physical-device fling timing and screen-reader output also remain unverified.
+
+## Upstream review through c6507be
+
+The December 18, 2026 snapshot covers [10 commits on main](https://github.com/vercel-labs/ui/compare/de7f3e91abe2426ffb3738a09e53aa5c292dda30...c6507be6c850ecf69147101ec01d8b8aeff181c6) through `@ui-sdk/core@0.1.0-beta.26` (`c6507be6`). Regenerating the catalogue and primitive schemas changed only the revision headers.
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `7bc722e1` | Slider drags preserve travel beyond either end of the track until the grab offset is subtracted. The primitive, Jaspr and Flutter share this calculation. |
+| `f5b3e1fa` | Controlled Autocomplete submits the chosen label while the owner still holds the previous text. Jaspr uses that label for native form validation and submission. |
+| `8d970b52` | A single-selection combobox restores the full async list after a choice. AsyncOptions accepts a change reason so callers can distinguish searches from committed labels. |
+| `1e924168` | Jaspr checks navigation in an already visible combobox list in the same layer as the input. A separate popover or dialog still has to close on Escape. |
+| `4dd7b1de` | Deferred listbox focus callbacks already check whether the primitive is mounted. A regression test disposes the list before focus restoration runs. |
+
+The optional upstream stylesheet's pending-button delay (`48829e1a`) has no Dart equivalent. The React date picker test (`babe0141`), Toast documentation test (`d1cab733`) and Stepper preview layout (`a5da6054`) affect upstream tests and examples only.

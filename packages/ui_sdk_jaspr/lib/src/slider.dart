@@ -217,7 +217,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
         final current = drag;
         if (current == null || !interactive) return;
         final old = current.index;
-        current.update(target(sample.x, sample.y));
+        current.updateFraction(travel.fractionAt(sample.x, sample.y));
         if (old != current.index) {
           setState(() {});
           focus(current.index);

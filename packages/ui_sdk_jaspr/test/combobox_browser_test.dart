@@ -1092,60 +1092,64 @@ void main() {
       expect(f.checkValidity(), isFalse);
     },
   );
-  testClient(
-    'selecting a recent search submits its full label to the external form',
-    (tester) async {
-      final c = AutocompleteController(
-        [],
-        emptyItems: const [SelectOption('par', 'Paris')],
-        openOnFocus: true,
-        submitOnSelect: true,
-      );
-      final data = <Object?>[];
-      tester.pumpComponent(
-        div([
-          form(
-            id: 'search',
-            events: {
-              'submit': (e) {
-                e.preventDefault();
-                data.add(
-                  web.FormData(e.target as web.HTMLFormElement)
-                      .get('q')
-                      ?.dartify(),
-                );
+  for (final controlled in [false, true]) {
+    testClient(
+      'selecting a recent search submits its full label to the external form (controlled=$controlled)',
+      (tester) async {
+        final c = AutocompleteController(
+          [],
+          emptyItems: const [SelectOption('par', 'Paris')],
+          controlledValue: controlled ? '' : null,
+          openOnFocus: true,
+          submitOnSelect: true,
+        );
+        final data = <Object?>[];
+        tester.pumpComponent(
+          div([
+            form(
+              id: 'search',
+              events: {
+                'submit': (e) {
+                  e.preventDefault();
+                  data.add(
+                    web.FormData(e.target as web.HTMLFormElement)
+                        .get('q')
+                        ?.dartify(),
+                  );
+                },
               },
-            },
-            [],
-          ),
-          SdkAutocomplete(
-            id: 'city',
-            label: 'City',
-            controller: c,
-            form: 'search',
-            name: 'q',
-            required: true,
-          ),
-        ]),
-      );
-      await pumpEventQueue();
-      final input =
-          web.document.getElementById('city-input') as web.HTMLInputElement;
-      input.focus();
-      // Headless Firefox updates activeElement in a background test frame
-      // without delivering the focus event.
-      if (!web.document.hasFocus()) {
-        input.dispatchEvent(web.FocusEvent('focus'));
-      }
-      await pumpEventQueue();
-      expect(c.isOpen, isTrue);
-      (web.document.getElementById('city-option-par') as web.HTMLElement)
-          .click();
-      await pumpEventQueue();
-      expect(data, ['Paris']);
-      expect(input.value, 'Paris');
-    },
-  );
+              [],
+            ),
+            SdkAutocomplete(
+              id: 'city',
+              label: 'City',
+              controller: c,
+              form: 'search',
+              name: 'q',
+              required: true,
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        final input =
+            web.document.getElementById('city-input') as web.HTMLInputElement;
+        input.focus();
+        // Headless Firefox updates activeElement in a background test frame
+        // without delivering the focus event.
+        if (!web.document.hasFocus()) {
+          input.dispatchEvent(web.FocusEvent('focus'));
+        }
+        await pumpEventQueue();
+        expect(c.isOpen, isTrue);
+        (web.document.getElementById('city-option-par') as web.HTMLElement)
+            .click();
+        await pumpEventQueue();
+        expect(data, ['Paris']);
+        expect(c.query, controlled ? '' : 'Paris');
+        if (!controlled) expect(input.value, 'Paris');
+      },
+    );
+  }
 
   testClient(
     'IME commit loads suggestions and reports busy and result states',

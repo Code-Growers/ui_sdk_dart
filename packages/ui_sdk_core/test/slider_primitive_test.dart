@@ -2,6 +2,27 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('an off-center grab can reach both ends of the track', () {
+    final instance = sliderPrimitive.create(
+      const SdkSliderOptions.declarative(defaultValue: [50]),
+    );
+    addTearDown(instance.dispose);
+    instance.api.bindTravel(
+      () => SliderTravel(start: 0, extent: 100, vertical: false, rtl: false),
+    );
+    final control = instance.parts.control.resolve(null);
+    control.press(55, 0, thumb: 0);
+    control.move(100, 0);
+    expect(instance.api.values, [95]);
+    control.move(140, 0);
+    expect(instance.api.values, [100]);
+    control.release();
+    control.press(95, 0, thumb: 0);
+    control.move(-40, 0);
+    expect(instance.api.values, [0]);
+    control.release();
+  });
+
   test('a range slider drags, steps with keys and commits once', () {
     final changes = <List<double>>[], commits = <List<double>>[];
     final events = <NumberFormEvent>[];

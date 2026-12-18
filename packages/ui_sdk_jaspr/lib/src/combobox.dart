@@ -138,9 +138,9 @@ class SdkCombobox extends StatelessComponent {
         final input =
             web.document.getElementById('$id-input') as web.HTMLInputElement?;
         if (input != null) {
-          input.value = c.query;
+          input.value = c.submittedText;
           input.setCustomValidity(
-            required && !c.hasValue && !c.readOnly && !c.disabled
+            required && c.submittedText.isEmpty && !c.readOnly && !c.disabled
                 ? requiredMessage
                 : '',
           );

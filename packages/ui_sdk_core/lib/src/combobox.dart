@@ -11,35 +11,14 @@ import 'list_composition.dart';
 import 'select.dart';
 import 'listbox.dart';
 import 'list_input_step.dart';
+import 'suggestion_reason.dart';
+
+export 'suggestion_reason.dart';
 
 enum SuggestionFilter { contains, startsWith, fuzzy, none }
 
 /// Automatic highlighting for a combobox with or without a search query.
 enum ComboboxAutoHighlight { none, whileTyping, always, selected }
-
-enum SuggestionReason {
-  input,
-  choose,
-  navigate,
-  dismiss,
-  anchorHidden,
-  imperative,
-  triggerPress,
-  clearPress,
-  escapeKey,
-  focusOut,
-  outsidePress,
-  swipe,
-
-  /// Android's back gesture.
-  back,
-
-  /// Enter committed the editor text with no suggestion highlighted.
-  inputCommit,
-
-  /// The control left the page while its list was open.
-  unmount,
-}
 
 /// How an opening of a suggestion list ended.
 typedef SuggestionResult = ({SuggestionReason reason, ChangeSource source});
@@ -428,13 +407,13 @@ abstract class SuggestionsController with ControllerNotifications {
     }
   }
 
-  String? get _popupSearch => multiple ? query : null;
+  String get _popupSearch => multiple ? query : '';
 
   void _syncPopupFilter() {
     final search = _popupSearch;
-    _filterText = search ?? '';
+    _filterText = search;
     final source = _source;
-    if (search != null && source != null && source.query != search) {
+    if (source != null && source.query != search) {
       source.setQuery(search);
     }
   }
@@ -1013,6 +992,13 @@ class ComboboxController extends SuggestionsController {
   @override
   final bool multiple;
   final bool keepQuery, allowCustomValue, controlled;
+
+  @override
+  void ownerTextChanged(String next) {
+    // An owner echoing the selected label should preserve the full list.
+    if (!multiple && !_dirty && next == textOnDismiss) _filterText = '';
+  }
+
   bool _dirty = false;
   SelectOption? _deletedSelection;
   late final List<String> _initial;
@@ -1516,6 +1502,10 @@ class AutocompleteController extends SuggestionsController {
   final bool inlineComplete, openOnFocus, submitOnSelect;
   int _submitRequest = 0;
   int get submitRequest => _submitRequest;
+  String? _submittedText;
+
+  /// The accepted label for the latest selection, even before an owner sync.
+  String get submittedText => _submittedText ?? query;
   final void Function(String text)? onSubmit;
   late final String _initial;
   @override
@@ -1682,8 +1672,9 @@ class AutocompleteController extends SuggestionsController {
     _requestOpen(false, SuggestionReason.choose);
     _syncPopupFilter();
     if (submitOnSelect) {
+      _submittedText = option.label;
       _submitRequest++;
-      onSubmit?.call(query);
+      onSubmit?.call(option.label);
     }
     notifyListeners();
     return true;

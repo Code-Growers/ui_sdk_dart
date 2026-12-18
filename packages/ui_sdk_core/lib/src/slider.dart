@@ -346,6 +346,12 @@ class SliderDrag {
     }
   }
 
+  /// Keep travel beyond the track until [update] subtracts the grab offset.
+  void updateFraction(double fraction) {
+    final span = controller.max - controller.min;
+    update(controller.min + (fraction.isFinite ? fraction : 0) * span);
+  }
+
   void update(double target, {bool press = false}) {
     if (_ended || controller.length != _start.length) return;
     target -= _offset;

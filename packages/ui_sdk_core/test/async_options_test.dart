@@ -3,6 +3,21 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
 void main() {
+  test('a chosen label loads all options between searches', () async {
+    final queries = <String>[];
+    final source = AsyncOptions<String>((query, _) {
+      queries.add(query);
+      return OptionsPage([query]);
+    }, debounce: Duration.zero);
+    source.setQuery('Ro', reason: SuggestionReason.input);
+    await Future<void>.delayed(Duration.zero);
+    source.setQuery('Rome', reason: SuggestionReason.choose);
+    await Future<void>.delayed(Duration.zero);
+    source.setQuery('Mi', reason: SuggestionReason.imperative);
+    await Future<void>.delayed(Duration.zero);
+    expect(queries, ['Ro', '', 'Mi']);
+  });
+
   test(
     'completed app-managed pages load again only after results or query change',
     () async {

@@ -535,6 +535,20 @@ void main() {
       ),
     ]);
 
+    testClient('combobox, always open', (tester) async {
+      final c = CommandController(const [
+        CommandItem('new', 'New file'),
+        CommandItem('open', 'Open file'),
+      ]);
+      await mount(
+        tester,
+        div(id: 'root', [
+          SdkCommand(id: 'cmd', label: 'Search', controller: c),
+        ]),
+      );
+      expect(await problemsOf(byId('root'), 'combobox'), isNull);
+    });
+
     testClient('combobox, open', (tester) async {
       await mount(tester, comboboxOf());
       (web.document.querySelector('[role=combobox]')! as web.HTMLElement)
@@ -991,6 +1005,19 @@ void main() {
       expect(
         error,
         contains('- div[role=dialog]: Shift+Tab keeps focus on button#one'),
+      );
+    });
+
+    test('a separate popover must still close on Escape', () async {
+      final root = render(
+        '''
+        <div><input role="combobox" aria-label="Date" aria-expanded="true" aria-controls="dates" aria-haspopup="grid">
+        <div popover style="display:block"><div role="grid" id="dates" aria-label="Dates">
+        <div role="row"><div role="gridcell">1</div></div></div></div></div>''',
+      );
+      expect(
+        await problemsOf(root, 'combobox'),
+        contains('Escape should close its popup'),
       );
     });
 

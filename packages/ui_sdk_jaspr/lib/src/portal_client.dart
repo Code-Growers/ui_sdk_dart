@@ -152,7 +152,7 @@ class _RemoteRoot extends Component {
 class _RemoteElement extends MultiChildRenderObjectElement {
   _RemoteElement(_RemoteRoot super.component);
   _RemoteRoot get portal => component as _RemoteRoot;
-  final host = web.document.createElement('div') as web.HTMLElement;
+  late final web.HTMLElement host;
   @override
   List<Component> buildChildren() => [portal.child];
   @override
@@ -166,9 +166,12 @@ class _RemoteElement extends MultiChildRenderObjectElement {
       }
       return true;
     });
+    // The source span is created on the client, so this always makes a new div.
+    final root = DomRenderElement('div', source!);
+    host = root.node as web.HTMLElement;
     host.style.display = 'contents';
     host.setAttribute('data-portal-host', '');
-    return ChildSlotRenderObject(host, source!);
+    return root;
   }
 
   @override

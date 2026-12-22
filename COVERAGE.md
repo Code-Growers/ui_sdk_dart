@@ -1,6 +1,6 @@
 # Port coverage
 
-Component directories from [upstream revision c6507be](https://github.com/vercel-labs/ui/tree/de7f3e91abe2426ffb3738a09e53aa5c292dda30/packages/core/src/components). Partial means native implementations are available with open coverage items. Verified means the family-specific interactions, parts and accessibility contracts listed below have been checked for that renderer. Full parity requires checking the upstream options, parts, interaction cases and accessible output.
+Component directories from [upstream revision c6507be](https://github.com/vercel-labs/ui/tree/c6507be6c850ecf69147101ec01d8b8aeff181c6/packages/core/src/components). Partial means native implementations are available with open coverage items. Verified means the family-specific interactions, parts and accessibility contracts listed below have been checked for that renderer. Full parity requires checking the upstream options, parts, interaction cases and accessible output.
 
 See the [upstream review](docs/upstream-review.md) for the upstream changes since the previous catalogue pin at `de7f3e9`.
 

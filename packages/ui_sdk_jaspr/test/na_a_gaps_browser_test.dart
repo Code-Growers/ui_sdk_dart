@@ -14,6 +14,8 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'remount.dart';
+
 // Upstream cases that the parity docs had marked N/A but whose behavior a
 // Jaspr page can show: selects, popup-in-form, popup, popup-asleep,
 // shortcut-slot, page-keys, navigation-menu-fields and virtualizer-find.
@@ -85,7 +87,7 @@ Future<NavigationMenuController> _panel(
   bool sharedViewport = false,
 }) async {
   final c = NavigationMenuController(const [_learn, _about]);
-  tester.pumpComponent(
+  tester.remount(
     div([
       SdkNavigationMenu(
         id: 'nav',
@@ -255,7 +257,7 @@ void main() {
     for (final modal in [true, false]) {
       final c = PopoverController<void, void>();
       var activations = 0;
-      tester.pumpComponent(
+      tester.remount(
         div([
           SdkPopover<void, void>(
             key: ValueKey(modal),
@@ -604,7 +606,7 @@ void main() {
       _el('rows').querySelectorAll('[data-findable]').length,
       greaterThan(0),
     );
-    tester.pumpComponent(list(false));
+    tester.remount(list(false));
     await _settle();
     expect(_el('rows').querySelector('[data-findable]'), isNull);
     expect(_el('rows').querySelector('[data-findable-found]'), isNull);

@@ -8,6 +8,8 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:ui_sdk_jaspr/src/popup_geometry.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'remount.dart';
+
 class _PortalFixture extends StatefulComponent {
   const _PortalFixture();
   @override
@@ -311,7 +313,7 @@ void main() {
       pointer('three', 'pointerenter');
       expect(separate.isOpen, isFalse);
       pointer('three', 'pointerleave');
-      tester.pumpComponent(div([]));
+      tester.remount(div([]));
       await pumpEventQueue();
     },
   );
@@ -346,7 +348,7 @@ void main() {
       expect(panel.getBoundingClientRect().left, closeTo(150, 1));
       expect(panel.getBoundingClientRect().top, closeTo(120, 1));
       c.close();
-      tester.pumpComponent(div([]));
+      tester.remount(div([]));
       await pumpEventQueue();
     },
   );

@@ -1,6 +1,6 @@
-# Upstream review through f59feea
+# Upstream review through c6507be
 
-The catalogue is now pinned at `f59feea`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the previous pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...f59feeae7bce840df045dd9ea57f2fa475986001)
+The catalogue is now pinned at `c6507be`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...c6507be6c850ecf69147101ec01d8b8aeff181c6)
 
 ## Covered in Dart
 

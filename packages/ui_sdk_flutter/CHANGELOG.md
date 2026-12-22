@@ -1,3 +1,7 @@
+## 0.1.0-dev.11
+
+- Let an off-center `SdkSlider` drag reach both ends, and follow the combobox fixes in `ui_sdk_core` 0.1.0-dev.11.
+
 ## 0.1.0-dev.10
 
 - Add `SdkStepper` with keyboard navigation and retained panels. Support independent hover and window blur pauses in `SdkToastRegion` and keep the radio tab stop on the focused item.

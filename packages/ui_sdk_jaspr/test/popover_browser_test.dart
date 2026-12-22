@@ -14,6 +14,8 @@ import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 import 'package:universal_web/js_interop.dart';
 
+import 'remount.dart';
+
 void main() {
   testClient(
     'a triggerless popover stays interactive in an external container',
@@ -863,7 +865,7 @@ void main() {
       expect(parent.isOpen, isFalse);
       expect(child.isOpen, isFalse);
       expect(peer.isOpen, isTrue);
-      tester.pumpComponent(div([]));
+      tester.remount(div([]));
       await pumpEventQueue();
     },
   );

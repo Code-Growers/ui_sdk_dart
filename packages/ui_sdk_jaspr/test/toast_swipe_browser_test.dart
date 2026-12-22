@@ -7,6 +7,8 @@ import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'remount.dart';
+
 // Ported from upstream packages/core/test/toast-swipe.test.ts and the swipe
 // cases of toast.test.ts, through the Jaspr toast region.
 
@@ -36,7 +38,7 @@ Future<web.HTMLElement> mount(
   String css = '',
 }) async {
   final q = Toaster()..show('Saved', persistent: true);
-  tester.pumpComponent(
+  tester.remount(
     div([
       Component.element(tag: 'style', children: [Component.text(css)]),
       SdkToastRegion(id: 'swipes', toaster: q, align: align),

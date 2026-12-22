@@ -8,6 +8,8 @@ import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'remount.dart';
+
 void main() {
   testClient(
     'segmented controls follow their toolbar without selecting on arrow keys',
@@ -579,7 +581,7 @@ void main() {
     (tester) async {
       for (final vertical in [false, true]) {
         final toolbar = ToolbarController([], vertical: vertical);
-        tester.pumpComponent(
+        tester.remount(
           SdkToolbar(
             id: 'tools',
             label: 'Tools',
@@ -768,7 +770,7 @@ void main() {
       view.setValue('removed');
       await pumpEventQueue();
       expect(toolbar.items.any((v) => v.value == 'b'), isFalse);
-      tester.pumpComponent(div([]));
+      tester.remount(div([]));
       await pumpEventQueue();
       expect(toolbar.items, isEmpty);
     },

@@ -1,3 +1,9 @@
+## 0.1.0-dev.11
+
+- Support Jaspr `0.24.0-beta.3`, whose changed `ChildSlotRenderObject` constructor stopped `SdkPortal` from compiling. Earlier `0.24.0` betas still work.
+- Submit and validate the chosen label of a controlled autocomplete, and let an off-center slider drag reach both ends.
+- `checkPattern` accepts a combobox whose list is always open.
+
 ## 0.1.0-dev.10
 
 - Add `SdkStepper`, configurable toast pauses and `--color-slider-spectrum`. Update keyboard activation, date picker form events, carousel measurements, modal scroll locking and list and tab scrolling.

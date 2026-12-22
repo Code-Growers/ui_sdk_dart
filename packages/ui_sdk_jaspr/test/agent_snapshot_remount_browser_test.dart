@@ -8,6 +8,8 @@ import 'package:jaspr/jaspr.dart';
 import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 
+import 'remount.dart';
+
 void main() {
   for (final count in [1, 2]) {
     testClient(
@@ -28,8 +30,8 @@ void main() {
         tester.pumpComponent(page());
         await pumpEventQueue();
         expect(registry.snapshot(), isNotEmpty);
-        tester.pumpComponent(div([]));
-        tester.pumpComponent(page());
+        tester.remount(div([]));
+        tester.remount(page());
         await pumpEventQueue();
         expect([
           for (final component in registry.snapshot()) component.label,

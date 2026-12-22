@@ -9,6 +9,8 @@ import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'remount.dart';
+
 // Two checkboxes named `label`, the second inside a wrapper with `attributes`.
 Component twoChecks(
   ObservationRegistry registry,
@@ -723,7 +725,7 @@ void main() {
           SelectOption('fra', 'Frankfurt', disabled: true),
           SelectOption('tyo', 'Tokyo'),
         ], multiple: multiple);
-        tester.pumpComponent(
+        tester.remount(
           SdkObservationScope(
             registry: registry,
             child: SdkSelect(

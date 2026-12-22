@@ -1,3 +1,9 @@
+## 0.1.0-dev.11
+
+- Follow Vercel UI SDK at revision `c6507be` (`@ui-sdk/core@0.1.0-beta.26`).
+- Submit the chosen label from a controlled autocomplete through `submittedText`, restore the full async list after a combobox choice, and let an off-center slider drag reach both ends with `SliderDrag.updateFraction`.
+- `AsyncOptions.setQuery` accepts a `SuggestionReason`.
+
 ## 0.1.0-dev.10
 
 - Add `StepperController`, `stepperPrimitive`, explicit `withSource` attribution, the hue spectrum and configurable toast pauses. Correct highlight indices, selected labels, trigger spacing, carousel snap margins and scroll following.

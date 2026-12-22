@@ -12,6 +12,8 @@ import 'package:jaspr_test/client_test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'remount.dart';
+
 void main() {
   testClient('a menu retains focus when its focused item disappears', (
     tester,
@@ -720,7 +722,7 @@ void main() {
     for (final id in ['tools-trigger', 'more']) {
       expect(web.document.getElementById(id)!.matches(':disabled'), isTrue);
     }
-    tester.pumpComponent(view(true));
+    tester.remount(view(true));
     await pumpEventQueue();
     for (final id in ['tools-trigger', 'more']) {
       final node = web.document.getElementById(id) as web.HTMLElement;

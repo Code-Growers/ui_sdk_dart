@@ -1,4 +1,4 @@
-## Unreleased
+## 0.1.0-dev.12
 
 - Grouped checkboxes and their parent checkbox build on the change just asked of a controlled group, so presses in one tick no longer undo each other. `CheckController` takes a `latest` reader for this.
 

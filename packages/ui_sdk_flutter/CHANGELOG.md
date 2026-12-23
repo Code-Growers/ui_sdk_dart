@@ -1,4 +1,4 @@
-## Unreleased
+## 0.1.0-dev.12
 
 - A menu opened over a dialog keeps focus when the dialog's owner closes it.
 

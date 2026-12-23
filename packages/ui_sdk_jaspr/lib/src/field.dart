@@ -234,6 +234,10 @@ class _FieldState extends State<SdkField> {
     return popup == null || !field.contains(popup);
   }
 
+  void setFocused(bool value) {
+    if (mounted) setState(() => focused = value);
+  }
+
   @override
   void dispose() {
     stopValidity?.call();
@@ -288,8 +292,9 @@ class _FieldState extends State<SdkField> {
         if (f.invalid == null && revealed && !invalid) 'data-valid': '',
       },
       events: {
-        'focusin': (_) => setState(() => focused = true),
-        'focusout': (_) => setState(() => focused = false),
+        // Removing a focused control fires focusout during a build.
+        'focusin': (_) => scheduleMicrotask(() => setFocused(true)),
+        'focusout': (_) => scheduleMicrotask(() => setFocused(false)),
       },
       [
         SdkLabel(

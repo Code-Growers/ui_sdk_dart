@@ -79,21 +79,18 @@ void main() {
 
   test('trigger menu maxVisible caps filtered items', () {
     final editor = TokenInputController();
-    final menu = TriggerMenuController(
-      editor,
-      const [
-        TriggerDefinition(
-          '@',
-          maxVisible: 2,
-          items: [
-            SelectOption('1', 'Alice'),
-            SelectOption('2', 'Alex'),
-            SelectOption('3', 'Alina'),
-            SelectOption('4', 'Bob'),
-          ],
-        ),
-      ],
-    );
+    final menu = TriggerMenuController(editor, const [
+      TriggerDefinition(
+        '@',
+        maxVisible: 2,
+        items: [
+          SelectOption('1', 'Alice'),
+          SelectOption('2', 'Alex'),
+          SelectOption('3', 'Alina'),
+          SelectOption('4', 'Bob'),
+        ],
+      ),
+    ]);
     editor.replace(0, 0, const [TokenText('@al')]);
     expect(menu.open, isTrue);
     expect(menu.items.map((o) => o.value), ['1', '2']);
@@ -186,7 +183,9 @@ void main() {
 
     // Asking for a nonexistent target peeks behind 'second' and restores 'first',
     // leaving no history entry for the peeked tab.
-    final result = await registry.act([AgentStep('Missing', 'press', const [])]);
+    final result = await registry.act([
+      AgentStep('Missing', 'press', const []),
+    ]);
     expect(result.status, AgentStatus.unavailable);
     expect(tab, 'first');
     expect(history.entries, isEmpty);

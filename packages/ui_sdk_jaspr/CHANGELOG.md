@@ -1,3 +1,7 @@
+## 0.1.0-dev.13
+
+- A field no longer throws in debug mode when a dialog inside it closes while one of the dialog's controls has focus.
+
 ## 0.1.0-dev.12
 
 - Radio and checkbox groups keep an `aria-label` or `aria-labelledby` the page sets itself when they rebuild.

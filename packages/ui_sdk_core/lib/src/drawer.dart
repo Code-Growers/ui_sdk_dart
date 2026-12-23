@@ -291,10 +291,12 @@ class DrawerController<P, R> extends DialogController<P, R> {
   }
 
   final _snapRequest = ChangeRequest();
+  late final _latestSnap = LatestValue<DrawerSnap>(() => _snap);
 
   void syncSnap(DrawerSnap point) {
     if (!points.contains(point)) return;
     _snapRequest.sync(() {
+      _latestSnap.clear();
       if (point == _snap) return;
       _motion = null;
       _snap = point;
@@ -337,7 +339,8 @@ class DrawerController<P, R> extends DialogController<P, R> {
     DrawerSnapReason reason = DrawerSnapReason.imperative,
   }) {
     if (!points.contains(point) ||
-        point == (isOpen || controlled ? _snap : _nextOpeningSnap)) {
+        point ==
+            (isOpen || controlled ? _latestSnap.value : _nextOpeningSnap)) {
       return false;
     }
     final e = ValueChange(point, reason);
@@ -347,7 +350,9 @@ class DrawerController<P, R> extends DialogController<P, R> {
         return !e.cancelled;
       },
       () {
-        if (!controlled) {
+        if (controlled) {
+          _latestSnap.ask(point);
+        } else {
           if (!isOpen) _nextOpeningSnap = point;
           syncSnap(point);
         }
@@ -360,7 +365,7 @@ class DrawerController<P, R> extends DialogController<P, R> {
     bool cycle = false,
     DrawerSnapReason reason = DrawerSnapReason.keyboard,
   }) {
-    final snaps = ordered, i = snaps.indexOf(snap) + delta;
+    final snaps = ordered, i = snaps.indexOf(_latestSnap.value) + delta;
     return setSnap(
       snaps[cycle ? i % snaps.length : i.clamp(0, snaps.length - 1)],
       reason: reason,

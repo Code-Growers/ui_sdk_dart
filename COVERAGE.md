@@ -1,6 +1,6 @@
 # Port coverage
 
-Component directories from [upstream revision c6507be](https://github.com/vercel-labs/ui/tree/c6507be6c850ecf69147101ec01d8b8aeff181c6/packages/core/src/components). Partial means native implementations are available with open coverage items. Verified means the family-specific interactions, parts and accessibility contracts listed below have been checked for that renderer. Full parity requires checking the upstream options, parts, interaction cases and accessible output.
+Component directories from [upstream revision cb749d2](https://github.com/vercel-labs/ui/tree/cb749d2cd2fa9eb2b3c2937785ff2f262ca774ff/packages/core/src/components). Partial means native implementations are available with open coverage items. Verified means the family-specific interactions, parts and accessibility contracts listed below have been checked for that renderer. Full parity requires checking the upstream options, parts, interaction cases and accessible output.
 
 See the [upstream review](docs/upstream-review.md) for the upstream changes since the previous catalogue pin at `de7f3e9`.
 
@@ -95,7 +95,7 @@ Both renderers expose an overlay host for imperative notifications, queued confi
 
 ## Behavior verification
 
-The [December 17 review](docs/upstream-review.md#upstream-review-through-de7f3e9) covers Stepper, Toast pause options, the hue spectrum and interaction fixes through `de7f3e9`. The [December 18 review](docs/upstream-review.md#upstream-review-through-c6507be) covers slider drag limits, controlled Autocomplete submission, async options, listbox focus and always-open combobox checks.
+The [December 17 review](docs/upstream-review.md#upstream-review-through-de7f3e9) covers Stepper, Toast pause options, the hue spectrum and interaction fixes through `de7f3e9`. The [December 18 review](docs/upstream-review.md#upstream-review-through-c6507be) covers slider drag limits, controlled Autocomplete submission, async options, listbox focus and always-open combobox checks. The [December 23 review](docs/upstream-review.md#upstream-review-through-cb749d2) covers same-tick commands, date parsing, hidden options and popup, sheet and focus fixes.
 
 The December 10 upstream review covers the previous pin. Highlights include rating `previewOnHover`, mixed toggle pressed state, trigger menu `maxVisible`, double-click handle reset in Resizable, Select `initialFocus` and `finalFocus`, Carousel `--carousel-page-height` and drag rotation, newest-first history undo, look-behind history exclusion, and toast/menu focus refinements. [Upstream review](docs/upstream-review.md#upstream-review-through-1237923)
 

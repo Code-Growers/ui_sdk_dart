@@ -1650,8 +1650,9 @@ void main() {
           host.dispatchEvent(web.Event('scrollend'));
           expect(c.isOpen, isFalse);
         } else {
+          // It rests at 24, the room a refused swipe gives into.
           touch('touchstart', 1);
-          scroll(-65);
+          scroll(24 - 65);
           expect(c.extent, 35);
           touch('touchend', 1);
           expect(attempts, isEmpty);
@@ -1661,7 +1662,7 @@ void main() {
           expect(attempts, [PopupReason.swipe]);
           expect(c.isOpen, isTrue);
           touch('touchstart', 1);
-          scroll(-2);
+          scroll(24 - 2);
           touch('touchend', 0);
           host.dispatchEvent(web.Event('scrollend'));
           expect(attempts, [PopupReason.swipe]);

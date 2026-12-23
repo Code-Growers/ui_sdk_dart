@@ -240,7 +240,7 @@ class TreeController with ControllerNotifications {
     if (loaded != null || currentArrived || added.isNotEmpty) {
       final accepted = setExpanded(
         {
-          ..._expanded,
+          ..._expandedNow,
           if (loaded != null) loaded,
           if (currentArrived) ..._ancestors(current),
           ...added,
@@ -263,6 +263,22 @@ class TreeController with ControllerNotifications {
   final _selectionRequest = ChangeRequest();
   final _expansionRequest = ChangeRequest();
   final _checkRequest = ChangeRequest();
+  late final _latestSelected = LatestValue<Set<String>>(() => _selected);
+  late final _latestExpanded = LatestValue<Set<String>>(() => _expanded);
+  late final _latestChecks = LatestValue<Set<String>>(() => _checks);
+
+  // What the next command builds on. Items can go while a controlled change
+  // waits for its owner.
+  Set<String> get _selectedNow =>
+      _latestSelected.value.where(_items.containsKey).toSet();
+  Set<String> get _expandedNow =>
+      _latestExpanded.value.where((key) => _items[key]?.branch == true).toSet();
+  Set<String> get _checksNow =>
+      _latestChecks.value.where(_items.containsKey).toSet();
+
+  /// The expanded branches the last controlled change in this tick asked for,
+  /// and [expanded] otherwise. A command that builds on them reads it.
+  List<String> get latestExpanded => List.unmodifiable(_expandedNow);
 
   void syncSelected(Iterable<String> values) {
     final next = _ordered(values);
@@ -271,6 +287,7 @@ class TreeController with ControllerNotifications {
       throw ArgumentError('Selection does not fit tree mode.');
     }
     _selectionRequest.sync(() {
+      _latestSelected.clear();
       _selected = next;
       notifyListeners();
     });
@@ -279,6 +296,7 @@ class TreeController with ControllerNotifications {
   void syncExpanded(Iterable<String> values) {
     final next = _ordered(values).where((v) => item(v).branch).toSet();
     _expansionRequest.sync(() {
+      _latestExpanded.clear();
       final closed = _expanded.difference(next);
       final changed = closed.isNotEmpty || next.length != _expanded.length;
       _deepRoots.removeAll(closed);
@@ -294,6 +312,7 @@ class TreeController with ControllerNotifications {
   void syncChecked(Iterable<String> values) {
     final next = _ordered(values);
     _checkRequest.sync(() {
+      _latestChecks.clear();
       _checks = _expandChecks(next);
       _refreshChecks();
       notifyListeners();
@@ -507,9 +526,13 @@ class TreeController with ControllerNotifications {
   }) {
     final next = _ordered(values).where((v) => item(v).branch).toSet();
     return _expansionRequest.run(
-      () => _accept(_expanded, next, reason, onExpand),
+      () => _accept(_expandedNow, next, reason, onExpand),
       () {
-        if (!controlledExpansion) syncExpanded(next);
+        if (controlledExpansion) {
+          _latestExpanded.ask(next);
+        } else {
+          syncExpanded(next);
+        }
       },
     );
   }
@@ -659,7 +682,11 @@ class TreeController with ControllerNotifications {
   }) =>
       containsItem(value) &&
       item(value).branch &&
-      setExpanded({...expanded, ..._ancestors(value), value}, reason: reason);
+      setExpanded({
+        ..._expandedNow,
+        ..._ancestors(value),
+        value,
+      }, reason: reason);
 
   String? _pendingReveal;
   int _focusRequest = 0;
@@ -675,13 +702,18 @@ class TreeController with ControllerNotifications {
     }
     cancelPendingNavigation();
     _pendingReveal = value;
-    final hidden = _ancestors(value).where((key) => !isExpanded(key)).toList();
+    final expanded = _expandedNow;
+    final hidden = _ancestors(
+      value,
+    ).where((key) => !expanded.contains(key)).toList();
     if (hidden.isEmpty) {
+      // Ancestors a controlled change asked to open finish it once they show.
+      if (!_ancestors(value).every(isExpanded)) return true;
       _finishReveal();
       notifyListeners();
       return true;
     }
-    if (setExpanded({..._expanded, ...hidden})) return true;
+    if (setExpanded({...expanded, ...hidden})) return true;
     if (_pendingReveal == value) _pendingReveal = null;
     return false;
   }
@@ -733,15 +765,16 @@ class TreeController with ControllerNotifications {
       _deepReason = reason;
       return toggleBranch(v, reason: reason);
     }
+    final expanded = _expandedNow;
     final next = open
         ? {
-            ..._expanded,
+            ...expanded,
             for (final branch in branches)
               if (!_needsLoad(branch)) branch.value,
           }
-        : _expanded.difference(keys);
+        : expanded.difference(keys);
     final changed =
-        next.length != _expanded.length || !_expanded.containsAll(next);
+        next.length != expanded.length || !expanded.containsAll(next);
     if (changed && !setExpanded(next, reason: reason)) return false;
     if (open) {
       _deepRoots.add(v);
@@ -764,14 +797,18 @@ class TreeController with ControllerNotifications {
     bool recursive = false,
   }) {
     if (!containsItem(v) || isDisabled(v) || !item(v).branch) return false;
-    if (recursive) return _setSubtree(v, !isExpanded(v), reason);
-    if (isExpanded(v) || loading(v)) return collapse(v, reason: reason);
+    if (recursive) return _setSubtree(v, !_expandedNow.contains(v), reason);
+    if (_expandedNow.contains(v) || loading(v)) {
+      return collapse(v, reason: reason);
+    }
     return expand(v, reason: reason);
   }
 
   /// Opens a known branch, loading its children on demand.
   bool expand(String v, {TreeReason reason = TreeReason.imperative}) {
-    if (!containsItem(v) || !item(v).branch || isExpanded(v)) return false;
+    if (!containsItem(v) || !item(v).branch) return false;
+    final expanded = _expandedNow;
+    if (expanded.contains(v)) return false;
     if (_needsLoad(item(v))) {
       if (loading(v)) return collapse(v, reason: reason);
       final request = _loading[v] = TreeLoadRequest();
@@ -780,7 +817,7 @@ class TreeController with ControllerNotifications {
       if (!request.cancelled) unawaited(_load(v, request, reason));
       return true;
     }
-    final accepted = setExpanded({..._expanded, v}, reason: reason);
+    final accepted = setExpanded({...expanded, v}, reason: reason);
     if (accepted) _announce(TreeAnnouncementType.expanded, v);
     return accepted;
   }
@@ -788,9 +825,9 @@ class TreeController with ControllerNotifications {
   /// Closes a branch or cancels an outstanding request to open it.
   bool collapse(String v, {TreeReason reason = TreeReason.imperative}) {
     if (!containsItem(v) || !item(v).branch) return false;
-    final changed = isExpanded(v);
+    final expanded = _expandedNow, changed = expanded.contains(v);
     if (changed &&
-        !setExpanded(_expanded.where((key) => key != v), reason: reason)) {
+        !setExpanded(expanded.where((key) => key != v), reason: reason)) {
       return false;
     }
     _deepRoots.remove(v);
@@ -826,8 +863,9 @@ class TreeController with ControllerNotifications {
 
   /// Opens loaded branches and follows branches supplied by later item updates.
   bool expandAll({TreeReason reason = TreeReason.imperative}) {
-    final next = {..._expanded, ..._bulkBranches(enabledOnly: false)};
-    final changed = next.length != _expanded.length;
+    final expanded = _expandedNow;
+    final next = {...expanded, ..._bulkBranches(enabledOnly: false)};
+    final changed = next.length != expanded.length;
     if (changed && !setExpanded(next, reason: reason)) return false;
     _rememberBulk(true, reason);
     return changed;
@@ -835,7 +873,7 @@ class TreeController with ControllerNotifications {
 
   /// Closes all branches and ends recursive expansion for later items.
   bool collapseAll({TreeReason reason = TreeReason.imperative}) {
-    final changed = _expanded.isNotEmpty;
+    final changed = _expandedNow.isNotEmpty;
     if (changed && !setExpanded([], reason: reason)) return false;
     _rememberBulk(false, reason);
     return changed;
@@ -845,7 +883,7 @@ class TreeController with ControllerNotifications {
     if (value == '') throw ArgumentError.value(value, 'current');
     _current = value;
     if (value != null && _items.containsKey(value)) {
-      setExpanded({..._expanded, ..._ancestors(value)});
+      setExpanded({..._expandedNow, ..._ancestors(value)});
       _active = value;
     }
     _repairFocus();
@@ -861,9 +899,13 @@ class TreeController with ControllerNotifications {
       return false;
     }
     return _selectionRequest.run(
-      () => _accept(_selected, next, reason, onSelect),
+      () => _accept(_selectedNow, next, reason, onSelect),
       () {
-        if (!controlledSelection) syncSelected(next);
+        if (controlledSelection) {
+          _latestSelected.ask(next);
+        } else {
+          syncSelected(next);
+        }
       },
     );
   }
@@ -924,7 +966,7 @@ class TreeController with ControllerNotifications {
         ? [v]
         : _leaves(v, skipDisabled: true).toList();
     if (targets.isEmpty) return false;
-    final next = {..._checks};
+    final next = _checksNow;
     if (targets.every(next.contains)) {
       next.removeAll(targets);
     } else {
@@ -936,26 +978,29 @@ class TreeController with ControllerNotifications {
   bool setChecked(Iterable<String> values) {
     if (disabled || !checkable) return false;
     final next = _expandChecks(_ordered(values));
+    final checks = _checksNow;
     if ({
       ...next,
-      ..._checks,
-    }.any((v) => isDisabled(v) && next.contains(v) != _checks.contains(v))) {
+      ...checks,
+    }.any((v) => isDisabled(v) && next.contains(v) != checks.contains(v))) {
       return false;
     }
     return _changeChecks(next, TreeReason.imperative);
   }
 
   bool _changeChecks(Set<String> next, TreeReason reason) {
-    final states = _compute(next);
+    final states = _compute(next), before = _checksNow;
     return _checkRequest.run(
       () => _accept(
-        checked.toSet(),
+        _report(before, _compute(before)).toSet(),
         _report(next, states).toSet(),
         reason,
         onCheck,
       ),
       () {
-        if (!controlledChecks) {
+        if (controlledChecks) {
+          _latestChecks.ask(next);
+        } else {
           _checks = next;
           _states = states;
           notifyListeners();
@@ -1016,7 +1061,7 @@ class TreeController with ControllerNotifications {
       final visibleKeys = visible;
       if (!visibleKeys.contains(_anchor)) _anchor = from ?? v;
       final a = visibleKeys.indexOf(_anchor!), b = visibleKeys.indexOf(v);
-      _rangeBase ??= {..._selected};
+      _rangeBase ??= _selectedNow;
       setSelected({
         ..._rangeBase!,
         ...visibleKeys
@@ -1026,11 +1071,12 @@ class TreeController with ControllerNotifications {
     } else {
       _anchor = v;
       _rangeBase = null;
-      if (toggle && isSelected(v)) {
-        setSelected(_selected.where((k) => k != v), reason: reason);
+      final selected = _selectedNow;
+      if (toggle && selected.contains(v)) {
+        setSelected(selected.where((k) => k != v), reason: reason);
       } else {
         setSelected([
-          if (mode == TreeMode.multiple && toggle) ..._selected,
+          if (mode == TreeMode.multiple && toggle) ...selected,
           v,
         ], reason: reason);
       }
@@ -1136,7 +1182,7 @@ class TreeController with ControllerNotifications {
       target = key == 'Home' ? stops.first : stops.last;
     } else if (key == forward) {
       if (!item(v).branch) return false;
-      if (!isExpanded(v)) {
+      if (!_expandedNow.contains(v)) {
         if (inactive || isDisabled(v)) return false;
         if (loading(v)) {
           // The key that stepped in is the change's, once the child lands.
@@ -1154,7 +1200,7 @@ class TreeController with ControllerNotifications {
         v,
       ).children!.map((n) => n.value).where(stops.contains).firstOrNull;
     } else if (key == backward) {
-      if (isExpanded(v) && !inactive && !isDisabled(v)) {
+      if (_expandedNow.contains(v) && !inactive && !isDisabled(v)) {
         toggleBranch(v, reason: TreeReason.navigation);
         return true;
       }
@@ -1167,7 +1213,7 @@ class TreeController with ControllerNotifications {
       return false;
     } else if (key == '*') {
       setExpanded({
-        ..._expanded,
+        ..._expandedNow,
         for (final sibling in _items.values)
           if (_parents[sibling.value] == _parents[v] &&
               sibling.branch &&
@@ -1194,7 +1240,7 @@ class TreeController with ControllerNotifications {
         mode == TreeMode.multiple) {
       final allowed = visible.where((k) => !isDisabled(k)).toSet();
       setSelected(
-        _selected.containsAll(allowed) ? [] : allowed,
+        _selectedNow.containsAll(allowed) ? [] : allowed,
         reason: TreeReason.navigation,
       );
       return true;

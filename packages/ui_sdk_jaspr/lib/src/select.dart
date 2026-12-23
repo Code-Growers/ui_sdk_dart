@@ -11,6 +11,7 @@ import 'dom_observation.dart' show nativeObservationSections;
 import 'dialog_layer.dart';
 import 'dom_tree.dart'
     show canUsePopupTrigger, elementInTree, pageLocale, typeaheadLabel;
+import 'hidden_options.dart';
 import 'input_event.dart';
 import 'list_results_status.dart';
 import 'option_groups.dart';
@@ -433,7 +434,7 @@ class _SelectState extends State<SdkSelect> {
     _consumeTriggerClick = true;
     _consumeOptionClick = null;
     openedByTouch = false;
-    final opening = !c.isOpen;
+    final opening = !c.latestOpen;
     _pointer = (
       id: event.pointerId,
       x: event.viewportX,
@@ -645,6 +646,12 @@ class _SelectState extends State<SdkSelect> {
   @override
   Component build(BuildContext context) {
     final m = component.controller;
+    if (kIsWeb) {
+      m.hidesOption = optionsHiddenIn(
+        () => web.document.getElementById('${component.id}-list'),
+        (value) => web.document.getElementById(optionId(value)),
+      );
+    }
     observation.bind(
       component.observe
           ? SdkObservationScope.of(context, placement: observation)
@@ -774,7 +781,7 @@ class _SelectState extends State<SdkSelect> {
                 _consumeTriggerClick = false;
                 return;
               }
-              if (c.isOpen) {
+              if (c.latestOpen) {
                 update(() => c.dismiss(reason: PopupReason.triggerPress));
               } else {
                 openedByTouch =
@@ -888,13 +895,20 @@ class _SelectState extends State<SdkSelect> {
                     'aria-activedescendant': optionId(value),
                 },
                 events: {
-                  'input': (e) => c.setQuery(
-                    (e.currentTarget as web.HTMLInputElement).value,
-                    composing: isDeferredListInput(e),
-                  ),
-                  'compositionend': (e) => c.endComposition(
-                    (e.currentTarget as web.HTMLInputElement).value,
-                  ),
+                  'input': (e) {
+                    final input = e.currentTarget as web.HTMLInputElement;
+                    final composing = isDeferredListInput(e);
+                    c.setQuery(input.value, composing: composing);
+                    // Text its owner kept comes back.
+                    if (!composing && input.value != c.query) {
+                      input.value = c.query;
+                    }
+                  },
+                  'compositionend': (e) {
+                    final input = e.currentTarget as web.HTMLInputElement;
+                    c.endComposition(input.value);
+                    if (input.value != c.query) input.value = c.query;
+                  },
                   'keydown': (e) {
                     // A keydown with no key, like the one autofill sends, isn't a key.
                     if (!isKeyEvent(e)) return;

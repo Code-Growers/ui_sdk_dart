@@ -704,7 +704,14 @@ class _ScrollSheetState extends State<_ScrollSheet> {
   Timer? idle, gestureIdle;
   bool gesture = false, scrolledByGesture = false;
   DrawerController get c => component.controller;
-  double get minimum => c.dismissible ? 0 : c.resolve(c.ordered.first);
+
+  // Room past the largest snap point, and below the smallest of a sheet that
+  // can't be dismissed, so browsers without a native bounce still give.
+  static const overscrollRoom = 24.0;
+
+  /// The extent shown where the scroll starts.
+  double get extentAtTop =>
+      c.dismissible ? 0 : c.resolve(c.ordered.first) - overscrollRoom;
   bool moving = false, touching = false, restMissed = false;
   bool supportsScrollEnd = false;
   int? settleFrame;
@@ -734,7 +741,11 @@ class _ScrollSheetState extends State<_ScrollSheet> {
     touching = false;
     if (gesture) markGesture();
     final host = key.currentNode;
-    if (!c.dismissible && host != null && host.scrollTop < -2) {
+    // A finger that pulled the sheet below its smallest snap point asked to
+    // dismiss it.
+    if (!c.dismissible &&
+        host != null &&
+        extentAtTop + host.scrollTop < c.resolve(c.ordered.first) - 2) {
       c.close(reason: PopupReason.swipe);
     }
     if (moving && (restMissed || !supportsScrollEnd)) waitForRest();
@@ -760,7 +771,7 @@ class _ScrollSheetState extends State<_ScrollSheet> {
     if (!mounted || !c.isOpen || moving) return;
     final host = key.currentNode;
     if (host == null) return;
-    final desired = c.resolve(c.snap) - minimum;
+    final desired = c.resolve(c.snap) - extentAtTop;
     final previous = alignedSnap;
     if (settleFrame != null && previous == desired) return;
     alignedSnap = desired;
@@ -802,7 +813,7 @@ class _ScrollSheetState extends State<_ScrollSheet> {
   void scroll() {
     final host = key.currentNode;
     if (!c.isOpen || host == null || settleFrame != null) return;
-    final extent = minimum + host.scrollTop;
+    final extent = extentAtTop + host.scrollTop;
     if (!moving) {
       if (near(c.extent, extent)) return;
       moving = true;
@@ -821,7 +832,7 @@ class _ScrollSheetState extends State<_ScrollSheet> {
     }
     idle?.cancel();
     moving = false;
-    final extent = minimum + (key.currentNode?.scrollTop ?? 0);
+    final extent = extentAtTop + (key.currentNode?.scrollTop ?? 0);
     final first = c.resolve(c.ordered.first);
     final rejected = !scrolledByGesture && extent < first - 1;
     if (rejected) {
@@ -885,7 +896,7 @@ class _ScrollSheetState extends State<_ScrollSheet> {
         align();
       });
     }
-    final max = largest - minimum + 24;
+    final max = largest - extentAtTop + overscrollRoom;
     return div(
       key: key,
       attributes: {
@@ -927,7 +938,7 @@ class _ScrollSheetState extends State<_ScrollSheet> {
             attributes: {
               'aria-hidden': 'true',
               'style':
-                  'position:absolute;top:${stop - minimum}px;height:1px;width:1px;scroll-snap-align:start;pointer-events:none',
+                  'position:absolute;top:${stop - extentAtTop}px;height:1px;width:1px;scroll-snap-align:start;pointer-events:none',
             },
             [],
           ),
@@ -937,7 +948,7 @@ class _ScrollSheetState extends State<_ScrollSheet> {
           attributes: {
             'data-slot': 'drawer-surface',
             'style':
-                'position:absolute;top:calc(100% - ${minimum}px);width:100%;height:${largest}px;box-sizing:border-box;pointer-events:auto;background:Canvas;color:CanvasText;overscroll-behavior:auto;overflow-y:${near(c.extent, largest) ? "auto" : "hidden"}',
+                'position:absolute;top:calc(100% - ${extentAtTop}px);width:100%;height:${largest}px;box-sizing:border-box;pointer-events:auto;background:Canvas;color:CanvasText;overscroll-behavior:auto;overflow-y:${near(c.extent, largest) ? "auto" : "hidden"}',
           },
           component.children,
         ),

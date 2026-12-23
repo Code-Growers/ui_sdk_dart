@@ -143,7 +143,7 @@ class CollapsibleApi {
     Object? event,
   }) {
     final options = _context.options;
-    if (!_context.mounted || next == isOpen) return false;
+    if (!_context.mounted || next == _context.latest) return false;
     final request = _request = PanelOpeningRequest(
       findInPage: reason == DisclosureReason.findInPage,
     );
@@ -171,7 +171,7 @@ class CollapsibleApi {
   bool toggle({
     DisclosureReason reason = DisclosureReason.imperative,
     Object? event,
-  }) => setOpen(!isOpen, reason: reason, event: event);
+  }) => setOpen(!_context.latest, reason: reason, event: event);
   bool reveal([Object? event]) =>
       open(reason: DisclosureReason.findInPage, event: event);
 

@@ -11,6 +11,7 @@ import 'dart:async';
 import 'package:universal_web/js_interop.dart';
 
 import 'option_groups.dart';
+import 'hidden_options.dart';
 import 'input_event.dart';
 import 'shortcuts.dart' show appleShortcuts;
 import 'choice_popup.dart';
@@ -125,6 +126,12 @@ class SdkCombobox extends StatelessComponent {
   @override
   Component build(BuildContext context) {
     final c = controller;
+    if (kIsWeb) {
+      c.hidesOption = optionsHiddenIn(
+        () => web.document.getElementById('$id-list'),
+        (value) => web.document.getElementById(optionId(value)),
+      );
+    }
     final popupEditor = inputInPopup && c is ComboboxController;
     final field = SdkFieldScope.of(context, id);
     final fieldLabel = field == null ? null : '$id-label';
@@ -282,8 +289,11 @@ class SdkCombobox extends StatelessComponent {
             if (input.value != c.query) input.value = c.query;
           }
         },
-        'compositionend': (e) =>
-            c.endComposition((e.currentTarget as web.HTMLInputElement).value),
+        'compositionend': (e) {
+          final input = e.currentTarget as web.HTMLInputElement;
+          c.endComposition(input.value);
+          if (input.value != c.query) input.value = c.query;
+        },
         if (c is AutocompleteController && c.openOnFocus)
           'focus': (_) {
             if (!mirror && !restoringFocus) c.show();

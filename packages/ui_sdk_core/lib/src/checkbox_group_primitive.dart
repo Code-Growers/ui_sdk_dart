@@ -294,9 +294,11 @@ class CheckboxGroupApi {
   bool _restoreMember(String value, bool checked) =>
       _context.mounted &&
       value.isNotEmpty &&
-      isChecked(value) != checked &&
+      controller.latestValue.contains(value) != checked &&
       _write(
-        checked ? [...this.value, value] : this.value.where((v) => v != value),
+        checked
+            ? [...controller.latestValue, value]
+            : controller.latestValue.where((v) => v != value),
         CheckReason.restore,
       );
 
@@ -306,9 +308,10 @@ class CheckboxGroupApi {
     bool checked, {
     CheckReason reason = CheckReason.imperative,
   }) {
-    if (!isEnabled(value) || isChecked(value) == checked) return false;
+    final latest = controller.latestValue;
+    if (!isEnabled(value) || latest.contains(value) == checked) return false;
     return setValue(
-      checked ? [...this.value, value] : this.value.where((v) => v != value),
+      checked ? [...latest, value] : latest.where((v) => v != value),
       reason: reason,
     );
   }
@@ -317,7 +320,7 @@ class CheckboxGroupApi {
   /// checkboxes keep their state, and values outside [allValues] drop out
   /// either way.
   bool setAll(bool checked, {CheckReason reason = CheckReason.imperative}) {
-    final kept = value.where(_locked);
+    final kept = controller.latestValue.where(_locked);
     return setValue(
       checked ? [...kept, ...allValues.where((v) => !_locked(v))] : kept,
       reason: reason,

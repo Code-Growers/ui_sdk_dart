@@ -126,13 +126,17 @@ class AccordionController with ControllerNotifications, MountedFieldsets {
     _propsOf(item)?.onOpenChangeComplete?.call(open);
   }
 
-  bool _sameValue(List<String> next) =>
-      next.length == _value.length &&
-      next.indexed.every((entry) => entry.$2 == _value[entry.$1]);
+  late final _latest = LatestValue<List<String>>(() => _value);
+  bool _sameValue(List<String> next, [List<String>? other]) {
+    final current = other ?? _value;
+    return next.length == current.length &&
+        next.indexed.every((entry) => entry.$2 == current[entry.$1]);
+  }
 
   void syncValue(Iterable<String> requested) {
     final next = _normalize(requested);
     _changeRequest.sync(() {
+      _latest.clear();
       if (!_sameValue(next)) {
         final remaining = next.toSet();
         final added = remaining.difference(_value.toSet());
@@ -173,15 +177,16 @@ class AccordionController with ControllerNotifications, MountedFieldsets {
     Object? event,
   }) {
     final next = _normalize(requested);
-    if (_sameValue(next)) return false;
+    final latest = _latest.value;
+    if (_sameValue(next, latest)) return false;
     final change = AccordionChange(next, reason, event: event);
     return withChangeSource(
       change.source,
       () => _changeRequest.run(
         () {
-          for (final key in {...value, ...next}) {
+          for (final key in {...latest, ...next}) {
             final open = next.contains(key);
-            if (isOpen(key) == open) continue;
+            if (latest.contains(key) == open) continue;
             final itemChange = AccordionChange(open, reason, event: event);
             _propsOf(key)?.onOpenChange?.call(itemChange);
             if (itemChange.cancelled) return false;
@@ -196,7 +201,11 @@ class AccordionController with ControllerNotifications, MountedFieldsets {
           return !change.cancelled;
         },
         () {
-          if (!controlled) syncValue(next);
+          if (controlled) {
+            _latest.ask(next);
+          } else {
+            syncValue(next);
+          }
         },
       ),
     );
@@ -207,9 +216,9 @@ class AccordionController with ControllerNotifications, MountedFieldsets {
     AccordionReason reason = AccordionReason.imperative,
     Object? event,
   }) {
-    if (isOpen(item) || !_acceptsValue(item)) return false;
+    if (_latest.value.contains(item) || !_acceptsValue(item)) return false;
     return setValue(
-      [if (multiple) ...value, item],
+      [if (multiple) ..._latest.value, item],
       reason: reason,
       event: event,
     );
@@ -220,9 +229,11 @@ class AccordionController with ControllerNotifications, MountedFieldsets {
     AccordionReason reason = AccordionReason.imperative,
     Object? event,
   }) {
-    if (!isOpen(item) || (!multiple && !collapsible)) return false;
+    if (!_latest.value.contains(item) || (!multiple && !collapsible)) {
+      return false;
+    }
     return setValue(
-      value.where((v) => v != item),
+      _latest.value.where((v) => v != item),
       reason: reason,
       event: event,
     );
@@ -232,7 +243,7 @@ class AccordionController with ControllerNotifications, MountedFieldsets {
     String item, {
     AccordionReason reason = AccordionReason.imperative,
     Object? event,
-  }) => isOpen(item)
+  }) => _latest.value.contains(item)
       ? close(item, reason: reason, event: event)
       : open(item, reason: reason, event: event);
   void bindObservation(
@@ -362,7 +373,7 @@ class AccordionController with ControllerNotifications, MountedFieldsets {
   }) =>
       multiple &&
       !_bulkDisabled &&
-      setValue({...value, ...enabled}, reason: reason, event: event);
+      setValue({..._latest.value, ...enabled}, reason: reason, event: event);
   bool openAll({
     AccordionReason reason = AccordionReason.imperative,
     Object? event,
@@ -378,7 +389,7 @@ class AccordionController with ControllerNotifications, MountedFieldsets {
   }) =>
       !_bulkDisabled &&
       (multiple || collapsible) &&
-      setValue(value.where(keep), reason: reason, event: event);
+      setValue(_latest.value.where(keep), reason: reason, event: event);
   bool closeAll({
     AccordionReason reason = AccordionReason.imperative,
     Object? event,

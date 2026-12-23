@@ -60,6 +60,8 @@ class ToastEntry {
 
 class Toaster with ControllerNotifications {
   Toaster({this.defaultDuration = const Duration(seconds: 5)});
+
+  /// How long a toast shows while nothing pauses it, unless it says otherwise.
   final Duration defaultDuration;
 
   int _regions = 0;
@@ -96,6 +98,10 @@ class Toaster with ControllerNotifications {
     }
   }
 
+  /// Shows a toast, or updates the one with [id], and returns its id.
+  ///
+  /// [duration] is how long it shows while nothing pauses it. Zero or less
+  /// closes it as soon as it shows, and [persistent] keeps it until dismissed.
   String show(
     String title, {
     String? id,

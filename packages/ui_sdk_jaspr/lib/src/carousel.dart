@@ -991,7 +991,7 @@ class _Carousel extends State<SdkCarousel> {
               if (c.playing) 'data-playing': '',
               if (c.paused) 'data-paused': '',
             },
-            onClick: () => c.setPlaying(!c.playing),
+            onClick: () => c.togglePlaying(),
             [.text(c.playing ? w.stopLabel : w.playLabel)],
           ),
         div(

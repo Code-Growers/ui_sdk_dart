@@ -224,7 +224,9 @@ class ColorPickerApi {
     final c = _controller, max = c.maximum(channel);
     return _set(
       channel,
-      (c.channelValue(channel) + max / 10 * direction).clamp(0, max).toDouble(),
+      (c.latestChannelValue(channel) + max / 10 * direction)
+          .clamp(0, max)
+          .toDouble(),
     );
   }
 
@@ -232,7 +234,8 @@ class ColorPickerApi {
     final c = _controller;
     return _set(
       channel,
-      c.channelValue(channel) + c.step(channel) * (shift ? 10 : 1) * direction,
+      c.latestChannelValue(channel) +
+          c.step(channel) * (shift ? 10 : 1) * direction,
     );
   }
 

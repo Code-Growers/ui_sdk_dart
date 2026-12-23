@@ -220,6 +220,24 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
     return inside;
   }
 
+  bool opening = false;
+
+  /// Whether content with autofocus, or a popup nested in this one, took
+  /// focus while it opened.
+  bool focusTaken(PopoverFocus focus, int order) {
+    // Focus still on its way into the popover isn't focus leaving it.
+    opening = true;
+    try {
+      FocusManager.instance.applyFocusChangesIfNeeded();
+    } finally {
+      opening = false;
+    }
+    return PopupFocusOrder.heldAbove(order, null) ||
+        focus == PopoverFocus.auto &&
+            content.hasFocus &&
+            !content.hasPrimaryFocus;
+  }
+
   void update() {
     if (!widget._isTooltip && c.openOnHover) {
       final anchor = c.activeTrigger;
@@ -252,6 +270,8 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
       shown = c.isOpen;
       if (shown) {
         PopupFocusOrder.opened();
+        final order = PopupFocusOrder.current;
+        PopupFocusOrder.mark(content, order);
         sheet = popupPresentsAsSheet(context, widget.presentation);
         dragOffset = 0;
         portal.show();
@@ -271,7 +291,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
           );
           if (focus == PopoverFocus.auto && target != null) {
             target.requestFocus();
-          } else if (focus != PopoverFocus.none) {
+          } else if (focus != PopoverFocus.none && !focusTaken(focus, order)) {
             content.requestScopeFocus();
             if (focus == PopoverFocus.auto) content.nextFocus();
           }
@@ -354,7 +374,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>>
       }
       if (content.hasFocus) preview.focusContent();
     }
-    if (!shown) return;
+    if (!shown || opening) return;
     if (!content.hasFocus &&
         !button.hasFocus &&
         !(c.activeTrigger is PopupTriggerAnchor &&

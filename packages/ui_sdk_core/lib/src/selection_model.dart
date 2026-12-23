@@ -19,10 +19,16 @@ class SelectionModel<R> {
     required this.order,
     this.multiple,
     this.selectable,
-  }) : _previous = List.of(keys());
+    List<String> Function()? latest,
+  }) : _latest = latest ?? keys,
+       _previous = List.of(keys());
 
   /// The selected keys now.
   final List<String> Function() keys;
+
+  // What a change builds on. A controlled owner answers later than the change,
+  // so it can pass `latest` with the keys the last change asked for.
+  final List<String> Function() _latest;
 
   /// Asks for a new selection and returns whether it went through.
   final bool Function(List<String> value, R reason) set;
@@ -92,18 +98,18 @@ class SelectionModel<R> {
   /// what's selected now. Null clears it.
   void setAnchor(String? key) {
     sync();
-    _anchor = key == null ? null : (key: key, base: List.of(keys()));
+    _anchor = key == null ? null : (key: key, base: List.of(_latest()));
   }
 
   void _replace(String key, R reason) {
     if (!_selectable(key)) return;
-    if (!_sameKeys(keys(), [key]) && !_set([key], reason)) return;
+    if (!_sameKeys(_latest(), [key]) && !_set([key], reason)) return;
     _anchor = (key: key, base: [key]);
   }
 
   void _toggle(String key, R reason) {
     if (!_selectable(key)) return;
-    final current = keys();
+    final current = _latest();
     final next = current.contains(key)
         ? [
             for (final k in current)
@@ -125,7 +131,7 @@ class SelectionModel<R> {
     sync();
     if (_multiple) return _toggle(key, reason);
     if (!_selectable(key)) return;
-    if (_sameKeys(keys(), [key])) {
+    if (_sameKeys(_latest(), [key])) {
       _toggle(key, reason);
     } else {
       _replace(key, reason);
@@ -142,7 +148,7 @@ class SelectionModel<R> {
     final list = order();
     var anchor = _anchor;
     if (anchor == null || !list.contains(anchor.key)) {
-      anchor = _anchor = (key: from ?? key, base: List.of(keys()));
+      anchor = _anchor = (key: from ?? key, base: List.of(_latest()));
     }
     final start = list.indexOf(anchor.key), end = list.indexOf(key);
     final range = start == -1 || end == -1
@@ -156,7 +162,7 @@ class SelectionModel<R> {
     final base = additive ? anchor.base : const <String>[];
     final kept = base.toSet();
     final next = [...base, ...range.where((k) => !kept.contains(k))];
-    if (!_sameKeys(next, keys())) _set(next, reason);
+    if (!_sameKeys(next, _latest())) _set(next, reason);
   }
 
   /// Selects every selectable item in [order], or none once they all are,
@@ -164,7 +170,7 @@ class SelectionModel<R> {
   void toggleAll(R reason) {
     sync();
     if (!_multiple) return;
-    final current = keys();
+    final current = _latest();
     final all = order().where(_selectable).toList();
     final selected = current.toSet();
     final List<String> next;

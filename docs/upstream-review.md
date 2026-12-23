@@ -1,6 +1,6 @@
-# Upstream review through c6507be
+# Upstream review through cb749d2
 
-The catalogue is now pinned at `c6507be`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...c6507be6c850ecf69147101ec01d8b8aeff181c6)
+The catalogue is now pinned at `cb749d2`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...cb749d2cd2fa9eb2b3c2937785ff2f262ca774ff)
 
 ## Covered in Dart
 
@@ -307,3 +307,27 @@ The December 18, 2026 snapshot covers [10 commits on main](https://github.com/ve
 | `4dd7b1de` | Deferred listbox focus callbacks already check whether the primitive is mounted. A regression test disposes the list before focus restoration runs. |
 
 The optional upstream stylesheet's pending-button delay (`48829e1a`) has no Dart equivalent. The React date picker test (`babe0141`), Toast documentation test (`d1cab733`) and Stepper preview layout (`a5da6054`) affect upstream tests and examples only.
+
+## Upstream review through cb749d2
+
+The December 23, 2026 snapshot covers [37 commits on main](https://github.com/vercel-labs/ui/compare/c6507be6c850ecf69147101ec01d8b8aeff181c6...cb749d2cd2fa9eb2b3c2937785ff2f262ca774ff) after `@ui-sdk/core@0.1.0-beta.26`. Regenerating the catalogue and primitive schemas changed only the revision headers.
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `10b42050` | Commands that run in one tick build on the value last asked of a controlled owner. Getters keep returning the rendered value. |
+| `fe2260ea`, `295d8c89` | Date parsing accepts more locale formats and eras. Calendar cells show the day number alone. |
+| `7e3fddb4` | `SpansController.update` keeps a span within its minimum and maximum size. |
+| `ca4c7197`, `c6dc7040` | Jaspr list and toolbar keys skip options and buttons the page hides. Flutter widgets have no page styles that hide a rendered option. |
+| `85bb6e66`, `9a5296d0` | Flutter lists stay still when the pointer highlights an option. Jaspr menus keep their highlight, and both renderers keep an open submenu, on a pointer exit without movement. |
+| `fcdda32d` | Jaspr search fields return to the text their owner kept. |
+| `b3b35eb1`, `e5b74eee` | An agent step reaches a tooltip that shares its trigger when only the tooltip takes the action. An outline reads two pages of a pagination and counts the rest. |
+| `dc89f761`, `7e8ffea6`, `bbb99a71` | Jaspr sheets stay still for a mouse press, reveal a focused scroll area from outside it, and give under a swipe that can't dismiss them. |
+| `e59daeac`, `9992975b` | Both renderers leave focus with a dialog opened over a closing one. A Flutter popover leaves focus where its content took it. |
+| `b6b77f10`, `fb9f5f84` | A focused Flutter toast keeps its Escape. A Jaspr field ignores validity changes inside a popover or dialog. |
+| `62944246`, `616d49c4` | API comments cover steps kept before a failed one, and a toast duration of zero. |
+
+Popup anchor changes (`ce0a1feb`), hover popovers under touch (`81e9b5f3`), the sheet's return to its largest snap point (`13a1a2ef`) and the date picker's stale draft (`95b6ee1f`) already behaved as upstream now does, and have regression tests. The tooltip popover reset (`021e9988`) was checked by reading the code.
+
+These have no Dart counterpart: lazily loaded sheet code (`8ac2d71b`), toast height transitions (`da57316e`), presses over an enlarged resize handle (`cb749d2c`), resolving agent steps passed as a callback (`0d27765a`), exported promise message types (`833039ac`), the server toaster (`56ce1686`), React bindings (`ca388f5e`), the optional stylesheet (`e9fcc6d1`, `d37d0157`) and documentation or test changes (`13ce10e2`, `8485a132`, `ec63b3c4`).
+
+Two gaps remain. A menu opened over a closing dialog is not covered by the focus check, and a "check all" parent pressed in the same tick as one of its children starts from the rendered group.

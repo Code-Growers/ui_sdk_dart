@@ -1,8 +1,14 @@
 ## 0.1.0-dev.11
 
-- Follow Vercel UI SDK at revision `c6507be` (`@ui-sdk/core@0.1.0-beta.26`).
+- Follow Vercel UI SDK at revision `cb749d2` (`@ui-sdk/core@0.1.0-beta.26`).
 - Submit the chosen label from a controlled autocomplete through `submittedText`, restore the full async list after a combobox choice, and let an off-center slider drag reach both ends with `SliderDrag.updateFraction`.
 - `AsyncOptions.setQuery` accepts a `SuggestionReason`.
+- Commands that run before a controlled owner renders build on the value just asked for, so two steps in one tick no longer undo each other. Getters still return the rendered value.
+- Read more locale dates: weekday names with hyphens, month names marked beside a year, Chinese, Japanese and Korean dates without spaces, Buddhist two-digit years and either numeric field order.
+- **Changed:** calendar cells show only the day number, without the unit or period some locales add, like `16` for `16日`.
+- Listbox, Select, Combobox, Command and Toolbar keys skip options a renderer reports as hidden through `hidesOption` or `bindHidden`.
+- Agents reach a tooltip that shares its trigger with a button, and a wrong guess reads at most two pages of a paginated list.
+- Keep `SpansController.update` within the minimum and maximum size, and keep a submenu open when the pointer leaves its row without moving.
 
 ## 0.1.0-dev.10
 

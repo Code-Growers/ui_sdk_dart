@@ -802,7 +802,7 @@ class _Carousel extends State<SdkCarousel> with WidgetsBindingObserver {
               if (widget.showPlay)
                 button(
                   c.playing ? widget.stopLabel : widget.playLabel,
-                  () => c.setPlaying(!c.playing),
+                  () => c.togglePlaying(),
                 ),
               Focus(
                 focusNode: viewportFocus,

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -23,6 +24,9 @@ void revealListOption(BuildContext context) {
 }
 
 /// Reveals virtual focus inside the nearest list viewport after its row is laid out.
+///
+/// A row the pointer highlights stays where it is, so a list never scrolls
+/// under the pointer.
 class ListOptionReveal extends StatefulWidget {
   const ListOptionReveal({
     super.key,
@@ -38,7 +42,16 @@ class ListOptionReveal extends StatefulWidget {
 }
 
 class _ListOptionRevealState extends State<ListOptionReveal> {
+  bool _pointed = false;
+
+  // The highlight a hover causes rebuilds the row before the frame ends.
+  void _hovered(PointerHoverEvent _) {
+    _pointed = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _pointed = false);
+  }
+
   void reveal() {
+    if (_pointed) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !widget.active) return;
       revealListOption(context);
@@ -58,5 +71,6 @@ class _ListOptionRevealState extends State<ListOptionReveal> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) =>
+      Listener(onPointerHover: _hovered, child: widget.child);
 }

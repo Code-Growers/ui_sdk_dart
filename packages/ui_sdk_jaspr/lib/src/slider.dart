@@ -173,7 +173,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
   }
 
   void finishKey() {
-    if (keyThumb case final i? when !c.matches(keyStart!)) {
+    if (keyThumb case final i? when c.changedFrom(keyStart!)) {
       final owner = c;
       owner.commit(i, SliderReason.stepKey);
       formEvent(owner, NumberFormEvent.change);
@@ -303,7 +303,7 @@ class _SliderState extends State<SdkSlider> with FieldsetState<SdkSlider> {
               final before = c.values;
               if (interactive && el.valueAsNumber.isFinite) {
                 c.move(i, el.valueAsNumber, SliderReason.accessibilityAdjust);
-                if (!c.matches(before)) {
+                if (c.changedFrom(before)) {
                   c.commit(i, SliderReason.accessibilityAdjust);
                 }
               }

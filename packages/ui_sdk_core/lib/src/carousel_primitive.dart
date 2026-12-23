@@ -373,7 +373,7 @@ final carouselPrimitive =
                 paused: api.controller.paused,
                 press: () {
                   if (!api._off) {
-                    api.controller.setPlaying(!api.controller.playing);
+                    api.controller.togglePlaying();
                   }
                 },
               ),

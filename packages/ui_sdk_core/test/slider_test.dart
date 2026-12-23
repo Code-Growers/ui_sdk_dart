@@ -225,8 +225,10 @@ void main() {
       c.key(0, SliderKey.right);
       expect(proposals.last.value, [15]);
       expect(c.values, [13]);
+      // A commit reports the value just asked for, which renders later.
       SliderDrag(c, 25).finish();
-      expect(commits, isEmpty);
+      expect(commits.single.value, [25]);
+      commits.clear();
       c.syncValues([90, 32]);
       expect(c.values, [32, 90]);
       expect(c.formatValue(1500, locale: 'en'), '1,500');

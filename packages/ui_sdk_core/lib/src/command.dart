@@ -1,3 +1,4 @@
+import 'hidden_options.dart';
 import 'agent_string_list.dart';
 import 'async_options.dart';
 import 'text_match.dart';
@@ -45,7 +46,7 @@ enum CommandReason {
 
 double commandScore(String label, String query) => fuzzyScore(label, query);
 
-class CommandController with ControllerNotifications {
+class CommandController with ControllerNotifications, HiddenOptions {
   CommandController(
     List<CommandItem> items, {
     this.emptyItems,
@@ -166,10 +167,14 @@ class CommandController with ControllerNotifications {
   final _pagesRequest = ChangeRequest();
   final _queryRequest = ChangeRequest();
   final _activeRequest = ChangeRequest();
+  late final _latestPages = LatestValue<List<String>>(() => pages);
+  late final _latestQuery = LatestValue<String>(() => _query);
+  late final _latestActive = LatestValue<String?>(() => _active);
 
   void syncPages(List<String> path) {
     final next = List<String>.of(path);
     _pagesRequest.sync(() {
+      _latestPages.clear();
       _setPages(next);
       if (!controlledValue) _settle();
       notifyListeners();
@@ -183,6 +188,7 @@ class CommandController with ControllerNotifications {
     final hold =
         composing || _queryRequest.isRequesting && _composingFrom != null;
     _queryRequest.sync(() {
+      _latestQuery.clear();
       final revision = ++_queryRevision;
       final request = _requestedHighlight;
       _requestedHighlight = null;
@@ -208,6 +214,7 @@ class CommandController with ControllerNotifications {
 
   void syncValue(String? value) {
     _activeRequest.sync(() {
+      _latestActive.clear();
       if (value != active) {
         _active = value;
         notifyListeners();
@@ -350,7 +357,7 @@ class CommandController with ControllerNotifications {
   }) {
     final held = _composingFrom;
     final commit = held != null && !composing;
-    if (text == query && !commit) return false;
+    if (text == _latestQuery.value && !commit) return false;
     final revision = ++_queryRevision;
     _requestedHighlight = null;
     _composingFrom = composing ? held ?? query : null;
@@ -364,6 +371,8 @@ class CommandController with ControllerNotifications {
       () {
         if (!controlledQuery || commit && text == query) {
           syncQuery(text, composing: composing);
+        } else {
+          _latestQuery.ask(text);
         }
       },
     );
@@ -410,7 +419,7 @@ class CommandController with ControllerNotifications {
   }
 
   bool _requestHighlight(String? value, CommandReason reason) {
-    if (value == active) return false;
+    if (value == _latestActive.value) return false;
     final change = ValueChange(value, reason);
     return _activeRequest.run(
       () {
@@ -418,13 +427,21 @@ class CommandController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (!controlledValue) syncValue(value);
+        if (controlledValue) {
+          _latestActive.ask(value);
+        } else {
+          syncValue(value);
+        }
       },
     );
   }
 
   void move(int delta, {bool edge = false}) {
-    final enabled = results.where((i) => !i.disabled).toList();
+    final enabled = reachableOptions(
+      results.where((i) => !i.disabled),
+      (item) => item.value,
+      active,
+    );
     if (enabled.isEmpty) return;
     var next = enabled.indexWhere((i) => i.value == active);
     if (!edge && delta > 0 && next == enabled.length - 1 && hasMore) {
@@ -451,10 +468,10 @@ class CommandController with ControllerNotifications {
       if (item == null) return false;
       level = item.children!;
     }
-    bool applied() =>
+    bool same(List<String> pages) =>
         path.length == pages.length &&
         path.indexed.every((e) => pages[e.$1] == e.$2);
-    if (applied()) return false;
+    if (same(_latestPages.value)) return false;
     final event = ValueChange(
       List<String>.unmodifiable(path),
       CommandReason.imperative,
@@ -465,10 +482,14 @@ class CommandController with ControllerNotifications {
             return !event.cancelled;
           },
           () {
-            if (!controlledPages) syncPages(event.value);
+            if (controlledPages) {
+              _latestPages.ask(event.value);
+            } else {
+              syncPages(event.value);
+            }
           },
         ) &&
-        applied();
+        same(pages);
   }
 
   void bindObservation(
@@ -527,7 +548,8 @@ class CommandController with ControllerNotifications {
   }
 
   bool back({CommandReason reason = CommandReason.back}) {
-    if (_stack.isEmpty) return false;
+    final pages = _latestPages.value;
+    if (pages.isEmpty) return false;
     final change = ValueChange(pages.take(pages.length - 1).toList(), reason);
     return _pagesRequest.run(
       () {
@@ -535,7 +557,10 @@ class CommandController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (controlledPages) return;
+        if (controlledPages) {
+          _latestPages.ask(change.value);
+          return;
+        }
         final (page, prior) = _stack.removeLast();
         _composingFrom = null;
         if (!controlledQuery) _query = prior;
@@ -657,7 +682,7 @@ class CommandController with ControllerNotifications {
     CommandReason reason,
     bool Function() select,
   ) {
-    final next = [...pages, item.value];
+    final next = [..._latestPages.value, item.value];
     final accepted = _pagesRequest.run(
       () {
         if (!select()) return false;
@@ -666,7 +691,10 @@ class CommandController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (controlledPages) return;
+        if (controlledPages) {
+          _latestPages.ask(next);
+          return;
+        }
         _stack.add((item, query));
         _composingFrom = null;
         if (!controlledQuery) _query = '';
@@ -712,11 +740,11 @@ class CommandController with ControllerNotifications {
         );
         return true;
       case 'Escape':
-        return query.isNotEmpty
+        return _latestQuery.value.isNotEmpty
             ? search('', reason: CommandReason.escape)
             : back(reason: CommandReason.escape);
       case 'Backspace':
-        return query.isEmpty && back();
+        return _latestQuery.value.isEmpty && back();
       default:
         return false;
     }

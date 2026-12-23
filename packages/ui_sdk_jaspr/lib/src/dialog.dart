@@ -500,6 +500,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       modal: el,
     );
     if (c.isOpen) {
+      PopupFocusOrder.mark(el, openOrder);
       if (!_openDialogs.contains(this)) {
         if (_openDialogs.isEmpty) {
           web.window.addEventListener('keydown', dialogKey);
@@ -592,7 +593,10 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             !component.returnFocus ||
             owner != c ||
             revision != transition ||
-            c.isOpen) {
+            c.isOpen ||
+            // One that opened over this one before the close keeps the focus
+            // it took.
+            focusOrder != null && PopupFocusOrder.heldAbove(openOrder, el)) {
           return;
         }
         final chosen = component.finalFocusSelector == null

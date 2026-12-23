@@ -46,7 +46,7 @@ Add UI SDK Dart to this Flutter app so agents can discover and operate its contr
 
 Agents can discover controls by name, read their current state, follow app-defined paths to open panels or reach controls that have yet to mount, and invoke the same actions users do. Apps choose what to expose and can require confirmation, redact sensitive values, and support undo for controls that provide it. Jaspr is the primary renderer, and Flutter uses the same agent API.
 
-A Dart-native port of [Vercel UI SDK at revision c6507be](https://github.com/vercel-labs/ui/tree/c6507be6c850ecf69147101ec01d8b8aeff181c6). [Coverage](COVERAGE.md) tracks each upstream family and the implementation status of both renderers.
+A Dart-native port of [Vercel UI SDK at revision cb749d2](https://github.com/vercel-labs/ui/tree/cb749d2cd2fa9eb2b3c2937785ff2f262ca774ff). [Coverage](COVERAGE.md) tracks each upstream family and the implementation status of both renderers.
 
 - `packages/ui_sdk_core` contains platform-independent controllers, value constraints, change events, and navigation logic.
 - `packages/ui_sdk_jaspr` renders semantic HTML and handles browser input after hydration.
@@ -108,7 +108,7 @@ Jaspr also has a component library inspired by shadcn/ui. [shadcn_jaspr on pub.d
 
 ## Try the Jaspr demo
 
-With Dart and Jaspr CLI 0.24.0-beta.1 installed:
+With Dart and Jaspr CLI 0.24.0-beta.3 installed:
 
 ```sh
 cd example

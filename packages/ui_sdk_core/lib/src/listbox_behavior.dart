@@ -222,7 +222,7 @@ class ListboxBehavior<S, T> {
        _onHighlight = onHighlight,
        _onEnd = onEnd {
     _navigator = ListNavigator<T>(
-      data: _entries,
+      data: () => _reachable(highlighted()),
       mode: null,
       loop: loop ?? () => true,
       skipDisabled: true,
@@ -367,6 +367,21 @@ class ListboxBehavior<S, T> {
     ];
   }
 
+  bool Function(String key)? _hides;
+
+  /// Tells which mounted options the page hides, which the keys skip. A list
+  /// that isn't showing, like a closed popup's, should hide none.
+  void bindHidden(bool Function(String key)? hides) => _hides = hides;
+
+  List<ListItem<T>> _reachable(String? from) {
+    final hides = _hides;
+    if (hides == null) return _entries();
+    return [
+      for (final item in _entries())
+        if (item.key == from || !hides(item.key)) item,
+    ];
+  }
+
   bool _inData(String key) => switch (_items?.call()) {
     final data? => flattenListData(data).any((flat) => flat.item.key == key),
     null => false,
@@ -398,7 +413,8 @@ class ListboxBehavior<S, T> {
       if (_onEnd case final onEnd? when index != -1) {
         // Skipped options at the end can't be reached, so the last one left counts.
         var last = list.length - 1;
-        while (last > 0 && list[last].disabled) {
+        while (last > 0 &&
+            (list[last].disabled || (_hides?.call(list[last].key) ?? false))) {
           last--;
         }
         if (index == last) onEnd();
@@ -547,7 +563,7 @@ class ListboxBehavior<S, T> {
         !meta &&
         !alt &&
         (key != ' ' || _typeahead.active(_typeahead.time(null)))) {
-      final list = _entries();
+      final list = _reachable(current);
       final found = _typeahead.search<ListItem<T>>(
         key,
         list,

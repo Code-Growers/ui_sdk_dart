@@ -1241,7 +1241,10 @@ class _Menu extends State<SdkMenu> {
         final e = event as web.PointerEvent;
         if (e.pointerType != 'touch') pointer.track(popupPointerPosition(e));
       },
-      'pointerleave': (_) => c.cancelHover(),
+      'pointerleave': (event) {
+        final position = popupPointerPosition(event as web.PointerEvent);
+        if (!pointer.stationary(position)) c.cancelHover();
+      },
       if (sheet)
         'touchstart': (event) {
           final e = event as web.TouchEvent;

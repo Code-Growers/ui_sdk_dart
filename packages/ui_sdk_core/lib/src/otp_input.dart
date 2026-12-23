@@ -205,7 +205,10 @@ class OtpController with ControllerNotifications {
     return true;
   }
 
+  late final _latest = LatestValue<String>(() => _value);
+
   void syncValue(String next) => _request.sync(() {
+    _latest.clear();
     final cleaned = _clean(next);
     if (cleaned == value) return;
     _value = cleaned;
@@ -215,7 +218,7 @@ class OtpController with ControllerNotifications {
   });
 
   bool _write(String next, OtpReason reason) {
-    if (next == value) return false;
+    if (next == _latest.value) return false;
     final accepted = _request.run(
       () {
         final change = ValueChange(next, reason);
@@ -223,7 +226,11 @@ class OtpController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (!controlled) syncValue(next);
+        if (controlled) {
+          _latest.ask(next);
+        } else {
+          syncValue(next);
+        }
       },
     );
     if (!accepted) return false;

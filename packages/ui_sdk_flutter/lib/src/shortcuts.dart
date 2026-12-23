@@ -11,6 +11,22 @@ class ShortcutLayer extends InheritedWidget {
   bool updateShouldNotify(ShortcutLayer old) => old.owner != owner;
 }
 
+/// Marks content that handles Escape itself while [takes] is true, like a
+/// toast. Trigger shortcuts hear keys before the focused widget does, so they
+/// leave that Escape to it.
+class EscapeOwner extends InheritedWidget {
+  const EscapeOwner({super.key, required this.takes, required super.child});
+  final bool takes;
+  @override
+  bool updateShouldNotify(EscapeOwner old) => old.takes != takes;
+
+  static bool ownsFocus() =>
+      FocusManager.instance.primaryFocus?.context
+          ?.getInheritedWidgetOfExactType<EscapeOwner>()
+          ?.takes ==
+      true;
+}
+
 bool shortcutLayerActive(
   BuildContext owner, {
   bool Function(Object)? allowLayer,
@@ -134,6 +150,10 @@ bool dispatchEditorShortcut(BuildContext context, KeyEvent event) {
 
 bool _dispatchGlobal(KeyEvent event) {
   if (_handledShortcuts[event] == true) return true;
+  if (event.logicalKey == LogicalKeyboardKey.escape &&
+      EscapeOwner.ownsFocus()) {
+    return false;
+  }
   for (final handler in _globalHandlers.toList().reversed) {
     if (_globalHandlers.contains(handler) && handler(event)) {
       _handledShortcuts[event] = true;

@@ -245,7 +245,7 @@ void main() {
       ),
     );
     expect(find.byType(Table), findsNWidgets(2));
-    await tester.tap(find.text('31.'));
+    await tester.tap(find.text('31'));
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();

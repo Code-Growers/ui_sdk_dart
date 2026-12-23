@@ -45,6 +45,20 @@ class PopupFocusOrder {
   static int _opening = 0;
   static void opened() => _opening++;
   static int get current => _opening;
+  static final _orders = Expando<int>();
+
+  /// Records which opening showed the layer that [scope] belongs to.
+  static void mark(FocusScopeNode scope, int order) => _orders[scope] = order;
+
+  /// Whether focus is in a layer that opened after [order] and isn't inside
+  /// [scope], like a confirm whose opening closed the dialog under it.
+  static bool heldAbove(int order, FocusNode? scope) {
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused == null) return false;
+    final path = [focused, ...focused.ancestors];
+    return !path.contains(scope) &&
+        path.any((node) => (_orders[node] ?? 0) > order);
+  }
 }
 
 void returnPopupFocus(

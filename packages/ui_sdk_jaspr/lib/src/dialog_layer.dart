@@ -6,6 +6,8 @@ import 'package:jaspr/jaspr.dart' show BuildContext;
 import 'package:universal_web/js_interop.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'dom_tree.dart' show composedParent, deepFocusedElement;
+
 typedef _Carried = ({String property, String from, double remaining});
 
 /// A newer popup takes priority over a focus return queued by the previous one.
@@ -13,6 +15,29 @@ class PopupFocusOrder {
   static int _opening = 0;
   static void opened() => _opening++;
   static int get current => _opening;
+
+  static final _orders = Expando<int>();
+
+  /// Records which opening showed [panel].
+  static void mark(web.Element panel, int order) => _orders[panel] = order;
+
+  /// Whether focus is in an open layer that opened after [order] and isn't
+  /// inside [panel], like a confirm whose opening closed the dialog under it.
+  static bool heldAbove(int order, web.Element panel) {
+    final focused = deepFocusedElement(panel.ownerDocument?.activeElement);
+    var above = false;
+    for (
+      web.Element? node = focused;
+      node != null;
+      node = composedParent(node)
+    ) {
+      if (node == panel) return false;
+      above |=
+          (_orders[node] ?? 0) > order &&
+          node.matches('dialog[open],:popover-open');
+    }
+    return above;
+  }
 
   static void restoreOnUnmount(
     web.Element? panel,

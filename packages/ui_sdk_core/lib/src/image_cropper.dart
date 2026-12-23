@@ -212,17 +212,17 @@ class ImageCropperController with ControllerNotifications {
     }
     if (next == _aspect) return false;
     _aspect = next;
-    final v = value;
+    final v = _latest.value;
     if (next == null ||
         crop == null ||
         (v.width / next - v.height).abs() <= 1) {
       notifyListeners();
       return false;
     }
-    final sw = shownWidth, sh = shownHeight;
+    final sw = _shownWidth(v), sh = _shownHeight(v);
     final fullWidth = math.min(sw.toDouble(), sh * next);
     final smallest = _size(0, 0, sw, sh, next).$1;
-    final scale = math.min(zoom, fullWidth / smallest);
+    final scale = math.min(_zoomOf(v), fullWidth / smallest);
     final w = fullWidth / scale, h = fullWidth / next / scale;
     final changed = _write(
       _rect(
@@ -245,6 +245,19 @@ class ImageCropperController with ControllerNotifications {
   final void Function(CropValue, CropReason)? onCommit;
   late CropValue _initial, _value;
   CropValue get value => _value;
+  late final _latest = LatestValue<CropValue>(() => _value);
+
+  // The commands below build on the crop a controlled change asked for in this
+  // tick, whose rotation can differ from the rendered one's.
+  int _shownWidth(CropValue v) => v.rotation % 180 == 0 ? width : height;
+  int _shownHeight(CropValue v) => v.rotation % 180 == 0 ? height : width;
+  double _zoomOf(CropValue v) =>
+      math.min(_shownWidth(v) / v.width, _shownHeight(v) / v.height);
+
+  /// The crop and zoom the next command builds on: those a controlled change
+  /// asked for in this tick, or else the rendered ones.
+  CropValue get latestValue => _latest.value;
+  double get latestZoom => _zoomOf(latestValue);
   int get shownWidth => value.rotation % 180 == 0 ? width : height;
   int get shownHeight => value.rotation % 180 == 0 ? height : width;
   double get zoom =>
@@ -287,7 +300,7 @@ class ImageCropperController with ControllerNotifications {
   void begin() {
     if (!disabled && crop != null) {
       if (_zoomReason case final reason?) finishZoom(reason: reason);
-      _original = _start = value;
+      _original = _start = _latest.value;
       _accepted = null;
       notifyListeners();
     }
@@ -295,7 +308,7 @@ class ImageCropperController with ControllerNotifications {
 
   /// Starts a new pointer baseline inside the same drag and commit.
   void rebase() {
-    if (dragging) _start = value;
+    if (dragging) _start = _latest.value;
   }
 
   bool pinch(
@@ -346,7 +359,7 @@ class ImageCropperController with ControllerNotifications {
   final _cropRequest = ChangeRequest();
 
   bool _write(CropValue next, CropReason reason, {bool zoomInput = false}) {
-    if (disabled || crop == null || next == value) return false;
+    if (disabled || crop == null || next == _latest.value) return false;
     final e = ValueChange(next, reason);
     final accepted = _cropRequest.run(
       () {
@@ -354,7 +367,9 @@ class ImageCropperController with ControllerNotifications {
         return !e.cancelled;
       },
       () {
-        if (!controlled) {
+        if (controlled) {
+          _latest.ask(next);
+        } else {
           _value = next;
           notifyListeners();
         }
@@ -423,7 +438,7 @@ class ImageCropperController with ControllerNotifications {
       return true;
     }
     if (const ['+', '=', '-', '_'].contains(key)) {
-      setZoom(zoom * (key == '+' || key == '=' ? 1.25 : .8));
+      setZoom(latestZoom * (key == '+' || key == '=' ? 1.25 : .8));
       return true;
     }
     final step =
@@ -467,7 +482,7 @@ class ImageCropperController with ControllerNotifications {
     bool keepRatio = false,
     CropValue? from,
   }) {
-    final v = from ?? value, sw = shownWidth, sh = shownHeight;
+    final v = from ?? _latest.value, sw = _shownWidth(v), sh = _shownHeight(v);
     if (handle == CropHandle.move) {
       return _rect(
         v.x + dx,
@@ -563,19 +578,13 @@ class ImageCropperController with ControllerNotifications {
       if (crop == null) return false;
     }
     if (continuous) {
-      _zoomStart ??= value;
+      _zoomStart ??= _latest.value;
       _zoomReason = reason;
     }
-    final v = value,
-        r = aspect ?? v.width / v.height,
-        full = math.min(shownWidth.toDouble(), shownHeight * r);
-    final (w, h) = _size(
-      full / scale.clamp(1, maxZoom),
-      0,
-      shownWidth,
-      shownHeight,
-      r,
-    );
+    final v = _latest.value, sw = _shownWidth(v), sh = _shownHeight(v);
+    final r = aspect ?? v.width / v.height,
+        full = math.min(sw.toDouble(), sh * r);
+    final (w, h) = _size(full / scale.clamp(1, maxZoom), 0, sw, sh, r);
     final cx = x ?? v.x + v.width / 2, cy = y ?? v.y + v.height / 2;
     return _write(
       _rect(
@@ -593,13 +602,14 @@ class ImageCropperController with ControllerNotifications {
   }
 
   bool rotate({bool clockwise = true}) {
-    final v = value, angle = (v.rotation + (clockwise ? 90 : 270)) % 360;
-    final x = clockwise ? shownHeight - v.y - v.height : v.y,
-        y = clockwise ? v.x : shownWidth - v.x - v.width;
+    final v = _latest.value, sw = _shownWidth(v), sh = _shownHeight(v);
+    final angle = (v.rotation + (clockwise ? 90 : 270)) % 360;
+    final x = clockwise ? sh - v.y - v.height : v.y,
+        y = clockwise ? v.x : sw - v.x - v.width;
     double w = v.height.toDouble(), h = v.width.toDouble();
     if (aspect case final ratio?) {
-      final full = math.min(shownHeight.toDouble(), shownWidth * ratio);
-      (w, h) = _size(full / zoom, 0, shownHeight, shownWidth, ratio);
+      final full = math.min(sh.toDouble(), sw * ratio);
+      (w, h) = _size(full / _zoomOf(v), 0, sh, sw, ratio);
     }
     return _write(
       _rect(
@@ -616,11 +626,11 @@ class ImageCropperController with ControllerNotifications {
   }
 
   bool flip({bool horizontal = true}) {
-    final v = value;
+    final v = _latest.value;
     return _write(
       _rect(
-        (horizontal ? shownWidth - v.x - v.width : v.x).toDouble(),
-        (horizontal ? v.y : shownHeight - v.y - v.height).toDouble(),
+        (horizontal ? _shownWidth(v) - v.x - v.width : v.x).toDouble(),
+        (horizontal ? v.y : _shownHeight(v) - v.y - v.height).toDouble(),
         v.width.toDouble(),
         v.height.toDouble(),
         v.rotation,
@@ -743,6 +753,7 @@ class ImageCropperController with ControllerNotifications {
   bool reset() => _write(_initial, CropReason.reset);
   void sync(CropValue next) {
     _cropRequest.sync(() {
+      _latest.clear();
       if (controlled) _ownerCrop = next;
       if (status != CropLoadStatus.loaded) return;
       _value = _bounded(next);
@@ -895,9 +906,9 @@ class CropWheelGesture {
     }
     if (_owner != controller) _owner?.abandonZoom(reason: CropReason.wheel);
     _owner = controller;
-    final v = controller.value;
+    final v = controller.latestValue;
     controller.setZoom(
-      controller.zoom * math.exp(-delta.clamp(-50, 50) * .01),
+      controller.latestZoom * math.exp(-delta.clamp(-50, 50) * .01),
       x: v.x + x.clamp(0.0, 1.0) * v.width,
       y: v.y + y.clamp(0.0, 1.0) * v.height,
       continuous: true,

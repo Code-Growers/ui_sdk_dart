@@ -3,6 +3,7 @@ import 'client_render.dart';
 import 'primitive.dart'
     show PrimitiveScopeLookup, SdkObservationScope, enclosingParts;
 import 'fieldset_state.dart';
+import 'hidden_options.dart';
 import 'separator.dart';
 import 'button_element.dart' show activateCustomButtonKey;
 import 'dom_tree.dart' show elementInTree;
@@ -236,6 +237,15 @@ class _ToolbarState extends State<SdkToolbar> with FieldsetState<SdkToolbar> {
     value,
     e.key,
     layout: composition,
+    // Items the page hides are out of the arrows' reach.
+    renderedOrder: composition != null
+        ? null
+        : [
+            for (final item in c.items)
+              if (web.document.getElementById(id(item.value)) case final el?
+                  when item.value == value || pageShows(el))
+                item.value,
+          ],
     rtl:
         web.window.getComputedStyle(e.currentTarget as web.Element).direction ==
         'rtl',

@@ -132,6 +132,10 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
     }
 
     api.bindItemOrder(() => items().map((part) => part.key));
+    api.bindHidden((id) {
+      final el = items().where((part) => part.key == id).firstOrNull?.el;
+      return el != null && !pageShows(el);
+    });
     api.bindItemAliases(() {
       final aliases = <String, String>{};
       items(aliases);
@@ -362,6 +366,15 @@ extension<O, S, A, P> on _PrimitiveState<O, S, A, P> {
   void _bindListbox(ListboxApi api) {
     final owner = instance.context;
     api.bindOrder(() => [for (final part in elements(owner, 'item')) part.key]);
+    api.bindHidden(
+      optionsHiddenIn(
+        () => elements(owner, 'root').firstOrNull?.el,
+        (value) => elements(
+          owner,
+          'item',
+        ).where((part) => part.key == value).firstOrNull?.el,
+      ),
+    );
     api.bindFocusHandler((value) {
       final el = elements(
         owner,

@@ -235,7 +235,7 @@ void main() {
   );
   test(
     'controlled releases commit the accepted owner value and Enter reports an outstanding clamp',
-    () {
+    () async {
       final commits = <double?>[];
       final c = NumberInputController(
         initial: 4,
@@ -245,6 +245,8 @@ void main() {
         onCommit: (value, _) => commits.add(value),
       );
       c.key('ArrowUp');
+      // The owner kept its value by the end of the tick.
+      await null;
       c.endInteraction();
       expect(commits, isEmpty);
       c.type('2');

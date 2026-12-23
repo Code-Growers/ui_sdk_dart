@@ -290,7 +290,7 @@ class _PickerState extends State<SdkDatePicker> {
       (web.document.getElementById('$id-$suffix') as web.HTMLElement?)?.focus();
     }
   });
-  void toggle() => c.setOpen(!c.isOpen, reason: DatePopupReason.triggerPress);
+  void toggle() => c.toggle();
   Component field(int i) {
     final inputId = '$id-field-$i';
     return label(

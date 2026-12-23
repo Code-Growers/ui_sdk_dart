@@ -100,7 +100,9 @@ class FileInputController<T> with ControllerNotifications {
   List<SdkFile<T>> get value => _value;
   String? message;
   bool get missing => required && !disabled && value.isEmpty;
-  int get _room => multiple
+  late final _latest = LatestValue<List<SdkFile<T>>>(() => _value);
+  int get _room => _roomFor(value);
+  int _roomFor(List<SdkFile<T>> value) => multiple
       ? math.max(0, (maxFiles ?? 0x7fffffff) - value.length)
       : math.min(1, maxFiles ?? 1);
   String _mime(String type) => type.split(';').first.trim().toLowerCase();
@@ -153,6 +155,7 @@ class FileInputController<T> with ControllerNotifications {
   final _request = ChangeRequest();
   List<SdkFile<T>> get initialValue => _initial;
   void syncValue(Iterable<SdkFile<T>> files) => _request.sync(() {
+    _latest.clear();
     _value = List.unmodifiable(files);
     _active = value.isEmpty ? 0 : _active.clamp(0, value.length - 1);
     notifyListeners();
@@ -183,6 +186,7 @@ class FileInputController<T> with ControllerNotifications {
       List.unmodifiable(removed),
       List.unmodifiable(rejected),
     );
+    final value = _latest.value;
     final differs =
         next.length != value.length ||
         next.indexed.any((p) => p.$2.handle != value[p.$1].handle);
@@ -197,6 +201,7 @@ class FileInputController<T> with ControllerNotifications {
         if (differs && !controlled) {
           syncValue(next);
         } else {
+          if (differs) _latest.ask(e.value);
           notifyListeners();
         }
       },
@@ -210,6 +215,7 @@ class FileInputController<T> with ControllerNotifications {
   }) {
     if (disabled) return false;
     final accepted = <SdkFile<T>>[], rejected = <FileRejection<T>>[];
+    final value = _latest.value, room = _roomFor(value);
     for (final f in files) {
       final reasons = [
         if (!accepts(f)) 'file-type',
@@ -220,7 +226,7 @@ class FileInputController<T> with ControllerNotifications {
         final custom = validate?.call(f, List.unmodifiable(accepted));
         if (custom != null && custom.isNotEmpty) {
           reasons.add(custom);
-        } else if (accepted.length >= _room) {
+        } else if (accepted.length >= room) {
           reasons.add('too-many-files');
         }
       }
@@ -248,7 +254,7 @@ class FileInputController<T> with ControllerNotifications {
     Iterable<SdkFile<T>> files, {
     FileInputReason reason = FileInputReason.imperative,
   }) {
-    final next = files.toList();
+    final next = files.toList(), value = _latest.value;
     return _commit(
       next,
       reason,
@@ -263,8 +269,8 @@ class FileInputController<T> with ControllerNotifications {
     FileInputReason reason = FileInputReason.remove,
   }) =>
       !disabled &&
-      value.any((v) => v.handle == f.handle) &&
-      replace(value.where((v) => v.handle != f.handle), reason: reason);
+      _latest.value.any((v) => v.handle == f.handle) &&
+      replace(_latest.value.where((v) => v.handle != f.handle), reason: reason);
   void bindObservation(
     ValueObservationBinding<List<String>> binding,
     ObservationRegistry? registry, {

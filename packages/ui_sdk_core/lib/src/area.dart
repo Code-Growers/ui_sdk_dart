@@ -56,6 +56,7 @@ class AreaController with ControllerNotifications {
   final _request = ChangeRequest();
   late AreaValue _value;
   AreaValue get value => _value;
+  late final _latest = LatestValue<AreaValue>(() => _value);
   AreaValue get fractions => (x: x.fraction(value.x), y: y.fraction(value.y));
   String get description => describe(value);
   String describe(AreaValue value) {
@@ -81,6 +82,7 @@ class AreaController with ControllerNotifications {
   void syncValue(AreaValue next) {
     final bounded = _bounded(next);
     _request.sync(() {
+      _latest.clear();
       if (_value == bounded) return;
       _value = bounded;
       notifyListeners();
@@ -92,7 +94,7 @@ class AreaController with ControllerNotifications {
   bool _set(AreaValue point, AreaReason reason, Object? event) {
     final bounded = _bounded(point);
     final next = (x: x.snapToStep(bounded.x), y: y.snapToStep(bounded.y));
-    if (next == value) return false;
+    if (next == _latest.value) return false;
     final change = AreaChange(next, reason, event);
     return _request.run(
       () {
@@ -100,7 +102,11 @@ class AreaController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (!controlled) syncValue(next);
+        if (controlled) {
+          _latest.ask(next);
+        } else {
+          syncValue(next);
+        }
       },
     );
   }
@@ -140,7 +146,7 @@ class AreaController with ControllerNotifications {
     Object? event,
   }) {
     if (disabled || modified) return false;
-    final factor = shift ? 10 : 1;
+    final factor = shift ? 10 : 1, value = _latest.value;
     final dx = x.step * factor * (rtl ? -1 : 1);
     final dy = y.step * factor;
     final next = switch (key) {
@@ -156,7 +162,7 @@ class AreaController with ControllerNotifications {
     };
     if (next == null) return false;
     if (_set(next, AreaReason.stepKey, event)) {
-      onCommit?.call(AreaChange(value, AreaReason.stepKey, event));
+      onCommit?.call(AreaChange(_latest.value, AreaReason.stepKey, event));
     }
     return true;
   }
@@ -178,7 +184,7 @@ class AreaDrag {
   void end({Object? event}) {
     if (!active) return;
     detach();
-    _owner.onCommit?.call(AreaChange(_owner.value, _reason, event));
+    _owner.onCommit?.call(AreaChange(_owner._latest.value, _reason, event));
   }
 
   void detach() {

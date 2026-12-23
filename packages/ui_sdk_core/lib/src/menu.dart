@@ -610,6 +610,7 @@ class SdkMenuController with ControllerNotifications {
   Iterable<MenuEntry> get _enabled =>
       _focusable.where((entry) => !entry.disabled);
   final _disclosureRequest = ChangeRequest();
+  late final _latestOpen = LatestValue<bool>(() => _open);
   final _openingGuards = <bool Function()>{};
 
   /// A composite can hold the opening until another menu has closed.
@@ -637,7 +638,7 @@ class SdkMenuController with ControllerNotifications {
   );
 
   bool toggle({MenuReason reason = MenuReason.imperative}) =>
-      setOpen(!open, reason: reason);
+      setOpen(!_latestOpen.value, reason: reason);
 
   bool _requestOpenChange(
     bool value, {
@@ -649,7 +650,9 @@ class SdkMenuController with ControllerNotifications {
     Object? payload,
     Object? returnValue,
   }) {
-    if (_disposed || _disclosureRequest.isRequesting || _open == value) {
+    if (_disposed ||
+        _disclosureRequest.isRequesting ||
+        _latestOpen.value == value) {
       return false;
     }
     if (!value &&
@@ -714,7 +717,13 @@ class SdkMenuController with ControllerNotifications {
               ? null
               : (reason: reason, source: change.source, value: returnValue);
           _closeReason = value ? null : reason;
-          if (!_controlled) _applyOpen(value, focus);
+          if (_controlled) {
+            _latestOpen.ask(value);
+            // Closed before the owner opened it: the opening won't come.
+            if (!value && !_open) _cancelOpening(reason);
+          } else {
+            _applyOpen(value, focus);
+          }
         },
       );
     } finally {
@@ -732,6 +741,7 @@ class SdkMenuController with ControllerNotifications {
   void syncOpen(bool value, {bool? last}) {
     if (_controlled) {
       _disclosureRequest.sync(() {
+        _latestOpen.clear();
         if (_open != value) {
           var focus = _requestedFocus?.target ?? MenuFocus.first;
           if (last != null && _requestedFocus?.hover != true) {
@@ -1268,7 +1278,12 @@ class MenuPointer {
 
   void track(PointerPosition point) => _last = point;
 
+  /// Whether the pointer hasn't moved to [point]. Browsers and Flutter report
+  /// an exit without movement when a panel flips or resizes away from it.
+  bool stationary(PointerPosition point) => _last == point;
+
   void leave(int depth, String id, PointerPosition point) {
+    if (stationary(point)) return;
     _listen();
     if (_pointed == (depth, id)) _pointed = null;
     controller.cancelHover();

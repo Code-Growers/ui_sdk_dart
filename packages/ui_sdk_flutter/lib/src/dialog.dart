@@ -236,6 +236,12 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
   DialogController<P, R> get c => widget.controller;
   bool wasOpen = false;
   int? closeOrder;
+  int openOrder = 0;
+  FocusScopeNode? panelScope;
+
+  /// What has focus in a popup that opened over this one before its owner
+  /// closed it.
+  FocusNode? focusAbove;
   bool hadFocusOnClose = false;
   void schedule() {
     if (widget.keepMounted && c.isOpen) retainedPayload = c.payload;
@@ -243,6 +249,7 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
       wasOpen = c.isOpen;
       if (wasOpen) {
         PopupFocusOrder.opened();
+        openOrder = PopupFocusOrder.current;
         final reason = c.openingReason;
         returnPath.open(
           preferBefore: reason == null || reason == PopupReason.imperative,
@@ -251,7 +258,13 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         opener = null;
       } else {
         retainInLayer(false);
-        hadFocusOnClose = widget.modal || c.alert || contentFocus.hasFocus;
+        focusAbove =
+            c.closedByOwner && PopupFocusOrder.heldAbove(openOrder, panelScope)
+            ? FocusManager.instance.primaryFocus
+            : null;
+        hadFocusOnClose =
+            focusAbove == null &&
+            (widget.modal || c.alert || contentFocus.hasFocus);
         returnPath.close();
         closeOrder = c.closedByOwner ? PopupFocusOrder.current : null;
       }
@@ -314,6 +327,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
             ? FocusScope.of(context)
             : contentFocus;
         returnPath.bind(scope);
+        panelScope = scope;
+        PopupFocusOrder.mark(scope, openOrder);
         if (focusFirst) {
           focusFirst = false;
           // Descendant autofocus requests are registered as the panel mounts.
@@ -412,6 +427,8 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
         final button = opener;
         final openingOrder = PopupFocusOrder.current;
         final hadFocus = hadFocusOnClose;
+        final covering = focusAbove;
+        focusAbove = null;
         bool canRestore() =>
             hadFocus && (order == null || order == PopupFocusOrder.current);
         void restore() {
@@ -440,7 +457,14 @@ class _DialogState<P, R> extends State<SdkDialog<P, R>> {
           removeRoute(restoreFocus: canRestore());
           complete(false, revision);
         }
-        WidgetsBinding.instance.addPostFrameCallback((_) => restore());
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          restore();
+          // The page route takes focus as the closed one leaves.
+          if (covering?.context?.mounted == true &&
+              openingOrder == PopupFocusOrder.current) {
+            covering!.requestFocus();
+          }
+        });
       }
       return;
     }

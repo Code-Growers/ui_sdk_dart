@@ -41,11 +41,16 @@ class DateTextFormat {
       rules,
       zero,
       const {'tr', 'az'}.contains(base.split('-').first),
+      calendar == 4 && _cutRocYears.contains(base),
     );
   }
 
-  DateTextFormat._(this._rules, this._zero, this._turkic);
+  DateTextFormat._(this._rules, this._zero, this._turkic, this._cutsEraYears);
   final bool _turkic;
+
+  /// Whether short dates cut the era's year to two digits, so a typed "14"
+  /// could be year 14 or 114.
+  final bool _cutsEraYears;
   final _DateRules _rules;
   final int _zero;
   String get placeholder => _rules.placeholder;
@@ -274,14 +279,13 @@ class DateTextFormat {
         .replaceAll(_thinSpaces, ' ');
   }
 
-  /// The standalone day label shown inside a calendar cell.
+  /// The standalone day label shown inside a calendar cell. Chinese, Japanese
+  /// and Korean write a unit after the number, "16日", which would repeat in
+  /// every cell, so a cell keeps only the number.
   String formatDayNumber(int day) {
     RangeError.checkValueInInterval(day, 1, 31, 'day');
-    return _name(_longRules.dayPatterns, day - 1).replaceAllMapped(
-      _longToken,
-      (match) =>
-          _formatNumber(day.toString().padLeft(match[1] == 'dd' ? 2 : 1, '0')),
-    );
+    final padded = _name(_longRules.dayPatterns, day - 1).contains('{dd}');
+    return _formatNumber(day.toString().padLeft(padded ? 2 : 1, '0'));
   }
 
   /// The full date used in calendar day and picker button accessible names.
@@ -324,20 +328,19 @@ class DateTextFormat {
     return _eras.reversed.where((era) => day >= era.start).firstOrNull;
   }
 
+  /// The months as a full date writes them, which some languages mark only
+  /// beside a year, like Persian "ژانویهٔ".
+  late final _datedMonths = {
+    for (var i = 0; i < 12; i++)
+      _trimName(_lowerCase(_name(_longRules.months, i))): i + 1,
+  };
+
   DateTime? parse(String text, {DateTime? referenceDate}) {
     var normalized = _digits(text.replaceAll(_directionMarks, '').trim());
     if (_turkic) {
       normalized = normalized.replaceAll('I', 'ı').replaceAll('İ', 'i');
     }
-    // Dart VM and browser Unicode case tables can differ for newer scripts.
-    final wordsBuffer = StringBuffer();
-    for (final rune in normalized.runes) {
-      final ch = String.fromCharCode(rune);
-      wordsBuffer.write(
-        ch.toLowerCase() == ch ? _dateLowerCase[rune] ?? ch : ch,
-      );
-    }
-    var words = wordsBuffer.toString().toLowerCase();
+    var words = _lowerCase(normalized);
     if (words.isEmpty) return null;
     if (_rules.numericOrder != 'YDM' || _rules.separator != '-') {
       final iso = parseCivilDate(words);
@@ -375,10 +378,10 @@ class DateTextFormat {
       if (_number.hasMatch(token)) {
         numbers.add(token);
       } else {
-        final named = lexicon.month(token);
+        final named = lexicon.month(token) ?? _datedMonths[token];
         if (month == null && named != null) {
           month = named;
-        } else if (!lexicon.literals.contains(token)) {
+        } else if (!lexicon.wordsOnly(token)) {
           return null;
         }
       }
@@ -396,7 +399,8 @@ class DateTextFormat {
       if (yearText != null) {
         final year = int.tryParse(yearText);
         if (year == null) return null;
-        if (era != null) {
+        if (era != null && yearText.length <= 2 && _cutsEraYears) return null;
+        if (era != null && (yearText.length > 2 || !era.marksCalendar)) {
           y = year + era.offset;
         } else {
           final offset = _rules.yearOffset;
@@ -432,11 +436,16 @@ class DateTextFormat {
       }
     } else {
       if (numbers.length != 2 && numbers.length != 3) return null;
+      // A date typed with neither separator reads in the short order first.
       final separator = _separator.firstMatch(words)?.group(1)?.trim();
-      if (separator == _rules.shortSeparator && separator != _rules.separator) {
-        order = _rules.shortOrder;
+      final both = numbers.length == 3;
+      String fields(String order) => both ? order : order.replaceAll('Y', '');
+      if (separator != _rules.separator &&
+          _rules.shortSeparator != _rules.separator) {
+        final date = dateOf(fields(_rules.shortOrder));
+        if (date != null || separator == _rules.shortSeparator) return date;
       }
-      if (numbers.length == 2) order = order.replaceAll('Y', '');
+      order = fields(order);
     }
     return dateOf(order);
   }
@@ -490,14 +499,68 @@ int? _wholeName(String text, String name, {bool beforeNumber = false}) {
   return null;
 }
 
+// Locales whose short dates cut a Republic of China year to two digits, read
+// from ICU 78's `dateStyle: "short"` for 1925 and 2025.
+const _cutRocYears = {
+  'ak', 'ast', 'bg', 'brx', 'cs', 'de', 'de-at', 'de-it', 'de-latn-at', //
+  'de-latn-it', 'dsb', 'en-hk', 'en-sg', 'es-co', 'es-gt', 'es-pa', 'es-pe',
+  'es-pr', 'fr-ca', 'fur', 'fy', 'gsw', 'ha', 'haw', 'hsb', 'it', 'it-ch',
+  'it-latn-ch', 'lb', 'nl', 'nl-be', 'nl-latn-be', 'nnh', 'os', 'rw', 'sah',
+  'sl', 'to', 'uk', 'zh-hans-hk', 'zh-hans-mo', 'zh-hans-sg', 'zh-sg',
+};
+
+final _nameEnd = RegExp(r'[^\p{L}\p{M}\p{N}]+$', unicode: true);
+final _spacelessScript = RegExp(
+  r'^[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]+$',
+  unicode: true,
+);
+
+/// A name as typed text is matched: without a closing mark, like the period
+/// of "Okt." or the geresh of Hebrew "אוק׳".
+String _trimName(String name) => name.replaceFirst(_nameEnd, '');
+
+// Dart VM and browser Unicode case tables can differ for newer scripts.
+String _lowerCase(String text) {
+  final buffer = StringBuffer();
+  for (final rune in text.runes) {
+    final ch = String.fromCharCode(rune);
+    buffer.write(ch.toLowerCase() == ch ? _dateLowerCase[rune] ?? ch : ch);
+  }
+  return buffer.toString().toLowerCase();
+}
+
 class _Lexicon {
-  _Lexicon(List<String> data) : literals = data.last.split('|').toSet() {
+  _Lexicon(List<String> data)
+    : literals = {
+        for (final literal in data.last.split('|')) ...{
+          literal,
+          // Each word of a name, like Portuguese "sexta-feira".
+          for (final word in _tokens.allMatches(literal)) word[0]!,
+        },
+      } {
     for (var i = 0; i < 12; i++) {
       for (final name in data[i].split('|').where((s) => s.isNotEmpty)) {
         months[name] = i + 1;
+        months[_trimName(name)] = i + 1;
       }
     }
   }
+
+  /// Whether [token] is words a date is written with, or several written
+  /// together, as scripts without spaces do, like Japanese "日金曜日" for the
+  /// day's mark and the weekday.
+  bool wordsOnly(String token) {
+    if (literals.contains(token)) return true;
+    if (!_spacelessScript.hasMatch(token)) return false;
+    final ends = {0};
+    for (var end = 1; end <= token.length; end++) {
+      if (ends.any((start) => literals.contains(token.substring(start, end)))) {
+        ends.add(end);
+      }
+    }
+    return ends.contains(token.length);
+  }
+
   final Set<String> literals;
   final months = <String, int>{};
   late final compoundMonths =
@@ -528,6 +591,10 @@ class _Era {
   const _Era(this.start, this.offset, this.label, this.names, this.firstYears);
   final int start, offset;
   final String label, names, firstYears;
+
+  /// An era whose years never drop below 100, like Buddhist "BE", only marks
+  /// the calendar, so two typed digits are a cut year.
+  bool get marksCalendar => start ~/ 10000 - offset >= 100;
 }
 
 class _HeadingMonth {

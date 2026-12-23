@@ -394,7 +394,9 @@ class SliderApi {
     final start = _keyStart, index = _keyThumb;
     _keyStart = null;
     _keyThumb = null;
-    if (start == null || index == null || controller.matches(start)) return;
+    if (start == null || index == null || !controller.changedFrom(start)) {
+      return;
+    }
     controller.commit(index, SliderReason.stepKey);
     _formEvent?.call(NumberFormEvent.change);
   }
@@ -403,7 +405,7 @@ class SliderApi {
     if (!editable || !value.isFinite) return;
     final before = controller.values;
     controller.move(index, value, SliderReason.accessibilityAdjust);
-    if (!controller.matches(before)) {
+    if (controller.changedFrom(before)) {
       controller.commit(index, SliderReason.accessibilityAdjust);
     }
   }

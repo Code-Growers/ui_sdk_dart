@@ -19,6 +19,7 @@ class InputController with ControllerNotifications {
   final void Function(InputChange)? onChange;
   String _value;
   String get value => _value;
+  late final _latest = LatestValue<String>(() => _value);
   final _observers = <ObservedControl>{};
   bool get filled => value.isNotEmpty;
   bool setValue(
@@ -26,7 +27,7 @@ class InputController with ControllerNotifications {
     InputReason reason = InputReason.imperative,
     bool composing = false,
   }) {
-    if (_value == text) return false;
+    if (_latest.value == text) return false;
     return _request.run(
       () {
         final event = InputChange(text, reason, composing: composing);
@@ -39,7 +40,11 @@ class InputController with ControllerNotifications {
         return !event.cancelled;
       },
       () {
-        if (!controlled) syncValue(text, reason: reason);
+        if (controlled) {
+          _latest.ask(text);
+        } else {
+          syncValue(text, reason: reason);
+        }
       },
     );
   }
@@ -47,6 +52,7 @@ class InputController with ControllerNotifications {
   void syncValue(String text, {InputReason? reason}) {
     final source = reason ?? _requestReason ?? InputReason.imperative;
     _request.sync(() {
+      _latest.clear();
       if (_value == text) return;
       final previous = _value;
       _value = text;
@@ -76,12 +82,13 @@ class PasswordController extends InputController {
   final bool controlledVisibility;
   bool _visible;
   final _visibilityRequest = ChangeRequest();
+  late final _latestVisible = LatestValue<bool>(() => _visible);
   bool get visible => _visible;
   bool setVisible(
     bool value, {
     PasswordReason reason = PasswordReason.imperative,
   }) {
-    if (value == visible) return false;
+    if (value == _latestVisible.value) return false;
     return _visibilityRequest.run(
       () {
         final change = ValueChange(value, reason);
@@ -89,12 +96,21 @@ class PasswordController extends InputController {
         return !change.cancelled;
       },
       () {
-        if (!controlledVisibility) syncVisible(value);
+        if (controlledVisibility) {
+          _latestVisible.ask(value);
+        } else {
+          syncVisible(value);
+        }
       },
     );
   }
 
+  /// Shows or hides the password.
+  bool toggleVisible({PasswordReason reason = PasswordReason.toggle}) =>
+      setVisible(!_latestVisible.value, reason: reason);
+
   void syncVisible(bool value) => _visibilityRequest.sync(() {
+    _latestVisible.clear();
     if (_visible == value) return;
     _visible = value;
     notifyListeners();

@@ -122,6 +122,7 @@ class RadioController<T extends Object> with ControllerNotifications {
   }
 
   final _changeRequest = ChangeRequest();
+  late final _latest = LatestValue<T?>(() => _value);
   T? _value;
   T? get value => _value;
   bool enabled(T item) =>
@@ -142,7 +143,7 @@ class RadioController<T extends Object> with ControllerNotifications {
     if (next != null &&
             !items.contains(next) &&
             acceptsUnlistedValue?.call(next) != true ||
-        next == _value) {
+        next == _latest.value) {
       return false;
     }
     final change = ValueChange<T?, RadioReason>(next, reason);
@@ -152,7 +153,11 @@ class RadioController<T extends Object> with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (!controlled) syncValue(next);
+        if (controlled) {
+          _latest.ask(next);
+        } else {
+          syncValue(next);
+        }
       },
     );
   }
@@ -165,6 +170,7 @@ class RadioController<T extends Object> with ControllerNotifications {
       throw ArgumentError.value(next);
     }
     _changeRequest.sync(() {
+      _latest.clear();
       if (next == _value) return;
       _value = next;
       notifyListeners();
@@ -182,7 +188,7 @@ class RadioController<T extends Object> with ControllerNotifications {
   bool press(T item) =>
       enabled(item) &&
       setValue(
-        deselectable && value == item ? null : item,
+        deselectable && _latest.value == item ? null : item,
         reason: RadioReason.itemPress,
       );
   bool reset() =>

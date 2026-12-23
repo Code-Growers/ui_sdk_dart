@@ -228,9 +228,11 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
     );
   }
 
-  bool _sameValue(List<String> next) =>
-      next.length == value.length &&
-      next.indexed.every((entry) => entry.$2 == value[entry.$1]);
+  bool _sameValue(List<String> next, [List<String>? other]) {
+    final current = other ?? value;
+    return next.length == current.length &&
+        next.indexed.every((entry) => entry.$2 == current[entry.$1]);
+  }
 
   // Why an agent's replacement didn't take: a group that keeps one toggle
   // pressed can't be emptied, and a person can't release a disabled toggle
@@ -309,7 +311,13 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
   };
 
   final _request = ChangeRequest();
+  late final _latest = LatestValue<List<String>>(() => _value);
+
+  /// Whether [id] is pressed once a controlled change asked for in this tick
+  /// applies. The next toggle builds on it; [pressed] reads what's rendered.
+  bool pressedNow(String id) => _latest.value.contains(id);
   void sync(Iterable<String> next) => _request.sync(() {
+    _latest.clear();
     _value = _ordered(next);
     _preferSelected();
     notifyListeners();
@@ -342,8 +350,8 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
         currentChangeSource == ChangeSource.agent) {
       return false;
     }
-    final ordered = _ordered(next);
-    if (_sameValue(ordered)) return false;
+    final ordered = _ordered(next), latest = _latest.value;
+    if (_sameValue(ordered, latest)) return false;
     final change = ToggleGroupChange(ordered, reason, event: event);
     final itemReason = reason == ToggleGroupReason.itemPress
         ? PressReason.press
@@ -365,8 +373,8 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
           if (pressedItem != null && !heard(pressedItem)) return false;
           if (notifyItems) {
             for (final id in [
-              ...ordered.where((id) => !pressed(id)),
-              ...value.where((id) => !ordered.contains(id)),
+              ...ordered.where((id) => !latest.contains(id)),
+              ...latest.where((id) => !ordered.contains(id)),
             ]) {
               final item = items.where((item) => item.value == id).firstOrNull;
               if (item != null && !heard(item)) return false;
@@ -376,7 +384,11 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
           return !change.cancelled;
         },
         () {
-          if (!controlled) sync(ordered);
+          if (controlled) {
+            _latest.ask(ordered);
+          } else {
+            sync(ordered);
+          }
         },
       ),
     );
@@ -395,12 +407,12 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
         disabledByForm ||
         item?.disabled == true ||
         next && item == null && items.isNotEmpty ||
-        pressed(key) == next ||
+        pressedNow(key) == next ||
         !next && !multiple && !deselectable) {
       return false;
     }
     return _setValue(
-      [if (multiple) ...value.where((v) => v != key), if (next) key],
+      [if (multiple) ..._latest.value.where((v) => v != key), if (next) key],
       reason: reason,
       event: event,
       pressedItem: hearItem ? item : null,
@@ -415,7 +427,7 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
     Object? event,
   }) => _setItemPressed(
     key,
-    !pressed(key),
+    !pressedNow(key),
     reason: reason,
     event: event,
     hearItem: currentChangeSource == ChangeSource.agent,
@@ -436,8 +448,12 @@ class ToggleGroupController with ControllerNotifications, MountedFieldsets {
     hearItem: true,
   );
 
-  bool press(String key, {Object? event}) =>
-      setPressed(key, !pressed(key), reason: PressReason.press, event: event);
+  bool press(String key, {Object? event}) => setPressed(
+    key,
+    !pressedNow(key),
+    reason: PressReason.press,
+    event: event,
+  );
   void dispose() => roving.removeListener(notifyListeners);
 }
 

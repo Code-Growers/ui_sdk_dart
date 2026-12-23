@@ -54,6 +54,7 @@ export "src/timeline.dart";
 export 'src/avatar.dart';
 export 'src/primitive.dart';
 export 'src/input_history.dart';
+export 'src/hidden_options.dart';
 export 'src/list_data.dart';
 export 'src/list_input_step.dart';
 export 'src/listbox_behavior.dart';

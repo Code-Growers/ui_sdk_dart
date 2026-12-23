@@ -751,9 +751,12 @@ class CarouselController with ControllerNotifications {
 
   final _pageRequest = ChangeRequest();
   final _playingRequest = ChangeRequest();
+  late final _latestPage = LatestValue<int>(() => _page);
+  late final _latestPlaying = LatestValue<bool>(() => _playing);
 
   void syncPage(int next) {
     _pageRequest.sync(() {
+      _latestPage.clear();
       if (next == page || next < 0 || next >= pageCount) return;
       _pendingSlide = null;
       _page = next;
@@ -764,6 +767,7 @@ class CarouselController with ControllerNotifications {
 
   void syncPlaying(bool next) {
     _playingRequest.sync(() {
+      _latestPlaying.clear();
       if (playing == next) return;
       _playing = next;
       _restart();
@@ -772,7 +776,7 @@ class CarouselController with ControllerNotifications {
   }
 
   bool setPlaying(bool next, {CarouselReason reason = CarouselReason.toggle}) {
-    if (disabled || next == playing) return false;
+    if (disabled || next == _latestPlaying.value) return false;
     final change = ValueChange(next, reason);
     return _playingRequest.run(
       () {
@@ -780,10 +784,18 @@ class CarouselController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (!controlledPlaying) syncPlaying(next);
+        if (controlledPlaying) {
+          _latestPlaying.ask(next);
+        } else {
+          syncPlaying(next);
+        }
       },
     );
   }
+
+  /// Starts or stops the rotation.
+  bool togglePlaying({CarouselReason reason = CarouselReason.toggle}) =>
+      setPlaying(!_latestPlaying.value, reason: reason);
 
   bool go(int next, {CarouselReason reason = CarouselReason.imperative}) {
     if (disabled || pageCount == 0) return false;
@@ -792,7 +804,7 @@ class CarouselController with ControllerNotifications {
       setPlaying(false, reason: reason);
     }
     next = next.clamp(0, pageCount - 1);
-    if (next == page) return false;
+    if (next == _latestPage.value) return false;
     final change = ValueChange(next, reason);
     return _pageRequest.run(
       () {
@@ -800,7 +812,11 @@ class CarouselController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (!controlled) syncPage(next);
+        if (controlled) {
+          _latestPage.ask(next);
+        } else {
+          syncPage(next);
+        }
       },
     );
   }
@@ -827,11 +843,14 @@ class CarouselController with ControllerNotifications {
     };
   }
 
-  bool step(int delta, {CarouselReason? reason}) => go(
-    loop && pageCount > 0 ? (page + delta) % pageCount : page + delta,
-    reason:
-        reason ?? (delta < 0 ? CarouselReason.previous : CarouselReason.next),
-  );
+  bool step(int delta, {CarouselReason? reason}) {
+    final target = _latestPage.value + delta;
+    return go(
+      loop && pageCount > 0 ? target % pageCount : target,
+      reason:
+          reason ?? (delta < 0 ? CarouselReason.previous : CarouselReason.next),
+    );
+  }
 
   /// Whether navigation can move one page backward or forward.
   bool get canPrevious => canStep(-1);
@@ -880,7 +899,7 @@ class CarouselController with ControllerNotifications {
       ..reset()
       ..start();
     _timer = Timer(_remaining, () {
-      go((page + 1) % pageCount, reason: CarouselReason.autoplay);
+      go((_latestPage.value + 1) % pageCount, reason: CarouselReason.autoplay);
       _restart();
     });
   }
@@ -900,7 +919,7 @@ class CarouselController with ControllerNotifications {
         ? 'ArrowRight'
         : 'ArrowLeft';
     if (key != next && key != previous) return null;
-    final target = page + (key == next ? 1 : -1);
+    final target = _latestPage.value + (key == next ? 1 : -1);
     return loop ? target % pageCount : target.clamp(0, pageCount - 1);
   }
 

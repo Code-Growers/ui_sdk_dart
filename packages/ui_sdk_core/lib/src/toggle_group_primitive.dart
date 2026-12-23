@@ -147,8 +147,11 @@ class ToggleGroupApi {
         controller._settings = options;
         if (old.disabled != options.disabled) controller._refreshMembers();
         final next = options.value;
-        if (next != null && !controller._sameValue(next)) {
+        if (next != null && controller._sameValue(next)) {
+          controller._request.sync(controller._latest.clear);
+        } else if (next != null) {
           controller._request.sync(() {
+            controller._latest.clear();
             controller._value = List.unmodifiable(next);
             controller._preferSelected();
             controller.notifyListeners();

@@ -26,7 +26,7 @@ jobs:
           enablement: true
       - name: Build the docs site and Jaspr demo
         run: |
-          dart pub global activate jaspr_cli 0.24.0-beta.1
+          dart pub global activate jaspr_cli 0.24.0-beta.3
           dart run tool/sync_agent_prompts.dart --check
           (cd site && dart pub get && dart pub global run jaspr_cli:jaspr build)
           (cd example && dart pub get && dart pub global run jaspr_cli:jaspr build && dart run tool/build_docs.dart)

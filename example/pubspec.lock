@@ -269,18 +269,18 @@ packages:
     dependency: "direct main"
     description:
       name: jaspr
-      sha256: de3f71f0820778f1ac540a08f1687e37d3cb0aeed0b6fbcb0ff404e961bf57cc
+      sha256: "3a4fb511e1ba9c9f9f7dbeced8cdd19c342e47f489b88c35d03129c574aae878"
       url: "https://pub.dev"
     source: hosted
-    version: "0.24.0-beta.1"
+    version: "0.24.0-beta.3"
   jaspr_builder:
     dependency: "direct dev"
     description:
       name: jaspr_builder
-      sha256: "66cedf0fd5df87defbca58fd651581568a7af9a231e00fd95b30a4e11e87f877"
+      sha256: "53fa2d8ad6de5211d46c9e821f70017eca12be7d2d0a58368f96ffc13d8fc7b0"
       url: "https://pub.dev"
     source: hosted
-    version: "0.24.0-beta.1"
+    version: "0.24.0-beta.3"
   json_annotation:
     dependency: transitive
     description:
@@ -519,14 +519,14 @@ packages:
       path: "../packages/ui_sdk_core"
       relative: true
     source: path
-    version: "0.1.0-dev.4"
+    version: "0.1.0-dev.11"
   ui_sdk_jaspr:
     dependency: "direct main"
     description:
       path: "../packages/ui_sdk_jaspr"
       relative: true
     source: path
-    version: "0.1.0-dev.5"
+    version: "0.1.0-dev.11"
   universal_web:
     dependency: transitive
     description:

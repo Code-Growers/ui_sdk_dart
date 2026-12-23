@@ -1,3 +1,4 @@
+import 'hidden_options.dart';
 import 'agent_string_list.dart';
 import 'change_request.dart';
 import 'controller.dart';
@@ -19,7 +20,7 @@ enum ListboxReason {
   restore,
 }
 
-class ListboxController with ControllerNotifications {
+class ListboxController with ControllerNotifications, HiddenOptions {
   ListboxController(
     Iterable<SelectOption> options, {
     Iterable<String> initial = const [],
@@ -70,6 +71,13 @@ class ListboxController with ControllerNotifications {
   }
 
   final _valueRequest = ChangeRequest();
+  late final _latest = LatestValue<List<String>>(() => _value);
+
+  /// The values the last controlled change in this tick asked for, and [value]
+  /// otherwise. A command that builds on the current value reads it.
+  List<String> get latestValue => _latest.pending
+      ? List.unmodifiable(_latest.value.where(_enabled.contains))
+      : _value;
 
   /// Follows focus that moved to an enabled option, without selecting it.
   void highlight(String key) {
@@ -80,7 +88,10 @@ class ListboxController with ControllerNotifications {
 
   void syncValue(Iterable<String> next) {
     final normalized = _normalize(next);
-    _valueRequest.sync(() => _applyValue(normalized));
+    _valueRequest.sync(() {
+      _latest.clear();
+      _applyValue(normalized);
+    });
   }
 
   void _applyValue(List<String> values) {
@@ -131,7 +142,8 @@ class ListboxController with ControllerNotifications {
   }
 
   List<String> get value => _value;
-  bool matchesValue(List<String> values) =>
+  bool matchesValue(List<String> values) => _same(values, value);
+  bool _same(List<String> values, List<String> value) =>
       values.length == value.length &&
       (preserveSelectionOrder
           ? values.indexed.every((entry) => value[entry.$1] == entry.$2)
@@ -150,7 +162,7 @@ class ListboxController with ControllerNotifications {
   bool _select(Iterable<String> requested, ListboxReason reason) {
     if ((disabled || readOnly) && reason != ListboxReason.reset) return false;
     final next = _normalize(requested);
-    if (matchesValue(next)) return false;
+    if (_same(next, latestValue)) return false;
     final change = ValueChange(next, reason);
     return _valueRequest.run(
       () {
@@ -158,7 +170,11 @@ class ListboxController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (!controlled) _value = next;
+        if (controlled) {
+          _latest.ask(next);
+        } else {
+          _value = next;
+        }
       },
     );
   }
@@ -234,7 +250,7 @@ class ListboxController with ControllerNotifications {
     ListboxReason reason,
   ) {
     _anchor ??= fallback;
-    _rangeBase ??= additive ? value.toSet() : {};
+    _rangeBase ??= additive ? latestValue.toSet() : {};
     // The range runs over every option, and keeps only those that can be
     // chosen, so one from an anchor that can't be chosen starts after it.
     final all = [for (final o in _options) o.value];
@@ -265,14 +281,17 @@ class ListboxController with ControllerNotifications {
       _anchor = key;
       // A press toggles in a multiple list; activation only decides whether
       // keyboard focus selects.
+      final latest = latestValue;
       if (multiple) {
         _select(
-          value.contains(key) ? value.where((v) => v != key) : [...value, key],
+          latest.contains(key)
+              ? latest.where((v) => v != key)
+              : [...latest, key],
           ListboxReason.itemPress,
         );
       } else {
         _select(
-          !multiple && deselectable && value.contains(key) ? [] : [key],
+          !multiple && deselectable && latest.contains(key) ? [] : [key],
           ListboxReason.itemPress,
         );
       }
@@ -310,14 +329,15 @@ class ListboxController with ControllerNotifications {
     String Function(SelectOption option)? labelForSearch,
   }) {
     if (disabled || _enabled.isEmpty) return false;
+    final stops = reachableOptions(_enabled, (value) => value, active);
     if (modifier && key.toLowerCase() == 'a' && !shift && multiple) {
       setValue(
-        value.length == _enabled.length ? [] : _enabled,
+        latestValue.length == _enabled.length ? [] : _enabled,
         reason: ListboxReason.navigation,
       );
       return true;
     }
-    final current = _enabled.indexOf(active ?? '');
+    final current = stops.indexOf(active ?? '');
     final delta = switch (key) {
       'PageDown' => 10,
       'PageUp' => -10,
@@ -328,17 +348,18 @@ class ListboxController with ControllerNotifications {
       _ => 0,
     };
     if (key == 'Home' || key == 'End' || delta != 0) {
+      if (stops.isEmpty) return false;
       _typeahead.reset();
       final raw = current + delta;
       final next = switch (key) {
         'Home' => 0,
-        'End' => _enabled.length - 1,
+        'End' => stops.length - 1,
         _ =>
           loop && !(shift && multiple) && delta.abs() == 1
-              ? raw % _enabled.length
-              : raw.clamp(0, _enabled.length - 1),
+              ? raw % stops.length
+              : raw.clamp(0, stops.length - 1),
       };
-      _highlight(_enabled[next], shift: shift, modifier: modifier);
+      _highlight(stops[next], shift: shift, modifier: modifier);
       return true;
     }
     final now = _typeahead.time(elapsed);
@@ -347,7 +368,7 @@ class ListboxController with ControllerNotifications {
         (key != ' ' || _typeahead.active(now))) {
       final match = _typeahead.search<SelectOption>(
         key,
-        options.where((o) => !o.disabled).toList(),
+        options.where((o) => stops.contains(o.value)).toList(),
         current,
         labelForSearch ?? (o) => o.label,
         now,

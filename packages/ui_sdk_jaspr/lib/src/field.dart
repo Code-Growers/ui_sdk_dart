@@ -214,7 +214,7 @@ class _FieldState extends State<SdkField> {
         final field = root.currentNode;
         if (!mounted ||
             !(control.id == component.id ||
-                field != null && field.contains(control))) {
+                field != null && _reaches(field, control))) {
           return;
         }
         update(
@@ -224,6 +224,14 @@ class _FieldState extends State<SdkField> {
         );
       });
     }
+  }
+
+  // A field doesn't reach into a popup inside it: a control there is the
+  // popup's own, like a search box in a popover beside the field's input.
+  static bool _reaches(web.Element field, web.Element control) {
+    if (!field.contains(control)) return false;
+    final popup = control.parentElement?.closest('dialog,[popover]');
+    return popup == null || !field.contains(popup);
   }
 
   @override

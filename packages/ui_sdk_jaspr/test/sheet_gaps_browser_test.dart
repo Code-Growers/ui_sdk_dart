@@ -359,8 +359,9 @@ void main() {
         expect(viewport().scrollTop, closeTo(250, 1));
         update(() => dismissible = false);
         await settle();
-        // Scrolling now starts at the sheet's only detent.
-        expect(viewport().scrollTop, 0);
+        // Scrolling now starts just below the sheet's only detent, the room a
+        // refused swipe gives into.
+        expect(viewport().scrollTop, closeTo(24, 1));
         expect(surfaceTop(), closeTo(web.window.innerHeight - 250, 1));
         expect(el('sheet').hasAttribute('open'), isTrue);
       },
@@ -419,7 +420,7 @@ void main() {
         final host =
             web.document.querySelector('[data-slot=drawer-viewport]')!
                 as web.HTMLElement;
-        expect(host.scrollTop, 0);
+        expect(host.scrollTop, closeTo(24, 1));
         update(() => dismissible = true);
         await settle();
         expect(controller!.isOpen, isTrue);

@@ -1,4 +1,5 @@
 import 'input_event.dart';
+import 'hidden_options.dart';
 import 'list_option_reveal.dart';
 import 'shortcuts.dart' show SdkShortcutHost, appleShortcuts, hasPageShortcut;
 import 'list_results_status.dart';
@@ -65,6 +66,12 @@ class SdkCommand extends StatefulComponent {
           .firstOrNull;
       String itemId(String value) =>
           '$id-command-${Uri.encodeComponent(value)}';
+      if (kIsWeb) {
+        c.hidesOption = optionsHiddenIn(
+          () => web.document.getElementById(list),
+          (value) => web.document.getElementById(itemId(value)),
+        );
+      }
       void edit(web.Event event) {
         final field = event.target as web.HTMLInputElement;
         if (event.type == 'compositionend') {

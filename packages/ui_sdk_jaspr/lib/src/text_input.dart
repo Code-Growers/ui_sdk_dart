@@ -414,10 +414,7 @@ class SdkPasswordInput extends StatelessComponent {
             'aria-pressed': '${controller.visible}',
           },
           events: {'mousedown': (e) => e.preventDefault()},
-          onClick: () => controller.setVisible(
-            !controller.visible,
-            reason: PasswordReason.toggle,
-          ),
+          onClick: () => controller.toggleVisible(),
           [.text(controller.visible ? hideLabel : showLabel)],
         ),
       ],

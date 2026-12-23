@@ -1,4 +1,5 @@
 import 'calendar.dart';
+import 'change_request.dart';
 import 'date_text.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -122,6 +123,7 @@ class DateInputController with ControllerNotifications {
   final void Function(ValueChange<String?, DateInputReason>)? onChange;
   late final List<DatePart> parts;
   Map<DatePart, String> _fields = {};
+  late final _latest = LatestValue<Map<DatePart, String>>(() => _fields);
   String text(DatePart part) => part == DatePart.dayPeriod
       ? switch (_fields[part]) {
           '0' => amLabel,
@@ -135,14 +137,16 @@ class DateInputController with ControllerNotifications {
       : part == DatePart.year
       ? 4
       : 2;
-  (int, int) bounds(DatePart part) => switch (part) {
-    DatePart.year => (1, 9999),
-    DatePart.month => (1, 12),
-    DatePart.day => (1, _daysIn(_fields)),
-    DatePart.hour => hourCycle == HourCycle.h12 ? (1, 12) : (0, 23),
-    DatePart.dayPeriod => (0, 1),
-    _ => (0, 59),
-  };
+  (int, int) bounds(DatePart part) => _bounds(part, _fields);
+  (int, int) _bounds(DatePart part, Map<DatePart, String> fields) =>
+      switch (part) {
+        DatePart.year => (1, 9999),
+        DatePart.month => (1, 12),
+        DatePart.day => (1, _daysIn(fields)),
+        DatePart.hour => hourCycle == HourCycle.h12 ? (1, 12) : (0, 23),
+        DatePart.dayPeriod => (0, 1),
+        _ => (0, 59),
+      };
   int _daysIn(Map<DatePart, String> fields) => DateTime.utc(
     int.tryParse(fields[DatePart.year] ?? '') ?? 2000,
     (int.tryParse(fields[DatePart.month] ?? '') ?? 1) + 1,
@@ -237,19 +241,23 @@ class DateInputController with ControllerNotifications {
     DateInputReason reason, {
     DatePart? wait,
   }) {
-    final same = parts.every((p) => (_fields[p] ?? '') == (next[p] ?? ''));
+    final latest = _latest.value, asked = _latest.pending;
+    final same = parts.every((p) => (latest[p] ?? '') == (next[p] ?? ''));
     if (same && _waiting == wait) return false;
     if (wait != null) {
       if (_waiting == null) _held = value;
+      _latest.clear();
       _waiting = wait;
       _fields = next;
       notifyListeners();
       return true;
     }
-    final held = _waiting != null, before = value;
+    final held = _waiting != null;
+    final before = asked ? _iso(latest) : value;
     final nextValue = _iso(next);
     if (nextValue != before) {
       final change = ValueChange(nextValue, reason);
+      final revision = _latest.revision;
       onChange?.call(change);
       if (change.cancelled || controlled) {
         if (held) {
@@ -258,8 +266,15 @@ class DateInputController with ControllerNotifications {
           _fields = before == null ? {} : (_parse(before) ?? {});
           notifyListeners();
         }
+        // An owner that already answered decided the value.
+        if (!change.cancelled && _latest.revision == revision) {
+          _latest.ask(next);
+        }
         return !change.cancelled;
       }
+    } else if (asked) {
+      _latest.ask(next);
+      return true;
     }
     _waiting = null;
     _fields = next;
@@ -291,6 +306,7 @@ class DateInputController with ControllerNotifications {
   void syncValue(String? value) {
     final fields = value == null ? <DatePart, String>{} : _parse(value);
     if (fields == null) throw ArgumentError.value(value, 'value');
+    _latest.clear();
     if (_waiting != null) {
       _waiting = null;
       _fields = fields;
@@ -323,7 +339,10 @@ class DateInputController with ControllerNotifications {
               orElse: () => -1,
             );
       if (typed.isNotEmpty && index < 0) return false;
-      return _apply({..._fields, part: typed.isEmpty ? '' : '$index'}, reason);
+      return _apply({
+        ..._latest.value,
+        part: typed.isEmpty ? '' : '$index',
+      }, reason);
     }
     digits = _asciiDigits(digits);
     if (disabled ||
@@ -333,8 +352,9 @@ class DateInputController with ControllerNotifications {
         digits.length > (part == DatePart.year ? 4 : 2)) {
       return false;
     }
-    final (lo, hi) = bounds(part);
-    final current = _fields[part] ?? '';
+    final fields = _latest.value;
+    final (lo, hi) = _bounds(part, fields);
+    final current = fields[part] ?? '';
     // A digit typed after the segment's text that doesn't fit starts it over.
     if (digits.length > 1 &&
         current.isNotEmpty &&
@@ -348,7 +368,7 @@ class DateInputController with ControllerNotifications {
             n < lo && digits.length == (part == DatePart.year ? 4 : 2))) {
       return false;
     }
-    final next = {..._fields, part: digits};
+    final next = {...fields, part: digits};
     if ((part == DatePart.month ||
             part == DatePart.year && digits.length == 4) &&
         digits.isNotEmpty) {
@@ -385,8 +405,9 @@ class DateInputController with ControllerNotifications {
   }
 
   bool step(DatePart part, int delta, {bool boundary = false}) {
-    final (lo, hi) = bounds(part);
-    final old = number(part);
+    final fields = _latest.value;
+    final (lo, hi) = _bounds(part, fields);
+    final old = int.tryParse(fields[part] ?? '');
     final n = boundary
         ? (delta < 0 ? lo : hi)
         : old == null

@@ -68,7 +68,9 @@ class StepperController with ControllerNotifications {
   /// Null selects the first step implicitly.
   String? get value => _value;
   int _index(String? key) => items.indexWhere((item) => item.value == key);
-  String? get current => _index(value) >= 0
+  late final _latest = LatestValue<String?>(() => _value);
+  String? get current => _currentFor(value);
+  String? _currentFor(String? value) => _index(value) >= 0
       ? value
       : _index(_fallback) >= 0
       ? _fallback
@@ -125,7 +127,8 @@ class StepperController with ControllerNotifications {
         : StepperStatus.upcoming;
   }
 
-  bool reachable(String key) {
+  bool reachable(String key) => _reachable(key, current);
+  bool _reachable(String key, String? current) {
     final at = _index(key);
     if (at < 0 || items[at].disabled) return false;
     if (linear) {
@@ -136,28 +139,31 @@ class StepperController with ControllerNotifications {
     return true;
   }
 
-  String? _neighbor(int by) {
+  String? _neighbor(int by, String? current) {
     for (var i = _index(current) + by; i >= 0 && i < items.length; i += by) {
       if (!items[i].disabled) return items[i].value;
     }
     return null;
   }
 
-  bool get hasNext => _neighbor(1) != null;
-  bool get hasPrevious => _neighbor(-1) != null;
+  bool get hasNext => _neighbor(1, current) != null;
+  bool get hasPrevious => _neighbor(-1, current) != null;
   bool next({StepperReason reason = StepperReason.imperative}) =>
       _move(1, reason);
   bool previous({StepperReason reason = StepperReason.imperative}) =>
       _move(-1, reason);
   bool _move(int by, StepperReason reason) {
-    final target = _neighbor(by);
+    final target = _neighbor(by, _currentFor(_latest.value));
     return target != null && setValue(target, reason: reason);
   }
 
   bool setValue(
     String key, {
     StepperReason reason = StepperReason.imperative,
-  }) => key != value && reachable(key) && _change(key, reason);
+  }) =>
+      key != _latest.value &&
+      _reachable(key, _currentFor(_latest.value)) &&
+      _change(key, reason);
   bool _change(String? key, StepperReason reason) => _request.run(
     () {
       final change = StepperChange(key, reason);
@@ -165,11 +171,16 @@ class StepperController with ControllerNotifications {
       return !change.cancelled;
     },
     () {
-      if (!controlled) _place(key);
+      if (controlled) {
+        _latest.ask(key);
+      } else {
+        _place(key);
+      }
     },
   );
   void syncValue(String? key) => _request.sync(() => _place(key));
   void _place(String? key) {
+    _latest.clear();
     if (key == value) return;
     _value = key;
     _fallback = _stop = null;

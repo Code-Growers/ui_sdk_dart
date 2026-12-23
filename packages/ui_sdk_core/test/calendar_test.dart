@@ -144,7 +144,7 @@ void main() {
     final date = DateTime.utc(2019, 5, 1);
     final labels = CalendarController(locale: 'ja-JP-u-ca-japanese').labels;
     expect(labels.day(date), '令和元年5月1日水曜日');
-    expect(labels.dayNumber(date), '1日');
+    expect(labels.dayNumber(date), '1');
     expect(labels.weekdayName(3), '水曜日');
     expect(
       CalendarController(locale: 'de-u-nu-arab').labels.dayNumber(date),

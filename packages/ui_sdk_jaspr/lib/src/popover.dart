@@ -293,6 +293,9 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
   bool shown = false, restore = false, exiting = false, desiredOpen = false;
   int revision = 0;
   int? focusOrder;
+
+  /// When it last opened, by [PopupFocusOrder].
+  int openOrder = 0;
   bool tabbing = false;
   PopupFocusOrigin? focusOrigin;
   final returnPath = PopupReturnPath();
@@ -535,6 +538,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       // A close may have hidden it ahead of the render that would.
       el.removeAttribute('hidden');
       _openPopovers.add(this);
+      PopupFocusOrder.mark(el, openOrder);
       if (modal) {
         modalLayer.show(el as web.HTMLDialogElement, const []);
       } else if (!el.matches(':popover-open')) {
@@ -707,6 +711,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
       if (desiredOpen) {
         if (kIsWeb) {
           PopupFocusOrder.opened();
+          openOrder = PopupFocusOrder.current;
           if (capturedSession != c.sessionNumber) captureOpeningFocus();
         }
         exiting = false;

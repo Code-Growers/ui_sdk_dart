@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'package:intl/intl.dart';
 import 'change_request.dart';
@@ -157,10 +156,7 @@ class NumberInputController with ControllerNotifications {
   String _text = '';
   bool _edited = false;
   NumberInputReason? _pending;
-  // The value a controlled change asked for, until the current event ends,
-  // for [endPress].
-  double? _asked;
-  bool _askedNow = false;
+  late final _latest = LatestValue<double?>(() => _value);
   double? get defaultValue => _initial;
 
   /// Sets the value for subsequent form resets, including an empty field.
@@ -239,8 +235,9 @@ class NumberInputController with ControllerNotifications {
     smallStep: smallStep,
   );
 
-  bool atBound(int direction, {NumberStep size = NumberStep.normal}) {
-    final current = value;
+  bool atBound(int direction, {NumberStep size = NumberStep.normal}) =>
+      _atBound(value, direction, size);
+  bool _atBound(double? current, int direction, NumberStep size) {
     if (current == null || direction == 0) return false;
     return direction > 0
         ? current >=
@@ -290,7 +287,7 @@ class NumberInputController with ControllerNotifications {
     NumberInputReason reason, {
     required bool interaction,
   }) {
-    final before = value, event = ValueChange(next, reason);
+    final before = _latest.value, event = ValueChange(next, reason);
     final done = _valueRequest.run(
       next,
       () {
@@ -298,7 +295,11 @@ class NumberInputController with ControllerNotifications {
         return !event.cancelled;
       },
       () {
-        if (!controlled) _value = next;
+        if (controlled) {
+          _latest.ask(next);
+        } else {
+          _value = next;
+        }
       },
       unchanged: next == before,
     );
@@ -307,13 +308,6 @@ class NumberInputController with ControllerNotifications {
     if (done && interaction) {
       if (_pending == null) _start = before;
       _pending = reason;
-      if (controlled) {
-        _asked = next;
-        if (!_askedNow) {
-          _askedNow = true;
-          scheduleMicrotask(() => _askedNow = false);
-        }
-      }
       _formEvent(NumberFormEvent.input);
     }
     return done;
@@ -322,6 +316,7 @@ class NumberInputController with ControllerNotifications {
   void syncValue(double? next) {
     if (next != null && !next.isFinite) throw ArgumentError.value(next);
     _valueRequest.sync(() {
+      _latest.clear();
       if (next == _value) return;
       _value = next;
       if (!_edited || parse(_text) != next) {
@@ -382,14 +377,15 @@ class NumberInputController with ControllerNotifications {
     notifyListeners();
   }
 
-  void endInteraction({NumberInputReason? only}) => _commit(value, only: only);
+  void endInteraction({NumberInputReason? only}) =>
+      _commit(_latest.value, only: only);
 
   /// Ends a step button press, like [endInteraction]. A controlled value
   /// arrives after the event that asked for it, so a press that steps and
   /// ends in one event, like a key's press or a tap, commits what it asked
   /// for.
   void endPress(NumberInputReason reason) =>
-      _commit(controlled && _askedNow ? _asked : value, only: reason);
+      _commit(_latest.value, only: reason);
 
   void _commit(double? end, {NumberInputReason? only}) {
     final reason = _pending;
@@ -403,13 +399,13 @@ class NumberInputController with ControllerNotifications {
 
   void commitText() {
     if (locked) return;
-    var asked = value;
+    var asked = _latest.value;
     if (_edited) {
       _edited = false;
       final parsed = parse(text);
       if (parsed != null || text.trim().isEmpty) {
         final next = parsed == null ? null : _range.snapToStep(parsed);
-        if (next != value &&
+        if (next != asked &&
             _change(next, NumberInputReason.inputCommit, interaction: true)) {
           asked = next;
         }
@@ -430,10 +426,15 @@ class NumberInputController with ControllerNotifications {
     NumberStep size = NumberStep.normal,
     NumberInputReason reason = NumberInputReason.imperative,
   }) {
-    if (!canStep(steps, size: size)) return false;
-    final from = text.trim().isEmpty
-        ? 0.0
-        : (_edited ? parse(text) ?? value : value) ?? 0.0;
+    final latest = _latest.value;
+    if (steps == 0 || locked || _atBound(latest, steps, size)) return false;
+    final from =
+        (!_edited
+            ? latest
+            : text.trim().isEmpty
+            ? null
+            : parse(text) ?? latest) ??
+        0.0;
     final next = _range.stepBy(from, steps, size: size);
     final changed = _change(
       next,

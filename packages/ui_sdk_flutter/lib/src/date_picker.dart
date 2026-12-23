@@ -230,7 +230,7 @@ class _PickerState extends State<SdkDatePicker> {
     super.dispose();
   }
 
-  void toggle() => c.setOpen(!c.isOpen, reason: DatePopupReason.triggerPress);
+  void toggle() => c.toggle();
   Widget field(int i) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,

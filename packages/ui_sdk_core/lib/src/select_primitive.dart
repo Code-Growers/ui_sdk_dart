@@ -506,7 +506,7 @@ final selectPrimitive =
             },
             press: () {
               if (!api._context.mounted || api.disabled) return;
-              if (api.controller.isOpen) {
+              if (api.controller.latestOpen) {
                 api.controller.dismiss(reason: PopupReason.triggerPress);
               } else {
                 api.controller.open(reason: PopupReason.triggerPress);

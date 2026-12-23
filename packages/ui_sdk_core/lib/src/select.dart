@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'hidden_options.dart';
 import 'agent_string_list.dart';
 import 'change_request.dart';
 import 'async_options.dart';
@@ -312,7 +313,7 @@ List<String> savedFormKeys(String saved, {required bool multiple}) {
 
 /// Single or multiple selection in an ordered collection. Open-list navigation is
 /// provisional until choose() commits an enabled option.
-class SelectController with ControllerNotifications {
+class SelectController with ControllerNotifications, HiddenOptions {
   SelectController(
     Iterable<SelectOption> items, {
     String? initial,
@@ -448,10 +449,11 @@ class SelectController with ControllerNotifications {
   final String Function(String group)? groupSelectAllLabel;
 
   /// Navigable options including any configured select-all actions.
-  List<SelectOption> get listRows => multiple
+  List<SelectOption> get listRows => _rowsFor(_values);
+  List<SelectOption> _rowsFor(List<String> selected) => multiple
       ? buildSelectRows(
           visible,
-          selected: _values,
+          selected: selected,
           optionKeys: _byValue.keys,
           isDisabled: (option) =>
               option.disabled || _byValue[option.value]?.disabled != false,
@@ -463,12 +465,19 @@ class SelectController with ControllerNotifications {
   Iterable<SelectOption> get formOptions => _byValue.values;
 
   final _queryRequest = ChangeRequest(), _valueRequest = ChangeRequest();
+  late final _latestQuery = LatestValue<String>(() => _query);
+  late final _latestValues = LatestValue<List<String>>(() => _values);
+  late final _latestOpen = LatestValue<bool>(() => _open);
+
+  /// Whether the last controlled change in this tick asked for it open, and
+  /// [isOpen] otherwise. A trigger's press builds on it.
+  bool get latestOpen => _latestOpen.value;
 
   /// Changes the search text. Returns whether the change went through.
   bool setQuery(String query, {bool composing = false}) {
     final held = _composingFrom;
     final commit = held != null && !composing;
-    if (_query == query && !commit) return false;
+    if (_latestQuery.value == query && !commit) return false;
     final event = QueryChange(query, SelectReason.input, composing: composing);
     _composingFrom = composing ? held ?? _query : null;
     final accepted = _queryRequest.run(
@@ -479,6 +488,8 @@ class SelectController with ControllerNotifications {
       () {
         if (!_controlsQuery || commit && _query == query) {
           _applyQuery(query, composing, commit: commit);
+        } else {
+          _latestQuery.ask(query);
         }
       },
     );
@@ -496,6 +507,7 @@ class SelectController with ControllerNotifications {
     final hold =
         composing || _queryRequest.isRequesting && _composingFrom != null;
     _queryRequest.sync(() {
+      _latestQuery.clear();
       final commit = _composingFrom != null && !hold;
       _composingFrom = hold ? _composingFrom ?? _query : null;
       _applyQuery(query, hold, commit: commit);
@@ -590,7 +602,8 @@ class SelectController with ControllerNotifications {
   final void Function(ValueChange<List<String>, SelectReason>)? onChange;
   late final List<String> _initial;
   late List<String> _values;
-  List<SelectOption> get _enabled => listRows
+  List<SelectOption> get _enabled => _enabledIn(listRows);
+  List<SelectOption> _enabledIn(List<SelectOption> rows) => rows
       .where(
         (o) =>
             !o.disabled &&
@@ -631,7 +644,7 @@ class SelectController with ControllerNotifications {
     PopupOpenSignal? signal,
   }) {
     if (signal?.cancelled == true) return PopupResult.cancelledOpening<void>();
-    if (!isOpen && hasChoices && !readOnly) _requestOpen(true, reason);
+    if (!latestOpen && hasChoices && !readOnly) _requestOpen(true, reason);
     final session = _session;
     if (session == null) {
       return popupResultFuture(
@@ -661,7 +674,7 @@ class SelectController with ControllerNotifications {
   }
 
   void dismiss({PopupReason reason = PopupReason.imperative}) {
-    if (!isOpen) return;
+    if (!latestOpen) return;
     if (!dismissible &&
         const {
           PopupReason.escapeKey,
@@ -688,11 +701,21 @@ class SelectController with ControllerNotifications {
       () {
         if (next) {
           _requestedOpener = reason;
+          _closingReason = null;
           _session ??= Completer<PopupResult<void>>();
         } else {
           _closingReason = reason;
         }
-        if (!_controlsOpen) _applyOpen(next);
+        if (!_controlsOpen) {
+          _applyOpen(next);
+          return;
+        }
+        _latestOpen.ask(next);
+        if (!next && !_open) {
+          // Closed before the owner opened it: the opening won't come.
+          _requestedOpener = _closingReason = null;
+          _settle(reason);
+        }
       },
     );
   }
@@ -700,6 +723,7 @@ class SelectController with ControllerNotifications {
   void syncOpen(bool open) {
     if (_controlsOpen) {
       _disclosureRequest.sync(() {
+        _latestOpen.clear();
         if (!open) _requestedOpener = null;
         if (isOpen != open) _applyOpen(open);
       });
@@ -760,22 +784,27 @@ class SelectController with ControllerNotifications {
     notifyListeners();
   }
 
+  List<SelectOption> _stops(String? from) =>
+      reachableOptions(_enabled, (option) => option.value, from);
+
   void step(int delta) {
-    if (!isOpen || _enabled.isEmpty) return;
+    if (!isOpen) return;
+    final enabled = _stops(active);
+    if (enabled.isEmpty) return;
     _typeahead.reset();
-    final index = _enabled.indexWhere((o) => o.value == active);
+    final index = enabled.indexWhere((o) => o.value == active);
     if (index < 0) {
-      _setActive((delta < 0 ? _enabled.last : _enabled.first).value);
+      _setActive((delta < 0 ? enabled.last : enabled.first).value);
       return;
     }
-    if (delta > 0 && index == _enabled.length - 1 && hasMore) {
+    if (delta > 0 && index == enabled.length - 1 && hasMore) {
       if (status == AsyncOptionsStatus.idle) loadMore();
       return;
     }
     _setActive(
-      _enabled[loop
-              ? (index + delta) % _enabled.length
-              : (index + delta).clamp(0, _enabled.length - 1)]
+      enabled[loop
+              ? (index + delta) % enabled.length
+              : (index + delta).clamp(0, enabled.length - 1)]
           .value,
     );
   }
@@ -785,21 +814,26 @@ class SelectController with ControllerNotifications {
     if (!isOpen) open(reason: PopupReason.triggerPress);
     if (!isOpen) return;
     _typeahead.reset();
-    _setActive((last ? _enabled.last : _enabled.first).value);
+    final enabled = _stops(active);
+    if (enabled.isEmpty) return;
+    _setActive((last ? enabled.last : enabled.first).value);
   }
 
   void choose(String? value) {
     if (disabled || readOnly || value == null) return;
-    final item = _enabled.where((option) => option.value == value).firstOrNull;
+    final held = _latestValues.value;
+    final item = _enabledIn(
+      _rowsFor(held),
+    ).where((option) => option.value == value).firstOrNull;
     if (item == null) return;
     if (item is SelectAllOption) {
-      _setValues(item.toggledValues(_values), SelectReason.itemPress);
+      _setValues(item.toggledValues(held), SelectReason.itemPress);
       return;
     }
     final next = multiple
-        ? (isSelected(value)
-              ? _values.where((v) => v != value)
-              : [..._values, value])
+        ? (held.contains(value)
+              ? held.where((v) => v != value)
+              : [...held, value])
         : [value];
     _setValues(next, SelectReason.itemPress, close: !multiple);
   }
@@ -822,6 +856,7 @@ class SelectController with ControllerNotifications {
       throw ArgumentError.value(values, 'values');
     }
     _valueRequest.sync(() {
+      _latestValues.clear();
       _values = next;
       notifyListeners();
     });
@@ -901,17 +936,18 @@ class SelectController with ControllerNotifications {
     bool close = false,
   }) {
     final next = List<String>.unmodifiable(values.toSet());
+    final held = _latestValues.value;
     if ((!multiple && next.length > 1) ||
         !next.every(
           (v) =>
               _resolve(v)?.disabled == false ||
-              reason == SelectReason.itemPress && _values.contains(v),
+              reason == SelectReason.itemPress && held.contains(v),
         )) {
       return false;
     }
     final changed =
-        next.length != _values.length ||
-        next.indexed.any((item) => item.$2 != _values[item.$1]);
+        next.length != held.length ||
+        next.indexed.any((item) => item.$2 != held[item.$1]);
     if (changed) {
       final event = ValueChange(next, reason);
       if (!_valueRequest.run(
@@ -920,7 +956,11 @@ class SelectController with ControllerNotifications {
           return !event.cancelled;
         },
         () {
-          if (!controlled) _values = next;
+          if (controlled) {
+            _latestValues.ask(next);
+          } else {
+            _values = next;
+          }
         },
       )) {
         return false;
@@ -963,10 +1003,9 @@ class SelectController with ControllerNotifications {
         character.runes.length != 1) {
       return false;
     }
-    final enabled = _enabled;
-    final current = enabled.indexWhere(
-      (o) => o.value == (isOpen ? active : selected),
-    );
+    final from = isOpen ? active : _latestValues.value.firstOrNull;
+    final enabled = _stops(from);
+    final current = enabled.indexWhere((o) => o.value == from);
     final match = _typeahead.search<SelectOption>(
       character,
       enabled,

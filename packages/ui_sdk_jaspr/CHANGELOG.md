@@ -1,8 +1,12 @@
 ## 0.1.0-dev.11
 
-- Support Jaspr `0.24.0-beta.3`, whose changed `ChildSlotRenderObject` constructor stopped `SdkPortal` from compiling. Earlier `0.24.0` betas still work.
+- Require Jaspr `0.24.0-beta.3`, whose changed `ChildSlotRenderObject` constructor stopped `SdkPortal` from compiling.
 - Submit and validate the chosen label of a controlled autocomplete, and let an off-center slider drag reach both ends.
 - `checkPattern` accepts a combobox whose list is always open.
+- Arrow keys, Home, End and typing skip list options and toolbar buttons that CSS or `inert` hides.
+- Keep a sheet still when a mouse press focuses a control, reveal a focused scroll area without scrolling it, and let a sheet that can't be dismissed give under a swipe.
+- A dialog its owner closes no longer takes focus from one opened over it, a menu keeps its highlight when the pointer leaves without moving, and a field ignores validity changes inside a popover or dialog.
+- Search fields show the text their owner kept after a refused edit.
 
 ## 0.1.0-dev.10
 

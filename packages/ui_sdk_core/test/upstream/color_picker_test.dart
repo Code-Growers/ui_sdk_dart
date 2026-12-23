@@ -102,7 +102,7 @@ void main() {
 
     test(
       'a controlled value the parent keeps holds the thumbs and the color, as a slider does',
-      () {
+      () async {
         final values = <String>[];
         SdkColorPickerOptions options(String value) =>
             SdkColorPickerOptions.declarative(
@@ -114,6 +114,7 @@ void main() {
         double hue() =>
             picker.parts.sliderThumb.resolve(PickerChannel.hue).value;
         picker.parts.sliderThumb.resolve(PickerChannel.hue).key('PageUp');
+        await null;
         picker.parts.sliderThumb.resolve(PickerChannel.hue).key('PageUp');
         expect(values, ['#ff9900', '#ff9900']);
         expect(hue(), closeTo(0, 1e-6));
@@ -121,6 +122,24 @@ void main() {
         expect(hue(), closeTo(36, 1e-6));
       },
     );
+
+    test('steps in one tick build on the color just asked for', () {
+      final values = <String>[];
+      final picker = make(
+        SdkColorPickerOptions.declarative(
+          id: 'c',
+          value: '#ff0000',
+          onValueChange: (change) {
+            values.add(change.value.hex);
+            if (values.length == 2) change.cancel();
+          },
+        ),
+      );
+      for (var i = 0; i < 3; i++) {
+        picker.parts.sliderThumb.resolve(PickerChannel.hue).key('PageUp');
+      }
+      expect(values, ['#ff9900', '#ccff00', '#ccff00']);
+    });
 
     test(
       'an owner that passes back another value at once shows that value',

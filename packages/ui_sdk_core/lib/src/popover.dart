@@ -382,7 +382,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
 
   void pressShortcut({P? payload}) {
     cancelHover();
-    if (isOpen) {
+    if (latestOpen) {
       close(reason: PopupReason.shortcut);
     } else {
       open(payload: payload, reason: PopupReason.shortcut);
@@ -391,7 +391,7 @@ class PopoverController<P, R> extends DialogController<P, R> {
 
   void press({P? payload}) {
     cancelHover();
-    if (isOpen) {
+    if (latestOpen) {
       if (openedByHover) {
         _opener = (
           reason: PopupReason.triggerPress,

@@ -255,7 +255,9 @@ class CalendarController with ControllerNotifications {
   DateTime? get anchor => _anchor;
   DateTime get focused => _focused;
   DateTime get month => _month;
-  DateTime monthAt(int index) => DateTime.utc(month.year, month.month + index);
+  DateTime monthAt(int index) => _monthFrom(month, index);
+  static DateTime _monthFrom(DateTime month, int index) =>
+      DateTime.utc(month.year, month.month + index);
   bool showsMonth(DateTime date) =>
       !date.isBefore(month) && date.isBefore(monthAt(months));
 
@@ -319,6 +321,7 @@ class CalendarController with ControllerNotifications {
         (kind == CalendarChoice.month ? picked > 12 : picked > 9999)) {
       return false;
     }
+    final month = _latestMonth.value;
     return setMonth(
       DateTime.utc(
         kind == CalendarChoice.month ? month.year : picked,
@@ -530,8 +533,11 @@ class CalendarController with ControllerNotifications {
     sameCalendarSelection,
   );
 
+  late final _latestMonth = LatestValue<DateTime>(() => _month);
+  late final _latestValue = LatestValue<List<DateTime>>(() => _value);
+
   bool _requestMonth(DateTime next, CalendarNavigationReason reason) {
-    if (month == next) return true;
+    if (_latestMonth.value == next) return month == next;
     final event = ValueChange(next, reason);
     return _monthRequest.run(
           () {
@@ -539,7 +545,11 @@ class CalendarController with ControllerNotifications {
             return !event.cancelled;
           },
           () {
-            if (!controlledMonth) _month = next;
+            if (controlledMonth) {
+              _latestMonth.ask(next);
+            } else {
+              _month = next;
+            }
           },
         ) &&
         month == next;
@@ -548,6 +558,7 @@ class CalendarController with ControllerNotifications {
   void syncMonth(DateTime date) {
     final next = _boundMonth(date);
     _monthRequest.sync(() {
+      _latestMonth.clear();
       if (month == next) return;
       _month = next;
       _settleFocus();
@@ -559,8 +570,10 @@ class CalendarController with ControllerNotifications {
     DateTime date, {
     CalendarNavigationReason reason = CalendarNavigationReason.imperative,
   }) {
-    final next = _boundMonth(date), previous = month, previousFocus = focused;
-    if (next == previous || !_requestMonth(next, reason)) return false;
+    final next = _boundMonth(date), previousFocus = focused;
+    if (next == _latestMonth.value || !_requestMonth(next, reason)) {
+      return false;
+    }
     if (focused == previousFocus) _settleFocus();
     if (reason == CalendarNavigationReason.listNavigation) {
       _updatePreview(focused);
@@ -584,12 +597,13 @@ class CalendarController with ControllerNotifications {
     final request = ValueChange(next, reason);
     onFocusedChange?.call(request);
     if (request.cancelled) return false;
+    final month = _latestMonth.value;
     var first = month;
-    if (!showsMonth(next)) {
+    if (next.isBefore(month) || !next.isBefore(_monthFrom(month, months))) {
       final offset = (next.year - month.year) * 12 + next.month - month.month;
       first = _boundMonth(
         pageBy == CalendarPageBy.page
-            ? monthAt((offset / months).floor() * months)
+            ? _monthFrom(month, (offset / months).floor() * months)
             : next.isBefore(month)
             ? next
             : DateTime.utc(next.year, next.month - months + 1),
@@ -603,11 +617,15 @@ class CalendarController with ControllerNotifications {
   }
 
   int get _pageSize => pageBy == CalendarPageBy.page ? months : 1;
-  bool canPage(int delta) {
+  bool canPage(int delta) => _canPage(delta, month);
+  bool _canPage(int delta, DateTime month) {
     if (disabled || delta == 0) return false;
     if (delta > 0 &&
         max != null &&
-        !monthAt(months).isBefore(DateTime.utc(max!.year, max!.month + 1))) {
+        !_monthFrom(
+          month,
+          months,
+        ).isBefore(DateTime.utc(max!.year, max!.month + 1))) {
       return false;
     }
     if (delta < 0 &&
@@ -619,9 +637,10 @@ class CalendarController with ControllerNotifications {
   }
 
   void page(int delta, {CalendarNavigationReason? reason}) {
-    if (!canPage(delta)) return;
+    final month = _latestMonth.value;
+    if (!_canPage(delta, month)) return;
     setMonth(
-      monthAt(delta * _pageSize),
+      _monthFrom(month, delta * _pageSize),
       reason:
           reason ??
           (delta < 0
@@ -706,11 +725,16 @@ class CalendarController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (!controlled) _value = next;
+        if (controlled) {
+          _latestValue.ask(next);
+        } else {
+          _value = next;
+        }
         _anchor = null;
         _previewEnd = null;
       },
-      unchanged: _anchor == null && sameCalendarSelection(value, next),
+      unchanged:
+          _anchor == null && sameCalendarSelection(_latestValue.value, next),
     );
     if (accepted) notifyListeners();
     return accepted;
@@ -719,6 +743,7 @@ class CalendarController with ControllerNotifications {
   void syncValue(Iterable<DateTime> raw) {
     final next = _normalize(raw);
     _valueRequest.sync(() {
+      _latestValue.clear();
       _value = next;
       _anchor = null;
       _previewEnd = null;
@@ -739,11 +764,12 @@ class CalendarController with ControllerNotifications {
     }
     // An end the rules refuse keeps the range's start.
     if (mode == CalendarMode.range && !allowsRangeTo(day)) return false;
+    final latest = _latestValue.value;
     final next = switch (mode) {
       CalendarMode.single =>
-        deselectable && isSelected(day) ? <DateTime>[] : [day],
+        deselectable && latest.contains(day) ? <DateTime>[] : [day],
       CalendarMode.multiple =>
-        isSelected(day) ? value.where((d) => d != day) : [...value, day],
+        latest.contains(day) ? latest.where((d) => d != day) : [...latest, day],
       CalendarMode.range => [anchor!, day],
     };
     return setValue(next, reason: CalendarReason.itemPress);

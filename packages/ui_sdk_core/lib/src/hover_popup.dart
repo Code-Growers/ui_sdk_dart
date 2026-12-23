@@ -196,7 +196,7 @@ class HoverCardController<P> extends HoverPopupController<P> {
   @override
   void press({P? payload}) {
     cancelHover();
-    if (isOpen) close(reason: PopupReason.triggerPress);
+    if (latestOpen) close(reason: PopupReason.triggerPress);
   }
 }
 
@@ -279,7 +279,7 @@ class TooltipController<P> extends HoverPopupController<P> {
   @override
   void press({P? payload}) {
     cancelHover();
-    if (toggleable && (!isOpen || openedByHover)) {
+    if (toggleable && (!latestOpen || openedByHover)) {
       open(payload: payload, reason: PopupReason.triggerPress);
     } else if (toggleable || closeOnPress) {
       close(reason: PopupReason.triggerPress);

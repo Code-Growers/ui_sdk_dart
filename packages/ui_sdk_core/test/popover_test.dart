@@ -7,7 +7,7 @@ void main() {
 
   test(
     'controlled sessions use the accepted opener to choose initial focus',
-    () {
+    () async {
       var veto = false;
       final c = PopoverController<void, void>(
         controlledOpen: false,
@@ -16,6 +16,7 @@ void main() {
         },
       );
       withChangeSource(ChangeSource.touch, () => c.pressFrom('trigger'));
+      await null;
       veto = true;
       expect(c.open(reason: PopupReason.triggerHover), isNull);
       c.syncOpen(true);

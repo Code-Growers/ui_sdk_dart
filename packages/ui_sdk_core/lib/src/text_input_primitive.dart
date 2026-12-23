@@ -352,10 +352,7 @@ final passwordInputPrimitive = _text<PasswordInputParts>(
         press: () {
           if (api.controller case final PasswordController password
               when api._context.mounted && !api.disabled) {
-            password.setVisible(
-              !password.visible,
-              reason: PasswordReason.toggle,
-            );
+            password.toggleVisible();
           }
         },
       ),

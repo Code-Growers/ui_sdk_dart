@@ -1,3 +1,5 @@
+import 'dart:async';
+
 /// Defers a synchronous owner update until all change callbacks can veto it.
 class ChangeRequest {
   bool _requesting = false;
@@ -66,5 +68,44 @@ class SupersedingChangeRequest<T> {
     } else {
       active.request.sync(update);
     }
+  }
+}
+
+/// The value a command builds on: what a controlled change last asked for,
+/// until the owner answers it, and the rendered value otherwise.
+///
+/// The owner of a controlled value renders later, so a second command in the
+/// same tick would start from the old value and lose the first. An owner that
+/// syncs, even with an equal value, answers the ask. One that keeps its value
+/// without syncing answers it by the end of the tick.
+class LatestValue<T> {
+  LatestValue(this._rendered);
+  final T Function() _rendered;
+  T? _asked;
+  bool _pending = false;
+  int _revision = 0;
+
+  /// Moves whenever a change asks or the owner answers.
+  int get revision => _revision;
+
+  /// Whether a controlled change still waits for its owner.
+  bool get pending => _pending;
+  T get value => _pending ? _asked as T : _rendered();
+
+  /// Records what an accepted controlled change asked for.
+  void ask(T next) {
+    _asked = next;
+    _pending = true;
+    final revision = ++_revision;
+    scheduleMicrotask(() {
+      if (_revision == revision) clear();
+    });
+  }
+
+  /// The owner answered, with whichever value.
+  void clear() {
+    _asked = null;
+    _pending = false;
+    _revision++;
   }
 }

@@ -254,7 +254,7 @@ void main() {
     expect(web.document.querySelectorAll('#cal-2024-02-01').length, 1);
     final day =
         web.document.getElementById('cal-2024-01-31') as web.HTMLElement;
-    expect(day.textContent, '31.');
+    expect(day.textContent, '31');
     expect(day.getAttribute('aria-label'), 'středa 31. ledna 2024');
     day.focus();
     day.dispatchEvent(

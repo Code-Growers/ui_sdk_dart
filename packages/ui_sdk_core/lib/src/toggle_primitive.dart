@@ -139,6 +139,11 @@ class ToggleApi {
   String? get groupValue => _key;
   bool get isPressed => !_mixed && _context.state;
   bool get isMixed => _mixed;
+  bool get _pressedNow => switch (_group) {
+    final group? => group.controller.pressedNow(_key!),
+    null when _mixed => _context.latest && !_context.state,
+    null => _context.latest,
+  };
   int? get tabIndex =>
       _group == null ? null : (_group!.isTabStop(_key!) ? 0 : -1);
   ToggleGroupOrientation? get orientation => _group == null
@@ -205,7 +210,7 @@ class ToggleApi {
   }
 
   bool toggle({PressReason reason = PressReason.imperative, Object? event}) =>
-      setPressed(!isPressed, reason: reason, event: event);
+      setPressed(!_pressedNow, reason: reason, event: event);
   bool press([Object? event]) =>
       toggle(reason: PressReason.press, event: event);
 }

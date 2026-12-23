@@ -86,7 +86,9 @@ class CheckController<T> with ControllerNotifications {
   }
 
   final _request = ChangeRequest();
+  late final _latest = LatestValue<T>(() => _value);
   void sync(T next) => _request.sync(() {
+    _latest.clear();
     if (_value == next) return;
     _value = next;
     notifyListeners();
@@ -94,7 +96,7 @@ class CheckController<T> with ControllerNotifications {
 
   void setDefault(T initial) => _initial = initial;
   bool setChecked(T next, {CheckReason reason = CheckReason.imperative}) {
-    if (next == value ||
+    if (next == _latest.value ||
         locked &&
             reason != CheckReason.reset &&
             reason != CheckReason.restore) {
@@ -107,12 +109,16 @@ class CheckController<T> with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (!controlled) sync(next);
+        if (controlled) {
+          _latest.ask(next);
+        } else {
+          sync(next);
+        }
       },
     );
   }
 
-  bool toggle() => setChecked(next(value), reason: CheckReason.press);
+  bool toggle() => setChecked(next(_latest.value), reason: CheckReason.press);
   bool reset() => setChecked(_initial, reason: CheckReason.reset);
 }
 
@@ -256,7 +262,13 @@ class CheckboxGroupController with ControllerNotifications {
   }
 
   final _request = ChangeRequest();
+  late final _latest = LatestValue<List<String>>(() => _value);
+
+  /// The value the last controlled change in this tick asked for, and [value]
+  /// otherwise. A command that builds on the current value reads it.
+  List<String> get latestValue => _latest.value;
   void sync(Iterable<String> next) => _request.sync(() {
+    _latest.clear();
     _value = _ordered(next);
     notifyListeners();
   });
@@ -270,9 +282,9 @@ class CheckboxGroupController with ControllerNotifications {
         reason != CheckReason.restore) {
       return false;
     }
-    final ordered = _ordered(next);
-    if (ordered.length == value.length &&
-        ordered.indexed.every((e) => e.$2 == value[e.$1])) {
+    final ordered = _ordered(next), latest = _latest.value;
+    if (ordered.length == latest.length &&
+        ordered.indexed.every((e) => e.$2 == latest[e.$1])) {
       return false;
     }
     return _request.run(
@@ -282,17 +294,24 @@ class CheckboxGroupController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (!controlled) sync(ordered);
+        if (controlled) {
+          _latest.ask(ordered);
+        } else {
+          sync(ordered);
+        }
       },
     );
   }
 
-  bool press(String id) =>
-      !_locked(id) &&
-      setValue(
-        checked(id) ? value.where((v) => v != id) : [...value, id],
-        reason: CheckReason.press,
-      );
+  bool press(String id) {
+    final latest = _latest.value;
+    return !_locked(id) &&
+        setValue(
+          latest.contains(id) ? latest.where((v) => v != id) : [...latest, id],
+          reason: CheckReason.press,
+        );
+  }
+
   bool setAll(
     bool checked, {
     CheckReason reason = CheckReason.imperative,
@@ -300,7 +319,7 @@ class CheckboxGroupController with ControllerNotifications {
   }) {
     bool locked(String id) => _locked(id) || itemDisabled?.call(id) == true;
     // Values outside [allValues] drop out either way.
-    final kept = value.where(locked);
+    final kept = _latest.value.where(locked);
     return setValue(
       checked ? [...kept, ...allValues.where((id) => !locked(id))] : kept,
       reason: reason,
@@ -308,7 +327,7 @@ class CheckboxGroupController with ControllerNotifications {
   }
 
   bool toggleAll() => setAll(
-    !allValues.where((id) => !_locked(id)).every(checked),
+    !allValues.where((id) => !_locked(id)).every(_latest.value.contains),
     reason: CheckReason.press,
   );
   bool reset() => setValue(_initial, reason: CheckReason.reset);

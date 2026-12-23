@@ -169,6 +169,9 @@ class WaterfallController with ControllerNotifications {
   String? get selected => _tree.selected.firstOrNull;
   List<String> get expanded => _tree.expanded;
   bool isExpanded(String id) => _tree.isExpanded(id);
+
+  // What the next command builds on, like the tree's.
+  List<String> get _expandedNow => _tree.latestExpanded;
   bool setValue(String? next, {TreeReason reason = TreeReason.imperative}) =>
       _tree.setSelected([if (next != null) next], reason: reason);
   bool setExpanded(
@@ -220,19 +223,22 @@ class WaterfallController with ControllerNotifications {
 
   bool toggle(String id, {TreeReason reason = TreeReason.indicatorPress}) =>
       setExpanded(
-        isExpanded(id) ? expanded.where((key) => key != id) : [...expanded, id],
+        _expandedNow.contains(id)
+            ? _expandedNow.where((key) => key != id)
+            : [..._expandedNow, id],
         reason: reason,
       );
 
   /// Opens a span with children. Returns false when nothing changed.
   bool expand(String id) =>
       _rows[id]?.span.children.isNotEmpty == true &&
-      !isExpanded(id) &&
-      setExpanded([...expanded, id]);
+      !_expandedNow.contains(id) &&
+      setExpanded([..._expandedNow, id]);
 
   /// Closes an open span. Returns false when nothing changed.
   bool collapse(String id) =>
-      isExpanded(id) && setExpanded(expanded.where((key) => key != id));
+      _expandedNow.contains(id) &&
+      setExpanded(_expandedNow.where((key) => key != id));
 
   bool expandAll() => setExpanded(
     _rows.keys.where((id) => _rows[id]!.span.children.isNotEmpty),
@@ -260,13 +266,13 @@ class WaterfallController with ControllerNotifications {
 
   void reveal(String id) {
     if (!_rows.containsKey(id)) return;
-    final hidden = <String>[];
+    final hidden = <String>[], expanded = _expandedNow;
     for (
       var parent = _rows[id]?.parent;
       parent != null;
       parent = _rows[parent]?.parent
     ) {
-      if (!isExpanded(parent)) hidden.add(parent);
+      if (!expanded.contains(parent)) hidden.add(parent);
     }
     if (hidden.isNotEmpty && !setExpanded([...expanded, ...hidden])) return;
     focus(id);
@@ -303,7 +309,7 @@ class WaterfallController with ControllerNotifications {
     } else if (!modifier && key == (rtl ? 'ArrowLeft' : 'ArrowRight')) {
       if (column == 0 &&
           _rows[id]!.span.children.isNotEmpty &&
-          !isExpanded(id)) {
+          !_expandedNow.contains(id)) {
         toggle(id, reason: TreeReason.navigation);
       } else if (column < columns) {
         focus(id, column + 1);
@@ -311,7 +317,7 @@ class WaterfallController with ControllerNotifications {
     } else if (!modifier && key == (rtl ? 'ArrowRight' : 'ArrowLeft')) {
       if (column > 0) {
         focus(id, column - 1);
-      } else if (isExpanded(id)) {
+      } else if (_expandedNow.contains(id)) {
         toggle(id, reason: TreeReason.navigation);
       } else if (_rows[id]!.parent case final parent?) {
         focus(parent);

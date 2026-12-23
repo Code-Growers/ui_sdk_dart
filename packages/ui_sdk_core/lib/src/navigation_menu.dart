@@ -127,7 +127,9 @@ class NavigationMenuController with ControllerNotifications {
   }
 
   final _request = ChangeRequest();
+  late final _latest = LatestValue<String?>(() => _value);
   void sync(String? id) => _request.sync(() {
+    _latest.clear();
     if (id == _value || id != null && !_panel(id)) return;
     previous = _value;
     _value = id;
@@ -167,7 +169,7 @@ class NavigationMenuController with ControllerNotifications {
   }) {
     cancelHover();
     _entering = null;
-    if (id == value || id != null && !_panel(id)) return false;
+    if (id == _latest.value || id != null && !_panel(id)) return false;
     return _request.run(
       () {
         final change = ValueChange(id, reason);
@@ -175,7 +177,11 @@ class NavigationMenuController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (!controlled) sync(id);
+        if (controlled) {
+          _latest.ask(id);
+        } else {
+          sync(id);
+        }
       },
     );
   }
@@ -190,7 +196,7 @@ class NavigationMenuController with ControllerNotifications {
   }
 
   void toggle(String id) =>
-      setValue(value == id ? null : id, reason: NavigationReason.press);
+      setValue(_latest.value == id ? null : id, reason: NavigationReason.press);
   void selectLink(NavigationLink? link, {bool modified = false}) {
     if (modified || !(link?.closeOnSelect ?? closeOnSelect)) return;
     for (
@@ -198,7 +204,7 @@ class NavigationMenuController with ControllerNotifications {
       menu != null;
       menu = menu._parent
     ) {
-      if (menu.value != null &&
+      if (menu._latest.value != null &&
           !menu.setValue(null, reason: NavigationReason.link)) {
         break;
       }
@@ -209,7 +215,7 @@ class NavigationMenuController with ControllerNotifications {
   void hover(String id) {
     cancelHover();
     if (!openOnHover || !_panel(id)) return;
-    if (value != null) {
+    if (_latest.value != null) {
       setValue(id, reason: NavigationReason.hover);
       return;
     }
@@ -218,7 +224,7 @@ class NavigationMenuController with ControllerNotifications {
 
   void leave() {
     cancelHover();
-    if (openOnHover && value != null) {
+    if (openOnHover && _latest.value != null) {
       _timer = Timer(
         closeDelay,
         () => setValue(null, reason: NavigationReason.hover),
@@ -238,7 +244,7 @@ class NavigationMenuController with ControllerNotifications {
         start = rtl ? 'ArrowRight' : 'ArrowLeft',
         top = item(id) != null;
     if (key == 'Escape') {
-      final old = value;
+      final old = _latest.value;
       if (old == null || !setValue(null, reason: NavigationReason.escape)) {
         return false;
       }
@@ -246,7 +252,8 @@ class NavigationMenuController with ControllerNotifications {
       return true;
     }
     if (top && key == (vertical ? end : 'ArrowDown') && _panel(id)) {
-      if (value != id && !setValue(id, reason: NavigationReason.press)) {
+      if (_latest.value != id &&
+          !setValue(id, reason: NavigationReason.press)) {
         return false;
       }
       if (value == id) {

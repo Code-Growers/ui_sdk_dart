@@ -167,6 +167,14 @@ class ListboxApi {
   /// Reads the values of the rendered items in display order.
   void bindOrder(List<String> Function() order) => _order = order;
 
+  bool Function(String value)? _hides;
+
+  /// Tells which mounted options the page hides, which the keys skip.
+  void bindHidden(bool Function(String value) hides) {
+    _hides = hides;
+    _controller.hidesOption = hides;
+  }
+
   /// Moves focus to the rendered item with a value after keyboard moves.
   void bindFocusHandler(void Function(String value) focus) => _focus = focus;
 
@@ -245,6 +253,7 @@ class ListboxApi {
     if (_detach != null && identical(next, _controller)) return;
     _detach?.call();
     _controller = next;
+    if (_hides case final hides?) next.hidesOption = hides;
     _detach = _context.listenTo(next, () {
       if (!_context.setState(_restoring ?? next.value)) {
         _context.notifyListeners();

@@ -244,7 +244,13 @@ class ColorPickerController with ControllerNotifications {
       : channel == PickerChannel.lightness && space == SdkColorSpace.oklch
       ? 0.1
       : 1;
-  double channelValue(PickerChannel ch) {
+  double channelValue(PickerChannel ch) => _channelValue(color, ch);
+
+  /// [channelValue] on the color the next step builds on: the one a controlled
+  /// change asked for in this tick, or else the rendered one.
+  double latestChannelValue(PickerChannel ch) =>
+      _channelValue(_latest.value, ch);
+  double _channelValue(PickerColor color, PickerChannel ch) {
     if (ch == PickerChannel.alpha || space == SdkColorSpace.hsv) {
       return color.channel(ch);
     }
@@ -256,7 +262,7 @@ class ColorPickerController with ControllerNotifications {
         .clamp(0, maximum(ch));
   }
 
-  SdkColor _withChannels(Map<PickerChannel, double> values) {
+  SdkColor _withChannels(PickerColor color, Map<PickerChannel, double> values) {
     final current = color.cssColor.convert(space);
     final next = current.coords.toList();
     for (final entry in values.entries) {
@@ -268,9 +274,11 @@ class ColorPickerController with ControllerNotifications {
     return SdkColor(space, next, color.alpha);
   }
 
-  SdkColor areaColorAt(double x, double y) => space == SdkColorSpace.hsv
+  SdkColor areaColorAt(double x, double y) => _areaColorAt(color, x, y);
+  SdkColor _areaColorAt(PickerColor color, double x, double y) =>
+      space == SdkColorSpace.hsv
       ? PickerColor.hsv(color.hue, x, 1 - y, color.alpha).cssColor
-      : _withChannels({
+      : _withChannels(color, {
           xAxis: x * maximum(xAxis),
           yAxis: (1 - y) * maximum(yAxis),
         });
@@ -317,7 +325,7 @@ class ColorPickerController with ControllerNotifications {
     String stop(double value) {
       var css = space == SdkColorSpace.hsv || channel == PickerChannel.alpha
           ? color.change(channel, value).cssColor
-          : _withChannels({channel: value});
+          : _withChannels(color, {channel: value});
       if (channel != PickerChannel.alpha) {
         css = SdkColor(css.space, css.coords);
       }
@@ -336,6 +344,7 @@ class ColorPickerController with ControllerNotifications {
   final PickerColor _initial;
   late PickerColor _color;
   PickerColor get color => _color;
+  late final _latest = LatestValue<PickerColor>(() => _color);
   String get value => serialize(color);
 
   /// Whether [text] is the same swatch: it looks alike once both colors are
@@ -416,12 +425,14 @@ class ColorPickerController with ControllerNotifications {
 
   void sync(PickerColor next) {
     _colorRequest.sync(() {
+      _latest.clear();
       _color = next;
       notifyListeners();
     });
   }
 
   bool setColor(PickerColor next, ColorReason reason, {bool finish = true}) {
+    final color = _latest.value;
     if (disabled ||
         readOnly ||
         color.hue == next.hue &&
@@ -440,7 +451,11 @@ class ColorPickerController with ControllerNotifications {
       () {
         _changed = true;
         _accepted = next;
-        if (!controlled) sync(next);
+        if (controlled) {
+          _latest.ask(next);
+        } else {
+          sync(next);
+        }
       },
     );
     if (!accepted) return false;
@@ -481,7 +496,7 @@ class ColorPickerController with ControllerNotifications {
   }
 
   bool setText(String text, {ColorReason reason = ColorReason.input}) {
-    final next = PickerColor.parse(text, fallbackHue: color.hue);
+    final next = PickerColor.parse(text, fallbackHue: _latest.value.hue);
     if (next == null) return false;
     return setColor(next, reason);
   }
@@ -491,28 +506,39 @@ class ColorPickerController with ControllerNotifications {
     double value, {
     ColorReason reason = ColorReason.key,
     bool finish = true,
-  }) => setColor(
-    space == SdkColorSpace.hsv || channel == PickerChannel.alpha
-        ? color.change(channel, value)
-        : PickerColor.fromCss(
-            _withChannels({channel: value}),
-            fallbackHue: channel == PickerChannel.hue ? value : color.hue,
-          ),
-    reason,
-    finish: finish,
-  );
+  }) {
+    final color = _latest.value;
+    return setColor(
+      space == SdkColorSpace.hsv || channel == PickerChannel.alpha
+          ? color.change(channel, value)
+          : PickerColor.fromCss(
+              _withChannels(color, {channel: value}),
+              fallbackHue: channel == PickerChannel.hue ? value : color.hue,
+            ),
+      reason,
+      finish: finish,
+    );
+  }
+
   bool area(
     double x,
     double y, {
     ColorReason reason = ColorReason.drag,
     bool finish = false,
-  }) => setColor(
-    space == SdkColorSpace.hsv
-        ? PickerColor.hsv(color.hue, x, 1 - y, color.alpha)
-        : PickerColor.fromCss(areaColorAt(x, y), fallbackHue: color.hue),
-    reason,
-    finish: finish,
-  );
+  }) {
+    final color = _latest.value;
+    return setColor(
+      space == SdkColorSpace.hsv
+          ? PickerColor.hsv(color.hue, x, 1 - y, color.alpha)
+          : PickerColor.fromCss(
+              _areaColorAt(color, x, y),
+              fallbackHue: color.hue,
+            ),
+      reason,
+      finish: finish,
+    );
+  }
+
   bool reset() => setColor(_initial, ColorReason.reset);
 }
 

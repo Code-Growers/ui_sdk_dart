@@ -1,6 +1,9 @@
 ## 0.1.0-dev.11
 
 - Let an off-center `SdkSlider` drag reach both ends, and follow the combobox fixes in `ui_sdk_core` 0.1.0-dev.11.
+- Lists no longer scroll when the pointer highlights a partly visible option.
+- A dialog its owner closes no longer takes focus from one opened over it, and a popover leaves focus where its content or a nested popup already took it.
+- Escape on a focused dismissible toast stays with the toast instead of running a page shortcut.
 
 ## 0.1.0-dev.10
 

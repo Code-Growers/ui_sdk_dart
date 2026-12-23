@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'change_request.dart';
 import 'controller.dart';
 import 'devtools.dart';
 import 'change_source.dart' show resolveChangeSource;
@@ -146,6 +147,7 @@ class DialogController<P, R> with ControllerNotifications {
       _ownerUpdate = value;
       return;
     }
+    _latestOpen.clear();
     if (value && !isOpen) {
       prepareOpening();
       _sessionNumber++;
@@ -175,7 +177,7 @@ class DialogController<P, R> with ControllerNotifications {
     }
   }
 
-  void _cancelOpen(PopupReason reason) {
+  void _cancelOpen(PopupReason reason, [PopupResult<R>? result]) {
     final pending = _requestedSession;
     if (pending == null) return;
     final previous = _beforeRequest!;
@@ -185,7 +187,7 @@ class DialogController<P, R> with ControllerNotifications {
     _beforeRequest = null;
     _requestedSession = null;
     _requestedOpener = null;
-    pending.complete(PopupResult(reason, null));
+    pending.complete(result ?? PopupResult(reason, null));
     if (changed && reason != PopupReason.unmount) notifyListeners();
   }
 
@@ -455,6 +457,12 @@ class DialogController<P, R> with ControllerNotifications {
   int get sessionNumber => _sessionNumber;
   bool get hasPendingOpen => _requestedSession != null;
   bool get isOpen => _session != null;
+  late final _latestOpen = LatestValue<bool>(() => isOpen);
+
+  /// Whether the last controlled change in this tick asked for it open, and
+  /// [isOpen] otherwise. A command that builds on the open state, like a
+  /// toggle, reads it.
+  bool get latestOpen => _latestOpen.value;
 
   /// The latest accepted payload, retained after close until the next opening.
   P? get payload => _payload;
@@ -548,7 +556,8 @@ class DialogController<P, R> with ControllerNotifications {
   /// over the session. A dialog shortcut toggles the current opening.
   void pressFrom(Object trigger, {P? payload, bool shortcut = false}) {
     final reason = shortcut ? PopupReason.shortcut : PopupReason.triggerPress;
-    if (isOpen && (shortcut || openingTrigger == trigger)) {
+    final owner = isOpen ? openingTrigger : _requestedOpener?.trigger;
+    if (latestOpen && (shortcut || owner == trigger)) {
       close(reason: reason);
     } else {
       openFrom(trigger, payload: payload, reason: reason);
@@ -566,12 +575,21 @@ class DialogController<P, R> with ControllerNotifications {
     _nextTrigger = null;
     if (signal?.cancelled == true) return PopupResult.cancelledOpening<R>();
     final existing = _session;
-    if (existing != null) {
+    if (existing != null && latestOpen) {
       if (payload != null || trigger != null) {
         updatePayload(payload, reason, trigger: trigger, anchor: anchor);
       }
       return popupSessionResult(
         existing,
+        signal: signal,
+        requestClose: () =>
+            withChangeSource(ChangeSource.programmatic, () => close()),
+      );
+    }
+    if (_requestedSession case final waiting?
+        when latestOpen && payload == null && trigger == null) {
+      return popupSessionResult(
+        waiting,
         signal: signal,
         requestClose: () =>
             withChangeSource(ChangeSource.programmatic, () => close()),
@@ -587,8 +605,21 @@ class DialogController<P, R> with ControllerNotifications {
         )) {
       return null;
     }
+    if (existing != null) {
+      // Asked open again before the owner closed it: the opening goes on.
+      _requestedClose = null;
+      _latestOpen.ask(true);
+      _applyOwnerUpdate();
+      return popupSessionResult(
+        existing,
+        signal: signal,
+        requestClose: () =>
+            withChangeSource(ChangeSource.programmatic, () => close()),
+      );
+    }
     final session = _requestedSession ?? Completer<PopupResult<R>>();
     if (_controlled) {
+      _latestOpen.ask(true);
       if (_requestedSession == null) _beforeRequest = previous;
       _requestedSession = session;
       _requestedOpener = (
@@ -625,7 +656,7 @@ class DialogController<P, R> with ControllerNotifications {
   /// the opening reports [PopupReason.imperative]. Returns whether it applied.
   bool setOpen(bool value, {PopupReason reason = PopupReason.imperative}) {
     if (!value) return close(reason: reason);
-    if (isOpen) return true;
+    if (latestOpen) return true;
     _payloadReason = PopupReason.imperative;
     try {
       return open(reason: reason) != null;
@@ -635,7 +666,7 @@ class DialogController<P, R> with ControllerNotifications {
   }
 
   bool toggle({PopupReason reason = PopupReason.imperative}) =>
-      setOpen(!isOpen, reason: reason);
+      setOpen(!latestOpen, reason: reason);
 
   void setPayload(P? next) => updatePayload(next, PopupReason.imperative);
 
@@ -679,7 +710,7 @@ class DialogController<P, R> with ControllerNotifications {
 
   bool close({R? value, PopupReason reason = PopupReason.imperative}) {
     final session = _session;
-    if (session == null) return false;
+    if (!latestOpen) return false;
     if (_pendingAction != null &&
         reason != PopupReason.imperative &&
         reason != PopupReason.action &&
@@ -702,10 +733,16 @@ class DialogController<P, R> with ControllerNotifications {
     if (_changing || !_request(false, reason, returnValue: value)) return false;
     final result = PopupResult<R>(reason, value, source: _changeSource(reason));
     if (_controlled) {
-      _requestedClose = result;
+      _latestOpen.ask(false);
+      if (session == null) {
+        // Closed before the owner opened it: the opening won't come.
+        _cancelOpen(reason, result);
+      } else {
+        _requestedClose = result;
+      }
       _applyOwnerUpdate();
     } else {
-      _finish(session, result);
+      _finish(session!, result);
     }
     return true;
   }
@@ -752,6 +789,7 @@ class DialogController<P, R> with ControllerNotifications {
     _anchor = null;
     _ownerUpdate = null;
     _requestedClose = null;
+    _latestOpen.clear();
     if (_session case final session?) {
       _finish(session, PopupResult<R>(PopupReason.unmount, null));
     }

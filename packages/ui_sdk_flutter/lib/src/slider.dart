@@ -138,7 +138,7 @@ class _SliderState extends State<SdkSlider>
   void finishKey(int index) {
     if (keyThumb == index) {
       keyThumb = null;
-      if (keyStart != null && !c.matches(keyStart!)) {
+      if (keyStart != null && c.changedFrom(keyStart!)) {
         c.commit(index, SliderReason.stepKey);
       }
       keyStart = null;
@@ -162,7 +162,7 @@ class _SliderState extends State<SdkSlider>
     void adjust(SliderKey direction) {
       final before = c.values;
       c.key(i, direction, reason: SliderReason.accessibilityAdjust);
-      if (!c.matches(before)) c.commit(i, SliderReason.accessibilityAdjust);
+      if (c.changedFrom(before)) c.commit(i, SliderReason.accessibilityAdjust);
     }
 
     final alignment = widget.vertical

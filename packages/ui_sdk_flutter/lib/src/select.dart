@@ -474,7 +474,7 @@ class _SelectState extends State<SdkSelect> {
       if (!c.isOpen) openedByTouch = touch;
       trigger.requestFocus();
       update(
-        c.isOpen
+        c.latestOpen
             ? () => c.dismiss(reason: PopupReason.triggerPress)
             : () => c.open(reason: PopupReason.triggerPress),
       );

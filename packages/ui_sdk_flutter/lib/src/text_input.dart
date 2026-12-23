@@ -336,10 +336,7 @@ class _PasswordState extends State<SdkPasswordInput>
             SdkActionControl(
               button: true,
               toggled: c.visible,
-              activate: disabled
-                  ? null
-                  : () =>
-                        c.setVisible(!c.visible, reason: PasswordReason.toggle),
+              activate: disabled ? null : () => c.toggleVisible(),
               child: Text(c.visible ? widget.hideLabel : widget.showLabel),
             ),
             if (field.errorText case final message?) Text(message),

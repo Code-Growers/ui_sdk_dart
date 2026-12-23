@@ -155,6 +155,7 @@ class ToolbarApi {
       _items.clear();
       _joined.clear();
       _order = null;
+      _hides = null;
       _focus = null;
     });
   }
@@ -166,6 +167,7 @@ class ToolbarApi {
   final _items = <String, _ToolbarPartItem>{};
   final _joined = <String, void Function()>{};
   Iterable<String> Function()? _order;
+  bool Function(String id)? _hides;
   void Function(String id)? _focus;
 
   ToolbarOrientation get orientation => controller.vertical
@@ -181,6 +183,11 @@ class ToolbarApi {
   void bindItemAliases(Map<String, String> Function() read) {
     _readAliases = read;
     _scheduleSync();
+  }
+
+  /// Tells which mounted parts the page hides, which the arrows skip.
+  void bindHidden(bool Function(String id) hides) {
+    if (_context.mounted) _hides = hides;
   }
 
   /// The renderer supplies the mounted parts' ids in rendered order.
@@ -338,10 +345,17 @@ class ToolbarApi {
       navigate: (key, {rtl = false, modified = false, selection}) {
         if (!_context.mounted || !_items.containsKey(id)) return false;
         _sync();
+        final hides = _hides;
         return controller.key(
           id,
           key,
           layout: _layout,
+          renderedOrder: hides == null
+              ? null
+              : [
+                  for (final item in _layout?.order ?? const <String>[])
+                    if (item == id || !hides(item)) item,
+                ],
           rtl: rtl,
           modified: modified,
           selection: selection,

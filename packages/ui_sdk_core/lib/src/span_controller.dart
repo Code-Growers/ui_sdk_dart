@@ -209,11 +209,22 @@ class SpansController<T> with ControllerNotifications {
       data: updateData == null ? span.data : updateData(span.data),
     );
     final next = start != null && end != null
-        ? _move(base, base.track, start, end - start)
+        ? _move(
+            base,
+            base.track,
+            start,
+            (end - start).clamp(minSize, maxSize).toDouble(),
+          )
         : start != null
         ? _resize(base, SpanEdge.start, start)
         : _resize(base, SpanEdge.end, end ?? base.end);
-    return _commit(next, SpanAction.move, SpanReason.imperative, null);
+    final moved = next.end - next.start == span.end - span.start;
+    return _commit(
+      next,
+      moved ? SpanAction.move : SpanAction.resize,
+      SpanReason.imperative,
+      null,
+    );
   }
 
   bool remove(String id) {

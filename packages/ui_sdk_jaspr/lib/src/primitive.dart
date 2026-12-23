@@ -10,6 +10,7 @@ import 'accordion_observation.dart';
 import 'list_option_reveal.dart';
 import 'dev_events.dart';
 import 'dom_part.dart';
+import 'hidden_options.dart';
 import 'shortcuts.dart' show appleShortcuts, shortcutPress;
 import 'resizable.dart' show browserResizableStorage;
 import 'textarea_size.dart' show MeasuredTextarea;

@@ -4,6 +4,7 @@
 import 'input_event.dart' show isKeyEvent;
 import 'option_groups.dart';
 import 'observation_names.dart' show visibleObservationChoice;
+import 'hidden_options.dart';
 import 'list_option_reveal.dart';
 import 'scroll_picker.dart' show pagedElsewhere;
 import 'dom_tree.dart' show elementInTree, typeaheadLabel;
@@ -142,6 +143,15 @@ class _ListboxState extends State<SdkListbox> {
   @override
   Component build(BuildContext context) {
     final c = component.controller;
+    if (kIsWeb) {
+      c.hidesOption = optionsHiddenIn(
+        () => list.currentNode,
+        (value) => switch (list.currentNode) {
+          final root? => elementInTree(root, optionId(value)),
+          null => null,
+        },
+      );
+    }
     observation.bind(
       SdkObservationScope.of(context, placement: observation),
       c,

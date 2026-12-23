@@ -28,7 +28,8 @@ void main() {
       expect(tree.reveal('b/two'), true);
       expect(tree.focusRequest, 0);
       tree.syncExpanded(requests.last);
-      expect(highlights, [('b/two', 2)]);
+      // Both reveals ran in one tick, so the second keeps the first's branches.
+      expect(highlights, [('b/two', 4)]);
       expect(tree.active, 'b/two');
       expect(tree.selected, isEmpty);
       expect(tree.reveal('b/two'), true);

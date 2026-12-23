@@ -134,12 +134,19 @@ class SliderController with ControllerNotifications {
     return input.map((v) => v.clamp(min, max).toDouble()).toList()..sort();
   }
 
-  bool matches(List<double> other) =>
-      other.length == length &&
-      Iterable<int>.generate(length).every((i) => other[i] == _values[i]);
+  late final _latest = LatestValue<List<double>>(() => _values);
+  bool matches(List<double> other) => _same(other, _values);
+
+  /// Whether the last change in this tick, or the rendered value when none
+  /// waits for its owner, differs from [start]. A commit follows only then.
+  bool changedFrom(List<double> start) => !_same(start, _latest.value);
+  static bool _same(List<double> a, List<double> b) =>
+      a.length == b.length &&
+      Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);
   void syncValues(List<double> input) {
     final next = _normalize(input);
     _changeRequest.sync(() {
+      _latest.clear();
       // A change of zero's sign still reaches the value text, as upstream's.
       if (matches(next) &&
           Iterable<int>.generate(
@@ -192,7 +199,7 @@ class SliderController with ControllerNotifications {
   }
 
   bool _write(List<double> next, SliderReason reason, int? index) {
-    if (matches(next)) return false;
+    if (_same(next, _latest.value)) return false;
     final change = SliderChange(List.unmodifiable(next), reason, index);
     final before = _values;
     final changedThumb = index != null && index != _lastChangedThumb;
@@ -203,7 +210,11 @@ class SliderController with ControllerNotifications {
       },
       () {
         if (changedThumb) _lastChangedThumb = index;
-        if (!controlled) syncValues(next);
+        if (controlled) {
+          _latest.ask(next);
+        } else {
+          syncValues(next);
+        }
       },
     );
     if (accepted && changedThumb && identical(before, _values)) {
@@ -252,8 +263,8 @@ class SliderController with ControllerNotifications {
   }
 
   bool move(int index, double target, SliderReason reason) {
-    final next = _values.toList();
-    next[index] = adjustedValue(index, target);
+    final next = _latest.value.toList();
+    next[index] = _adjustedValue(next, index, target);
     return _write(next, reason, index);
   }
 
@@ -265,7 +276,8 @@ class SliderController with ControllerNotifications {
     bool shift = false,
     SliderReason reason = SliderReason.stepKey,
   }) {
-    final (lo, hi) = bounds(index);
+    final latest = _latest.value;
+    final (lo, hi) = _bounds(latest, index);
     final command = stepFromKey(
       key.eventKey,
       shift: shift,
@@ -274,7 +286,7 @@ class SliderController with ControllerNotifications {
     )!;
     final target = switch (command) {
       NumberBoundMove(:final bound) => bound == NumberBound.min ? lo : hi,
-      NumberStepMove() => command.apply(valueAt(index), _range),
+      NumberStepMove() => command.apply(latest[index], _range),
     };
     return move(index, target, reason);
   }
@@ -283,6 +295,9 @@ class SliderController with ControllerNotifications {
   String? devId;
 
   void commit(int index, SliderReason reason) {
+    // A controlled value arrives after the event that asked for it, so its
+    // commit reports the value just asked for.
+    final values = List<double>.unmodifiable(_latest.value);
     final change = SliderChange(values, reason, index);
     onCommit?.call(change);
     SdkDevtools.emit(
@@ -302,7 +317,7 @@ class SliderController with ControllerNotifications {
 /// Shared pointer interaction, including thumb choice when two handles overlap.
 class SliderDrag {
   SliderDrag(this.controller, double target, {int? thumb, this.onFormEvent})
-    : _start = controller.values {
+    : _start = List.unmodifiable(controller._latest.value) {
     var nearest = thumb ?? 0;
     if (thumb == null) {
       for (var i = 1; i < _start.length; i++) {
@@ -370,8 +385,9 @@ class SliderDrag {
     if (_ended) return;
     _ended = true;
     final notify = controller.onCommit;
-    if (_changed == null || controller.matches(_start)) return;
-    final change = SliderChange(controller.values, _changed!, index);
+    final values = List<double>.unmodifiable(controller._latest.value);
+    if (_changed == null || SliderController._same(values, _start)) return;
+    final change = SliderChange(values, _changed!, index);
     void deliver() {
       notify?.call(change);
       onFormEvent?.call(NumberFormEvent.change);

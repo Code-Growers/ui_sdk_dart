@@ -1,3 +1,4 @@
+import 'change_request.dart';
 import 'controller.dart';
 import 'devtools.dart';
 import 'primitive_schema.dart';
@@ -231,6 +232,12 @@ class PrimitiveContext<O, S> with ControllerNotifications {
   final _optionListeners = <void Function(O)>{};
   O get options => _options;
   S get state => _state;
+  late final _latest = LatestValue<S>(() => _state);
+
+  /// The state the last controlled [change] asked for, until the owner hands
+  /// over options or the tick ends, and [state] otherwise. A command that
+  /// builds on the current state, like a toggle, reads it.
+  S get latest => _latest.value;
 
   /// Set while new options are handed over: like upstream's `setOptions`,
   /// subscribers then hear only a state that differs once they're in.
@@ -265,6 +272,7 @@ class PrimitiveContext<O, S> with ControllerNotifications {
   bool setState(S next, {String reason = "imperative"}) {
     if (!mounted || next == _state) return false;
     final previous = _state;
+    _latest.clear();
     _state = next;
     if (_key case final key?) _control?.change(key, previous, next, reason);
     notifyListeners();
@@ -289,10 +297,15 @@ class PrimitiveContext<O, S> with ControllerNotifications {
     void Function(D)? onChange,
     bool controlled = false,
   }) {
-    if (!mounted || details.value == state) return false;
+    if (!mounted || details.value == latest) return false;
+    final revision = _latest.revision;
     onChange?.call(details);
     if (!mounted || details.cancelled) return false;
-    if (!controlled) {
+    if (controlled) {
+      // An owner that already answered, or a value the callback asked for
+      // itself, is what the next command builds on.
+      if (_latest.revision == revision) _latest.ask(details.value);
+    } else {
       final reason = details.reason;
       setState(
         details.value,
@@ -693,6 +706,7 @@ class PrimitiveInstance<O, S, A, P> with ObservationPlacement {
     final state = sync == null ? context.state : sync(next, context.state);
     final before = context.state;
     context._options = next;
+    context._latest.clear();
     _checkControlled(next);
     // Options handed over unchanged tell no subscriber. The renderer that
     // hands them over renders them itself.

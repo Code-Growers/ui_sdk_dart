@@ -54,7 +54,7 @@ Use the command for your renderer.
 dart pub add ui_sdk_jaspr:^0.1.0-dev.11
 ```
 
-Jaspr support starts with Dart 3.13 and requires Jaspr 0.24.0-beta.1 or later within the 0.24 line.
+Jaspr support starts with Dart 3.13 and requires Jaspr 0.24.0-beta.3 or later within the 0.24 line.
 
 ```sh
 flutter pub add ui_sdk_flutter:^0.1.0-dev.11

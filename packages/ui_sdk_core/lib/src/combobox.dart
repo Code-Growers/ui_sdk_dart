@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'hidden_options.dart';
 import 'action.dart';
 import 'agent_string_list.dart';
 import 'async_options.dart';
@@ -25,7 +26,8 @@ typedef SuggestionResult = ({SuggestionReason reason, ChangeSource source});
 
 /// Shared query filtering and virtual focus. The two controls differ in what
 /// a commit means: Combobox stores option values, Autocomplete stores text.
-abstract class SuggestionsController with ControllerNotifications {
+abstract class SuggestionsController
+    with ControllerNotifications, HiddenOptions {
   SuggestionsController(
     Iterable<SelectOption> options, {
     this.filter = SuggestionFilter.contains,
@@ -171,6 +173,7 @@ abstract class SuggestionsController with ControllerNotifications {
   final void Function(QueryChange<SuggestionReason>)? onQueryChange;
   final bool _controlsQuery;
   final _queryRequest = ChangeRequest();
+  late final _latestQuery = LatestValue<String>(() => _query);
   String _query, _filterText = '';
   String? _composingFrom;
 
@@ -192,6 +195,11 @@ abstract class SuggestionsController with ControllerNotifications {
   }
 
   final _openRequest = ChangeRequest();
+  late final _latestOpen = LatestValue<bool>(() => _open);
+
+  /// Whether the last controlled change in this tick asked for it open, and
+  /// [isOpen] otherwise. A trigger's press builds on it.
+  bool get latestOpen => _latestOpen.value;
   SuggestionReason? _closeReason;
   bool _restoreOnChoose = false;
   bool? _highlightLastOnOpen;
@@ -200,6 +208,7 @@ abstract class SuggestionsController with ControllerNotifications {
   void syncOpen(bool next) {
     if (!_controlledOpen) return;
     _openRequest.sync(() {
+      _latestOpen.clear();
       if (!next) {
         _highlightLastOnOpen = null;
         _openFromEdit = false;
@@ -227,7 +236,7 @@ abstract class SuggestionsController with ControllerNotifications {
     bool? highlightLast,
     bool restoreOnChoose = false,
   }) {
-    if (isOpen == next) return true;
+    if (latestOpen == next) return true;
     if (next && (disabled || readOnly)) return false;
     return _openRequest.run(
       () {
@@ -241,7 +250,16 @@ abstract class SuggestionsController with ControllerNotifications {
         _closeReason = next ? null : reason;
         _restoreOnChoose = restoreOnChoose;
         if (next) _session ??= Completer<SuggestionResult>();
-        if (!_controlledOpen) _applyOpen(next);
+        if (!_controlledOpen) {
+          _applyOpen(next);
+          return;
+        }
+        _latestOpen.ask(next);
+        if (!next && !_open) {
+          // Closed before the owner opened it: the opening won't come.
+          _closeReason = null;
+          _settleSession(reason);
+        }
       },
     );
   }
@@ -325,18 +343,23 @@ abstract class SuggestionsController with ControllerNotifications {
     final commit =
         reason == SuggestionReason.input && held != null && !composing;
     _composingFrom = composing ? held ?? _filterText : null;
-    if (text == _query && !commit) return true;
+    if (text == _latestQuery.value && !commit) return true;
     _superseding = null;
-    final accepted = _queryRequest.run(() {
-      final change = QueryChange(
-        text,
-        reason,
-        composing: composing,
-        item: reason == SuggestionReason.choose ? _choosing : null,
-      );
-      onQueryChange?.call(change);
-      return !change.cancelled || commit && text == _query;
-    }, () {});
+    final accepted = _queryRequest.run(
+      () {
+        final change = QueryChange(
+          text,
+          reason,
+          composing: composing,
+          item: reason == SuggestionReason.choose ? _choosing : null,
+        );
+        onQueryChange?.call(change);
+        return !change.cancelled || commit && text == _query;
+      },
+      () {
+        if (_controlsQuery) _latestQuery.ask(text);
+      },
+    );
     // Text the owner set from inside onQueryChange replaces the typed text.
     if (_superseding case final next?) {
       _superseding = null;
@@ -355,6 +378,7 @@ abstract class SuggestionsController with ControllerNotifications {
     final hold =
         composing || _queryRequest.isRequesting && _composingFrom != null;
     _queryRequest.sync(() {
+      _latestQuery.clear();
       _composingFrom = hold ? _composingFrom ?? _filterText : null;
       _query = _filterText = next;
       ownerTextChanged(next);
@@ -400,7 +424,7 @@ abstract class SuggestionsController with ControllerNotifications {
     if (highlightLast != null && (isOpen || this is! ComboboxController)) {
       return;
     }
-    if (isOpen) {
+    if (latestOpen) {
       dismiss(reason: SuggestionReason.triggerPress);
     } else {
       _show(SuggestionReason.triggerPress, highlightLast: highlightLast);
@@ -438,7 +462,7 @@ abstract class SuggestionsController with ControllerNotifications {
   }
 
   void _show(SuggestionReason reason, {bool? highlightLast}) {
-    if (_open || disabled || readOnly) return;
+    if (latestOpen || disabled || readOnly) return;
     if (!_requestOpen(true, reason, highlightLast: highlightLast)) return;
     if (!_controlledOpen) _applyOpeningHighlight();
     notifyListeners();
@@ -450,7 +474,7 @@ abstract class SuggestionsController with ControllerNotifications {
     bool imperative = false,
     SuggestionReason reason = SuggestionReason.dismiss,
   }) {
-    if (!_open) return;
+    if (!latestOpen) return;
     final closeReason = imperative
         ? SuggestionReason.imperative
         : escape
@@ -527,7 +551,7 @@ abstract class SuggestionsController with ControllerNotifications {
       _superseding = text;
       return true;
     }
-    if (disabled || readOnly || text == query) return false;
+    if (disabled || readOnly || text == _latestQuery.value) return false;
     if (!_acceptText(text, reason)) return false;
     if (!_controlsQuery) _query = text;
     _filterText = query;
@@ -607,7 +631,11 @@ abstract class SuggestionsController with ControllerNotifications {
     if (disabled || readOnly) return;
     if (!_open) show();
     if (!_open) return;
-    final enabled = listRows.where((o) => !unreachable(o)).toList();
+    final enabled = reachableOptions(
+      listRows.where((o) => !unreachable(o)),
+      (option) => option.value,
+      active,
+    );
     if (enabled.isEmpty) return;
     final index = enabled.indexWhere((o) => o.value == active);
     if (!edge && delta > 0 && index == enabled.length - 1 && hasMore) {
@@ -1014,7 +1042,7 @@ class ComboboxController extends SuggestionsController {
 
   bool _clear(SuggestionReason reason) {
     if (disabled || readOnly) return false;
-    final selected = hasValue;
+    final selected = _held.isNotEmpty;
     if (selected) {
       final dirty = _dirty;
       // The clear request owns the editor change, including its reason and veto.
@@ -1147,12 +1175,13 @@ class ComboboxController extends SuggestionsController {
   }
 
   @override
-  List<SelectOption> get listRows {
+  List<SelectOption> get listRows => _rowsFor(selected);
+  List<SelectOption> _rowsFor(List<String> values) {
     final matches = visible;
     final rows = multiple
         ? buildSelectRows(
             matches,
-            selected: selected,
+            selected: values,
             optionKeys: _selection.options.map((o) => o.value),
             selectAllLabel: selectAllLabel,
             groupSelectAllLabel: groupSelectAllLabel,
@@ -1165,19 +1194,23 @@ class ComboboxController extends SuggestionsController {
 
   @override
   List<String> get selected => _selection.value;
+
+  // The values the next command builds on.
+  List<String> get _held => _selection.latestValue;
   @override
   String get textOnDismiss => multiple
       ? (keepQuery ? query : '')
       : selectedOptions.firstOrNull?.label ?? '';
   @override
-  bool blocked(SelectOption o) =>
+  bool blocked(SelectOption o) => _blockedBy(o, selected);
+  bool _blockedBy(SelectOption o, List<String> values) =>
       super.blocked(o) ||
       o is! SelectAllOption &&
           o is! ComboboxCreateOption &&
           multiple &&
           maxSelected != null &&
-          selected.length >= maxSelected! &&
-          !selected.contains(o.value);
+          values.length >= maxSelected! &&
+          !values.contains(o.value);
   bool _remember(Iterable<String> keys, {bool owner = false}) {
     final known = {for (final o in _selection.options) o.value: o};
     for (final key in keys) {
@@ -1253,8 +1286,9 @@ class ComboboxController extends SuggestionsController {
 
   @override
   void _finishEdit(String typed, bool composing) {
-    if (!multiple && !_searching && typed.isEmpty && hasValue) {
-      final option = selectedOptions.first;
+    final value = _held.firstOrNull;
+    if (!multiple && !_searching && typed.isEmpty && value != null) {
+      final option = _selection.options.firstWhere((o) => o.value == value);
       if (_selection.setValue([], reason: ListboxReason.inputChange)) {
         _deletedSelection = option;
       }
@@ -1267,11 +1301,10 @@ class ComboboxController extends SuggestionsController {
     if (!allowCustomValue || !_dirty || text.isEmpty || disabled || readOnly) {
       return false;
     }
-    final next = multiple
-        ? [...selected, if (!selected.contains(text)) text]
-        : [text];
+    final held = _held;
+    final next = multiple ? [...held, if (!held.contains(text)) text] : [text];
     if (!_validSize(next) || !_remember(next)) return false;
-    if (!selected.contains(text) && !_selection.setValue(next)) return false;
+    if (!held.contains(text) && !_selection.setValue(next)) return false;
     _dirty = false;
     final visibleText = multiple && keepQuery ? query : textOnDismiss;
     if (_acceptText(visibleText, SuggestionReason.choose) && !_controlsQuery) {
@@ -1289,7 +1322,7 @@ class ComboboxController extends SuggestionsController {
     if (!multiple &&
         !_custom() &&
         _dirty &&
-        !hasValue &&
+        _held.isEmpty &&
         _closeReason == SuggestionReason.escapeKey &&
         deleted != null &&
         _remember([deleted.value])) {
@@ -1300,12 +1333,13 @@ class ComboboxController extends SuggestionsController {
 
   @override
   bool choose(String value) {
-    final option = listRows.where((o) => o.value == value).firstOrNull;
-    if (option == null || blocked(option) || readOnly) return false;
+    final held = _held;
+    final option = _rowsFor(held).where((o) => o.value == value).firstOrNull;
+    if (option == null || _blockedBy(option, held) || readOnly) return false;
     if (option is ComboboxCreateOption) return create();
     if (option is SelectAllOption) {
       final accepted = _selection.setValue(
-        option.toggledValues(selected),
+        option.toggledValues(held),
         reason: ListboxReason.itemPress,
       );
       if (accepted) {
@@ -1315,13 +1349,13 @@ class ComboboxController extends SuggestionsController {
       return accepted;
     }
     final next = multiple
-        ? (selected.contains(value)
-              ? selected.where((v) => v != value).toList()
-              : [...selected, value])
+        ? (held.contains(value)
+              ? held.where((v) => v != value).toList()
+              : [...held, value])
         : [value];
     final text = multiple ? (keepQuery ? query : '') : option.label;
     if (!_acceptText(text, SuggestionReason.choose)) return false;
-    if ((multiple || !selected.contains(value)) &&
+    if ((multiple || !held.contains(value)) &&
         !_selection.setValue(next, reason: ListboxReason.itemPress)) {
       return false;
     }
@@ -1357,12 +1391,13 @@ class ComboboxController extends SuggestionsController {
 
   bool remove(String value) {
     if (!multiple) return false;
-    final option = selectedOptions
-        .where((option) => option.value == value)
-        .firstOrNull;
+    final held = _held;
+    final option = held.contains(value)
+        ? _selection.options.where((o) => o.value == value).firstOrNull
+        : null;
     if (option == null ||
         !_selection.setValue(
-          selected.where((v) => v != value),
+          held.where((v) => v != value),
           reason: ListboxReason.removePress,
         )) {
       return false;
@@ -1461,11 +1496,8 @@ class ComboboxController extends SuggestionsController {
       }
       return true;
     }
-    if (key == 'Backspace' &&
-        multiple &&
-        query.isEmpty &&
-        selected.isNotEmpty) {
-      return remove(selected.last);
+    if (key == 'Backspace' && multiple && query.isEmpty && _held.isNotEmpty) {
+      return remove(_held.last);
     }
     return super._handleEditorAction(key, alt: alt, shift: shift);
   }

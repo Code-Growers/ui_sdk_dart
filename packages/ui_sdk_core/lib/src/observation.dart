@@ -1074,7 +1074,8 @@ class ObservationRegistry {
     return List.unmodifiable(results);
   }
 
-  /// Executes in order and reports how many steps ran before a refusal.
+  /// Executes in order and reports how many steps ran before a refusal. The
+  /// steps before a failed one stay applied, with no rollback.
   /// Resolution and availability are checked again after an asynchronous decision.
   ///
   /// Calls run one at a time, in the order they were made. While a step waits
@@ -1819,8 +1820,17 @@ class ObservationRegistry {
     final ways = <List<_Place>>[];
     final before = _visible().keys.toSet();
     final closed = _placesOf(known);
+    final paging = <String, int>{};
     for (final swaps in [false, true]) {
       for (final place in closed.where((place) => place.place.swaps == swaps)) {
+        if (left.pages case final most? when place.place.paged) {
+          final read = paging[place.holder.ref] ?? 0;
+          if (read >= most) {
+            look.unread++;
+            continue;
+          }
+          paging[place.holder.ref] = read + 1;
+        }
         if (left.count-- <= 0 || look.cancelled) {
           look.partial = true;
           break;
@@ -1887,9 +1897,10 @@ class ObservationRegistry {
   /// guessed a name wrong: the steps after it guessed too.
   Future<String> _outline(_Look look) async {
     if (!look.surveyed) {
-      // A look nobody answers leaves the outline at what it had read.
+      // A look nobody answers leaves the outline at what it had read. It lists
+      // two pages of a list, so it reads no more of them, like from a server.
       try {
-        await _behind(look, () => false);
+        await _behind(look, () => false, left: _Tries(_reach, pages: 2));
       } on _LookStopped {
         // What was read stays.
       }
@@ -1905,7 +1916,7 @@ class ObservationRegistry {
           '$place: ${labels.take(8).join(', ')}'
               '${labels.length > 8 ? ' and ${labels.length - 8} more' : ''}',
     ];
-    final more = pages.length - 2;
+    final more = pages.length + look.unread - 2;
     return lines.isEmpty
         ? ''
         : ' Behind what is closed: ${lines.join('. ')}.'
@@ -2043,12 +2054,19 @@ class ObservationRegistry {
           if (control._inert?.call() != true) control,
       ];
       final fits = reached.isEmpty ? matched : reached;
-      // A tooltip, open or closed, doesn't make its trigger's label ambiguous.
+      // A tooltip, open or closed, doesn't make its trigger's label ambiguous,
+      // unless it's the only one there that takes the action, like setOpen.
       final kept = [
         for (final control in fits)
           if (!_tooltipOnTrigger(control, fits)) control,
       ];
-      final near = kept.isEmpty ? fits : kept;
+      bool takes(List<ObservedControl> list) =>
+          action == null ||
+          action == 'expect' ||
+          list.any((control) => _actionsOf(control).contains(action));
+      final near = kept.isNotEmpty && (takes(kept) || !takes(fits))
+          ? kept
+          : fits;
       if (near.length < 2 || action == null || action == 'expect') return near;
       // Of the ones that share a field, like a textarea and its trigger
       // menu, the one that takes the action.
@@ -3193,13 +3211,19 @@ class _Look {
   final held = <String, List<String>>{};
   final paged = <String>{};
 
+  /// Pages of a list a look left unread.
+  int unread = 0;
+
   /// The components behind what's closed, kept while a query reads them.
   List<({AgentComponent component, Object? row})>? noted;
 }
 
 class _Tries {
-  _Tries(this.count);
+  _Tries(this.count, {this.pages});
   int count;
+
+  /// The most pages read of one list, or null for all of them.
+  final int? pages;
 }
 
 class _Place {

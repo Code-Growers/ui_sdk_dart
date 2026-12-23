@@ -239,107 +239,110 @@ class _Region extends State<SdkToastRegion> with WidgetsBindingObserver {
     );
     final progress = region.progress(t.id);
     final progressBuilder = w.progressBuilder;
-    return Focus(
+    return EscapeOwner(
       key: ValueKey(t.id),
-      focusNode: nodes.putIfAbsent(t.id, FocusNode.new),
-      onKeyEvent: (_, e) {
-        if (e is KeyDownEvent &&
-            e.logicalKey == LogicalKeyboardKey.escape &&
-            t.dismissible) {
-          c.dismiss(t.id, reason: ToastDismissReason.escapeKey);
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-      child: GestureDetector(
-        onPanStart: t.dismissible
-            ? (_) {
-                if (swiping != null) return;
-                swiping = t.id;
-                delta = Offset.zero;
-                region.pause('swipe');
-              }
-            : null,
-        onPanUpdate: t.dismissible
-            ? (e) {
-                if (swiping == t.id) setState(() => delta += e.delta);
-              }
-            : null,
-        onPanCancel: t.dismissible ? () => finishSwipe(t.id) : null,
-        onPanEnd: t.dismissible
-            ? (e) {
-                if (swiping != t.id) return;
-                final traveled = delta;
-                finishSwipe(t.id);
-                final speed = e.velocity.pixelsPerSecond;
-                if (toastSwipeDismisses(
-                  traveled.dx,
-                  traveled.dy,
-                  vx: speed.dx / 1000,
-                  vy: speed.dy / 1000,
-                  side: w.side,
-                  align: w.align,
-                  rtl: Directionality.of(context) == TextDirection.rtl,
-                )) {
-                  c.dismiss(t.id, reason: ToastDismissReason.swipe);
+      takes: t.dismissible,
+      child: Focus(
+        focusNode: nodes.putIfAbsent(t.id, FocusNode.new),
+        onKeyEvent: (_, e) {
+          if (e is KeyDownEvent &&
+              e.logicalKey == LogicalKeyboardKey.escape &&
+              t.dismissible) {
+            c.dismiss(t.id, reason: ToastDismissReason.escapeKey);
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: GestureDetector(
+          onPanStart: t.dismissible
+              ? (_) {
+                  if (swiping != null) return;
+                  swiping = t.id;
+                  delta = Offset.zero;
+                  region.pause('swipe');
                 }
-              }
-            : null,
-        child: Transform.translate(
-          offset: swiping == t.id ? delta : Offset.zero,
-          child: Semantics(
-            container: true,
-            explicitChildNodes: true,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
-                  key: ValueKey(t.version),
-                  liveRegion: true,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(t.title),
-                      if (t.description != null) Text(t.description!),
-                    ],
-                  ),
-                ),
-                if (progress != null && progressBuilder != null)
-                  ExcludeSemantics(
-                    child: IgnorePointer(
-                      child: TweenAnimationBuilder<double>(
-                        key: ValueKey(progress),
-                        duration: progress.paused
-                            ? Duration.zero
-                            : progress.remaining,
-                        tween: Tween(
-                          begin: progress.fraction,
-                          end: progress.paused ? progress.fraction : 0,
-                        ),
-                        builder: (_, fraction, _) =>
-                            progressBuilder(t, fraction),
-                      ),
+              : null,
+          onPanUpdate: t.dismissible
+              ? (e) {
+                  if (swiping == t.id) setState(() => delta += e.delta);
+                }
+              : null,
+          onPanCancel: t.dismissible ? () => finishSwipe(t.id) : null,
+          onPanEnd: t.dismissible
+              ? (e) {
+                  if (swiping != t.id) return;
+                  final traveled = delta;
+                  finishSwipe(t.id);
+                  final speed = e.velocity.pixelsPerSecond;
+                  if (toastSwipeDismisses(
+                    traveled.dx,
+                    traveled.dy,
+                    vx: speed.dx / 1000,
+                    vy: speed.dy / 1000,
+                    side: w.side,
+                    align: w.align,
+                    rtl: Directionality.of(context) == TextDirection.rtl,
+                  )) {
+                    c.dismiss(t.id, reason: ToastDismissReason.swipe);
+                  }
+                }
+              : null,
+          child: Transform.translate(
+            offset: swiping == t.id ? delta : Offset.zero,
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    key: ValueKey(t.version),
+                    liveRegion: true,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(t.title),
+                        if (t.description != null) Text(t.description!),
+                      ],
                     ),
                   ),
-                Wrap(
-                  children: [
-                    if (t.action != null) action(t.action!, false),
-                    if (t.cancel != null) action(t.cancel!, true),
-                    if (t.dismissible && t.cancel == null)
-                      SdkActionControl(
-                        button: true,
-                        label: w.closeLabel,
-                        activate: () => c.dismiss(
-                          t.id,
-                          reason: ToastDismissReason.closePress,
+                  if (progress != null && progressBuilder != null)
+                    ExcludeSemantics(
+                      child: IgnorePointer(
+                        child: TweenAnimationBuilder<double>(
+                          key: ValueKey(progress),
+                          duration: progress.paused
+                              ? Duration.zero
+                              : progress.remaining,
+                          tween: Tween(
+                            begin: progress.fraction,
+                            end: progress.paused ? progress.fraction : 0,
+                          ),
+                          builder: (_, fraction, _) =>
+                              progressBuilder(t, fraction),
                         ),
-                        child: Text(w.closeLabel),
                       ),
-                  ],
-                ),
-              ],
+                    ),
+                  Wrap(
+                    children: [
+                      if (t.action != null) action(t.action!, false),
+                      if (t.cancel != null) action(t.cancel!, true),
+                      if (t.dismissible && t.cancel == null)
+                        SdkActionControl(
+                          button: true,
+                          label: w.closeLabel,
+                          activate: () => c.dismiss(
+                            t.id,
+                            reason: ToastDismissReason.closePress,
+                          ),
+                          child: Text(w.closeLabel),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

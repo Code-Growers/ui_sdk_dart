@@ -218,6 +218,20 @@ class PopupKeyboardViewport {
   bool _deferred = false;
   final void Function() changed;
   void Function()? _stop;
+
+  // Whether a mouse or pen press is moving focus. What it lands on is already
+  // in view, and scrolling the sheet under it would move it off the pointer.
+  bool _pressed = false;
+  Timer? _pressEnd;
+  late final _press = ((web.Event event) {
+    if (!event.isA<web.PointerEvent>() ||
+        (event as web.PointerEvent).pointerType == 'touch') {
+      return;
+    }
+    _pressed = true;
+    _pressEnd?.cancel();
+    _pressEnd = Timer(Duration.zero, () => _pressed = false);
+  }).toJS;
   ({
     int inset,
     int width,
@@ -303,7 +317,9 @@ class PopupKeyboardViewport {
         : null;
     _stop = _KeyboardViewport.follow(view, (size, keyboard, event) {
       if (event == 'focusin' || event == 'focusout') {
-        if (event == 'focusin' && sheet?.call() != null) _afterLayout();
+        if (event == 'focusin' && !_pressed && sheet?.call() != null) {
+          _afterLayout();
+        }
       }
       final previous = _size;
       final focusChange = event == 'focusin' || event == 'focusout';
@@ -334,11 +350,19 @@ class PopupKeyboardViewport {
       // The first measurement is synchronous within the current build.
       if (event.isNotEmpty) changed();
     }, initial: initial);
+    if (sheet != null) {
+      view.document.addEventListener('pointerdown', _press, true.toJS);
+    }
   }
 
   void dispose() {
+    if (_stop != null && sheet != null) {
+      web.document.removeEventListener('pointerdown', _press, true.toJS);
+    }
     _stop?.call();
     _stop = null;
+    _pressEnd?.cancel();
+    _pressed = false;
     _size = null;
     if (_frame case final frame?) web.window.cancelAnimationFrame(frame);
     _frame = null;
@@ -364,7 +388,10 @@ void _revealSheetFocus(web.Element sheet) {
       return;
     }
     const scrollable = {'auto', 'scroll'};
+    // A focused scroll area reveals itself in the one around it. In its own it
+    // would always sit on an edge.
     if (area == null &&
+        node != field &&
         node.scrollHeight > node.clientHeight + 1 &&
         scrollable.contains(view.getComputedStyle(node).overflowY)) {
       area = node;

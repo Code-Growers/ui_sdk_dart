@@ -152,6 +152,7 @@ class DatePickerController with ControllerNotifications {
   void syncOpen(bool open) {
     if (_controlsOpen) {
       _disclosureRequest.sync(() {
+        _latestOpen.clear();
         final requested = _requestedOpen;
         _requestedOpen = null;
         if (open == _open) return;
@@ -268,11 +269,16 @@ class DatePickerController with ControllerNotifications {
   }
 
   final _disclosureRequest = ChangeRequest();
+  late final _latestOpen = LatestValue<bool>(() => _open);
+
+  /// Opens the calendar, or closes it when it's open.
+  bool toggle({DatePopupReason reason = DatePopupReason.triggerPress}) =>
+      setOpen(!_latestOpen.value, reason: reason);
   bool setOpen(
     bool open, {
     DatePopupReason reason = DatePopupReason.imperative,
   }) {
-    if (_open == open || open && calendar.disabled) return false;
+    if (_latestOpen.value == open || open && calendar.disabled) return false;
     if (!open &&
         !dismissible &&
         const {
@@ -296,6 +302,7 @@ class DatePickerController with ControllerNotifications {
         _lastOpenReason = reason;
         if (_controlsOpen) {
           _requestedOpen = open;
+          _latestOpen.ask(open);
         } else {
           _applyOpen(open);
         }

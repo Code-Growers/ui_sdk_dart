@@ -67,6 +67,7 @@ class PaginationController with ControllerNotifications {
 
   void syncPage(int value) {
     _changeRequest.sync(() {
+      _latest.clear();
       if (_page == value) return;
       _page = value;
       notifyListeners();
@@ -77,16 +78,19 @@ class PaginationController with ControllerNotifications {
   final _changeRequest = ChangeRequest();
   int _page;
   int get page => _page.clamp(1, pageCount);
-  int target(PageAction action) => switch (action) {
+  late final _latest = LatestValue<int>(() => _page);
+  int get _latestPage => _latest.value.clamp(1, pageCount);
+  int target(PageAction action) => _target(action, page);
+  int _target(PageAction action, int from) => switch (action) {
     PageAction.first => 1,
     PageAction.last => pageCount,
-    PageAction.previous => math.max(1, page - 1),
-    PageAction.next => math.min(pageCount, page + 1),
-    _ => page,
+    PageAction.previous => math.max(1, from - 1),
+    PageAction.next => math.min(pageCount, from + 1),
+    _ => from,
   };
   bool setPage(int value, {PageAction action = PageAction.imperative}) {
     final next = value.clamp(1, pageCount);
-    if (next == page) return false;
+    if (next == _latestPage) return false;
     final change = PageChange(next, action);
     return _changeRequest.run(
       () {
@@ -94,7 +98,11 @@ class PaginationController with ControllerNotifications {
         return !change.cancelled;
       },
       () {
-        if (!controlled) syncPage(next);
+        if (controlled) {
+          _latest.ask(next);
+        } else {
+          syncPage(next);
+        }
       },
     );
   }
@@ -106,11 +114,14 @@ class PaginationController with ControllerNotifications {
       PageAction.first,
       PageAction.last,
     ])
-      action.name: agentCommand(() => page, () => setPage(target(action))),
+      action.name: agentCommand(
+        () => page,
+        () => setPage(_target(action, _latestPage)),
+      ),
   };
 
-  bool next() => setPage(target(PageAction.next));
-  bool previous() => setPage(target(PageAction.previous));
+  bool next() => setPage(_target(PageAction.next, _latestPage));
+  bool previous() => setPage(_target(PageAction.previous, _latestPage));
   bool first() => setPage(1);
   bool last() => setPage(pageCount);
 }

@@ -22,9 +22,21 @@ class CheckController<T> with ControllerNotifications {
     this.readOnly = false,
     this.required = false,
     this.onChange,
+    T Function()? latest,
   }) : _value = initial,
-       _initial = initial;
+       _initial = initial,
+       _readLatest = latest;
   final T Function(T) next;
+
+  // A grouped checkbox's state follows its group, which other checkboxes can
+  // change in the same tick, so it can pass `latest` with the state the group
+  // last asked for.
+  final T Function()? _readLatest;
+  T get _current {
+    final read = _readLatest;
+    return read == null ? _latest.value : read();
+  }
+
   final bool controlled, required;
   bool disabled, readOnly;
   bool _formDisabled = false;
@@ -96,7 +108,7 @@ class CheckController<T> with ControllerNotifications {
 
   void setDefault(T initial) => _initial = initial;
   bool setChecked(T next, {CheckReason reason = CheckReason.imperative}) {
-    if (next == _latest.value ||
+    if (next == _current ||
         locked &&
             reason != CheckReason.reset &&
             reason != CheckReason.restore) {
@@ -118,7 +130,7 @@ class CheckController<T> with ControllerNotifications {
     );
   }
 
-  bool toggle() => setChecked(next(_latest.value), reason: CheckReason.press);
+  bool toggle() => setChecked(next(_current), reason: CheckReason.press);
   bool reset() => setChecked(_initial, reason: CheckReason.reset);
 }
 

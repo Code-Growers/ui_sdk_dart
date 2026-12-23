@@ -183,9 +183,10 @@ class CheckboxGroupApi {
         (m) => !m._parent && m._groupValue == value && m._ownDisabled,
       );
 
-  CheckState get parentState {
+  CheckState get parentState => _parentState(value);
+  CheckState _parentState(List<String> values) {
     final all = allValues;
-    final count = all.where(isChecked).length;
+    final count = all.where(values.contains).length;
     return count == 0
         ? CheckState.unchecked
         : count == all.length

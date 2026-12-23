@@ -893,6 +893,12 @@ void main() {
       await pumpEventQueue();
       expect(radio.hasAttribute('aria-labelledby'), isFalse);
       expect(registry.query(within: 'Own name').single.component, 'radio');
+      // A name the page takes back gives way to the legends again.
+      radio.removeAttribute('aria-label');
+      await pumpEventQueue();
+      expect(radio.getAttribute('aria-labelledby'), ids.join(' '));
+      radio.setAttribute('aria-label', 'Own name');
+      await pumpEventQueue();
       checks.setAttribute('aria-labelledby', 'extra');
       (checks.querySelector('button') as web.HTMLElement).focus();
       expect(checks.getAttribute('aria-labelledby'), 'extra');

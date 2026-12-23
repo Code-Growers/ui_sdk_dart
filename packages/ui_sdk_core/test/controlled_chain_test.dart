@@ -24,6 +24,45 @@ void main() {
     },
   );
 
+  test('grouped checkboxes and their parent chain in one tick', () {
+    for (final values in [
+      ['a'],
+      ['a', 'b'],
+    ]) {
+      final asked = <List<String>>[];
+      final group = checkboxGroupPrimitive.create(
+        SdkCheckboxGroupOptions.declarative(
+          value: const [],
+          allValues: values,
+          onValueChange: (e) => asked.add(e.value),
+        ),
+      );
+      addTearDown(group.dispose);
+      final children = [
+        for (final value in values)
+          checkboxPrimitive.create(
+            SdkCheckboxOptions.declarative(group: group.api, value: value),
+          ),
+      ];
+      final parent = checkboxPrimitive.create(
+        SdkCheckboxOptions.declarative(group: group.api, parent: true),
+      );
+      for (final instance in [...children, parent]) {
+        addTearDown(instance.dispose);
+      }
+      for (final child in children) {
+        child.api.press();
+      }
+      expect(asked.last, values);
+      // Every child was just asked for, so the parent clears them.
+      parent.api.press();
+      expect(asked.last, isEmpty);
+      children.first.api.press();
+      expect(asked.last, ['a']);
+      expect(parent.api.checked, CheckState.unchecked);
+    }
+  });
+
   test('toggles, steps and pages chain', () {
     final checks = <bool>[];
     final check = CheckController<bool>(

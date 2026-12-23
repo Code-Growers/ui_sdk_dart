@@ -234,6 +234,7 @@ class CheckApi<T> {
             initial: _grouped(group) as T,
             next: _next,
             controlled: true,
+            latest: () => _grouped(group, latest: true) as T,
             onChange: (change) {
               if (!_forward(change.value as CheckState, change.reason)) {
                 change.cancel();
@@ -313,11 +314,14 @@ class CheckApi<T> {
   /// Whether this checkbox checks or unchecks its whole group.
   bool get isGroupParent => _parent;
 
-  CheckState _grouped(CheckboxGroupApi group) => _parent
-      ? group.parentState
-      : group.isChecked(_groupValue)
-      ? CheckState.checked
-      : CheckState.unchecked;
+  CheckState _grouped(CheckboxGroupApi group, {bool latest = false}) {
+    final values = latest ? group.controller.latestValue : group.value;
+    return _parent
+        ? group._parentState(values)
+        : values.contains(_groupValue)
+        ? CheckState.checked
+        : CheckState.unchecked;
+  }
 
   bool _forward(CheckState next, CheckReason reason) {
     final group = _group;

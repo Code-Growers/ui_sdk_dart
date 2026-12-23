@@ -1,3 +1,9 @@
+## Unreleased
+
+- Radio and checkbox groups keep an `aria-label` or `aria-labelledby` the page sets itself when they rebuild.
+- A shorter window no longer counts as an open on-screen keyboard on a device without a touch screen.
+- A menu opened over a dialog keeps focus when the dialog's owner closes it.
+
 ## 0.1.0-dev.11
 
 - Require Jaspr `0.24.0-beta.3`, whose changed `ChildSlotRenderObject` constructor stopped `SdkPortal` from compiling.

@@ -1,3 +1,7 @@
+## Unreleased
+
+- Grouped checkboxes and their parent checkbox build on the change just asked of a controlled group, so presses in one tick no longer undo each other. `CheckController` takes a `latest` reader for this.
+
 ## 0.1.0-dev.11
 
 - Follow Vercel UI SDK at revision `cb749d2` (`@ui-sdk/core@0.1.0-beta.26`).

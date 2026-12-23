@@ -47,8 +47,8 @@ class PopupFocusOrder {
   static int get current => _opening;
   static final _orders = Expando<int>();
 
-  /// Records which opening showed the layer that [scope] belongs to.
-  static void mark(FocusScopeNode scope, int order) => _orders[scope] = order;
+  /// Records which opening showed the layer whose focus is in [node].
+  static void mark(FocusNode node, int order) => _orders[node] = order;
 
   /// Whether focus is in a layer that opened after [order] and isn't inside
   /// [scope], like a confirm whose opening closed the dialog under it.

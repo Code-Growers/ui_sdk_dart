@@ -469,8 +469,10 @@ class _CheckboxGroup extends State<SdkCheckboxGroup>
       attributes: {
         'role': 'group',
         if (c.secret) 'data-agent-secret': '',
-        if (w.label.isNotEmpty) 'aria-label': w.label,
-        if (w.labelledBy case final ids?) 'aria-labelledby': ids,
+        ...nameAttributes(
+          label: w.label.isEmpty ? null : w.label,
+          labelledBy: w.labelledBy,
+        ),
         'data-slot': 'checkbox-group',
         if (c.disabled || fieldsetDisabled) 'aria-disabled': 'true',
         if (c.readOnly) 'data-readonly': '',

@@ -243,6 +243,52 @@ void main() {
     );
   }
 
+  testClient(
+    'a dialog the owner closes leaves focus in a menu opened over it',
+    (tester) async {
+      final form = DialogController<void, void>(controlledOpen: false);
+      final menu = SdkMenuController(const [
+        MenuEntry('one', 'One'),
+        MenuEntry('two', 'Two'),
+      ]);
+      tester.pumpComponent(
+        div([
+          button(id: 'page', [.text('Page')]),
+          SdkDialog<void, void>(
+            id: 'form',
+            title: 'Form',
+            controller: form,
+            persistentElements: const ['[data-slot=menu-content]'],
+            content: (_) => button(id: 'send', [.text('Send')]),
+          ),
+          SdkMenu(
+            id: 'more',
+            label: 'More',
+            controller: menu,
+            keepMounted: true,
+          ),
+        ]),
+      );
+      await settle();
+      el('page').focus();
+      form.syncOpen(true);
+      await settle();
+      el('send').focus();
+      menu.setOpen(true);
+      await settle();
+      bool inMenu() =>
+          web.document.activeElement?.closest('[data-slot=menu-content]') !=
+          null;
+      expect(inMenu(), isTrue);
+      form.syncOpen(false);
+      await settle();
+      expect(menu.open, isTrue);
+      expect(inMenu(), isTrue);
+      menu.setOpen(false);
+      await settle();
+    },
+  );
+
   // Upstream's fix for open-on-hover popovers (#81e9b5f3): the tap's press
   // moves the popover, and its pointerenter doesn't first.
   testClient('a tap moves an open-on-hover popover to another trigger', (

@@ -330,4 +330,4 @@ Popup anchor changes (`ce0a1feb`), hover popovers under touch (`81e9b5f3`), the 
 
 These have no Dart counterpart: lazily loaded sheet code (`8ac2d71b`), toast height transitions (`da57316e`), presses over an enlarged resize handle (`cb749d2c`), resolving agent steps passed as a callback (`0d27765a`), exported promise message types (`833039ac`), the server toaster (`56ce1686`), React bindings (`ca388f5e`), the optional stylesheet (`e9fcc6d1`, `d37d0157`) and documentation or test changes (`13ce10e2`, `8485a132`, `ec63b3c4`).
 
-Two gaps remain. A menu opened over a closing dialog is not covered by the focus check, and a "check all" parent pressed in the same tick as one of its children starts from the rendered group.
+A menu opened over a closing dialog keeps focus in both renderers, and grouped checkboxes and their parent chain in one tick. As upstream, Jaspr reports no on-screen keyboard on a device without a touch screen.

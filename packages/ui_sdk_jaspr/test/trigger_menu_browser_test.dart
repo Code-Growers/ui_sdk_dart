@@ -52,7 +52,8 @@ void main() {
       expect(controller.open, true);
       expect(controller.choose('ada'), true);
       await pumpEventQueue();
-      expect(field.value, '@Ada  again');
+      // The insertion takes the place of the space that follows it.
+      expect(field.value, '@Ada again');
       expect(shadow.activeElement, field);
       expect(field.selectionStart, 5);
     } finally {

@@ -102,8 +102,24 @@ class _KeyboardViewport {
   late int keyboard;
   double beforeWidth = 0, beforeHeight = 0;
 
+  // Without a touch screen there's no on-screen keyboard, and a window made
+  // shorter only looks like one.
+  late final _touch = view.matchMedia('(any-pointer: coarse)');
+  late final _fine = view.matchMedia('(pointer: fine)');
+  late int _outer = view.outerHeight;
+
   int _height(_Size now, [web.Event? event]) {
     final width = now.width * now.scale, height = now.height * now.scale;
+    // A touch laptop's window resized is the page without a keyboard, but a
+    // phone's can shrink with its keyboard. A turn is measured below.
+    if (view.outerHeight != _outer) {
+      _outer = view.outerHeight;
+      if (_fine.matches && (width - beforeWidth).abs() <= 1) {
+        beforeWidth = width;
+        beforeHeight = height;
+      }
+    }
+    if (!_touch.matches) return 0;
     final moving =
         event?.type == 'focusout' &&
         _keyboardField((event as web.FocusEvent).relatedTarget);

@@ -7,6 +7,8 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'viewport_fixture.dart';
+
 @JS('Object.defineProperty')
 external JSObject _define(
   JSObject object,
@@ -34,6 +36,7 @@ void main() {
     doc = frame.contentDocument!;
     host = doc.createElement('div') as web.HTMLElement;
     doc.body!.appendChild(host);
+    emulateTouch(view);
     _property(view, 'innerHeight', 800);
   });
   tearDown(() => frame.remove());
@@ -99,6 +102,23 @@ void main() {
     expect(peer.style.getPropertyValue('--visual-viewport-height'), '420px');
     leave();
     expect(doc.querySelectorAll('[aria-hidden=true]').length, 0);
+  });
+
+  test('a shorter window is no keyboard without a touch screen', () {
+    // The page's own window, on a computer without a touch screen.
+    if (web.window.matchMedia('(any-pointer: coarse)').matches) return;
+    final measure = overrideVisualViewport();
+    final box = web.document.createElement('div') as web.HTMLElement;
+    final field = web.document.createElement('input') as web.HTMLElement;
+    box.appendChild(field);
+    web.document.body!.appendChild(box);
+    addTearDown(() => box.remove());
+    final changes = <ViewportState>[];
+    addTearDown(bindViewport(box, onChange: changes.add));
+    field.focus();
+    measure(120, 0, scale: 2);
+    expect(changes.last.keyboard, 0);
+    expect(box.hasAttribute('data-keyboard'), isFalse);
   });
 
   test('distinguishes pinch zoom from page zoom and follows a field in a shadow root', () {

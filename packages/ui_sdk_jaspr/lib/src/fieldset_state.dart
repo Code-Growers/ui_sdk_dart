@@ -30,6 +30,26 @@ mixin FieldsetState<T extends StatefulComponent> on State<T> {
   String? _writtenLegend;
   static int _legendSequence = 0;
 
+  final _renderedNames = <String, String?>{};
+
+  /// The name attributes to render on [fieldsetControl]. Jaspr removes what a
+  /// build leaves out, so a name the page set itself, or the legends', stays
+  /// only while each build renders it again.
+  Map<String, String> nameAttributes({String? label, String? labelledBy}) {
+    final control = kIsWeb ? fieldsetControl : null;
+    final names = <String, String>{};
+    for (final (name, own) in [
+      ('aria-label', label),
+      ('aria-labelledby', labelledBy),
+    ]) {
+      final shown = control?.getAttribute(name);
+      final value = own ?? (shown == _renderedNames[name] ? null : shown);
+      _renderedNames[name] = own;
+      if (value != null) names[name] = value;
+    }
+    return names;
+  }
+
   void refreshLegendName() {
     final control = fieldsetControl;
     if (control == null || !useLegendName) {

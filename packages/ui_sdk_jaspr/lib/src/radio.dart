@@ -354,8 +354,10 @@ class _RadioGroupState<T extends Object> extends State<SdkRadioGroup<T>>
         'role': 'radiogroup',
         if (component.observationComponent == 'radio')
           'data-slot': 'radio-group',
-        if (component.label.isNotEmpty) 'aria-label': component.label,
-        if (component.labelledBy case final ids?) 'aria-labelledby': ids,
+        ...nameAttributes(
+          label: component.label.isEmpty ? null : component.label,
+          labelledBy: component.labelledBy,
+        ),
         if (component.vertical != null)
           'aria-orientation': component.vertical! ? 'vertical' : 'horizontal',
         if (component.vertical != null) 'data-slot': 'segmented-control-root',

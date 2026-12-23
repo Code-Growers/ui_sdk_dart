@@ -12,6 +12,8 @@ import 'package:test/test.dart';
 import 'package:ui_sdk_jaspr/src/viewport.dart';
 import 'package:universal_web/web.dart' as web;
 
+import 'viewport_fixture.dart';
+
 @JS('Object.defineProperty')
 external JSObject _define(
   JSObject object,
@@ -40,6 +42,7 @@ void main() {
     web.document.body!.appendChild(frame);
     view = frame.contentWindow!;
     doc = frame.contentDocument!;
+    emulateTouch(view);
     _property(view, 'innerHeight', 800);
     // Spies and fakes, written in the frame's own script.
     run('''

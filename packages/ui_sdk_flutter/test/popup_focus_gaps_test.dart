@@ -62,6 +62,52 @@ void main() {
     );
   }
 
+  testWidgets(
+    'a dialog the owner closes leaves focus in a menu opened over it',
+    (tester) async {
+      final form = DialogController<void, void>(controlledOpen: false);
+      final menu = SdkMenuController(const [
+        MenuEntry('one', 'One'),
+        MenuEntry('two', 'Two'),
+      ]);
+      final page = FocusNode();
+      addTearDown(page.dispose);
+      await tester.pumpWidget(
+        app(
+          (_) => Column(
+            children: [
+              Focus(focusNode: page, child: const Text('Page')),
+              SdkDialog<void, void>(
+                title: 'Form',
+                controller: form,
+                finalFocus: page,
+                content: (_) => const Text('Fields'),
+              ),
+              SdkMenu(label: 'More', controller: menu),
+            ],
+          ),
+        ),
+      );
+      page.requestFocus();
+      await tester.pump();
+      form.syncOpen(true);
+      await tester.pumpAndSettle();
+      menu.setOpen(true);
+      await tester.pumpAndSettle();
+      final focused = FocusManager.instance.primaryFocus;
+      expect(focused, isNot(page));
+      form.syncOpen(false);
+      await tester.pumpAndSettle();
+      expect(menu.open, isTrue);
+      expect(FocusManager.instance.primaryFocus, same(focused));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(menu.active, isNotNull);
+      menu.setOpen(false);
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('a focused toast keeps its Escape from a trigger shortcut', (
     tester,
   ) async {

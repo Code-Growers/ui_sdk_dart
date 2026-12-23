@@ -1,3 +1,7 @@
+## Unreleased
+
+- A menu opened over a dialog keeps focus when the dialog's owner closes it.
+
 ## 0.1.0-dev.11
 
 - Let an off-center `SdkSlider` drag reach both ends, and follow the combobox fixes in `ui_sdk_core` 0.1.0-dev.11.

@@ -492,7 +492,8 @@ void main() {
           );
       send('page', 'pointerleave', -40);
       send('other', 'pointermove', -20);
-      await pumpEventQueue();
+      // Well inside the 100ms rest, which pumping the event queue can outlast.
+      await Future<void>.delayed(const Duration(milliseconds: 40));
       expect(c.path, ['page']);
       await Future<void>.delayed(const Duration(milliseconds: 350));
       expect(c.path, isEmpty);

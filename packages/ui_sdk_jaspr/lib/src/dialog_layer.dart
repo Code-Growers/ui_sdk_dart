@@ -34,7 +34,9 @@ class PopupFocusOrder {
       if (node == panel) return false;
       above |=
           (_orders[node] ?? 0) > order &&
-          node.matches('dialog[open],:popover-open');
+          node.matches(
+            'dialog[open],:popover-open,[data-slot=menu-content][data-open]',
+          );
     }
     return above;
   }

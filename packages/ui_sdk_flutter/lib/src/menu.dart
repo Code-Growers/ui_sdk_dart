@@ -255,6 +255,7 @@ class _Menu extends State<SdkMenu> with WidgetsBindingObserver {
     }
     if (opening) {
       PopupFocusOrder.opened();
+      PopupFocusOrder.mark(popupFocus, PopupFocusOrder.current);
       sheet =
           !widget.contextTrigger &&
           popupPresentsAsSheet(context, widget.presentation);

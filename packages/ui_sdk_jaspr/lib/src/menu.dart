@@ -557,7 +557,10 @@ class _Menu extends State<SdkMenu> {
     focusRecovery.update(
       web.document.getElementById(popupId(c.path.length)) as web.HTMLElement?,
     );
-    panels.forEach(returnPath.bind);
+    for (final panel in panels) {
+      returnPath.bind(panel);
+      PopupFocusOrder.mark(panel, openOrder);
+    }
     final layer =
         web.document.getElementById(layerId) as web.HTMLDialogElement?;
     scrollLock.update(layer != null, modal: layer);

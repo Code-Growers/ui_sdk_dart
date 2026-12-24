@@ -827,4 +827,59 @@ void main() {
       expect(btn.hasAttribute('data-holding'), false);
     },
   );
+
+  testClient(
+    'a held touch on a step button swallows the click sent a task after its release',
+    (tester) async {
+      final c = NumberInputController(initial: 0);
+      var clicks = 0;
+      tester.pumpComponent(
+        div(
+          events: {'click': (_) => clicks++},
+          [SdkNumberInput(id: 'qty', label: 'Quantity', controller: c)],
+        ),
+      );
+      await pumpEventQueue();
+      final btn = web.document.querySelector(
+        '[data-slot=number-input-increment]',
+      )!;
+      final rect = btn.getBoundingClientRect();
+      void send(String type) =>
+          (type == 'pointerdown' ? btn : web.document).dispatchEvent(
+            web.PointerEvent(
+              type,
+              web.PointerEventInit(
+                pointerType: 'touch',
+                pointerId: 2,
+                isPrimary: true,
+                buttons: type == 'pointerup' ? 0 : 1,
+                clientX: rect.left.round() + 1,
+                clientY: rect.top.round() + 1,
+                cancelable: true,
+                bubbles: true,
+              ),
+            ),
+          );
+      void click() => btn.dispatchEvent(
+        web.MouseEvent(
+          'click',
+          web.MouseEventInit(detail: 1, cancelable: true, bubbles: true),
+        ),
+      );
+      send('pointerdown');
+      await Future<void>.delayed(const Duration(milliseconds: 520));
+      send('pointerup');
+      final held = c.value!;
+      expect(held, greaterThan(0));
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      click();
+      expect(clicks, 0);
+      expect(c.value, held);
+      send('pointerdown');
+      send('pointerup');
+      click();
+      expect(clicks, 1);
+      expect(c.value, held + 1);
+    },
+  );
 }

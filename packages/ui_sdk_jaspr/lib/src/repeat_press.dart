@@ -75,10 +75,12 @@ class RepeatButtonPointer {
       if (_unbind == null) return;
       detach();
       if ((cancelled || press.held) && event.type != 'pointercancel') {
+        final released =
+            event.type == 'pointerup' || event.type == 'pointermove';
         _click.arm(
-          pointer: down.pointerId,
-          untilRelease:
-              event.type != 'pointerup' && event.type != 'pointermove',
+          pointer: released ? null : down.pointerId,
+          untilRelease: !released,
+          touch: down.pointerType == 'touch',
         );
       }
       InputSource.run(down, () {

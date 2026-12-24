@@ -1,3 +1,7 @@
+## 0.1.0-dev.15
+
+- Holding a step button of an `SdkNumberInput` no longer clicks on iOS, where the click comes shortly after the release.
+
 ## 0.1.0-dev.14
 
 - `SdkVirtualList` keeps the row of a jump in place as rows measure, until someone scrolls, presses a key or touches the list.

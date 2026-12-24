@@ -268,4 +268,45 @@ void main() {
       expect(c.lists['todo'], ['a']);
     },
   );
+
+  testClient(
+    'a pointer drop lands where it points in a list that renders only the items in view',
+    (tester) async {
+      final c = TransferController(
+        initial: {
+          'todo': [for (var i = 0; i < 10; i++) 't$i'],
+          'doing': ['x'],
+        },
+      );
+      tester.pumpComponent(
+        SdkTransferBoard(
+          id: 'board',
+          label: 'Board',
+          controller: c,
+          // Shows three rows from the fifth, as a scrolled virtual list does.
+          listBuilder: (list, rows) => div(
+            attributes: {'style': 'width:150px;height:120px'},
+            list == 'todo' ? rows.skip(4).take(3).toList() : rows,
+          ),
+          itemBuilder: (key) =>
+              div(attributes: {'style': 'height:40px'}, [.text(key)]),
+        ),
+      );
+      await frame();
+      final from = element('[data-transfer-item=x]').getBoundingClientRect();
+      final to = element('[data-transfer-item=t5]').getBoundingClientRect();
+      final y = to.top.round();
+      pointer(
+        element('[data-transfer-item=x]'),
+        'pointerdown',
+        from.left.round() + 5,
+        from.top.round() + 5,
+      );
+      pointer(web.document, 'pointermove', to.left.round() + 5, y + 5);
+      expect(c.lists['todo']!.indexOf('x'), 5);
+      pointer(web.document, 'pointerup', to.left.round() + 5, y + 5);
+      expect(c.value['todo']!.indexOf('x'), 5);
+      expect(c.value['doing'], isEmpty);
+    },
+  );
 }

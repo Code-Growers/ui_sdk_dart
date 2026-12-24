@@ -2751,6 +2751,23 @@ class ObservationRegistry {
     }
     // An item a person can't choose, like a disabled one, refuses the step.
     String? blocked() {
+      // A suggestion the page doesn't render has no marks to read.
+      if (control.component == 'trigger-menu' && action == 'choose') {
+        final rendered = control._renderedItems?.call();
+        if (rendered == null) return null;
+        final item = switch (step.arguments) {
+          [final String target] => AgentItem.resolve(
+            control._items?.call() ?? const [],
+            target,
+          ),
+          _ => null,
+        };
+        return item == null ||
+                rendered.any((shown) => shown.value == item.value)
+            ? null
+            : '"${item.label}" isn\'t shown in $name now. Set the query that '
+                  'shows it, then choose it.';
+      }
       // An autocomplete's value is text, which a person can still type.
       if (!listy ||
           control.component == 'autocomplete' ||

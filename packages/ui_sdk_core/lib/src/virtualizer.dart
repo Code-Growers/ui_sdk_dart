@@ -41,6 +41,11 @@ class Virtualizer with ControllerNotifications {
   String? _found, _focused;
   int _scrollRequest = 0;
   bool _landedOnEstimates = false;
+
+  /// The row the last jump aimed at, the edge it aligned to and the offset
+  /// that put it there. The offset follows the row as rows measure, until
+  /// someone scrolls.
+  ({String key, VirtualAlign align, double at})? _jump;
   String? get focusedKey => _focused;
   int get scrollRequest => _scrollRequest;
   double get offset => _offset;
@@ -50,11 +55,36 @@ class Virtualizer with ControllerNotifications {
     _update();
   }
 
+  /// Scrolls row [index] into view. The row stays where it was put as the rows
+  /// around it measure, until a scroll or [clearFound].
   void scrollToIndex(int index, {VirtualAlign align = VirtualAlign.auto}) {
-    _offset = offsetFor(index, align: align);
+    final offset = offsetFor(index, align: align), key = _keys[index];
+    final edge = _edgeFor(index, align);
+    if (edge != null) {
+      _jump = (key: key, align: edge, at: offset);
+    } else if (_jump?.key != key) {
+      _jump = null;
+    }
+    _offset = offset;
     _landedOnEstimates = _unmeasuredViewport();
     _scrollRequest++;
     _update(layoutChanged: true);
+  }
+
+  /// Puts the row of the last jump back where it aimed.
+  void _realign() {
+    final jump = _jump;
+    if (jump == null) return;
+    final index = _indexByKey[jump.key];
+    if (index == null) {
+      _jump = null;
+      return;
+    }
+    final offset = offsetFor(index, align: jump.align);
+    _jump = (key: jump.key, align: jump.align, at: offset);
+    if (_offset == offset) return;
+    _offset = offset;
+    _scrollRequest++;
   }
 
   Set<String> _keep = {};
@@ -77,6 +107,7 @@ class Virtualizer with ControllerNotifications {
     _measured.removeWhere((key, _) => !indexes.containsKey(key));
     _landedOnEstimates = false;
     if (!indexes.containsKey(_found)) _found = null;
+    _realign();
     _update(layoutChanged: true);
   }
 
@@ -123,7 +154,9 @@ class Virtualizer with ControllerNotifications {
       shift += deltas[i] ?? 0;
       _starts[i + 1] += shift;
     }
-    if (anchorShift != 0) {
+    if (_jump != null) {
+      _realign();
+    } else if (anchorShift != 0) {
       final adjusted = (_offset + anchorShift)
           .clamp(0, math.max(0.0, size + scrollMargin - _viewport))
           .toDouble();
@@ -141,6 +174,9 @@ class Virtualizer with ControllerNotifications {
     }
     if (_offset == offset && _viewport == extent) return;
     final moved = _viewport > 0 && _offset != offset;
+    // A scroll the jump didn't make ends it, also one in tiny steps. Browsers
+    // round the offset.
+    if (_jump case final jump? when (jump.at - offset).abs() >= 1) _jump = null;
     _offset = offset;
     _viewport = extent;
     if (moved) _landedOnEstimates = _unmeasuredViewport();
@@ -166,22 +202,26 @@ class Virtualizer with ControllerNotifications {
     _update();
   }
 
+  /// The edge [align] puts a row at, or null where `auto` leaves it in view.
+  VirtualAlign? _edgeFor(int index, VirtualAlign align) {
+    if (align != VirtualAlign.auto) return align;
+    if (_starts[index] < _offset) return VirtualAlign.start;
+    return _starts[index + 1] + scrollMargin > _offset + _viewport
+        ? VirtualAlign.end
+        : null;
+  }
+
   double offsetFor(int index, {VirtualAlign align = VirtualAlign.auto}) {
     RangeError.checkValidIndex(index, _keys);
     final start = _starts[index] + scrollMargin,
         end = _starts[index + 1] + scrollMargin;
     // Rows show below [scrollMargin], like under a sticky header, so a row
     // aligns within what shows past it.
-    final target = switch (align) {
+    final target = switch (_edgeFor(index, align)) {
       VirtualAlign.start => start - scrollMargin,
       VirtualAlign.end => end - _viewport,
       VirtualAlign.center => (start + end - _viewport - scrollMargin) / 2,
-      VirtualAlign.auto =>
-        start < _offset + scrollMargin
-            ? start - scrollMargin
-            : end > _offset + _viewport
-            ? end - _viewport
-            : _offset,
+      _ => _offset,
     };
     return target
         .clamp(0, math.max(0.0, size + scrollMargin - _viewport))
@@ -193,6 +233,7 @@ class Virtualizer with ControllerNotifications {
   double reveal(int index) {
     final offset = offsetFor(index, align: VirtualAlign.center);
     _found = _keys[index];
+    _jump = (key: _keys[index], align: VirtualAlign.center, at: offset);
     _offset = offset;
     _landedOnEstimates = _unmeasuredViewport();
     _scrollRequest++;
@@ -200,7 +241,10 @@ class Virtualizer with ControllerNotifications {
     return offset;
   }
 
+  /// Clears the found mark and lets go of the row the last jump aimed at. A
+  /// renderer calls this when someone presses a key or a pointer on the list.
   void clearFound() {
+    _jump = null;
     if (_found != null) {
       _found = null;
       _update();

@@ -91,4 +91,79 @@ void main() {
       v.dispose();
     },
   );
+
+  for (final (horizontal, rtl) in [
+    (false, false),
+    (true, false),
+    (true, true),
+  ]) {
+    testClient(
+      'a jump reaches the last row when rows are bigger than their estimate (horizontal=$horizontal, rtl=$rtl)',
+      (tester) async {
+        final v = Virtualizer(
+          keys: List.generate(200, (i) => 'row-$i'),
+          estimate: (_) => 32,
+        );
+        // Tall enough that the list needs no scrollbar across.
+        final style = web.document.createElement('style')
+          ..textContent = '#list { min-height: 60px }';
+        web.document.head!.appendChild(style);
+        addTearDown(() => style.remove());
+        final size = horizontal ? 'width:95px;height:20px' : 'height:95px';
+        tester.pumpComponent(
+          div(
+            attributes: {'dir': rtl ? 'rtl' : 'ltr'},
+            [
+              SdkVirtualList(
+                id: 'list',
+                label: 'Rows',
+                controller: v,
+                extent: 384,
+                horizontal: horizontal,
+                itemBuilder: (r) =>
+                    div(id: r.key, attributes: {'style': size}, []),
+              ),
+            ],
+          ),
+        );
+        Future<void> settle() async {
+          for (var i = 0; i < 20; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 16));
+          }
+        }
+
+        await settle();
+        v.scrollToIndex(199);
+        await settle();
+        final list = web.document.getElementById('list')! as web.HTMLElement;
+        final box = list.getBoundingClientRect();
+        web.DOMRect row() =>
+            web.document.getElementById('row-199')!.getBoundingClientRect();
+        if (horizontal) {
+          expect(
+            rtl ? row().left : row().right,
+            closeTo(rtl ? box.left : box.right, 1),
+          );
+          expect(list.scrollLeft, rtl ? lessThan(0) : greaterThan(0));
+        } else {
+          expect(row().bottom, closeTo(box.bottom, 1));
+        }
+        // A key on the list lets the row go, so a row that grows in view
+        // moves it.
+        final shown = v.items.firstWhere((r) => r.start > v.offset).key;
+        final before = v.offset;
+        web.document
+            .getElementById(shown)!
+            .dispatchEvent(
+              web.KeyboardEvent(
+                'keydown',
+                web.KeyboardEventInit(key: 'a', bubbles: true, composed: true),
+              ),
+            );
+        v.measure({shown: 120});
+        expect(v.offset, before);
+        v.dispose();
+      },
+    );
+  }
 }

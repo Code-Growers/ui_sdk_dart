@@ -1583,4 +1583,52 @@ void main() {
       expect(releases, 1);
     },
   );
+
+  testClient(
+    'an agent leaves a display: contents component alone while its controls are inert',
+    (tester) async {
+      final registry = ObservationRegistry();
+      final c = ToggleGroupController([], initial: ['a']);
+      tester.pumpComponent(
+        SdkPrimitive(
+          definition: toggleGroupPrimitive,
+          options: ToggleGroupOptions(controller: c),
+          observer: registry,
+          observationLabel: 'Format',
+          builder: (_) => const SdkDomPart(
+            slot: 'group',
+            tag: 'div',
+            attributes: {'style': 'display:contents'},
+            children: [
+              Component.element(
+                tag: 'div',
+                id: 'controls',
+                attributes: {'inert': ''},
+                children: [
+                  SdkToggle(value: 'a', child: Component.text('Align')),
+                  SdkToggle(value: 'b', child: Component.text('Bold')),
+                ],
+              ),
+              // A child that isn't a part changes nothing.
+              Component.element(
+                tag: 'span',
+                children: [Component.text('Beside')],
+              ),
+            ],
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      Future<AgentStatus> set() async => (await registry.act([
+        AgentStep('Format', 'setValue', [
+          ['b'],
+        ]),
+      ], allow: (_, _) => true)).status;
+      expect(await set(), AgentStatus.covered);
+      expect(c.value, ['a']);
+      web.document.getElementById('controls')!.removeAttribute('inert');
+      expect(await set(), AgentStatus.completed);
+      expect(c.value, ['b']);
+    },
+  );
 }

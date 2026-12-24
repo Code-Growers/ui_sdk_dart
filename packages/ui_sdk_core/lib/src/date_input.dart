@@ -290,6 +290,40 @@ class DateInputController with ControllerNotifications {
     return true;
   }
 
+  /// A time as a person writes it, like `7:05 PM` or `下午7:05`, as ISO.
+  String? _writtenTime(String text) {
+    String plain(String value) =>
+        value.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+    var rest = plain(text), found = '';
+    int? period;
+    // The longest name that fits, so Scottish Gaelic's "m" doesn't take the
+    // end of "pm".
+    for (final (i, name) in [amLabel, pmLabel, 'AM', 'PM'].indexed) {
+      final word = plain(name);
+      if (word.length > found.length &&
+          (rest.startsWith(word) || rest.endsWith(word))) {
+        found = word;
+        period = i % 2;
+      }
+    }
+    if (period != null) {
+      rest = rest.startsWith(found)
+          ? rest.substring(found.length)
+          : rest.substring(0, rest.length - found.length);
+    }
+    final match = RegExp(
+      r'^ ?(\d{1,2}):(\d{2})(?::(\d{2}))? ?$',
+    ).firstMatch(rest);
+    if (match == null) return null;
+    var hour = int.parse(match[1]!);
+    if (period != null) {
+      if (hour < 1 || hour > 12) return null;
+      hour = hour % 12 + period * 12;
+    }
+    final seconds = match[3] == null ? '' : ':${match[3]}';
+    return '${'$hour'.padLeft(2, '0')}:${match[2]}$seconds';
+  }
+
   bool setValue(
     String? value, {
     DateInputReason reason = DateInputReason.imperative,
@@ -299,6 +333,9 @@ class DateInputController with ControllerNotifications {
     if (next == null && reason == DateInputReason.paste && !timeOnly) {
       final date = DateTextFormat(locale).parse(value!.trim());
       if (date != null) next = _parse(isoDay(date));
+    }
+    if (next == null && reason == DateInputReason.paste && timeOnly) {
+      if (_writtenTime(value!) case final time?) next = _parse(time);
     }
     return next != null && _apply(next, reason);
   }

@@ -1,3 +1,10 @@
+## 0.1.0-dev.13
+
+- Follow Vercel UI SDK at revision `d85944b`.
+- `Virtualizer.scrollToIndex` and `reveal` keep their row in place as the rows around it measure, so a jump to the end reaches the last row when rows are bigger than their estimate. `replaceKeys` keeps it in place too when rows are replaced or reordered. A scroll, `clearFound` or removing the row lets it go.
+- Pasting a time into a `TimeInputController` accepts it as the locale writes it, like `7:05 PM` or `下午7:05`.
+- An agent can't choose a trigger menu suggestion missing from the rendered items a page reports through `renderedItemMarks`, since its confirmation mark can't be read.
+
 ## 0.1.0-dev.12
 
 - Grouped checkboxes and their parent checkbox build on the change just asked of a controlled group, so presses in one tick no longer undo each other. `CheckController` takes a `latest` reader for this.

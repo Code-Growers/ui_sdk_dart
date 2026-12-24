@@ -1,6 +1,6 @@
-# Upstream review through cb749d2
+# Upstream review through d85944b
 
-The catalogue is now pinned at `cb749d2`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...cb749d2cd2fa9eb2b3c2937785ff2f262ca774ff)
+The catalogue is now pinned at `d85944b`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...d85944b9462a77849e8809ce5025a7ef3f87b7eb)
 
 ## Covered in Dart
 
@@ -331,3 +331,22 @@ Popup anchor changes (`ce0a1feb`), hover popovers under touch (`81e9b5f3`), the 
 These have no Dart counterpart: lazily loaded sheet code (`8ac2d71b`), toast height transitions (`da57316e`), presses over an enlarged resize handle (`cb749d2c`), resolving agent steps passed as a callback (`0d27765a`), exported promise message types (`833039ac`), the server toaster (`56ce1686`), React bindings (`ca388f5e`), the optional stylesheet (`e9fcc6d1`, `d37d0157`) and documentation or test changes (`13ce10e2`, `8485a132`, `ec63b3c4`).
 
 A menu opened over a closing dialog keeps focus in both renderers, and grouped checkboxes and their parent chain in one tick. As upstream, Jaspr reports no on-screen keyboard on a device without a touch screen.
+
+## Upstream review through d85944b
+
+This December 23, 2026 snapshot covers [33 commits on main](https://github.com/vercel-labs/ui/compare/cb749d2cd2fa9eb2b3c2937785ff2f262ca774ff...d85944b9462a77849e8809ce5025a7ef3f87b7eb) after `cb749d2`. Regenerating the catalogue and primitive schemas changed only the revision headers.
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `d85944b9` | `Virtualizer.scrollToIndex` keeps its row where it aimed as rows measure or sort, until someone scrolls or `clearFound` is called. Both renderers call it on a key or press on the list. |
+| `d178e5b8` | A pasted time is read as the locale writes it, with its day period. |
+| `18c369a7` | A transfer drop lands where the pointer is in a list that renders only the items in view, in both renderers. |
+| `209c894f` | Escape during a crop drag puts the crop back wherever focus is and leaves a dialog around the cropper open, in both renderers. |
+| `a6b6eb13` | A touch on a Jaspr cropper scrolls the page where there is nothing to drag. |
+| `8e4728f2` | A held touch in Jaspr swallows the click iOS sends a task after the release. Tests simulate the late click; it was not run on a device. |
+| `c1d53d07` | An agent takes no step on a Jaspr component with `display: contents` while all its rendered controls are inert, whatever else shows beside them. |
+| `6fc8236b` | An agent's `choose` on a trigger menu is refused when the page reports its rendered items and the suggestion isn't among them, also when it leaves while a person decides. The query filter already matched and has a new regression test. Known difference: the Jaspr and Flutter renderers don't report rendered items or their marks yet (see `docs/parity/infra.md`), so there `choose` still takes any suggestion that matches the query. |
+
+These already behaved as upstream now does. Horizontal virtual lists work right to left (`3c4d7984`) and a drag inside a popup in a Jaspr drawer stays with the popup (`574b6792`), each with a new regression test. A disabled tree item's link label opens nothing (`60264ab0`) and a combobox popup that holds its input sits against its trigger (`b8e504bb`), checked by reading the code.
+
+These have no Dart counterpart: steps, trigger ids and rows rendered before a hydration that yields (`38741e89`, `00724fff`, `fbb22196`), separators composed between filtered groups (`b7913608`, Dart list data places its own), a styling attribute on the date picker's Clear, which Jaspr disables natively (`26b2ad5c`), a Web Components field that disables its list controls (`4525e285`, Dart apps pass the field's `disabled` on), Solid bindings (`65d5c6a9`), performance tests (`a37b5436`) and the optional stylesheet (`7c4f328d`, `3a3f3b8b`, `5dd8ecc0`, `ff7013dd`, `2073232c`, `04603045`, `5efeee17`, `59e659bf`, `839a2a89`, `e5f39609`, `9cc3e32c`, `03804954`, `e75450da`).

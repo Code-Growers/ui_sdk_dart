@@ -435,4 +435,41 @@ void main() {
       c.close();
     },
   );
+
+  testClient(
+    'a drag inside a popup opened from a drawer leaves the drawer where it is',
+    (tester) async {
+      final c = DrawerController<void, void>();
+      tester.pumpComponent(
+        SdkDrawer<void, void>(
+          id: 'around',
+          title: 'Files',
+          trigger: 'Open',
+          driver: DrawerDriver.pointer,
+          controller: c,
+          content: (_) => div([
+            span(id: 'body', [.text('Body')]),
+            div(
+              attributes: {'popover': 'manual'},
+              id: 'nested',
+              [
+                span(id: 'notes', [.text('Notes')]),
+              ],
+            ),
+          ]),
+        ),
+      );
+      c.open();
+      await pumpEventQueue();
+      (web.document.getElementById('nested')! as web.HTMLElement).showPopover();
+      send('notes', 'touchstart', 100);
+      send('notes', 'touchmove', 200);
+      expect(c.dragging, isFalse);
+      send('notes', 'touchend', 200);
+      send('body', 'touchstart', 100);
+      send('body', 'touchmove', 200);
+      expect(c.dragging, isTrue);
+      send('body', 'touchcancel', 200);
+    },
+  );
 }

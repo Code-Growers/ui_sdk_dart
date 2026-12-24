@@ -245,12 +245,22 @@ class _TransferState extends State<SdkTransferBoard> {
     }, pointer);
     if (to == null || !c.lists.containsKey(to)) return;
     final moving = c.draft!.keys.toSet();
-    final boxes = [
+    final others = [
       for (final other in c.lists[to]!)
-        if (!moving.contains(other))
-          if (row(other) case final el?) bounds(el),
+        if (!moving.contains(other)) other,
     ];
-    c.moveTo(to, reorderDropIndex(boxes, pointer, ReorderOrientation.vertical));
+    // A list may render only the items in view, so the place among those maps
+    // back to the whole list.
+    final shown = [
+      for (final (i, other) in others.indexed)
+        if (row(other) case final el? when el.isConnected) (i, bounds(el)),
+    ];
+    final at = reorderDropIndex(
+      [for (final (_, box) in shown) box],
+      pointer,
+      ReorderOrientation.vertical,
+    );
+    c.moveTo(to, at > 0 ? shown[at - 1].$1 + 1 : shown.firstOrNull?.$1 ?? 0);
   }
 
   void end(bool cancelled) {

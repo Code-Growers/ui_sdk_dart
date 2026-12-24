@@ -133,4 +133,38 @@ void main() {
     expect(menu.defaultPrevented, true);
     web.document.dispatchEvent(pointer('pointerup'));
   });
+
+  testClient(
+    "a held touch press swallows a click sent a task after its release, and a tap after it doesn't",
+    (tester) async {
+      await setup(tester);
+      var clicks = 0;
+      el.addEventListener('click', ((web.Event _) => clicks++).toJS);
+      el.dispatchEvent(pointer('pointerdown'));
+      await pastDelay();
+      el.dispatchEvent(pointer('pointerup'));
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      el.click();
+      expect(clicks, 0);
+      el.dispatchEvent(pointer('pointerdown'));
+      el.dispatchEvent(pointer('pointerup'));
+      el.click();
+      expect(clicks, 1);
+    },
+  );
+
+  testClient(
+    'a held mouse press lets a click a task after its release through',
+    (tester) async {
+      await setup(tester);
+      var clicks = 0;
+      el.addEventListener('click', ((web.Event _) => clicks++).toJS);
+      el.dispatchEvent(pointer('pointerdown', kind: 'mouse'));
+      await pastDelay();
+      el.dispatchEvent(pointer('pointerup', kind: 'mouse'));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      el.click();
+      expect(clicks, 1);
+    },
+  );
 }

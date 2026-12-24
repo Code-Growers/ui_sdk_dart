@@ -1,3 +1,10 @@
+## 0.1.0-dev.13
+
+- `SdkVirtualList` keeps the row of a jump in place as rows measure, until someone scrolls, presses a key or touches the list.
+- A key or a press on an `SdkVirtualList` clears the mark of a found row, as in Jaspr.
+- A card dropped on an `SdkTransferBoard` list that builds only the items in view lands where the pointer is.
+- Escape during an `SdkImageCropper` drag puts the crop back wherever focus is, and a dialog around the cropper stays open.
+
 ## 0.1.0-dev.12
 
 - A menu opened over a dialog keeps focus when the dialog's owner closes it.

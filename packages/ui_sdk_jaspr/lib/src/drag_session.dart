@@ -29,15 +29,23 @@ class DragClickGuard {
     if (_ours(e)) clear();
   }).toJS;
   late final _release = ((web.Event e) {
-    if (_ours(e)) _expire();
+    if (_ours(e)) {
+      _expire(touch: (e as web.PointerEvent).pointerType == 'touch');
+    }
   }).toJS;
 
-  void _expire() {
+  // Safari on iOS sends a touch's click a task after its release, a few
+  // milliseconds later or more on a busy page.
+  void _expire({required bool touch}) {
     _timer?.cancel();
-    _timer = Timer(Duration.zero, clear);
+    _timer = Timer(
+      touch ? const Duration(milliseconds: 300) : Duration.zero,
+      clear,
+    );
   }
 
-  void arm({int? pointer, bool untilRelease = false}) {
+  /// Set [touch] when a touch that may still send its click was released.
+  void arm({int? pointer, bool untilRelease = false, bool touch = false}) {
     clear();
     _pointer = pointer;
     document.addEventListener('click', _click, true.toJS);
@@ -47,7 +55,7 @@ class DragClickGuard {
       document.addEventListener('pointerup', _release, true.toJS);
       document.addEventListener('pointercancel', _release, true.toJS);
     } else {
-      _expire();
+      _expire(touch: touch);
     }
   }
 

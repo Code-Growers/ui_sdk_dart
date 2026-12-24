@@ -18,13 +18,13 @@ void main() {
     expect(c.scrollRequest, 1);
   });
 
-  test('new measurements above a jump do not pull it off its offset', () {
+  test('new measurements above a landed scroll do not pull it off', () {
     final c = Virtualizer(
       keys: List.generate(20, (index) => '$index'),
       estimate: (_) => 20,
     );
     c.setViewport(offset: 0, extent: 40);
-    c.scrollToIndex(10, align: VirtualAlign.start);
+    c.setViewport(offset: 200, extent: 40);
     c.measure({'8': 30, '9': 32, '10': 22});
     expect(c.offset, 200);
     c.measure({'8': 40});

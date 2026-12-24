@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_sdk_flutter/ui_sdk_flutter.dart';
@@ -87,4 +88,65 @@ void main() {
     await pointer.up();
     expect(commits, [CropReason.zoom]);
   });
+
+  testWidgets(
+    'Escape during a pan puts the crop back and leaves a dialog around it open',
+    (tester) async {
+      final c = ImageCropperController(width: 40, height: 20);
+      final dialog = DialogController<void, void>();
+      final other = FocusNode();
+      addTearDown(other.dispose);
+      final image = MemoryImage(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAoAAAAFCAIAAADzBuo/AAAAEklEQVR4nGP4z8CAB+GTo7U0AEcnMc9o0FB3AAAAAElFTkSuQmCC',
+        ),
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => SdkDialog(
+              title: 'Crop',
+              controller: dialog,
+              initialFocus: other,
+              content: (_) => SizedBox(
+                width: 200,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Focus(focusNode: other, child: const Text('Name')),
+                    SdkImageCropper(
+                      label: 'Preview',
+                      controller: c,
+                      image: image,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      dialog.open();
+      await tester.pumpAndSettle();
+      final before = c.value;
+      final g = await tester.startGesture(
+        tester.getCenter(find.bySemanticsLabel(CropHandle.move.label)),
+      );
+      await g.moveBy(const Offset(30, 0));
+      await g.moveBy(const Offset(5, 0));
+      await tester.pump();
+      expect(c.dragging, isTrue);
+      expect(other.hasPrimaryFocus, isTrue);
+      expect(c.value, isNot(before));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(c.value, before);
+      expect(dialog.isOpen, isTrue);
+      await g.up();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(dialog.isOpen, isFalse);
+    },
+  );
 }

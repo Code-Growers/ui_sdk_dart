@@ -292,4 +292,96 @@ void main() {
       },
     );
   });
+
+  // agent-trigger-menu-filtered.test.ts
+  test('choose takes only a suggestion the open menu shows', () {
+    final selected = <String>[];
+    final editor = TokenInputController();
+    final menu = TriggerMenuController(editor, const [
+      TriggerDefinition(
+        '/',
+        items: [
+          SelectOption('translate', 'translate'),
+          SelectOption('wipe', 'wipe'),
+        ],
+      ),
+    ], onSelect: (selection) => selected.add(selection.item.value));
+    addTearDown(menu.dispose);
+    editor.insert([const TokenText('/tr')]);
+    expect(menu.choose('wipe'), false);
+    expect(menu.chooseFromAgent(['wipe']), false);
+    expect(editor.label, '/tr');
+    menu.dismiss();
+    expect(menu.choose('translate'), false);
+    expect(selected, isEmpty);
+    menu.reopen();
+    expect(menu.choose('translate'), true);
+    expect(selected, ['translate']);
+  });
+
+  group('an agent chooses only a suggestion the page renders', () {
+    late List<AgentItem>? rendered;
+    late List<String> selected;
+    late TokenInputController editor;
+    late ObservationRegistry registry;
+
+    setUp(() {
+      rendered = const [AgentItem('translate', 'Translate')];
+      selected = [];
+      editor = TokenInputController();
+      registry = ObservationRegistry();
+      final menu = TriggerMenuController(editor, const [
+        TriggerDefinition(
+          '/',
+          items: [
+            SelectOption('translate', 'Translate'),
+            SelectOption('wipe', 'Wipe'),
+          ],
+        ),
+      ], onSelect: (selection) => selected.add(selection.item.value));
+      final binding = ValueObservationBinding<bool>()
+        ..renderedItemMarks = () => rendered;
+      menu.bindObservation(binding, registry, label: 'Message');
+      addTearDown(menu.dispose);
+      addTearDown(binding.dispose);
+      editor.insert([const TokenText('/')]);
+    });
+
+    Future<AgentResult> choose(
+      String target, [
+      Future<bool> Function(AgentComponent, AgentStep)? allow,
+    ]) => registry.act([
+      AgentStep('Message', 'choose', [target]),
+    ], allow: allow);
+
+    test('refuses one left out, by value or label', () async {
+      for (final target in ['wipe', 'Wipe']) {
+        final result = await choose(target);
+        expect(result.status, AgentStatus.refused);
+        expect(result.message, startsWith('"Wipe" isn\'t shown in Message'));
+      }
+      expect(selected, isEmpty);
+      expect(editor.label, '/');
+      expect((await choose('translate')).status, AgentStatus.completed);
+      expect(selected, ['translate']);
+    });
+
+    test('refuses one that leaves the page while a person decides', () async {
+      rendered = const [AgentItem('wipe', 'Wipe', confirm: 'Erases all.')];
+      expect((await choose('wipe')).status, AgentStatus.confirmationRequired);
+      final result = await choose('wipe', (_, _) async {
+        rendered = const [];
+        return true;
+      });
+      expect(result.status, AgentStatus.refused);
+      expect(result.message, contains("isn't shown in"));
+      expect(selected, isEmpty);
+    });
+
+    test('chooses any match when the page reports no items', () async {
+      rendered = null;
+      expect((await choose('wipe')).status, AgentStatus.completed);
+      expect(selected, ['wipe']);
+    });
+  });
 }

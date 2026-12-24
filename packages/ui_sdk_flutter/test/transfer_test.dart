@@ -174,4 +174,53 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'a pointer drop lands where it points in a list that builds only the items in view',
+    (tester) async {
+      final c = TransferController(
+        initial: {
+          'todo': [for (var i = 0; i < 10; i++) 't$i'],
+          'doing': ['x'],
+        },
+      );
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xff333333),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Center(
+              child: SdkTransferBoard(
+                controller: c,
+                label: 'Board',
+                itemBuilder: (key) =>
+                    SizedBox(width: 140, height: 40, child: Text('Card $key')),
+                // Shows three rows from the fifth, as a scrolled lazy list does.
+                listBuilder: (list, rows) => SizedBox(
+                  width: 150,
+                  height: 160,
+                  child: Column(
+                    children: list == 'todo'
+                        ? rows.skip(4).take(3).toList()
+                        : rows,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final target = tester.getRect(find.text('Card t5'));
+      final g = await tester.startGesture(
+        tester.getCenter(find.text('Card x')),
+      );
+      await g.moveTo(target.topLeft + const Offset(5, 5));
+      await tester.pump();
+      expect(c.lists['todo']!.indexOf('x'), 5);
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(c.value['todo']!.indexOf('x'), 5);
+      expect(c.value['doing'], isEmpty);
+    },
+  );
 }

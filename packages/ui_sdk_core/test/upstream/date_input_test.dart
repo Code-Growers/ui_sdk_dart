@@ -284,6 +284,34 @@ void main() {
       expect(c.value, '2026-12-25');
     });
 
+    test('pasting a time as the locale writes it sets it', () {
+      for (final (locale, text, value) in [
+        ('en-US', '7:05 PM', '19:05'),
+        ('en-US', '07:05 pm', '19:05'),
+        ('en-US', '7:05\u202fPM', '19:05'),
+        ('en-US', '12:30 AM', '00:30'),
+        ('en-US', '7:05', '07:05'),
+        ('zh-CN', '下午7:05', '19:05'),
+        ('de-DE', '7:05 PM', '19:05'),
+      ]) {
+        final c = TimeInputController(locale: locale);
+        expect(c.setValue(text, reason: DateInputReason.paste), isTrue);
+        expect(c.value, value, reason: '$locale $text');
+      }
+      for (final (text, value) in [('7:05 PM', '19:05'), ('7:05 f', '19:05')]) {
+        // Scottish Gaelic's names.
+        final c = TimeInputController(amLabel: 'm', pmLabel: 'f');
+        expect(c.setValue(text, reason: DateInputReason.paste), isTrue);
+        expect(c.value, value);
+      }
+      final c = TimeInputController(locale: 'en-US');
+      for (final text in ['13:05 PM', '0:05 AM', '25:00', '7:75', 'noon']) {
+        expect(c.setValue(text, reason: DateInputReason.paste), isFalse);
+      }
+      expect(c.setValue('7:05 PM'), isFalse, reason: 'only a paste');
+      expect(c.value, isNull);
+    });
+
     test('February 29 stays while its leap year is typed', () {
       // Types digits as the renderers do, moving on at a full segment.
       void type(DateInputController c, DatePart first, String digits) {

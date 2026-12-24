@@ -1,5 +1,6 @@
 import 'dart:ui' show SemanticsRole;
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:ui_sdk_core/ui_sdk_core.dart';
 
@@ -29,10 +30,12 @@ class _VirtualListState extends State<SdkVirtualList> {
   final rows = <String, GlobalKey>{};
   Virtualizer get c => widget.controller;
   int request = 0;
+  // Whether the scroller still has to go where the controller jumped.
+  bool jumping = false;
   void viewport() {
     if (mounted && scroll.hasClients && scroll.position.hasViewportDimension) {
       c.setViewport(
-        offset: scroll.offset,
+        offset: jumping ? c.offset : scroll.offset,
         extent: scroll.position.viewportDimension,
       );
     }
@@ -41,9 +44,13 @@ class _VirtualListState extends State<SdkVirtualList> {
   void refresh() {
     if (request != c.scrollRequest) {
       request = c.scrollRequest;
-      final target = c.offset;
+      final target = c.offset, version = request, controller = c;
+      jumping = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && scroll.hasClients && scroll.offset != target) {
+        // A later jump in the same frame goes to its own row.
+        if (!mounted || c != controller || request != version) return;
+        jumping = false;
+        if (scroll.hasClients && scroll.offset != target) {
           scroll.jumpTo(target.clamp(0, scroll.position.maxScrollExtent));
         }
       });
@@ -71,6 +78,14 @@ class _VirtualListState extends State<SdkVirtualList> {
     super.initState();
     c.addListener(refresh);
     scroll.addListener(viewport);
+    HardwareKeyboard.instance.addHandler(keyPressed);
+  }
+
+  // A key on a row ends a jump and a found mark. Heard before the row's own
+  // handlers, so one that starts a jump keeps it.
+  bool keyPressed(KeyEvent event) {
+    if (event is! KeyUpEvent && c.focusedKey != null) c.clearFound();
+    return false;
   }
 
   @override
@@ -80,12 +95,14 @@ class _VirtualListState extends State<SdkVirtualList> {
       old.controller.removeListener(refresh);
       c.addListener(refresh);
       request = c.scrollRequest;
+      jumping = false;
     }
   }
 
   @override
   void dispose() {
     c.removeListener(refresh);
+    HardwareKeyboard.instance.removeHandler(keyPressed);
     scroll.dispose();
     super.dispose();
   }
@@ -107,47 +124,52 @@ class _VirtualListState extends State<SdkVirtualList> {
             WidgetsBinding.instance.addPostFrameCallback((_) => measure());
             return false;
           },
-          child: SingleChildScrollView(
-            controller: scroll,
-            scrollDirection: widget.horizontal
-                ? Axis.horizontal
-                : Axis.vertical,
-            child: SizedBox(
-              width: widget.horizontal ? c.size + c.scrollMargin : null,
-              height: widget.horizontal ? null : c.size + c.scrollMargin,
-              child: Semantics(
-                container: widget.childrenRole != null,
-                role: widget.childrenRole,
-                child: Stack(
-                  children: [
-                    for (final row in c.items)
-                      PositionedDirectional(
-                        key: ValueKey(row.key),
-                        start: widget.horizontal
-                            ? row.start + c.scrollMargin
-                            : 0,
-                        end: widget.horizontal ? null : 0,
-                        top: widget.horizontal ? 0 : row.start + c.scrollMargin,
-                        child: SizeChangedLayoutNotifier(
-                          child: Focus(
-                            canRequestFocus: false,
-                            skipTraversal: true,
-                            onFocusChange: (focus) {
-                              if (focus) {
-                                c.focusKey(row.key);
-                              } else if (c.focusedKey == row.key) {
-                                c.focusKey(null);
-                              }
-                            },
-                            child: IndexedSemantics(
-                              index: row.index,
-                              key: rows.putIfAbsent(row.key, GlobalKey.new),
-                              child: widget.itemBuilder(row),
+          child: Listener(
+            onPointerDown: (_) => c.clearFound(),
+            child: SingleChildScrollView(
+              controller: scroll,
+              scrollDirection: widget.horizontal
+                  ? Axis.horizontal
+                  : Axis.vertical,
+              child: SizedBox(
+                width: widget.horizontal ? c.size + c.scrollMargin : null,
+                height: widget.horizontal ? null : c.size + c.scrollMargin,
+                child: Semantics(
+                  container: widget.childrenRole != null,
+                  role: widget.childrenRole,
+                  child: Stack(
+                    children: [
+                      for (final row in c.items)
+                        PositionedDirectional(
+                          key: ValueKey(row.key),
+                          start: widget.horizontal
+                              ? row.start + c.scrollMargin
+                              : 0,
+                          end: widget.horizontal ? null : 0,
+                          top: widget.horizontal
+                              ? 0
+                              : row.start + c.scrollMargin,
+                          child: SizeChangedLayoutNotifier(
+                            child: Focus(
+                              canRequestFocus: false,
+                              skipTraversal: true,
+                              onFocusChange: (focus) {
+                                if (focus) {
+                                  c.focusKey(row.key);
+                                } else if (c.focusedKey == row.key) {
+                                  c.focusKey(null);
+                                }
+                              },
+                              child: IndexedSemantics(
+                                index: row.index,
+                                key: rows.putIfAbsent(row.key, GlobalKey.new),
+                                child: widget.itemBuilder(row),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

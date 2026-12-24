@@ -1,3 +1,12 @@
+## 0.1.0-dev.14
+
+- `SdkVirtualList` keeps the row of a jump in place as rows measure, until someone scrolls, presses a key or touches the list.
+- Time inputs accept a pasted time as the locale writes it, like `7:05 PM`.
+- A card dropped on an `SdkTransferBoard` list that renders only the items in view lands where the pointer is.
+- Escape during an `SdkImageCropper` drag leaves a dialog around the cropper open, and a touch scrolls the page where there is nothing to drag.
+- A held touch press no longer clicks on iOS, where the click comes shortly after the release.
+- Agents leave a component with `display: contents` alone while all its controls are inert.
+
 ## 0.1.0-dev.13
 
 - A field no longer throws in debug mode when a dialog inside it closes while one of the dialog's controls has focus.

@@ -96,9 +96,33 @@ class _VirtualListState extends State<SdkVirtualList> {
     );
   }
 
+  // Input on the list ends a jump and a found mark. Read on the window, before
+  // any handler, so a handler that starts a jump keeps it.
+  static const jumpEnds = ['pointerdown', 'keydown'];
+  web.Window? inputView;
+  late final endJump = ((web.Event event) {
+    final el = node.currentNode;
+    if (el != null && event.composedPath().toDart.contains(el)) {
+      c.clearFound();
+    }
+  }).toJS;
+  void watchInput(web.Window? view) {
+    if (view == inputView) return;
+    for (final type in jumpEnds) {
+      inputView?.removeEventListener(type, endJump, true.toJS);
+      view?.addEventListener(
+        type,
+        endJump,
+        web.AddEventListenerOptions(capture: true, passive: true),
+      );
+    }
+    inputView = view;
+  }
+
   void observe() {
     final el = node.currentNode;
     if (!mounted || el == null) return;
+    watchInput(el.ownerDocument?.defaultView);
     sizes ??= web.ResizeObserver(
       ((JSArray<web.ResizeObserverEntry> entries, web.ResizeObserver _) {
         if (!mounted) return;
@@ -181,6 +205,7 @@ class _VirtualListState extends State<SdkVirtualList> {
     c.removeListener(refresh);
     sizes?.disconnect();
     clearMeasurements();
+    if (kIsWeb) watchInput(null);
     super.dispose();
   }
 
@@ -313,8 +338,6 @@ class _VirtualListState extends State<SdkVirtualList> {
           }
         },
         'scroll': (_) => viewport(),
-        'keydown': (_) => c.clearFound(),
-        'pointerdown': (_) => c.clearFound(),
       },
       [
         div(

@@ -204,18 +204,22 @@ class _TransferState extends State<SdkTransferBoard> {
     );
     if (to == null || !c.lists.containsKey(to)) return;
     final moving = c.draft!.keys.toSet();
-    final boxes = [
+    final others = [
       for (final other in c.lists[to]!)
-        if (!moving.contains(other))
-          if (box(rows[other]?.boundary) case final r?) r,
+        if (!moving.contains(other)) other,
     ];
-    c.moveTo(
-      to,
-      reorderDropIndex(boxes, (
-        x: pointer.dx,
-        y: pointer.dy,
-      ), ReorderOrientation.vertical),
+    // A list may build only the items in view, so the place among those maps
+    // back to the whole list.
+    final shown = [
+      for (final (i, other) in others.indexed)
+        if (box(rows[other]?.boundary) case final r?) (i, r),
+    ];
+    final at = reorderDropIndex(
+      [for (final (_, r) in shown) r],
+      (x: pointer.dx, y: pointer.dy),
+      ReorderOrientation.vertical,
     );
+    c.moveTo(to, at > 0 ? shown[at - 1].$1 + 1 : shown.firstOrNull?.$1 ?? 0);
   }
 
   void clearDrag() {

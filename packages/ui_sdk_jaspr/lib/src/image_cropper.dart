@@ -40,7 +40,9 @@ class _Cropper extends State<SdkImageCropper> {
   late final escape = ((web.KeyboardEvent e) {
     if (!isKeyEvent(e)) return;
     if (e.key == 'Escape' && pointer != null) {
+      // A dialog around the cropper doesn't close on it.
       e.preventDefault();
+      e.stopPropagation();
       cancelPointer();
     }
   }).toJS;
@@ -84,7 +86,7 @@ class _Cropper extends State<SdkImageCropper> {
     super.initState();
     bindSource();
     request = c.focusRequest;
-    if (kIsWeb) web.document.addEventListener('keydown', escape);
+    if (kIsWeb) web.document.addEventListener('keydown', escape, true.toJS);
     if (rendersOnClient(context)) c.addListener(update);
   }
 
@@ -121,7 +123,9 @@ class _Cropper extends State<SdkImageCropper> {
   @override
   void dispose() {
     observation.dispose();
-    if (kIsWeb) web.document.removeEventListener('keydown', escape);
+    if (kIsWeb) {
+      web.document.removeEventListener('keydown', escape, true.toJS);
+    }
     wheel.dispose();
     c.removeListener(update);
     super.dispose();
@@ -245,6 +249,8 @@ class _Cropper extends State<SdkImageCropper> {
         s = c.selectionBox,
         b = c.imageBox,
         turned = v.rotation % 180 != 0;
+    // With nothing to drag, a touch scrolls the page.
+    final touch = c.disabled || c.crop == null ? '' : ';touch-action:none';
     String box(double x, double y, double width, double height) =>
         'position:absolute;left:${x * 100}%;top:${y * 100}%;width:${width * 100}%;height:${height * 100}%';
     Map<String, String> sliderAttrs(CropHandle h) {
@@ -303,7 +309,7 @@ class _Cropper extends State<SdkImageCropper> {
           attributes: {
             'data-slot': 'image-cropper-viewport',
             'style':
-                'position:relative;overflow:hidden;aspect-ratio:${c.viewportRatio};touch-action:none',
+                'position:relative;overflow:hidden;aspect-ratio:${c.viewportRatio}${c.frame ? touch : ''}',
           },
           [
             div(
@@ -344,7 +350,7 @@ class _Cropper extends State<SdkImageCropper> {
                   ...sliderAttrs(CropHandle.move),
                   'data-slot': 'image-cropper-selection',
                   'style':
-                      '${box(s.x, s.y, s.w, s.h)};border-radius:${c.circle ? '50%' : '0'};box-sizing:border-box;border:2px solid white;box-shadow:0 0 0 200vmax #0007;cursor:move',
+                      '${box(s.x, s.y, s.w, s.h)};border-radius:${c.circle ? '50%' : '0'};box-sizing:border-box;border:2px solid white;box-shadow:0 0 0 200vmax #0007;cursor:move${c.frame ? '' : touch}',
                 },
                 events: gestures(CropHandle.move),
                 [
@@ -370,7 +376,7 @@ class _Cropper extends State<SdkImageCropper> {
                     'data-handle': h.name,
                     'data-position': h.name,
                     'style':
-                        'position:absolute;left:${(s.x + s.w * h.across) * 100}%;top:${(s.y + s.h * h.down) * 100}%;transform:translate(-50%,-50%);width:12px;height:12px;background:white;border:1px solid black;cursor:${h.name}-resize',
+                        'position:absolute;left:${(s.x + s.w * h.across) * 100}%;top:${(s.y + s.h * h.down) * 100}%;transform:translate(-50%,-50%);width:12px;height:12px;background:white;border:1px solid black;cursor:${h.name}-resize$touch',
                   },
                   events: gestures(h),
                   [],

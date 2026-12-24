@@ -64,6 +64,26 @@ bool _shownOnPage(web.HTMLElement node) {
   );
 }
 
+// Whether the page takes no input from an element. One with
+// `display: contents` has no box of its own, so its parts say. Its other
+// children, like a label beside inert controls, don't.
+bool _inertOnPage(web.HTMLElement node) {
+  if (!node.isConnected) return false;
+  if (composedClosest(node, '[inert]') != null) return true;
+  if (web.window.getComputedStyle(node).display != 'contents') return false;
+  final parts = node.querySelectorAll(
+    'a[href],button,input,select,textarea,[role],[tabindex],[data-slot]',
+  );
+  var inert = false;
+  for (var i = 0; i < parts.length; i++) {
+    final part = parts.item(i) as web.Element;
+    if (part.getClientRects().length == 0) continue;
+    if (part.closest('[inert]') == null) return false;
+    inert = true;
+  }
+  return inert;
+}
+
 class SdkObservationScope extends InheritedComponent {
   const SdkObservationScope({
     super.key,
@@ -106,9 +126,7 @@ class SdkObservationScope extends InheritedComponent {
       // modal dialog, so it takes nothing from an agent.
       placement.surroundingInert = () {
         final node = root();
-        return node != null &&
-            node.isConnected &&
-            composedClosest(node, '[inert]') != null;
+        return node != null && _inertOnPage(node);
       };
     }
     return context

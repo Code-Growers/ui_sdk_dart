@@ -73,6 +73,19 @@ class _Cropper extends State<SdkImageCropper> {
   void initState() {
     super.initState();
     bindZoom();
+    FocusManager.instance.addEarlyKeyEventHandler(escape);
+  }
+
+  // Escape puts a dragged crop back wherever focus is, and a dialog around the
+  // cropper doesn't close on it.
+  KeyEventResult escape(KeyEvent event) {
+    if (!c.dragging ||
+        event is KeyUpEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    c.cancelDrag();
+    return KeyEventResult.handled;
   }
 
   final wheel = CropWheelGesture();
@@ -130,6 +143,7 @@ class _Cropper extends State<SdkImageCropper> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(escape);
     wheel.dispose();
     c.removeListener(syncZoom);
     selectionFocus.dispose();
@@ -180,10 +194,6 @@ class _Cropper extends State<SdkImageCropper> {
         canRequestFocus: !c.disabled,
         onKeyEvent: (_, e) {
           if (e is KeyUpEvent) return KeyEventResult.ignored;
-          if (e.logicalKey == LogicalKeyboardKey.escape && c.dragging) {
-            c.cancelDrag();
-            return KeyEventResult.handled;
-          }
           final keyboard = HardwareKeyboard.instance;
           if (keyboard.isAltPressed ||
               keyboard.isMetaPressed ||

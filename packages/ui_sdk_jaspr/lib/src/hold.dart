@@ -69,7 +69,11 @@ void Function() bindHold(
       final released =
           event.type == 'pointerup' ||
           event.type == 'pointermove' && !cancelled;
-      clicks.arm(pointer: released ? null : id, untilRelease: !released);
+      clicks.arm(
+        pointer: released ? null : id,
+        untilRelease: !released,
+        touch: end.input == HoldInput.touch,
+      );
     }
     if (pressedKey != null && cancelled && doc.activeElement == element) {
       blockedKey = pressedKey;

@@ -76,6 +76,12 @@ abstract class SuggestionsController
     }
   }
 
+  @override
+  void notifyListeners() {
+    _external.searched(_filterText);
+    super.notifyListeners();
+  }
+
   Future<void> loadMore() =>
       _source?.loadMore() ??
       _external.loadMore((_filterText, visible.length), () {

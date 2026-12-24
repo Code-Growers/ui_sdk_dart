@@ -367,6 +367,7 @@ class _PickerState extends State<SdkDatePicker> {
           final key = e as web.KeyboardEvent;
           if (!sheet &&
               key.key == 'Escape' &&
+              !key.defaultPrevented &&
               c.setOpen(false, reason: DatePopupReason.escapeKey)) {
             key.preventDefault();
             key.stopPropagation();

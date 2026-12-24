@@ -1,3 +1,8 @@
+## 0.1.0-dev.16
+
+- Escape on the trigger of an open popover, tooltip or hover card closes it before the trigger's ancestors hear the key, so they see it as handled.
+- Escape on a date picker's trigger closes a tooltip open on it first, and the calendar with the next press.
+
 ## 0.1.0-dev.15
 
 - Holding a step button of an `SdkNumberInput` no longer clicks on iOS, where the click comes shortly after the release.

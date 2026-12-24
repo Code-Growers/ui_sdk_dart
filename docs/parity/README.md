@@ -1,6 +1,6 @@
 # Behavioral parity with upstream core tests
 
-These group reports record the earlier case-by-case audit of upstream `packages/core/test`. See the [December 17](../upstream-review.md#upstream-review-through-de7f3e9), [December 18](../upstream-review.md#upstream-review-through-c6507be), [December 23](../upstream-review.md#upstream-review-through-cb749d2) and [second December 23](../upstream-review.md#upstream-review-through-d85944b) reviews for subsequent changes. The totals below exclude those additions.
+These group reports record the earlier case-by-case audit of upstream `packages/core/test`. See the [December 17](../upstream-review.md#upstream-review-through-de7f3e9), [December 18](../upstream-review.md#upstream-review-through-c6507be), [December 23](../upstream-review.md#upstream-review-through-cb749d2), [second December 23](../upstream-review.md#upstream-review-through-d85944b) and [December 24](../upstream-review.md#upstream-review-through-b17cfa8) reviews for subsequent changes. The totals below exclude those additions.
 
 - **PORTED**: re-expressed as a Dart test in `packages/ui_sdk_core/test/upstream/`, named after the upstream file. Cases that record a known difference are ported but skipped, with the reason.
 - **COVERED**: an existing Dart core, Jaspr browser or Flutter test checks the same behavior (cited).

@@ -1,6 +1,6 @@
-# Upstream review through d85944b
+# Upstream review through b17cfa8
 
-The catalogue is now pinned at `d85944b`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...d85944b9462a77849e8809ce5025a7ef3f87b7eb)
+The catalogue is now pinned at `b17cfa8`: [UPSTREAM.md](../UPSTREAM.md) and the Dart primitive schemas are generated from it. This review records the upstream commits from the earlier pin at `3fe7192` up to it. The first sections cover the 60 commits through `941398e`, and the later sections cover the rest. [Upstream comparison](https://github.com/vercel-labs/ui/compare/3fe7192e00cc14700ac9a29b4e4776e7467df84d...b17cfa8cc69a5a6a7e6c81c215f46ce8b252fd20)
 
 ## Covered in Dart
 
@@ -350,3 +350,18 @@ This December 23, 2026 snapshot covers [33 commits on main](https://github.com/v
 These already behaved as upstream now does. Horizontal virtual lists work right to left (`3c4d7984`) and a drag inside a popup in a Jaspr drawer stays with the popup (`574b6792`), each with a new regression test. A disabled tree item's link label opens nothing (`60264ab0`) and a combobox popup that holds its input sits against its trigger (`b8e504bb`), checked by reading the code.
 
 These have no Dart counterpart: steps, trigger ids and rows rendered before a hydration that yields (`38741e89`, `00724fff`, `fbb22196`), separators composed between filtered groups (`b7913608`, Dart list data places its own), a styling attribute on the date picker's Clear, which Jaspr disables natively (`26b2ad5c`), a Web Components field that disables its list controls (`4525e285`, Dart apps pass the field's `disabled` on), Solid bindings (`65d5c6a9`), performance tests (`a37b5436`) and the optional stylesheet (`7c4f328d`, `3a3f3b8b`, `5dd8ecc0`, `ff7013dd`, `2073232c`, `04603045`, `5efeee17`, `59e659bf`, `839a2a89`, `e5f39609`, `9cc3e32c`, `03804954`, `e75450da`).
+
+## Upstream review through b17cfa8
+
+This December 24, 2026 snapshot covers [5 commits on main](https://github.com/vercel-labs/ui/compare/d85944b9462a77849e8809ce5025a7ef3f87b7eb...b17cfa8cc69a5a6a7e6c81c215f46ce8b252fd20) after `d85944b`. Regenerating the catalogue and primitive schemas changed only the revision headers.
+
+| Upstream | Dart behavior |
+| --- | --- |
+| `b17cfa8c` | Select, Combobox, Autocomplete and Command controllers ask for more again when a search comes back to text that already loaded a page. Both renderers use them. |
+| `d9ac957b` | Escape on the trigger of an open Jaspr popover, tooltip or hover card closes it before the trigger's ancestors hear the key, so they see it as handled. A Jaspr date picker leaves such an Escape alone. Flutter triggers already kept the key from their ancestors, which now has a regression test. |
+
+A popup in a shadow root already gets the hidden rule and the popover reset there in Jaspr (`cff1c193`), which now has a regression test.
+
+Known difference: a Dart popup removed from the page while it animates out never calls `onOpenChangeComplete(false)`, in either renderer. Upstream calls it, and since `245ae74f` a microtask after the removal, so that Solid accepts state writes from it.
+
+The Solid bindings (`29feb8b5`) have no Dart counterpart.

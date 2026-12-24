@@ -1,3 +1,8 @@
+## 0.1.0-dev.15
+
+- Follow Vercel UI SDK at revision `b17cfa8`.
+- Select, Combobox, Autocomplete and Command load more again when a search comes back to text that already loaded a page, like typing another word and then the first one again.
+
 ## 0.1.0-dev.14
 
 - Search and filter long lists faster, most of all when labels are plain ASCII text. Matches stay the same.

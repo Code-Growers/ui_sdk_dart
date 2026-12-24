@@ -154,7 +154,7 @@ class ExternalOptionState {
   Object? error;
   FutureOr<void> Function()? _more;
   Future<void>? _pending;
-  Object? _requestedPage;
+  (Object, int)? _requestedPage;
   int _generation = 0;
   bool get hasMore => _more != null;
 
@@ -172,7 +172,13 @@ class ExternalOptionState {
     return true;
   }
 
-  Future<void> loadMore(Object page, void Function() onError) {
+  /// Text searched since the last ask, even one that comes back to it, starts
+  /// over at a first page.
+  void searched(Object search) {
+    if (_requestedPage?.$1 != search) _requestedPage = null;
+  }
+
+  Future<void> loadMore((Object, int) page, void Function() onError) {
     if (_pending case final request?) return request;
     final load = _more;
     if (load == null ||

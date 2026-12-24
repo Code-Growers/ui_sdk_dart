@@ -1,6 +1,6 @@
 # Upstream public component catalogue
 
-Generated from the runtime exports of the pinned @ui-sdk/core package at `d85944b9462a77849e8809ce5025a7ef3f87b7eb`. Each row lists one public primitive. Parentheses list the properties declared by a slot. Slots include those of the optional parts the renderer entry ships as features, like `tooltipArrow`. See [port coverage](COVERAGE.md) for implementation status.
+Generated from the runtime exports of the pinned @ui-sdk/core package at `b17cfa8cc69a5a6a7e6c81c215f46ce8b252fd20`. Each row lists one public primitive. Parentheses list the properties declared by a slot. Slots include those of the optional parts the renderer entry ships as features, like `tooltipArrow`. See [port coverage](COVERAGE.md) for implementation status.
 
 | Entry point | Primitive | Options | Slots |
 | --- | --- | --- | --- |

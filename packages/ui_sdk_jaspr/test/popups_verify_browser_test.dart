@@ -6,6 +6,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:jaspr/dom.dart';
 import 'package:jaspr_test/client_test.dart';
+import 'package:ui_sdk_jaspr/src/part_styles.dart';
 import 'package:ui_sdk_jaspr/testing.dart';
 import 'package:ui_sdk_jaspr/ui_sdk_jaspr.dart';
 import 'package:universal_web/web.dart' as web;
@@ -584,4 +585,106 @@ void main() {
     expect(_el('share').getAttribute('aria-modal'), 'true');
     await checkPattern(_el('root'), 'dialog');
   });
+
+  // tooltip-escape-handled.test.ts, for each way to write a trigger
+  for (final kind in ['built-in', 'separate', 'external']) {
+    testClient(
+      "a $kind trigger's ancestors hear the Escape that closes a tooltip as handled",
+      (tester) async {
+        final c = TooltipController<void>();
+        tester.pumpComponent(
+          div(id: 'around', [
+            if (kind == 'external') button(id: 'save', [.text('Save')]),
+            if (kind == 'separate')
+              SdkPopoverTrigger<void, String>(
+                id: 'save',
+                popoverId: 'tip',
+                controller: c,
+                child: .text('Save'),
+              ),
+            SdkTooltip<void>(
+              id: 'tip',
+              trigger: 'Save',
+              externalTrigger: kind == 'external' ? 'save' : null,
+              message: 'Saves the draft',
+              controller: c,
+            ),
+          ]),
+        );
+        await pumpEventQueue();
+        final trigger = _el(kind == 'built-in' ? 'tip-trigger' : 'save');
+        final seen = <bool>[];
+        _el('around').addEventListener(
+          'keydown',
+          ((web.Event event) => seen.add(event.defaultPrevented)).toJS,
+        );
+        _key('Escape', on: trigger);
+        expect(seen, [false]);
+        c.focusFrom(trigger.id);
+        await _settle();
+        _key('Escape', on: trigger);
+        expect(seen, [false, true]);
+        expect(c.isOpen, isFalse);
+        await _settle();
+        _key('Escape', on: trigger);
+        expect(seen, [false, true, false]);
+      },
+    );
+  }
+
+  testClient(
+    'Escape on a date picker trigger closes its tooltip, then the calendar',
+    (tester) async {
+      final tip = TooltipController<void>();
+      final date = DatePickerController();
+      tester.pumpComponent(
+        div([
+          SdkDatePicker(id: 'day', label: 'Day', controller: date),
+          SdkTooltip<void>(
+            id: 'tip',
+            trigger: '',
+            externalTrigger: 'day-trigger',
+            message: 'Pick a day',
+            controller: tip,
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      date.setOpen(true);
+      await _settle();
+      tip.focusFrom('day-trigger');
+      await _settle();
+      _key('Escape', on: _el('day-trigger'));
+      expect((tip.isOpen, date.isOpen), (false, true));
+      await _settle();
+      _key('Escape', on: _el('day-trigger'));
+      expect(date.isOpen, isFalse);
+    },
+  );
+
+  // shadow-root-styles.test.ts
+  test(
+    'a popup in a shadow root gets the hidden rule and the popover reset there',
+    () {
+      final host = web.document.createElement('div') as web.HTMLElement;
+      web.document.body!.append(host);
+      addTearDown(() => host.remove());
+      final shadow = host.attachShadow(web.ShadowRootInit(mode: 'open'));
+      final content = web.document.createElement('div') as web.HTMLElement
+        ..setAttribute('data-slot', 'popover-content')
+        ..setAttribute('popover', 'manual')
+        ..setAttribute('hidden', '')
+        ..style.display = 'block';
+      shadow.append(content);
+      ensureHiddenPartsStyle(content);
+      ensurePopoverResetStyle(content);
+      expect(web.window.getComputedStyle(content).display, 'none');
+      content.removeAttribute('hidden');
+      content.showPopover();
+      final css = web.window.getComputedStyle(content);
+      expect(css.overflowX, 'visible');
+      expect(css.paddingTop, '0px');
+      expect(css.borderTopWidth, '0px');
+    },
+  );
 }

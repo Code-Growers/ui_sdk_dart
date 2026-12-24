@@ -235,5 +235,91 @@ void main() {
         expect(asked, 2);
       },
     );
+
+    for (final (name, make) in [
+      (
+        'select',
+        () => SelectController(page('walk', 10), filter: (_, _) => true),
+      ),
+      (
+        'combobox',
+        () =>
+            ComboboxController(page('walk', 10), filter: SuggestionFilter.none),
+      ),
+      (
+        'autocomplete',
+        () => AutocompleteController(
+          page('walk', 10),
+          filter: SuggestionFilter.none,
+        ),
+      ),
+    ]) {
+      test(
+        'a search that comes back to its text asks again in a $name',
+        () async {
+          var asked = 0;
+          void more() => asked++;
+          final Object c = make();
+          void type(String text) {
+            if (c is SelectController) {
+              c
+                ..setQuery(text)
+                ..replaceOptions(page(text, 10));
+            } else if (c is SuggestionsController) {
+              c
+                ..edit(text)
+                ..replaceOptions(page(text, 10));
+            }
+          }
+
+          Future<void> reachEnd() => c is SelectController
+              ? c.loadMore()
+              : (c as SuggestionsController).loadMore();
+          if (c is SelectController) {
+            c.syncStatus(AsyncOptionsStatus.idle, loadMore: more);
+          } else if (c is SuggestionsController) {
+            c.syncStatus(AsyncOptionsStatus.idle, loadMore: more);
+          }
+          type('walk');
+          await reachEnd();
+          await reachEnd();
+          expect(asked, 1);
+          type('rain');
+          type('walk');
+          await reachEnd();
+          expect(asked, 2);
+        },
+      );
+    }
+
+    test(
+      'a search that comes back to its text asks again in a command',
+      () async {
+        var asked = 0;
+        List<CommandItem> items(String query) => [
+          for (var i = 0; i < 10; i++) CommandItem('$query $i', '$query $i'),
+        ];
+        final c = CommandController(
+          items('walk'),
+          filter: CommandFilter.none,
+        )..syncOptionStatus(AsyncOptionsStatus.idle, onLoadMore: () => asked++);
+        Future<void> reachEnd() async {
+          c.loadMore();
+          await pumpEventQueue();
+        }
+
+        void type(String text) => c
+          ..search(text)
+          ..replaceItems(items(text));
+        type('walk');
+        await reachEnd();
+        await reachEnd();
+        expect(asked, 1);
+        type('rain');
+        type('walk');
+        await reachEnd();
+        expect(asked, 2);
+      },
+    );
   });
 }

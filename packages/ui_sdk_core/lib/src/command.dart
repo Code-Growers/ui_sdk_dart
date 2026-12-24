@@ -236,13 +236,21 @@ class CommandController with ControllerNotifications, HiddenOptions {
     }
   }
 
+  Object get _search => (query, _stack.lastOrNull?.$1);
+
+  @override
+  void notifyListeners() {
+    _external.searched(_search);
+    super.notifyListeners();
+  }
+
   void loadMore() {
     if (!hasMore || status == AsyncOptionsStatus.loading) return;
     if (source case final loader?) {
       unawaited(loader.loadMore());
     } else {
       unawaited(
-        _external.loadMore((query, _stack.lastOrNull?.$1, results.length), () {
+        _external.loadMore((_search, results.length), () {
           if (!_disposed) notifyListeners();
         }),
       );

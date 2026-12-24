@@ -397,6 +397,12 @@ class SelectController with ControllerNotifications, HiddenOptions {
     }
   }
 
+  @override
+  void notifyListeners() {
+    _external.searched(query);
+    super.notifyListeners();
+  }
+
   Future<void> loadMore() =>
       _source?.loadMore() ??
       _external.loadMore((query, visible.length), () {

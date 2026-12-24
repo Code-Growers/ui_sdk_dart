@@ -205,6 +205,46 @@ void main() {
       expect(tip.isOpen, isTrue);
     },
   );
+  testWidgets(
+    "a trigger's ancestors don't hear the Escape that closes a tooltip",
+    (tester) async {
+      final tip = TooltipController<void>(group: TooltipGroup());
+      var heard = 0;
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xffffffff),
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => Focus(
+              canRequestFocus: false,
+              onKeyEvent: (_, event) {
+                if (event is KeyDownEvent &&
+                    event.logicalKey == LogicalKeyboardKey.escape) {
+                  heard++;
+                }
+                return KeyEventResult.ignored;
+              },
+              child: Center(
+                child: SdkTooltip(
+                  controller: tip,
+                  trigger: 'Save',
+                  message: 'Saves the draft',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(tip.isOpen, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect((tip.isOpen, heard), (false, 0));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      expect(heard, 1);
+    },
+  );
   testWidgets('hover opens link preview and pressing still navigates', (
     tester,
   ) async {

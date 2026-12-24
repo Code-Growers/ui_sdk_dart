@@ -509,6 +509,37 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     }());
   }
 
+  // The open popup's triggers. Escape on one closes the popup before the
+  // trigger's ancestors hear it, so they see it as handled.
+  var escapeTriggers = <web.HTMLElement>[];
+  late final triggerEscape = ((web.KeyboardEvent e) {
+    if (!isKeyEvent(e)) return;
+    if (e.key != 'Escape' || e.defaultPrevented || e.isComposing || !top) {
+      return;
+    }
+    e.preventDefault();
+    InputSource.run(e, () => c.close(reason: PopupReason.escapeKey));
+  }).toJS;
+  void watchTriggers(bool open) {
+    final next = <web.HTMLElement>[];
+    if (open) {
+      final owned = popupTriggers('data-popover-owner', component.id);
+      for (var i = 0; i < owned.length; i++) {
+        next.add(owned.item(i) as web.HTMLElement);
+      }
+      if (trigger case final active? when !next.contains(active)) {
+        next.add(active);
+      }
+    }
+    for (final el in escapeTriggers) {
+      if (!next.contains(el)) el.removeEventListener('keydown', triggerEscape);
+    }
+    for (final el in next) {
+      el.addEventListener('keydown', triggerEscape);
+    }
+    escapeTriggers = next;
+  }
+
   // Android's back gesture closes an open popover, not a tooltip or a
   // preview card.
   final back = PopupBack();
@@ -517,6 +548,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     if (!mounted || !kIsWeb) return;
     final el = panel;
     focusRecovery.update(c.isOpen && !component._isTooltip ? el : null);
+    watchTriggers(c.isOpen);
     ensureHiddenPartsStyle(el);
     focusTrap.update(c.isOpen && (modal || component.trapFocus) ? el : null);
     back.update(
@@ -964,6 +996,7 @@ class _PopoverState<P, R> extends State<SdkPopover<P, R>> {
     unmountPopupController(c);
     if (kIsWeb) {
       input.dispose();
+      watchTriggers(false);
       web.document.removeEventListener('pointerdown', outside, true.toJS);
       web.document.removeEventListener('focusin', focusOut, true.toJS);
       web.document.removeEventListener('keydown', key);

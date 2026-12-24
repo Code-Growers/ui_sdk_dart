@@ -18,6 +18,21 @@ Map<int, int> _table(int index) => _foldTables.putIfAbsent(index, () {
   return table;
 });
 
+/// Whether a table folds an ASCII character differently than lowercasing it,
+/// like the Turkish `I`.
+final _asciiFolds = <int, bool>{};
+bool _foldsAscii(int index) => _asciiFolds.putIfAbsent(
+  index,
+  () => _table(index).keys.any((rune) => rune < 128),
+);
+
+bool _isAscii(String text) {
+  for (var i = 0; i < text.length; i++) {
+    if (text.codeUnitAt(i) >= 128) return false;
+  }
+  return true;
+}
+
 /// Locale-specific, base-sensitivity matching with original UTF-16 offsets.
 /// Use Intl.withLocale to scope matching to a request or part of the app.
 String foldText(String text, {String? locale}) {
@@ -31,10 +46,17 @@ String foldText(String text, {String? locale}) {
     if (localeIndex != null || !key.contains('-')) break;
     key = key.substring(0, key.lastIndexOf('-'));
   }
+  // Long lists fold every label on each keystroke, so ASCII skips the tables.
+  final lowerAscii = localeIndex == null || !_foldsAscii(localeIndex);
+  if (lowerAscii && _isAscii(text)) return text.toLowerCase();
   final overrides = localeIndex == null ? null : _table(localeIndex);
   final base = _table(0);
   final result = StringBuffer();
   for (final rune in text.runes) {
+    if (lowerAscii && rune < 128) {
+      result.writeCharCode(rune >= 65 && rune <= 90 ? rune + 32 : rune);
+      continue;
+    }
     final fold = overrides?[rune] ?? base[rune];
     if (fold != null) {
       result.writeCharCode(fold);

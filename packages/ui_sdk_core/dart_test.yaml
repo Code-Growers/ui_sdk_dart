@@ -1,0 +1,2 @@
+# Some tests have time limits, so give each suite the machine to itself.
+concurrency: 1

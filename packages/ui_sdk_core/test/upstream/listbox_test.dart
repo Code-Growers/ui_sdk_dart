@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:fake_async/fake_async.dart';
 import 'package:test/test.dart';
@@ -149,13 +150,19 @@ void main() {
         c.step(1);
       }
       final move = watch.elapsedMicroseconds / 100 / 1000;
-      watch.reset();
-      c.setQuery('99');
-      final filtered = c.visible.length;
-      final filter = watch.elapsedMicroseconds / 1000;
-      expect(filtered, 280);
+      // The fastest of several runs, since a busy computer slows down some.
+      var filter = double.infinity;
+      for (var run = 0; run < 5; run++) {
+        c.setQuery('');
+        c.visible;
+        watch.reset();
+        c.setQuery('99');
+        final filtered = c.visible.length;
+        filter = math.min(filter, watch.elapsedMicroseconds / 1000);
+        expect(filtered, 280);
+      }
       expect(move, lessThan(4));
-      expect(filter, lessThan(50));
+      expect(filter, lessThan(25));
     });
   });
 
